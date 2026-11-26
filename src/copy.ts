@@ -2642,3 +2642,45 @@ export const AutomationsCopy = localized({
   settingsSearchBreadcrumb: 'Menu › Automations',
   settingsSearchDescription: 'See, pause, resume and run each computer’s scheduled automations, runs and triage.',
 } as const);
+
+/** The remote screen viewer (CDXC:RemoteScreen 2026-11-26 in remoteScreen/api.ts). */
+export const RemoteScreenCopy = localized({
+  close: 'Close',
+  starting: (computer: string) => (computer === '' ? 'Opening the screen…' : `Opening ${computer}'s screen…`),
+  /** While the computer's ask-once prompt holds the start (`/api/remoteScreenStart` waits up to 60 s). */
+  waitingTitle: 'Waiting for approval',
+  waitingBody: (computer: string) =>
+    computer === '' ? 'Allow this phone on the computer to see its screen.' : `Allow this phone on ${computer} to see its screen.`,
+  declinedTitle: 'Screen sharing declined',
+  declinedBody: (computer: string) =>
+    `${computer === '' ? 'The computer' : computer} said no. Ask again from the computer's page.`,
+  timeoutTitle: (computer: string) => (computer === '' ? 'No answer from the computer' : `No answer from ${computer}`),
+  timeoutBody: 'Nobody allowed it in time. Try again.',
+  failedTitle: (computer: string) =>
+    computer === '' ? "Couldn't open the screen" : `Couldn't open ${computer}'s screen`,
+  failedBody: (code: string, message: string, computer: string) => {
+    const there = computer === '' ? 'the computer' : computer;
+    switch (code) {
+      case 'remoteScreenOff':
+        return `Remote screen is off on ${there}.`;
+      case 'remoteScreenHelperMissing':
+        return `Ghostex on ${there} has no screen helper yet.`;
+      case 'forbidden':
+        return `This phone isn't allowed to open ${there}'s screen.`;
+      case 'unreachable':
+        return `Can't reach ${there} right now.`;
+      case 'pageFailed':
+        return 'The screen stopped loading. The connection to the computer may have dropped.';
+      default:
+        return message === '' ? 'Something went wrong starting the screen.' : message;
+    }
+  },
+  tryAgain: 'Try again',
+  /** Over the viewer while the computer's lock screen is up; it goes by itself on unlock. */
+  lockedTitle: 'This computer is locked',
+  lockedBody: 'Unlock it to keep viewing. The screen comes back on its own.',
+  /** The top bar's display picker, only with two or more displays. */
+  displays: 'Displays',
+  displayLabel: (name: string, index: number) => (name.trim() === '' ? `Display ${index + 1}` : name),
+  displaySwitchFailed: "Couldn't switch displays. Try again.",
+} as const);
