@@ -21,7 +21,9 @@ final class GhostexPushCentre: @unchecked Sendable {
   private let delegate = GhostexNotificationDelegate()
   /// How long a push in front waits for the app's answer (then iOS shows it as it came), and how long a background
   /// push waits for its outcome (iOS ends a background run after about 30 seconds; the app's handler gives up at 25).
-  let ledger = GhostexPushLedger(deadlineQueue: .main, foregroundSeconds: 3, backgroundSeconds: 28)
+  let ledger = GhostexPushLedger(foregroundSeconds: 3, backgroundSeconds: 28) { seconds, deadline in
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: deadline)
+  }
   /// Whether this centre is the notification centre's delegate (decided once, at launch).
   private var owns = false
   /// The latest device token iOS issued, hex; nil until one came.

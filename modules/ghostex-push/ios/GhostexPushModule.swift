@@ -6,7 +6,8 @@ import UserNotifications
 /// the delegate live in `GhostexPushCentre`. No notification categories or actions here.
 ///
 /// Each instance is one JavaScript context. What it took and did not answer (a push in front, a background push) is
-/// answered when it goes away, and an instance that a reload has replaced no longer counts (`GhostexPushLedger`).
+/// answered when it goes away or a reload attaches a newer instance, and a replaced instance no longer counts
+/// (`GhostexPushLedger`).
 public final class GhostexPushModule: Module {
   /// Reads the provisioning profile once, off the JavaScript thread.
   private static let environmentQueue = DispatchQueue(label: "io.ghostex.push-environment", qos: .utility)
@@ -97,14 +98,15 @@ public final class GhostexPushModule: Module {
       }
     }
 
-    /// The taps that came before the app listened (the tap that launched it), each once.
+    /// The taps that came before the app listened (the tap that launched it), each once; empty for a context a
+    /// reload has replaced.
     Function("takePendingTaps") { () -> [[String: Any]] in
-      self.ledger.takePendingTaps()
+      self.ledger.takePendingTaps(by: self)
     }
 
     /// The app's answer to `onForegroundPush`: true when it takes the push (iOS shows nothing of it).
     Function("answerForegroundPush") { (id: String, taken: Bool) in
-      self.ledger.answerForeground(id: id, taken: taken)
+      self.ledger.answerForeground(id: id, taken: taken, by: self)
     }
 
     /// The background pushes no JavaScript context took yet, now this one's to answer.
@@ -114,7 +116,7 @@ public final class GhostexPushModule: Module {
 
     /// The app's answer to `onBackgroundPush`: "newData", "noData" or "failed".
     Function("completeBackgroundPush") { (id: String, result: String) in
-      self.ledger.completeBackground(id: id, result: GhostexFetchResult(rawValue: result) ?? .failed)
+      self.ledger.completeBackground(id: id, result: GhostexFetchResult(rawValue: result) ?? .failed, by: self)
     }
   }
 
