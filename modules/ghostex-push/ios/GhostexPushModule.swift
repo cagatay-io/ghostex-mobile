@@ -10,8 +10,10 @@ import UserNotifications
 /// (`GhostexPushLedger`).
 public final class GhostexPushModule: Module {
   /// Reads the provisioning profile once, off the JavaScript thread.
-  private static let environmentQueue = DispatchQueue(label: "io.ghostex.push-environment", qos: .utility)
-  private static let environment = GhostexPushEnvironment.resolve()
+  static let environmentQueue = DispatchQueue(label: "io.ghostex.push-environment", qos: .utility)
+  /// How the profile is read; the module's bridge test replaces it before the first call to count the reads.
+  static var readEnvironment: () -> GhostexPushEnvironment = GhostexPushEnvironment.resolve
+  private static let environment = readEnvironment()
 
   private var ledger: GhostexPushLedger { GhostexPushCentre.shared.ledger }
 
