@@ -22,26 +22,30 @@ public final class GhostexPushModule: Module {
 
     Events(GhostexPushEvents.all)
 
-    OnCreate {
+    // Expo keeps these closures with the module's definition, beyond the module when something else holds them; they
+    // hold the module weakly, and one that outlived it does nothing or answers empty.
+    OnCreate { [weak self] in
+      guard let self else { return }
       self.ledger.attach(self)
     }
 
-    OnDestroy {
+    OnDestroy { [weak self] in
+      guard let self else { return }
       self.ledger.detach(self)
     }
 
     // Which events have a JavaScript listener: an event without one is kept (taps, background pushes) or answered
     // natively (a push in front shows as it came).
-    OnStartObserving(GhostexPushEvents.deviceToken) { self.observe(GhostexPushEvents.deviceToken, true) }
-    OnStopObserving(GhostexPushEvents.deviceToken) { self.observe(GhostexPushEvents.deviceToken, false) }
-    OnStartObserving(GhostexPushEvents.registrationFailed) { self.observe(GhostexPushEvents.registrationFailed, true) }
-    OnStopObserving(GhostexPushEvents.registrationFailed) { self.observe(GhostexPushEvents.registrationFailed, false) }
-    OnStartObserving(GhostexPushEvents.tap) { self.observe(GhostexPushEvents.tap, true) }
-    OnStopObserving(GhostexPushEvents.tap) { self.observe(GhostexPushEvents.tap, false) }
-    OnStartObserving(GhostexPushEvents.foregroundPush) { self.observe(GhostexPushEvents.foregroundPush, true) }
-    OnStopObserving(GhostexPushEvents.foregroundPush) { self.observe(GhostexPushEvents.foregroundPush, false) }
-    OnStartObserving(GhostexPushEvents.backgroundPush) { self.observe(GhostexPushEvents.backgroundPush, true) }
-    OnStopObserving(GhostexPushEvents.backgroundPush) { self.observe(GhostexPushEvents.backgroundPush, false) }
+    OnStartObserving(GhostexPushEvents.deviceToken, observer(GhostexPushEvents.deviceToken, true))
+    OnStopObserving(GhostexPushEvents.deviceToken, observer(GhostexPushEvents.deviceToken, false))
+    OnStartObserving(GhostexPushEvents.registrationFailed, observer(GhostexPushEvents.registrationFailed, true))
+    OnStopObserving(GhostexPushEvents.registrationFailed, observer(GhostexPushEvents.registrationFailed, false))
+    OnStartObserving(GhostexPushEvents.tap, observer(GhostexPushEvents.tap, true))
+    OnStopObserving(GhostexPushEvents.tap, observer(GhostexPushEvents.tap, false))
+    OnStartObserving(GhostexPushEvents.foregroundPush, observer(GhostexPushEvents.foregroundPush, true))
+    OnStopObserving(GhostexPushEvents.foregroundPush, observer(GhostexPushEvents.foregroundPush, false))
+    OnStartObserving(GhostexPushEvents.backgroundPush, observer(GhostexPushEvents.backgroundPush, true))
+    OnStopObserving(GhostexPushEvents.backgroundPush, observer(GhostexPushEvents.backgroundPush, false))
 
     /// "granted" (also provisional and ephemeral), "denied" or "undetermined", without asking.
     AsyncFunction("permissionState") { () async -> String in
@@ -102,28 +106,36 @@ public final class GhostexPushModule: Module {
 
     /// The taps that came before the app listened (the tap that launched it), each once; empty for a context a
     /// reload has replaced.
-    Function("takePendingTaps") { () -> [[String: Any]] in
-      self.ledger.takePendingTaps(by: self)
+    Function("takePendingTaps") { [weak self] () -> [[String: Any]] in
+      guard let self else { return [] }
+      return self.ledger.takePendingTaps(by: self)
     }
 
     /// The app's answer to `onForegroundPush`: true when it takes the push (iOS shows nothing of it).
-    Function("answerForegroundPush") { (id: String, taken: Bool) in
+    Function("answerForegroundPush") { [weak self] (id: String, taken: Bool) in
+      guard let self else { return }
       self.ledger.answerForeground(id: id, taken: taken, by: self)
     }
 
     /// The background pushes no JavaScript context took yet, now this one's to answer.
-    Function("pendingBackgroundPushes") { () -> [[String: Any]] in
-      self.ledger.takePendingBackground(by: self)
+    Function("pendingBackgroundPushes") { [weak self] () -> [[String: Any]] in
+      guard let self else { return [] }
+      return self.ledger.takePendingBackground(by: self)
     }
 
     /// The app's answer to `onBackgroundPush`: "newData", "noData" or "failed".
-    Function("completeBackgroundPush") { (id: String, result: String) in
+    Function("completeBackgroundPush") { [weak self] (id: String, result: String) in
+      guard let self else { return }
       self.ledger.completeBackground(id: id, result: GhostexFetchResult(rawValue: result) ?? .failed, by: self)
     }
   }
 
-  private func observe(_ event: String, _ on: Bool) {
-    ledger.setObserved(event, on, by: self)
+  /// Records whether `event` has a JavaScript listener in this context; holds the module weakly.
+  private func observer(_ event: String, _ on: Bool) -> () -> Void {
+    { [weak self] in
+      guard let self else { return }
+      self.ledger.setObserved(event, on, by: self)
+    }
   }
 }
 
