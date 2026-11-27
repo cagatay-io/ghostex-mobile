@@ -12,6 +12,10 @@
 //   pairing keys are. The app embeds the `.appex` and depends on the target.
 // Off, none of them: no extension target, and `aps-environment` and `remote-notification` are taken out even when
 // another plugin (expo-notifications) added them, so no target of the build carries a push entitlement.
+// Off is only for builds made push-less on purpose. It takes push away from the whole app, Expo's route included:
+// without the entitlement iOS issues no device token (so no Expo push token either), and without the background mode
+// the background push task cannot be registered; local notifications still work. Never build a release or export an
+// over-the-air update with the switch off: the update's runtime does not tell the two builds apart.
 //
 // Expo runs the mods of a later plugin in app.json's list first, so this plugin is listed before expo-notifications:
 // it then sees what that plugin wrote. The plugin checks the order and stops the prebuild when it is wrong.
