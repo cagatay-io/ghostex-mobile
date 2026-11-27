@@ -12,7 +12,8 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
  * Push needs the build's push capability, set by `plugins/withPushNotifications.js` (`GHOSTEX_PUSH_NOTIFICATIONS`).
  * A build with that switch off has no device token and no background pushes, for Expo's route as for this one: the
  * switch off is for builds made push-less on purpose (signed without the Push Notifications capability), never for a
- * release or an over-the-air update export.
+ * release. Such a build has an iOS over-the-air runtime version of its own and only takes updates exported with the
+ * switch off.
  */
 
 /** A notification's routing identifiers (`data`), as the app posted them or as a push carried them in the clear. */

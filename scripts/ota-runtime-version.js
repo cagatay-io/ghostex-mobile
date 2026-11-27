@@ -91,6 +91,26 @@ const APP_PLATFORM = {
   ios: [':(glob)modules/*/ios/**'],
 };
 
+/** The config plugin of the notification module through Apple's push service, as app.json lists it. */
+const PUSH_PLUGIN = './plugins/withPushNotifications.js';
+
+/**
+ * Inputs only the iOS build reads, kept out of the Android runtime version: the push module has no Android side and
+ * its plugin changes only the Xcode project, entitlements and Info.plist. Listed one by one on purpose: the other
+ * Apple-only modules and plugins have always counted for Android, and taking them out would move the runtime
+ * version of every Android app already installed.
+ */
+const APPLE_ONLY_FILES = ['plugins/withPushNotifications.js', 'modules/ghostex-push/expo-module.config.json'];
+const APPLE_ONLY_PLUGINS = [PUSH_PLUGIN];
+const PLATFORM_EXCLUDED = {
+  android: APPLE_ONLY_FILES.map((file) => `:(exclude)${file}`),
+  ios: [],
+};
+
+function pluginName(entry) {
+  return Array.isArray(entry) ? entry[0] : entry;
+}
+
 /** app.json `expo` keys no native build reads: the JavaScript reads them from the update it runs. */
 const JS_ONLY_CONFIG_KEYS = ['owner', 'extra'];
 const OTHER_PLATFORM = { android: 'ios', ios: 'android' };
@@ -100,6 +120,9 @@ function appJsonNativeView(platform) {
   const app = JSON.parse(fs.readFileSync(path.join(APP_ROOT, APP_JSON), 'utf8'));
   const expo = { ...app.expo };
   for (const key of [...JS_ONLY_CONFIG_KEYS, OTHER_PLATFORM[platform]]) delete expo[key];
+  if (platform === 'android' && Array.isArray(expo.plugins)) {
+    expo.plugins = expo.plugins.filter((entry) => !APPLE_ONLY_PLUGINS.includes(pluginName(entry)));
+  }
   return { ...app, expo };
 }
 
@@ -146,6 +169,17 @@ function assertMainRepo() {
 }
 
 /**
+ * Whether this iOS build is push-less: app.json lists the push plugin and its switch (`GHOSTEX_PUSH_NOTIFICATIONS`,
+ * read by the plugin's own rule) is off. Such a build has no push entitlement, background mode or notification
+ * service extension, so it must not share updates with a build that has them. The plugin is only loaded when listed:
+ * it needs the app's installed Expo packages, which a build or export has.
+ */
+function iosPushOff() {
+  const listed = (appJsonNativeView('ios').expo.plugins ?? []).some((entry) => pluginName(entry) === PUSH_PLUGIN);
+  return listed && !require(path.join(APP_ROOT, PUSH_PLUGIN)).pushEnabled();
+}
+
+/**
  * @param {'android' | 'ios'} platform
  * @param {{ androidSelfUpdate: boolean }} flags native choices app.config.js makes from the environment
  */
@@ -154,14 +188,25 @@ function otaRuntimeInputs(platform, flags) {
     throw new Error(`OTA runtime version: unknown platform ${platform}`);
   }
   assertMainRepo();
-  const appPathspecs = [...APP_SHARED, ...APP_PLATFORM[platform], ...googleServicesPathspecs(platform)];
+  const appPathspecs = [
+    ...APP_SHARED,
+    ...APP_PLATFORM[platform],
+    ...googleServicesPathspecs(platform),
+    ...PLATFORM_EXCLUDED[platform],
+  ];
   const groups = [
     { label: 'app', root: APP_ROOT, files: trackedFiles(APP_ROOT, appPathspecs) },
     { label: 'main', root: MAIN_ROOT, files: trackedFiles(MAIN_ROOT, MAIN_SHARED) },
   ];
   // The GitHub APK and the Google Play bundle differ natively (the installer permission), so they
-  // never share updates.
-  const settings = platform === 'android' ? { androidSelfUpdate: flags.androidSelfUpdate } : {};
+  // never share updates. A push-less iOS build gets a setting of its own; with push on the settings
+  // stay as they were, and so does the runtime version.
+  const settings =
+    platform === 'android'
+      ? { androidSelfUpdate: flags.androidSelfUpdate }
+      : iosPushOff()
+        ? { pushNotifications: false }
+        : {};
   return { groups, settings };
 }
 

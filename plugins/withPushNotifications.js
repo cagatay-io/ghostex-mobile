@@ -14,8 +14,9 @@
 // another plugin (expo-notifications) added them, so no target of the build carries a push entitlement.
 // Off is only for builds made push-less on purpose. It takes push away from the whole app, Expo's route included:
 // without the entitlement iOS issues no device token (so no Expo push token either), and without the background mode
-// the background push task cannot be registered; local notifications still work. Never build a release or export an
-// over-the-air update with the switch off: the update's runtime does not tell the two builds apart.
+// the background push task cannot be registered; local notifications still work. An off build has an iOS runtime
+// version of its own (`scripts/ota-runtime-version.js` reads this switch through `pushEnabled`), so it only gets
+// over-the-air updates exported with the switch off too. Never build a release with it off.
 //
 // Expo runs the mods of a later plugin in app.json's list first, so this plugin is listed before expo-notifications:
 // it then sees what that plugin wrote. The plugin checks the order and stops the prebuild when it is wrong.
@@ -302,3 +303,6 @@ module.exports = function withPushNotifications(config) {
   if (enabled) config = withExtensionFiles(config);
   return withExtensionTarget(config, enabled);
 };
+
+/** The switch as the build reads it, for the over-the-air runtime version. */
+module.exports.pushEnabled = pushEnabled;
