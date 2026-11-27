@@ -16,15 +16,24 @@
 // without the entitlement iOS issues no device token (so no Expo push token either), and without the background mode
 // the background push task cannot be registered; local notifications still work. An off build has an iOS runtime
 // version of its own (`scripts/ota-runtime-version.js` reads this switch through `pushEnabled`), so it only gets
-// over-the-air updates exported with the switch off too. Never build a release with it off.
+// over-the-air updates exported with the switch off too. Never build a release with it off. For a release build or an
+// update export, set the switch in the environment, not in a .env file: the runtime version script refuses one from a
+// .env file there, because Expo commands load those files and its plain `node` run for the update's ota.json does not.
 //
 // Expo runs the mods of a later plugin in app.json's list first, so this plugin is listed before expo-notifications:
 // it then sees what that plugin wrote. The plugin checks the order and stops the prebuild when it is wrong.
 // The target is created once and its files and settings are set on every prebuild, as `plugins/withWidgets.js` does
 // for its target.
-const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject } = require('expo/config-plugins');
+//
+// Loading this file needs no package: Expo's config plugins are loaded when Expo applies the plugin. The runtime
+// version script loads it for `pushEnabled` in the over-the-air release check, which runs before `bun install`.
 const fs = require('fs');
 const path = require('path');
+
+/** Expo's config plugins, loaded on first use; see above. */
+function configPlugins() {
+  return require('expo/config-plugins');
+}
 
 const SWITCH = 'GHOSTEX_PUSH_NOTIFICATIONS';
 const TARGET_NAME = 'GhostexNotificationService';
@@ -141,7 +150,7 @@ function keychainGroupsOf(cfg) {
 }
 
 function withAppEntitlements(config, enabled) {
-  return withEntitlementsPlist(config, (cfg) => {
+  return configPlugins().withEntitlementsPlist(config, (cfg) => {
     if (!enabled) delete cfg.modResults[APS_ENVIRONMENT];
     else if (!cfg.modResults[APS_ENVIRONMENT]) cfg.modResults[APS_ENVIRONMENT] = DEFAULT_APS_ENVIRONMENT;
     return cfg;
@@ -149,7 +158,7 @@ function withAppEntitlements(config, enabled) {
 }
 
 function withBackgroundMode(config, enabled) {
-  return withInfoPlist(config, (cfg) => {
+  return configPlugins().withInfoPlist(config, (cfg) => {
     const modes = Array.isArray(cfg.modResults.UIBackgroundModes) ? cfg.modResults.UIBackgroundModes : [];
     const present = modes.includes(REMOTE_NOTIFICATION_MODE);
     const next = !enabled
@@ -164,7 +173,7 @@ function withBackgroundMode(config, enabled) {
 }
 
 function withExtensionFiles(config) {
-  return withDangerousMod(config, [
+  return configPlugins().withDangerousMod(config, [
     'ios',
     (cfg) => {
       const version = cfg.version;
@@ -237,7 +246,7 @@ function appBuildSetting(project, appTarget, key) {
 }
 
 function withExtensionTarget(config, enabled) {
-  return withXcodeProject(config, (cfg) => {
+  return configPlugins().withXcodeProject(config, (cfg) => {
     const project = cfg.modResults;
     const existingUuid = uuidNamed(project.pbxNativeTargetSection(), TARGET_NAME);
     if (!enabled) {
@@ -304,5 +313,6 @@ module.exports = function withPushNotifications(config) {
   return withExtensionTarget(config, enabled);
 };
 
-/** The switch as the build reads it, for the over-the-air runtime version. */
+/** The switch as the build reads it, and its name, for the over-the-air runtime version. */
 module.exports.pushEnabled = pushEnabled;
+module.exports.SWITCH = SWITCH;

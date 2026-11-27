@@ -171,12 +171,34 @@ function assertMainRepo() {
 /**
  * Whether this iOS build is push-less: app.json lists the push plugin and its switch (`GHOSTEX_PUSH_NOTIFICATIONS`,
  * read by the plugin's own rule) is off. Such a build has no push entitlement, background mode or notification
- * service extension, so it must not share updates with a build that has them. The plugin is only loaded when listed:
- * it needs the app's installed Expo packages, which a build or export has.
+ * service extension, so it must not share updates with a build that has them. Loading the plugin file needs no
+ * package, so this also runs in the over-the-air release check, before the app's dependencies are installed.
+ *
+ * The switch must come from the environment. Expo commands also load the app's .env files into theirs (@expo/env
+ * names the keys it set in `__EXPO_ENV_LOADED`), a plain `node` run of this script does not, and ota-export.sh takes
+ * an update's app config from `expo config` and its ota.json runtime version from `node`: a switch from a .env file
+ * would give the two different iOS runtime versions, so it is refused.
  */
 function iosPushOff() {
   const listed = (appJsonNativeView('ios').expo.plugins ?? []).some((entry) => pluginName(entry) === PUSH_PLUGIN);
-  return listed && !require(path.join(APP_ROOT, PUSH_PLUGIN)).pushEnabled();
+  if (!listed) return false;
+  const plugin = require(path.join(APP_ROOT, PUSH_PLUGIN));
+  if (keysFromEnvFiles().includes(plugin.SWITCH)) {
+    throw new Error(
+      `OTA runtime version: ${plugin.SWITCH} comes from a .env file. Set it in the environment instead: ` +
+        'the runtime version of an update export is computed by Expo, which reads .env files, and by node, which does not.',
+    );
+  }
+  return !plugin.pushEnabled();
+}
+
+/** The keys Expo's @expo/env loaded from .env files into this process's environment (none outside Expo commands). */
+function keysFromEnvFiles() {
+  const marker = process.env.__EXPO_ENV_LOADED;
+  if (!marker) return [];
+  const keys = JSON.parse(marker);
+  if (!Array.isArray(keys)) throw new Error(`OTA runtime version: __EXPO_ENV_LOADED is not a list of keys: ${marker}`);
+  return keys;
 }
 
 /**
