@@ -1,0 +1,101 @@
+import Foundation
+import Security
+import UserNotifications
+
+/// The notification service extension: iOS runs it for an alert marked `mutable-content` before it shows the alert.
+/// It replaces the generic clear title and body (the relay's fixed words) with the real ones decrypted from the
+/// alert's `envelope`. On any failure (no envelope, no key, a damaged or foreign envelope) and when iOS's time for it
+/// runs out, iOS shows the alert as it came, with the generic text. It changes nothing else: the routing `data` and
+/// the thread stay as they came, so a tap opens the session whether or not this ran.
+final class GhostexNotificationService: UNNotificationServiceExtension {
+  /// The pairing key the computer named by `machineId` shares with this phone; replaced in tests.
+  var pairingKey: (String) throws -> Data = GhostexPairingKeys.key(for:)
+  /// Where the decryption runs, off the thread iOS calls the extension on.
+  var workQueue = DispatchQueue(label: "io.ghostex.notification-service", qos: .userInitiated)
+
+  private let lock = NSLock()
+  private var deliver: ((UNNotificationContent) -> Void)?
+  private var original: UNNotificationContent?
+
+  override func didReceive(
+    _ request: UNNotificationRequest,
+    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+  ) {
+    lock.lock()
+    deliver = contentHandler
+    original = request.content
+    lock.unlock()
+    let content = request.content
+    let pairingKey = pairingKey
+    workQueue.async { [weak self] in
+      let replaced = Self.decrypted(content, pairingKey: pairingKey)
+      self?.finish(with: replaced ?? content)
+    }
+  }
+
+  /// iOS's time is up: the alert shows as it came, unless the real text was delivered already.
+  override func serviceExtensionTimeWillExpire() {
+    lock.lock()
+    let content = original
+    lock.unlock()
+    if let content { finish(with: content) }
+  }
+
+  /// Delivers once; a second delivery (the decryption finishing after the time ran out) is dropped.
+  private func finish(with content: UNNotificationContent) {
+    lock.lock()
+    let handler = deliver
+    deliver = nil
+    original = nil
+    lock.unlock()
+    handler?(content)
+  }
+
+  /// The content with the decrypted title and body, or nil when anything is missing or fails.
+  static func decrypted(_ content: UNNotificationContent, pairingKey: (String) throws -> Data) -> UNNotificationContent? {
+    guard
+      let data = content.userInfo["data"] as? [AnyHashable: Any],
+      let machineId = data["machineId"] as? String
+    else { return nil }
+    let alert: GhostexAlertEnvelope.Alert
+    do {
+      alert = try GhostexAlertEnvelope.open(content.userInfo["envelope"], key: try pairingKey(machineId))
+    } catch {
+      // The generic text stays; the reason is not logged, as nothing about the alert's content may be.
+      return nil
+    }
+    guard let replaced = content.mutableCopy() as? UNMutableNotificationContent else { return nil }
+    replaced.title = alert.title
+    replaced.body = alert.body
+    return replaced
+  }
+}
+
+/// The pairing keys in the keychain group the app and its extensions share.
+///
+/// Working assumption until the pairing side is built: one generic password per paired computer, service
+/// `ghostex.pairing-key`, account the computer's id as the phone names it (`machineId`), 32 raw bytes, readable after
+/// the first unlock so a locked phone can decrypt.
+enum GhostexPairingKeys {
+  static let service = "ghostex.pairing-key"
+
+  enum Failure: Error {
+    case missing
+    case unreadable(OSStatus)
+  }
+
+  static func key(for machineId: String) throws -> Data {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: machineId,
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var item: CFTypeRef?
+    let status = SecItemCopyMatching(query as CFDictionary, &item)
+    if status == errSecItemNotFound { throw Failure.missing }
+    guard status == errSecSuccess, let key = item as? Data else { throw Failure.unreadable(status) }
+    return key
+  }
+}
