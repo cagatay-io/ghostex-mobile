@@ -12,6 +12,9 @@ final class GhostexNotificationService: UNNotificationServiceExtension {
   var pairingKey: (String) throws -> Data = GhostexPairingKeys.key(for:)
   /// Where the decryption runs, off the thread iOS calls the extension on.
   var workQueue = DispatchQueue(label: "io.ghostex.notification-service", qos: .userInitiated)
+  /// Runs on the expiry thread after it claimed the delivery and before it delivers; a test holds it there to show
+  /// that a decryption finishing meanwhile cannot deliver any more.
+  var afterExpiryRead: () -> Void = {}
 
   private let lock = NSLock()
   private var deliver: ((UNNotificationContent) -> Void)?
@@ -33,22 +36,30 @@ final class GhostexNotificationService: UNNotificationServiceExtension {
     }
   }
 
-  /// iOS's time is up: the alert shows as it came, unless the real text was delivered already.
+  /// iOS's time is up (iOS calls this on a thread of its own): the alert shows as it came, unless the real text was
+  /// delivered already. The handler and the original content are claimed together, so a decryption that finishes
+  /// from here on finds nothing to deliver.
   override func serviceExtensionTimeWillExpire() {
-    lock.lock()
-    let content = original
-    lock.unlock()
-    if let content { finish(with: content) }
+    let (handler, content) = claim()
+    afterExpiryRead()
+    if let handler, let content { handler(content) }
   }
 
   /// Delivers once; a second delivery (the decryption finishing after the time ran out) is dropped.
   private func finish(with content: UNNotificationContent) {
-    lock.lock()
-    let handler = deliver
-    deliver = nil
-    original = nil
-    lock.unlock()
+    let (handler, _) = claim()
     handler?(content)
+  }
+
+  /// Takes the handler and the original content out in one step; whoever takes them first delivers.
+  private func claim() -> (((UNNotificationContent) -> Void)?, UNNotificationContent?) {
+    lock.lock()
+    defer {
+      deliver = nil
+      original = nil
+      lock.unlock()
+    }
+    return (deliver, original)
   }
 
   /// The content with the decrypted title and body, or nil when anything is missing or fails.
