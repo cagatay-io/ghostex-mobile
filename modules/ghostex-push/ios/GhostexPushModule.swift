@@ -4,36 +4,45 @@ import UserNotifications
 
 /// JavaScript's door to the app's notifications through Apple's push service (`src/GhostexPush.ts`); the state and
 /// the delegate live in `GhostexPushCentre`. No notification categories or actions here.
+///
+/// Each instance is one JavaScript context. What it took and did not answer (a push in front, a background push) is
+/// answered when it goes away, and an instance that a reload has replaced no longer counts (`GhostexPushLedger`).
 public final class GhostexPushModule: Module {
+  /// Reads the provisioning profile once, off the JavaScript thread.
+  private static let environmentQueue = DispatchQueue(label: "io.ghostex.push-environment", qos: .utility)
+  private static let environment = GhostexPushEnvironment.resolve()
+
+  private var ledger: GhostexPushLedger { GhostexPushCentre.shared.ledger }
+
   public func definition() -> ModuleDefinition {
     Name("GhostexPush")
 
     Events(GhostexPushEvents.all)
 
     OnCreate {
-      GhostexPushCentre.shared.attach(self)
+      self.ledger.attach(self)
     }
 
     OnDestroy {
-      GhostexPushCentre.shared.detach()
+      self.ledger.detach(self)
     }
 
     // Which events have a JavaScript listener: an event without one is kept (taps, background pushes) or answered
     // natively (a push in front shows as it came).
-    OnStartObserving(GhostexPushEvents.deviceToken) { Self.observe(GhostexPushEvents.deviceToken, true) }
-    OnStopObserving(GhostexPushEvents.deviceToken) { Self.observe(GhostexPushEvents.deviceToken, false) }
-    OnStartObserving(GhostexPushEvents.registrationFailed) { Self.observe(GhostexPushEvents.registrationFailed, true) }
-    OnStopObserving(GhostexPushEvents.registrationFailed) { Self.observe(GhostexPushEvents.registrationFailed, false) }
-    OnStartObserving(GhostexPushEvents.tap) { Self.observe(GhostexPushEvents.tap, true) }
-    OnStopObserving(GhostexPushEvents.tap) { Self.observe(GhostexPushEvents.tap, false) }
-    OnStartObserving(GhostexPushEvents.foregroundPush) { Self.observe(GhostexPushEvents.foregroundPush, true) }
-    OnStopObserving(GhostexPushEvents.foregroundPush) { Self.observe(GhostexPushEvents.foregroundPush, false) }
-    OnStartObserving(GhostexPushEvents.backgroundPush) { Self.observe(GhostexPushEvents.backgroundPush, true) }
-    OnStopObserving(GhostexPushEvents.backgroundPush) { Self.observe(GhostexPushEvents.backgroundPush, false) }
+    OnStartObserving(GhostexPushEvents.deviceToken) { self.observe(GhostexPushEvents.deviceToken, true) }
+    OnStopObserving(GhostexPushEvents.deviceToken) { self.observe(GhostexPushEvents.deviceToken, false) }
+    OnStartObserving(GhostexPushEvents.registrationFailed) { self.observe(GhostexPushEvents.registrationFailed, true) }
+    OnStopObserving(GhostexPushEvents.registrationFailed) { self.observe(GhostexPushEvents.registrationFailed, false) }
+    OnStartObserving(GhostexPushEvents.tap) { self.observe(GhostexPushEvents.tap, true) }
+    OnStopObserving(GhostexPushEvents.tap) { self.observe(GhostexPushEvents.tap, false) }
+    OnStartObserving(GhostexPushEvents.foregroundPush) { self.observe(GhostexPushEvents.foregroundPush, true) }
+    OnStopObserving(GhostexPushEvents.foregroundPush) { self.observe(GhostexPushEvents.foregroundPush, false) }
+    OnStartObserving(GhostexPushEvents.backgroundPush) { self.observe(GhostexPushEvents.backgroundPush, true) }
+    OnStopObserving(GhostexPushEvents.backgroundPush) { self.observe(GhostexPushEvents.backgroundPush, false) }
 
     /// "granted" (also provisional and ephemeral), "denied" or "undetermined", without asking.
     AsyncFunction("permissionState") { () async -> String in
-      await Self.permissionState()
+      GhostexPushPermission.state(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
     }
 
     /// Shows the system prompt when nobody answered yet, then returns the state.
@@ -46,7 +55,7 @@ public final class GhostexPushModule: Module {
       } catch {
         throw PushPermissionException()
       }
-      return await Self.permissionState()
+      return GhostexPushPermission.state(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
     }
 
     /// Asks iOS for the device token; it arrives as `onDeviceToken` (or `onRegistrationFailed`) and stays readable
@@ -60,10 +69,11 @@ public final class GhostexPushModule: Module {
       GhostexPushCentre.shared.deviceToken
     }
 
-    /// Apple's service the token belongs to: "sandbox" for development-signed builds, else "production".
-    Function("environment") { () -> String in
-      GhostexPushEnvironment.current().rawValue
-    }
+    /// Apple's service the token belongs to: "sandbox" for development-signed builds, else "production". The first
+    /// call reads the embedded provisioning profile on a queue of its own; later calls get the kept result.
+    AsyncFunction("environment") { () -> String in
+      Self.environment.rawValue
+    }.runOnQueue(Self.environmentQueue)
 
     /// Whether this module, not another part of the app, receives the notification centre's calls.
     Function("ownsNotificationCentre") { () -> Bool in
@@ -89,42 +99,27 @@ public final class GhostexPushModule: Module {
 
     /// The taps that came before the app listened (the tap that launched it), each once.
     Function("takePendingTaps") { () -> [[String: Any]] in
-      GhostexPushCentre.shared.takePendingTaps()
+      self.ledger.takePendingTaps()
     }
 
     /// The app's answer to `onForegroundPush`: true when it takes the push (iOS shows nothing of it).
     Function("answerForegroundPush") { (id: String, taken: Bool) in
-      GhostexPushCentre.shared.answerForegroundPush(id: id, taken: taken)
+      self.ledger.answerForeground(id: id, taken: taken)
     }
 
-    /// The background pushes still waiting for the app's answer.
+    /// The background pushes no JavaScript context took yet, now this one's to answer.
     Function("pendingBackgroundPushes") { () -> [[String: Any]] in
-      GhostexPushCentre.shared.pendingBackgroundPushes()
+      self.ledger.takePendingBackground(by: self)
     }
 
     /// The app's answer to `onBackgroundPush`: "newData", "noData" or "failed".
     Function("completeBackgroundPush") { (id: String, result: String) in
-      let fetchResult: UIBackgroundFetchResult
-      switch result {
-      case "newData": fetchResult = .newData
-      case "noData": fetchResult = .noData
-      default: fetchResult = .failed
-      }
-      GhostexPushCentre.shared.completeBackgroundPush(id: id, result: fetchResult)
+      self.ledger.completeBackground(id: id, result: GhostexFetchResult(rawValue: result) ?? .failed)
     }
   }
 
-  private static func observe(_ event: String, _ on: Bool) {
-    GhostexPushCentre.shared.setObserved(event, on)
-  }
-
-  private static func permissionState() async -> String {
-    switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
-    case .authorized, .provisional, .ephemeral: return "granted"
-    case .denied: return "denied"
-    case .notDetermined: return "undetermined"
-    @unknown default: return "undetermined"
-    }
+  private func observe(_ event: String, _ on: Bool) {
+    ledger.setObserved(event, on, by: self)
   }
 }
 
@@ -137,49 +132,6 @@ struct PushPostRequest: Record {
   @Field var threadId: String?
   /// The routing identifiers a tap needs; never shown.
   @Field var data: [String: Any] = [:]
-}
-
-/// Apple's push service a device token belongs to. A development-signed build carries its provisioning profile
-/// with `aps-environment` "development"; App Store and TestFlight builds carry none and use production.
-enum GhostexPushEnvironment: String {
-  case sandbox
-  case production
-
-  static func current() -> GhostexPushEnvironment {
-    #if targetEnvironment(simulator)
-    return .sandbox
-    #else
-    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") else {
-      return .production
-    }
-    do {
-      return environment(ofProfile: try Data(contentsOf: url))
-    } catch {
-      // A profile the app cannot read is not a development one it could prove; App Store builds have none.
-      return .production
-    }
-    #endif
-  }
-
-  /// The profile is a signed container around a property list; the list is read as it stands in it.
-  static func environment(ofProfile profile: Data) -> GhostexPushEnvironment {
-    guard
-      let start = profile.range(of: Data("<?xml".utf8)),
-      let end = profile.range(of: Data("</plist>".utf8), in: start.lowerBound..<profile.endIndex)
-    else { return .production }
-    let plist: Any
-    do {
-      plist = try PropertyListSerialization.propertyList(
-        from: profile.subdata(in: start.lowerBound..<end.upperBound), format: nil
-      )
-    } catch {
-      return .production
-    }
-    guard
-      let entitlements = (plist as? [String: Any])?["Entitlements"] as? [String: Any]
-    else { return .production }
-    return entitlements["aps-environment"] as? String == "development" ? .sandbox : .production
-  }
 }
 
 final class PushPermissionException: Exception, @unchecked Sendable {
