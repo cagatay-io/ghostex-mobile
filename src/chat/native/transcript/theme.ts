@@ -4,7 +4,7 @@
  *
  * Each value is the desktop's `ChatAppearance` (apps/desktop/src/app/native_chat/appearance.rs). Text, status and
  * control roles are fixed per appearance; the surfaces (page, bubble, cards, composer, menus) are the desktop's
- * steps off the chat's own work-area colour, so a theme preset carries into all of them. Over the phone's former
+ * steps off the chat's own work-area colour, so a theme's colour carries into all of them. Over the phone's former
  * fixed backgrounds (`#0e0e0e` dark, `#fdfdfd` light) the steps land on the values the phone drew before.
  *
  * CDXC:Theming WHY: the phone copies the Mac app's theme functions. The chat's appearance is the
