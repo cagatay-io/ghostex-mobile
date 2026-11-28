@@ -2086,21 +2086,26 @@ export default function SessionsScreen({ navigation }: Props) {
         visible={sessionSearch !== null}
         machines={machines}
         projectHistory={sessionSearch?.kind === 'projectHistory' ? sessionSearch.scope : null}
-        onOpen={(target, session) => {
+        onOpen={(target, session, chatSearchQuery) => {
           setSessionSearch(null);
           // A result can come from another computer; show that computer's list, as if the row had been tapped there.
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, session.sessionId);
-          void attach(target, session);
+          void attach(target, session, chatSearchQuery ? { chatSearchQuery } : undefined);
         }}
-        onRestore={async (target, closed) => {
+        onRestore={async (target, closed, chatSearchQuery) => {
           // A failure here stays in the search panel, which shows it under the field.
           const restored = await restoreClosedSession(target, closed);
           await refreshMachine(target);
           setSessionSearch(null);
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, restored.sessionId);
-          void attachCreated(target, restored.sessionId).catch((error: unknown) => {
+          void attachCreated(
+            target,
+            restored.sessionId,
+            undefined,
+            chatSearchQuery ? { chatSearchQuery, projectId: restored.projectId } : undefined,
+          ).catch((error: unknown) => {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
         }}

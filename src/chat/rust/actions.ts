@@ -78,7 +78,7 @@ export type ActionFields = {
   answerSecretRequest: { requestId: string; secret?: string; decline?: boolean };
   /** One button of a thread's approval card relayed to its coordinator's chat (core `extras/relayed_approvals.rs`). */
   answerRelayedApproval: { key: string; choice: number };
-  searchOpen: {};
+  searchOpen: { query?: string };
   searchClose: {};
   searchQuery: { query: string };
   searchNext: {};
