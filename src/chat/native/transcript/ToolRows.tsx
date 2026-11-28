@@ -536,11 +536,6 @@ const ToolRow = memo(function ToolRow({
       {status === 'done' ? <Glyph name="check" size={13} color={successTone(theme.light)} /> : null}
       {status === 'failed' ? <Glyph name="x" size={13} color={theme.error} /> : null}
       {status === 'stopped' ? <Glyph name="x" size={13} color={theme.muted} /> : null}
-      {/* A command still running opens onto its live output (gx-chat-core
-          `session::terminal::live_command_output`, where the user's decision is). */}
-      {status === 'running' && tool.glyph === 'terminal' && hasDetail ? (
-        <FoldChevron open={expanded} size={12} color={theme.muted} />
-      ) : null}
     </Pressable>
   );
   return (
@@ -613,9 +608,6 @@ function ToolDetail({
   if (expanded && detail !== null) {
     const input = str(detail, 'input');
     const fullOutput = str(detail, 'output');
-    // While the command runs, what its terminal shows so far, newest line last (at most a box of
-    // lines, gx-chat-core `LIVE_COMMAND_OUTPUT_LINES`).
-    const liveOutput = str(detail, 'liveOutput');
     // Tool call lines show a long output's first lines and a button for the rest (`ToolCard.tsx`).
     const outputLines = fullOutput.split('\n');
     const capped = toolLines === true && !showAll && outputLines.length > LINE_OUTPUT_LINES;
@@ -656,17 +648,6 @@ function ToolDetail({
           <ShowAllLines key="show-all" count={outputLines.length} onPress={() => setShowAll(true)} />,
         );
       }
-    }
-    if (output.length === 0 && liveOutput.length > 0) {
-      parts.push(
-        <ToolBody
-          key="live-output"
-          label="Output"
-          content={liveOutput}
-          failed={false}
-          copyText={parts.length === 0 ? copyText : ''}
-        />,
-      );
     }
     if (parts.length > 0 && description.length > 0) parts.unshift(<ToolDescription key="description" text={description} />);
     if (parts.length > 0) {
