@@ -67,8 +67,10 @@ import {
   startVoiceAgentRead,
   startVoiceAgentSave,
   voiceAgentOperation,
+  voiceAgentReadOutWrites,
   voiceAgentUnclearChange,
   voiceAgentUnsettledWrite,
+  type ReadOutWrites,
   type UnclearChange,
   type VoiceAgentRead,
   type VoiceAgentReadOutcome,
@@ -438,6 +440,8 @@ function CallModeSection({
   // This computer's unclear change, read from voice/voiceAgentSaves.ts while drawing, so another computer never shows
   // it; closing it draws the page again through `redraw`.
   const unclear = voiceAgentUnclearChange(machine.id);
+  // This computer's read-out saves whose outcome is unclear, read the same way.
+  const readOutWrites = voiceAgentReadOutWrites(machine.id);
   const inFlight = voiceAgentOperation(machine.id);
   const [, redraw] = useState(0);
   const name = computerName(machine);
@@ -539,13 +543,19 @@ function CallModeSection({
    * Sends `save` only while nothing else is in flight, with every control locked until it is answered (see
    * `showSave`). Once the computer took it, `confirmed` shows the saved value; without it the computer is read again.
    * `language` is the language whose turn words a save of the language or of turn words concerns; for such a save an
-   * unclear outcome also opens the notice to check the turn words.
+   * unclear outcome also opens the notice to check the turn words. `readOutChange` is the read-out level a save asks
+   * for; it becomes that row's last choice, and an unclear outcome adds it to the row's unclear writes.
    */
-  const saveThen = (save: () => Promise<string | null>, confirmed: (() => void) | undefined, language?: string) => {
+  const saveThen = (
+    save: () => Promise<string | null>,
+    confirmed: (() => void) | undefined,
+    language?: string,
+    readOutChange?: { kind: VoiceReadOutKind; level: string },
+  ) => {
     if (operation.current.phase !== 'idle' || voiceAgentOperation(machine.id) !== undefined) return;
     const generation = ++operation.current.generation;
     setProblem(null);
-    const outcome = startVoiceAgentSave(machine.id, save, language);
+    const outcome = startVoiceAgentSave(machine.id, save, language, readOutChange);
     enter('saving');
     showSave(generation, outcome, confirmed);
   };
@@ -628,15 +638,18 @@ function CallModeSection({
 
   /**
    * Saves one read-out setting. Once the computer took it, the page reads the computer again and shows what it
-   * reports, never the level sent.
+   * reports, never the level sent. The level already shown is saved again only while that row has an unclear write,
+   * so the user can state their choice again; that save does not settle the unclear write.
    *
    * CDXC:VoiceMode 2026-11-28 WHY: a read-out level shows only once the computer reported it, as with the call mode and the language: a saved change is followed by a read of the computer (its answer is keyed by settings-file keys, so the read is the plain source of what it saved), a refusal by its reason and a read, and an unclear outcome keeps the last read level until Try again reads again. Only the changed kind is sent, so a change made on the desktop meanwhile to another kind is kept.
+   * SEE-ALSO: why a row with an unclear write never shows its level as settled, and when that ends, is in voice/voiceAgentSaves.ts (`voiceAgentReadOutWrites`).
    */
   const chooseReadOut = (kind: VoiceReadOutKind, level: string) => {
     setReadOutOpen(null);
-    if (readOut === null || level === readOut.levels[kind]) return;
+    const unclearWrites = readOutWrites[kind]?.unclear ?? [];
+    if (readOut === null || (level === readOut.levels[kind] && unclearWrites.length === 0)) return;
     const change: Partial<Record<VoiceReadOutKind, string>> = { [kind]: level };
-    saveThen(() => saveComputerVoiceAgent(machine, { readOut: change }), undefined);
+    saveThen(() => saveComputerVoiceAgent(machine, { readOut: change }), undefined, undefined, { kind, level });
   };
 
   const status =
@@ -781,6 +794,7 @@ function CallModeSection({
           {readOut !== null ? (
             <ReadOutBlock
               readOut={readOut}
+              writes={readOutWrites}
               name={name}
               locked={locked}
               waiting={waiting}
@@ -921,6 +935,7 @@ function TurnWordsBlock({
  */
 function ReadOutBlock({
   readOut,
+  writes,
   name,
   locked,
   waiting,
@@ -930,6 +945,8 @@ function ReadOutBlock({
   onChoose,
 }: {
   readOut: VoiceAgentReadOut;
+  /** This computer's read-out saves by kind: unclear writes, and earlier changes applied after the user's. */
+  writes: Partial<Record<VoiceReadOutKind, ReadOutWrites>>;
   name: string;
   locked: boolean;
   /** A read or save is in flight (not only waiting for Try again). */
@@ -943,9 +960,41 @@ function ReadOutBlock({
 }) {
   const styles = useSettingsStyles();
   const opened = VOICE_READ_OUT_KINDS.find((entry) => entry.kind === open);
+  const unconfirmed = VOICE_READ_OUT_KINDS.flatMap((entry) => {
+    const asked = writes[entry.kind]?.unclear ?? [];
+    return asked.length > 0 ? [{ ...entry, asked: asked.map(voiceReadOutLevelLabel).join(' or ') }] : [];
+  });
+  const overtaken = VOICE_READ_OUT_KINDS.flatMap((entry) => {
+    const { overtaken: applied, chosen } = writes[entry.kind] ?? {};
+    return applied !== undefined && chosen !== undefined && applied === readOut.levels[entry.kind]
+      ? [{ ...entry, applied: voiceReadOutLevelLabel(applied), chosen: voiceReadOutLevelLabel(chosen) }]
+      : [];
+  });
+  /** The row's level, never presented as settled while a write of that row is unclear or overtook the user's. */
+  const rowLevel = (kind: VoiceReadOutKind): string => {
+    const level = voiceReadOutLevelLabel(readOut.levels[kind]);
+    const pending = unconfirmed.find((entry) => entry.kind === kind);
+    if (pending !== undefined) return `${level}, may still change to ${pending.asked}`;
+    const applied = overtaken.find((entry) => entry.kind === kind);
+    return applied !== undefined ? `${level}, applied after your change to ${applied.chosen}` : level;
+  };
   return (
     <>
       <SectionHeader title="Read-out" />
+      {/* Outside the rows, so they are announced while the rows are locked. */}
+      {unconfirmed.length > 0 ? (
+        <NoticeCard
+          title="Read-out change not confirmed"
+          detail={`${name} didn't confirm ${unconfirmed.map((entry) => `${entry.label} › ${entry.asked}`).join(', ')}. It may still change to that later, even after another change; the phone can't tell when or whether, so this note stays until a read shows it.`}
+        />
+      ) : null}
+      {overtaken.map((entry) => (
+        <NoticeCard
+          key={entry.kind}
+          title="An earlier change was applied"
+          detail={`${name} applied an earlier change after yours: ${entry.label} is ${entry.applied}, not ${entry.chosen}. Set it again if you want ${entry.chosen}.`}
+        />
+      ))}
       <View
         pointerEvents={locked ? 'none' : 'auto'}
         accessible={locked}
@@ -957,7 +1006,7 @@ function ReadOutBlock({
           <LinkRow
             key={entry.kind}
             title={entry.label}
-            description={voiceReadOutLevelLabel(readOut.levels[entry.kind])}
+            description={rowLevel(entry.kind)}
             onPress={() => onOpen(entry.kind)}
           />
         ))}

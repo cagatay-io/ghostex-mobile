@@ -1349,7 +1349,7 @@ export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): 
   if (level === 'summarize') return 'In a few words.';
   if (level === 'whole') {
     return kind === 'questions'
-      ? 'The question and every option, in plain words, up to 600 characters of the question and 200 of each option. Code, paths and links in them are summarized.'
+      ? "The question and every option, in plain words, up to 600 characters of the question, 200 of each option and 300 of an option's description. Code, paths and links in them are summarized."
       : 'Read in full.';
   }
   if (level !== 'omit') return undefined;
@@ -1357,9 +1357,9 @@ export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): 
     case 'questions':
       return 'Only says a question is waiting. You answer by its number or in the app.';
     case 'diffs':
-      return "An approval's change isn't sent to OpenAI or xAI. You can still approve or deny it by voice without hearing it.";
+      return "An approval's change isn't sent to OpenAI or xAI. Where that approval can be answered by voice, you can approve or deny it without hearing it.";
     case 'commands':
-      return "An approval's command isn't sent to OpenAI or xAI. You can still approve or deny it by voice without hearing it.";
+      return "An approval's command isn't sent to OpenAI or xAI. Where that approval can be answered by voice, you can approve or deny it without hearing it.";
     case 'code':
       return 'Only says there is code.';
     case 'paths':
@@ -1371,7 +1371,7 @@ export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): 
 
 /** Settings › Voice's note under the Read-out rows. */
 export const VOICE_READ_OUT_NOTE =
-  "Omit for Diffs or Commands: Ghostex doesn't send an approval's change or command to OpenAI or xAI, and you can still approve or deny it by voice without hearing it. An agent's own messages can still contain them. The other Omit settings only change what the agent says aloud.";
+  "Omit for Diffs or Commands: Ghostex doesn't send an approval's change or command to OpenAI or xAI. Where the approval can be answered by voice, you can do it without hearing it; some approvals can only be answered in the terminal. A session's own chat messages can still contain them. The other Omit settings only change what the agent says aloud.";
 
 /** A locale's primary language subtag, lowercase: "de" from "de-DE"; undefined when it has none. */
 export function primaryLanguage(locale: string): string | undefined {
