@@ -96,6 +96,12 @@ export function RelayedApprovalCard({
               lessLabel="Show less"
             />
           ) : null,
+          // The computer's own cut of the command ("12 more lines in the terminal"), as on the thread's own card.
+          code.length > 0 && str(card, 'codeCut').length > 0 ? (
+            <Text key="code-cut" style={styles.tip}>
+              {str(card, 'codeCut')}
+            </Text>
+          ) : null,
           reason.length > 0 ? (
             <ApprovalSpansText key="reason" display={card.reasonDisplay} fallback={reason} style={styles.reason} />
           ) : null,

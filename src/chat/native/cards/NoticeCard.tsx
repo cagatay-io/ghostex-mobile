@@ -562,7 +562,14 @@ export function NoticeCard({
           ? str(approval, 'title')
           : (panel && str(obj(dialog?.presentation), 'title')) || str(notice, 'title')
       }
-      titleDisplay={approval !== null ? approval.titleDisplay : notice.titleDisplay}
+      // The spans belong to the title that is drawn: a panel's own title is not the notice's.
+      titleDisplay={
+        approval !== null
+          ? approval.titleDisplay
+          : panel && str(obj(dialog?.presentation), 'title').length > 0
+            ? undefined
+            : notice.titleDisplay
+      }
       detail={approval !== null ? str(approval, 'source') : undefined}
       detailDisplay={approval !== null ? approval.sourceDisplay : undefined}
       trailing={

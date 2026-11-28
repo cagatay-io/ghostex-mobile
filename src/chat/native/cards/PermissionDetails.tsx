@@ -56,7 +56,6 @@ export function PermissionDetails({
           {showFull ? (
             <ScrollView style={styles.codeScroll} nestedScrollEnabled>
               <ApprovalSpansText display={codeDisplay} fallback={code} expanded style={styles.mono} selectable />
-              {str(approval, 'codeCut').length > 0 ? <Text style={styles.more}>{str(approval, 'codeCut')}</Text> : null}
             </ScrollView>
           ) : (
             <ApprovalSpansText display={codeDisplay} fallback={code} expanded={false} style={styles.mono} selectable />
@@ -82,6 +81,9 @@ export function PermissionDetails({
               <Text style={styles.more}>{codeOpen ? 'Show less' : 'Show full command'}</Text>
             </Pressable>
           ) : null}
+          {/* The computer's own cut of the command ("12 more lines in the terminal") stays under it whether or not the
+              card shortened what it was given: the end shown above is not the command's end (desktop `permission_card.rs`). */}
+          {str(approval, 'codeCut').length > 0 ? <Text style={styles.more}>{str(approval, 'codeCut')}</Text> : null}
         </View>
       ) : null}
       {reason !== null ? (
