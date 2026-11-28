@@ -1282,7 +1282,7 @@ function voiceAgentLanguageFrom(machine: MachineConnectionTarget, result: Record
  * levels the computer offers for it, in its order. The levels are the computer's words ("whole", "summarize", "omit",
  * or one a later computer adds), so a level a newer computer offers shows without a phone update.
  *
- * CDXC:VoiceMode 2026-11-28 SEE-ALSO: the six read-out settings, their defaults (today's read-out) and what each level does are the user's DECISION in server/src/voice_agent/read_out.rs, which holds them per computer; Settings › Voice shows them in a Read-out section and saves one kind at a time.
+ * CDXC:VoiceMode 2026-11-28 SEE-ALSO: the six read-out settings, their defaults (today's read-out) and what each level does are explained in server/src/voice_agent/read_out.rs (CDXC:VoiceMode 2026-11-28 WHY), which holds them per computer; Settings › Voice shows them in a Read-out section and saves one kind at a time.
  */
 export type VoiceReadOutKind = 'questions' | 'diffs' | 'commands' | 'code' | 'paths' | 'longAnswers';
 
