@@ -68,6 +68,8 @@ export type ActionFields = {
   useCoordinatorIntroExample: { example: string; text: string; start?: number; end?: number };
   /** The grouped background-task row's fold. Desktop: `background_tasks.rs`. */
   toggleBackgroundTasks: { open: boolean };
+  /** Stop all running background work for this session (Background pill sheet). Desktop: `background_tasks.rs`. */
+  stopBackgroundWork: {};
   /** Open one of the coordinator's threads: gxserver resumes it if closed, then the host opens its tab. */
   openCoordinatorThread: { projectId: string; sessionId: string };
   openSideChat: { projectId: string; sessionId: string };
