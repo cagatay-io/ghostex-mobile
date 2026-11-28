@@ -5,8 +5,8 @@
  * CDXC:Notifications 2026-11-29 DECISION: the phone gets the computer's separate needs you sound (Q5431). The user
  * picked, on the mockup: "own" (the phone picks its own Agent finished sound and Agent needs you sound, from the
  * computer's sound list), finished sound starts as "two-tone-1" (Two Tone 1, the computer's default, so phones that
- * update hear it instead of the earlier chime), needs you sound starts as "ping-double" (Ping Double). Standard is
- * the chime the phone played before; Same as finished plays the finished sound.
+ * update hear it instead of the earlier chime), needs you sound starts as "ping-double" (Ping Double, the computer's
+ * `pingdouble`). Standard is the chime the phone played before; Same as finished plays the finished sound.
  * SEE-ALSO: packages/settings-catalog/src/data/completion_sound.rs (the computer's list; keep in lockstep),
  * modules/ghostex-native/ios/Sounds/ and modules/ghostex-native/android/src/main/res/raw/ (the bundled files,
  * `gxsound_<value with _>`), server/src/push/sounds.rs (the push's sound).
@@ -55,7 +55,7 @@ export const STANDARD_SOUND = 'standard';
 export const SAME_AS_FINISHED = 'same';
 
 export const DEFAULT_FINISHED_SOUND = 'two-tone-1';
-export const DEFAULT_NEEDS_YOU_SOUND = 'ping-double';
+export const DEFAULT_NEEDS_YOU_SOUND = 'pingdouble';
 
 const BUNDLED_VALUES = new Set(BUNDLED_SOUNDS.map((sound) => sound.value));
 
