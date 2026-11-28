@@ -153,6 +153,14 @@ const GLYPHS = {
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
   ],
   'info-circle': ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 9h.01', 'M11 12h1v4h1'],
+  // Tabler git-fork, the "Forked from" line's glyph (desktop `titlebar/git-fork.svg`).
+  'git-fork': [
+    'M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2',
+    'M12 12l0 4',
+  ],
   'git-branch': [
     'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
     'M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
