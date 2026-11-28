@@ -10,10 +10,11 @@ import { Text, View } from 'react-native';
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { APPROVAL_ASK_FALLBACK, APPROVAL_TITLE_FALLBACK, RECONNECTING_NOTE, approvalAnswer } from './answers';
+import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { Glyph } from './icons';
 import { str } from './json';
 import { useCardText } from './primitives';
-import { CommandBox, PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
+import { PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 
 function withAlpha(hex: string, alpha: number): string {
@@ -37,9 +38,17 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
   const summary = str(prompt, 'summary');
   const tool = str(prompt, 'tool');
   const reason = (card.approvalReason ?? '').trim() || str(prompt, 'reason');
+  const display = card.approvalDisplay;
   const body =
     summary.length > 0
-      ? [<CommandBox key="command" command={summary} shell={isShellTool(tool)} />]
+      ? [
+          <ApprovalCommandBox
+            key="command"
+            display={display?.command}
+            command={summary}
+            shell={isShellTool(tool)}
+          />,
+        ]
       : [
           <Text key="ask" style={cardText.prose}>
             {card.approvalAsk || APPROVAL_ASK_FALLBACK}
@@ -59,7 +68,7 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
         <View style={styles.reasonIcon}>
           <Glyph name={look.icon} size={14} color={hue} />
         </View>
-        <Text style={styles.reasonBody}>{reason}</Text>
+        <ApprovalSpansText display={display?.reason} fallback={reason} style={styles.reasonBody} />
       </View>,
     );
   }
@@ -75,6 +84,7 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
       tone="approval"
       title={card.approvalTitle || APPROVAL_TITLE_FALLBACK}
       detail={card.approvalDetail}
+      detailDisplay={display?.detail}
       trailing={pending ? undefined : <ToneDismiss onPress={() => dispatch({ type: 'questionCancel' })} />}
       body={dimPending(body, pending)}
       footerStart={

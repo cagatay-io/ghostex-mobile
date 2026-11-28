@@ -1448,6 +1448,24 @@ export type HostActionRow = {
 /** One row of More actions > Skills (core `composer/ghostex_skills.rs`). */
 export type GhostexSkill = { name: string; description?: string | null; invocation?: string | null };
 
+export type ApprovalTextSpan = { kind: 'text' | 'marker' | 'gap'; text: string };
+
+export type ApprovalDisplay = {
+  short?: ApprovalTextSpan[];
+  full: ApprovalTextSpan[];
+  hasHidden?: boolean;
+  hiddenCount?: number;
+  omittedChars?: number;
+  previewText: string;
+  fullText: string;
+};
+
+export type ApprovalCardDisplay = {
+  command?: ApprovalDisplay;
+  detail?: ApprovalDisplay;
+  reason?: ApprovalDisplay;
+};
+
 export type QuestionCard = {
   visible: boolean;
   /** Which question of the set the card shows. */
@@ -1465,6 +1483,8 @@ export type QuestionCard = {
   approvalDetail?: string;
   /** Optional brief note explaining why an approval still reached the user (e.g. in Full access). */
   approvalReason?: string;
+  /** Processed approval display spans (hidden/bidi/control/escape markers + start/end shortening). */
+  approvalDisplay?: ApprovalCardDisplay;
   /** The answer went out while gxserver was away and goes again once it is back. */
   reconnecting?: boolean;
 };
