@@ -674,7 +674,7 @@ export function restartSessionCommand(sessionId: string): string {
 
 /**
  * Fork: `ghostex fork-session --session-id <id> [--message-id <id>] --json` (daemon-side fork). With a message id the
- * fork's conversation ends at that message (a chat message's Fork from here, Claude Code only).
+ * fork's conversation ends at that message (a chat message's Fork from here).
  */
 export function forkSessionCommand(sessionId: string, messageId?: string): string {
   const base = `ghostex fork-session --session-id ${shellQuote(requireId(sessionId, 'session id'))}`;
@@ -683,6 +683,16 @@ export function forkSessionCommand(sessionId: string, messageId?: string): strin
       ? ` --message-id ${shellQuote(requireId(messageId, 'message id'))}`
       : '';
   return `${base}${atMessage} --json`;
+}
+
+/**
+ * Bring back a fork to its parent chat: `ghostex bring-back-fork --session-id <id> [--project-id <id>] --json`.
+ */
+export function bringBackForkCommand(sessionId: string, projectId?: string): string {
+  return (
+    `ghostex bring-back-fork --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    `${projectFlag(projectId)} --json`
+  );
 }
 
 /**

@@ -340,6 +340,7 @@ export type ActionFields = {
   /** The model picker's "+": Settings › Agents on desktop, this computer's Agent CLIs on the phone. */
   openAgentSettings: {};
   selectForkBranch: { [field: string]: unknown };
+  bringBackFork: {};
 
   // ---- context ------------------------------------------------------------------------------
   contextEdit: { id?: string };
