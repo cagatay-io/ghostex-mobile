@@ -1307,7 +1307,10 @@ export type VoiceAgentReadOut = {
  * The read-out fields of a `readVoiceAgent` answer, or null from a gxserver without them (its read-out is today's, the
  * defaults). A kind the phone does not know is left out: it has no label for it.
  */
-function voiceAgentReadOutFrom(machine: MachineConnectionTarget, result: Record<string, unknown>): VoiceAgentReadOut | null {
+function voiceAgentReadOutFrom(
+  machine: MachineConnectionTarget,
+  result: Record<string, unknown>,
+): VoiceAgentReadOut | null {
   const { readOut, readOutOptions } = result;
   if (readOut === undefined && readOutOptions === undefined) return null;
   const levels: Partial<Record<VoiceReadOutKind, string>> = {};
