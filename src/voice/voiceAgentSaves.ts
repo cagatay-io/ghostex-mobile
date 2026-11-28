@@ -9,7 +9,7 @@
  * WHY: the page dropped what happened while it was closed, so leaving Settings › Voice before a save's outcome lost the notice, and a reopened page let the user switch computers while the save was still in flight.
  */
 
-import type { VoiceAgentLanguage, VoiceCallMode } from './conversation';
+import type { VoiceAgentLanguage, VoiceAgentReadOut, VoiceCallMode } from './conversation';
 
 /** What a read of the computer's voice agent settings returned (`readComputerCallMode` in conversation.ts). */
 export type VoiceAgentRead = {
@@ -18,6 +18,8 @@ export type VoiceAgentRead = {
   waitForReply: boolean | null;
   /** `null`: a computer too old to have a language setting and turn words per language. */
   agentLanguage: VoiceAgentLanguage | null;
+  /** `null`: a computer without read-out settings. */
+  readOut: VoiceAgentReadOut | null;
 };
 
 /**

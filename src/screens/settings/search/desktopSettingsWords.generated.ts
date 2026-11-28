@@ -1864,6 +1864,74 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "voiceAgentReadCode": {
+    "title": "Code",
+    "subtitle": "Summarize: the agent describes code in a few words and never reads it out. Omit: it only says there is code. The provider still gets the text the code is in.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadCommands": {
+    "title": "Commands",
+    "subtitle": "Summarize: the agent says in a few words what an approval's command does. Omit: Ghostex doesn't send an approval's command to the voice provider at all; the agent says its content is hidden and you can still approve or deny it by voice.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadDiffs": {
+    "title": "Diffs",
+    "subtitle": "Summarize: the agent says in a few words what an approval would change. Omit: Ghostex doesn't send an approval's change to the voice provider at all; the agent says its content is hidden and you can still approve or deny it by voice.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadLongAnswers": {
+    "title": "Long answers",
+    "subtitle": "Summarize: the agent retells a long message in its own words. Omit: it only says the message is long, and you read it in the app. The provider still gets the message.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadPaths": {
+    "title": "File paths",
+    "subtitle": "Summarize: the agent names files and folders in a few words and never reads a path out. Omit: it leaves them out. The provider still gets the text the paths are in.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadQuestions": {
+    "title": "Questions and options",
+    "subtitle": "Whole: the agent says a question and every option in plain words, summarizing code, paths, commands and links inside them. Summarize: the gist in a few words. Omit: it only says that a question waits; you answer by the option's number or in the app. The provider still gets the question's text. A question card gives it up to 600 characters of the question, 200 of each option and 300 of an option's description; a Ghostex form or Live page up to 400 of a question, 300 of its detail, 200 of each option and of its detail, and 200 of the form's title.",
+    "options": [
+      "Whole",
+      "whole",
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
   "voiceAgentTurnWords": {
     "title": "Turn words",
     "subtitle": "The words that end your turn, separated by commas, for one language at a time: English \"reply\", \"over\" and \"go ahead\", German \"fertig\" and \"antworte\", and the English ones for any other language until you set some. Up to 8, each up to 40 characters. Reset to defaults puts that language's own words back.",

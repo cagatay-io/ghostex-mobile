@@ -1138,7 +1138,13 @@ export function setCallMode(mode: VoiceCallMode): void {
 export async function readComputerCallMode(
   machine: MachineConnectionTarget,
 ): Promise<
-  { mode: VoiceCallMode; waitForReply: boolean | null; agentLanguage: VoiceAgentLanguage | null } | { error: string }
+  | {
+      mode: VoiceCallMode;
+      waitForReply: boolean | null;
+      agentLanguage: VoiceAgentLanguage | null;
+      readOut: VoiceAgentReadOut | null;
+    }
+  | { error: string }
 > {
   try {
     const answer = await chatMachineLink(machine).rpc('readVoiceAgent', {}, READ_TIMEOUT_MS);
@@ -1155,6 +1161,7 @@ export async function readComputerCallMode(
       // `null`: an older gxserver without "Answer when I say "reply"" (server/src/voice_agent/keys.rs).
       waitForReply: typeof result.waitForReply === 'boolean' ? result.waitForReply : null,
       agentLanguage: voiceAgentLanguageFrom(machine, result),
+      readOut: voiceAgentReadOutFrom(machine, result),
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Couldn't reach your computer." };
@@ -1178,13 +1185,15 @@ export async function saveComputerCallMode(
 
 /**
  * One change Settings › Voice saves in the computer's voice agent settings: "Answer when I say …"
- * (`voiceAgentWaitForReply`), the language (`voiceAgentLanguage`), or one language's turn words
- * (`voiceAgentTurnWords`; an empty list brings back that language's defaults).
+ * (`voiceAgentWaitForReply`), the language (`voiceAgentLanguage`), one language's turn words
+ * (`voiceAgentTurnWords`; an empty list brings back that language's defaults), or read-out settings
+ * (`readOut`, only the kinds sent are changed).
  */
 export type VoiceAgentSettingsChange =
   | { waitForReply: boolean }
   | { language: string }
-  | { turnWordsLanguage: string; turnWords: string[] };
+  | { turnWordsLanguage: string; turnWords: string[] }
+  | { readOut: Partial<Record<VoiceReadOutKind, string>> };
 
 /**
  * Saves `change` on `machine` through gxserver's `setVoiceAgentSettings`; answers gxserver's own
@@ -1267,6 +1276,102 @@ function voiceAgentLanguageFrom(machine: MachineConnectionTarget, result: Record
     turnWordDefaults,
   };
 }
+
+/**
+ * What the voice agent reads out (`readVoiceAgent`'s `readOut` and `readOutOptions`): each kind's saved level and the
+ * levels the computer offers for it, in its order. The levels are the computer's words ("whole", "summarize", "omit",
+ * or one a later computer adds), so a level a newer computer offers shows without a phone update.
+ *
+ * CDXC:VoiceMode 2026-11-28 SEE-ALSO: the six read-out settings, their defaults (today's read-out) and what each level does are the user's DECISION in server/src/voice_agent/read_out.rs, which holds them per computer; Settings › Voice shows them in a Read-out section and saves one kind at a time.
+ */
+export type VoiceReadOutKind = 'questions' | 'diffs' | 'commands' | 'code' | 'paths' | 'longAnswers';
+
+/** The read-out rows in the desktop's order and with its labels; `noun` is what the row's sheet names. */
+export const VOICE_READ_OUT_KINDS: readonly { kind: VoiceReadOutKind; label: string; noun: string }[] = [
+  { kind: 'questions', label: 'Questions and options', noun: 'questions and their options' },
+  { kind: 'diffs', label: 'Diffs', noun: 'diffs' },
+  { kind: 'commands', label: 'Commands', noun: 'commands' },
+  { kind: 'code', label: 'Code', noun: 'code' },
+  { kind: 'paths', label: 'File paths', noun: 'file paths' },
+  { kind: 'longAnswers', label: 'Long answers', noun: 'long answers' },
+];
+
+export type VoiceAgentReadOut = {
+  /** Each kind's saved level, as the computer reports it. */
+  levels: Record<VoiceReadOutKind, string>;
+  /** The levels each kind offers, in the computer's order. */
+  options: Record<VoiceReadOutKind, string[]>;
+};
+
+/**
+ * The read-out fields of a `readVoiceAgent` answer, or null from a gxserver without them (its read-out is today's, the
+ * defaults). A kind the phone does not know is left out: it has no label for it.
+ */
+function voiceAgentReadOutFrom(machine: MachineConnectionTarget, result: Record<string, unknown>): VoiceAgentReadOut | null {
+  const { readOut, readOutOptions } = result;
+  if (readOut === undefined && readOutOptions === undefined) return null;
+  const levels: Partial<Record<VoiceReadOutKind, string>> = {};
+  const options: Partial<Record<VoiceReadOutKind, string[]>> = {};
+  for (const { kind } of VOICE_READ_OUT_KINDS) {
+    const level = isRecord(readOut) ? readOut[kind] : undefined;
+    const offered = isRecord(readOutOptions) ? readOutOptions[kind] : undefined;
+    if (
+      typeof level !== 'string' ||
+      level.length === 0 ||
+      !Array.isArray(offered) ||
+      offered.length === 0 ||
+      !offered.every((entry) => typeof entry === 'string' && entry.length > 0)
+    ) {
+      // Shown as from an older computer, so a wrong answer never offers a row it can't save.
+      logAppEvent(`Voice agent: ${machine.id}'s readVoiceAgent has unreadable read-out fields; showing none`);
+      return null;
+    }
+    levels[kind] = level;
+    options[kind] = offered.map(String);
+  }
+  return { levels: levels as Record<VoiceReadOutKind, string>, options: options as Record<VoiceReadOutKind, string[]> };
+}
+
+const READ_OUT_LEVEL_LABELS: Record<string, string> = { whole: 'Whole', summarize: 'Summarize', omit: 'Omit' };
+
+/** A level's label: the desktop's, or for a level only a later computer has, its own word capitalized. */
+export function voiceReadOutLevelLabel(level: string): string {
+  return READ_OUT_LEVEL_LABELS[level] ?? `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
+}
+
+/**
+ * The line under a level in a row's sheet: what the agent does at that level; undefined for a level the phone does not
+ * know. The meanings and the question caps are server/src/voice_agent/read_out.rs's.
+ *
+ * CDXC:VoiceMode 2026-11-28 WHY: "Omit" withholds only an approval's diff or command from the voice provider; for the other kinds it only changes what the agent says, so the provider still gets that text. The lines say exactly that much, so the setting never promises more privacy than it gives.
+ */
+export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): string | undefined {
+  if (level === 'summarize') return 'In a few words.';
+  if (level === 'whole') {
+    return kind === 'questions'
+      ? 'The question and every option, in plain words, up to 600 characters of the question and 200 of each option. Code, paths and links in them are summarized.'
+      : 'Read in full.';
+  }
+  if (level !== 'omit') return undefined;
+  switch (kind) {
+    case 'questions':
+      return 'Only says a question is waiting. You answer by its number or in the app.';
+    case 'diffs':
+      return "An approval's change isn't sent to OpenAI or xAI. You can still approve or deny it by voice without hearing it.";
+    case 'commands':
+      return "An approval's command isn't sent to OpenAI or xAI. You can still approve or deny it by voice without hearing it.";
+    case 'code':
+      return 'Only says there is code.';
+    case 'paths':
+      return 'Leaves file and folder names out.';
+    case 'longAnswers':
+      return 'Only says it is long. You read it in the app.';
+  }
+}
+
+/** Settings › Voice's note under the Read-out rows. */
+export const VOICE_READ_OUT_NOTE =
+  "Omit for Diffs or Commands: Ghostex doesn't send an approval's change or command to OpenAI or xAI, and you can still approve or deny it by voice without hearing it. An agent's own messages can still contain them. The other Omit settings only change what the agent says aloud.";
 
 /** A locale's primary language subtag, lowercase: "de" from "de-DE"; undefined when it has none. */
 export function primaryLanguage(locale: string): string | undefined {
