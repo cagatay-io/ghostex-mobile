@@ -4,6 +4,7 @@
  */
 
 import { parseClaudeCloud } from '../claudeCloud';
+import { normalizeGitHostProvider } from '../gitProvider';
 import { programStatusFailed, programStatusLine } from '../programStatus';
 import { boolValue, firstNonEmpty, isObject, parseRemoteThreads, trimmedValue, type JsonObject } from './json';
 import type {
@@ -135,10 +136,13 @@ function parseSessionWork(value: unknown): GhostexSessionWork | null {
   );
   const pullRequest = isObject(value.pullRequest) ? value.pullRequest : null;
   const pullRequestNumber = pullRequest === null ? undefined : pullRequest.number;
+  const pullRequestProvider =
+    normalizeGitHostProvider(pullRequest?.provider) ?? normalizeGitHostProvider(value.gitProvider);
   return {
     branch: trimmedValue(value, 'branch'),
     pullRequestUrl: pullRequest === null ? '' : trimmedValue(pullRequest, 'url'),
     pullRequestNumber: typeof pullRequestNumber === 'number' ? pullRequestNumber : null,
+    pullRequestProvider,
     pullRequestState: pullRequest === null ? '' : trimmedValue(pullRequest, 'state'),
     pullRequestChecks: pullRequest === null ? '' : trimmedValue(pullRequest, 'checks'),
     linearIssues,
