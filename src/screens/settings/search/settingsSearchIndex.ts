@@ -91,14 +91,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'theme',
-    section: 'settings:theme:presets',
-    title: 'Presets',
-    anchor: header('Presets'),
-    description: 'Sets the colours below together. You can change each of them afterwards.',
-    keywords: ['theme presets', 'themes', 'interface'],
-  },
-  {
-    page: 'theme',
     section: 'settings:theme:appearance',
     title: 'Appearance',
     description: 'System follows your phone’s light or dark mode.',

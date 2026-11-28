@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import type { MentionTarget } from './mentionedSession';
 
 /**
- * A message's own action, offered under the core's Copy and Add to Chat rows (Edit, Back to
+ * A message's own action, offered under the core's Copy row (Edit, Back to
  * composer, Rewind, Save prompt, Save to md...). `icon` is a glyph name `MenuSheet` can draw.
  */
 export type MessageMenuAction = { label: string; icon: string; run: () => void };
@@ -25,6 +25,8 @@ export type MenuRequest = {
   selectedWords: string | null;
   /** A session pill was held: its card tops the menu (`MentionCard.tsx`). */
   mention: MentionTarget | null;
+  /** A prompt or a reply was held: its menu shows the selection rows or its own rows, never both (`TranscriptMenu.tsx`). */
+  message: boolean;
 };
 
 export const useTranscriptMenuStore = create<{
@@ -44,6 +46,7 @@ export function openTranscriptMenu(request: {
   actions?: MessageMenuAction[];
   selectedWords?: string;
   mention?: MentionTarget;
+  message?: boolean;
 }): void {
   const href = request.href !== undefined && request.href.length > 0 ? request.href : null;
   const selection = (request.selection ?? '').trim();
@@ -57,16 +60,17 @@ export function openTranscriptMenu(request: {
       actions: request.actions ?? [],
       selectedWords: words.length > 0 ? words : null,
       mention,
+      message: request.message === true,
     },
   });
 }
 
 /**
  * What the menu's Reply quotes: the words selected before More, or the whole message when nothing
- * was selected (a hold beside the words).
+ * was selected (a hold beside the words, or a hold on a tool's command or a side question).
  *
  * CDXC:SessionChat 2026-11-02 DECISION:
- * User, on Android: "I selected some text, then clicked on reply, and then typed my reply and pressed send. It literally quoted the whole message instead of just quoting the part I selected when I hit reply. Please fix this." Reply quotes the selection, as it does on the desktop; the menu's Copy and Add to Chat keep the whole message (More > Copy is how a whole message is copied, CDXC:SessionChat 2026-10-21 in `MessageActions.tsx`). The selection bar's More hands the selected words over (`GhostexSelectionMenuView.kt` / `.swift`).
+ * User, on Android: "I selected some text, then clicked on reply, and then typed my reply and pressed send. It literally quoted the whole message instead of just quoting the part I selected when I hit reply. Please fix this." Reply quotes the selection, as it does on the desktop. The selection bar's More hands the selected words over (`GhostexSelectionMenuView.kt` / `.swift`). Since 2026-11-28 a prompt's or reply's menu with words selected takes those words for every row (CDXC:SessionChat 2026-11-28 in `TranscriptMenu.tsx`).
  */
 export function replySelection(request: Pick<MenuRequest, 'selection' | 'selectedWords'>): string {
   return request.selectedWords ?? request.selection;
