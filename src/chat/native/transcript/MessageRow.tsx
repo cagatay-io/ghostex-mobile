@@ -47,6 +47,7 @@ import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
 import { InterAgentCard, SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { estimatedLines, StartupDelivery, SuppressedRow, SystemCard } from './SystemRows';
 import { MESSAGE_PART_GAP, MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
@@ -445,6 +446,19 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
           }}
         >
           <WorkflowCards ids={message.workflows} />
+        </View>
+      ) : null}
+      {!inWorkFold && arr(message.plans).length > 0 ? (
+        <View
+          style={{
+            marginTop: cardStackMargin(
+              callsCard || questionCards || sentCards || gbotCards || arr(message.workflows).length > 0,
+              MESSAGE_PART_GAP,
+              cardGap,
+            ),
+          }}
+        >
+          <PlanCards plans={message.plans} />
         </View>
       ) : null}
       {hasReplyActions(message, flags.finalIds) ? <ReplyActions message={message} flush={flush} work={work} /> : null}

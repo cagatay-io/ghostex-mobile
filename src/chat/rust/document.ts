@@ -301,6 +301,9 @@ export type CompletedWorkItem = {
   /** The folded rows' Workflow call ids, whose cards (`document.workflowCards`) are drawn outside
    * the fold; omitted when there are none. */
   workflows?: Json[];
+  /** The folded rows' plan cards (same shape as {@link ProjectedMessage.plans}), drawn outside the
+   * fold; omitted when there are none. */
+  plans?: Json[];
   /** "GBot added" cards the folded rows' commands printed, hoisted out of the fold (same shape as
    * {@link ProjectedMessage.gbotCards}); omitted when there are none. */
   gbotCards?: Json[];
@@ -369,6 +372,7 @@ export type GroupedTurn = {
   sentMessages?: Json[];
   gbotCards?: Json[];
   workflows?: Json[];
+  plans?: Json[];
   artifacts: ProjectedMessage[];
   /** Omitted (not null) when the turn has no reply. */
   final?: ProjectedMessage;
@@ -383,6 +387,8 @@ export type QuietTurnTail = {
   artifacts?: string[];
   /** Its answered questions stay in view. */
   questions?: boolean;
+  /** Its plan cards stay in view (gx-chat-core `plan_card.rs`). */
+  plans?: boolean;
   /** The places in its `sentMessages` of the messages that were not sent. */
   sends?: number[];
   /** Its reply stays in view. */
@@ -538,6 +544,9 @@ export type ProjectedMessage = {
   /** The Workflow calls this row made, by call id; each one's card is `document.workflowCards[id]`.
    * Desktop: `workflow_card.rs`. */
   workflows?: Json;
+  /** The plans this row proposed (Claude's `ExitPlanMode`): `{id, label, text, markdown,
+   * references}`; omitted when there are none. Desktop: `plan_card.rs`. */
+  plans?: Json[];
   /** "GBot added" cards this row's commands printed: `{changeId, botId, name, icon, colorHex, title,
    * removedTitle, body}`; what can change is `document.gbotCardStates[changeId]`. Desktop: `gbot_card.rs`. */
   gbotCards?: Json[];
