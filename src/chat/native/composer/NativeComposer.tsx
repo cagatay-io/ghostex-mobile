@@ -94,7 +94,7 @@ import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { QueueList } from './QueueList';
-import { createDraftReferenceParser } from './references';
+import { createDraftReferenceParser, type ComposerReference } from './references';
 import { SendControl } from './SendControl';
 import { StatusLine, statusLineReserved } from './StatusLine';
 import { Suggestions } from './Suggestions';
@@ -803,13 +803,45 @@ export function NativeComposer({
         case 'host':
           host(str(command, 'action'), command);
           return false;
+        case 'expandComposerQuote': {
+          // A held quote pill's Expand text: the core turns it into its plain quote in place.
+          const draft = draftAt.current.text;
+          void chat
+            .queryAsync('expandQuoteInDraft', [{ draft, start: command.start, end: command.end }])
+            .then((answer) => {
+              const expanded = obj(answer);
+              const next = str(expanded, 'text');
+              if (next.length === 0 || draftAt.current.text !== draft) return;
+              input?.replace(next, typeof expanded?.caret === 'number' ? expanded.caret : null);
+            });
+          return false;
+        }
         default:
           dispatch(command as UserAction);
           return false;
       }
     },
-    [dispatch, holdSend, host, input, model, openAttach, performComposerAction, serves],
+    [chat, dispatch, holdSend, host, input, model, openAttach, performComposerAction, serves],
   );
+
+  /** A quote pill held in the chat box: Go to message and Expand text (core `composer/quote_pills.rs`). */
+  const holdQuote = useCallback((reference: ComposerReference) => {
+    setMenu({
+      kind: 'rows',
+      rows: [
+        {
+          label: 'Go to message',
+          iconPath: 'titlebar/corner-down-right.svg',
+          command: { type: 'openMarkdownLink', href: reference.path, external: false },
+        },
+        {
+          label: 'Expand text',
+          iconPath: 'titlebar/arrows-diagonal.svg',
+          command: { type: 'expandComposerQuote', start: reference.start, end: reference.end },
+        },
+      ],
+    });
+  }, []);
 
   const launchPick = useCallback(
     (source: AttachSource) => {
@@ -1428,6 +1460,7 @@ export function NativeComposer({
                               setText(next);
                             }}
                             onCaret={setCaret}
+                            onHoldQuote={holdQuote}
                             onImages={(event) => {
                               if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
                               receiveImages(event);

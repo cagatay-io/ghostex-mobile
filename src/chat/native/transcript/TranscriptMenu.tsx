@@ -32,6 +32,12 @@ import { dropReplyDrafts, keepReplyDraft, replyDraft, replyDraftScopeOf, SESSION
 import { ReplySheet, type ReplyAction } from './ReplySheet';
 import { closeTranscriptMenu, replySelection, useTranscriptMenuStore } from './transcriptMenuStore';
 
+/**
+ * Rows the core runs itself: a sent quote pill's Go to message (its link, `openMarkdownLink`) and
+ * Expand text (`expandSentQuote`), CDXC:SessionChat 2026-11-28 in gx-chat-core `composer/quote_pills.rs`.
+ */
+const CORE_ROW_TYPES: ReadonlySet<string> = new Set(['openMarkdownLink', 'expandSentQuote']);
+
 /** What the screen answers for the menu's rows. */
 export type TranscriptMenuHost = {
   /** Whether the phone can perform this command at all; rows it cannot are left out. */
@@ -77,7 +83,11 @@ export function TranscriptMenuSheet({
         const type = str(command, 'type');
         return (
           command !== null &&
-          (type === 'appendToDraft' || type === 'replyToSelection' || type === 'saveAsBoost' || host.serves(command))
+          (type === 'appendToDraft' ||
+            type === 'replyToSelection' ||
+            type === 'saveAsBoost' ||
+            CORE_ROW_TYPES.has(type) ||
+            host.serves(command))
         );
       });
     // The message's own actions follow Copy and Add to Chat: the phone shows none of them until
@@ -173,6 +183,17 @@ export function TranscriptMenuSheet({
       if (str(command, 'type') === 'saveAsBoost') {
         const text = str(command, 'text');
         if (text.length > 0) chat.dispatch({ type: 'saveAsBoost', text });
+        return false;
+      }
+      // A sent quote pill's Go to message and Expand text (gx-chat-core `composer/quote_pills.rs`).
+      if (CORE_ROW_TYPES.has(str(command, 'type'))) {
+        const href = str(command, 'href');
+        if (href.length === 0) return false;
+        chat.dispatch(
+          str(command, 'type') === 'expandSentQuote'
+            ? { type: 'expandSentQuote', href }
+            : { type: 'openMarkdownLink', href, external: false },
+        );
         return false;
       }
       if (str(command, 'type') === 'replyToSelection') {

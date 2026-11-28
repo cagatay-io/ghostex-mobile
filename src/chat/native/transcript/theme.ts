@@ -79,6 +79,8 @@ export type TranscriptTheme = {
     /** A question pointed at (`questionRef`, the answer pills' pink) and a Live page (`pageRef`, a message's blue). */
     questionRef: string;
     pageRef: string;
+    /** Words quoted from a message (`quote`, the file pills' colour; core `composer/quote_pills.rs`). */
+    quote: string;
   };
   alert: { note: string; tip: string; important: string; warning: string; caution: string };
   diff: { added: string; removed: string; addedRow: string; removedRow: string; rail: string; border: string };
@@ -213,6 +215,7 @@ const DARK: ChatRoles = {
     boost: '#fbbf24',
     questionRef: '#f472b6',
     pageRef: '#7dd3fc',
+    quote: '#9dbcf0',
   },
   alert: { note: '#51a2ff', tip: '#00d492', important: '#c27aff', warning: '#fe9a00', caution: '#ff6467' },
   diff: {
@@ -272,6 +275,7 @@ const DARK: ChatRoles = {
     // A question and a Live page pointed at (`questionRef`, `pageRef` in reference-visual.json's `transcript`).
     questionRef: '#f472b6',
     pageRef: '#7dd3fc',
+    quote: '#9dbcf0',
   },
   meterTrack: 'rgba(158,158,158,0.24)',
   meterFill: '#b9b9b9',
@@ -301,6 +305,7 @@ const LIGHT: ChatRoles = {
     boost: '#a16207',
     questionRef: '#be185d',
     pageRef: '#0369a1',
+    quote: '#3f6aa8',
   },
   alert: { note: '#1447e6', tip: '#009966', important: '#9810fa', warning: '#e17100', caution: '#e7000b' },
   diff: {
@@ -351,6 +356,7 @@ const LIGHT: ChatRoles = {
     boost: '#a16207',
     questionRef: '#be185d',
     pageRef: '#0369a1',
+    quote: '#3f6aa8',
   },
   meterTrack: 'rgba(85,85,92,0.24)',
   meterFill: '#8b8b8b',
@@ -557,6 +563,7 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
         boost: text(roles.link.boost),
         questionRef: text(roles.link.questionRef),
         pageRef: text(customAccent ?? roles.link.pageRef),
+        quote: text(roles.link.quote),
       },
       alert: {
         note: text(customLink ?? roles.alert.note),

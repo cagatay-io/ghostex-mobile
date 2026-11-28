@@ -246,6 +246,8 @@ export type ChatCoreQuery =
   | 'transcriptMenu'
   /** `transcriptReply({draft, quote, reply})`: the chat box after the transcript menu's Reply adds a reply. */
   | 'transcriptReply'
+  /** `expandQuoteInDraft({draft, start, end})`: the chat box with the quote pill at UTF-16 `start..end` turned into its plain quote, as `{text, caret}`. */
+  | 'expandQuoteInDraft'
   /** `answerInChatBox({draft, name, tags, settles, reply})`: the chat box after a Reply in chat box puts the question's pill and the words in it. */
   | 'answerInChatBox'
   | 'sendBlockedToast'

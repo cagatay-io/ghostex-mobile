@@ -133,6 +133,8 @@ export const ComposerInput = forwardRef<
     onCaret: (caret: number) => void;
     /** Images the keyboard inserted or Paste put in (`GhostexImageIntakeView`, Android). */
     onImages: (event: { nativeEvent: unknown }) => void;
+    /** A quote pill was held (its words selected by a long press): its menu opens. */
+    onHoldQuote?: (reference: ComposerReference) => void;
   }
 >(function ComposerInput(
   {
@@ -148,6 +150,7 @@ export const ComposerInput = forwardRef<
     onTextChange,
     onCaret,
     onImages,
+    onHoldQuote,
   },
   ref,
 ) {
@@ -348,6 +351,27 @@ export const ComposerInput = forwardRef<
     // chip Backspace half-deleted, before the phone's whole edit reached it) is stale.
     const reportedText = (event.nativeEvent as { text?: unknown }).text;
     if (typeof reportedText === 'string' && reportedText !== current.shown) return;
+    /*
+     * CDXC:SessionChat 2026-11-28 DECISION: User (Q5375): "Hold on phone on the pill shows same options". A long press on
+     * a quote pill's chip selects words inside it (the field has no hold of its own to tell us); that selection opens
+     * the pill's menu (Go to message, Expand text) instead, and the caret goes after the chip.
+     */
+    const heldQuote = onHoldQuote !== undefined && selection.end > selection.start
+      ? current.chips.find(
+          (chip) => chip.reference.kind === 'quote' && chip.start <= selection.start && selection.end <= chip.end,
+        )
+      : undefined;
+    if (heldQuote !== undefined && onHoldQuote !== undefined) {
+      const after = { start: heldQuote.end, end: heldQuote.end };
+      shownSelection.current = after;
+      force(after);
+      const inDraft = { start: draftOffset(current, heldQuote.end), end: draftOffset(current, heldQuote.end) };
+      draftSelection.current = inDraft;
+      input.selected(inDraft);
+      onCaret(inDraft.end);
+      onHoldQuote(heldQuote.reference);
+      return;
+    }
     const snapped = snapSelection(current, selection, shownSelection.current);
     const moved = snapped.start !== selection.start || snapped.end !== selection.end;
     const held = hostCaret.current;
