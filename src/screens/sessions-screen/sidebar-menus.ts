@@ -302,6 +302,10 @@ function transcriptAgent(candidates: readonly string[]): string | null {
       case 'deepseek':
       case 'deepseek harness':
         return 'dsh';
+      case 'command-code':
+      case 'commandcode':
+      case 'command code':
+        return 'command-code';
       default:
         break;
     }

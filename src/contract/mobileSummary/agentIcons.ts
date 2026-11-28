@@ -16,6 +16,7 @@ export type AgentIconId =
   | 'browser'
   | 'claude'
   | 'codebuddy'
+  | 'command-code'
   | 'cursor-cli'
   | 'codex'
   | 'copilot'
@@ -43,6 +44,7 @@ const AGENT_ICON_TINTS: Record<AgentIconId, string> = {
   browser: '#82B7FF',
   claude: '#D97757',
   codebuddy: '#72D6FF',
+  'command-code': '#22D3EE',
   'cursor-cli': '#EDECEC',
   codex: '#FFFFFF',
   copilot: '#FFFFFF',
@@ -100,6 +102,8 @@ export const AGENT_NAME_ALIASES: Readonly<Record<string, AgentIconId>> = {
   'hermes agent': 'hermes-agent',
   codebuddy: 'codebuddy',
   'code buddy': 'codebuddy',
+  commandcode: 'command-code',
+  'command code': 'command-code',
   kiro: 'kiro',
   omp: 'omp',
   'oh my pi': 'omp',
@@ -153,6 +157,7 @@ const AGENT_ICON_NAMES: Partial<Record<AgentIconId, string>> = {
   'antigravity-cli': 'Antigravity',
   claude: 'Claude',
   codebuddy: 'CodeBuddy',
+  'command-code': 'Command Code',
   'cursor-cli': 'Cursor CLI',
   codex: 'Codex',
   copilot: 'Copilot',
