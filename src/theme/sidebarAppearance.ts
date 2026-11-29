@@ -4,10 +4,9 @@ import type { ThemeRolesByAppearance } from './themeRoles';
 /**
  * The phone's colour model: a port of the desktop's chrome resolver (apps/desktop/src/app/helpers/titlebar/chrome_tints.rs,
  * packages/settings-catalog/src/dark_chrome.rs) and its Colourfulness patch (settings_modal/tabs/theme/colours.rs).
- * The phone keeps its own copy and its own values (no sync with the computer); the desktop's parity test reads the
- * phone's preset files.
+ * The phone keeps its own copy and its own values (no sync with the computer).
  *
- * CDXC:Theming DECISION: the phone copies the Mac app's theme functions, presets included. This model replaces the phone's earlier tint and
+ * CDXC:Theming DECISION: the phone copies the Mac app's theme functions. This model replaces the phone's earlier tint and
  * 85-100 depth slider (reference 90): one resolver for the whole app, the desktop's numbers. The desktop paints in
  * 32-bit floats and rounds half away from zero where it calls `round()`; both are reproduced below so the phone paints
  * the same `#rrggbb` (`f32`, `roundAway`).
@@ -720,7 +719,7 @@ export type SidebarAppearance = {
 
 /**
  * Whether `background` takes dark ink: the desktop's split on encoded RGB (`getSidebarTitlebarForegroundForBackground`),
- * which the drawer's text, the preset cards and the terminal palettes' light/dark grouping share.
+ * which the drawer's text and the terminal palettes' light/dark grouping share.
  */
 export function isLightBackground(background: string): boolean {
   const [red, green, blue] = channels(rgbOf(background));

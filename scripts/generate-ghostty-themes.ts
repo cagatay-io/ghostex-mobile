@@ -1,22 +1,22 @@
 /// <reference types="node" />
 /**
  * Writes src/theme/ghosttyThemes.json: the colours of the Ghostty themes the phone offers as terminal palettes next to
- * the twenty preset palettes in src/theme/presets, read the way the Mac reads them (`gpui_terminal_theme` in
- * apps/desktop/src/terminal_gpui_engine.rs). Usage, from the repo root:
+ * Ghostex's own twenty palettes in src/theme/ghostexPalettes.json, read the way the Mac reads them
+ * (`gpui_terminal_theme` in apps/desktop/src/terminal_gpui_engine.rs). Usage, from the repo root:
  *
  *   bun run generate:ghostty-themes -- --host <Ghostex main repo checkout> [--kept <file>]
  *
  * Inputs, all pinned:
  *   - the names the Mac's Settings offers: the `terminalGhosttyTheme` options in the checkout's
  *     server/src/ghostex_cli/guide/settings-catalog.json, without the "Use terminal config file" sentinel and the
- *     `Ghostex …` preset palettes (the phone carries those in src/theme/presets);
+ *     `Ghostex …` palettes (the phone carries those in src/theme/ghostexPalettes.json);
  *   - the theme files: the `iterm2_themes` package of the checkout's .dependencies/ghostty/build.zig.zon, the
  *     iTerm2-Color-Schemes release named in the `iterm2ColorSchemes` entry of scripts/notices/pinned.ts, as
  *     `zig build --fetch` put it into .dependencies/ghostty/zig-pkg/<hash>/;
  *   - that collection's licenses.yml at the commit after that release, downloaded and checked against its SHA-256.
  *
  * CDXC:Theming DECISION: the phone bundles only the Ghostty themes with a known
- * licence compatible with the app (GPL-3.0), each with its notice, plus the preset palettes. A theme is kept when
+ * licence compatible with the app (GPL-3.0), each with its notice, plus Ghostex's own palettes. A theme is kept when
  * licenses.yml records one of KEPT_LICENCES under its exact name and EXCLUDED does not name it; `nonfree`, `unknown`,
  * GPL-2.0-only and a name without an entry are dropped, and any other licence stops the run until it is classified
  * here. Every kept theme must be listed by an entry of its licence in scripts/notices/pinned.ts (the collection's entry

@@ -617,6 +617,8 @@ export const FailureCopy = {
   ghostexNotAnswering: "They'll appear in a moment.",
   /** Any other action that failed because Ghostex on the computer didn't answer. */
   ghostexNotRunning: "Ghostex on the computer isn't answering yet. Open it there, or try again in a moment.",
+  /** Ghostex on the computer was too busy to finish (its database stayed locked); trying again works. */
+  computerBusy: "Ghostex on the computer was busy and couldn't finish that. Try again in a moment.",
   /** An action the computer refused for a reason the phone doesn't recognise; the raw text goes to the app log. */
   computerRefused:
     "Ghostex on the computer couldn't do that. Try again; if it keeps failing, check Ghostex on the computer.",
@@ -631,6 +633,7 @@ export const FailureCopy = {
   persistenceNotZmx:
     'One setting on the computer needs changing: open Ghostex Settings there and turn on keeping terminals running in the background.',
   zmxMissing: 'Part of Ghostex is missing on the computer. Reinstall Ghostex there, then try again.',
+  wslUnavailable: 'Initialize the WSL distribution selected in Windows Ghostex settings.',
   emptyOutput: 'Could not connect to the machine.',
   noJson: 'Ghostex CLI did not return JSON.',
   incompleteJson: 'Ghostex CLI returned incomplete JSON.',
@@ -2283,9 +2286,6 @@ export const NotificationsCopy = {
     read: 'Read',
     markAllRead: 'Mark all read',
     clearAll: 'Clear all',
-    /** The list's ⋯ (Mark all read, Clear all) and its menu's title. */
-    listMenu: 'Notification actions',
-    listMenuTitle: 'Notifications',
     emptyTitle: 'No notifications yet',
     emptyText: 'Agents that finish or need you will show up here.',
     offlineOne: (machine: string) => `${machine} is offline. Its notifications show again when it reconnects.`,

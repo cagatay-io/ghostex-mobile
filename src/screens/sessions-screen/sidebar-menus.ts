@@ -62,6 +62,7 @@ import {
 export type SidebarMenuMessage =
   | { type: 'setSessionSleeping'; sessionId: string; sleeping: boolean }
   | { type: 'setSessionPinned'; sessionId: string; pinned: boolean }
+  | { type: 'markSessionUnread'; sessionId: string }
   | { type: 'setSessionParked'; sessionId: string; parked: boolean }
   | { type: 'setSessionTag'; sessionId: string; sessionTag: string | null }
   | { type: 'closeSession'; sessionId: string }
@@ -69,6 +70,7 @@ export type SidebarMenuMessage =
   | { type: 'setSessionsSleeping'; sessionIds: string[]; sleeping: true; source: 'sleepBelow' }
   | { type: 'toggleCloseAfterDone'; sessionId: string }
   | { type: 'forkSession'; sessionId: string }
+  | { type: 'bringBackFork'; sessionId: string }
   | { type: 'fullReloadSession'; sessionId: string }
   | { type: 'makeCoordinator'; sessionId: string }
   | { type: 'sleepInactiveCoordinatorThreads'; sessionId: string }
@@ -949,6 +951,13 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
         return voiceCall && !caps.isBrowser && session.isDraft !== true
           ? [layoutRow(layout, 'voiceCall', { type: 'voiceCall', sessionId: id })]
           : [];
+      case 'markUnread':
+        return !caps.isBrowser &&
+          session.isDraft !== true &&
+          displayStatus(session) !== 'working' &&
+          displayStatus(session) !== 'attention'
+          ? [layoutRow(layout, 'markUnread', command({ type: 'markSessionUnread', sessionId: id }))]
+          : [];
       case 'snooze':
         // CDXC:Sidebar 2026-10-30 SEE-ALSO: gx-core `session.rs` `snooze`: Unsnooze on a snoozed session, else the presets.
         if (!snooze || caps.isBrowser || !shown('snooze') || (thread && !isSnoozedNow(session))) return [];
@@ -1025,6 +1034,13 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
       }
       case 'fork':
         return caps.canFork ? [layoutRow(layout, 'fork', command({ type: 'forkSession', sessionId: id }))] : [];
+      case 'bringBackToParent':
+        return (session.forkedFromSessionId ?? '').length > 0 &&
+          session.isDraft !== true &&
+          session.agentbox === undefined &&
+          session.claudeCloud === undefined
+          ? [layoutRow(layout, 'bringBackToParent', command({ type: 'bringBackFork', sessionId: id }))]
+          : [];
       case 'fullReload':
         return caps.canFullReload
           ? [layoutRow(layout, 'fullReload', command({ type: 'fullReloadSession', sessionId: id }))]

@@ -1047,7 +1047,7 @@ export const PINNED = {
     name: 'altercation/solarized',
     version: '62f656a',
     about:
-      "The theme presets' palettes Solarized Dark and Solarized Light (src/theme/presets/sol-dark.json, sol-light.json): written from this commit's colour table in README.md, with the roles its iterm2-colors-solarized schemes give those colours.",
+      "The terminal palettes Ghostex Solarized Dark and Ghostex Solarized Light (src/theme/ghostexPalettes.json): written from this commit's colour table in README.md, with the roles its iterm2-colors-solarized schemes give those colours.",
     url: 'https://github.com/altercation/solarized/tree/62f656a02f93c5190a8753159e34b385588d5ff3',
     licence: 'MIT',
     dir: 'altercation-solarized-62f656a',
@@ -1094,7 +1094,7 @@ export const PINNED = {
     name: 'catppuccin/ghostty',
     version: 'b0b03cc',
     about:
-      "The theme presets' palettes Catppuccin Mocha, Macchiato, Frappé and Latte (src/theme/presets/mocha.json, macchiato.json, frappe.json, latte.json): this commit's themes/catppuccin-*.conf Ghostty themes, stored as JSON.",
+      "The terminal palettes Ghostex Catppuccin Mocha, Macchiato, Frappé and Latte (src/theme/ghostexPalettes.json): this commit's themes/catppuccin-*.conf Ghostty themes, stored as JSON.",
     url: 'https://github.com/catppuccin/ghostty/tree/b0b03ccee7ae8f16b13bd4fdfe267616defdb2b7',
     licence: 'MIT',
     dir: 'catppuccin-ghostty-b0b03cc',
@@ -1192,7 +1192,7 @@ export const PINNED = {
     name: 'dracula/cursor',
     version: '21e4edd',
     about:
-      "The theme preset Alucard's palette (src/theme/presets/alucard.json): background, foreground, cursor and the sixteen ANSI colours from this commit's dev/src/alucard.yml.",
+      "The terminal palette Ghostex Alucard (src/theme/ghostexPalettes.json): background, foreground, cursor and the sixteen ANSI colours from this commit's dev/src/alucard.yml.",
     url: 'https://github.com/dracula/cursor/tree/21e4edd687bdd5f38e1607c69f19f30cbde22c36',
     licence: 'MIT',
     dir: 'dracula-cursor-21e4edd',
@@ -1202,7 +1202,7 @@ export const PINNED = {
     name: 'dracula/dracula-theme',
     version: '8d33e54',
     about:
-      "The selection colour of the theme preset Alucard's palette (src/theme/presets/alucard.json): Alucard's Selection colour in this commit's README.md.",
+      "The selection colour of the terminal palette Ghostex Alucard (src/theme/ghostexPalettes.json): Alucard's Selection colour in this commit's README.md.",
     url: 'https://github.com/dracula/dracula-theme/tree/8d33e5492b56740c4857c5ebe7c5d5ab4040caf1',
     licence: 'MIT',
     dir: 'dracula-dracula-theme-8d33e54',
@@ -1212,7 +1212,7 @@ export const PINNED = {
     name: 'dracula/ghostty',
     version: 'b0e6459',
     about:
-      "The theme preset Dracula's palette (src/theme/presets/dracula.json): this commit's dracula Ghostty theme, stored as JSON.",
+      "The terminal palette Ghostex Dracula (src/theme/ghostexPalettes.json): this commit's dracula Ghostty theme, stored as JSON.",
     url: 'https://github.com/dracula/ghostty/tree/b0e64590232331d9837c82cc1c5138e11ea39f76',
     licence: 'MIT',
     dir: 'dracula-ghostty-b0e6459',
@@ -1327,7 +1327,7 @@ export const PINNED = {
     dir: 'folke-tokyonight.nvim-cdc07ac',
     files: ['LICENSE'],
     themes: ['TokyoNight', 'TokyoNight Day', 'TokyoNight Moon', 'TokyoNight Night', 'TokyoNight Storm'],
-    more: "The theme presets' palettes Tokyo Night Night, Storm, Moon and Day (src/theme/presets/tn-night.json, tn-storm.json, tn-moon.json, tn-day.json): this commit's extras/ghostty themes, converted to JSON.",
+    more: "The terminal palettes Ghostex Tokyo Night Night, Storm, Moon and Day (src/theme/ghostexPalettes.json): this commit's extras/ghostty themes, converted to JSON.",
   }),
   paletteGdsrosaSubliminalItermcolors: ghosttyThemeSource({
     name: 'gdsrosa/subliminal-itermcolors',
@@ -1663,7 +1663,7 @@ export const PINNED = {
   paletteNordthemeAlacritty: {
     name: 'nordtheme/alacritty',
     version: '9949642',
-    about: "The theme preset Nord's palette (src/theme/presets/nord.json): written from this commit's src/nord.yaml.",
+    about: "The terminal palette Ghostex Nord (src/theme/ghostexPalettes.json): written from this commit's src/nord.yaml.",
     url: 'https://github.com/nordtheme/alacritty/tree/9949642f3903e8fcb62bfc03f09410e3d78440c2',
     licence: 'MIT',
     dir: 'nordtheme-alacritty-9949642',
@@ -1786,7 +1786,7 @@ export const PINNED = {
     dir: 'rebelot-kanagawa.nvim-bb85e4b',
     files: ['LICENSE'],
     themes: ['Kanagawa Dragon', 'Kanagawa Wave'],
-    more: "The theme presets' palettes Kanagawa Wave, Dragon and Lotus (src/theme/presets/kg-wave.json, kg-dragon.json, kg-lotus.json): this commit's extras/ghostty themes, stored as JSON.",
+    more: "The terminal palettes Ghostex Kanagawa Wave, Dragon and Lotus (src/theme/ghostexPalettes.json): this commit's extras/ghostty themes, stored as JSON.",
   }),
   paletteRelaxedThemeRelaxedTerminalThemes: ghosttyThemeSource({
     name: 'Relaxed-Theme/relaxed-terminal-themes',
@@ -1848,7 +1848,7 @@ export const PINNED = {
     name: 'sainnhe/everforest',
     version: '85a86eb',
     about:
-      "The theme presets' palettes Everforest Dark and Everforest Light (src/theme/presets/ef-dark.json, ef-light.json): the terminal colours this commit's colors/everforest.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour.",
+      "The terminal palettes Ghostex Everforest Dark and Ghostex Everforest Light (src/theme/ghostexPalettes.json): the terminal colours this commit's colors/everforest.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour.",
     url: 'https://github.com/sainnhe/everforest/tree/85a86eb62409e3ec88713bff3d1b9d7374e112e4',
     licence: 'MIT',
     dir: 'sainnhe-everforest-85a86eb',
@@ -1862,7 +1862,7 @@ export const PINNED = {
     dir: 'sainnhe-gruvbox-material-11d779b',
     files: ['LICENSE'],
     themes: ['Gruvbox Material', 'Gruvbox Material Dark', 'Gruvbox Material Light'],
-    more: "The theme presets' palettes Gruvbox Material Dark and Gruvbox Material Light (src/theme/presets/gm-dark.json, gm-light.json): the terminal colours this commit's colors/gruvbox-material.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour.",
+    more: "The terminal palettes Ghostex Gruvbox Material Dark and Ghostex Gruvbox Material Light (src/theme/ghostexPalettes.json): the terminal colours this commit's colors/gruvbox-material.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour.",
   }),
   paletteSainnheSonokai: ghosttyThemeSource({
     name: 'sainnhe/sonokai',
@@ -2110,8 +2110,8 @@ export const GHOSTTY_THEME_COMPONENTS: readonly PinnedId[] = (Object.keys(PINNED
 });
 
 /**
- * Generated source files that carry third-party data, by repo path, fingerprinted (`sha256File`). Every file in a
- * folder of `GENERATED_DATA_DIRS` (native.ts) must be listed here.
+ * Generated source files that carry third-party data, by repo path, fingerprinted (`sha256File`). Ghostex's own
+ * terminal palettes (`Ghostex …`) sit in src/theme/ghostexPalettes.json, each from the project its entry names.
  */
 export const GENERATED_DATA_FILES: Readonly<Record<string, Fingerprinted>> = {
   'src/assets/tablerIcons.generated.tsx': {
@@ -2122,85 +2122,20 @@ export const GENERATED_DATA_FILES: Readonly<Record<string, Fingerprinted>> = {
     sha256: '4ddc2d6f3ad456a46d64feb0bfdd2d0f4b0fc66dcf044da77f2a72773051b204',
     components: GHOSTTY_THEME_COMPONENTS,
   },
-  'src/theme/presets/alucard.json': {
-    sha256: '2aee3605f79297069004405a226730464adb62a175517c7b7da171ca813b76f9',
-    components: ['paletteDraculaCursor', 'paletteDraculaDraculaTheme'],
-  },
-  'src/theme/presets/dracula.json': {
-    sha256: '8d34c8c60444f36538d0def2d5591757ed77ea88f879015078c004e66da1bb9a',
-    components: ['paletteDraculaGhostty'],
-  },
-  'src/theme/presets/ef-dark.json': {
-    sha256: '8a83bc276ecfc6dc7852127039ecbf41b56e43c56ba50bc1eae31959b8f1c128',
-    components: ['paletteSainnheEverforest'],
-  },
-  'src/theme/presets/ef-light.json': {
-    sha256: '340427248af94c3b06ff8d84e43038c38306ecf28bc0bed4efb2915f24557088',
-    components: ['paletteSainnheEverforest'],
-  },
-  'src/theme/presets/frappe.json': {
-    sha256: '29851263423c6c7d795f7dd220866b6d0187b607c7381afcd0dcf356e022814b',
-    components: ['paletteCatppuccinGhostty'],
-  },
-  'src/theme/presets/gm-dark.json': {
-    sha256: '278d9811b43f3f55bcc61121fc1158e8e1c0c216fa327075421404a865620d0e',
-    components: ['paletteSainnheGruvboxMaterial'],
-  },
-  'src/theme/presets/gm-light.json': {
-    sha256: '789c8bbfb2414b8402d6e8d2739c945e279c0b25d599b96cac796447d10d7a1d',
-    components: ['paletteSainnheGruvboxMaterial'],
-  },
-  'src/theme/presets/kg-dragon.json': {
-    sha256: '1520b8c6d14449e3ccef17f3f40c9a2feb6b6c9147ee5dd6ab653c4aa9124aa1',
-    components: ['paletteRebelotKanagawaNvim'],
-  },
-  'src/theme/presets/kg-lotus.json': {
-    sha256: 'b1401e8d77a358085cc0442790f04dd850471065e6da28a2a85dac76d93a7e25',
-    components: ['paletteRebelotKanagawaNvim'],
-  },
-  'src/theme/presets/kg-wave.json': {
-    sha256: '44ddd543d260cc145affa3fec1c710bdb95938ad9100f6d18670954856ba6589',
-    components: ['paletteRebelotKanagawaNvim'],
-  },
-  'src/theme/presets/latte.json': {
-    sha256: '8628a8092128ee9b18eb011e0b50cf04d137634ba787364224be9fbc6330ae66',
-    components: ['paletteCatppuccinGhostty'],
-  },
-  'src/theme/presets/macchiato.json': {
-    sha256: '3e1c993e48b5e81a57973c751db28235579bfdd1bf252946c22c52544ffc44e7',
-    components: ['paletteCatppuccinGhostty'],
-  },
-  'src/theme/presets/mocha.json': {
-    sha256: 'fe948c7c20570e938c934d8bd67ff11d37863fcebba4494e9f84cc34e9d3e981',
-    components: ['paletteCatppuccinGhostty'],
-  },
-  'src/theme/presets/nord.json': {
-    sha256: '0cfbf2ed1934e3105f3797b5c8d6f5b80e7a7e76c77ca9e2360bfef9f113b5e3',
-    components: ['paletteNordthemeAlacritty'],
-  },
-  'src/theme/presets/sol-dark.json': {
-    sha256: '8573d9104d270c8ee42b26197399eeece509e55153b943982c497726a8fc6d17',
-    components: ['paletteAltercationSolarized'],
-  },
-  'src/theme/presets/sol-light.json': {
-    sha256: 'e107e323adbf418be1c121d68127cba944979521663233e2387f8dab770d95dd',
-    components: ['paletteAltercationSolarized'],
-  },
-  'src/theme/presets/tn-day.json': {
-    sha256: 'a69230e9ec1545d8f902eb0f73355d1ff6828e44368eb820d79ac95cd691fa96',
-    components: ['paletteFolkeTokyonightNvim'],
-  },
-  'src/theme/presets/tn-moon.json': {
-    sha256: '44a1b130cce764cbd85801c25aeb95faec7fad2c49ac997f21e33348f995a223',
-    components: ['paletteFolkeTokyonightNvim'],
-  },
-  'src/theme/presets/tn-night.json': {
-    sha256: 'ba8b2a9efb3e20b96a49b319fac7ab7c566d42f3763105c2159d1b003448981f',
-    components: ['paletteFolkeTokyonightNvim'],
-  },
-  'src/theme/presets/tn-storm.json': {
-    sha256: '5b60e4d9654b675ecdc780b36ebe34bf54c4b14432c7005c75a71e00f00cf156',
-    components: ['paletteFolkeTokyonightNvim'],
+  'src/theme/ghostexPalettes.json': {
+    sha256: '1a0a87983613c2a1cd5e84f5a437f341209b0485ebef84ab75a17332b95e06f3',
+    components: [
+      'paletteAltercationSolarized',
+      'paletteCatppuccinGhostty',
+      'paletteDraculaCursor',
+      'paletteDraculaDraculaTheme',
+      'paletteDraculaGhostty',
+      'paletteFolkeTokyonightNvim',
+      'paletteNordthemeAlacritty',
+      'paletteRebelotKanagawaNvim',
+      'paletteSainnheEverforest',
+      'paletteSainnheGruvboxMaterial',
+    ],
   },
 };
 

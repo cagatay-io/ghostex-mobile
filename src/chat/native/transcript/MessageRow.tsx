@@ -47,6 +47,7 @@ import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
 import { InterAgentCard, SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { estimatedLines, StartupDelivery, SuppressedRow, SystemCard } from './SystemRows';
 import { MESSAGE_PART_GAP, MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
@@ -138,10 +139,10 @@ function ApiErrorRow({ message }: { message: ProjectedMessage }) {
 }
 
 /**
- * The transcript menu of a message (desktop's right press), with the message's own text as the
- * selection and its own actions (`actions`) under Copy and Add to Chat: a hold beside the words or
- * the selection menu's More opens it (`messageSelection.tsx`). The
- * main transcript and the subagent viewer share the menu (`TranscriptMenu.tsx`).
+ * The transcript menu of a message (desktop's right press): a hold beside the words opens the
+ * message's own rows (Copy for its whole text, then `actions`), the selection menu's More the
+ * selection rows for the selected words (`messageSelection.tsx`, `TranscriptMenu.tsx`). The
+ * main transcript and the subagent viewer share the menu.
  */
 function useMessageMenu(
   message: ProjectedMessage,
@@ -150,7 +151,12 @@ function useMessageMenu(
   const selection = messageMenuSelection(message);
   return selection !== null
     ? (selectedWords?: string) =>
-        openTranscriptMenu({ selection, actions, ...(selectedWords !== undefined ? { selectedWords } : {}) })
+        openTranscriptMenu({
+          selection,
+          actions,
+          message: true,
+          ...(selectedWords !== undefined ? { selectedWords } : {}),
+        })
     : undefined;
 }
 
@@ -440,6 +446,19 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
           }}
         >
           <WorkflowCards ids={message.workflows} />
+        </View>
+      ) : null}
+      {!inWorkFold && arr(message.plans).length > 0 ? (
+        <View
+          style={{
+            marginTop: cardStackMargin(
+              callsCard || questionCards || sentCards || gbotCards || arr(message.workflows).length > 0,
+              MESSAGE_PART_GAP,
+              cardGap,
+            ),
+          }}
+        >
+          <PlanCards plans={message.plans} />
         </View>
       ) : null}
       {hasReplyActions(message, flags.finalIds) ? <ReplyActions message={message} flush={flush} work={work} /> : null}
