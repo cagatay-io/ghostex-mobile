@@ -56,7 +56,7 @@ import type { FolderProblemView } from '../../contract/folderProblem';
  * decorations.rs). The dark values are the ones the phone's list has always drawn.
  *
  * CDXC:Theming DECISION: as the phone copies the Mac app's theme functions,
- * the Sessions list's ink flips with the appearance as the Mac sidebar's does, so a light preset draws dark text on
+ * the Sessions list's ink flips with the appearance as the Mac sidebar's does, so a light colour draws dark text on
  * its light list. Status and other meaning-carrying colours keep their values in both appearances.
  */
 export type SidebarInk = {

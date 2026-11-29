@@ -1,6 +1,6 @@
 /**
  * The pill strip along the chat box's top edge (`NativeComposer.tsx` draws it inside the box): a
- * faintly tinted band with a hairline under it and the box's top corners, holding all of the
+ * faintly tinted square band with a hairline under it, holding all of the
  * chat's pills in one horizontal scrolling row with uniform spacing (`PILL_GAP`): the where pill
  * (`WherePill.tsx`), the Saved draft pill (`SavedDraftPill.tsx`), view status chips ("Summary view"
  * or "Detailed view"), armed timers, the ? (a question waits), hidden page pills, panel pills
@@ -625,11 +625,14 @@ export function planStripTiers(
 }
 
 const useStyles = themedStyles((P) => ({
-  /** Inside the box's border, at its top, with its top corners. */
+  /**
+   * Under the box's top hairline, square like the box (`NativeComposer.tsx` `styles.dock`); it clips its pills while its height tweens.
+   *
+   * CDXC:SessionChat 2026-11-29 DECISION:
+   * User, of the phone's chat box after it became a square dock: "the bar that has the pills still has border ardius top right/topleft please make that bar regular and not have this rounding inside it". The strip has no corner rounding on the phone. The desktop's box keeps its rounded corners, so its strip keeps them (`pills_strip.rs`).
+   */
   strip: {
     overflow: 'hidden',
-    borderTopLeftRadius: 21,
-    borderTopRightRadius: 21,
     backgroundColor: P.ink(STRIP_TINT),
   },
   bandScroll: {

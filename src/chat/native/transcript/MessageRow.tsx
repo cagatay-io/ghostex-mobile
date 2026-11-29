@@ -138,10 +138,10 @@ function ApiErrorRow({ message }: { message: ProjectedMessage }) {
 }
 
 /**
- * The transcript menu of a message (desktop's right press), with the message's own text as the
- * selection and its own actions (`actions`) under Copy and Add to Chat: a hold beside the words or
- * the selection menu's More opens it (`messageSelection.tsx`). The
- * main transcript and the subagent viewer share the menu (`TranscriptMenu.tsx`).
+ * The transcript menu of a message (desktop's right press): a hold beside the words opens the
+ * message's own rows (Copy for its whole text, then `actions`), the selection menu's More the
+ * selection rows for the selected words (`messageSelection.tsx`, `TranscriptMenu.tsx`). The
+ * main transcript and the subagent viewer share the menu.
  */
 function useMessageMenu(
   message: ProjectedMessage,
@@ -150,7 +150,12 @@ function useMessageMenu(
   const selection = messageMenuSelection(message);
   return selection !== null
     ? (selectedWords?: string) =>
-        openTranscriptMenu({ selection, actions, ...(selectedWords !== undefined ? { selectedWords } : {}) })
+        openTranscriptMenu({
+          selection,
+          actions,
+          message: true,
+          ...(selectedWords !== undefined ? { selectedWords } : {}),
+        })
     : undefined;
 }
 

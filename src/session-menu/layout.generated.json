@@ -179,6 +179,10 @@
       "icon": "circle-check",
       "label": "Mark Thread Done"
     },
+    "markUnread": {
+      "icon": "circle-dot",
+      "label": "Mark Unread"
+    },
     "moveProjectDown": {
       "icon": "arrow-down",
       "label": "Move Project Down"
@@ -666,6 +670,9 @@
         "row": "keepWorktree"
       },
       {
+        "row": "markUnread"
+      },
+      {
         "row": "snooze"
       },
       {
@@ -975,6 +982,9 @@
       },
       {
         "row": "keepWorktree"
+      },
+      {
+        "row": "markUnread"
       },
       {
         "row": "snooze"

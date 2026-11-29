@@ -61,6 +61,7 @@ import {
 export type SidebarMenuMessage =
   | { type: 'setSessionSleeping'; sessionId: string; sleeping: boolean }
   | { type: 'setSessionPinned'; sessionId: string; pinned: boolean }
+  | { type: 'markSessionUnread'; sessionId: string }
   | { type: 'setSessionParked'; sessionId: string; parked: boolean }
   | { type: 'setSessionTag'; sessionId: string; sessionTag: string | null }
   | { type: 'closeSession'; sessionId: string }
@@ -931,6 +932,13 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
       case 'voiceCall':
         return voiceCall && !caps.isBrowser && session.isDraft !== true
           ? [layoutRow(layout, 'voiceCall', { type: 'voiceCall', sessionId: id })]
+          : [];
+      case 'markUnread':
+        return !caps.isBrowser &&
+          session.isDraft !== true &&
+          displayStatus(session) !== 'working' &&
+          displayStatus(session) !== 'attention'
+          ? [layoutRow(layout, 'markUnread', command({ type: 'markSessionUnread', sessionId: id }))]
           : [];
       case 'snooze':
         // CDXC:Sidebar 2026-10-30 SEE-ALSO: gx-core `session.rs` `snooze`: Unsnooze on a snoozed session, else the presets.

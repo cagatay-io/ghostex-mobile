@@ -138,6 +138,7 @@ import {
   lifecycleSessionAction,
   NONE,
   parkSessionAction,
+  markUnreadSessionAction,
   pinSessionAction,
   reloadSessionAction,
   sessionTitle,
@@ -435,6 +436,8 @@ export function useSessionsScreenMenus({
         return lifecycleSessionAction(menuSession(machine, message.sessionId), message.sleeping);
       case 'setSessionPinned':
         return pinSessionAction(menuSession(machine, message.sessionId), message.pinned);
+      case 'markSessionUnread':
+        return markUnreadSessionAction(menuSession(machine, message.sessionId));
       case 'setSessionParked':
         return parkSessionAction(menuSession(machine, message.sessionId), message.parked);
       case 'setSessionTag':

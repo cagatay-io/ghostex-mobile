@@ -674,6 +674,15 @@ export class RustChatHost {
     return null;
   }
 
+  /**
+   * Whether `query(name, args)` answers for good now: the core answered (a failed ask is kept as a null answer), or
+   * no core runs to answer. False only while a running core still owes the answer.
+   */
+  queryAnswered(name: ChatCoreQuery, args: readonly unknown[]): boolean {
+    if (this.core === null) return true;
+    return this.queryCache.has(`${name}\u0000${JSON.stringify(args)}`);
+  }
+
   /** The same helpers, answered once the core has (an action that needs the answer to proceed). */
   async queryAsync(name: ChatCoreQuery, args: readonly unknown[]): Promise<unknown> {
     const core = this.core;
