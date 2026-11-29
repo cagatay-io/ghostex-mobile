@@ -501,7 +501,8 @@ export const EasyConnectFallbackCopy = {
   label: 'Fall back to Easy Connect',
   on: (via: string) => `When ${via} can't reach it, this phone connects through Easy Connect.`,
   off: (via: string) => `Off. This phone connects over ${via} only.`,
-  undecided: (via: string) => `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
+  undecided: (via: string) =>
+    `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
   waiting: (computer: string) => `Asking ${computer} to add this phone to Easy Connect.`,
   notAdded: (computer: string) => `${computer} hasn't added this phone to Easy Connect yet.`,
   computerOff: (computer: string) =>
@@ -2075,6 +2076,28 @@ export const AccountsCopy = {
   done: 'Done',
   failed: 'The sign-in did not finish.',
   close: 'Close',
+} as const;
+
+/** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */
+export const AgentReadsCopy = {
+  heading: 'What Ghostex reads',
+  signInsTitle: 'Claude and Codex sign-ins',
+  askLine:
+    'Ghostex reads them to show your usage and limits, switch accounts when one hits its limit, claim free limit resets, open Claude cloud sessions and use ChatGPT for voice.',
+  detailsLine:
+    'It reads the sign-in files Claude Code and Codex keep, the copies Claude Swap and Codex Swap save and, on a Mac, their Keychain items. They go to Anthropic or OpenAI, and your Codex sign-in also to your cloud boxes.',
+  allow: 'Allow',
+  deny: "Don't allow",
+  details: 'Details',
+  lessDetails: 'Less',
+  allowedLine: 'Allowed. Ghostex shows your usage and limits.',
+  deniedLine:
+    'Not allowed. Usage and limits, account switching and badges, limit resets, Claude cloud sessions and ChatGPT voice are off, and Allow turns them back on. Cloud boxes already running keep their copy of your Codex sign-in.',
+  outsideChatsTitle: 'Read chats from outside Ghostex',
+  outsideChatsLine:
+    'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',
+  cantReach: "Couldn't reach the computer.",
+  saveFailed: (error: string) => `Couldn't save it: ${error}`,
 } as const;
 
 /** Titles of the Settings screens that are not pages of their own (the pages' are in screens/settings/pages.ts). */
