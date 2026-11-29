@@ -431,6 +431,24 @@ export function takeLaunchDraft(machineId: string, projectId: string, sessionId:
   return draft;
 }
 
+/** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
+const pendingChatSearches = new Map<string, string>();
+
+/** Arms Find on `query` for the next time this session's chat opens (desktop's `request_open_chat_search`). */
+export function armSessionChatSearch(machineId: string, projectId: string, sessionId: string, query: string): void {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) return;
+  pendingChatSearches.set(launchDraftKey(machineId, projectId, sessionId), trimmed);
+}
+
+/** Takes the pending Find query armed for this chat, if any. */
+export function takeSessionChatSearch(machineId: string, projectId: string, sessionId: string): string | null {
+  const key = launchDraftKey(machineId, projectId, sessionId);
+  const query = pendingChatSearches.get(key) ?? null;
+  pendingChatSearches.delete(key);
+  return query;
+}
+
 /** Whether a new session of `agent` opens in Chat: the phone's Default Agent View, for an agent that has a chat. */
 export function opensInChatFor(agent: Pick<GhostexAgentLauncher, 'agentId' | 'icon' | 'name'>): boolean {
   const agentName = agent.name !== undefined && agent.name.length > 0 ? agent.name : agent.agentId;

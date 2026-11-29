@@ -94,7 +94,7 @@ import { ModelMenuSheet } from './composer/ModelMenuSheet';
 import type { MenuRow } from './composer/MenuSheet';
 import { attachIntakeImages } from './composer/imageIntake';
 import { SavedPromptsSheet } from './composer/SavedPromptsSheet';
-import { openForkBranch, runCommandInTerminal, takeLaunchDraft } from './sessionShell';
+import { openForkBranch, runCommandInTerminal, takeLaunchDraft, takeSessionChatSearch } from './sessionShell';
 import {
   DictatedFormBoxes,
   NativeChatUiProvider,
@@ -658,6 +658,13 @@ export default function NativeChatScreen({
     handledSearch.current = openSearchRequestId;
     if (openSearchRequestId > 0) chat.dispatch({ type: 'searchOpen' });
   }, [chat, openSearchRequestId]);
+  // A chat-text result picked in Sessions search arms Find on the matched words; start it once
+  // this chat is shown (both on a fresh mount and when returning to a parked warm tab).
+  useEffect(() => {
+    if (!visible || !screenFocused || chat.state === null) return;
+    const pending = takeSessionChatSearch(machine.id, projectId, sessionId);
+    if (pending !== null) chat.dispatch({ type: 'searchOpen', query: pending });
+  }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
     if (openSessionNoteRequestId === handledNote.current) return;
