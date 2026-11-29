@@ -8,6 +8,7 @@ export type OptimisticSessionPatch = Partial<
     | 'displayTitle'
     | 'displayTitleTooltip'
     | 'isPinned'
+    | 'sidebarOrder'
     | 'isParked'
     | 'sessionTag'
     | 'sessionNote'

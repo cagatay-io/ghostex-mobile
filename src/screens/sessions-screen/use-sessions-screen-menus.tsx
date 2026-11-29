@@ -139,6 +139,7 @@ import {
   NONE,
   parkSessionAction,
   pinSessionAction,
+  pinnedOrderAction,
   reloadSessionAction,
   sessionTitle,
   tagSessionAction,
@@ -160,6 +161,7 @@ import {
 } from './CoordinatorDetailsSheet';
 import { parseWorkLinkCandidates, type WorkLinkCandidates } from './work-link-picker';
 import { sidebarMenuView } from './sidebar-menu-view';
+import { pinnedMovesOf, planPinnedMove, writesPinnedOrder, type PinnedPeer } from './pinned-move';
 import { useSessionMenuLayout } from '../../session-menu/layout';
 import {
   COORDINATOR_UPDATED_NOTICE,
@@ -422,6 +424,69 @@ export function useSessionsScreenMenus({
           }
         });
         return below;
+      }
+    }
+    return [];
+  };
+
+  /**
+   * The pinned rows drawn with a pinned row, in order, which its Move rows place it among (./pinned-move.ts): the
+   * Unified card's own (`pinnedPeers`), or in the Project list the pinned rows of its group in its project, as the
+   * desktop's Pinned drag renumbers them. None while Pinned order is Most recently updated or the computer can't
+   * write the order.
+   */
+  const pinnedPeersFor = (ctx: SessionContext): readonly PinnedPeer[] => {
+    if (ctx.unified === true) return ctx.pinnedPeers ?? [];
+    const summary = summaryFor(ctx.machine.id);
+    if (!ctx.item.session.isPinned || summary?.pinnedSessionOrder === 'recent' || !writesPinnedOrder(summary)) return [];
+    const peer = (session: GhostexSession): PinnedPeer => ({
+      machineId: ctx.machine.id,
+      sessionId: session.sessionId,
+      sidebarOrder: session.sidebarOrder,
+    });
+    for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
+      const block = entries[blockIndex];
+      if (block.machineId !== ctx.machine.id) continue;
+      if (block.kind === 'row') {
+        if (block.item.key !== ctx.item.key) continue;
+        // The run of session rows this one is drawn in.
+        const inRun = (index: number): boolean => {
+          const other = entries[index];
+          return (
+            other !== undefined &&
+            other.kind === 'row' &&
+            other.machineId === ctx.machine.id &&
+            (other.item.type === 'SESSION' ||
+              other.item.type === 'SESSION_KIND_LABEL' ||
+              other.item.type === 'COORDINATOR_OLDER')
+          );
+        };
+        let first = blockIndex;
+        while (inRun(first - 1)) first--;
+        let last = blockIndex;
+        while (inRun(last + 1)) last++;
+        return entries.slice(first, last + 1).flatMap((other) =>
+          other.kind === 'row' && other.item.type === 'SESSION' && other.item.session.isPinned
+            ? [peer(other.item.session)]
+            : [],
+        );
+      }
+      const cards = block.kind === 'project' ? [block.card] : block.projects;
+      for (const card of cards) {
+        if (!card.children.some((child) => child.key === ctx.item.key)) continue;
+        const segments: { session: GhostexSession; segment: string | null; pressed: boolean }[] = [];
+        let segment: string | null = null;
+        for (const child of card.children) {
+          if (child.type === 'GROUP_HEADER') segment = child.groupId;
+          else if (child.type === 'SESSION_KIND_LABEL') segment = null;
+          else if (child.type === 'SESSION') {
+            segments.push({ session: child.session, segment, pressed: child.key === ctx.item.key });
+          }
+        }
+        const pressedSegment = segments.find((entry) => entry.pressed)?.segment ?? null;
+        return segments
+          .filter((entry) => entry.segment === pressedSegment && entry.session.isPinned)
+          .map((entry) => peer(entry.session));
       }
     }
     return [];
@@ -784,6 +849,25 @@ export function useSessionsScreenMenus({
           workChipActions(machine, ctx.item.session)?.answerCleanup(menuCommand.answer);
           return;
         }
+        case 'movePinned': {
+          const ctx = scope.session;
+          if (ctx === undefined) throw new Error('Moving needs a session.');
+          const writes = planPinnedMove(pinnedPeersFor(ctx), machine.id, menuCommand.sessionId, menuCommand.move);
+          setOverlay(NONE);
+          // Each row's place is written on its own computer, as the desktop's pinned drag does.
+          const computers = useMachinesStore.getState().machines;
+          for (const machineId of new Set(writes.map((write) => write.machineId))) {
+            const target = computers.find((entry) => entry.id === machineId);
+            if (target === undefined) continue;
+            void runBulkSessionActions(
+              target,
+              writes
+                .filter((write) => write.machineId === machineId)
+                .map((write) => pinnedOrderAction(write.sessionId, write.sidebarOrder)),
+            );
+          }
+          return;
+        }
         case 'moveToProject': {
           const ctx = scope.session;
           if (ctx === undefined) throw new Error('Move to project needs a chat.');
@@ -942,6 +1026,7 @@ export function useSessionsScreenMenus({
         snooze: true,
         tagListItems: summaryFor(ctx.machine.id)?.sessionTagListItems,
         parking: summaryFor(ctx.machine.id)?.enableSessionParking !== false,
+        pinnedMoves: pinnedMovesOf(pinnedPeersFor(ctx), ctx.machine.id, ctx.item.session.sessionId),
         actionsIcon:
           actionsEntry === null ? undefined : actionsEntry.action.actionType === 'browser' ? 'world' : 'player-play',
       },

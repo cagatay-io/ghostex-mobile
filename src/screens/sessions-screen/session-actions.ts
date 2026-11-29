@@ -32,9 +32,19 @@ import { lifecycleMutation, parkMutation, pinMutation, tagMutation } from '../..
 import type { MachineRecord } from '../../machines/store';
 import type { ExportedTranscript } from '../terminal-screen/session-lookups';
 import { isRunningSession } from './sidebar-menus';
+import type { PinnedPeer } from './pinned-move';
 
-/** `unified`: opened from the Unified list, whose menu also offers Snooze and the project's Actions…. */
-export type SessionContext = { machine: MachineRecord; item: SessionItem; unified?: boolean };
+/**
+ * `unified`: opened from the Unified list, whose menu also offers Snooze and the project's Actions….
+ * `pinnedPeers`: on a pinned Unified card, the pinned cards drawn with it in order, which its Move rows place it among
+ * (./pinned-move.ts); the Project list reads them from its own rows.
+ */
+export type SessionContext = {
+  machine: MachineRecord;
+  item: SessionItem;
+  unified?: boolean;
+  pinnedPeers?: readonly PinnedPeer[];
+};
 export type ProjectContext = { machine: MachineRecord; header: ProjectHeaderItem };
 
 export type CollectionContext = { machine: MachineRecord; header: CollectionHeaderItem };
@@ -166,6 +176,16 @@ export function pinSessionAction(session: GhostexSession, isPinned: boolean): Bu
     command: pinSessionCommand(session.sessionId, isPinned),
     closeWarmSession: false,
     optimisticChange: pinMutation(session.sessionId, isPinned),
+  };
+}
+
+/** A pinned row's new place (./pinned-move.ts): the pin call with its `sidebarOrder`, shown at once. */
+export function pinnedOrderAction(sessionId: string, sidebarOrder: number): BulkSessionAction {
+  return {
+    sessionId,
+    command: pinSessionCommand(sessionId, true, sidebarOrder),
+    closeWarmSession: false,
+    optimisticChange: { kind: 'sessionPatch', sessionId, patch: { sidebarOrder }, confirmPatch: { sidebarOrder } },
   };
 }
 
