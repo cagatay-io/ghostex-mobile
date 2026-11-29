@@ -29,7 +29,7 @@ import {
   listedTagItems,
   moveHeldTagItem,
   normalizeTagListItems,
-  storedTagListItems,
+  switchHeldTagItem,
   type StatusTagId,
   type TagListItem,
 } from '../../contract/sessionTagList';
@@ -73,11 +73,11 @@ const MOVE_ACTIONS = [
  * symbol and a "Status" caption.
  *
  * Each row has a handle beside its switch: dragged, it moves the row; tapped, it offers Move Up, Move Down and Move to
- * top, which VoiceOver also offers on the row. Every move saves the whole held list with the entry moved, each entry
- * keeping its switches; the entries the page does not list (the separators, the status entries while grouping is off,
- * and custom tags or separators the selected computer's catalog lacks, which another computer may still know) keep
- * their places in it. A drag let go outside the list, cancelled by the system, or started on a list that has changed
- * since writes nothing.
+ * top, which VoiceOver also offers on the row. Every move and every switch saves the whole held list with only that
+ * entry moved or switched, each other entry keeping its switches; the entries the page does not list (the separators,
+ * the status entries while grouping is off, and custom tags or separators the selected computer's catalog lacks, which
+ * another computer may still know) keep their places in it. A drag let go outside the list, cancelled by the system,
+ * or started on a list that has changed since writes nothing.
  */
 export function SessionTagsSection({
   items,
@@ -109,10 +109,7 @@ export function SessionTagsSection({
         ? SessionGroupsCopy.noTag
         : (BUILTIN_LABELS[item.id] ?? catalog.tags[item.id]?.name ?? item.id);
   const setShown = (id: string, shown: boolean) =>
-    setSidebarSetting(
-      'sidebarSessionTagListItems',
-      storedTagListItems(list.map((item) => (item.id === id ? { ...item, enabled: shown, visible: shown } : item))),
-    );
+    setSidebarSetting('sidebarSessionTagListItems', switchHeldTagItem(items, known, id, shown));
   const move = (item: TagListItem, position: number): void => {
     const next = moveHeldTagItem(items, known, item.id, position, grouping);
     if (next === null) return;

@@ -282,9 +282,13 @@ function heldWithUnknownEntries() {
   const known = storedTagListItems(defaultTagListItems());
   return [custom, ...known.slice(0, 8), separator, ...known.slice(8)];
 }
-/** `held` with only entry `id`'s two switches set to `shown`. */
-const switched = (held: ReadonlyArray<{ id: string }>, id: string, shown: boolean) =>
-  held.map((entry) => (entry.id === id ? { ...entry, enabled: shown, visible: shown } : entry));
+/** `held` (stored entries) with only entry `id`'s two switches set to `shown`. */
+const switched = (held: readonly unknown[], id: string, shown: boolean) =>
+  held.map((entry) =>
+    typeof entry === 'object' && entry !== null && 'id' in entry && entry.id === id
+      ? { ...entry, enabled: shown, visible: shown }
+      : entry,
+  );
 
 test("a tag's switch saves the held list with only that entry changed, keeping entries the computer does not know", () => {
   const held = heldWithUnknownEntries();

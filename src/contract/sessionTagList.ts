@@ -215,10 +215,7 @@ export function moveListedTagItem(
 
 /**
  * A move in Settings (a drop, Move Up, Move Down or Move to top) as the list to save: `moveListedTagItem` over the held
- * list as `normalizeTagListItems` reads it, with every held entry that reading leaves out (a custom tag or separator
- * the selected computer's catalog lacks) kept as it is held and at its index, like a separator. The list syncs to every
- * computer, and another one may still know such an entry; a repeat of an entry already read is not kept, since it would
- * stand before the moved entry for a computer that reads the first of two. `null` when nothing moves.
+ * list as `normalizeTagListItems` reads it, written back by `withHeldEntriesKept`. `null` when nothing moves.
  */
 export function moveHeldTagItem(
   held: readonly unknown[] | null,
@@ -229,8 +226,39 @@ export function moveHeldTagItem(
 ): unknown[] | null {
   const items = normalizeTagListItems(held, catalog);
   const moved = moveListedTagItem(items, id, position, grouping);
-  if (moved === null) return null;
-  const stored = storedTagListItems(moved);
+  return moved === null ? null : withHeldEntriesKept(held, catalog, items, moved);
+}
+
+/**
+ * A Session Tags switch in Settings as the list to save: the held list as `normalizeTagListItems` reads it with entry
+ * `id` shown or hidden (both of its switches, as the desktop's two buttons together), written back by
+ * `withHeldEntriesKept`, so every other entry keeps its place and switches.
+ */
+export function switchHeldTagItem(
+  held: readonly unknown[] | null,
+  catalog: GhostexCustomSessionTags | null,
+  id: string,
+  shown: boolean,
+): unknown[] {
+  const items = normalizeTagListItems(held, catalog);
+  const switched = items.map((item) => (item.id === id ? { ...item, enabled: shown, visible: shown } : item));
+  return withHeldEntriesKept(held, catalog, items, switched);
+}
+
+/**
+ * An edit of the held list as read (`items`, as `normalizeTagListItems` reads `held`; `edited`, the same number of
+ * entries in their new order and switches) as the list to save, with every held entry that reading leaves out (a custom
+ * tag or separator the selected computer's catalog lacks) kept as it is held and at its index, like a separator. The
+ * list syncs to every computer, and another one may still know such an entry; a repeat of an entry already read is not
+ * kept, since it would stand before an edited entry for a computer that reads the first of two.
+ */
+function withHeldEntriesKept(
+  held: readonly unknown[] | null,
+  catalog: GhostexCustomSessionTags | null,
+  items: readonly TagListItem[],
+  edited: readonly TagListItem[],
+): unknown[] {
+  const stored = storedTagListItems(edited);
   if (held === null) return stored;
   const read = readHeldItems(held, catalog);
   const readIds = new Set(read.flatMap((item) => (item === null ? [] : [item.id])));
@@ -251,7 +279,7 @@ export function moveHeldTagItem(
     leftOut.set(previous, [...(leftOut.get(previous) ?? []), raw]);
   });
   if (leftOut.size === 0) return stored;
-  // The list as read with the left-out entries in their places; the moved list fills the read entries' places in order.
+  // The list as read with the left-out entries in their places; the edited list fills the read entries' places in order.
   const places: ({ read: true } | { raw: unknown })[] = [];
   const keep = (anchor: string) => places.push(...(leftOut.get(anchor) ?? []).map((raw) => ({ raw })));
   for (const item of items) {
