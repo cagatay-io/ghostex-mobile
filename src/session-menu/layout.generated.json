@@ -183,6 +183,10 @@
       "icon": "circle-dot",
       "label": "Mark Unread"
     },
+    "moveDown": {
+      "icon": "arrow-down",
+      "label": "Move Down"
+    },
     "moveProjectDown": {
       "icon": "arrow-down",
       "label": "Move Project Down"
@@ -190,6 +194,10 @@
     "moveProjectUp": {
       "icon": "arrow-up",
       "label": "Move Project Up"
+    },
+    "moveToBottom": {
+      "icon": "arrow-bar-to-down",
+      "label": "Move to Bottom"
     },
     "moveToGroup": {
       "icon": "layout-sidebar-right-expand",
@@ -199,9 +207,17 @@
       "icon": "folders",
       "label": "Move to project"
     },
+    "moveToTop": {
+      "icon": "arrow-bar-to-up",
+      "label": "Move to Top"
+    },
     "moveToWorkspace": {
       "icon": "switch-horizontal",
       "label": "Move to Workspace"
+    },
+    "moveUp": {
+      "icon": "arrow-up",
+      "label": "Move Up"
     },
     "newTab": {
       "hotkey": "openBrowserPane",
@@ -739,6 +755,21 @@
           },
           {
             "row": "postponeBy"
+          },
+          {
+            "separator": true
+          },
+          {
+            "row": "moveToTop"
+          },
+          {
+            "row": "moveUp"
+          },
+          {
+            "row": "moveDown"
+          },
+          {
+            "row": "moveToBottom"
           },
           {
             "separator": true

@@ -161,6 +161,17 @@ const PANEL_GLYPH_PATHS = {
   infoCircle: ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 9h.01', 'M11 12h1v4h1'],
   check: ['m5 12 4 4L19 6'],
   xmark: ['M7 7l10 10', 'M17 7l-10 10'],
+  // The Clear all candidates (the desktop's `files-view/l-list-x-2.svg`, `titlebar/eraser.svg`, `titlebar/archive.svg`).
+  listX: ['M11 12H3', 'M16 6H3', 'M16 18H3', 'm19 10-4 4', 'm15 10 4 4'],
+  eraser: [
+    'M19 20h-10.5l-4.21 -4.3a1 1 0 0 1 0 -1.41l10 -10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41l-9.2 9.3',
+    'M18 13.3l-6.3 -6.3',
+  ],
+  archive: [
+    'M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2',
+    'M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10',
+    'M10 12l4 0',
+  ],
   deviceDesktop: [
     'M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10',
     'M7 20h10',

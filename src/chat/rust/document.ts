@@ -1133,10 +1133,20 @@ export type QueuedPrompt = {
   moreLines?: string;
   /** The whole message, shown on a press when `moreLines` is set. */
   fullText?: string;
+  /** The pictures the message carries, in the chat box tiles' shape (core `queue_row_pictures`); absent without. */
+  images?: QueuedPicture[];
+  /** "1 picture", "3 pictures": the row's picture chip. */
+  picturesLabel?: string;
+  /** The popup a tap on the row opens: its title and the whole message (core `queue_row_detail`). */
+  detailTitle?: string;
+  detailText?: string;
   /** The row's controls are held while it is mid-flight. */
   busy: boolean;
   [key: string]: unknown;
 };
+
+/** A picture as the chat box tiles and the viewer read it: `{ transport: 'read', path, label, alt }`. */
+export type QueuedPicture = { transport?: string; path?: string; label?: string; alt?: string; [key: string]: unknown };
 
 export type DraftState = {
   /** This client's opaque id. */
@@ -1461,6 +1471,28 @@ export type HostActionRow = {
 /** One row of More actions > Skills (core `composer/ghostex_skills.rs`). */
 export type GhostexSkill = { name: string; description?: string | null; invocation?: string | null };
 
+export type ApprovalTextSpan = { kind: 'text' | 'marker' | 'gap'; text: string };
+
+export type ApprovalDisplay = {
+  short?: ApprovalTextSpan[];
+  /** A smaller start + gap + end for the sessions screen's quick approval card. */
+  compact?: ApprovalTextSpan[];
+  full: ApprovalTextSpan[];
+  hasHidden?: boolean;
+  hiddenCount?: number;
+  omittedChars?: number;
+  previewText: string;
+  fullText: string;
+};
+
+export type ApprovalCardDisplay = {
+  command?: ApprovalDisplay;
+  detail?: ApprovalDisplay;
+  reason?: ApprovalDisplay;
+  /** What the computer left out of the command before it reached the card, said under it. */
+  commandCut?: string;
+};
+
 export type QuestionCard = {
   visible: boolean;
   /** Which question of the set the card shows. */
@@ -1478,6 +1510,8 @@ export type QuestionCard = {
   approvalDetail?: string;
   /** Optional brief note explaining why an approval still reached the user (e.g. in Full access). */
   approvalReason?: string;
+  /** Processed approval display spans (hidden/bidi/control/escape markers + start/end shortening). */
+  approvalDisplay?: ApprovalCardDisplay;
   /** The answer went out while gxserver was away and goes again once it is back. */
   reconnecting?: boolean;
 };

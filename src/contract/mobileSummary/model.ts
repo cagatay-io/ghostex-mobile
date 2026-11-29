@@ -1,4 +1,5 @@
 import type { GhostexPathProblem } from '../folderProblem';
+import type { GitHostProvider } from '../gitProvider';
 
 /**
  * The normalized model's project, launcher, workspace and session-link types.
@@ -355,8 +356,10 @@ export type GhostexSessionLinks = {
 export type GhostexSessionWork = {
   branch: string;
   pullRequestUrl: string;
-  /** The linked PR's number, or null; the Link to submenu shows it as `#123`. */
+  /** The linked PR/MR's number, or null; the Link to submenu shows it as `#123` or `!123`. */
   pullRequestNumber: number | null;
+  /** The PR/MR's hosting provider when reported by gxserver (`github` or `gitlab`). */
+  pullRequestProvider?: GitHostProvider | null;
   /** `open`, `draft`, `merged` or `closed`; empty without a PR. */
   pullRequestState: string;
   /** `passing`, `failing` or `pending`; empty until the checks were read. */
