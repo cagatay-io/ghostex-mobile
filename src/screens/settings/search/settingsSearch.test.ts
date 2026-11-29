@@ -12,15 +12,35 @@
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
 // mocks stand in for the modules that only tell the Settings list which other pages this phone has (notifications,
-// Live Activities, crash reports, voice, updates, the Android self-update flag); the modules under test are imported
-// after them. Nothing here loads React Native: the landing choice lives in settingsSearchFocus.ts.
+// Live Activities, voice, updates, the Android self-update flag), and for what the real crash-report module reaches at
+// import and Bun cannot load: React Native, the clipboard, the phone's storage and secure store, the native modules and
+// the theme artworks, the same stand-ins as in sidebarOrganization.test.ts. Bun shares a stand-in with every test file
+// of the run, and that file needs the whole crash-report module, so it is not stood in. The modules under test are
+// imported after them. React Native is never loaded: the landing choice lives in settingsSearchFocus.ts.
 type Matchers = { toBe(expected: unknown): void; toEqual(expected: unknown): void; toBeNull(): void; not: Matchers };
 declare const test: (name: string, body: () => void) => void;
 declare const expect: (value: unknown) => Matchers;
 declare const jest: { mock(specifier: string, factory: () => unknown): void };
 
 jest.mock('../../../config/featureFlags', () => ({ ANDROID_SELF_UPDATE_ENABLED: false }));
-jest.mock('../../../feedback/crashReports', () => ({ CRASH_REPORTS_IN_SETTINGS: true }));
+jest.mock('react-native', () => ({
+  Platform: { OS: 'ios', select: (options: { ios?: unknown }) => options.ios },
+  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  AppState: { addEventListener: () => ({ remove: () => null }), currentState: 'active' },
+  NativeModules: {},
+}));
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
+}));
+jest.mock('expo-clipboard', () => ({ setStringAsync: () => Promise.resolve(true) }));
+jest.mock('expo-secure-store', () => ({
+  getItemAsync: () => Promise.resolve(null),
+  setItemAsync: () => Promise.resolve(),
+  deleteItemAsync: () => Promise.resolve(),
+}));
+jest.mock('../../../../modules/ghostex-native/src/GhostexCrashReports', () => ({ default: null }));
+jest.mock('../../../../modules/ghostex-native/src', () => ({ GhostexNative: {} }));
+jest.mock('../../../theme/artworks', () => ({ sanitizeWindowArt: (_value: unknown, fallback = 'none') => fallback }));
 jest.mock('../../../notifications/liveActivityPushStore', () => ({ LIVE_ACTIVITY_PUSH_SUPPORTED: true }));
 jest.mock('../../../notifications/notificationCentre', () => ({ NOTIFICATIONS_SUPPORTED: true }));
 jest.mock('../../../notifications/liveActivity', () => ({ LIVE_ACTIVITY_SUPPORTED: true }));
