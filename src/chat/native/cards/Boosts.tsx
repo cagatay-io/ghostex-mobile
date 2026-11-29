@@ -65,6 +65,8 @@ function boostGlyph(iconPath: string): GlyphName {
     case 'git-pull-request':
     case 'message-circle':
     case 'circle-dot':
+    case 'rocket':
+    case 'switch-horizontal':
       return name;
     case 'device-desktop':
       return 'device-desktop';

@@ -1,3 +1,5 @@
+import { utf8Text } from './inflate';
+
 /**
  * `value` as one PowerShell single-quoted literal. PowerShell also ends a single-quoted string at
  * the typographic quotes U+2018, U+2019, U+201A and U+201B, so every one of the five is doubled.
@@ -63,14 +65,7 @@ if ($settings.windowsTerminalBackend -eq 'wsl') { $backend='wsl' }
 Write-Output ('__GHOSTEX_REMOTE_WINDOWS__' + (@{backend=$backend; distribution=$settings.windowsWslDistribution} | ConvertTo-Json -Compress))
 `;
 
-/**
- * CDXC:RemoteMachines 2026-09-14 WHY:
- * PowerShell 5.1 drops literal quotes when it marshals native argv. Construct
- * the Windows command line explicitly so JSON, empty values and Unicode
- * prompts survive unchanged, including when SSH uses cmd as its default shell.
- * Keep simple arguments unquoted: wsl.exe treats a quoted option name as the Linux command to run.
- */
-export function windowsProcess(programExpression: string, argv: string[], interactive = false): string {
+function windowsProcessStartInfo(programExpression: string, argv: string[], interactive: boolean): string {
   return String.raw`
 $gxArgs=@(${argv.map(powershellQuote).join(',')})
 $gxQuoted=@($gxArgs | ForEach-Object {
@@ -83,7 +78,18 @@ $gxStart=[Diagnostics.ProcessStartInfo]::new()
 $gxStart.FileName=${programExpression}
 $gxStart.Arguments=$gxQuoted -join ' '
 $gxStart.UseShellExecute=$false
-$gxStart.CreateNoWindow=$${interactive ? 'false' : 'true'}
+$gxStart.CreateNoWindow=$${interactive ? 'false' : 'true'}`;
+}
+
+/**
+ * CDXC:RemoteMachines 2026-09-14 WHY:
+ * PowerShell 5.1 drops literal quotes when it marshals native argv. Construct
+ * the Windows command line explicitly so JSON, empty values and Unicode
+ * prompts survive unchanged, including when SSH uses cmd as its default shell.
+ * Keep simple arguments unquoted: wsl.exe treats a quoted option name as the Linux command to run.
+ */
+export function windowsProcess(programExpression: string, argv: string[], interactive = false): string {
+  return `${windowsProcessStartInfo(programExpression, argv, interactive)}
 ${
   interactive
     ? ''
@@ -98,6 +104,168 @@ $gxProcess.WaitForExit()
 ${interactive ? '' : '[Console]::Out.Write($gxStdout.Result); [Console]::Error.Write($gxStderr.Result)'}
 exit $gxProcess.ExitCode
 `;
+}
+
+export const WSL_PROBE_MARKER = '__GHOSTEX_WSL_PROBE__';
+
+/**
+ * Runs a Windows program and writes one ASCII JSON line (`<marker>{"exitCode":...,"stdout":"...","stderr":"..."}`)
+ * carrying the raw base64-encoded stdout and stderr bytes.
+ *
+ * CDXC:RemoteMachines 2026-11-29 WHY:
+ * `wsl.exe` writes its own failures to stdout in UTF-16LE (often localized, with or without a BOM). Reading its
+ * redirected streams through `StandardOutputEncoding = UTF8` in PowerShell turns non-ASCII UTF-16LE bytes and the
+ * BOM into U+FFFD before they leave Windows, and raw non-UTF-8 bytes over SSH cause iOS (`SSHConnection.swift`,
+ * `String(data:encoding:.utf8) ?? ""`) to drop the entire output. Capturing `BaseStream` bytes as base64 keeps
+ * every byte intact across PowerShell and SSH so JS can decode UTF-16LE or UTF-8 accurately (issue #720).
+ */
+export function windowsRawProcess(programExpression: string, argv: string[], marker: string): string {
+  return `${windowsProcessStartInfo(programExpression, argv, false)}
+$gxStart.RedirectStandardOutput=$true
+$gxStart.RedirectStandardError=$true
+$gxProcess=[Diagnostics.Process]::Start($gxStart)
+$gxOut=[IO.MemoryStream]::new()
+$gxErr=[IO.MemoryStream]::new()
+$gxOutTask=$gxProcess.StandardOutput.BaseStream.CopyToAsync($gxOut)
+$gxErrTask=$gxProcess.StandardError.BaseStream.CopyToAsync($gxErr)
+$gxProcess.WaitForExit()
+$gxOutTask.GetAwaiter().GetResult()
+$gxErrTask.GetAwaiter().GetResult()
+[Console]::Out.WriteLine(${powershellQuote(marker)} + (@{exitCode=$gxProcess.ExitCode; stdout=[Convert]::ToBase64String($gxOut.ToArray()); stderr=[Convert]::ToBase64String($gxErr.ToArray())} | ConvertTo-Json -Compress))
+`;
+}
+
+/** Decodes a base64 string into raw bytes (Hermes-safe, without Buffer or TextDecoder). */
+export function base64ToBytes(base64: string): Uint8Array {
+  const cleaned = base64.trim();
+  if (cleaned.length === 0) return new Uint8Array(0);
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function looksLikeUtf16Le(bytes: Uint8Array): boolean {
+  if (bytes.length < 2) return false;
+  const limit = bytes.length - (bytes.length % 2);
+  let oddZeros = 0;
+  let evenZeros = 0;
+  for (let index = 0; index < limit; index += 2) {
+    if (bytes[index] === 0) evenZeros += 1;
+    if (bytes[index + 1] === 0) oddZeros += 1;
+  }
+  return oddZeros > 0 && oddZeros > evenZeros;
+}
+
+function decodeUtf16(bytes: Uint8Array, start: number, littleEndian: boolean): string {
+  const parts: string[] = [];
+  let chunk: number[] = [];
+  const limit = bytes.length - ((bytes.length - start) % 2);
+  for (let index = start; index < limit; index += 2) {
+    const unit = littleEndian
+      ? bytes[index]! | (bytes[index + 1]! << 8)
+      : (bytes[index]! << 8) | bytes[index + 1]!;
+    if (unit === 0 || unit === 0xfeff) continue;
+    chunk.push(unit);
+    if (chunk.length >= 8192) {
+      parts.push(String.fromCharCode(...chunk));
+      chunk = [];
+    }
+  }
+  parts.push(String.fromCharCode(...chunk));
+  return parts.join('');
+}
+
+/**
+ * Decodes raw output bytes from a Windows executable such as `wsl.exe`: handles UTF-16LE (with or without
+ * a BOM), UTF-16BE (with a BOM), and UTF-8 (with or without a BOM), stripping BOMs and NUL characters.
+ */
+export function decodeWindowsOutput(bytes: Uint8Array): string {
+  if (bytes.length === 0) return '';
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return decodeUtf16(bytes, 2, true);
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return decodeUtf16(bytes, 2, false);
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return utf8Text(bytes, 3, bytes.length).replace(/[\u0000\uFEFF]/gu, '');
+  }
+  if (looksLikeUtf16Le(bytes)) {
+    return decodeUtf16(bytes, 0, true);
+  }
+  return utf8Text(bytes, 0, bytes.length).replace(/[\u0000\uFEFF]/gu, '');
+}
+
+export type DecodedProcessResult = {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+};
+
+/**
+ * Parses the `<marker>{exitCode,stdout,stderr}` line emitted by `windowsRawProcess`, decoding the
+ * base64 stdout and stderr bytes through `decodeWindowsOutput`. Falls back to the outer PowerShell
+ * result when the marker is missing (for example, when `wsl.exe` itself could not be started).
+ */
+export function parseRawProcessResult(
+  raw: { exitCode: number; stdout: string; stderr: string },
+  marker: string,
+): DecodedProcessResult {
+  const line = raw.stdout.split(/\r?\n/u).find((value) => value.startsWith(marker));
+  if (line !== undefined) {
+    try {
+      const payload = JSON.parse(line.slice(marker.length)) as {
+        exitCode?: unknown;
+        stdout?: unknown;
+        stderr?: unknown;
+      };
+      if (typeof payload.exitCode === 'number') {
+        const stdout = typeof payload.stdout === 'string' ? decodeWindowsOutput(base64ToBytes(payload.stdout)) : '';
+        const stderr = typeof payload.stderr === 'string' ? decodeWindowsOutput(base64ToBytes(payload.stderr)) : '';
+        return { exitCode: payload.exitCode, stdout, stderr };
+      }
+    } catch {
+      // Fall back to the outer PowerShell result below.
+    }
+  }
+  return {
+    exitCode: raw.exitCode === 0 ? 1 : raw.exitCode,
+    stdout: raw.stdout.replace(/[\u0000\uFEFF]/gu, ''),
+    stderr: readablePowerShellError(raw.stderr).replace(/[\u0000\uFEFF]/gu, ''),
+  };
+}
+
+const MAX_WSL_ERROR_CHARS = 600;
+
+/** Normalizes decoded `wsl.exe` output to plain, trimmed text suitable for display under the WSL hint. */
+export function plainWslErrorText(text: string): string {
+  return text
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/gu, '')
+    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/gu, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFEFF]/gu, '')
+    .replace(/\r\n?/gu, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('__GHOSTEX_WSL__'))
+    .join('\n')
+    .trim();
+}
+
+/** Combines decoded `wsl.exe` stderr and stdout into one plain, trimmed error message (or empty string). */
+export function wslProbeFailureDetail(stderr: string, stdout: string): string {
+  const cleanStderr = plainWslErrorText(readablePowerShellError(stderr));
+  const cleanStdout = plainWslErrorText(stdout);
+  let combined = '';
+  if (cleanStderr.length > 0 && cleanStdout.length > 0) {
+    combined = cleanStderr === cleanStdout ? cleanStderr : `${cleanStderr}\n${cleanStdout}`;
+  } else {
+    combined = cleanStderr || cleanStdout;
+  }
+  if (combined.length <= MAX_WSL_ERROR_CHARS) return combined;
+  return `${combined.slice(0, MAX_WSL_ERROR_CHARS - 3).trimEnd()}...`;
 }
 
 /**
