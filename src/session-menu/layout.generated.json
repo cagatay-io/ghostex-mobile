@@ -24,6 +24,10 @@
       "icon": "git-branch",
       "label": "Branches"
     },
+    "bringBackToParent": {
+      "icon": "arrow-back-up",
+      "label": "Bring Back to Parent"
+    },
     "catchUp": {
       "icon": "history",
       "label": "Catch Me Up"
@@ -174,6 +178,10 @@
       "altLabel": "Reopen Thread",
       "icon": "circle-check",
       "label": "Mark Thread Done"
+    },
+    "markUnread": {
+      "icon": "circle-dot",
+      "label": "Mark Unread"
     },
     "moveProjectDown": {
       "icon": "arrow-down",
@@ -409,6 +417,9 @@
             "row": "fork"
           },
           {
+            "row": "bringBackToParent"
+          },
+          {
             "row": "fullReload"
           },
           {
@@ -507,6 +518,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -656,6 +670,9 @@
         "row": "keepWorktree"
       },
       {
+        "row": "markUnread"
+      },
+      {
         "row": "snooze"
       },
       {
@@ -686,6 +703,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -786,6 +806,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -961,6 +984,9 @@
         "row": "keepWorktree"
       },
       {
+        "row": "markUnread"
+      },
+      {
         "row": "snooze"
       },
       {
@@ -997,6 +1023,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"

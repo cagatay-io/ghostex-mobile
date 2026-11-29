@@ -389,8 +389,9 @@ function FlowParagraph({
     }
   }
   const leadsWords = lead !== undefined && parts[0]?.kind === 'text';
+  const rtl = startsRightToLeft(inlineText(inlines));
   return (
-    <View style={styles.flow}>
+    <View style={[styles.flow, rtl && styles.flowRtl]}>
       {lead !== undefined && !leadsWords ? lead : null}
       {parts.map((part, index) => {
         if (part.kind === 'image') return <InlineImage key={index} image={part.image} />;
@@ -398,7 +399,12 @@ function FlowParagraph({
           <Text
             key={index}
             selectable={context.selectable}
-            style={[styles.prose, { color }, leadsWords && index === 0 && styles.flowLeadWords]}
+            style={[
+              styles.prose,
+              { color },
+              rtl && RIGHT_TO_LEFT_TEXT,
+              leadsWords && index === 0 && styles.flowLeadWords,
+            ]}
           >
             {renderInlines(part.inlines, context, `f${index}`)}
           </Text>
@@ -640,13 +646,23 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
       current !== null && same(current.max, next.max) && same(current.min, next.min) ? current : next,
     );
   };
-  const cellStyle = (column: number) => {
+  const cellStyle = (column: number, rtl: boolean) => {
     const align = block.align[column] ?? null;
+    const alignRight = align === 'right' || (align === null && rtl);
     return [
       styles.tableCell,
       { width: columns[column] },
-      align === 'right' ? styles.right : align === 'center' ? styles.center : null,
+      alignRight ? styles.right : align === 'center' ? styles.center : null,
     ];
+  };
+  const cellTextDirection = (column: number, rtl: boolean): TextStyle | null => {
+    if (!rtl) return null;
+    const align = block.align[column] ?? null;
+    if (align === null) return RIGHT_TO_LEFT_TEXT;
+    return {
+      writingDirection: 'rtl',
+      textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left',
+    };
   };
   const lines = collapsed ? 1 : undefined;
   const table = (
@@ -693,17 +709,20 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
         </View>
         <BlockLongPress>
           <View style={[styles.tableRow, { borderBottomColor: theme.border }]}>
-            {block.head.map((cell, column) => (
-              <View key={column} style={cellStyle(column)}>
-                <Text
-                  numberOfLines={lines}
-                  selectable={context.selectable}
-                  style={[styles.tableText, styles.strong, { color: theme.foreground }]}
-                >
-                  {renderInlines(cell, context, `h${column}`)}
-                </Text>
-              </View>
-            ))}
+            {block.head.map((cell, column) => {
+              const rtl = startsRightToLeft(inlineText(cell));
+              return (
+                <View key={column} style={cellStyle(column, rtl)}>
+                  <Text
+                    numberOfLines={lines}
+                    selectable={context.selectable}
+                    style={[styles.tableText, styles.strong, { color: theme.foreground }, cellTextDirection(column, rtl)]}
+                  >
+                    {renderInlines(cell, context, `h${column}`)}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
           {block.rows.map((row, rowIndex) => (
             <View
@@ -713,17 +732,20 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
                 { borderBottomColor: theme.light ? 'rgba(229,229,229,0.6)' : 'rgba(29,29,29,0.6)' },
               ]}
             >
-              {row.map((cell, column) => (
-                <View key={column} style={cellStyle(column)}>
-                  <Text
-                    numberOfLines={lines}
-                    selectable={context.selectable}
-                    style={[styles.tableText, { color: context.body }]}
-                  >
-                    {renderInlines(cell, context, `r${rowIndex}.${column}`)}
-                  </Text>
-                </View>
-              ))}
+              {row.map((cell, column) => {
+                const rtl = startsRightToLeft(inlineText(cell));
+                return (
+                  <View key={column} style={cellStyle(column, rtl)}>
+                    <Text
+                      numberOfLines={lines}
+                      selectable={context.selectable}
+                      style={[styles.tableText, { color: context.body }, cellTextDirection(column, rtl)]}
+                    >
+                      {renderInlines(cell, context, `r${rowIndex}.${column}`)}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           ))}
         </BlockLongPress>
@@ -809,6 +831,7 @@ function blocksStartRightToLeft(blocks: readonly Block[]): boolean {
   const first = blocks[0];
   if (first === undefined) return false;
   if (first.t === 'p' || first.t === 'h') return startsRightToLeft(inlineText(first.c));
+  if (first.t === 'quote') return blocksStartRightToLeft(first.c);
   if (first.t === 'list') return blocksStartRightToLeft(first.items[0]?.c ?? []);
   return false;
 }
@@ -989,9 +1012,17 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 />
               </View>
             );
-          case 'quote':
+          case 'quote': {
+            const rtl = blocksStartRightToLeft(block.c);
             return (
-              <View key={key} style={[styles.quote, { borderLeftColor: theme.border }, spacing]}>
+              <View
+                key={key}
+                style={[
+                  rtl ? styles.quoteRtl : styles.quote,
+                  rtl ? { borderRightColor: theme.border } : { borderLeftColor: theme.border },
+                  spacing,
+                ]}
+              >
                 <Blocks
                   blocks={block.c}
                   context={context}
@@ -1001,6 +1032,7 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 />
               </View>
             );
+          }
           case 'alert': {
             const alert = ALERTS[block.kind] ?? ALERTS.note!;
             const accent = (theme.alert as { [kind: string]: string })[block.kind] ?? theme.alert.note;
@@ -1049,7 +1081,7 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                       ) : (
                         <Text style={[styles.prose, { color: theme.muted }]}>
                           {block.ordered
-                            ? orderedLabel(block.start + itemIndex, listDepth.ordered)
+                            ? `${rtl ? '\u200F' : ''}${orderedLabel(block.start + itemIndex, listDepth.ordered)}`
                             : BULLETS[listDepth.bullet % BULLETS.length]}
                         </Text>
                       )}
@@ -1211,6 +1243,7 @@ const styles = StyleSheet.create({
   },
   questionTagLabel: { fontSize: PROSE_SIZE - 1, lineHeight: PROSE_SIZE + 4, fontWeight: '600' },
   flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  flowRtl: { flexDirection: 'row-reverse' },
   // A list item's marker and its first words, one item of the flow that may shrink and wrap inside the bubble.
   flowLead: { flexDirection: 'row', flexShrink: 1, minWidth: 0 },
   flowLeadWords: { flexShrink: 1 },
@@ -1221,6 +1254,7 @@ const styles = StyleSheet.create({
   heading: { fontWeight: '700' },
   rule: { height: 1 },
   quote: { borderLeftWidth: 2, paddingLeft: 12 },
+  quoteRtl: { borderRightWidth: 2, paddingRight: 12 },
   alert: { borderLeftWidth: 2, paddingLeft: 12 },
   alertTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   alertTitleText: { fontSize: PROSE_SIZE, fontWeight: '600', lineHeight: 20 },
@@ -1258,7 +1292,7 @@ const styles = StyleSheet.create({
   codeActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   codeAction: { width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   codeBody: { paddingHorizontal: 14, paddingVertical: 12 },
-  codeText: { fontFamily: MONO_FONT, fontSize: CODE_SIZE, lineHeight: 17.5 },
+  codeText: { fontFamily: MONO_FONT, fontSize: CODE_SIZE, lineHeight: 17.5, textAlign: 'left', writingDirection: 'ltr' },
   table: { gap: 2 },
   tableRow: { flexDirection: 'row', borderBottomWidth: 1 },
   tableMeasure: {

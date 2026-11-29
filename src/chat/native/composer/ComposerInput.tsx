@@ -122,6 +122,11 @@ export const ComposerInput = forwardRef<
     references: readonly ComposerReference[];
     /** The text the references were parsed from; they are dropped while it differs from `text`. */
     parsedFor: string;
+    /**
+     * `references` are the core's own parse of `parsedFor`, not the last pills carried over while its answer is on
+     * its way (`createDraftReferenceParser`): a reference the host just put in is a chip only once this is true.
+     */
+    parseAnswered: boolean;
     /** Parses a draft's references now, for an edit that lands before `references` caught up. */
     parse: (text: string) => readonly ComposerReference[];
     placeholder: string;
@@ -142,6 +147,7 @@ export const ComposerInput = forwardRef<
     input,
     references,
     parsedFor,
+    parseAnswered,
     parse,
     placeholder,
     collapsed,
@@ -167,7 +173,22 @@ export const ComposerInput = forwardRef<
   const shownSelection = useRef<Selection | null>(null);
   /** What the field holds now: its own last edit, or what this component last showed. */
   const fieldText = useRef<string | null>(null);
-  /** The host asked for a caret (a send, a pick, a restore): place it once the text is shown. */
+  /**
+   * The host asked for a caret (a send, a pick, a restore): place it once the text is shown, and again on each new
+   * look of that text until the core's parse of it arrived (`parseAnswered`) or the user types.
+   *
+   * CDXC:SessionChat 2026-11-29 WHY:
+   * User (phone): "when i did + and picked the name of the session it put my caret before the session tag i picked not
+   * after pls fix for all similar cases". A pick (a session, an `@` file, a skill, a Boost, a Reply or Add to Chat, a
+   * board item) comes back from the core as new text with the caret after the reference. The core answers which
+   * parts are references a turn later, so the field first showed the new text with the reference as raw
+   * `[label](path)`, and the host's caret was placed, and held, on that text alone. When the answer came the field
+   * got the shorter text with the chip, and the caret only went through `force`: React Native runs the selection
+   * command before it swaps in the new text (Android dispatches view commands ahead of the mount) and the swap keeps
+   * the caret's distance from the end of the old, longer text, while the hold still guarded the raw text's offset,
+   * so the caret ended before the chip. The request now lasts until the text is shown as it finally reads, so the
+   * hold guards the caret after the chip.
+   */
   const caretRequested = useRef(false);
   /** The caret the host placed, until the user moves it or types, or its hold runs out. */
   const hostCaret = useRef<{ offset: number; until: number } | null>(null);
@@ -307,7 +328,9 @@ export const ComposerInput = forwardRef<
       return;
     }
     const hostPlaced = caretRequested.current;
-    caretRequested.current = false;
+    // A reference the host just wrote is a chip only once the core's parse of this text is in: until then the text
+    // is shown again, so the host's caret is placed again then (see `caretRequested`).
+    if (parsedFor === text.draft && parseAnswered) caretRequested.current = false;
     const caret = shownOffset(text, draftSelection.current.end);
     force({ start: caret, end: caret });
     if (hostPlaced) holdHostCaret(caret);
@@ -319,6 +342,7 @@ export const ComposerInput = forwardRef<
     if (next === before.shown) return;
     // The user typed: the caret is theirs now.
     hostCaret.current = null;
+    caretRequested.current = false;
     // Key repeats (a held Backspace) arrive before the next render: each is diffed against the
     // text the last one left.
     const result = editShown(before, next);

@@ -91,7 +91,9 @@ export function nextReferenceLabel(text: string, noun: string): string {
 /**
  * `text` with one stand-in per upload put over `[start, end)`, each after the last, with the spaces
  * the core's `insert_reference` adds: one before when the text there does not end in whitespace,
- * one after. Answers the text and the caret after the last one.
+ * one after unless a space already follows (`space_after_insert` in gx-chat-core
+ * composer/references.rs, CDXC:SessionChat 2026-11-29 there). Answers the text and the caret after
+ * the last one's space.
  */
 export function insertUploadTokens(
   text: string,
@@ -105,9 +107,10 @@ export function insertUploadTokens(
   for (const upload of uploads) {
     const label = nextReferenceLabel(current, referenceNoun(upload.name));
     const lead = from > 0 && !/\s/u.test(current[from - 1] ?? '') ? ' ' : '';
-    const inserted = `${lead}[${label}](${uploadPath(upload.token)}) `;
+    const spaced = current[to] === ' ';
+    const inserted = `${lead}[${label}](${uploadPath(upload.token)})${spaced ? '' : ' '}`;
     current = current.slice(0, from) + inserted + current.slice(to);
-    from += inserted.length;
+    from += inserted.length + (spaced ? 1 : 0);
     to = from;
   }
   return { text: current, caret: from };

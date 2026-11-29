@@ -9,7 +9,7 @@
  * 5. Artwork strip (None + 32 on-demand artworks) + Show artwork toggle + Dimming slider
  * 6. Dark and Light subtle OKLCH colour swatches + uncapped Custom hex + Colourfulness
  * 7. Fine-tune accents & fills (all 18 desktop themeRoles, uncapped)
- * 8. Named presets, Chat theme, Terminal theme, Terminal palettes, Import Ghostty theme, and Reset to default
+ * 8. Chat theme, Terminal theme, Terminal palettes, Import Ghostty theme, and Reset to default
  *
  * Window transparency stays desktop-only.
  */
@@ -20,13 +20,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Glyph } from '../../chat/native/cards/icons';
 import { useTranscriptTheme } from '../../chat/native/transcript/theme';
 import { useTwoColumns } from '../../components/common/verticalBar/VerticalBarArea';
 import type { RootStackParamList } from '../../navigation/types';
-import { defaultSettings, useSettingsStore, type GhostexSettings } from '../../settings/store';
+import { useSettingsStore, type GhostexSettings } from '../../settings/store';
 import { isAppearanceSyncActive } from '../../settingsSync/appearanceSync';
 import { patchThemeSettings } from '../../settingsSync/settingsSync';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
@@ -40,13 +40,6 @@ import {
 } from '../../theme/artworks';
 import { GhosttyImportError, importGhosttyTheme } from '../../theme/importGhostty';
 import { colorWithOpacity, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
-import {
-  THEME_PRESET_FAMILIES,
-  THEME_PRESETS,
-  themePresetMatches,
-  themePresetPatch,
-  type ThemePreset,
-} from '../../theme/presets';
 import { ScreenArtBackdrop } from '../../theme/ScreenArtBackdrop';
 import {
   areaColourfulnessPatch,
@@ -58,8 +51,6 @@ import {
   colourfulnessStepForPoints,
   colourfulnessStepIndex,
   CONTENT_COLOR_SCHEMES,
-  resolveThemeAreas,
-  sidebarAppearanceFor,
   themeColourPatch,
   themeColoursPaired,
   themeSquares,
@@ -83,7 +74,6 @@ import {
   resolveRoleOverBase,
   rolesForAppearance,
   setThemeRole,
-  STAGE1_PRESET_TINTS,
   THEME_ROLES,
   type ThemeRoleDefinition,
   type ThemeRoleId,
@@ -107,7 +97,7 @@ import {
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { showAlert } from '../../components/common/dialog/alert';
 
-/** Which appearance had a colour or preset picked on purpose since the page opened (`pickedOnPurpose`). */
+/** Which appearance had a colour picked on purpose since the page opened (`pickedOnPurpose`). */
 type Picked = { dark: boolean; light: boolean };
 
 /** Appearance mode choices in desktop/mockup order: System, Dark, Light. */
@@ -143,60 +133,13 @@ const EXTRA_ROLES: readonly ThemeRoleDefinition[] = THEME_ROLES.filter(
   (role) => role.id !== 'accent' && !PRIMARY_ROLE_IDS.includes(role.id),
 );
 
-/** Each named preset preview using Stage 1 subtle tint overrides where present. */
-const PRESET_PREVIEWS: ReadonlyMap<string, { sidebar: string; work: string; ink: string }> = new Map(
-  THEME_PRESETS.map((preset) => {
-    const stage1 = STAGE1_PRESET_TINTS[preset.id];
-    const patch = {
-      ...preset.patches.lightPickedOnPurpose,
-      ...(stage1 !== undefined
-        ? preset.mode === 'dark'
-          ? { customSidebarTitlebarBackgroundTintColor: stage1.tintColor }
-          : { customSidebarTitlebarLightBackgroundTintColor: stage1.tintColor }
-        : {}),
-    };
-    const areas = resolveThemeAreas({ ...defaultSettings(), ...patch }, preset.mode === 'light');
-    return [
-      preset.id,
-      { sidebar: areas.sidebar, work: areas.workArea, ink: sidebarAppearanceFor(areas.workArea).foreground },
-    ];
-  }),
-);
-
 function activeThemeBadge(settings: GhostexSettings, light: boolean): string {
   const matchedLook = ALL_THEME_LOOKS.find((look) => themeLookMatches(settings, look));
   if (matchedLook !== undefined) return matchedLook.badge;
-  const matchedPreset = THEME_PRESETS.find((preset) => themePresetMatches(settings, preset));
-  if (matchedPreset !== undefined) return `${matchedPreset.label} · Preset`;
   const preset = light ? settings.lightThemePreset : settings.darkThemePreset;
   if (preset === 'custom') return 'Custom · Uncapped';
   const sq = themeSquares(light).find((entry) => entry.id === preset);
   return `${sq?.label ?? 'Graphite'} · Subtle`;
-}
-
-function ModeGlyph({ dark, size, color }: { dark: boolean; size: number; color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      {dark ? (
-        <Path
-          d="M 15 3.5 A 8.5 8.5 0 1 0 20.5 15 A 7 7 0 0 1 15 3.5 Z"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-      ) : (
-        <>
-          <Circle cx={12} cy={12} r={4} stroke={color} strokeWidth={2} />
-          <Path
-            d="M 12 2.5 v 2 M 12 19.5 v 2 M 2.5 12 h 2 M 19.5 12 h 2 M 5.3 5.3 l 1.4 1.4 M 17.3 17.3 l 1.4 1.4 M 5.3 18.7 l 1.4 -1.4 M 17.3 6.7 l 1.4 -1.4"
-            stroke={color}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </>
-      )}
-    </Svg>
-  );
 }
 
 /** Compact live mini-chat preview at the top of Settings > Themes, showing the still artwork backdrop behind it. */
@@ -587,101 +530,6 @@ function ArtworkPickerSection() {
           onValueChange={(next) => patchThemeSettings({ windowArtDim: next })}
         />
       ) : null}
-    </>
-  );
-}
-
-function PresetCard({
-  preset,
-  selected,
-  appearance,
-  onPress,
-}: {
-  preset: ThemePreset;
-  selected: boolean;
-  appearance: Appearance;
-  onPress: () => void;
-}) {
-  const preview = PRESET_PREVIEWS.get(preset.id)!;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${preset.name}, ${preset.mode} preset`}
-      accessibilityState={{ selected }}
-      style={styles.presetCard}
-      onPress={onPress}
-    >
-      <View>
-        <View style={[styles.presetArt, { borderColor: colorWithOpacity(appearance.foreground, 10) }]}>
-          <View style={[styles.presetSidebar, { backgroundColor: preview.sidebar }]} />
-          <View
-            style={[
-              styles.presetWork,
-              { backgroundColor: preview.work, borderLeftColor: colorWithOpacity(preview.ink, 8) },
-            ]}
-          >
-            <View style={[styles.presetLine, { width: '80%', backgroundColor: colorWithOpacity(preview.ink, 80) }]} />
-            <View style={[styles.presetLine, { width: '55%', backgroundColor: colorWithOpacity(preview.ink, 45) }]} />
-            <View style={styles.presetDots}>
-              {preset.swatch.map((colour, index) => (
-                <View key={index} style={[styles.presetDot, { backgroundColor: colour }]} />
-              ))}
-            </View>
-          </View>
-        </View>
-        {selected ? (
-          <View style={[styles.presetRing, { borderColor: colorWithOpacity(appearance.foreground, 85) }]} />
-        ) : null}
-      </View>
-      <View style={styles.presetName}>
-        <ModeGlyph dark={preset.mode === 'dark'} size={11} color={appearance.mutedGlyph} />
-        <Text
-          numberOfLines={2}
-          style={[
-            styles.presetLabel,
-            selected ? { color: appearance.foreground, fontWeight: '500' } : { color: appearance.muted },
-          ]}
-        >
-          {preset.label}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function PresetsSection({ picked, onPicked }: { picked: Picked; onPicked: (dark: boolean) => void }) {
-  const settings = useSettingsStore((state) => state.settings);
-  const appearance = useAppearance();
-
-  return (
-    <>
-      <SectionHeader title="Presets" />
-      <ScrollView
-        horizontal
-        accessibilityLabel="Presets"
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.families}
-      >
-        {THEME_PRESET_FAMILIES.map(({ family, presets }) => (
-          <View key={family} style={styles.family}>
-            <Text style={[styles.familyName, { color: appearance.muted }]}>{family.toUpperCase()}</Text>
-            <View style={styles.familyCards}>
-              {presets.map((preset) => (
-                <PresetCard
-                  key={preset.id}
-                  preset={preset}
-                  selected={themePresetMatches(settings, preset)}
-                  appearance={appearance}
-                  onPress={() => {
-                    patchThemeSettings(themePresetPatch(preset.id, picked.light, settings.themeRoles)!);
-                    onPicked(preset.mode === 'dark');
-                  }}
-                />
-              ))}
-            </View>
-          </View>
-        ))}
-      </ScrollView>
     </>
   );
 }
@@ -1371,10 +1219,6 @@ export default function ThemePage() {
         <FineTuneSection />
       </SettingsSection>
 
-      <SettingsSection name="settings:theme:presets">
-        <PresetsSection picked={picked} onPicked={onPicked} />
-      </SettingsSection>
-
       <SettingsSection name="settings:theme:chat-terminal">
         <ContentSchemeRows
           settingKey="sessionChatTheme"
@@ -1554,77 +1398,6 @@ const styles = StyleSheet.create({
   lookName: {
     fontSize: 11,
     lineHeight: 14,
-  },
-  families: {
-    gap: 20,
-    paddingHorizontal: 4,
-    paddingVertical: 6,
-  },
-  family: {
-    gap: 8,
-  },
-  familyName: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600',
-  },
-  familyCards: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  presetCard: {
-    width: 84,
-    gap: 5,
-  },
-  presetArt: {
-    height: 52,
-    flexDirection: 'row',
-    borderRadius: 8,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  presetSidebar: {
-    width: 22,
-  },
-  presetWork: {
-    flex: 1,
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingTop: 7,
-    borderLeftWidth: 1,
-  },
-  presetLine: {
-    height: 3,
-    borderRadius: 2,
-  },
-  presetDots: {
-    flexDirection: 'row',
-    gap: 3,
-    marginTop: 4,
-  },
-  presetDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  presetRing: {
-    position: 'absolute',
-    top: -3.5,
-    left: -3.5,
-    right: -3.5,
-    bottom: -3.5,
-    borderRadius: 10.5,
-    borderWidth: 1.5,
-  },
-  presetName: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 3,
-  },
-  presetLabel: {
-    flex: 1,
-    fontSize: 11,
-    lineHeight: 13,
   },
   colourHeader: {
     flexDirection: 'row',
