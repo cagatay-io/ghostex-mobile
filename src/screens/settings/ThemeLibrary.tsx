@@ -6,7 +6,16 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type ImageSourcePropType } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type ImageSourcePropType,
+} from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Glyph } from '../../chat/native/cards/icons';
@@ -241,7 +250,8 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
   const shown = tab === 'builtIn' ? builtIn : community;
 
   const columns = width > 0 ? Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP))) : 2;
-  const cardWidth = width > 0 ? (width - GRID_GAP * (columns - 1)) / columns : MIN_CARD_WIDTH;
+  // Rounded down: two cards and the gap landing exactly on the edge wrapped the second card.
+  const cardWidth = width > 0 ? Math.floor((width - GRID_GAP * (columns - 1)) / columns) : MIN_CARD_WIDTH;
 
   const note = (text: string, action?: { label: string; onPress: () => void }) => (
     <View style={styles.note}>
@@ -278,7 +288,10 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
     body = note('No themes match.');
   } else {
     body = (
-      <View style={[styles.grid, { gap: GRID_GAP }]}>
+      <View
+        style={[styles.grid, { gap: GRID_GAP }]}
+        onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
+      >
         {shown.map((card) => (
           <ThemeCard
             key={card.key}
@@ -299,7 +312,7 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
 
   return (
     <SettingsSearchAnchor label="Themes">
-      <View style={settingsStyles.card} onLayout={(event) => setWidth(event.nativeEvent.layout.width - 24)}>
+      <View style={settingsStyles.card}>
         <Text style={settingsStyles.cardLabel}>Themes</Text>
         <SegmentedStrip<Tab>
           accessibilityLabel="Theme library"
@@ -342,8 +355,8 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
         {body}
         {tab === 'community' ? (
           <Text style={styles.footer}>
-            Made a theme you like? Save it on your computer under Settings › Themes › Your themes, then choose Submit
-            to Community themes in its … menu.
+            Made a theme you like? Save it on your computer under Settings › Themes › Your themes, then choose Submit to
+            Community themes in its … menu.
           </Text>
         ) : null}
       </View>
