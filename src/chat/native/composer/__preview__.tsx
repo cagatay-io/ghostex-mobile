@@ -164,6 +164,7 @@ function useFakeChat(scene: string): RustChat {
       dropFailedPicture: () => undefined,
       uploadFiles: async () => [],
       query: (name, args) => (name === 'composerReferences' ? refs(String(args[0] ?? '')) : null),
+      queryAnswered: () => true,
       queryAsync: async (name, args) => (name === 'composerReferences' ? refs(String(args[0] ?? '')) : null),
       onViewRequest: () => () => undefined,
       machine: null,

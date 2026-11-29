@@ -76,9 +76,11 @@ export type ActionFields = {
   deleteSideChat: { sessionId?: string };
   /** Save (`secret`) or Decline (`decline: true`) of a secret request card; the value is never kept. */
   answerSecretRequest: { requestId: string; secret?: string; decline?: boolean };
+  /** A button of a card the core makes above the chat box (gx-chat-core `extras/composer_cards.rs`). */
+  composerCard: { card: string; do: string };
   /** One button of a thread's approval card relayed to its coordinator's chat (core `extras/relayed_approvals.rs`). */
   answerRelayedApproval: { key: string; choice: number };
-  searchOpen: {};
+  searchOpen: { query?: string };
   searchClose: {};
   searchQuery: { query: string };
   searchNext: {};
@@ -119,6 +121,8 @@ export type ActionFields = {
   openComposerReference: { href: string };
   /** A link in the transcript; `external` for http(s). A Q-tag link (`#gx-question=Q80`) jumps to its question. */
   openMarkdownLink: { href: string; external?: boolean };
+  /** Expand text on a sent message's quote pill: the quote shows as plain words while the chat is open. */
+  expandSentQuote: { href: string };
   /** The Previous question pill: the next older unanswered question, wrapping to the newest. */
   previousQuestion: {};
   /** A row of the ? pill's list: scroll to that form or page and flash it, answered or not. */
@@ -340,6 +344,7 @@ export type ActionFields = {
   /** The model picker's "+": Settings › Agents on desktop, this computer's Agent CLIs on the phone. */
   openAgentSettings: {};
   selectForkBranch: { [field: string]: unknown };
+  bringBackFork: {};
 
   // ---- context ------------------------------------------------------------------------------
   contextEdit: { id?: string };
