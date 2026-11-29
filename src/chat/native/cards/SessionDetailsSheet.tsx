@@ -56,10 +56,12 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { FlowerGlyph, GitBranchGlyph } from '../../../components/sessions/icons';
+import { MenuRowView, type MenuRow } from '../composer/MenuSheet';
 import { Sheet } from '../composer/Sheet';
 import { FoldChevron } from '../transcript/foldChevron';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
@@ -811,6 +813,18 @@ function ChangesBody({ section, act }: { section: JsonRecord; act: Act }) {
   const buttonAction = obj(button?.action);
   // Commit and Create PR open the desktop's Git menu; the phone's Changes view is read-only.
   const drawButton = button !== null && buttonAction !== null && str(buttonAction, 'target') === 'url';
+  const rawButtonLabel = str(button, 'label');
+  const buttonUrl = str(buttonAction, 'url');
+  const buttonProvider = resolveGitHostProvider({
+    provider: section.gitProvider ?? button?.provider,
+    prUrl: buttonUrl,
+  });
+  const buttonTerms = gitHostTerms(buttonProvider);
+  // Keep GitLab wording accurate even before the phone's prebuilt chat wasm is rebuilt.
+  const buttonLabel =
+    buttonProvider === 'gitlab' && rawButtonLabel.startsWith('View PR #')
+      ? `View ${buttonTerms.short} ${buttonTerms.numberPrefix}${rawButtonLabel.slice('View PR #'.length)}`
+      : rawButtonLabel;
   // The branch reads above the diff it belongs to (CDXC:SessionDetails 2026-11-22 in gx-chat-core's
   // session_details/document.rs `changes`); an older core sends no rows and keeps it in Environment.
   const rows = arr(section.rows);
@@ -840,7 +854,7 @@ function ChangesBody({ section, act }: { section: JsonRecord; act: Act }) {
           onPress={() => act(buttonAction)}
           style={({ pressed }) => [styles.button, pressed ? styles.buttonPressed : null]}
         >
-          <Text style={styles.buttonText}>{str(button, 'label')}</Text>
+          <Text style={styles.buttonText}>{buttonLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -852,6 +866,20 @@ function BackgroundBody({ section, act }: { section: JsonRecord; act: Act }) {
   const P = useTranscriptTheme();
   const finished = arr(section.finished);
   const finishedOpen = isTrue(section, 'finishedOpen');
+  const stopAll = obj(section.stop);
+  const stopAllRow: MenuRow | null =
+    stopAll !== null
+      ? {
+          label: str(stopAll, 'label') || 'Stop background work',
+          iconPath: isTrue(stopAll, 'stopping')
+            ? 'titlebar/loader2.svg'
+            : str(stopAll, 'iconPath') || 'titlebar/player-stop.svg',
+          disabled: isTrue(stopAll, 'disabled'),
+          destructive: isTrue(stopAll, 'danger'),
+          ...(str(stopAll, 'reason').length > 0 ? { description: str(stopAll, 'reason') } : {}),
+          ...(obj(stopAll.command) !== null ? { command: stopAll.command } : {}),
+        }
+      : null;
   useEaseOnChange(finishedOpen);
   return (
     <View style={styles.rows}>
@@ -859,32 +887,46 @@ function BackgroundBody({ section, act }: { section: JsonRecord; act: Act }) {
         const stop = obj(row)?.stop;
         const stopping = isTrue(row, 'stopping');
         const elapsed = str(row, 'elapsed');
+        const latestActivity = str(row, 'latestActivity');
         return (
-          <View key={str(row, 'id') || String(index)} style={styles.row}>
-            <Glyph name={str(row, 'kind') === 'monitor' ? 'eye-off' : 'terminal-2'} size={14} color={P.cardMuted} />
-            <Text style={styles.rowText} numberOfLines={1}>
-              {str(row, 'text')}
-            </Text>
-            {elapsed.length > 0 ? <Text style={styles.detail}>{elapsed}</Text> : null}
-            {obj(stop) !== null ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={stopping ? 'Stopping…' : 'Stop this command'}
-                disabled={stopping}
-                hitSlop={8}
-                onPress={() => act(stop)}
-                style={({ pressed }) => [styles.iconButton, pressed ? styles.rowPressed : null]}
-              >
-                {stopping ? (
-                  <Spinner size={12} color={P.cardMuted} />
-                ) : (
-                  <Glyph name="player-stop" size={13} color={P.error} />
-                )}
-              </Pressable>
+          <View key={str(row, 'id') || String(index)}>
+            <View style={styles.row}>
+              <Glyph name={str(row, 'kind') === 'monitor' ? 'eye-off' : 'terminal-2'} size={14} color={P.cardMuted} />
+              <Text style={styles.rowText} numberOfLines={1}>
+                {str(row, 'text')}
+              </Text>
+              {elapsed.length > 0 ? <Text style={styles.detail}>{elapsed}</Text> : null}
+              {obj(stop) !== null ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={stopping ? 'Stopping…' : 'Stop this command'}
+                  disabled={stopping}
+                  hitSlop={8}
+                  onPress={() => act(stop)}
+                  style={({ pressed }) => [styles.iconButton, pressed ? styles.rowPressed : null]}
+                >
+                  {stopping ? (
+                    <Spinner size={12} color={P.cardMuted} />
+                  ) : (
+                    <Glyph name="player-stop" size={13} color={P.error} />
+                  )}
+                </Pressable>
+              ) : null}
+            </View>
+            {latestActivity.length > 0 ? (
+              <Text style={[styles.detail, styles.subRowIndent]} numberOfLines={1} ellipsizeMode="tail">
+                {latestActivity}
+              </Text>
             ) : null}
           </View>
         );
       })}
+      {stopAllRow !== null ? (
+        <View style={{ marginTop: 4 }}>
+          <MenuRowView row={{ separator: true }} onRun={() => undefined} onOpen={() => undefined} />
+          <MenuRowView row={stopAllRow} onRun={(command) => act(command)} onOpen={() => undefined} />
+        </View>
+      ) : null}
       {finished.length > 0 ? (
         <Pressable
           accessibilityRole="button"

@@ -19,6 +19,7 @@
  */
 
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
+import { gitHostTerms, resolveGitHostProvider } from '../../contract/gitProvider';
 import { SNOOZE_PRESETS, type SnoozePreset } from '../../contract/unified/snooze';
 import {
   displayStatus,
@@ -44,6 +45,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
+import type { PinnedMove } from './pinned-move';
 import {
   assembleSessionMenu,
   entryDanger,
@@ -61,6 +63,7 @@ import {
 export type SidebarMenuMessage =
   | { type: 'setSessionSleeping'; sessionId: string; sleeping: boolean }
   | { type: 'setSessionPinned'; sessionId: string; pinned: boolean }
+  | { type: 'markSessionUnread'; sessionId: string }
   | { type: 'setSessionParked'; sessionId: string; parked: boolean }
   | { type: 'setSessionTag'; sessionId: string; sessionTag: string | null }
   | { type: 'closeSession'; sessionId: string }
@@ -68,6 +71,7 @@ export type SidebarMenuMessage =
   | { type: 'setSessionsSleeping'; sessionIds: string[]; sleeping: true; source: 'sleepBelow' }
   | { type: 'toggleCloseAfterDone'; sessionId: string }
   | { type: 'forkSession'; sessionId: string }
+  | { type: 'bringBackFork'; sessionId: string }
   | { type: 'fullReloadSession'; sessionId: string }
   | { type: 'makeCoordinator'; sessionId: string }
   | { type: 'sleepInactiveCoordinatorThreads'; sessionId: string }
@@ -93,6 +97,8 @@ export type SidebarMenuCommand =
   | { type: 'voiceCall'; sessionId: string }
   /** Move to project: a chat in No project's project sheet (./move-to-project.ts). */
   | { type: 'moveToProject'; sessionId: string }
+  /** A pinned session's Move to Top / Up / Down / to Bottom among the pinned rows drawn with it (./pinned-move.ts). */
+  | { type: 'movePinned'; sessionId: string; move: PinnedMove }
   /** The Unified list's Snooze row: gxserver's `/api/snoozeSession` at the preset's wake time, then a sleep (`contract/unified/snooze.ts`). */
   | { type: 'snooze'; sessionId: string; preset: SnoozePreset }
   /** The Unified list's Unsnooze row: gxserver's `/api/unsnoozeSession`. */
@@ -473,10 +479,12 @@ export type SessionMenuInput = {
   /** On an orchestrator row: its own threads on the machine, for Sleep Inactive Threads. */
   threads: readonly GhostexSession[];
   /** The session's project, whose title and worktree Copy Details quotes; null when unknown. */
-  project: Pick<
-    GhostexProject,
-    'name' | 'path' | 'worktree' | 'workMode' | 'workLinear' | 'workGithubOff' | 'workTracker' | 'isNoProject'
-  > | null;
+  project:
+    | (Pick<
+        GhostexProject,
+        'name' | 'path' | 'worktree' | 'workMode' | 'workLinear' | 'workGithubOff' | 'workTracker' | 'isNoProject'
+      > & { gitRemoteOriginUrl?: string | null })
+    | null;
   /** The computer's gxserver has the voice agent, so the menu offers Voice Call. */
   voiceCall?: boolean;
   /** The computer has Session notes on (`sessions/sessionNotesSwitch.ts`), so the menu offers Note. */
@@ -509,6 +517,11 @@ export type SessionMenuInput = {
   tagListItems?: unknown;
   /** Enable session parking, synced: off leaves Park out, as the desktop does. On when absent. */
   parking?: boolean;
+  /**
+   * The moves a pinned session's place allows (./pinned-move.ts `pinnedMovesOf`): empty for a session that is not
+   * pinned, while Pinned order is Most recently updated, or when a computer can't write the order. None when absent.
+   */
+  pinnedMoves?: readonly PinnedMove[];
 };
 
 /**
@@ -617,9 +630,17 @@ function linkSubmenu(
   if (project?.workMode !== true || session.projectId.length === 0) return null;
   const id = session.sessionId;
   const work = session.work;
+  const prTerms = gitHostTerms(
+    resolveGitHostProvider({
+      provider: work?.pullRequestProvider,
+      prUrl: work?.pullRequestUrl,
+      remoteUrl: project.gitRemoteOriginUrl,
+    }),
+  );
   const issues = work?.linearIssues ?? [];
   const githubNumbers = work?.githubIssueNumbers ?? [];
-  const pullRequest = work?.pullRequestNumber != null ? `#${work.pullRequestNumber}` : undefined;
+  const pullRequest =
+    work?.pullRequestNumber != null ? `${prTerms.numberPrefix}${work.pullRequestNumber}` : undefined;
   const linearIssues = issues.length > 0 ? issues.map((issue) => issue.identifier).join(', ') : undefined;
   const linearProject = (work?.linearProjectName ?? '').length > 0 ? work?.linearProjectName : undefined;
   const githubIssues = githubNumbers.length > 0 ? githubNumbers.map((number) => `#${number}`).join(', ') : undefined;
@@ -637,7 +658,7 @@ function linkSubmenu(
    */
   const github = project.workGithubOff !== true;
   const children: SidebarMenuItem[] = [];
-  if (github) children.push(pick('Pull request…', 'git-pull-request', 'pullRequest', pullRequest));
+  if (github) children.push(pick(`${prTerms.singularTitle}…`, 'git-pull-request', 'pullRequest', pullRequest));
   if (project.workTracker === 'github') {
     if (github) {
       children.push(
@@ -655,7 +676,7 @@ function linkSubmenu(
   const unlink = (label: string, links: SessionWorkLinks): SidebarMenuItem =>
     row(label, 'unlink', command({ type: 'setSessionWorkLinks', sessionId: id, links }));
   const unlinkRows: SidebarMenuItem[] = [];
-  if (pullRequest !== undefined) unlinkRows.push(unlink('Unlink pull request', { pullRequest: 'none' }));
+  if (pullRequest !== undefined) unlinkRows.push(unlink(prTerms.unlinkSingular, { pullRequest: 'none' }));
   if (linearIssues !== undefined) {
     unlinkRows.push(unlink(issues.length > 1 ? 'Unlink Linear issues' : 'Unlink Linear issue', { linearIssues: [] }));
   }
@@ -750,7 +771,14 @@ function copySubmenu(
     linearIssues.map((issue) => issue.identifier).join(', '),
   );
   copyRow('Copy Linear Link', 'link', lines(linearIssues.map((issue) => issue.url)));
-  copyRow('Copy PR Link', 'git-pull-request', work?.pullRequestUrl ?? '');
+  const prTerms = gitHostTerms(
+    resolveGitHostProvider({
+      provider: work?.pullRequestProvider,
+      prUrl: work?.pullRequestUrl,
+      remoteUrl: project?.gitRemoteOriginUrl,
+    }),
+  );
+  copyRow(prTerms.copyLink, 'git-pull-request', work?.pullRequestUrl ?? '');
   copyRow('Copy Issue Link', 'circle-dot', lines(work?.githubIssueUrls ?? []));
   copyRow('Copy Linear Project Link', 'box', work?.linearProjectUrl ?? '');
   // The claude.ai conversation a Claude cloud session's row is linked to (gx-core copy.rs).
@@ -931,6 +959,13 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
         return voiceCall && !caps.isBrowser && session.isDraft !== true
           ? [layoutRow(layout, 'voiceCall', { type: 'voiceCall', sessionId: id })]
           : [];
+      case 'markUnread':
+        return !caps.isBrowser &&
+          session.isDraft !== true &&
+          displayStatus(session) !== 'working' &&
+          displayStatus(session) !== 'attention'
+          ? [layoutRow(layout, 'markUnread', command({ type: 'markSessionUnread', sessionId: id }))]
+          : [];
       case 'snooze':
         // CDXC:Sidebar 2026-10-30 SEE-ALSO: gx-core `session.rs` `snooze`: Unsnooze on a snoozed session, else the presets.
         if (!snooze || caps.isBrowser || !shown('snooze') || (thread && !isSnoozedNow(session))) return [];
@@ -960,6 +995,15 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
           ];
         }
         return [layoutRow(layout, 'park', command({ type: 'setSessionParked', sessionId: id, parked: !parked }), parked)];
+      }
+      case 'moveToTop':
+      case 'moveUp':
+      case 'moveDown':
+      case 'moveToBottom': {
+        const move = PINNED_MOVE_OF_PLACE[place];
+        return (input.pinnedMoves ?? []).includes(move)
+          ? [layoutRow(layout, place, { type: 'movePinned', sessionId: id, move })]
+          : [];
       }
       case 'moveToProject':
         // CDXC:Projects 2026-11-27 (./move-to-project.ts): a chat in No project, once it has started (a draft's tray
@@ -1007,6 +1051,13 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
       }
       case 'fork':
         return caps.canFork ? [layoutRow(layout, 'fork', command({ type: 'forkSession', sessionId: id }))] : [];
+      case 'bringBackToParent':
+        return (session.forkedFromSessionId ?? '').length > 0 &&
+          session.isDraft !== true &&
+          session.agentbox === undefined &&
+          session.claudeCloud === undefined
+          ? [layoutRow(layout, 'bringBackToParent', command({ type: 'bringBackFork', sessionId: id }))]
+          : [];
       case 'fullReload':
         return caps.canFullReload
           ? [layoutRow(layout, 'fullReload', command({ type: 'fullReloadSession', sessionId: id }))]
@@ -1131,6 +1182,14 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
     }
   };
 }
+
+/** The layout place of each pinned move (packages/gx-core/src/sidebar_menu/layout.rs). */
+const PINNED_MOVE_OF_PLACE: Readonly<Record<'moveToTop' | 'moveUp' | 'moveDown' | 'moveToBottom', PinnedMove>> = {
+  moveToTop: 'top',
+  moveUp: 'up',
+  moveDown: 'down',
+  moveToBottom: 'bottom',
+};
 
 /** The session row's context menu: the layout's `phoneRow` spot, filled for this session. */
 export function buildSessionMenu(input: SessionMenuInput, layout: SessionMenuLayout): SidebarMenuItem[] {

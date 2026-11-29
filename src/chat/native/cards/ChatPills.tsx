@@ -882,7 +882,7 @@ export function PillMenuSheet({
       ) : open === 'subagents' ? (
         <AgentFleetMenu document={document} onOpen={openModal} />
       ) : open === 'background' && background !== null ? (
-        <BackgroundTasksMenu tasks={background} />
+        <BackgroundTasksMenu tasks={background} chat={chat} />
       ) : questions ? (
         <QuestionsMenu
           chat={chat}

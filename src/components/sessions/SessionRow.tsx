@@ -39,6 +39,7 @@ import {
   type GhostexSession,
   type GhostexSummaryCapabilities,
 } from '../../contract/mobileSummary';
+import { gitHostTerms, resolveGitHostProvider } from '../../contract/gitProvider';
 import { resolveSessionTag } from '../../contract/sessionTags';
 import { SessionCopy } from '../../copy';
 import { useSettingsStore } from '../../settings/store';
@@ -837,25 +838,34 @@ export default function SessionRow({
                   </Text>
                 </View>
               ) : null}
-              {/* The merged PR's badge in the links badge's spot, size and muted merged purple; its own button, so a tap never opens the row. */}
-              {mergeBadge ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={SessionCopy.mergedPrTitle(prNumber)}
-                  accessibilityHint={SessionCopy.mergedPrBadgeHint}
-                  hitSlop={{ top: ds(8), bottom: ds(8), left: ds(6), right: ds(6) }}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    openMergeSheet();
-                  }}
-                  style={({ pressed }) => [styles.mergeBadge, pressed ? styles.mergeBadgePressed : null]}
-                >
-                  <ChipGlyph glyph="merged" color={mergeBadgeColor} size={ds(12)} />
-                  {prNumber !== null ? (
-                    <Text style={[styles.linksBadgeText, { color: mergeBadgeColor }]}>{`#${prNumber}`}</Text>
-                  ) : null}
-                </Pressable>
-              ) : null}
+              {/* The merged PR/MR's badge in the links badge's spot, size and muted merged purple; its own button, so a tap never opens the row. */}
+              {mergeBadge ? (() => {
+                const prProvider = resolveGitHostProvider({
+                  provider: session.work?.pullRequestProvider,
+                  prUrl: session.work?.pullRequestUrl,
+                });
+                const prTerms = gitHostTerms(prProvider);
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={SessionCopy.mergedPrTitle(prNumber, prProvider)}
+                    accessibilityHint={SessionCopy.mergedPrBadgeHint}
+                    hitSlop={{ top: ds(8), bottom: ds(8), left: ds(6), right: ds(6) }}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      openMergeSheet();
+                    }}
+                    style={({ pressed }) => [styles.mergeBadge, pressed ? styles.mergeBadgePressed : null]}
+                  >
+                    <ChipGlyph glyph="merged" color={mergeBadgeColor} size={ds(12)} />
+                    {prNumber !== null ? (
+                      <Text style={[styles.linksBadgeText, { color: mergeBadgeColor }]}>
+                        {`${prTerms.numberPrefix}${prNumber}`}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })() : null}
               {shownCoordinatorBadge !== undefined ? <CoordinatorBadgeView badge={shownCoordinatorBadge} /> : null}
               {voiceCall ? <VoiceCallBadge /> : null}
               {openerTag !== undefined && openerTag.length > 0 ? (
@@ -927,6 +937,7 @@ export default function SessionRow({
           visible={mergeSheetOpen && mergeBadge}
           prNumber={prNumber}
           prUrl={session.work?.pullRequestUrl ?? ''}
+          prProvider={session.work?.pullRequestProvider ?? null}
           branch={(session.work?.branch ?? '').length > 0 ? (session.work?.branch ?? '') : (worktree ?? '')}
           onOpenPr={() => {
             const url = session.work?.pullRequestUrl ?? '';

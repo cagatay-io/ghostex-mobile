@@ -22,6 +22,7 @@ import {
 } from '../../commands/ghostexCli';
 import NoticeToast, { type Notice } from '../../components/common/NoticeToast';
 import { runGhostexCli } from '../../components/sessions/cli';
+import { resolveGitHostProvider } from '../../contract/gitProvider';
 import { NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../../contract/mobileSummary';
 import { SessionCopy } from '../../copy';
 import { useInventoryStore } from '../../inventory/store';
@@ -43,6 +44,7 @@ import {
 import {
   COORDINATOR_UPDATED_NOTICE,
   COPY_NOTICES,
+  bringBackFork,
   copyWithNotice,
   makeCoordinator,
   makeCoordinatorConfirm,
@@ -191,6 +193,9 @@ export function useSessionMenuRunner({
             case 'sleepInactiveCoordinatorThreads':
               void sleepInactiveCoordinatorThreads(machine, session, feedback);
               return;
+            case 'bringBackFork':
+              void bringBackFork(machine, session, feedback);
+              return;
             case 'setSessionWorkLinks':
               void runSessionCommand(
                 machine,
@@ -270,9 +275,19 @@ export function useSessionMenuRunner({
     );
   } else if (sheet.kind === 'workLinkPicker') {
     const { machine, session, linkKind } = sheet;
+    const project =
+      useInventoryStore
+        .getState()
+        .inventoriesByMachineId[machine.id]?.summary?.projects.find((entry) => entry.projectId === session.projectId) ??
+      null;
     sheetView = (
       <WorkLinkPicker
         kind={linkKind}
+        gitProvider={resolveGitHostProvider({
+          provider: session.work?.pullRequestProvider,
+          prUrl: session.work?.pullRequestUrl,
+          remoteUrl: project?.gitRemoteOriginUrl,
+        })}
         sessionTitle={sessionTitle(session)}
         load={async (query) =>
           parseWorkLinkCandidates(

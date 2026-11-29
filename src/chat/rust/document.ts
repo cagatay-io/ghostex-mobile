@@ -301,6 +301,9 @@ export type CompletedWorkItem = {
   /** The folded rows' Workflow call ids, whose cards (`document.workflowCards`) are drawn outside
    * the fold; omitted when there are none. */
   workflows?: Json[];
+  /** The folded rows' plan cards (same shape as {@link ProjectedMessage.plans}), drawn outside the
+   * fold; omitted when there are none. */
+  plans?: Json[];
   /** "GBot added" cards the folded rows' commands printed, hoisted out of the fold (same shape as
    * {@link ProjectedMessage.gbotCards}); omitted when there are none. */
   gbotCards?: Json[];
@@ -369,6 +372,7 @@ export type GroupedTurn = {
   sentMessages?: Json[];
   gbotCards?: Json[];
   workflows?: Json[];
+  plans?: Json[];
   artifacts: ProjectedMessage[];
   /** Omitted (not null) when the turn has no reply. */
   final?: ProjectedMessage;
@@ -383,6 +387,8 @@ export type QuietTurnTail = {
   artifacts?: string[];
   /** Its answered questions stay in view. */
   questions?: boolean;
+  /** Its plan cards stay in view (gx-chat-core `plan_card.rs`). */
+  plans?: boolean;
   /** The places in its `sentMessages` of the messages that were not sent. */
   sends?: number[];
   /** Its reply stays in view. */
@@ -538,6 +544,9 @@ export type ProjectedMessage = {
   /** The Workflow calls this row made, by call id; each one's card is `document.workflowCards[id]`.
    * Desktop: `workflow_card.rs`. */
   workflows?: Json;
+  /** The plans this row proposed (Claude's `ExitPlanMode`): `{id, label, text, markdown,
+   * references}`; omitted when there are none. Desktop: `plan_card.rs`. */
+  plans?: Json[];
   /** "GBot added" cards this row's commands printed: `{changeId, botId, name, icon, colorHex, title,
    * removedTitle, body}`; what can change is `document.gbotCardStates[changeId]`. Desktop: `gbot_card.rs`. */
   gbotCards?: Json[];
@@ -926,6 +935,8 @@ export type ChatDocument = {
   sideChatOf?: Json;
   /** The private secret request cards (gx-chat-core `extras/secret_requests.rs`), empty when none. Desktop: `secret_request.rs`. */
   secretRequests?: Json;
+  /** The cards above the chat box the core makes itself, Agent not responding and Branch changed (gx-chat-core `extras/composer_cards.rs`), empty when none. Desktop: `composer_cards.rs`. */
+  composerCards?: Json;
   /**
    * Ghostex Collab (gx-chat-core `extras/collab.rs`): who watches and types, the owner's "Message from"
    * cards (`cards`: `{ id, title, text, images, busy, answers?, extraAnswers? }`), or null while the chat is not shared.
@@ -978,6 +989,8 @@ export type ChatDocument = {
   savedPrompts: { [messageId: string]: Json };
   /** Read aloud's controls (core `read_aloud/document.rs`): the reply row and the ⋯ menu rows. */
   readAloud?: ReadAloudState;
+  /** Latest screen reader announcement for the open, focused chat (core `announcements.rs`). */
+  announcement?: ChatAnnouncement | null;
 
   // ---- modes and loading ------------------------------------------------------------------
 
@@ -1120,10 +1133,20 @@ export type QueuedPrompt = {
   moreLines?: string;
   /** The whole message, shown on a press when `moreLines` is set. */
   fullText?: string;
+  /** The pictures the message carries, in the chat box tiles' shape (core `queue_row_pictures`); absent without. */
+  images?: QueuedPicture[];
+  /** "1 picture", "3 pictures": the row's picture chip. */
+  picturesLabel?: string;
+  /** The popup a tap on the row opens: its title and the whole message (core `queue_row_detail`). */
+  detailTitle?: string;
+  detailText?: string;
   /** The row's controls are held while it is mid-flight. */
   busy: boolean;
   [key: string]: unknown;
 };
+
+/** A picture as the chat box tiles and the viewer read it: `{ transport: 'read', path, label, alt }`. */
+export type QueuedPicture = { transport?: string; path?: string; label?: string; alt?: string; [key: string]: unknown };
 
 export type DraftState = {
   /** This client's opaque id. */
@@ -1448,6 +1471,28 @@ export type HostActionRow = {
 /** One row of More actions > Skills (core `composer/ghostex_skills.rs`). */
 export type GhostexSkill = { name: string; description?: string | null; invocation?: string | null };
 
+export type ApprovalTextSpan = { kind: 'text' | 'marker' | 'gap'; text: string };
+
+export type ApprovalDisplay = {
+  short?: ApprovalTextSpan[];
+  /** A smaller start + gap + end for the sessions screen's quick approval card. */
+  compact?: ApprovalTextSpan[];
+  full: ApprovalTextSpan[];
+  hasHidden?: boolean;
+  hiddenCount?: number;
+  omittedChars?: number;
+  previewText: string;
+  fullText: string;
+};
+
+export type ApprovalCardDisplay = {
+  command?: ApprovalDisplay;
+  detail?: ApprovalDisplay;
+  reason?: ApprovalDisplay;
+  /** What the computer left out of the command before it reached the card, said under it. */
+  commandCut?: string;
+};
+
 export type QuestionCard = {
   visible: boolean;
   /** Which question of the set the card shows. */
@@ -1465,6 +1510,8 @@ export type QuestionCard = {
   approvalDetail?: string;
   /** Optional brief note explaining why an approval still reached the user (e.g. in Full access). */
   approvalReason?: string;
+  /** Processed approval display spans (hidden/bidi/control/escape markers + start/end shortening). */
+  approvalDisplay?: ApprovalCardDisplay;
   /** The answer went out while gxserver was away and goes again once it is back. */
   reconnecting?: boolean;
 };
@@ -1641,6 +1688,16 @@ export interface ChiefWelcomePrompt {
   icon: string;
   fill: string;
 }
+
+/** Latest screen reader announcement (gx-chat-core `announcements.rs`). */
+export type ChatAnnouncement = {
+  /** Monotonic sequence number (1, 2, ...). Speak each new `seq` once. */
+  seq: number;
+  /** Short plain-language text for screen readers. */
+  text: string;
+  /** `polite` for normal status changes, `assertive` for urgent prompts and failures. */
+  politeness: 'polite' | 'assertive';
+};
 
 /** Ask Ghostex AI's welcome card (gx-chat-core `extras/chief_welcome.rs`). */
 export interface ChiefWelcome {
