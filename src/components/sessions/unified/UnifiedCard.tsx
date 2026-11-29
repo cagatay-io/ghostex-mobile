@@ -26,6 +26,7 @@ import {
   type GhostexProjectIcon,
   type GhostexSession,
 } from '../../../contract/mobileSummary';
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { SessionCopy } from '../../../copy';
 import { SidebarPalette } from '../../../theme/palette';
 import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
@@ -327,6 +328,12 @@ export function UnifiedCard({
   const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
   const branch = session.gitBranch !== undefined && session.gitBranch.length > 0 ? session.gitBranch : (session.work?.branch ?? '');
   const prNumber = session.work?.pullRequestNumber ?? null;
+  const prPrefix = gitHostTerms(
+    resolveGitHostProvider({
+      provider: session.work?.pullRequestProvider,
+      prUrl: session.work?.pullRequestUrl,
+    }),
+  ).numberPrefix;
   // CDXC:Sidebar 2026-11-04 DECISION: a session outside git keeps its third line, "Untracked"
   // (Q1239) by a crossed-out branch in the branch's colour (cards.rs, build.ts `noSourceControl`).
   // CDXC:Sidebar 2026-11-05 DECISION: every card draws its third line ("i want rows to always
@@ -432,7 +439,8 @@ export function UnifiedCard({
               <View style={styles.pullRequest}>
                 <GitPullRequestGlyph size={ds(12)} color={pullRequestColor(session.work?.pullRequestState ?? '', ink)} />
                 <Text style={[styles.meta, { color: pullRequestColor(session.work?.pullRequestState ?? '', ink) }]}>
-                  #{prNumber}
+                  {prPrefix}
+                  {prNumber}
                 </Text>
               </View>
             ) : null}
