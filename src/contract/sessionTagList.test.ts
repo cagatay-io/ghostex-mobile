@@ -38,6 +38,7 @@ const {
   moveListedTagItem,
   normalizeTagListItems,
   storedTagListItems,
+  switchHeldTagItem,
 } = await import('./sessionTagList');
 
 const CATALOG = { tags: {}, order: [] };
@@ -268,5 +269,36 @@ test('a move keeps held entries the selected computer does not know, in place an
   expect(moveHeldTagItem(held, CATALOG, 'status-needs-you', 0, true)).toBeNull();
   expect(moveHeldTagItem(null, CATALOG, 'status-working', 0, true)).toEqual(
     storedTagListItems(moveListedTagItem(defaultTagListItems(), 'status-working', 0, true)!),
+  );
+});
+
+/**
+ * A held list with a custom tag this computer's (empty) catalog lacks, first and switched off, and a separator this app
+ * does not know after the eighth entry: both are entries another computer may still know.
+ */
+function heldWithUnknownEntries() {
+  const custom = { id: 'custom-release', type: 'tag', tag: 'custom-release', enabled: false, visible: false };
+  const separator = { id: 'separator-from-a-newer-app', type: 'separator', enabled: true, visible: true };
+  const known = storedTagListItems(defaultTagListItems());
+  return [custom, ...known.slice(0, 8), separator, ...known.slice(8)];
+}
+/** `held` with only entry `id`'s two switches set to `shown`. */
+const switched = (held: ReadonlyArray<{ id: string }>, id: string, shown: boolean) =>
+  held.map((entry) => (entry.id === id ? { ...entry, enabled: shown, visible: shown } : entry));
+
+test("a tag's switch saves the held list with only that entry changed, keeping entries the computer does not know", () => {
+  const held = heldWithUnknownEntries();
+  expect(switchHeldTagItem(held, CATALOG, 'bug', true)).toEqual(switched(held, 'bug', true));
+  expect(switchHeldTagItem(held, CATALOG, 'favorite', false)).toEqual(switched(held, 'favorite', false));
+});
+
+test("a status entry's switch saves the held list the same way", () => {
+  const held = heldWithUnknownEntries();
+  expect(switchHeldTagItem(held, CATALOG, 'status-error', false)).toEqual(switched(held, 'status-error', false));
+});
+
+test('without a held list, a switch saves the list as read with that entry changed', () => {
+  expect(switchHeldTagItem(null, CATALOG, 'bug', true)).toEqual(
+    switched(storedTagListItems(defaultTagListItems()), 'bug', true),
   );
 });
