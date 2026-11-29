@@ -27,6 +27,7 @@ import { RECONNECTING_NOTE, questionOptionAnswer } from '../../chat/native/cards
 import { Glyph } from '../../chat/native/cards/icons';
 import { askColor, tint } from '../../chat/native/cards/askCard';
 import { isShellTool, toneLook } from '../../chat/native/cards/ToneCard';
+import { ApprovalCommandBox } from '../../chat/native/cards/ApprovalText';
 import type * as DeepLinksModule from '../../app/deepLinks';
 import { sessionDeepLink } from '../../app/deepLinkHandler';
 import type { Notice } from '../../components/common/NoticeToast';
@@ -305,9 +306,8 @@ function TriageCard({
   const Icon = AGENT_ICONS[iconId] ?? AGENT_ICONS.terminal;
   const title = sessionTitle(session);
   const dots = statusBadge(session, capabilities)?.dots ?? [];
-  // The appearance's neutral fill and the command's model page colour.
+  // The appearance's neutral fill.
   const fills = neutralButtonFills(ink.light);
-  const commandWell = appearance.background;
   // The question's hue of the chat's ask card, its darker light-page tone on a light card.
   const askHue = askColor(ink.light);
 
@@ -348,12 +348,14 @@ function TriageCard({
               appearance={appearance}
             />
             {entry.command.length > 0 ? (
-              <View style={[styles.command, { borderColor: appearance.border, backgroundColor: commandWell }]}>
-                <Text style={[styles.commandText, { color: appearance.foreground }]} numberOfLines={4}>
-                  {isShellTool(entry.tool) ? <Text style={{ color: appearance.muted }}>{'$ '}</Text> : null}
-                  {entry.command}
-                </Text>
-              </View>
+              // CDXC:SessionChat 2026-11-29 WHY: The quick card drew the raw command cut to four lines with no count, so a long command's end and its hidden characters were out of sight one tap from Allow. It draws the chat core's display as the chat's approval cards do: markers, a counted gap, the real end and what the computer left out. Allow stays one tap away (Q183), so the command shows whole above it without scrolling: the core's compact view (start, counted gap and real end in about eight lines), not the chat's scroll box, which showed only its first eight lines (the third security review).
+              <ApprovalCommandBox
+                display={entry.commandDisplay}
+                command={entry.command}
+                shell={isShellTool(entry.tool)}
+                cut={entry.commandCut}
+                compact
+              />
             ) : (
               <Text style={[styles.question, { color: appearance.foreground }]}>{entry.ask}</Text>
             )}
@@ -646,13 +648,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toneTitle: { fontSize: 14, fontWeight: '600' },
-  command: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: GhostexRadii.control,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  commandText: { fontFamily: MONOSPACE, fontSize: 12.5, lineHeight: 20 },
   actions: { flexDirection: 'row', gap: 8 },
   button: {
     flex: 1,

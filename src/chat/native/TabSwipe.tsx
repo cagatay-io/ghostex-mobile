@@ -14,11 +14,7 @@
 
 import { useCallback, useRef, type ReactNode } from 'react';
 
-import {
-  HorizontalSwipeView,
-  SWIPE_EDGE_MARGIN,
-  type EntranceToken,
-} from '../../components/common/HorizontalSwipe';
+import { HorizontalSwipeView, SWIPE_EDGE_MARGIN, type EntranceToken } from '../../components/common/HorizontalSwipe';
 
 /** A press held this long without travelling is a hold (selection, the message menu), never a swipe. */
 const HOLD_MS = 380;
@@ -36,6 +32,7 @@ export type TabSwipe = {
 export function TabSwipeView({
   swipe,
   shown = true,
+  entranceKey,
   children,
 }: {
   swipe: TabSwipe | null;
@@ -44,6 +41,11 @@ export function TabSwipeView({
    * another is shown, so it slides in when it is shown again rather than when it mounts.
    */
   shown?: boolean;
+  /**
+   * The tab this page shows, where one page stays mounted across tabs (the terminal's state screen,
+   * `TerminalStateOverlay`): a new tab slides in like a newly shown chat.
+   */
+  entranceKey?: string;
   children: ReactNode;
 }) {
   const swipeRef = useRef(swipe);
@@ -75,6 +77,7 @@ export function TabSwipeView({
       resolveBounds={resolveBounds}
       onCommit={onCommit}
       entranceBus={entranceBus}
+      entranceKey={entranceKey}
       shown={shown}
       edgeMargin={SWIPE_EDGE_MARGIN}
       holdMs={HOLD_MS}

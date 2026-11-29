@@ -33,7 +33,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "attentionAlertsFor": {
     "title": "Alert me for",
-    "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the finished sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
+    "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
     "options": [
       "All",
       "all",
@@ -199,7 +199,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "completionSound": {
     "title": "Agent finished sound",
-    "subtitle": "The sound when an agent finishes a task or needs you, or Off.",
+    "subtitle": "The sound when an agent finishes a task, or Off.",
     "options": [
       "Off",
       "off",

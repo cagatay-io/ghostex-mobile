@@ -120,6 +120,10 @@ const ExternalLinkGlyph = strokeGlyph([
   'M15 4h5v5',
 ]);
 
+// Tabler's arrow-bar-to-up and arrow-bar-to-down: Move to Top and Move to Bottom.
+const ArrowBarToUpGlyph = strokeGlyph(['M12 10l0 10', 'M12 10l4 4', 'M12 10l-4 4', 'M4 4l16 0']);
+const ArrowBarToDownGlyph = strokeGlyph(['M4 20l16 0', 'M12 14l0 -10', 'M12 14l4 -4', 'M12 14l-4 -4']);
+
 function ArrowUpGlyph(props: GlyphProps) {
   return <ArrowGlyph {...props} direction="up" />;
 }
@@ -136,6 +140,8 @@ function PaperclipGlyph({ size, color }: GlyphProps) {
 const SESSION_MENU_GLYPHS: Readonly<Record<string, (props: GlyphProps) => ReactElement>> = {
   alarm: AlarmGlyph,
   archive: ArchiveGlyph,
+  'arrow-bar-to-down': ArrowBarToDownGlyph,
+  'arrow-bar-to-up': ArrowBarToUpGlyph,
   'arrow-down': ArrowDownGlyph,
   'arrow-up': ArrowUpGlyph,
   axe: AxeGlyph,
