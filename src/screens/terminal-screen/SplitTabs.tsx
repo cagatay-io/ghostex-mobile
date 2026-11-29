@@ -14,7 +14,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { NativeChatScreenProps } from '../../chat/native/NativeChatScreen';
 import { showSuggestedSessionLinks } from '../../chat/native/sessionLinks';
-import type { TabSwipe } from '../../chat/native/TabSwipe';
+import { TabSwipeView, type TabSwipe } from '../../chat/native/TabSwipe';
 import TerminalStateOverlay from '../../components/terminal/TerminalStateOverlay';
 import TerminalTabsBar from '../../components/terminal/TerminalTabsBar';
 import { ChatDropZone, type TabDrag } from '../../components/terminal/tabDrag/TabDrag';
@@ -220,12 +220,16 @@ export function SplitPaneChat({
     );
   }
   if (machine === null) {
+    // Swipes to the side's neighbouring tab like its chats and its terminal's state screen (CDXC:Mobile 2026-11-29 in
+    // `TerminalStateOverlay.tsx`); a tap still shows the terminal.
     return (
-      <Pressable accessibilityRole="button" style={styles.noChat} onPress={() => onSwitchToTerminal(tab.sessionKey)}>
-        <Text style={[styles.noChatText, { color: textColor }]}>
-          {`${tab.title} has no chat view here. Tap to show its terminal on the whole screen.`}
-        </Text>
-      </Pressable>
+      <TabSwipeView swipe={tabSwipe} entranceKey={tab.sessionKey}>
+        <Pressable accessibilityRole="button" style={styles.noChat} onPress={() => onSwitchToTerminal(tab.sessionKey)}>
+          <Text style={[styles.noChatText, { color: textColor }]}>
+            {`${tab.title} has no chat view here. Tap to show its terminal on the whole screen.`}
+          </Text>
+        </Pressable>
+      </TabSwipeView>
     );
   }
   return (
