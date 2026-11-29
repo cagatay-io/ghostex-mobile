@@ -214,6 +214,7 @@ export function SplitPaneChat({
           onRetry={() => void useTerminalStore.getState().reopenTab(tab.sessionKey)}
           onReconnect={() => void useTerminalStore.getState().reopenTab(tab.sessionKey)}
           onResetConnection={() => void useInventoryStore.getState().retryMachine(tab.machineId)}
+          swipe={tabSwipe}
         />
       </View>
     );
