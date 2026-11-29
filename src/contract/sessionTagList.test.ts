@@ -306,6 +306,21 @@ test("a status entry's switch saves the held list the same way", () => {
   expect(switchHeldTagItem(held, CATALOG, 'status-error', false)).toEqual(switched(held, 'status-error', false));
 });
 
+test("a custom tag's switch saves the held list the same way when the selected computer knows the tag", () => {
+  const review = { id: 'custom-review', type: 'tag', tag: 'custom-review', enabled: false, visible: false };
+  const catalog = {
+    order: ['custom-review'],
+    tags: { 'custom-review': { tagId: 'custom-review', name: 'Review', icon: 'server', color: '#3366cc' } },
+  };
+  const held = [...heldWithUnknownEntries(), review];
+  expect(switchHeldTagItem(held, catalog, 'custom-review', true)).toEqual(switched(held, 'custom-review', true));
+});
+
+test("No tag's switch saves the held list the same way", () => {
+  const held = heldWithUnknownEntries();
+  expect(switchHeldTagItem(held, CATALOG, 'untagged', false)).toEqual(switched(held, 'untagged', false));
+});
+
 test('without a held list, a switch saves the list as read with that entry changed', () => {
   expect(switchHeldTagItem(null, CATALOG, 'bug', true)).toEqual(
     switched(storedTagListItems(defaultTagListItems()), 'bug', true),
