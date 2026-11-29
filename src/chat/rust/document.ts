@@ -1133,10 +1133,20 @@ export type QueuedPrompt = {
   moreLines?: string;
   /** The whole message, shown on a press when `moreLines` is set. */
   fullText?: string;
+  /** The pictures the message carries, in the chat box tiles' shape (core `queue_row_pictures`); absent without. */
+  images?: QueuedPicture[];
+  /** "1 picture", "3 pictures": the row's picture chip. */
+  picturesLabel?: string;
+  /** The popup a tap on the row opens: its title and the whole message (core `queue_row_detail`). */
+  detailTitle?: string;
+  detailText?: string;
   /** The row's controls are held while it is mid-flight. */
   busy: boolean;
   [key: string]: unknown;
 };
+
+/** A picture as the chat box tiles and the viewer read it: `{ transport: 'read', path, label, alt }`. */
+export type QueuedPicture = { transport?: string; path?: string; label?: string; alt?: string; [key: string]: unknown };
 
 export type DraftState = {
   /** This client's opaque id. */
