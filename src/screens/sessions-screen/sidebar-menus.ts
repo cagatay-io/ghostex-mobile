@@ -69,6 +69,7 @@ export type SidebarMenuMessage =
   | { type: 'setSessionsSleeping'; sessionIds: string[]; sleeping: true; source: 'sleepBelow' }
   | { type: 'toggleCloseAfterDone'; sessionId: string }
   | { type: 'forkSession'; sessionId: string }
+  | { type: 'bringBackFork'; sessionId: string }
   | { type: 'fullReloadSession'; sessionId: string }
   | { type: 'makeCoordinator'; sessionId: string }
   | { type: 'sleepInactiveCoordinatorThreads'; sessionId: string }
@@ -1015,6 +1016,13 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
       }
       case 'fork':
         return caps.canFork ? [layoutRow(layout, 'fork', command({ type: 'forkSession', sessionId: id }))] : [];
+      case 'bringBackToParent':
+        return (session.forkedFromSessionId ?? '').length > 0 &&
+          session.isDraft !== true &&
+          session.agentbox === undefined &&
+          session.claudeCloud === undefined
+          ? [layoutRow(layout, 'bringBackToParent', command({ type: 'bringBackFork', sessionId: id }))]
+          : [];
       case 'fullReload':
         return caps.canFullReload
           ? [layoutRow(layout, 'fullReload', command({ type: 'fullReloadSession', sessionId: id }))]
