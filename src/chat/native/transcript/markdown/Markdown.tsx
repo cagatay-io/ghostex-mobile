@@ -126,6 +126,7 @@ const REFERENCE_GLYPHS: { [kind: string]: GlyphName } = {
   url: 'link',
   comment: 'comment',
   message: 'quote',
+  quote: 'blockquote',
   boost: 'sparkles',
   // A question or Live page pointed at (core `transcript/item_references.rs`): drawn as a message is.
   questionRef: 'questionRef',

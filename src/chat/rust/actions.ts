@@ -119,6 +119,8 @@ export type ActionFields = {
   openComposerReference: { href: string };
   /** A link in the transcript; `external` for http(s). A Q-tag link (`#gx-question=Q80`) jumps to its question. */
   openMarkdownLink: { href: string; external?: boolean };
+  /** Expand text on a sent message's quote pill: the quote shows as plain words while the chat is open. */
+  expandSentQuote: { href: string };
   /** The Previous question pill: the next older unanswered question, wrapping to the newest. */
   previousQuestion: {};
   /** A row of the ? pill's list: scroll to that form or page and flash it, answered or not. */
