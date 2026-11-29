@@ -5,6 +5,9 @@
  * counts come from the specified behaviour (docs/specs/sessions-drawer.md, Group sessions by tags), not from the code.
  */
 
+// A `!` or an `as` in these cases reads a value the case has just made (a move that moves, a group its sessions fill, a
+// written list of stored entries, a result with its landing place); were it missing, the case fails at that line.
+
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit`: the repo has no test types since its
 // tests were removed. `jest.mock` is Bun's module mock: the contract modules reach React Native's icon components,
 // whose Flow sources Bun cannot load, so those modules are stood in for (nothing under test draws).

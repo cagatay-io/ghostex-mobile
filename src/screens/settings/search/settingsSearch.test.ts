@@ -7,6 +7,9 @@
  * on the page and the landing moves to it; in the Unified sidebar the result opens the switch.
  */
 
+// A `!` or an `as` in these cases reads a value the case has just made (a move that moves, a group its sessions fill, a
+// written list of stored entries, a result with its landing place); were it missing, the case fails at that line.
+
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
 // mocks stand in for the modules that only tell the Settings list which other pages this phone has (notifications,
 // Live Activities, crash reports, voice, updates, the Android self-update flag); the modules under test are imported
