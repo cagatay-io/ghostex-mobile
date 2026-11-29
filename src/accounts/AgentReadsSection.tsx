@@ -1,15 +1,15 @@
 /**
- * What Ghostex reads, at the top of Accounts: the plain explanation of the Claude and Codex sign-ins Ghostex reads,
- * with its one OK, and the Read chats from outside Ghostex switch, the same as the desktop's Settings › Accounts
- * (apps/desktop/src/app/window/settings_modal/tabs/accounts/agent_reads.rs). Both are settings
- * (`agentSignInsOk`, `readChatsOutsideGhostex`) that sync to every computer, so the phone reads them from the computer
- * the screen shows (`/api/readAgentDataAccess`) and saves them there with `updateSettingsPatch`; the computer passes
- * them on to the others.
+ * What Ghostex reads, at the top of Accounts: Allow or Don't allow for the Claude and Codex sign-ins, and the Read
+ * chats from outside Ghostex switch, the same as the desktop's Settings › Accounts
+ * (apps/desktop/src/app/window/settings_modal/tabs/accounts/agent_reads.rs). Both are settings (`agentSignIns`,
+ * `readChatsOutsideGhostex`) that sync to every computer, so the phone reads them from the computer the screen shows
+ * (`/api/readAgentDataAccess`) and saves them there with `updateSettingsPatch`; the computer passes them on.
  *
  * CDXC:AgentDataAccess 2026-11-29 DECISION:
- * User (Q195 "card and switch on the phone"): the phone gets the explanation with its OK and the switch, in
- * JavaScript only, so it ships over the air. A computer whose Ghostex is older answers `notFound`, and one that
- * can't be reached answers nothing: the section is left out, since there is nothing it could change there.
+ * User (Q195 "card and switch on the phone", then Q227): the phone gets the same short Allow / Don't allow row and
+ * the switch, in JavaScript only, so it ships over the air. Don't allow hides the accounts below, since Ghostex then
+ * reads none. A computer whose Ghostex is older answers `notFound`, and one that can't be reached answers nothing:
+ * the section is left out, since there is nothing it could change there.
  * SEE-ALSO: server/src/agent_data_access.rs (the decisions and `read_endpoint_value`),
  * server/src/settings_agent_writable.rs (`OWNER_DEVICE_ONLY_API_KEYS`, which lets the phone save both).
  */
@@ -28,23 +28,15 @@ import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { usageProviderIconColor, usageProviderIconId } from '../usage/usageMeters';
 
 const CALL_TIMEOUT_MS = 15_000;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-type SignInsOk = { computer: string; at: string };
-type Values = { signInsOk: SignInsOk | null; readChatsOutsideGhostex: boolean };
+/** `true` Allow, `false` Don't allow, `null` no choice yet (Ghostex reads them, as before). */
+type Choice = boolean | null;
+type Values = { signIns: Choice; readChatsOutsideGhostex: boolean };
 
-function parseOk(value: unknown): SignInsOk | null {
+function parseChoice(value: unknown): Choice {
   if (value === null || typeof value !== 'object') return null;
-  const record = value as Record<string, unknown>;
-  if (typeof record.at !== 'string' || record.at.length === 0) return null;
-  return { at: record.at, computer: typeof record.computer === 'string' ? record.computer : '' };
-}
-
-/** "You said OK on Studio on 29 Nov." */
-function okLine(ok: SignInsOk): string {
-  const at = new Date(ok.at);
-  const day = Number.isNaN(at.getTime()) ? '' : `${at.getDate()} ${MONTHS[at.getMonth()]}`;
-  return AgentReadsCopy.saidOk(ok.computer.trim(), day);
+  const choice = (value as Record<string, unknown>).choice;
+  return choice === 'allow' ? true : choice === 'deny' ? false : null;
 }
 
 async function readValues(machineId: string): Promise<Values | null> {
@@ -54,7 +46,7 @@ async function readValues(machineId: string): Promise<Values | null> {
   if (answer.error !== null) return null;
   const result = (answer.result ?? {}) as Record<string, unknown>;
   return {
-    signInsOk: parseOk(result.signInsOk),
+    signIns: parseChoice(result.signIns),
     readChatsOutsideGhostex: result.readChatsOutsideGhostex !== false,
   };
 }
@@ -70,11 +62,18 @@ async function savePatch(machineId: string, patch: Record<string, unknown>): Pro
   return answer.error === null ? null : answer.error.message;
 }
 
-export function AgentReadsSection({ machineId }: { machineId: string }) {
+export function AgentReadsSection({
+  machineId,
+  onDeniedChange,
+}: {
+  machineId: string;
+  /** Told whether Don't allow is chosen, so the screen leaves out the accounts Ghostex no longer reads. */
+  onDeniedChange?: (denied: boolean) => void;
+}) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const [values, setValues] = useState<Values | null>(null);
-  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -88,6 +87,10 @@ export function AgentReadsSection({ machineId }: { machineId: string }) {
       live = false;
     };
   }, [machineId]);
+
+  useEffect(() => {
+    onDeniedChange?.(values?.signIns === false);
+  }, [onDeniedChange, values?.signIns]);
 
   const change = useCallback(
     (next: Partial<Values>, patch: Record<string, unknown>) => {
@@ -106,53 +109,56 @@ export function AgentReadsSection({ machineId }: { machineId: string }) {
 
   if (values === null) return null;
 
-  const sayOk = () => {
-    const ok = { computer: AgentReadsCopy.yourDevice(pairingDeviceName()), at: new Date().toISOString() };
-    setOpen(false);
-    change({ signInsOk: ok }, { agentSignInsOk: ok });
+  const choose = (allow: boolean) => {
+    const value = { choice: allow ? 'allow' : 'deny', computer: pairingDeviceName(), at: new Date().toISOString() };
+    setDetails(false);
+    change({ signIns: allow }, { agentSignIns: value });
   };
 
-  const folded = values.signInsOk !== null && !open;
+  const button = (allow: boolean, primary: boolean) => (
+    <Pressable
+      key={allow ? 'allow' : 'deny'}
+      accessibilityRole="button"
+      onPress={() => choose(allow)}
+      style={({ pressed }) => [
+        primary ? styles.primaryButton : styles.neutralButton,
+        pressed && (primary ? styles.primaryPressed : styles.neutralPressed),
+      ]}
+    >
+      <Text style={styles.buttonLabel}>{allow ? AgentReadsCopy.allow : AgentReadsCopy.deny}</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.section}>
       <Text style={styles.heading} accessibilityRole="header">
         {AgentReadsCopy.heading}
       </Text>
       <View style={styles.card}>
-        <Text style={styles.title}>{AgentReadsCopy.signInsTitle}</Text>
-        {folded && values.signInsOk !== null ? (
-          <View style={styles.footLine}>
-            <Text style={[styles.paragraph, styles.grow]}>{okLine(values.signInsOk)}</Text>
-            <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setOpen(true)}>
-              <Text style={styles.quietLabel}>{AgentReadsCopy.show}</Text>
-            </Pressable>
-          </View>
-        ) : (
+        <View style={styles.titleLine}>
+          <Logo provider="claude" />
+          <Logo provider="codex" />
+          <Text style={[styles.title, styles.grow]}>{AgentReadsCopy.signInsTitle}</Text>
+        </View>
+        {values.signIns === null ? (
           <>
-            <Text style={styles.paragraph}>{AgentReadsCopy.readsLine}</Text>
-            <ProviderLine provider="claude" name="Claude" line={AgentReadsCopy.claudeLine} />
-            <ProviderLine provider="codex" name="Codex" line={AgentReadsCopy.codexLine} />
-            <Text style={styles.paragraph}>{AgentReadsCopy.onlyReadsLine}</Text>
-            {values.signInsOk === null ? (
-              <View style={styles.footLine}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={sayOk}
-                  style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed]}
-                >
-                  <Text style={styles.neutralLabel}>{AgentReadsCopy.gotIt}</Text>
-                </Pressable>
-                <Text style={[styles.quiet, styles.grow]}>{AgentReadsCopy.oneOk}</Text>
-              </View>
-            ) : (
-              <View style={styles.footLine}>
-                <Text style={[styles.quiet, styles.grow]}>{okLine(values.signInsOk)}</Text>
-                <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setOpen(false)}>
-                  <Text style={styles.quietLabel}>{AgentReadsCopy.hide}</Text>
-                </Pressable>
-              </View>
-            )}
+            <Text style={styles.paragraph}>{AgentReadsCopy.askLine}</Text>
+            {details ? <Text style={styles.paragraph}>{AgentReadsCopy.detailsLine}</Text> : null}
+            <View style={styles.buttons}>
+              {button(true, true)}
+              {button(false, false)}
+              <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setDetails(!details)}>
+                <Text style={styles.quietLabel}>{details ? AgentReadsCopy.lessDetails : AgentReadsCopy.details}</Text>
+              </Pressable>
+            </View>
           </>
+        ) : (
+          <View style={styles.buttons}>
+            <Text style={[styles.paragraph, styles.grow]}>
+              {values.signIns ? AgentReadsCopy.allowedLine : AgentReadsCopy.deniedLine}
+            </Text>
+            {button(!values.signIns, false)}
+          </View>
         )}
       </View>
       <SwitchRow
@@ -185,24 +191,12 @@ export function AgentReadsSection({ machineId }: { machineId: string }) {
   );
 }
 
-function ProviderLine({ provider, name, line }: { provider: string; name: string; line: string }) {
+function Logo({ provider }: { provider: string }) {
   const appearance = useAppearance();
-  const styles = useMemo(() => createStyles(appearance), [appearance]);
   const iconId = usageProviderIconId(provider);
   const Icon = AGENT_ICONS[iconId];
-  return (
-    <View style={styles.providerLine}>
-      {Icon !== undefined ? (
-        <View style={styles.icon}>
-          <Icon size={14} color={usageProviderIconColor(iconId, appearance.light, appearance.foreground)} />
-        </View>
-      ) : null}
-      <Text style={[styles.paragraph, styles.grow]}>
-        <Text style={styles.strongInline}>{`${name} · `}</Text>
-        {line}
-      </Text>
-    </View>
-  );
+  if (Icon === undefined) return null;
+  return <Icon size={16} color={usageProviderIconColor(iconId, appearance.light, appearance.foreground)} />;
 }
 
 const createStyles = (appearance: Appearance) =>
@@ -212,14 +206,11 @@ const createStyles = (appearance: Appearance) =>
     card: { gap: 10, padding: 12, borderRadius: GhostexRadii.section, backgroundColor: appearance.card },
     switchRow: { flexDirection: 'row', alignItems: 'center' },
     pressed: { backgroundColor: appearance.cardActive },
+    titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     title: { color: appearance.foreground, fontSize: 14, fontWeight: '600' },
     paragraph: { color: appearance.muted, fontSize: 13, lineHeight: 18 },
-    strongInline: { color: appearance.foreground, fontWeight: '600' },
-    quiet: { color: appearance.muted, fontSize: 12, lineHeight: 16 },
     grow: { flex: 1, minWidth: 0 },
-    providerLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-    icon: { width: 14, height: 14, marginTop: 2 },
-    footLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    buttons: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
     neutralButton: {
       paddingHorizontal: 12,
       paddingVertical: 8,
@@ -227,6 +218,13 @@ const createStyles = (appearance: Appearance) =>
       backgroundColor: appearance.neutralFill,
     },
     neutralPressed: { backgroundColor: appearance.neutralFillPressed },
-    neutralLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+    primaryButton: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.primaryFill,
+    },
+    primaryPressed: { backgroundColor: appearance.primaryFillPressed },
+    buttonLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
     quietLabel: { color: appearance.muted, fontSize: 13, fontWeight: '600' },
   });

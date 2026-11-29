@@ -73,6 +73,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
   const [jobError, setJobError] = useState<string | null>(null);
   const [probes, setProbes] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState(false);
+  const [signInsDenied, setSignInsDenied] = useState(false);
   const ticket = useRef(0);
   const opened = useRef<string | null>(null);
 
@@ -240,7 +241,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
         onCancel={onCancel}
         onDone={onDone}
         onOpenCliProxy={() => navigation.navigate('CliProxyStatus', { machineId })}
-        agentReads={<AgentReadsSection machineId={machineId} />}
+        agentReads={<AgentReadsSection machineId={machineId} onDeniedChange={setSignInsDenied} />}
+        signInsDenied={signInsDenied}
       />
       <ActionSheet
         visible={picking}
@@ -279,6 +281,7 @@ export function AccountsBody({
   onDone,
   onOpenCliProxy,
   agentReads,
+  signInsDenied = false,
 }: {
   computer: string;
   canPick: boolean;
@@ -296,6 +299,8 @@ export function AccountsBody({
   onOpenCliProxy?: () => void;
   /** What Ghostex reads (AgentReadsSection), first on the screen: it applies to every computer. */
   agentReads?: ReactNode;
+  /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
+  signInsDenied?: boolean;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
@@ -356,7 +361,7 @@ export function AccountsBody({
       ) : null}
       {job === null && jobError !== null ? <Text style={styles.paragraph}>{jobError}</Text> : null}
 
-      {reading.kind === 'accounts' ? (
+      {reading.kind === 'accounts' && !signInsDenied ? (
         <AccountsListSection
           accounts={reading.accounts}
           computer={computer}

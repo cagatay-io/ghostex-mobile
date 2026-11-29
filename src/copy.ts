@@ -2069,26 +2069,21 @@ export const AccountsCopy = {
 /** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */
 export const AgentReadsCopy = {
   heading: 'What Ghostex reads',
-  signInsTitle: 'Your Claude and Codex sign-ins',
-  readsLine:
-    'Ghostex reads the sign-ins Claude Code and Codex already keep on each computer: their sign-in files, the copies Claude Swap and Codex Swap save and, on a Mac, the Keychain items they keep.',
-  claudeLine: 'Shows your usage and limits, claims free limit resets for you and opens your Claude cloud sessions.',
-  codexLine: 'Shows your usage and limits, and lets voice use your ChatGPT sign-in when you pick it.',
-  onlyReadsLine:
-    'Ghostex only reads them. It never renews or changes a sign-in, sends it only to Anthropic or OpenAI, and never copies it to your other computers.',
-  gotIt: 'Got it',
-  oneOk: 'One OK counts on all your computers.',
-  show: 'Show',
-  hide: 'Hide',
-  yourDevice: (device: string) => `your ${device}`,
-  saidOk: (computer: string, day: string) => {
-    const where = computer.length > 0 ? ` on ${computer}` : '';
-    const when = day.length > 0 ? ` on ${day}` : '';
-    return `You said OK${where}${when}. It counts on all your computers.`;
-  },
+  signInsTitle: 'Claude and Codex sign-ins',
+  askLine:
+    'Ghostex reads them to show your usage and limits, claim free limit resets, open Claude cloud sessions and use ChatGPT for voice. It never changes them.',
+  detailsLine:
+    'It reads the sign-in files Claude Code and Codex keep, the copies Claude Swap and Codex Swap save and, on a Mac, their Keychain items. They go only to Anthropic or OpenAI and are never copied to your other computers.',
+  allow: 'Allow',
+  deny: "Don't allow",
+  details: 'Details',
+  lessDetails: 'Less',
+  allowedLine: 'Allowed. Ghostex shows your usage and limits.',
+  deniedLine:
+    'Not allowed. Usage and limits, free limit resets, Claude cloud sessions and ChatGPT voice are off. Allow turns them back on.',
   outsideChatsTitle: 'Read chats from outside Ghostex',
   outsideChatsLine:
-    'Search by Prompt, Import Sessions, session search and the Last 30 days chart also read the chats you had with your agents outside Ghostex. Off: they only read chats started in Ghostex. Applies to all your computers.',
+    'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',
   cantReach: "Couldn't reach the computer.",
   saveFailed: (error: string) => `Couldn't save it: ${error}`,
 } as const;
