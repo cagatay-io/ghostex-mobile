@@ -25,6 +25,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Keyboard,
   Linking,
   Platform,
@@ -749,6 +750,30 @@ export default function NativeChatScreen({
   const seenFocus = useRef<number | null | undefined>(undefined);
   // Before the chat has a document there is no tap to see yet; the first document's focus counts as seen.
   const hasDocument = document !== null;
+  // Screen reader announcements (gx-chat-core `announcements.rs`): speak each new `seq` once while
+  // this chat is open and not parked. The first document's seq counts as seen so opening a warm
+  // chat never re-speaks an earlier announcement.
+  const announcement = document?.announcement ?? null;
+  const announcementSeq = announcement?.seq ?? null;
+  const announcementText = announcement?.text ?? '';
+  const seenAnnouncementSeq = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    seenAnnouncementSeq.current = undefined;
+  }, [sessionId]);
+  useEffect(() => {
+    if (!hasDocument) return;
+    if (seenAnnouncementSeq.current === undefined) {
+      seenAnnouncementSeq.current = announcementSeq ?? 0;
+      return;
+    }
+    if (announcementSeq === null || announcementSeq <= seenAnnouncementSeq.current) {
+      return;
+    }
+    seenAnnouncementSeq.current = announcementSeq;
+    if (!parked && announcementText.length > 0) {
+      AccessibilityInfo.announceForAccessibility(announcementText);
+    }
+  }, [hasDocument, parked, announcementSeq, announcementText]);
   useEffect(() => {
     if (!hasDocument) return;
     if (seenFocus.current === undefined || focusSeq === null || focusSeq === seenFocus.current) {
