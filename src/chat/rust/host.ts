@@ -27,6 +27,7 @@ import {
 
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { uploadSessionChatLocalFile } from '../session-chat-helpers';
+import type { UploadOrigin } from '../../components/terminal/uploads';
 import type { UserAction } from './actions';
 import { useSettingsStore } from '../../settings/store';
 import { readComposerBoot } from './boot';
@@ -775,7 +776,9 @@ export class RustChatHost {
     for (let attempt = 0; attempt < UPLOAD_ATTEMPTS; attempt += 1) {
       if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_DELAY_MS));
       try {
-        const paths = await this.uploadLocalFiles([file]);
+        // Each failed attempt is one app log entry; one that is tried again says so (`uploadSessionChatLocalFile`).
+        const retry = attempt + 1 < UPLOAD_ATTEMPTS ? 'retried' : attempt > 0 ? 'retry' : undefined;
+        const paths = await this.uploadLocalFiles([file], { origin: 'chat box', ...(retry ? { retry } : {}) });
         if (token === undefined) {
           this.composer.uploadFinished(id, paths.length > 0);
           this.dispatch({ type: 'attachmentsFinished', id, paths });
@@ -1442,12 +1445,21 @@ export class RustChatHost {
     );
   }
 
-  private async uploadLocalFiles(files: readonly { uri: string; name?: string }[]): Promise<string[]> {
+  private async uploadLocalFiles(
+    files: readonly { uri: string; name?: string }[],
+    log: { origin: UploadOrigin; retry?: 'retried' | 'retry' } = { origin: 'chat' },
+  ): Promise<string[]> {
     const uploaded: string[] = [];
     for (const file of files) {
       const name = file.name ?? fileName(file.uri);
       uploaded.push(
-        await uploadSessionChatLocalFile(this.target.machine, file.uri, name, isImagePath(name) ? 'image' : 'file'),
+        await uploadSessionChatLocalFile(
+          this.target.machine,
+          file.uri,
+          name,
+          isImagePath(name) ? 'image' : 'file',
+          log,
+        ),
       );
     }
     this.carrier.noteOnSessionComputer(uploaded);

@@ -13,7 +13,11 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { reportMissingAgentError } from '../../agents/missingAgent';
 import { createdSessionId, runGhostexCli } from '../../components/sessions/cli';
 import { type TerminalMenuActionId } from '../../components/terminal/TerminalMenu';
-import { pickAndSendAttachment, pickAndSendImageAttachment } from '../../components/terminal/uploads';
+import {
+  pickAndSendAttachment,
+  pickAndSendImageAttachment,
+  uploadFailureNotice,
+} from '../../components/terminal/uploads';
 import {
   cancelDelayedSendCommand,
   closeAfterDoneCommand,
@@ -43,6 +47,7 @@ import {
 } from '../../chat/native/sessionShell';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { ProgressCopy, RenameCopy, SessionCopy } from '../../copy';
+import { NotSentCopy } from '../../copy/terminal';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { useMachinesStore, type MachineRecord } from '../../machines/store';
@@ -477,8 +482,14 @@ export function useTerminalAgentActions({
       try {
         const pick = source === 'image' ? pickAndSendImageAttachment : pickAndSendAttachment;
         await pick(tab.machineId, tab.sessionKey, chatModeActive ? sendChatMessageFromUser : undefined);
-      } catch {
-        showAlert('File Not Sent', "Ghostex couldn't upload it to the computer. Try again.", [{ text: 'OK' }]);
+      } catch (error) {
+        // The failed step is in the app log already (uploads.ts); the notice names the step and the reason.
+        const name = useMachinesStore
+          .getState()
+          .machines.find((machine) => machine.id === tab.machineId)
+          ?.name.trim();
+        const notice = uploadFailureNotice(error, name ? name : NotSentCopy.computerFallback);
+        showAlert(notice.title, notice.message, [{ text: 'OK' }]);
       } finally {
         setUploading(false);
       }

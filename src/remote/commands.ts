@@ -120,6 +120,22 @@ function spokenDuration(ms: number): string {
 }
 
 /**
+ * An upload failure the app raised itself, in its own hand-written words (never a computer's or the native layer's
+ * text), and which kind it is, so the terminal view's notice can name it (`uploadFailureNotice` in uploads.ts):
+ * `deadline`, the size deadline below; `noProgress`, an upload given up after 60 s without progress (no upload raises
+ * it yet: builds without upload progress keep the size deadline); `other`, any other, whose words the notice shows.
+ */
+export class OwnUploadError extends Error {
+  constructor(
+    readonly kind: 'deadline' | 'noProgress' | 'other',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'OwnUploadError';
+  }
+}
+
+/**
  * Uploads a phone file to `remotePath` over the machine's connection, as one heavy transfer: while it
  * runs, a quiet link is busy, not lost, so no liveness check tears the connection down under it.
  * A Windows computer (PowerShell or WSL) takes it through PowerShell (`windowsUpload.ts`); the native upload,
@@ -156,7 +172,9 @@ function uploadNatively(machineId: string, localPath: string, remotePath: string
           `Upload: ${machineId}: not finished after ${Math.round(deadlineMs / 1000)} s ` +
             `(${size === null ? 'size unknown' : `${Math.round(size / 1024)} KB`}); given up`,
         );
-        reject(new Error(`the computer did not finish taking it in ${spokenDuration(deadlineMs)}`));
+        reject(
+          new OwnUploadError('deadline', `the computer did not finish taking it in ${spokenDuration(deadlineMs)}`),
+        );
         void resetAfterAbandonedUpload(machineId);
       }, deadlineMs);
     };
@@ -184,7 +202,7 @@ async function uploadToWindows(
   remotePath: string,
 ): Promise<void> {
   const file = localFile(localPath);
-  if (file === null) throw new Error('the file is no longer on this phone');
+  if (file === null) throw new OwnUploadError('other', 'the file is no longer on this phone');
   const handle = file.open(FileMode.ReadOnly);
   let sent = 0;
   try {
