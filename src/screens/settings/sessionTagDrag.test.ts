@@ -1,0 +1,148 @@
+/**
+ * Run with `bun test src/screens/settings/sessionTagDrag.test.ts`. A Session Tags row's drag in Settings, through the
+ * callbacks the screen's gesture calls (lift, drop, cancel) and the real reorder function, with the writer and the
+ * stores' list stood in for: a drop inside the list writes the whole list once; a drop outside it on either axis, a
+ * cancelled drag, a drop without a lift and a drag whose list changed meanwhile write nothing. Expectations come from
+ * the requirements (the shared contract's drag rules), not from the code.
+ */
+
+// The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
+// mocks stand in for React Native's icon components, which the tag catalog reaches and Bun cannot load; the modules
+// under test are imported after them.
+type Matchers = { toBe(expected: unknown): void; toEqual(expected: unknown): void };
+declare const test: (name: string, body: () => void) => void;
+declare const expect: (value: unknown) => Matchers;
+declare const jest: { mock(specifier: string, factory: () => unknown): void };
+
+const noop = () => null;
+jest.mock('react-native', () => ({ Platform: { OS: 'ios' }, StyleSheet: { create: (styles: unknown) => styles } }));
+jest.mock('react-native-svg', () => ({
+  default: noop,
+  Svg: noop,
+  Path: noop,
+  Circle: noop,
+  Rect: noop,
+  G: noop,
+  Line: noop,
+}));
+
+import type { GhostexCustomSessionTags } from '../../contract/mobileSummary/model';
+
+const { defaultTagListItems, listedTagItems, normalizeTagListItems, storedTagListItems } =
+  await import('../../contract/sessionTagList');
+const { cancelTagDrag, dropTag, liftTag } = await import('./sessionTagDrag');
+
+type Item = ReturnType<typeof defaultTagListItems>[number];
+/** An entry of a written list, as the stored list holds it (`storedTagListItems`), read by its id. */
+type Stored = { id: string };
+type Catalog = GhostexCustomSessionTags | null;
+
+const ROW = 44;
+
+/**
+ * A screen holding the stored list `held` (the default one unless given), read with `catalog`, grouping on: rows 44 pt
+ * high, the list at `top` in the window.
+ */
+function screen(top = 100, held: unknown[] = storedTagListItems(defaultTagListItems()), catalog: Catalog = null) {
+  let stored = held;
+  const writes: Stored[][] = [];
+  const announced: Array<[string, number]> = [];
+  const state = { lifted: null as { id: string; from: string } | null };
+  const deps = {
+    readHeld: () => stored,
+    catalog,
+    grouping: true,
+    write: (next: unknown[]) => {
+      writes.push(next as Stored[]);
+    },
+    announce: (item: Item, position: number) => announced.push([item.id, position]),
+  };
+  const listed = listedTagItems(normalizeTagListItems(stored, catalog), true);
+  const rows = new Map(listed.map((item, index) => [item.id, { y: index * ROW, height: ROW }]));
+  const list = { x: 16, y: top, width: 300, height: listed.length * ROW };
+  /** The finger over listed row `index`, `dx` points right of the list's left edge. */
+  const over = (index: number, dx = 100) => ({ x: list.x + dx, y: list.y + index * ROW + ROW / 2 });
+  return {
+    state,
+    deps,
+    rows,
+    list,
+    over,
+    writes,
+    announced,
+    replaceStored: (next: unknown[]) => {
+      stored = next;
+    },
+  };
+}
+
+const ids = (items: readonly Stored[]) => items.map((item) => item.id);
+
+test('a drop on a row inside the list writes the whole list once, the entry at that place', () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-working');
+  expect(dropTag(s.state, s.deps, 'status-working', s.over(0), s.list, s.rows)).toBe(true);
+  expect(s.writes.length).toBe(1);
+  expect(ids(s.writes[0]).slice(0, 2)).toEqual(['status-working', 'status-needs-you']);
+  expect(s.writes[0].length).toBe(defaultTagListItems().length);
+  expect(s.announced).toEqual([['status-working', 0]]);
+});
+
+test('a drop beside the list (left or right of it) writes nothing', () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-working');
+  expect(dropTag(s.state, s.deps, 'status-working', s.over(0, 1000), s.list, s.rows)).toBe(false);
+  liftTag(s.state, s.deps, 'status-working');
+  expect(dropTag(s.state, s.deps, 'status-working', s.over(0, -5), s.list, s.rows)).toBe(false);
+  expect(s.writes.length).toBe(0);
+});
+
+test('a drop above or below the list writes nothing', () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-working');
+  expect(dropTag(s.state, s.deps, 'status-working', { x: 100, y: s.list.y - 10 }, s.list, s.rows)).toBe(false);
+  liftTag(s.state, s.deps, 'status-working');
+  expect(dropTag(s.state, s.deps, 'status-working', { x: 100, y: s.list.y + s.list.height + 10 }, s.list, s.rows)).toBe(
+    false,
+  );
+  expect(s.writes.length).toBe(0);
+});
+
+test('with the page scrolled, the list measured at the drop still places the finger on its row', () => {
+  const s = screen(-200);
+  liftTag(s.state, s.deps, 'status-idle');
+  expect(dropTag(s.state, s.deps, 'status-idle', s.over(1), s.list, s.rows)).toBe(true);
+  expect(ids(s.writes[0]).slice(0, 3)).toEqual(['status-needs-you', 'status-idle', 'status-question']);
+});
+
+test('a cancelled drag, or a drop without a lift, writes nothing', () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-working');
+  cancelTagDrag(s.state);
+  expect(dropTag(s.state, s.deps, 'status-working', s.over(0), s.list, s.rows)).toBe(false);
+  expect(dropTag(s.state, s.deps, 'status-idle', s.over(0), s.list, s.rows)).toBe(false);
+  expect(s.writes.length).toBe(0);
+});
+
+test('a list that changed during the drag (an edit synced in) is not overwritten', () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-working');
+  s.replaceStored(
+    storedTagListItems(
+      defaultTagListItems().map((item) => (item.id === 'bug' ? { ...item, enabled: true, visible: true } : item)),
+    ),
+  );
+  expect(dropTag(s.state, s.deps, 'status-working', s.over(0), s.list, s.rows)).toBe(false);
+  expect(s.writes.length).toBe(0);
+});
+
+test('a drop keeps a held custom tag the selected computer does not know, with its switches', () => {
+  // Held first, switched off, and missing from this computer's (empty) catalog: another computer still knows it.
+  const custom = { id: 'custom-release', type: 'tag', tag: 'custom-release', enabled: false, visible: false };
+  const s = screen(100, [custom, ...storedTagListItems(defaultTagListItems())], { tags: {}, order: [] });
+  liftTag(s.state, s.deps, 'status-working');
+  expect(dropTag(s.state, s.deps, 'status-working', s.over(0), s.list, s.rows)).toBe(true);
+  expect(s.writes[0][0]).toEqual(custom);
+  expect(ids(s.writes[0]).slice(0, 3)).toEqual(['custom-release', 'status-working', 'status-needs-you']);
+  expect(s.writes[0].length).toBe(defaultTagListItems().length + 1);
+});
