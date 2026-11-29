@@ -1332,6 +1332,8 @@ function voiceAgentReadOutFrom(
     levels[kind] = level;
     options[kind] = offered.map(String);
   }
+  // VOICE_READ_OUT_KINDS names every VoiceReadOutKind, and the loop returns null before here unless each kind got a
+  // level and its options, so both records are complete.
   return { levels: levels as Record<VoiceReadOutKind, string>, options: options as Record<VoiceReadOutKind, string[]> };
 }
 
