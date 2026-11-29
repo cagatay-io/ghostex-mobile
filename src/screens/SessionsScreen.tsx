@@ -39,6 +39,7 @@ import { logAppEvent } from '../app/appLog';
 import { openTailscaleOrDownload } from '../app/tailscale';
 import ActionSheet, { type ActionSheetItem } from '../components/common/ActionSheet';
 import { folderAskAiPrompt, folderFixedWords, type FolderProblemView } from '../contract/folderProblem';
+import { resolveGitHostProvider } from '../contract/gitProvider';
 import { runSessionCommand as runSessionCommandOnMachine } from '../sessions/sessionCommands';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import DetailsSheet from '../components/common/DetailsSheet';
@@ -649,7 +650,6 @@ export default function SessionsScreen({ navigation }: Props) {
           expandedCoordinatorsByMachine: collapse.expandedCoordinatorsByMachine,
           expandedCoordinatorOlderByMachine: collapse.expandedCoordinatorOlderByMachine,
           expandedParkedSessionKeysByMachine: collapse.expandedParkedSessionKeysByMachine,
-          expandedMachineFoldsByMachine: collapse.expandedMachineFoldsByMachine,
           expandedDraftSessionKeysByMachine: collapse.expandedDraftSessionKeysByMachine,
         },
       }),
@@ -669,7 +669,6 @@ export default function SessionsScreen({ navigation }: Props) {
       collapse.expandedCoordinatorsByMachine,
       collapse.expandedCoordinatorOlderByMachine,
       collapse.expandedParkedSessionKeysByMachine,
-      collapse.expandedMachineFoldsByMachine,
       collapse.expandedDraftSessionKeysByMachine,
       sessionListNowMs,
       spaceCountsNowMs,
@@ -1300,7 +1299,6 @@ export default function SessionsScreen({ navigation }: Props) {
     toggleSessionKind: (machineId, item) => collapse.toggleSessionKind(machineId, item.kindCollapseKey),
     toggleCoordinator: (machineId, item) => collapse.toggleCoordinator(machineId, sessionItemCoordinatorKey(item)),
     toggleCoordinatorOlder: (machineId, coordinatorKey) => collapse.toggleCoordinatorOlder(machineId, coordinatorKey),
-    toggleMachineFold: (machineId, foldKey) => collapse.toggleMachineFold(machineId, foldKey),
     answerCleanupThreads: (banner, answer) =>
       withMachine(banner.machineId, (target) => answerCleanupThreads(target, banner.coordinator, answer)),
     openSession: (machineId, item) => withMachine(machineId, (target) => void attach(target, item.session)),
@@ -2548,6 +2546,13 @@ export default function SessionsScreen({ navigation }: Props) {
       {overlay.kind === 'workLinkPicker' ? (
         <WorkLinkPicker
           kind={overlay.linkKind}
+          gitProvider={resolveGitHostProvider({
+            provider: overlay.ctx.item.session.work?.pullRequestProvider,
+            prUrl: overlay.ctx.item.session.work?.pullRequestUrl,
+            remoteUrl: inventoriesByMachineId[overlay.ctx.machine.id]?.summary?.projects.find(
+              (entry) => entry.projectId === overlay.ctx.item.session.projectId,
+            )?.gitRemoteOriginUrl,
+          })}
           sessionTitle={sessionTitle(overlay.ctx.item.session)}
           load={(query) => loadWorkLinkCandidates(overlay.ctx, overlay.linkKind, query)}
           onPick={(values) => saveWorkLinks(overlay.ctx, overlay.linkKind, values)}

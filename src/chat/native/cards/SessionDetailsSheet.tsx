@@ -56,6 +56,7 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
@@ -812,6 +813,18 @@ function ChangesBody({ section, act }: { section: JsonRecord; act: Act }) {
   const buttonAction = obj(button?.action);
   // Commit and Create PR open the desktop's Git menu; the phone's Changes view is read-only.
   const drawButton = button !== null && buttonAction !== null && str(buttonAction, 'target') === 'url';
+  const rawButtonLabel = str(button, 'label');
+  const buttonUrl = str(buttonAction, 'url');
+  const buttonProvider = resolveGitHostProvider({
+    provider: section.gitProvider ?? button?.provider,
+    prUrl: buttonUrl,
+  });
+  const buttonTerms = gitHostTerms(buttonProvider);
+  // Keep GitLab wording accurate even before the phone's prebuilt chat wasm is rebuilt.
+  const buttonLabel =
+    buttonProvider === 'gitlab' && rawButtonLabel.startsWith('View PR #')
+      ? `View ${buttonTerms.short} ${buttonTerms.numberPrefix}${rawButtonLabel.slice('View PR #'.length)}`
+      : rawButtonLabel;
   // The branch reads above the diff it belongs to (CDXC:SessionDetails 2026-11-22 in gx-chat-core's
   // session_details/document.rs `changes`); an older core sends no rows and keeps it in Environment.
   const rows = arr(section.rows);
@@ -841,7 +854,7 @@ function ChangesBody({ section, act }: { section: JsonRecord; act: Act }) {
           onPress={() => act(buttonAction)}
           style={({ pressed }) => [styles.button, pressed ? styles.buttonPressed : null]}
         >
-          <Text style={styles.buttonText}>{str(button, 'label')}</Text>
+          <Text style={styles.buttonText}>{buttonLabel}</Text>
         </Pressable>
       ) : null}
     </View>

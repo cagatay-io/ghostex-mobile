@@ -336,6 +336,12 @@ export type GhostexMobileSummary = {
    * `run-action --scope global`. Without it no Global Action is shown or run.
    */
   globalQuickActionsSupported: boolean;
+  /**
+   * `capabilities.pinnedSidebarOrder === true`: the answering `ghostex` writes a pinned session's place with
+   * `pin-session --sidebar-order`, so the long-press menu offers Move to Top, Move Up, Move Down and Move to Bottom on
+   * pinned sessions (screens/sessions-screen/pinned-move.ts). Absent on older computers.
+   */
+  pinnedSidebarOrderSupported?: boolean;
   workspaceGroups: GhostexWorkspaceGroups | null;
   /** Ordered colored project collections; empty when the overlay is absent. */
   projectCollections: GhostexProjectCollection[];

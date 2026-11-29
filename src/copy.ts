@@ -8,6 +8,7 @@
  * User decision: Ghostex-owned user-facing copy in the desktop, web, and mobile apps uses no em dashes; use punctuation that preserves the sentence's natural reading instead.
  */
 
+import { gitHostTerms, type GitHostProvider } from './contract/gitProvider';
 import { plural } from './plural';
 
 /** The first screen, shown while no computer is saved: the app's name over the connect steps. */
@@ -276,14 +277,22 @@ export const SessionCopy = {
   dismissCleanupHint: 'Hide this line. The threads stay asleep under the coordinator.',
   cleaningUp: 'Cleaning up…',
   /**
-   * A row's merged-PR offer: its line-1 badge and the sheet the badge opens (MergedPrSheet.tsx, the desktop's
-   * merged-PR popup). `prNumber` is null when the computer did not send the number.
+   * A row's merged-PR/MR offer: its line-1 badge and the sheet the badge opens (MergedPrSheet.tsx,
+   * the desktop's merged-PR popup). `prNumber` is null when the computer did not send the number.
    */
-  mergedPrTitle: (prNumber: number | null) => (prNumber === null ? 'PR is merged' : `PR #${prNumber} is merged`),
+  mergedPrTitle: (prNumber: number | null, provider: GitHostProvider = 'github') => {
+    const terms = gitHostTerms(provider);
+    return prNumber === null ? `${terms.short} is merged` : `${terms.short} ${terms.numberPrefix}${prNumber} is merged`;
+  },
   mergedPrBadgeHint: 'Opens Clean up and Keep for this worktree',
   mergedPrBody:
     "Clean up removes this session's worktree and parks the session. Keep leaves both and won't ask again for this PR.",
+  mergedPrBodyFor: (provider: GitHostProvider = 'github') => {
+    const terms = gitHostTerms(provider);
+    return `Clean up removes this session's worktree and parks the session. Keep leaves both and won't ask again for this ${terms.short}.`;
+  },
   mergedPrOpen: 'Open PR',
+  mergedPrOpenFor: (provider: GitHostProvider = 'github') => gitHostTerms(provider).openShort,
   mergedPrKeep: 'Keep',
   mergedPrCleanUp: 'Clean up',
   /** Desktop reference sidebar section label. */

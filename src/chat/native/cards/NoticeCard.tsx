@@ -32,6 +32,7 @@ import {
 } from './primitives';
 import { Glyph } from './icons';
 import { DetailsToggle } from './DetailsToggle';
+import { ApprovalSpansText, hasShortApprovalDisplay } from './ApprovalText';
 import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
 import { PanelBlocks } from './PanelBlocks';
 import { PermissionDetails } from './PermissionDetails';
@@ -183,9 +184,12 @@ export function NoticeCard({
   }
   if (!collapsed && !panel && approval === null && typeof notice.detail === 'string') {
     body.push(
-      <Text key="detail" style={cardText.prose}>
-        {notice.detail}
-      </Text>,
+      <ApprovalSpansText
+        key="detail"
+        display={notice.detailDisplay}
+        fallback={notice.detail}
+        style={cardText.prose}
+      />,
     );
   }
   // CDXC:AgentProviders 2026-11-14 DECISION in server/src/carry_on_compaction.rs (GitHub #608, Q3238): a card
@@ -240,12 +244,17 @@ export function NoticeCard({
       </View>,
     );
   }
-  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core).
-  if (collapsed && typeof notice.collapsedDetail === 'string') {
+  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core), drawn open on a card
+  // that never folds (`collapsedDetailAlways`: a Hermes approval answers with buttons, not choices; notice.rs).
+  if ((collapsed || notice.collapsedDetailAlways === true) && typeof notice.collapsedDetail === 'string') {
     body.push(
-      <Text key="collapsed-detail" style={styles.monoText}>
-        {notice.collapsedDetail}
-      </Text>,
+      <CollapsedDetailBlock
+        key="collapsed-detail"
+        display={notice.collapsedDetailDisplay}
+        fallback={notice.collapsedDetail}
+        textStyle={styles.monoText}
+        toggleStyle={styles.numberHint}
+      />,
     );
   }
   // The terminal's own words (`details`) and what a failed start printed (`errorLines`), behind Details (notice.rs).
@@ -554,7 +563,16 @@ export function NoticeCard({
           ? str(approval, 'title')
           : (panel && str(obj(dialog?.presentation), 'title')) || str(notice, 'title')
       }
+      // The spans belong to the title that is drawn: a panel's own title is not the notice's.
+      titleDisplay={
+        approval !== null
+          ? approval.titleDisplay
+          : panel && str(obj(dialog?.presentation), 'title').length > 0
+            ? undefined
+            : notice.titleDisplay
+      }
       detail={approval !== null ? str(approval, 'source') : undefined}
+      detailDisplay={approval !== null ? approval.sourceDisplay : undefined}
       trailing={
         foldable ? (
           <FoldChevron open={!collapsed} size={14} color={look.P.muted} />
@@ -576,6 +594,32 @@ export function NoticeCard({
       accessibilityLabel={collapsed ? 'Show all options' : 'Show less'}
       onPressHeader={foldable ? () => setExpandedKey(collapsed ? key : null) : undefined}
     />
+  );
+}
+
+/** Monospace approval text with optional start+end expand toggle (`collapsedDetailDisplay` / `dialog.bodyDisplay`). */
+function CollapsedDetailBlock({
+  display,
+  fallback,
+  textStyle,
+  toggleStyle,
+}: {
+  display: unknown;
+  fallback: string;
+  textStyle: object;
+  toggleStyle: object;
+}) {
+  const [open, setOpen] = useState(false);
+  const shortened = hasShortApprovalDisplay(display);
+  return (
+    <View style={{ gap: 4 }}>
+      <ApprovalSpansText display={display} fallback={fallback} expanded={open} style={textStyle} selectable />
+      {shortened ? (
+        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setOpen((was) => !was)}>
+          <Text style={toggleStyle}>{open ? 'Show less' : 'Show full command'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -676,7 +720,12 @@ function terminalDialogParts(
     body.push(
       <View key="dialog-body" style={[wellStyle, styles.dialogBody]}>
         <ScrollView nestedScrollEnabled>
-          <Text style={styles.monoText}>{str(dialog, 'body')}</Text>
+          <CollapsedDetailBlock
+            display={dialog.bodyDisplay}
+            fallback={str(dialog, 'body')}
+            textStyle={styles.monoText}
+            toggleStyle={styles.numberHint}
+          />
         </ScrollView>
       </View>,
     );

@@ -625,10 +625,13 @@ export function parkSessionCommand(sessionId: string, projectId: string, parked:
 }
 
 /** Pin/unpin: `ghostex pin-session --session-id <id> --pinned <bool> --json`. */
-export function pinSessionCommand(sessionId: string, pinned: boolean): string {
+export function pinSessionCommand(sessionId: string, pinned: boolean, sidebarOrder?: number): string {
+  // `--sidebar-order`: a pinned row's place (screens/sessions-screen/pinned-move.ts); only computers whose summary
+  // announces `pinnedSidebarOrder` are sent it.
+  const order = pinned && sidebarOrder !== undefined ? ` --sidebar-order ${Math.round(sidebarOrder)}` : '';
   return (
     `ghostex pin-session --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
-    ` --pinned ${pinned ? 'true' : 'false'} --json`
+    ` --pinned ${pinned ? 'true' : 'false'}${order} --json`
   );
 }
 
