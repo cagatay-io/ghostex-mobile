@@ -547,8 +547,14 @@ export function NativeComposer({
     [chat.query, draftParser],
   );
   const references = useMemo(() => parseDraftReferences(text), [text, parseDraftReferences]);
-  /** The core's parse of `text` is in (its answer is kept, so asking again costs nothing). */
-  const parseAnswered = useMemo(() => chat.query('composerReferences', [text]) != null, [text, chat.query]);
+  /**
+   * The core's parse of `text` is in for good: answered, failed (kept as a null answer) or no core to ask. A host
+   * caret waits for it (`caretRequested` in ComposerInput.tsx), so it must never stay false once nothing is owed.
+   */
+  const parseAnswered = useMemo(
+    () => chat.queryAnswered('composerReferences', [text]),
+    [text, chat.queryAnswered],
+  );
   const activeImage = useMemo(() => {
     const reference = references.find((entry) => entry.kind === 'image' && caret >= entry.start && caret <= entry.end);
     return reference?.path ?? null;
