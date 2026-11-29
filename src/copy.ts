@@ -608,6 +608,8 @@ export const FailureCopy = {
   ghostexNotAnswering: "They'll appear in a moment.",
   /** Any other action that failed because Ghostex on the computer didn't answer. */
   ghostexNotRunning: "Ghostex on the computer isn't answering yet. Open it there, or try again in a moment.",
+  /** Ghostex on the computer was too busy to finish (its database stayed locked); trying again works. */
+  computerBusy: "Ghostex on the computer was busy and couldn't finish that. Try again in a moment.",
   /** An action the computer refused for a reason the phone doesn't recognise; the raw text goes to the app log. */
   computerRefused:
     "Ghostex on the computer couldn't do that. Try again; if it keeps failing, check Ghostex on the computer.",

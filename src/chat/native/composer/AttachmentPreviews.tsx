@@ -15,6 +15,7 @@ import type { ChatImageState } from '../../rust/host';
 import { openChatImageViewer, type ChatImage } from '../cards';
 import { Glyph } from './icons';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { useImageDisplay, type ChatImageSource } from '../transcript/context';
 import type { ComposerReference } from './references';
 import type { FailedPicture } from '../../rust/composer';
 import { isUploadPath } from '../../rust/uploadTokens';
@@ -138,6 +139,34 @@ export function AttachmentPreviews({
       {failed.length > 0 ? <Text style={styles.failedWords}>{PICTURE_FAILED_WORDS}</Text> : null}
       {waiting && pending > 0 ? <Text style={styles.waiting}>Sends once the image is attached</Text> : null}
     </View>
+  );
+}
+
+/**
+ * One chat box tile for a picture outside the draft (a queued message's, QueueList.tsx): the same 48pt
+ * tile, loaded through the core like a transcript picture, and a tap opens the viewer on `images` at `index`.
+ */
+export function PictureTile({ images, index }: { images: readonly ChatImageSource[]; index: number }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const image = images[index] ?? {};
+  const display = useImageDisplay(image);
+  const label = typeof image.label === 'string' ? image.label : 'picture';
+  return (
+    <Pressable
+      onPress={() => openChatImageViewer(images as ChatImage[], index)}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={`View ${label}`}
+      style={styles.tile}
+    >
+      {display.state === 'ready' ? (
+        <Image source={{ uri: display.uri }} style={styles.image} resizeMode="cover" />
+      ) : display.state === 'loading' ? (
+        <ActivityIndicator size="small" color={P.muted} />
+      ) : (
+        <Glyph name="photo" size={18} color={P.muted} />
+      )}
+    </Pressable>
   );
 }
 

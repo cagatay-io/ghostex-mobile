@@ -20,6 +20,7 @@ import {
 import { DisclosureBody, DisclosureHeading, useFoldPlace } from './Disclosure';
 import { Glyph, toolGlyph } from './icons';
 import { ToolBody, ToolDescription } from './ToolBody';
+import { SearchResults } from './SearchResults';
 import { BoxedToolCards, LINE_OUTPUT_LINES, Shimmer, ShowAllLines, ToolCard } from './ToolCard';
 import {
   SINGLE_LINE_CARD,
@@ -101,7 +102,7 @@ export function hasVisibleTools(
     return (
       tool !== null &&
       (cardsAsRows ||
-        (tool.exchange !== true && tool.sentMessage !== true && obj(workflowCards[str(tool, 'workflow')]) === null))
+        (tool.exchange !== true && tool.sentMessage !== true && tool.plan !== true && obj(workflowCards[str(tool, 'workflow')]) === null))
     );
   });
 }
@@ -127,6 +128,7 @@ export function BoxedCardToolRows({ message }: { message: ProjectedMessage }) {
         cardsAsRows ||
         (tools[index]!.exchange !== true &&
           tools[index]!.sentMessage !== true &&
+          tools[index]!.plan !== true &&
           obj(workflowCards[str(tools[index]!, 'workflow')]) === null),
     );
   if (visible.length === 0) return null;
@@ -180,6 +182,7 @@ function ToolRunRows({ message, boxed = false }: { message: ProjectedMessage; bo
         cardsAsRows ||
         (tools[index]!.exchange !== true &&
           tools[index]!.sentMessage !== true &&
+          tools[index]!.plan !== true &&
           // A Workflow call with a run to show is drawn as its card (`WorkflowCard.tsx`).
           obj(workflowCards[str(tools[index]!, 'workflow')]) === null),
     );
@@ -618,7 +621,13 @@ function ToolDetail({
     const parts = [];
     // The full description first: the row's title above is cut to one line (`ToolDescription`).
     const description = str(tool, 'description');
-    if (input.length > 0) {
+    // A web or file search opens onto its results as rows (gx-chat-core `transcript/search_results.rs`).
+    const searchResults = obj(detail.searchResults);
+    if (searchResults !== null) {
+      parts.push(
+        <SearchResults key="results" results={searchResults} copyText={copyText} copyPending={copyPending} />,
+      );
+    } else if (input.length > 0) {
       parts.push(
         <ToolBody
           key="input"
@@ -630,7 +639,7 @@ function ToolDetail({
         />,
       );
     }
-    if (output.length > 0) {
+    if (output.length > 0 && searchResults === null) {
       parts.push(
         <ToolBody
           key="output"
