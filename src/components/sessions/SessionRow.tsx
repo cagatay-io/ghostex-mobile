@@ -476,10 +476,8 @@ export type SessionRowProps = {
    * connected (machines/computerIcons.ts, the desktop's native_sidebar/computer_mark.rs).
    */
   machineId?: string;
-  /** Main Hub per-computer folding (Ask Ghostex AI, Autopilot supervisor): lead `+N` chip or unfolded child row. */
+  /** A computer's own Ghostex AI or Autopilot supervisor row: drawn with its computer's name and icon. */
   machineFold?: MachineFoldInfo;
-  /** Toggles a Main Hub per-computer fold's `+N` chip. */
-  onToggleMachineFold?: (key: string) => void;
 };
 
 /**
@@ -509,17 +507,14 @@ export default function SessionRow({
   openerTag,
   machineId,
   machineFold,
-  onToggleMachineFold,
 }: SessionRowProps) {
   const rowRef = useRef<ViewInstance | null>(null);
   const ink = useSidebarInk();
   const computerIcon = useSessionComputerIcon(machineId);
   // A computer's own row (Ghostex AI's) draws its computer even with one computer connected.
   const ownComputerIcon = useComputerTabIcon(machineId ?? '');
-  const foldLead = machineFold?.role === 'lead' ? machineFold : null;
-  const foldChild = machineFold?.role === 'child' ? machineFold : null;
-  // A computer's Ghostex AI row: its computer's name and icon, at the row's own depth.
-  const machineRow = machineFold?.role === 'child' || machineFold?.role === 'machine' ? machineFold : null;
+  // A computer's Ghostex AI or Autopilot row: its computer's name and icon, at the row's own depth.
+  const machineRow = machineFold ?? null;
   const inkStyle = inkStyles(ink);
   // The merged tone of the links badge, the theme's own (`linkBadgeColor`; desktop
   // `session_link_badge_color` picks its light value on a light sidebar too).
@@ -580,12 +575,12 @@ export default function SessionRow({
    */
   const boldCoordinatorTitle = useSettingsStore((state) => state.settings.sessionsBoldCoordinatorTitle);
   const coordinatorTitle = machineRow === null && session.isCoordinator === true;
-  const threadTitle = foldChild !== null || (!coordinatorTitle && depth > 0);
-  const indent = ds((depth + (foldChild !== null ? 1 : 0)) * THREAD_INDENT);
+  const threadTitle = !coordinatorTitle && depth > 0;
+  const indent = ds(depth * THREAD_INDENT);
   const iconLeft = (inCard ? ds(5) : ds(26)) + indent;
-  const showChevron = foldChild === null && onToggleThreads !== undefined && (nesting?.threadCount ?? 0) > 0;
+  const showChevron = onToggleThreads !== undefined && (nesting?.threadCount ?? 0) > 0;
   const titleIndent = indent + (showChevron ? ds(CHEVRON_EXTRA) : 0);
-  const showTrailingComputerIcon = machineRow === null && foldLead === null && computerIcon !== null;
+  const showTrailingComputerIcon = machineRow === null && computerIcon !== null;
   const activeBackground = selectedFill(expandedGroupSurface, ink);
   // The desktop's hover fill (appearance.rs `session_hover`) is the phone's pressed state: the chrome ink at 6%.
   const pressedBackground = mixHexColors(ink.light ? '#000000' : '#FFFFFF', expandedGroupSurface, 6);
@@ -809,7 +804,6 @@ export default function SessionRow({
           linksBadge !== null ||
           mergeBadge ||
           voiceCall ||
-          foldLead !== null ||
           showTrailingComputerIcon ||
           session.agentbox !== undefined ||
           session.cloudBox !== undefined ? (
@@ -881,36 +875,6 @@ export default function SessionRow({
               ) : null}
               {session.agentbox !== undefined ? <AgentboxBadge agentbox={session.agentbox} /> : null}
               {session.cloudBox !== undefined ? <CloudBoxBadge cloudBox={session.cloudBox} /> : null}
-              {foldLead !== null && onToggleMachineFold !== undefined ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: foldLead.expanded }}
-                  accessibilityLabel={
-                    foldLead.expanded
-                      ? 'Hide other computers'
-                      : `Show ${plural(foldLead.count, 'other computer', 'other computers')}`
-                  }
-                  hitSlop={{ top: ds(6), bottom: ds(6), left: ds(4), right: ds(4) }}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    onToggleMachineFold(foldLead.key);
-                  }}
-                  style={({ pressed }) => [
-                    styles.machineFoldChip,
-                    inkStyle.machineFoldChip,
-                    foldLead.expanded || pressed ? inkStyle.machineFoldChipOpen : null,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.machineFoldChipText,
-                      foldLead.expanded ? inkStyle.titleActive : inkStyle.agentboxLabel,
-                    ]}
-                  >
-                    {`+${foldLead.count}`}
-                  </Text>
-                </Pressable>
-              ) : null}
               {/* Its computer's icon last before the status, as the desktop's row (computer_mark.rs); while it shows, the status and the time sit in a slot of one width so the icons line up down the list (CDXC:RemoteMachines 2026-11-12 in the desktop's native_sidebar/status.rs). */}
               {showTrailingComputerIcon && computerIcon !== null ? (
                 <ComputerIconGlyph drawing={computerIcon} size={ds(12)} color={ink.muted} />
@@ -1176,18 +1140,6 @@ const styles = StyleSheet.create({
     gap: ds(6),
     marginStart: ds(6),
   },
-  machineFoldChip: {
-    height: ds(18),
-    paddingHorizontal: ds(5),
-    borderRadius: ds(5),
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  machineFoldChipText: {
-    fontSize: ds(11),
-    fontWeight: '400',
-  },
   /** What follows the computer's icon: the question, folded or status dot, then the time. */
   trailingSlot: {
     flexDirection: 'row',
@@ -1254,13 +1206,6 @@ const styles = StyleSheet.create({
 const inkStyles = inkStyleSheets((ink) =>
   StyleSheet.create({
     agentboxLabel: { color: ink.muted },
-    machineFoldChip: {
-      borderColor: ink.light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)',
-    },
-    machineFoldChipOpen: {
-      borderColor: ink.light ? 'rgba(0,0,0,0.20)' : 'rgba(255,255,255,0.20)',
-      backgroundColor: ink.light ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.08)',
-    },
     threadLine: { borderLeftColor: ink.threadLine },
     threadLineAcross: { backgroundColor: ink.threadLine },
     containsActiveRing: { borderColor: ink.activeRing },

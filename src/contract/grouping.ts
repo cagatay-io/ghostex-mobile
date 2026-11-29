@@ -220,28 +220,15 @@ export type GroupHeaderItem = {
   collectionColor?: string;
 };
 
-export type MachineFoldInfo =
-  | {
-      role: 'lead';
-      key: string;
-      count: number;
-      expanded: boolean;
-      containsActive: boolean;
-    }
-  | {
-      role: 'child';
-      machineLabel: string;
-      machineId: string;
-    }
-  /**
-   * A computer's own Ghostex AI row (Chief of Staff): named by its computer with the computer's icon, one row per
-   * computer, never folded (CDXC:Chief 2026-11-27 in components/sessions/drawerModel.ts `foldHomeMachineRows`).
-   */
-  | {
-      role: 'machine';
-      machineLabel: string;
-      machineId: string;
-    };
+/**
+ * A computer's own Ghostex AI or Autopilot supervisor row: named by its computer with the computer's icon, one row per
+ * computer, never folded (CDXC:Chief 2026-11-29 in components/sessions/drawerModel.ts `nameHomeMachineRows`).
+ */
+export type MachineFoldInfo = {
+  role: 'machine';
+  machineLabel: string;
+  machineId: string;
+};
 
 export type SessionItem = {
   type: 'SESSION';
@@ -276,7 +263,7 @@ export type SessionItem = {
   listCoordinatorKey?: string;
   /** An Autopilot supervisor row lifted into Main Hub's Autopilot section. */
   isAutopilotSupervisor?: boolean;
-  /** Ghostex AI's per-computer rows: Ask Ghostex AI by its computer, the Autopilot supervisors' fold. */
+  /** Ghostex AI's per-computer rows: Ask Ghostex AI and the Autopilot supervisor, each named by its computer. */
   machineFold?: MachineFoldInfo;
 };
 
