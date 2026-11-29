@@ -111,6 +111,9 @@ const KNOWN_GLYPHS = new Set<string>([
   'circle-half',
   'adjustments-horizontal',
   'arrows-diagonal-minimize',
+  // A quote pill's Go to message and Expand text (core `composer/quote_pills.rs`).
+  'corner-down-right',
+  'arrows-diagonal',
   'wand',
   'puzzle',
   'terminal',

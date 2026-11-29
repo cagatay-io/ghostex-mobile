@@ -44,6 +44,8 @@ export type RustChat = {
    * on it computes again.
    */
   query(name: ChatCoreQuery, args: readonly unknown[]): unknown;
+  /** Whether `query` answers for good now (see `RustChatHost.queryAnswered`); true while no core runs. */
+  queryAnswered(name: ChatCoreQuery, args: readonly unknown[]): boolean;
   /** The same helper, awaited (for an action that needs the answer to go on). */
   queryAsync(name: ChatCoreQuery, args: readonly unknown[]): Promise<unknown>;
   /** Subscribe to view requests; returns the unsubscribe. Stable per chat. */
@@ -105,6 +107,10 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
     // `queryRevision` moves when a late answer arrives, so callers memoizing on `query` ask again.
     [host, queryRevision], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const queryAnswered = useCallback(
+    (name: ChatCoreQuery, args: readonly unknown[]) => (host ? host.queryAnswered(name, args) : true),
+    [host, queryRevision], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const queryAsync = useCallback(
     (name: ChatCoreQuery, args: readonly unknown[]) => (host ? host.queryAsync(name, args) : Promise.resolve(null)),
     [host],
@@ -122,6 +128,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       dropFailedPicture,
       uploadFiles,
       query,
+      queryAnswered,
       queryAsync,
       onViewRequest,
       machine,
@@ -137,6 +144,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       dropFailedPicture,
       uploadFiles,
       query,
+      queryAnswered,
       queryAsync,
       onViewRequest,
       machine,

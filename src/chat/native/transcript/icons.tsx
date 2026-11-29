@@ -91,6 +91,15 @@ const GLYPHS = {
     'M10 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5',
     'M19 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5',
   ],
+  // Words quoted from a message (`quote` in reference-visual.json, core `composer/quote_pills.rs`).
+  blockquote: [
+    'M6 15h15',
+    'M21 19h-15',
+    'M15 11h6',
+    'M21 7h-6',
+    'M9 9h1a1 1 0 1 1 -1 1v-2.5a2 2 0 0 1 2 -2',
+    'M3 9h1a1 1 0 1 1 -1 1v-2.5a2 2 0 0 1 2 -2',
+  ],
   // A question and a Live page pointed at (`questionRef` and `pageRef` in reference-visual.json, core
   // `transcript/item_references.rs`).
   questionRef: [
@@ -153,6 +162,14 @@ const GLYPHS = {
     'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
   ],
   'info-circle': ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 9h.01', 'M11 12h1v4h1'],
+  // Tabler git-fork, the "Forked from" line's glyph (desktop `titlebar/git-fork.svg`).
+  'git-fork': [
+    'M10 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    'M7 8v2a2 2 0 0 0 2 2h6a2 2 0 0 0 2 -2v-2',
+    'M12 12l0 4',
+  ],
   'git-branch': [
     'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
     'M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
@@ -249,6 +266,8 @@ const GLYPHS = {
   ],
   'text-wrap': ['M4 6l16 0', 'M4 18l5 0', 'M4 12h13a3 3 0 0 1 0 6h-4l2 -2m0 4l-2 -2'],
   'arrows-diagonal': ['M16 4l4 0l0 4', 'M14 10l6 -6', 'M8 20l-4 0l0 -4', 'M4 20l6 -6'],
+  /** A quote pill's Go to message (core `composer/quote_pills.rs`). */
+  'corner-down-right': ['M6 6v6a3 3 0 0 0 3 3h10l-4 -4m0 8l4 -4'],
   'arrows-diagonal-minimize': ['m4 4 6 6M4 10h6V4M20 20l-6-6M20 14h-6v6M20 4l-6 6M14 4v6h6M4 20l6-6M10 20v-6H4'],
   user: [
     'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2',
