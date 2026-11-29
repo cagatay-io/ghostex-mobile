@@ -47,6 +47,7 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
             display={display?.command}
             command={summary}
             shell={isShellTool(tool)}
+            cut={display?.commandCut}
           />,
         ]
       : [

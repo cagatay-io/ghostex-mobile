@@ -123,6 +123,7 @@ export function ApprovalCommandBox({
   moreLabel = 'Show full command',
   lessLabel = 'Show less',
   hideToggle = false,
+  cut,
 }: {
   display: unknown;
   command: string;
@@ -132,6 +133,8 @@ export function ApprovalCommandBox({
   moreLabel?: string;
   lessLabel?: string;
   hideToggle?: boolean;
+  /** What the computer left out of the command before it reached the card (`commandCut`), said under it. */
+  cut?: string;
 }) {
   const styles = useStyles();
   const [localExpanded, setLocalExpanded] = useState(false);
@@ -171,6 +174,7 @@ export function ApprovalCommandBox({
           <Text style={styles.toggle}>{expanded ? lessLabel : moreLabel}</Text>
         </Pressable>
       ) : null}
+      {cut !== undefined && cut.length > 0 ? <Text style={styles.cut}>{cut}</Text> : null}
     </View>
   );
 }
@@ -205,5 +209,10 @@ const useStyles = themedStyles((P) => ({
   toggle: {
     color: P.muted,
     fontSize: 12.5,
+  },
+  cut: {
+    color: P.muted,
+    fontSize: 12,
+    lineHeight: 17,
   },
 }));

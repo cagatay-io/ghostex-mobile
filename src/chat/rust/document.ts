@@ -1464,6 +1464,8 @@ export type ApprovalCardDisplay = {
   command?: ApprovalDisplay;
   detail?: ApprovalDisplay;
   reason?: ApprovalDisplay;
+  /** What the computer left out of the command before it reached the card, said under it. */
+  commandCut?: string;
 };
 
 export type QuestionCard = {

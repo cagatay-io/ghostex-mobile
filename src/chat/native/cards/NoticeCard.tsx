@@ -244,8 +244,9 @@ export function NoticeCard({
       </View>,
     );
   }
-  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core).
-  if (collapsed && typeof notice.collapsedDetail === 'string') {
+  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core), drawn open on a card
+  // that never folds (`collapsedDetailAlways`: a Hermes approval answers with buttons, not choices; notice.rs).
+  if ((collapsed || notice.collapsedDetailAlways === true) && typeof notice.collapsedDetail === 'string') {
     body.push(
       <CollapsedDetailBlock
         key="collapsed-detail"
