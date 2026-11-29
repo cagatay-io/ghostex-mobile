@@ -4,8 +4,8 @@
  * section's own value kept while the switch turns on and off. Expectations come from the requirements.
  */
 
-// A `!` or an `as` in these cases reads a value the case has just made (a move that moves, a group its sessions fill, a
-// written list of stored entries, a result with its landing place); were it missing, the case fails at that line.
+// The two `as` type the first value the switch wrote, the tag list, for reading its entries. Neither checks anything at
+// run time; the expectations after them check that list.
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
 // mocks stand in for React Native and the phone's storage, which the settings stores reach; the modules under test are

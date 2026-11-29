@@ -6,8 +6,9 @@
  * the requirements (the shared contract's drag rules), not from the code.
  */
 
-// A `!` or an `as` in these cases reads a value the case has just made (a move that moves, a group its sessions fill, a
-// written list of stored entries, a result with its landing place); were it missing, the case fails at that line.
+// The two `as` in `screen` only type its stand-ins: the drag state's first value (`null`, later the lifted entry's id
+// and the list its drag started on) and each list the writer receives, read by its entries' ids. Neither checks
+// anything at run time; the cases' expectations check the written lists.
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
 // mocks stand in for React Native's icon components, which the tag catalog reaches and Bun cannot load; the modules

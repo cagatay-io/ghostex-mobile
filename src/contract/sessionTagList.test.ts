@@ -4,8 +4,10 @@
  * (drop, Move Up, Move Down, Move to top) through the one reorder function. Expectations come from the requirements.
  */
 
-// A `!` or an `as` in these cases reads a value the case has just made (a move that moves, a group its sessions fill, a
-// written list of stored entries, a result with its landing place); were it missing, the case fails at that line.
+// A `!` in these cases marks a move the case expects to happen (`moveListedTagItem` and `moveHeldTagItem` give null
+// when nothing moves) or an entry the listed list has, and an `as const` keeps literal types; neither checks anything
+// at run time. Were such a move null or such an entry missing, the case fails at the latest where it is next read (a
+// TypeError), on that line or a later one.
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
 // mocks stand in for React Native's icon components, which the tag catalog reaches and Bun cannot load; the module

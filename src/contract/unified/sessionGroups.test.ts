@@ -5,8 +5,10 @@
  * counts come from the specified behaviour (docs/specs/sessions-drawer.md, Group sessions by tags), not from the code.
  */
 
-// A `!` or an `as` in these cases reads a value the case has just made (a move that moves, a group its sessions fill, a
-// written list of stored entries, a result with its landing place); were it missing, the case fails at that line.
+// A `!` in these cases marks a group, a card or a thread the case expects the built list to have, and an `as const`
+// keeps a literal type; neither checks anything at run time. Were such a group, card or thread missing, the case fails
+// at the latest where it is next read (a TypeError), on that line or the next. `moved` throws when the default list
+// lacks either of its entries.
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit`: the repo has no test types since its
 // tests were removed. `jest.mock` is Bun's module mock: the contract modules reach React Native's icon components,
@@ -147,13 +149,11 @@ const switchedOff = (...off: string[]) =>
   );
 const moved = (id: string, before: string) =>
   listWith((items) => {
-    const entry = items.find((item) => item.id === id)!;
+    const entry = items.find((item) => item.id === id);
     const rest = items.filter((item) => item.id !== id);
-    rest.splice(
-      rest.findIndex((item) => item.id === before),
-      0,
-      { ...entry, enabled: true, visible: true },
-    );
+    const at = rest.findIndex((item) => item.id === before);
+    if (entry === undefined || at < 0) throw new Error(`the default list has no ${id} or no ${before}`);
+    rest.splice(at, 0, { ...entry, enabled: true, visible: true });
     return rest;
   });
 
