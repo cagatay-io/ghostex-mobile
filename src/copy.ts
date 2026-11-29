@@ -492,7 +492,8 @@ export const EasyConnectFallbackCopy = {
   label: 'Fall back to Easy Connect',
   on: (via: string) => `When ${via} can't reach it, this phone connects through Easy Connect.`,
   off: (via: string) => `Off. This phone connects over ${via} only.`,
-  undecided: (via: string) => `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
+  undecided: (via: string) =>
+    `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
   waiting: (computer: string) => `Asking ${computer} to add this phone to Easy Connect.`,
   notAdded: (computer: string) => `${computer} hasn't added this phone to Easy Connect yet.`,
   computerOff: (computer: string) =>
@@ -2063,6 +2064,33 @@ export const AccountsCopy = {
   done: 'Done',
   failed: 'The sign-in did not finish.',
   close: 'Close',
+} as const;
+
+/** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */
+export const AgentReadsCopy = {
+  heading: 'What Ghostex reads',
+  signInsTitle: 'Your Claude and Codex sign-ins',
+  readsLine:
+    'Ghostex reads the sign-ins Claude Code and Codex already keep on each computer: their sign-in files, the copies Claude Swap and Codex Swap save and, on a Mac, the Keychain items they keep.',
+  claudeLine: 'Shows your usage and limits, claims free limit resets for you and opens your Claude cloud sessions.',
+  codexLine: 'Shows your usage and limits, and lets voice use your ChatGPT sign-in when you pick it.',
+  onlyReadsLine:
+    'Ghostex only reads them. It never renews or changes a sign-in, sends it only to Anthropic or OpenAI, and never copies it to your other computers.',
+  gotIt: 'Got it',
+  oneOk: 'One OK counts on all your computers.',
+  show: 'Show',
+  hide: 'Hide',
+  yourDevice: (device: string) => `your ${device}`,
+  saidOk: (computer: string, day: string) => {
+    const where = computer.length > 0 ? ` on ${computer}` : '';
+    const when = day.length > 0 ? ` on ${day}` : '';
+    return `You said OK${where}${when}. It counts on all your computers.`;
+  },
+  outsideChatsTitle: 'Read chats from outside Ghostex',
+  outsideChatsLine:
+    'Search by Prompt, Import Sessions, session search and the Last 30 days chart also read the chats you had with your agents outside Ghostex. Off: they only read chats started in Ghostex. Applies to all your computers.',
+  cantReach: "Couldn't reach the computer.",
+  saveFailed: (error: string) => `Couldn't save it: ${error}`,
 } as const;
 
 /** Titles of the Settings screens that are not pages of their own (the pages' are in screens/settings/pages.ts). */

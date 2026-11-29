@@ -9,7 +9,7 @@
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +41,7 @@ import {
   type ManagedAccount,
   type SignInJob,
 } from './client';
+import { AgentReadsSection } from './AgentReadsSection';
 
 /** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
 const NEEDS_SIGN_IN_AMBER = { dark: '#fcd34d', light: '#b45309' } as const;
@@ -239,6 +240,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
         onCancel={onCancel}
         onDone={onDone}
         onOpenCliProxy={() => navigation.navigate('CliProxyStatus', { machineId })}
+        agentReads={<AgentReadsSection machineId={machineId} />}
       />
       <ActionSheet
         visible={picking}
@@ -276,6 +278,7 @@ export function AccountsBody({
   onCancel,
   onDone,
   onOpenCliProxy,
+  agentReads,
 }: {
   computer: string;
   canPick: boolean;
@@ -291,12 +294,15 @@ export function AccountsBody({
   onCancel: () => void;
   onDone: () => void;
   onOpenCliProxy?: () => void;
+  /** What Ghostex reads (AgentReadsSection), first on the screen: it applies to every computer. */
+  agentReads?: ReactNode;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const signingIn = job !== null && signInRunning(job);
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {agentReads}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={AccountsCopy.computerLabel(computer)}
@@ -480,7 +486,9 @@ function AccountRow({
         {Icon !== undefined ? (
           <View style={styles.icon}>
             <Icon size={16} color={iconColor} />
-            {amber !== null ? <CornerDot color={amber} ringColor={appearance.card} border={0} unit={(value) => value} /> : null}
+            {amber !== null ? (
+              <CornerDot color={amber} ringColor={appearance.card} border={0} unit={(value) => value} />
+            ) : null}
           </View>
         ) : null}
         <Text style={styles.name} numberOfLines={1}>
