@@ -101,7 +101,7 @@ export function hasVisibleTools(
     return (
       tool !== null &&
       (cardsAsRows ||
-        (tool.exchange !== true && tool.sentMessage !== true && obj(workflowCards[str(tool, 'workflow')]) === null))
+        (tool.exchange !== true && tool.sentMessage !== true && tool.plan !== true && obj(workflowCards[str(tool, 'workflow')]) === null))
     );
   });
 }
@@ -127,6 +127,7 @@ export function BoxedCardToolRows({ message }: { message: ProjectedMessage }) {
         cardsAsRows ||
         (tools[index]!.exchange !== true &&
           tools[index]!.sentMessage !== true &&
+          tools[index]!.plan !== true &&
           obj(workflowCards[str(tools[index]!, 'workflow')]) === null),
     );
   if (visible.length === 0) return null;
@@ -180,6 +181,7 @@ function ToolRunRows({ message, boxed = false }: { message: ProjectedMessage; bo
         cardsAsRows ||
         (tools[index]!.exchange !== true &&
           tools[index]!.sentMessage !== true &&
+          tools[index]!.plan !== true &&
           // A Workflow call with a run to show is drawn as its card (`WorkflowCard.tsx`).
           obj(workflowCards[str(tools[index]!, 'workflow')]) === null),
     );

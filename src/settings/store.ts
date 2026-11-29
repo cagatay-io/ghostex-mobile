@@ -47,6 +47,7 @@ import {
 import { DEFAULT_TERMINAL_PALETTE, LEGACY_DEFAULT_TERMINAL_PALETTE } from '../theme/terminalPalettes';
 import { sanitizeImportedTerminalPalettes, type ImportedTerminalPalette } from '../theme/importGhostty';
 import { sanitizeWindowArt } from '../theme/artworks';
+import { removedThemePresetReset } from '../theme/removedThemePresets';
 import { defaultThemeRoles, sanitizeThemeRoles, type ThemeRolesByAppearance } from '../theme/themeRoles';
 
 const SETTINGS_STORAGE_KEY = 'settings.v1';
@@ -185,6 +186,11 @@ export type GhostexSettings = ThemeColourSettings & {
    * overriding later manual colour picks.
    */
   defaultAccentBlueMigrated: boolean;
+  /**
+   * Marker, true once saved by a build without the twenty named theme presets, so a phone still on one goes back to
+   * the default look once (`removedThemePresetReset`) and a matching colour picked later stays.
+   */
+  themePresetsRemoved: boolean;
   /** The terminal palettes per appearance (desktop `terminalGhosttyTheme` / `terminalGhosttyLightTheme`). */
   terminalGhosttyTheme: string;
   terminalGhosttyLightTheme: string;
@@ -414,6 +420,7 @@ export function defaultSettings(): GhostexSettings {
     showHeaderArtworkBackdrop: true,
     polarDefaultThemeApplied: true,
     defaultAccentBlueMigrated: true,
+    themePresetsRemoved: true,
     terminalGhosttyTheme: DEFAULT_TERMINAL_PALETTE.dark,
     terminalGhosttyLightTheme: DEFAULT_TERMINAL_PALETTE.light,
     terminalBackgroundMode: 'theme',
@@ -493,6 +500,7 @@ type ColourModelKey =
   | 'showHeaderArtworkBackdrop'
   | 'polarDefaultThemeApplied'
   | 'defaultAccentBlueMigrated'
+  | 'themePresetsRemoved'
   | 'sidebarTheme'
   | 'terminalGhosttyTheme'
   | 'terminalGhosttyLightTheme'
@@ -522,6 +530,7 @@ const COLOUR_MODEL_STORED_KEYS = Object.keys({
   showHeaderArtworkBackdrop: true,
   polarDefaultThemeApplied: true,
   defaultAccentBlueMigrated: true,
+  themePresetsRemoved: true,
   terminalGhosttyTheme: true,
   terminalGhosttyLightTheme: true,
   terminalBackgroundMode: true,
@@ -617,6 +626,7 @@ function themeSettingsFromRecord(
           : defaults.showHeaderArtworkBackdrop,
       polarDefaultThemeApplied: true,
       defaultAccentBlueMigrated: true,
+      themePresetsRemoved: true,
       terminalGhosttyTheme: defaults.terminalGhosttyTheme,
       terminalGhosttyLightTheme: defaults.terminalGhosttyLightTheme,
       terminalBackgroundMode: defaults.terminalBackgroundMode,
@@ -671,7 +681,7 @@ function themeSettingsFromRecord(
       };
     }
   }
-  return {
+  const colours: Pick<GhostexSettings, ColourModelKey> = {
     sidebarTheme: oneOf('sidebarTheme', SIDEBAR_THEME_OPTIONS) ?? 'dark-2',
     darkThemePreset: resolvedDarkPreset,
     lightThemePreset: resolvedLightPreset,
@@ -694,12 +704,15 @@ function themeSettingsFromRecord(
         : defaults.showHeaderArtworkBackdrop,
     polarDefaultThemeApplied: true,
     defaultAccentBlueMigrated: true,
+    themePresetsRemoved: true,
     terminalGhosttyTheme: name('terminalGhosttyTheme', LEGACY_DEFAULT_TERMINAL_PALETTE.dark),
     terminalGhosttyLightTheme: name('terminalGhosttyLightTheme', LEGACY_DEFAULT_TERMINAL_PALETTE.light),
     terminalBackgroundMode: oneOf('terminalBackgroundMode', TERMINAL_BACKGROUND_MODES) ?? 'pure',
     workspaceBackgroundColor: normalizeHexColor(record.workspaceBackgroundColor, defaults.workspaceBackgroundColor),
     terminalColorScheme: oneOf('terminalColorScheme', CONTENT_COLOR_SCHEMES) ?? defaults.terminalColorScheme,
   };
+  // A phone saved before the named theme presets were removed and still on one goes back to the default look, once.
+  return record.themePresetsRemoved === true ? colours : { ...colours, ...removedThemePresetReset(colours, defaults) };
 }
 
 function sanitizeSettings(value: unknown): GhostexSettings {
@@ -871,7 +884,7 @@ type SettingsState = {
   crashReportsKept: boolean | null;
   hydrate: () => Promise<void>;
   setSetting: <K extends keyof GhostexSettings>(key: K, value: GhostexSettings[K]) => void;
-  /** Several settings in one change: one publish and one save (a theme preset, a Colourfulness position). */
+  /** Several settings in one change: one publish and one save (a theme look, a Colourfulness position). */
   patchSettings: (patch: Partial<GhostexSettings>) => void;
   /** Turns keeping crash reports on or off; off deletes the stored reports. Throws when that did not fully happen. */
   setCrashReportsKept: (keep: boolean) => Promise<void>;

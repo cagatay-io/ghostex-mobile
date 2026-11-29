@@ -35,6 +35,7 @@ import { arr, obj } from './json';
 import { MessageRow } from './MessageRow';
 import { SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
 import { GbotCards } from './GbotCard';
 import { FoldedCards, foldsCards, splitFolded } from './foldedCards';
 import { useDisclosure } from './state';
@@ -281,6 +282,7 @@ function CompletedWorkRow({ item }: { item: CompletedWorkItem }) {
         {/* A stack of one-line cards too: a row gap under the card above it (desktop `spaced_tail`). */}
         <GbotCards cards={item.gbotCards} aboveIsCard={foldAbove || hasQuestions || hasSent} columnGap={partGap} />
         <WorkflowCards ids={item.workflows} />
+        <PlanCards plans={item.plans} />
         {item.final !== undefined && item.final !== null ? <MessageRow message={item.final} /> : null}
       </FoldPlaceProvider>
     </View>

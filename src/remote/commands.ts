@@ -2,8 +2,11 @@ import { GhostexNative, type ExecResult } from '../../modules/ghostex-native/src
 import { isDemoMachineId } from '../demo/identity';
 import { execDemoCommand } from '../demo/world';
 import { loginShellCommand, shellQuote } from '../commands/ghostexCli';
+import { FailureCopy } from '../copy';
 import {
+  WSL_PROBE_MARKER,
   cliArguments,
+  parseRawProcessResult,
   powershellCommand,
   powershellPrelude,
   powershellQuote,
@@ -13,6 +16,8 @@ import {
   windowsCliScript,
   windowsEnvironmentProbe,
   windowsProcess,
+  windowsRawProcess,
+  wslProbeFailureDetail,
 } from './powershell';
 import { noteLinkAnswer, trackLinkTransfer } from './linkActivity';
 import { MAX_ADMISSION_WAIT_MS, withCommandChannel } from './channelBudget';
@@ -30,6 +35,8 @@ import {
 } from './windowsUpload';
 
 export type RemoteEnvironment = { kind: 'posix' } | { kind: 'powershell' } | { kind: 'wsl'; distribution: string };
+
+export const WSL_PROBE_FAILED_CODE = 'E_WSL_PROBE_FAILED';
 
 export type RemoteScript = { posix: string; powershell: string };
 const environments = new Map<string, Promise<RemoteEnvironment>>();
@@ -270,16 +277,26 @@ async function probeEnvironment(machineId: string): Promise<RemoteEnvironment> {
     '-c',
     'printf "__GHOSTEX_WSL__%s\\n" "$WSL_DISTRO_NAME"',
   ];
-  const wsl = readableResult(
-    await exec(machineId, powershellCommand(powershellPrelude + windowsProcess("'wsl.exe'", argv)), PROBE_TIMEOUT),
+  const raw = readableResult(
+    await exec(
+      machineId,
+      powershellCommand(powershellPrelude + windowsRawProcess("'wsl.exe'", argv, WSL_PROBE_MARKER)),
+      PROBE_TIMEOUT,
+    ),
   );
+  const wsl = parseRawProcessResult(raw, WSL_PROBE_MARKER);
   const distribution = wsl.stdout
     .split(/\r?\n/u)
     .find((value) => value.startsWith('__GHOSTEX_WSL__'))
     ?.slice('__GHOSTEX_WSL__'.length)
     .trim();
-  if (wsl.exitCode !== 0 || !distribution)
-    throw new Error(wsl.stderr.trim() || 'Initialize the WSL distribution selected in Windows Ghostex settings.');
+  if (wsl.exitCode !== 0 || !distribution) {
+    const detail = wslProbeFailureDetail(wsl.stderr, wsl.stdout);
+    const message = detail.length > 0 ? `${FailureCopy.wslUnavailable}\n${detail}` : FailureCopy.wslUnavailable;
+    const error = new Error(message) as Error & { code: string };
+    error.code = WSL_PROBE_FAILED_CODE;
+    throw error;
+  }
   return { kind: 'wsl', distribution };
 }
 
