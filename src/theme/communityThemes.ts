@@ -1,7 +1,7 @@
 /**
  * Community themes on the phone: the themes people submitted to Ghostex extensions, read from a
  * connected computer's catalog (`/api/theme` `communityList` with `inline: true`, so the pictures come
- * with it), turned into a patch of the phone's own theme settings, and matched against them for Applied.
+ * with it, and `communityPreview` for a card that came without one), turned into a patch of the phone's own theme settings, and matched against them for Applied.
  *
  * CDXC:Theming 2026-11-29 DECISION: the phone's Themes page has the desktop's library (Built-in themes and
  * Community themes as two tabs, a grid of cards with search and All / Dark / Light). The phone keeps its
@@ -100,8 +100,25 @@ export async function fetchCommunityThemes(machine: MachineConnectionTarget, ref
   };
 }
 
+/**
+ * One theme's picture as a data URI, for a card the list sent without one: a first visit to a large
+ * catalog answers before every picture is downloaded (`previewPath` null), and one list call carries
+ * at most 8 MB of pictures. `null` when the computer has none for it.
+ */
+export async function fetchCommunityPreview(machine: MachineConnectionTarget, id: string): Promise<string | null> {
+  const link = chatMachineLink(machine);
+  const answer = await link.rpc('theme', { op: 'communityPreview', theme: id, inline: true }, LIST_TIMEOUT_MS);
+  if (answer.error !== null || !isRecord(answer.result)) return null;
+  const encoded = text(answer.result, 'bytesBase64');
+  return encoded === '' ? null : `data:${pictureType(encoded)};base64,${encoded}`;
+}
+
 function firstSentence(message: string): string {
-  const line = message.split('\n').map((part) => part.trim()).find((part) => part !== '') ?? '';
+  const line =
+    message
+      .split('\n')
+      .map((part) => part.trim())
+      .find((part) => part !== '') ?? '';
   const end = line.indexOf('. ');
   return end === -1 ? line : line.slice(0, end + 1);
 }

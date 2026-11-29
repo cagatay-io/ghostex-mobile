@@ -29,6 +29,7 @@ import { artworkById, artworkThumbSource } from '../../theme/artworks';
 import {
   communityThemeMatches,
   communityThemePatch,
+  fetchCommunityPreview,
   fetchCommunityThemes,
   type CommunityList,
   type CommunityTheme,
@@ -117,8 +118,31 @@ function useCommunityThemes(active: boolean): { state: CommunityState; retry: ()
     readFor.current = key;
     let cancelled = false;
     setState({ kind: 'loading' });
-    void fetchCommunityThemes(target, true).then((list) => {
-      if (!cancelled) setState({ kind: 'list', computer: machineDisplayLabel(target), list });
+    const computer = machineDisplayLabel(target);
+    void fetchCommunityThemes(target, true).then(async (list) => {
+      if (cancelled) return;
+      setState({ kind: 'list', computer, list });
+      if (list.kind !== 'ready') return;
+      // Cards the list sent without a picture ask for it one by one, a few at a time.
+      const missing = list.themes.filter((theme) => theme.picture === null).map((theme) => theme.id);
+      const worker = async (): Promise<void> => {
+        for (let id = missing.shift(); id !== undefined && !cancelled; id = missing.shift()) {
+          const picture = await fetchCommunityPreview(target, id);
+          if (cancelled || picture === null) continue;
+          setState((current) =>
+            current.kind === 'list' && current.list.kind === 'ready'
+              ? {
+                  ...current,
+                  list: {
+                    ...current.list,
+                    themes: current.list.themes.map((theme) => (theme.id === id ? { ...theme, picture } : theme)),
+                  },
+                }
+              : current,
+          );
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
     });
     return () => {
       cancelled = true;
