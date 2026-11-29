@@ -3,7 +3,7 @@
  * menu offers: the time under a final reply, starting at the prose column, and under a prompt,
  * right-aligned; the buttons desktop shows on hover are rows of the message's menu.
  *
- * CDXC:SessionChat 2026-10-21 DECISION: User: "On mobile app i should be able to hold and select text in messages so i can copy or add to chat", and picked "Hold selects text": holding a message's words starts the phone's own text selection, whose bar offers Copy and Add to Chat for the selected words and More, which opens the message's menu (`TranscriptMenu.tsx`: Copy and Add to Chat for the whole message, then its actions). For iPhone the user answered "Yes, build it on iPhone" (Q373), so both platforms select the same way (`messageSelection.tsx`). Supersedes the 2026-10-12 hold that opened the menu from anywhere on a message.
+ * CDXC:SessionChat 2026-10-21 DECISION: User: "On mobile app i should be able to hold and select text in messages so i can copy or add to chat", and picked "Hold selects text": holding a message's words starts the phone's own text selection, whose bar offers Copy and Add to Chat for the selected words and More, which opens the message's menu (`TranscriptMenu.tsx`; since 2026-11-28 More shows the selection rows for the selected words and a hold beside the words the message's own rows, CDXC:SessionChat 2026-11-28 there). For iPhone the user answered "Yes, build it on iPhone" (Q373), so both platforms select the same way (`messageSelection.tsx`). Supersedes the 2026-10-12 hold that opened the menu from anywhere on a message.
  *
  * CDXC:SessionChat 2026-10-22 DECISION: User: "Yes, make both icons tappable". A queued message's play icon (Interrupt and send) and its Back to composer icon (`DeliveryIndicator` below) are buttons on the phone too, the one exception to the 2026-10-12 rule (User: "we dont show buttons on any messages in the transcript without holding on it first (since these are shown on hover on desktop but there's no hover on mobile)"). Everything else stays in the message's menu: Copy, Edit, Back to composer, Delete, Rewind, Save prompt, Save to md and Send now are its rows, built from `useUserActionItems` / `useReplyActionItems` here, in the main transcript and the subagent viewer, and only the time and those two icons stay beside a message. Supersedes the 2026-10-21 decision's "no message shows a button".
  */
@@ -155,7 +155,7 @@ function useReplyActionItems(message: ProjectedMessage): ActionItem[] {
   return items;
 }
 
-/** The actions a reply's menu offers after Copy and Add to Chat. */
+/** The actions a reply's menu offers after Copy. */
 export function useReplyMenuActions(message: ProjectedMessage): MessageMenuAction[] {
   return useReplyActionItems(message);
 }
@@ -417,7 +417,7 @@ function useForkFromHereItem(message: ProjectedMessage): ActionItem | null {
   return { label: 'Fork from here', icon: 'git-branch', run: () => fork(message.id) };
 }
 
-/** The actions a prompt's menu offers after Copy and Add to Chat. */
+/** The actions a prompt's menu offers after Copy. */
 export function useUserMenuActions(message: ProjectedMessage): MessageMenuAction[] {
   return useUserActionItems(message);
 }
