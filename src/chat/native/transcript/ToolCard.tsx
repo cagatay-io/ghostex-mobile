@@ -43,6 +43,7 @@ import {
   singleLineShell,
 } from './singleLineCard';
 import { ToolBody, ToolDescription } from './ToolBody';
+import { SearchResults } from './SearchResults';
 import { FoldChevron } from './foldChevron';
 import { useChatShown } from '../chatShown';
 
@@ -451,9 +452,9 @@ const CardRow = memo(function CardRow({
 });
 
 /** The button under a long output Tool call lines cut short: "Show all 300 lines". */
-export function ShowAllLines({ count, onPress }: { count: number; onPress(): void }) {
+export function ShowAllLines({ count, label, onPress }: { count: number; label?: string; onPress(): void }) {
   const { theme } = useTranscriptEnv();
-  const showAllLabel = count === 1 ? 'Show 1 line' : `Show all ${count} lines`;
+  const showAllLabel = label ?? (count === 1 ? 'Show 1 line' : `Show all ${count} lines`);
   return (
     <Pressable
       onPress={onPress}
@@ -498,7 +499,13 @@ function CardToolDetail({
   const parts = [];
   // The full description first: the row's title above is cut to one line (`ToolDescription`).
   const description = str(tool, 'description');
-  if (input.length > 0) {
+  // A web or file search opens onto its results as rows (gx-chat-core `transcript/search_results.rs`).
+  const searchResults = obj(detail.searchResults);
+  if (searchResults !== null) {
+    parts.push(
+      <SearchResults key="results" results={searchResults} copyText={copyText} copyPending={copyPending} />,
+    );
+  } else if (input.length > 0) {
     parts.push(
       <ToolBody
         key="input"
@@ -510,7 +517,7 @@ function CardToolDetail({
       />,
     );
   }
-  if (output.length > 0) {
+  if (output.length > 0 && searchResults === null) {
     parts.push(
       <ToolBody
         key="output"

@@ -20,6 +20,7 @@ import {
 import { DisclosureBody, DisclosureHeading, useFoldPlace } from './Disclosure';
 import { Glyph, toolGlyph } from './icons';
 import { ToolBody, ToolDescription } from './ToolBody';
+import { SearchResults } from './SearchResults';
 import { BoxedToolCards, LINE_OUTPUT_LINES, Shimmer, ShowAllLines, ToolCard } from './ToolCard';
 import {
   SINGLE_LINE_CARD,
@@ -620,7 +621,13 @@ function ToolDetail({
     const parts = [];
     // The full description first: the row's title above is cut to one line (`ToolDescription`).
     const description = str(tool, 'description');
-    if (input.length > 0) {
+    // A web or file search opens onto its results as rows (gx-chat-core `transcript/search_results.rs`).
+    const searchResults = obj(detail.searchResults);
+    if (searchResults !== null) {
+      parts.push(
+        <SearchResults key="results" results={searchResults} copyText={copyText} copyPending={copyPending} />,
+      );
+    } else if (input.length > 0) {
       parts.push(
         <ToolBody
           key="input"
@@ -632,7 +639,7 @@ function ToolDetail({
         />,
       );
     }
-    if (output.length > 0) {
+    if (output.length > 0 && searchResults === null) {
       parts.push(
         <ToolBody
           key="output"
