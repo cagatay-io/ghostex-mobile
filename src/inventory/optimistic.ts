@@ -16,6 +16,7 @@ export type OptimisticSessionPatch = Partial<
     | 'isLive'
     | 'status'
     | 'activity'
+    | 'attentionAcknowledged'
     | 'nativePaneState'
   >
 >;

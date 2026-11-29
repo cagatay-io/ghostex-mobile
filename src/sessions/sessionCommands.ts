@@ -57,6 +57,15 @@ export function pinMutation(sessionId: string, isPinned: boolean): OptimisticInv
   };
 }
 
+export function markUnreadMutation(sessionId: string): OptimisticInventoryChange {
+  return {
+    kind: 'sessionPatch',
+    sessionId,
+    patch: { activity: 'attention', status: 'attention', attentionAcknowledged: false },
+    confirmPatch: { activity: 'attention' },
+  };
+}
+
 export function parkMutation(sessionId: string, isParked: boolean): OptimisticInventoryChange {
   return {
     kind: 'sessionPatch',

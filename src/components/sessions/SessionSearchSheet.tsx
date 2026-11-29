@@ -41,6 +41,7 @@ import { useInventoryStore } from '../../inventory/store';
 import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
 import { searchClosedSessions } from '../../sessions/closedSessions';
 import {
+  chatFindQuery,
   searchSessions,
   sessionSearchRelativeTime,
   type ChatMatch,
@@ -68,9 +69,13 @@ export type SessionSearchSheetProps = {
   machines: readonly MachineRecord[];
   /** When set, lists only this project's closed sessions (e.g. Main Hub's History). */
   projectHistory?: ProjectHistoryScope | null;
-  onOpen: (machine: MachineRecord, session: GhostexSession) => void;
+  onOpen: (machine: MachineRecord, session: GhostexSession, chatSearchQuery?: string | null) => void;
   /** Bring a closed session back and open it; rejects with the message to show when it cannot. */
-  onRestore: (machine: MachineRecord, session: ClosedSession) => Promise<void>;
+  onRestore: (
+    machine: MachineRecord,
+    session: ClosedSession,
+    chatSearchQuery?: string | null,
+  ) => Promise<void>;
   onClose: () => void;
 };
 
@@ -252,10 +257,11 @@ export default function SessionSearchSheet({
     if (restoringKey !== null) return;
     const machine = machines.find((entry) => entry.id === row.machineId);
     if (machine === undefined) return;
+    const findQuery = chatFindQuery(query, row.chatLine);
     if (row.kind === 'open') {
       setQuery('');
       setRestoreError(null);
-      onOpen(machine, row.session);
+      onOpen(machine, row.session, findQuery);
       return;
     }
     if (!row.closed.isRestorable) {
@@ -268,7 +274,7 @@ export default function SessionSearchSheet({
     }
     setRestoreError(null);
     setRestoringKey(row.key);
-    void onRestore(machine, row.closed).then(
+    void onRestore(machine, row.closed, findQuery).then(
       () => {
         setRestoringKey(null);
         setQuery('');

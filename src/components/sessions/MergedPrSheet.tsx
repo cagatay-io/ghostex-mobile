@@ -11,6 +11,7 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { resolveGitHostProvider, type GitHostProvider } from '../../contract/gitProvider';
 import { SessionCopy } from '../../copy';
 import { SidebarPalette } from '../../theme/palette';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
@@ -20,10 +21,12 @@ import { ChipGlyph } from './WorkChips';
 
 export type MergedPrSheetProps = {
   visible: boolean;
-  /** The merged PR's number, or null when the computer did not send it. */
+  /** The merged PR/MR's number, or null when the computer did not send it. */
   prNumber: number | null;
-  /** The PR's page; empty leaves Open PR out. */
+  /** The PR/MR's page; empty leaves Open PR/MR out. */
   prUrl: string;
+  /** The hosting provider when reported by gxserver; falls back to URL / GitHub. */
+  prProvider?: GitHostProvider | null;
   /** The session's branch; empty leaves its line out. */
   branch: string;
   onOpenPr: () => void;
@@ -36,6 +39,7 @@ export default function MergedPrSheet({
   visible,
   prNumber,
   prUrl,
+  prProvider,
   branch,
   onOpenPr,
   onKeep,
@@ -44,6 +48,7 @@ export default function MergedPrSheet({
 }: MergedPrSheetProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const provider = resolveGitHostProvider({ provider: prProvider, prUrl });
   const button = (label: string, onPress: () => void, look: 'quiet' | 'neutral') => (
     <Pressable
       onPress={onPress}
@@ -71,7 +76,7 @@ export default function MergedPrSheet({
         <View style={styles.headRow} accessible accessibilityRole="header">
           <ChipGlyph glyph="merged" color={SidebarPalette.WORK_MERGED} size={18} />
           <Text style={styles.title} numberOfLines={1}>
-            {SessionCopy.mergedPrTitle(prNumber)}
+            {SessionCopy.mergedPrTitle(prNumber, provider)}
           </Text>
         </View>
         {branch.length > 0 ? (
@@ -82,9 +87,9 @@ export default function MergedPrSheet({
             </Text>
           </View>
         ) : null}
-        <Text style={styles.body}>{SessionCopy.mergedPrBody}</Text>
+        <Text style={styles.body}>{SessionCopy.mergedPrBodyFor(provider)}</Text>
         <View style={styles.actions}>
-          {prUrl.length > 0 ? button(SessionCopy.mergedPrOpen, onOpenPr, 'quiet') : null}
+          {prUrl.length > 0 ? button(SessionCopy.mergedPrOpenFor(provider), onOpenPr, 'quiet') : null}
           {button(SessionCopy.mergedPrKeep, onKeep, 'neutral')}
           {button(SessionCopy.mergedPrCleanUp, onCleanUp, 'neutral')}
         </View>

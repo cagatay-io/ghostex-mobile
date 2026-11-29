@@ -28,6 +28,7 @@ import { CountBadge } from '../../components/common/CountBadge';
 import { FoldListFrame } from '../../components/common/foldGap';
 import { useLaptopFold } from '../../components/common/verticalBar/laptopFold';
 import { useScrollToBarEdges, useVerticalBarSpace } from '../../components/common/verticalBar/VerticalBarArea';
+import { gitHostTerms, type GitHostProvider } from '../../contract/gitProvider';
 import { GhostexStrokeWidth } from '../../theme/palette';
 
 export type WorkLinkCandidate = {
@@ -101,6 +102,7 @@ const SEARCH_DELAY_MS = 350;
 
 export type WorkLinkPickerProps = {
   kind: WorkLinkKind;
+  gitProvider?: GitHostProvider;
   sessionTitle: string;
   load: (query: string) => Promise<WorkLinkCandidates>;
   /** The values to link: one for a single-select kind, the ticked list for Linear issues. */
@@ -108,7 +110,14 @@ export type WorkLinkPickerProps = {
   onCancel: () => void;
 };
 
-export default function WorkLinkPicker({ kind, sessionTitle, load, onPick, onCancel }: WorkLinkPickerProps) {
+export default function WorkLinkPicker({
+  kind,
+  gitProvider = 'github',
+  sessionTitle,
+  load,
+  onPick,
+  onCancel,
+}: WorkLinkPickerProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const insets = useSafeAreaInsets();
@@ -155,6 +164,9 @@ export default function WorkLinkPicker({ kind, sessionTitle, load, onPick, onCan
 
   const multiSelect = kind === 'linearIssue' || result?.multiSelect === true;
   const ticked = selected ?? [];
+  const title = kind === 'pullRequest' ? gitHostTerms(gitProvider).linkSingularTitle : KIND_TITLES[kind];
+  const placeholder =
+    kind === 'pullRequest' ? gitHostTerms(gitProvider).searchPluralPlaceholder : KIND_PLACEHOLDERS[kind];
 
   const toggle = (value: string): void => {
     setSelected((current) => {
@@ -172,7 +184,7 @@ export default function WorkLinkPicker({ kind, sessionTitle, load, onPick, onCan
           </Pressable>
           <View style={styles.headerTitleBox}>
             <Text style={styles.headerTitle} numberOfLines={1}>
-              {KIND_TITLES[kind]}
+              {title}
             </Text>
             <Text style={styles.headerSubtitle} numberOfLines={1}>
               {sessionTitle}
@@ -202,7 +214,7 @@ export default function WorkLinkPicker({ kind, sessionTitle, load, onPick, onCan
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
-          placeholder={KIND_PLACEHOLDERS[kind]}
+          placeholder={placeholder}
           placeholderTextColor={appearance.muted}
           returnKeyType="search"
           style={styles.search}

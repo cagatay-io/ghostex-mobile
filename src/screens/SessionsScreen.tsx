@@ -39,6 +39,7 @@ import { logAppEvent } from '../app/appLog';
 import { openTailscaleOrDownload } from '../app/tailscale';
 import ActionSheet, { type ActionSheetItem } from '../components/common/ActionSheet';
 import { folderAskAiPrompt, folderFixedWords, type FolderProblemView } from '../contract/folderProblem';
+import { resolveGitHostProvider } from '../contract/gitProvider';
 import { runSessionCommand as runSessionCommandOnMachine } from '../sessions/sessionCommands';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import DetailsSheet from '../components/common/DetailsSheet';
@@ -2086,21 +2087,26 @@ export default function SessionsScreen({ navigation }: Props) {
         visible={sessionSearch !== null}
         machines={machines}
         projectHistory={sessionSearch?.kind === 'projectHistory' ? sessionSearch.scope : null}
-        onOpen={(target, session) => {
+        onOpen={(target, session, chatSearchQuery) => {
           setSessionSearch(null);
           // A result can come from another computer; show that computer's list, as if the row had been tapped there.
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, session.sessionId);
-          void attach(target, session);
+          void attach(target, session, chatSearchQuery ? { chatSearchQuery } : undefined);
         }}
-        onRestore={async (target, closed) => {
+        onRestore={async (target, closed, chatSearchQuery) => {
           // A failure here stays in the search panel, which shows it under the field.
           const restored = await restoreClosedSession(target, closed);
           await refreshMachine(target);
           setSessionSearch(null);
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, restored.sessionId);
-          void attachCreated(target, restored.sessionId).catch((error: unknown) => {
+          void attachCreated(
+            target,
+            restored.sessionId,
+            undefined,
+            chatSearchQuery ? { chatSearchQuery, projectId: restored.projectId } : undefined,
+          ).catch((error: unknown) => {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
         }}
@@ -2543,6 +2549,13 @@ export default function SessionsScreen({ navigation }: Props) {
       {overlay.kind === 'workLinkPicker' ? (
         <WorkLinkPicker
           kind={overlay.linkKind}
+          gitProvider={resolveGitHostProvider({
+            provider: overlay.ctx.item.session.work?.pullRequestProvider,
+            prUrl: overlay.ctx.item.session.work?.pullRequestUrl,
+            remoteUrl: inventoriesByMachineId[overlay.ctx.machine.id]?.summary?.projects.find(
+              (entry) => entry.projectId === overlay.ctx.item.session.projectId,
+            )?.gitRemoteOriginUrl,
+          })}
           sessionTitle={sessionTitle(overlay.ctx.item.session)}
           load={(query) => loadWorkLinkCandidates(overlay.ctx, overlay.linkKind, query)}
           onPick={(values) => saveWorkLinks(overlay.ctx, overlay.linkKind, values)}

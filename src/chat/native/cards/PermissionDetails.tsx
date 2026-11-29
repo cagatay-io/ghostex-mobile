@@ -4,8 +4,10 @@
  * which holds the DECISION); port of desktop `permission_card.rs`.
  */
 
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { ApprovalSpansText, hasShortApprovalDisplay, omittedApprovalChars } from './ApprovalText';
 import { obj, str } from './json';
 import { Glyph } from './icons';
 import { toneLook } from './ToneCard';
@@ -18,8 +20,8 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * The card's details, above its choices. A folded card cuts the code to the core's preview; "N more lines" opens the
- * card like its header does.
+ * The card's details, above its choices. A folded card cuts the code to the core's start + gap +
+ * end preview (`codeDisplay`); "Show full command" / "Show less" toggles the full text.
  */
 export function PermissionDetails({
   approval,
@@ -32,10 +34,13 @@ export function PermissionDetails({
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
+  const [codeOpen, setCodeOpen] = useState(false);
   const path = str(approval, 'path');
   const code = str(approval, 'code');
-  const preview = str(approval, 'codePreview');
-  const folded = collapsed && preview.length > 0;
+  const codeDisplay = approval.codeDisplay;
+  const shortened = hasShortApprovalDisplay(codeDisplay);
+  const omitted = omittedApprovalChars(codeDisplay);
+  const showFull = !shortened || codeOpen;
   const reason = obj(approval.reason);
   const warning = str(reason, 'tone') === 'warning';
   const look = toneLook(warning ? 'warning' : 'info', P.light);
@@ -43,24 +48,42 @@ export function PermissionDetails({
   const label = str(reason, 'label');
   return (
     <View style={styles.column}>
-      {path.length > 0 ? <Text style={[styles.mono, styles.path]}>{path}</Text> : null}
+      {path.length > 0 ? (
+        <ApprovalSpansText display={approval.pathDisplay} fallback={path} style={[styles.mono, styles.path]} />
+      ) : null}
       {code.length > 0 ? (
         <View style={styles.well}>
-          {folded ? (
-            <>
-              <Text style={styles.mono}>{preview}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Show the whole command" onPress={onExpand}>
-                <Text style={styles.more}>+ {str(approval, 'codeMore')}</Text>
-              </Pressable>
-            </>
-          ) : (
+          {showFull ? (
             <ScrollView style={styles.codeScroll} nestedScrollEnabled>
-              <Text style={styles.mono} selectable>
-                {code}
-              </Text>
-              {str(approval, 'codeCut').length > 0 ? <Text style={styles.more}>{str(approval, 'codeCut')}</Text> : null}
+              <ApprovalSpansText display={codeDisplay} fallback={code} expanded style={styles.mono} selectable />
             </ScrollView>
+          ) : (
+            <ApprovalSpansText display={codeDisplay} fallback={code} expanded={false} style={styles.mono} selectable />
           )}
+          {shortened ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                codeOpen
+                  ? 'Show less of the command'
+                  : omitted > 0
+                    ? `Show full command, ${omitted} ${omitted === 1 ? 'character' : 'characters'} hidden`
+                    : 'Show full command'
+              }
+              onPress={() => {
+                setCodeOpen((was) => {
+                  const next = !was;
+                  if (next && collapsed) onExpand();
+                  return next;
+                });
+              }}
+            >
+              <Text style={styles.more}>{codeOpen ? 'Show less' : 'Show full command'}</Text>
+            </Pressable>
+          ) : null}
+          {/* The computer's own cut of the command ("12 more lines in the terminal") stays under it whether or not the
+              card shortened what it was given: the end shown above is not the command's end (desktop `permission_card.rs`). */}
+          {str(approval, 'codeCut').length > 0 ? <Text style={styles.more}>{str(approval, 'codeCut')}</Text> : null}
         </View>
       ) : null}
       {reason !== null ? (
@@ -77,7 +100,11 @@ export function PermissionDetails({
           </View>
           <View style={styles.reasonText}>
             {label.length > 0 ? <Text style={styles.reasonLabel}>{label}</Text> : null}
-            <Text style={[styles.reasonBody, !warning && { color: P.cardMuted }]}>{str(reason, 'text')}</Text>
+            <ApprovalSpansText
+              display={reason.display}
+              fallback={str(reason, 'text')}
+              style={[styles.reasonBody, !warning && { color: P.cardMuted }]}
+            />
           </View>
         </View>
       ) : null}

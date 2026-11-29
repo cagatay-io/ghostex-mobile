@@ -138,6 +138,7 @@ import {
   lifecycleSessionAction,
   NONE,
   parkSessionAction,
+  markUnreadSessionAction,
   pinSessionAction,
   pinnedOrderAction,
   reloadSessionAction,
@@ -172,6 +173,7 @@ import {
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
+  bringBackFork as bringBackForkWith,
   unlinkLead as unlinkLeadWith,
   type SessionMenuFeedback,
 } from './session-menu-actions';
@@ -499,6 +501,8 @@ export function useSessionsScreenMenus({
         return lifecycleSessionAction(menuSession(machine, message.sessionId), message.sleeping);
       case 'setSessionPinned':
         return pinSessionAction(menuSession(machine, message.sessionId), message.pinned);
+      case 'markSessionUnread':
+        return markUnreadSessionAction(menuSession(machine, message.sessionId));
       case 'setSessionParked':
         return parkSessionAction(menuSession(machine, message.sessionId), message.parked);
       case 'setSessionTag':
@@ -707,6 +711,9 @@ export function useSessionsScreenMenus({
           forkSessionCommand(message.sessionId),
           ProgressCopy.creatingTerminal(requireSession().item.projectTitle),
         );
+        return;
+      case 'bringBackFork':
+        void bringBackForkWith(machine, requireSession().item.session, menuFeedback);
         return;
       case 'exportSessionTranscript':
         void exportTranscript(requireSession());

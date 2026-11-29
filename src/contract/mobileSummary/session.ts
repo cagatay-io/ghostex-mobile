@@ -57,6 +57,7 @@ export type GhostexSession = {
   kind: string;
   surface: string;
   createdAt: string;
+  forkedFromSessionId?: string;
   isDraft?: true;
   /**
    * The agentbox box the session's agent runs in (`PresentationAgentbox`). `pending` is a draft

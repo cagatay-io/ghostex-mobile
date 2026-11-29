@@ -83,7 +83,13 @@ export function attachCommand(sessionId: string, projectId?: string): string {
   return `ghostex attach --session-id ${shellQuote(requireId(sessionId, 'session id'))}${projectFlag(projectId)}`;
 }
 
-export type SessionAction = 'focus' | 'wake' | 'sleep' | 'kill' | 'acknowledge-session-attention';
+export type SessionAction =
+  | 'focus'
+  | 'wake'
+  | 'sleep'
+  | 'kill'
+  | 'acknowledge-session-attention'
+  | 'mark-session-unread';
 
 /**
  * Lifecycle/focus actions: `ghostex <action> --session-id <id> [--project-id <id>] --json`.
@@ -91,7 +97,14 @@ export type SessionAction = 'focus' | 'wake' | 'sleep' | 'kill' | 'acknowledge-s
  * remote commands.
  */
 export function sessionActionCommand(action: SessionAction, sessionId: string, projectId?: string): string {
-  const supported: readonly SessionAction[] = ['focus', 'wake', 'sleep', 'kill', 'acknowledge-session-attention'];
+  const supported: readonly SessionAction[] = [
+    'focus',
+    'wake',
+    'sleep',
+    'kill',
+    'acknowledge-session-attention',
+    'mark-session-unread',
+  ];
   if (!supported.includes(action)) {
     throw new Error(`Unsupported Ghostex session action: ${action as string}`);
   }
@@ -677,7 +690,7 @@ export function restartSessionCommand(sessionId: string): string {
 
 /**
  * Fork: `ghostex fork-session --session-id <id> [--message-id <id>] --json` (daemon-side fork). With a message id the
- * fork's conversation ends at that message (a chat message's Fork from here, Claude Code only).
+ * fork's conversation ends at that message (a chat message's Fork from here).
  */
 export function forkSessionCommand(sessionId: string, messageId?: string): string {
   const base = `ghostex fork-session --session-id ${shellQuote(requireId(sessionId, 'session id'))}`;
@@ -686,6 +699,16 @@ export function forkSessionCommand(sessionId: string, messageId?: string): strin
       ? ` --message-id ${shellQuote(requireId(messageId, 'message id'))}`
       : '';
   return `${base}${atMessage} --json`;
+}
+
+/**
+ * Bring back a fork to its parent chat: `ghostex bring-back-fork --session-id <id> [--project-id <id>] --json`.
+ */
+export function bringBackForkCommand(sessionId: string, projectId?: string): string {
+  return (
+    `ghostex bring-back-fork --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    `${projectFlag(projectId)} --json`
+  );
 }
 
 /**
@@ -770,6 +793,11 @@ export function acknowledgeAttentionCommand(sessionId: string): string {
   return (
     `ghostex acknowledge-session-attention --session-id` + ` ${shellQuote(requireId(sessionId, 'session id'))} --json`
   );
+}
+
+/** Mark unread: `ghostex mark-session-unread --session-id <id> [--project-id <id>] --json`. */
+export function markSessionUnreadCommand(sessionId: string, projectId?: string): string {
+  return sessionActionCommand('mark-session-unread', sessionId, projectId);
 }
 
 export type DelayedSendTrigger = 'afterDelay' | 'agentStops' | 'allAgentsStop';
