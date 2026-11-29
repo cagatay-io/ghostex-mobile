@@ -8,8 +8,11 @@
 import { useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 
+import type { UserAction } from '../../rust/actions';
+import type { RustChat } from '../../rust/useRustChat';
+import { MenuRowView, type MenuRow } from '../composer/MenuSheet';
 import { Glyph, Spark } from './icons';
-import { arr, obj, str } from './json';
+import { arr, isTrue, obj, str } from './json';
 import type { JsonRecord } from './json';
 import { CODE_LINE, CODE_SIZE, MONO_FONT, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { SWEEP_EASING, Spinner, useLoop } from './primitives';
@@ -64,27 +67,53 @@ export function WorkingSpark() {
  * its own clock and "+N more". Pressing and holding a row shows its command, as hover does on the
  * desktop; tapping or holding the (i) by the clock shows what the row means, as its tooltip does there.
  */
-export function BackgroundTasksMenu({ tasks }: { tasks: JsonRecord }) {
+export function BackgroundTasksMenu({ tasks, chat }: { tasks: JsonRecord; chat?: RustChat }) {
   const styles = useStyles();
   const rows = arr(tasks.rows)
     .map((row) => obj(row))
     .filter((row): row is JsonRecord => row !== null);
   const more = str(tasks, 'more');
   const info = str(tasks, 'info');
+  const stop = obj(tasks.stop);
+  const stopRow: MenuRow | null =
+    stop !== null
+      ? {
+          label: str(stop, 'label') || 'Stop background work',
+          iconPath: isTrue(stop, 'stopping') ? 'titlebar/loader2.svg' : str(stop, 'iconPath') || 'titlebar/player-stop.svg',
+          disabled: isTrue(stop, 'disabled'),
+          destructive: isTrue(stop, 'danger'),
+          ...(str(stop, 'reason').length > 0 ? { description: str(stop, 'reason') } : {}),
+          ...(obj(stop.command) !== null ? { command: stop.command } : {}),
+        }
+      : null;
   return (
-    <View accessibilityRole="progressbar" style={styles.backgroundMenu}>
-      <Text style={styles.backgroundMeta} numberOfLines={1}>
-        {str(tasks, 'meta')}
-      </Text>
-      <View style={styles.backgroundRows}>
-        {rows.map((row, index) => (
-          <BackgroundTaskRow key={str(row, 'id') || index} row={row} info={info} />
-        ))}
-        {more.length > 0 ? (
-          // A remainder under named rows lines up with their titles; alone it is the line.
-          <Text style={[styles.backgroundMuted, rows.length > 0 ? styles.backgroundIndent : null]}>{more}</Text>
-        ) : null}
+    <View style={styles.backgroundSheet}>
+      <View accessibilityRole="progressbar" style={styles.backgroundMenu}>
+        <Text style={styles.backgroundMeta} numberOfLines={1}>
+          {str(tasks, 'meta')}
+        </Text>
+        <View style={styles.backgroundRows}>
+          {rows.map((row, index) => (
+            <BackgroundTaskRow key={str(row, 'id') || index} row={row} info={info} />
+          ))}
+          {more.length > 0 ? (
+            // A remainder under named rows lines up with their titles; alone it is the line.
+            <Text style={[styles.backgroundMuted, rows.length > 0 ? styles.backgroundIndent : null]}>{more}</Text>
+          ) : null}
+        </View>
       </View>
+      {stopRow !== null ? (
+        <View style={styles.backgroundStopSection}>
+          <MenuRowView row={{ separator: true }} onRun={() => undefined} onOpen={() => undefined} />
+          <MenuRowView
+            row={stopRow}
+            onRun={(command) => {
+              chat?.dispatch(command as UserAction);
+            }}
+            onOpen={() => undefined}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -97,11 +126,12 @@ function BackgroundTaskRow({ row, info }: { row: JsonRecord; info: string }) {
   const prefix = str(row, 'prefix');
   const title = str(row, 'title');
   const command = str(row, 'command');
+  const latestActivity = str(row, 'latestActivity');
   const elapsed = str(row, 'elapsed');
   return (
     <Pressable
       accessibilityRole="text"
-      accessibilityLabel={[prefix, title, elapsed].filter((part) => part.length > 0).join(' ')}
+      accessibilityLabel={[prefix, title, latestActivity, elapsed].filter((part) => part.length > 0).join(' ')}
       accessibilityHint={command.length > 0 ? 'Press and hold to see the command' : undefined}
       disabled={command.length === 0}
       onLongPress={() => setRevealed(true)}
@@ -130,6 +160,11 @@ function BackgroundTaskRow({ row, info }: { row: JsonRecord; info: string }) {
           {elapsed.length > 0 ? <Text style={styles.activityClock}>{elapsed}</Text> : null}
         </View>
       </View>
+      {latestActivity.length > 0 ? (
+        <Text style={styles.backgroundActivity} numberOfLines={1} ellipsizeMode="tail">
+          {latestActivity}
+        </Text>
+      ) : null}
       {infoShown ? <Text style={[styles.backgroundMuted, styles.backgroundIndent]}>{info}</Text> : null}
       {revealed ? <Text style={styles.backgroundCommand}>{command}</Text> : null}
     </Pressable>
@@ -254,10 +289,23 @@ const useStyles = themedStyles((P) => ({
     gap: 6,
   },
   /** The sheet's body under its title row (`AgentPanels.tsx` `menu`). */
+  backgroundSheet: {
+    paddingBottom: 4,
+  },
   backgroundMenu: {
     gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 8,
+  },
+  backgroundStopSection: {
+    paddingTop: 2,
+  },
+  backgroundActivity: {
+    marginTop: 2,
+    paddingLeft: 22,
+    color: P.muted,
+    fontSize: 12,
+    lineHeight: 16,
   },
   /** The running count, the other sheets' muted detail (`AgentPanels.tsx` `meta`). */
   backgroundMeta: {
