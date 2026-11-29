@@ -10,6 +10,7 @@ import { isValidElement, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { Glyph, type GlyphName } from './icons';
+import { ApprovalSpansText, hasApprovalSpans } from './ApprovalText';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 
 /** `packages/gx-chat-core/visual/notice-tone.json`. */
@@ -47,7 +48,9 @@ export function ToneCard({
   tone,
   icon,
   title,
+  titleDisplay,
   detail,
+  detailDisplay,
   trailing,
   body,
   footerStart,
@@ -74,7 +77,9 @@ export function ToneCard({
   /** Drawn in the tile in place of the glyph, given the size and colour it should take (a GBot's own icon). */
   tileGlyph?: (size: number, color: string) => ReactNode;
   title: string;
+  titleDisplay?: unknown;
   detail?: string;
+  detailDisplay?: unknown;
   trailing?: ReactNode;
   body?: ReactNode[];
   footerStart?: ReactNode[];
@@ -124,11 +129,19 @@ export function ToneCard({
         )}
       </View>
       <View style={styles.titleColumn}>
-        <Text style={styles.title}>{title}</Text>
+        {hasApprovalSpans(titleDisplay) ? (
+          <ApprovalSpansText display={titleDisplay} fallback={title} style={styles.title} />
+        ) : (
+          <Text style={styles.title}>{title}</Text>
+        )}
         {detail ? (
-          <Text style={styles.detail} numberOfLines={1}>
-            {detail}
-          </Text>
+          hasApprovalSpans(detailDisplay) ? (
+            <ApprovalSpansText display={detailDisplay} fallback={detail} style={styles.detail} numberOfLines={1} />
+          ) : (
+            <Text style={styles.detail} numberOfLines={1}>
+              {detail}
+            </Text>
+          )
         ) : null}
       </View>
       {trailing}

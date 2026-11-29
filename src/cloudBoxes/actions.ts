@@ -8,8 +8,9 @@
 
 import { Linking } from 'react-native';
 
+import { gitHostTerms } from '../contract/gitProvider';
 import { homeCloudBoxesRpc, forgetBoxLink } from './boxLink';
-import { boxBranch, openPrUrl } from './chip';
+import { boxBranch, boxGitProvider, openPrUrl } from './chip';
 import { useCloudBoxesStore, type CloudBoxEntry } from './store';
 import { cloudBoxMachineId, type CloudBox } from './types';
 
@@ -99,9 +100,10 @@ export async function pullBoxBranch(entry: CloudBoxEntry, sessionId: string | nu
   return { ok: true, message: `Pulled ${result?.branch ?? 'the branch'} into ${result?.path ?? 'a worktree'} on your computer.` };
 }
 
-/** Open PR: GitHub's compare page for the session's branch, in the browser. */
+/** Open PR/MR: GitHub's compare page or GitLab's new-MR page for the session's branch, in the browser. */
 export async function openBoxPullRequest(entry: CloudBoxEntry, sessionId: string | null): Promise<BoxActionOutcome> {
   const branch = boxBranch(entry.box, sessionId);
+  const terms = gitHostTerms(boxGitProvider(entry.box));
   const url = openPrUrl(entry.box, branch);
   if (url === null) {
     return {
@@ -109,9 +111,9 @@ export async function openBoxPullRequest(entry: CloudBoxEntry, sessionId: string
       message:
         branch === null
           ? 'This box has no branch yet.'
-          : `Open PR needs a GitHub repository: push ${branch} and open the pull request on your Git host.`,
+          : `${terms.openShort} needs a supported Git host repository: push ${branch} and open the ${terms.singular} on your Git host.`,
     };
   }
   await Linking.openURL(url);
-  return { ok: true, message: `Opened the pull request page for ${branch}.` };
+  return { ok: true, message: `Opened the ${terms.singular} page for ${branch}.` };
 }

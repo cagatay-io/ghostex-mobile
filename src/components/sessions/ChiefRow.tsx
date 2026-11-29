@@ -193,7 +193,7 @@ const chiefStyles = inkStyleSheets((ink) =>
  */
 /**
  * Ghostex AI's row before its first open: like the opened row, the computer's name and icon (CDXC:Chief 2026-11-27 in
- * components/sessions/drawerModel.ts `foldHomeMachineRows`), else Ask Ghostex AI and the flower.
+ * components/sessions/drawerModel.ts `nameHomeMachineRows`), else Ask Ghostex AI and the flower.
  */
 export function ChiefPlaceholderRow({
   onPress,

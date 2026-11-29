@@ -259,6 +259,14 @@ const GLYPHS = {
   },
   'switch-horizontal': { paths: ['M16 3l4 4l-4 4', 'M10 7l10 0', 'M8 13l-4 4l4 4', 'M4 17l9 0'] },
   refresh: { paths: ['M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4'] },
+  /** Save to Markdown on a plan card (desktop `titlebar/device-floppy.svg`). */
+  'device-floppy': {
+    paths: [
+      'M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2',
+      'M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M14 4l0 4l-6 0l0 -4',
+    ],
+  },
   copy: {
     paths: [
       'M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666',

@@ -17,12 +17,26 @@ export function TranscriptSearchBar({ chat }: { chat: RustChat }) {
   const theme = useTranscriptTheme();
   const search = obj(chat.state?.document?.transcriptSearch);
   const open = search?.open === true;
-  const [query, setQuery] = useState('');
+  const coreQuery = str(search, 'query');
+  const [query, setQuery] = useState(coreQuery);
+  const lastSent = useRef(coreQuery);
   const inputRef = useRef<TextInputInstance>(null);
   useEffect(() => {
-    if (!open) setQuery('');
-    else inputRef.current?.focus();
+    if (!open) {
+      lastSent.current = '';
+      setQuery('');
+    } else {
+      inputRef.current?.focus();
+    }
   }, [open]);
+  // Sync queries seeded by the core (e.g. opening a session from a chat-text search result).
+  useEffect(() => {
+    if (!open) return;
+    if (coreQuery !== lastSent.current) {
+      lastSent.current = coreQuery;
+      setQuery(coreQuery);
+    }
+  }, [open, coreQuery]);
   if (!open) return null;
   const label = str(search, 'label');
   const button = (
@@ -53,6 +67,7 @@ export function TranscriptSearchBar({ chat }: { chat: RustChat }) {
           ref={inputRef}
           value={query}
           onChangeText={(text) => {
+            lastSent.current = text;
             setQuery(text);
             chat.dispatch({ type: 'searchQuery', query: text });
           }}
