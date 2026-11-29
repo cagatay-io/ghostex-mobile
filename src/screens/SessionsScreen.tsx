@@ -39,6 +39,7 @@ import { logAppEvent } from '../app/appLog';
 import { openTailscaleOrDownload } from '../app/tailscale';
 import ActionSheet, { type ActionSheetItem } from '../components/common/ActionSheet';
 import { folderAskAiPrompt, folderFixedWords, type FolderProblemView } from '../contract/folderProblem';
+import { resolveGitHostProvider } from '../contract/gitProvider';
 import { runSessionCommand as runSessionCommandOnMachine } from '../sessions/sessionCommands';
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import DetailsSheet from '../components/common/DetailsSheet';
@@ -2548,6 +2549,13 @@ export default function SessionsScreen({ navigation }: Props) {
       {overlay.kind === 'workLinkPicker' ? (
         <WorkLinkPicker
           kind={overlay.linkKind}
+          gitProvider={resolveGitHostProvider({
+            provider: overlay.ctx.item.session.work?.pullRequestProvider,
+            prUrl: overlay.ctx.item.session.work?.pullRequestUrl,
+            remoteUrl: inventoriesByMachineId[overlay.ctx.machine.id]?.summary?.projects.find(
+              (entry) => entry.projectId === overlay.ctx.item.session.projectId,
+            )?.gitRemoteOriginUrl,
+          })}
           sessionTitle={sessionTitle(overlay.ctx.item.session)}
           load={(query) => loadWorkLinkCandidates(overlay.ctx, overlay.linkKind, query)}
           onPick={(values) => saveWorkLinks(overlay.ctx, overlay.linkKind, values)}

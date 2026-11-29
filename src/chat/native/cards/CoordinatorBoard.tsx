@@ -31,6 +31,7 @@ import { SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
 import type { TablerIconComponent } from '../../../assets/tablerIcons.generated';
 import { TagGlyph } from '../../../components/sessions/icons';
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { customSessionTagIcon, sessionTagIcon } from '../../../contract/sessionTags';
 import { arr, asJson, isTrue, num, obj, str } from './json';
 import { usePageCountRefresh } from './pageCounts';
@@ -67,11 +68,18 @@ const GROUP_COLOR: Record<string, string | null> = {
   done: '#2fa865',
 };
 
-/** A chip's words: what the link is, then its label ("PR #414", "Issue #12", "GHX-142"). */
-function chipLabel(kind: string, label: string): string {
+/** A chip's words: what the link is, then its label ("PR #414", "MR !414", "Issue #12", "GHX-142"). */
+function chipLabel(kind: string, label: string, provider?: unknown, url?: string): string {
   switch (kind) {
-    case 'pr':
-      return `PR ${label}`;
+    case 'pr': {
+      const terms = gitHostTerms(
+        resolveGitHostProvider({
+          provider: label.startsWith('!') ? 'gitlab' : provider,
+          prUrl: url,
+        }),
+      );
+      return `${terms.short} ${label}`;
+    }
     case 'issue':
       return `Issue ${label}`;
     default:
@@ -1165,7 +1173,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                     numberOfLines={1}
                                     ellipsizeMode="tail"
                                   >
-                                    {chipLabel(tagKind, str(tag, 'label'))}
+                                    {chipLabel(tagKind, str(tag, 'label'), str(tag, 'provider'), str(open, 'url'))}
                                   </Text>
                                 </Pressable>
                               );

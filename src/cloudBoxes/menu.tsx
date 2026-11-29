@@ -6,8 +6,9 @@
 
 
 import type { ContextMenuItem } from '../components/sessions/ContextMenu';
+import { gitHostTerms } from '../contract/gitProvider';
 import { deleteBox, openBoxPullRequest, pullBoxBranch, stopBox, type BoxActionOutcome } from './actions';
-import { boxBranch, chipDetail } from './chip';
+import { boxBranch, boxGitProvider, chipDetail } from './chip';
 import type { CloudBoxEntry } from './store';
 import { cloudBoxStateLabel, isReachable } from './types';
 import { showAlert } from '../components/common/dialog/alert';
@@ -73,7 +74,7 @@ export function cloudBoxMenuItems(
     {
       kind: 'item',
       key: 'cloudBox.openPr',
-      label: 'Open PR',
+      label: gitHostTerms(boxGitProvider(box)).openShort,
       disabled: branch === null,
       onPress: run(() => openBoxPullRequest(entry, sessionId)),
     },
