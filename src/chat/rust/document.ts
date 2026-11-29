@@ -987,6 +987,8 @@ export type ChatDocument = {
   savedPrompts: { [messageId: string]: Json };
   /** Read aloud's controls (core `read_aloud/document.rs`): the reply row and the ⋯ menu rows. */
   readAloud?: ReadAloudState;
+  /** Latest screen reader announcement for the open, focused chat (core `announcements.rs`). */
+  announcement?: ChatAnnouncement | null;
 
   // ---- modes and loading ------------------------------------------------------------------
 
@@ -1650,6 +1652,16 @@ export interface ChiefWelcomePrompt {
   icon: string;
   fill: string;
 }
+
+/** Latest screen reader announcement (gx-chat-core `announcements.rs`). */
+export type ChatAnnouncement = {
+  /** Monotonic sequence number (1, 2, ...). Speak each new `seq` once. */
+  seq: number;
+  /** Short plain-language text for screen readers. */
+  text: string;
+  /** `polite` for normal status changes, `assertive` for urgent prompts and failures. */
+  politeness: 'polite' | 'assertive';
+};
 
 /** Ask Ghostex AI's welcome card (gx-chat-core `extras/chief_welcome.rs`). */
 export interface ChiefWelcome {

@@ -7,7 +7,7 @@ import { StatusBar } from 'react-native';
  * that the app's fixed dark screens draw under (App.tsx's root `StatusBar`). A screen painted from the theme colours
  * calls this with whether its top edge is light.
  *
- * CDXC:Theming WHY: With the light presets the screens can be light, and the app no longer forces the
+ * CDXC:Theming WHY: With the light colours the screens can be light, and the app no longer forces the
  * dark interface style (app.json), so the status bar ink follows the screen beneath it.
  *
  * CDXC:Theming WHY: The focused screen's ink is an entry on React Native's status bar stack, pushed on focus

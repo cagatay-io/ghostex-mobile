@@ -8569,7 +8569,7 @@ SOFTWARE.
 
 ## altercation/solarized@62f656a
 
-The theme presets' palettes Solarized Dark and Solarized Light (src/theme/presets/sol-dark.json, sol-light.json): written from this commit's colour table in README.md, with the roles its iterm2-colors-solarized schemes give those colours. <https://github.com/altercation/solarized/tree/62f656a02f93c5190a8753159e34b385588d5ff3>, MIT:
+The terminal palettes Ghostex Solarized Dark and Ghostex Solarized Light (src/theme/ghostexPalettes.json): written from this commit's colour table in README.md, with the roles its iterm2-colors-solarized schemes give those colours. <https://github.com/altercation/solarized/tree/62f656a02f93c5190a8753159e34b385588d5ff3>, MIT:
 
 `LICENSE`:
 
@@ -8741,7 +8741,7 @@ SOFTWARE.
 
 ## catppuccin/ghostty@b0b03cc
 
-The theme presets' palettes Catppuccin Mocha, Macchiato, Frappé and Latte (src/theme/presets/mocha.json, macchiato.json, frappe.json, latte.json): this commit's themes/catppuccin-*.conf Ghostty themes, stored as JSON. <https://github.com/catppuccin/ghostty/tree/b0b03ccee7ae8f16b13bd4fdfe267616defdb2b7>, MIT:
+The terminal palettes Ghostex Catppuccin Mocha, Macchiato, Frappé and Latte (src/theme/ghostexPalettes.json): this commit's themes/catppuccin-*.conf Ghostty themes, stored as JSON. <https://github.com/catppuccin/ghostty/tree/b0b03ccee7ae8f16b13bd4fdfe267616defdb2b7>, MIT:
 
 `LICENSE`:
 
@@ -9219,7 +9219,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## dracula/cursor@21e4edd
 
-The theme preset Alucard's palette (src/theme/presets/alucard.json): background, foreground, cursor and the sixteen ANSI colours from this commit's dev/src/alucard.yml. <https://github.com/dracula/cursor/tree/21e4edd687bdd5f38e1607c69f19f30cbde22c36>, MIT:
+The terminal palette Ghostex Alucard (src/theme/ghostexPalettes.json): background, foreground, cursor and the sixteen ANSI colours from this commit's dev/src/alucard.yml. <https://github.com/dracula/cursor/tree/21e4edd687bdd5f38e1607c69f19f30cbde22c36>, MIT:
 
 `LICENSE`:
 
@@ -9249,7 +9249,7 @@ SOFTWARE.
 
 ## dracula/dracula-theme@8d33e54
 
-The selection colour of the theme preset Alucard's palette (src/theme/presets/alucard.json): Alucard's Selection colour in this commit's README.md. <https://github.com/dracula/dracula-theme/tree/8d33e5492b56740c4857c5ebe7c5d5ab4040caf1>, MIT:
+The selection colour of the terminal palette Ghostex Alucard (src/theme/ghostexPalettes.json): Alucard's Selection colour in this commit's README.md. <https://github.com/dracula/dracula-theme/tree/8d33e5492b56740c4857c5ebe7c5d5ab4040caf1>, MIT:
 
 `LICENSE`:
 
@@ -9279,7 +9279,7 @@ SOFTWARE.
 
 ## dracula/ghostty@b0e6459
 
-The theme preset Dracula's palette (src/theme/presets/dracula.json): this commit's dracula Ghostty theme, stored as JSON. <https://github.com/dracula/ghostty/tree/b0e64590232331d9837c82cc1c5138e11ea39f76>, MIT:
+The terminal palette Ghostex Dracula (src/theme/ghostexPalettes.json): this commit's dracula Ghostty theme, stored as JSON. <https://github.com/dracula/ghostty/tree/b0e64590232331d9837c82cc1c5138e11ea39f76>, MIT:
 
 `LICENSE`:
 
@@ -10595,7 +10595,7 @@ Creative Commons may be contacted at creativecommons.org.
 
 ## folke/tokyonight.nvim@cdc07ac
 
-The terminal palettes TokyoNight, TokyoNight Day, TokyoNight Moon, TokyoNight Night, TokyoNight Storm in src/theme/ghosttyThemes.json, converted from the Ghostty theme files of iTerm2-Color-Schemes release-20261019-151001-86a776d (background, foreground, cursor, selection and the sixteen ANSI colours, stored as JSON). The theme presets' palettes Tokyo Night Night, Storm, Moon and Day (src/theme/presets/tn-night.json, tn-storm.json, tn-moon.json, tn-day.json): this commit's extras/ghostty themes, converted to JSON. <https://github.com/folke/tokyonight.nvim/tree/cdc07ac78467a233fd62c493de29a17e0cf2b2b6>, Apache-2.0:
+The terminal palettes TokyoNight, TokyoNight Day, TokyoNight Moon, TokyoNight Night, TokyoNight Storm in src/theme/ghosttyThemes.json, converted from the Ghostty theme files of iTerm2-Color-Schemes release-20261019-151001-86a776d (background, foreground, cursor, selection and the sixteen ANSI colours, stored as JSON). The terminal palettes Ghostex Tokyo Night Night, Storm, Moon and Day (src/theme/ghostexPalettes.json): this commit's extras/ghostty themes, converted to JSON. <https://github.com/folke/tokyonight.nvim/tree/cdc07ac78467a233fd62c493de29a17e0cf2b2b6>, Apache-2.0:
 
 `LICENSE`:
 
@@ -13641,7 +13641,7 @@ file.
 
 ## nordtheme/alacritty@9949642
 
-The theme preset Nord's palette (src/theme/presets/nord.json): written from this commit's src/nord.yaml. <https://github.com/nordtheme/alacritty/tree/9949642f3903e8fcb62bfc03f09410e3d78440c2>, MIT:
+The terminal palette Ghostex Nord (src/theme/ghostexPalettes.json): written from this commit's src/nord.yaml. <https://github.com/nordtheme/alacritty/tree/9949642f3903e8fcb62bfc03f09410e3d78440c2>, MIT:
 
 `license`:
 
@@ -14654,7 +14654,7 @@ SOFTWARE.**
 
 ## rebelot/kanagawa.nvim@bb85e4b
 
-The terminal palettes Kanagawa Dragon, Kanagawa Wave in src/theme/ghosttyThemes.json, converted from the Ghostty theme files of iTerm2-Color-Schemes release-20261019-151001-86a776d (background, foreground, cursor, selection and the sixteen ANSI colours, stored as JSON). The theme presets' palettes Kanagawa Wave, Dragon and Lotus (src/theme/presets/kg-wave.json, kg-dragon.json, kg-lotus.json): this commit's extras/ghostty themes, stored as JSON. <https://github.com/rebelot/kanagawa.nvim/tree/bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3>, MIT:
+The terminal palettes Kanagawa Dragon, Kanagawa Wave in src/theme/ghosttyThemes.json, converted from the Ghostty theme files of iTerm2-Color-Schemes release-20261019-151001-86a776d (background, foreground, cursor, selection and the sixteen ANSI colours, stored as JSON). The terminal palettes Ghostex Kanagawa Wave, Dragon and Lotus (src/theme/ghostexPalettes.json): this commit's extras/ghostty themes, stored as JSON. <https://github.com/rebelot/kanagawa.nvim/tree/bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3>, MIT:
 
 `LICENSE`:
 
@@ -14874,7 +14874,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## sainnhe/everforest@85a86eb
 
-The theme presets' palettes Everforest Dark and Everforest Light (src/theme/presets/ef-dark.json, ef-light.json): the terminal colours this commit's colors/everforest.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour. <https://github.com/sainnhe/everforest/tree/85a86eb62409e3ec88713bff3d1b9d7374e112e4>, MIT:
+The terminal palettes Ghostex Everforest Dark and Ghostex Everforest Light (src/theme/ghostexPalettes.json): the terminal colours this commit's colors/everforest.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour. <https://github.com/sainnhe/everforest/tree/85a86eb62409e3ec88713bff3d1b9d7374e112e4>, MIT:
 
 `LICENSE`:
 
@@ -14904,7 +14904,7 @@ SOFTWARE.
 
 ## sainnhe/gruvbox-material@11d779b
 
-The terminal palettes Gruvbox Material, Gruvbox Material Dark, Gruvbox Material Light in src/theme/ghosttyThemes.json, converted from the Ghostty theme files of iTerm2-Color-Schemes release-20261019-151001-86a776d (background, foreground, cursor, selection and the sixteen ANSI colours, stored as JSON). The theme presets' palettes Gruvbox Material Dark and Gruvbox Material Light (src/theme/presets/gm-dark.json, gm-light.json): the terminal colours this commit's colors/gruvbox-material.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour. <https://github.com/sainnhe/gruvbox-material/tree/11d779b26a9ab2b3db8c22c6ac9fb6e8ed4fea79>, MIT:
+The terminal palettes Gruvbox Material, Gruvbox Material Dark, Gruvbox Material Light in src/theme/ghosttyThemes.json, converted from the Ghostty theme files of iTerm2-Color-Schemes release-20261019-151001-86a776d (background, foreground, cursor, selection and the sixteen ANSI colours, stored as JSON). The terminal palettes Ghostex Gruvbox Material Dark and Ghostex Gruvbox Material Light (src/theme/ghostexPalettes.json): the terminal colours this commit's colors/gruvbox-material.vim sets with its default options, its Normal text and its Visual selection; the cursor takes the text colour. <https://github.com/sainnhe/gruvbox-material/tree/11d779b26a9ab2b3db8c22c6ac9fb6e8ed4fea79>, MIT:
 
 `LICENSE`:
 

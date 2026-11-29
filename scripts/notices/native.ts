@@ -35,8 +35,6 @@ const VENDOR = 'modules/ghostex-native/ios/Vendor';
 const FONT_DIRS = ['assets/fonts', 'modules/ghostex-native/ios/Fonts'];
 export const FONT_FILE = /\.(ttf|otf|ttc|woff2?)$/i;
 const PINNED_TABLES = 'scripts/notices/pinned.ts';
-/** Folders of generated data files: each file in them must be listed in GENERATED_DATA_FILES. */
-const GENERATED_DATA_DIRS = ['src/theme/presets'];
 export const GHOSTTY_THEMES_FILE = 'src/theme/ghosttyThemes.json';
 
 export function pinnedEntry(repo: string, id: PinnedId, group: Group): Collected {
@@ -129,16 +127,6 @@ export function checkGhosttyThemeCoverage(names: readonly string[]): void {
 }
 
 export function collectGeneratedData(repo: string): Collected[] {
-  for (const dir of GENERATED_DATA_DIRS) {
-    if (!isDirectory(path.join(repo, dir))) fail(`${dir} is missing.`);
-    for (const name of readdirSync(path.join(repo, dir)).sort()) {
-      if (name.startsWith('.') || GENERATED_DATA_FILES[`${dir}/${name}`] !== undefined) continue;
-      fail(
-        `${dir}/${name} is not known to the notices generator: add it to GENERATED_DATA_FILES in ${PINNED_TABLES}, ` +
-          'with the entries of the projects its data comes from.',
-      );
-    }
-  }
   const entries: Collected[] = [];
   for (const [file, data] of Object.entries(GENERATED_DATA_FILES)) {
     const absolute = path.join(repo, file);
