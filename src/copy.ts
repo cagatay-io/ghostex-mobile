@@ -2080,7 +2080,7 @@ export const AgentReadsCopy = {
   lessDetails: 'Less',
   allowedLine: 'Allowed. Ghostex shows your usage and limits.',
   deniedLine:
-    'Not allowed. Usage and limits, account switching and badges, limit resets, Claude cloud sessions and ChatGPT voice are off. Allow turns them back on.',
+    'Not allowed. Usage and limits, account switching and badges, limit resets, Claude cloud sessions and ChatGPT voice are off, and Allow turns them back on. Cloud boxes already running keep their copy of your Codex sign-in.',
   outsideChatsTitle: 'Read chats from outside Ghostex',
   outsideChatsLine:
     'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',
