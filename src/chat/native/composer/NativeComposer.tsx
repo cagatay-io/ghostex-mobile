@@ -547,6 +547,8 @@ export function NativeComposer({
     [chat.query, draftParser],
   );
   const references = useMemo(() => parseDraftReferences(text), [text, parseDraftReferences]);
+  /** The core's parse of `text` is in (its answer is kept, so asking again costs nothing). */
+  const parseAnswered = useMemo(() => chat.query('composerReferences', [text]) != null, [text, chat.query]);
   const activeImage = useMemo(() => {
     const reference = references.find((entry) => entry.kind === 'image' && caret >= entry.start && caret <= entry.end);
     return reference?.path ?? null;
@@ -1416,6 +1418,7 @@ export function NativeComposer({
                             }}
                             references={references}
                             parsedFor={text}
+                            parseAnswered={parseAnswered}
                             parse={parseDraftReferences}
                             placeholder={placeholder}
                             collapsed={collapsed}
