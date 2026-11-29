@@ -219,11 +219,6 @@
       "icon": "arrow-up",
       "label": "Move Up"
     },
-    "newTab": {
-      "hotkey": "openBrowserPane",
-      "icon": "world",
-      "label": "New Tab"
-    },
     "newTerminal": {
       "icon": "terminal-2",
       "label": "New Terminal"
@@ -924,8 +919,7 @@
         "tiles": [
           "renameProject",
           "addWorktree",
-          "newTerminal",
-          "newTab"
+          "newTerminal"
         ]
       },
       {
