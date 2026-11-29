@@ -94,6 +94,8 @@ export type ChatCoreEvent =
    * showing it again catches them up. A core older than this event refuses it (`badEvent`) and
    * keeps every timer running, as before. */
   | { type: 'visibility'; shown: boolean }
+  /** Whether this chat is focused in an active window (gx-chat-core `announcements.rs`). */
+  | { type: 'focus'; focused: boolean }
   /** The computer the session runs on (`computer.ts`): the offline card and held messages. A core
    * older than this event refuses it (`badEvent`) and keeps its old wording. */
   | { type: 'computerChanged'; computer: import('./computer').ChatSessionComputer | null }

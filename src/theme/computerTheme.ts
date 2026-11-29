@@ -19,7 +19,6 @@ import {
   type GhostexSettings,
   type TerminalBackgroundMode,
 } from '../settings/store';
-import { THEME_PRESETS } from './presets';
 import {
   clampDarkThemeDepth,
   clampLightThemeDepth,
@@ -47,7 +46,6 @@ import {
   resolveRoleOverBase,
   rolesForAppearance,
   sanitizeThemeRoles,
-  STAGE1_PRESET_TINTS,
 } from './themeRoles';
 
 const READ_TIMEOUT_MS = 10_000;
@@ -274,7 +272,7 @@ export function parseComputerThemeSettings(
     resolveRoleOverBase(activeRoles.accent, previewLight, areas.workArea) ??
     (previewLight ? '#1d4f73' : '#7dd3fc');
 
-  // Detect a friendly theme name from built-in looks, named presets, or squares.
+  // Detect a friendly theme name from built-in looks or squares.
   const lookProbe = {
     darkThemePreset,
     lightThemePreset,
@@ -288,18 +286,6 @@ export function parseComputerThemeSettings(
   };
   const matchedLook = ALL_THEME_LOOKS.find((look) => look.kind !== 'default' && themeLookMatches(lookProbe, look));
   let themeName = matchedLook?.name;
-
-  if (themeName === undefined) {
-    const activeTint = (previewLight ? lightTint : darkTint).toLowerCase();
-    const matchedPreset = THEME_PRESETS.find((preset) => {
-      if ((preset.mode === 'light') !== previewLight) return false;
-      const stage1Tint = STAGE1_PRESET_TINTS[preset.id]?.tintColor.toLowerCase();
-      return activeTint === preset.tintColor.toLowerCase() || (stage1Tint !== undefined && activeTint === stage1Tint);
-    });
-    if (matchedPreset !== undefined && (previewLight ? lightThemePreset : darkThemePreset) === 'custom') {
-      themeName = matchedPreset.name;
-    }
-  }
 
   if (themeName === undefined) {
     const activeSquareId = previewLight ? lightThemePreset : darkThemePreset;

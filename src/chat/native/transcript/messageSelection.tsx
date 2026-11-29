@@ -29,8 +29,7 @@ export const MESSAGE_TEXT_SELECTABLE = Platform.OS === 'android';
 export const OWNS_HOLD = 'ghostexOwnsHold';
 
 /** What a screen reader says a message's hold does. */
-export const MESSAGE_MENU_HINT =
-  'Hold the words to select them, or hold beside them for Copy, Add to Chat and the message actions';
+export const MESSAGE_MENU_HINT = 'Hold the words to select them, or hold beside them for Copy and the message actions';
 
 const MENU_ACTIONS = [{ name: 'longpress', label: 'Message options' }];
 

@@ -18,6 +18,9 @@
  *
  * Reply (`replyToSelection`, CDXC:SessionChat 2026-10-29 DECISION on `reply_item` in the core) opens
  * `ReplySheet` once this sheet is gone: iOS cannot present one modal while another slides away.
+ *
+ * CDXC:SessionChat 2026-11-28 DECISION:
+ * The desktop's message menu was split in two (User: "Please let's separate this menu into 2 parts, one that appears when some text is selected and part that appears when [no] text is selected", desktop `native_chat/transcript_menu.rs`), and the user picked "Split on phone too" and "Reply first on phone". A prompt's or reply's menu opened from the selection bar's More shows only the selection rows for the selected words (Copy, Reply, Add to Chat, Save as Boost, in the core's order); one opened by a hold beside the words shows only the message's rows (Copy for its whole text, then its actions), with no separator. Supersedes the menu that stacked the whole message's Copy, Add to Chat and Reply over the message's actions (CDXC:SessionChat 2026-10-21 in `MessageActions.tsx`). Tool commands, side questions, links and pills keep their menus.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,11 +68,15 @@ export function TranscriptMenuSheet({
   const { query, queryAsync } = chat;
   const rows = useMemo<MenuRow[] | null>(() => {
     if (request === null || !enabled) return null;
+    // A prompt or reply with words selected (the selection bar's More): the selection rows alone,
+    // for those words, as desktop's right press with text selected.
+    const selectedOnly = request.message && request.selectedWords !== null;
+    const selection = selectedOnly ? (request.selectedWords ?? '') : request.selection;
     // A card's session name has no link and no text of its own: its card alone.
     const answer =
-      request.href === null && request.selection.length === 0
+      request.href === null && selection.length === 0
         ? []
-        : arr(query('transcriptMenu', [{ href: request.href, selection: request.selection, questionActive: active }]));
+        : arr(query('transcriptMenu', [{ href: request.href, selection, questionActive: active }]));
     const served = answer
       .map((row) => obj(row))
       .filter((row): row is MenuRow => {
@@ -80,13 +87,21 @@ export function TranscriptMenuSheet({
           (type === 'appendToDraft' || type === 'replyToSelection' || type === 'saveAsBoost' || host.serves(command))
         );
       });
-    // The message's own actions follow Copy and Add to Chat: the phone shows none of them until
-    // the message is held (desktop shows them on hover).
+    if (selectedOnly) return served.length > 0 ? served : null;
+    // The message's own actions: the phone shows none of them until the message is held (desktop
+    // shows them on hover).
     const own = request.actions.map((action, index) => ({
       label: action.label,
       iconPath: `titlebar/${action.icon}.svg`,
       command: { type: 'messageAction', index },
     }));
+    // A prompt or reply held beside its words: its own rows alone, Copy for its whole text first,
+    // as desktop's right press with nothing selected (Copy message, then the message's rows).
+    if (request.message) {
+      const copy = served.filter((row) => str(obj(row.command), 'type') === 'copyText');
+      const rows = [...copy, ...own];
+      return rows.length > 0 ? rows : null;
+    }
     const all = own.length > 0 ? [...served, ...(served.length > 0 ? [{ separator: true }] : []), ...own] : served;
     return all.length > 0 || request.mention !== null ? all : null;
   }, [active, enabled, host, query, request]);
@@ -133,7 +148,8 @@ export function TranscriptMenuSheet({
     async (rowQuote: string): Promise<string> => {
       if (request === null) return rowQuote;
       const words = replySelection(request);
-      if (words === request.selection) return rowQuote;
+      // A message's menu asked the core for the selected words already.
+      if (words === request.selection || request.message) return rowQuote;
       const answer = await queryAsync('transcriptMenu', [{ href: null, selection: words, questionActive: active }]);
       const row = arr(answer)
         .map((entry) => obj(entry))

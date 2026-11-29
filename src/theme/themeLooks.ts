@@ -105,6 +105,10 @@ function artLook(config: {
   accent: string;
   text: string;
   mutedText: string;
+  /** Status colours of a look whose own palette replaces the shared ones (Glasshouse). */
+  success?: string;
+  warning?: string;
+  danger?: string;
   terminalPalette: string;
 }): ThemeLook {
   const darkRoles: ThemeRoleMap = {
@@ -113,6 +117,9 @@ function artLook(config: {
     focusRing: config.accent,
     text: config.text,
     mutedText: config.mutedText,
+    ...(config.success ? { success: config.success } : {}),
+    ...(config.warning ? { warning: config.warning } : {}),
+    ...(config.danger ? { danger: config.danger } : {}),
   };
   return {
     id: config.id,
@@ -287,11 +294,14 @@ export const ART_THEME_LOOKS: readonly ThemeLook[] = [
     id: 'glasshouse',
     name: 'Glasshouse',
     label: 'Glasshouse',
-    tint: '#141d18',
-    work: '#17211b',
-    accent: '#b3c98c',
-    text: '#e9ebdb',
-    mutedText: '#a4b0a0',
+    tint: '#181f1a',
+    work: '#1c241e',
+    accent: '#bcd1ae',
+    text: '#e6ebe1',
+    mutedText: '#a3ae9f',
+    success: '#94c49a',
+    warning: '#d8b878',
+    danger: '#dc8a84',
     terminalPalette: 'Ghostex Everforest Dark',
   }),
   artLook({
