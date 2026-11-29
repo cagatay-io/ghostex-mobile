@@ -1344,7 +1344,7 @@ export function voiceReadOutLevelLabel(level: string): string {
 
 /**
  * The line under a level in a row's sheet: what the agent does at that level; undefined for a level the phone does not
- * know. The meanings and the question caps are server/src/voice_agent/read_out.rs's.
+ * know. The meanings are server/src/voice_agent/read_out.rs's.
  *
  * CDXC:VoiceMode 2026-11-28 WHY: "Omit" withholds only an approval's diff or command from the voice provider; for the other kinds it only changes what the agent says, so the provider still gets that text. The lines say exactly that much, so the setting never promises more privacy than it gives.
  */
@@ -1352,7 +1352,7 @@ export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): 
   if (level === 'summarize') return 'In a few words.';
   if (level === 'whole') {
     return kind === 'questions'
-      ? "The question and every option, in plain words. A question card gives the agent up to 600 characters of the question, 200 of each option and 300 of an option's description; forms and Live pages have their own limits, and what a session waits on can carry the whole question. Code, paths and links in them are summarized."
+      ? 'The question and every option, in plain words; code, paths and links in them are summarized. Long questions and options can be shortened. What a session waits on can carry the whole question.'
       : 'Read in full.';
   }
   if (level !== 'omit') return undefined;
