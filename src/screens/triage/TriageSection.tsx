@@ -348,12 +348,13 @@ function TriageCard({
               appearance={appearance}
             />
             {entry.command.length > 0 ? (
-              // CDXC:SessionChat 2026-11-29 WHY: The quick card drew the raw command cut to four lines with no count, so a long command's end and its hidden characters were out of sight one tap from Allow. It draws the chat core's display as the chat's approval cards do: markers, a counted gap, the real end and what the computer left out.
+              // CDXC:SessionChat 2026-11-29 WHY: The quick card drew the raw command cut to four lines with no count, so a long command's end and its hidden characters were out of sight one tap from Allow. It draws the chat core's display as the chat's approval cards do: markers, a counted gap, the real end and what the computer left out. Allow stays one tap away (Q183), so the command shows whole above it without scrolling: the core's compact view (start, counted gap and real end in about eight lines), not the chat's scroll box, which showed only its first eight lines (the third security review).
               <ApprovalCommandBox
                 display={entry.commandDisplay}
                 command={entry.command}
                 shell={isShellTool(entry.tool)}
                 cut={entry.commandCut}
+                compact
               />
             ) : (
               <Text style={[styles.question, { color: appearance.foreground }]}>{entry.ask}</Text>

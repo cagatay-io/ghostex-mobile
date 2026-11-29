@@ -167,7 +167,8 @@ export function triageEntry(
       return {
         kind: 'approval',
         title: card.approvalTitle || APPROVAL_TITLE_FALLBACK,
-        detail: card.approvalDetail ?? '',
+        // Drawn as plain text, so it takes the core's text with its markers written out, as the notice path does.
+        detail: card.approvalDisplay?.detail?.fullText || (card.approvalDetail ?? ''),
         command,
         commandDisplay: card.approvalDisplay?.command,
         commandCut: card.approvalDisplay?.commandCut ?? '',

@@ -1452,6 +1452,8 @@ export type ApprovalTextSpan = { kind: 'text' | 'marker' | 'gap'; text: string }
 
 export type ApprovalDisplay = {
   short?: ApprovalTextSpan[];
+  /** A smaller start + gap + end for the sessions screen's quick approval card. */
+  compact?: ApprovalTextSpan[];
   full: ApprovalTextSpan[];
   hasHidden?: boolean;
   hiddenCount?: number;

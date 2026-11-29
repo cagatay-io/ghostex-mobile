@@ -32,15 +32,22 @@ export function hasShortApprovalDisplay(display: unknown): boolean {
   return record !== null && arr(record.short).length > 0;
 }
 
+/** Whether the chat core gave `display` a compact view (`compact`), for the sessions screen's quick approval card. */
+export function hasCompactApprovalDisplay(display: unknown): boolean {
+  const record = obj(display);
+  return record !== null && arr(record.compact).length > 0;
+}
+
 export function omittedApprovalChars(display: unknown): number {
   const record = obj(display);
   return typeof record?.omittedChars === 'number' ? record.omittedChars : 0;
 }
 
-function selectSpans(display: unknown, expanded: boolean): Record<string, unknown>[] {
+function selectSpans(display: unknown, expanded: boolean, compact: boolean): Record<string, unknown>[] {
   const record = obj(display);
   if (record === null) return [];
-  const raw = !expanded && arr(record.short).length > 0 ? arr(record.short) : arr(record.full);
+  const folded = compact ? arr(record.compact) : arr(record.short);
+  const raw = !expanded && folded.length > 0 ? folded : arr(record.full);
   return raw.map(obj).filter((span): span is Record<string, unknown> => span !== null);
 }
 
@@ -58,10 +65,13 @@ export function ApprovalSpansText({
   style,
   numberOfLines,
   selectable,
+  compact = false,
 }: {
   display: unknown;
   fallback: string;
   expanded?: boolean;
+  /** Draw the core's compact view while folded (`compact`), for the quick approval card. */
+  compact?: boolean;
   prefix?: string;
   prefixStyle?: StyleProp<TextStyle>;
   style?: StyleProp<TextStyle>;
@@ -70,7 +80,7 @@ export function ApprovalSpansText({
 }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const spans = selectSpans(display, expanded);
+  const spans = selectSpans(display, expanded, compact);
   const warningHue = toneLook('warning', P.light).hue ?? P.foreground;
   const markerStyle: TextStyle = {
     color: warningHue,
@@ -124,6 +134,7 @@ export function ApprovalCommandBox({
   lessLabel = 'Show less',
   hideToggle = false,
   cut,
+  compact = false,
 }: {
   display: unknown;
   command: string;
@@ -135,28 +146,41 @@ export function ApprovalCommandBox({
   hideToggle?: boolean;
   /** What the computer left out of the command before it reached the card (`commandCut`), said under it. */
   cut?: string;
+  /**
+   * The sessions screen's quick approval card: while folded it draws the core's compact view (start, counted gap and
+   * real end in about eight lines) with no scroll box, so all of it shows above Allow.
+   */
+  compact?: boolean;
 }) {
   const styles = useStyles();
   const [localExpanded, setLocalExpanded] = useState(false);
   const expanded = controlledExpanded ?? localExpanded;
   const toggle = onToggleExpand ?? (() => setLocalExpanded((was) => !was));
-  const shortened = hasShortApprovalDisplay(display);
+  const shortened = hasShortApprovalDisplay(display) || (compact && hasCompactApprovalDisplay(display));
   const omitted = omittedApprovalChars(display);
+  const text = (
+    <ApprovalSpansText
+      display={display}
+      fallback={command}
+      expanded={expanded}
+      compact={compact}
+      prefix={shell ? '$ ' : undefined}
+      prefixStyle={styles.promptSign}
+      style={styles.commandText}
+      selectable
+    />
+  );
 
   return (
     <View style={styles.column}>
       <View style={styles.commandBox}>
-        <ScrollView style={styles.commandScroll} nestedScrollEnabled>
-          <ApprovalSpansText
-            display={display}
-            fallback={command}
-            expanded={expanded}
-            prefix={shell ? '$ ' : undefined}
-            prefixStyle={styles.promptSign}
-            style={styles.commandText}
-            selectable
-          />
-        </ScrollView>
+        {compact && !expanded ? (
+          text
+        ) : (
+          <ScrollView style={styles.commandScroll} nestedScrollEnabled>
+            {text}
+          </ScrollView>
+        )}
       </View>
       {shortened && !hideToggle ? (
         <Pressable
