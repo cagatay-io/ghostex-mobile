@@ -73,11 +73,13 @@ const MOVE_ACTIONS = [
  * symbol and a "Status" caption.
  *
  * Each row has a handle beside its switch: dragged, it moves the row; tapped, it offers Move Up, Move Down and Move to
- * top, which VoiceOver also offers on the row. Every move and every switch saves the whole held list with only that
- * entry moved or switched, each other entry keeping its switches; the entries the page does not list (the separators,
- * the status entries while grouping is off, and custom tags or separators the selected computer's catalog lacks, which
- * another computer may still know) keep their places in it. A drag let go outside the list, cancelled by the system,
- * or started on a list that has changed since writes nothing.
+ * top, which VoiceOver also offers on the row. A switch saves the whole held list with only that entry's switches
+ * changed. A move saves it with the moved entry at its new place among the listed rows, every entry keeping its
+ * switches. In both, the entries the page does not list (the separators, the status entries while grouping is off,
+ * and custom tags or separators the selected computer's catalog lacks, which another computer may still know) keep
+ * their places. Because the separators keep theirs, a move shifts the listed rows between its old and new place by
+ * one, and one of them can cross a separator. A drag let go outside the list, cancelled by the system, or started on a
+ * list that has changed since writes nothing.
  */
 export function SessionTagsSection({
   items,
