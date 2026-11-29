@@ -96,7 +96,7 @@ export async function readManagedAccounts(
   const managedRows = arr(obj(answer.value)?.accounts).filter(
     (row) => isManagedProvider(str(row, 'provider')) && isTrue(row, 'registered'),
   );
-  // Usage-only accounts (Cursor, Copilot, etc.) arrive under `usageAccounts`; older computers omit it.
+  // Usage-only accounts (Antigravity, Cursor, Copilot, etc.) arrive under `usageAccounts`; older computers omit it.
   const normalizedUsage = withUsageAccounts({ accounts: [], usageAccounts: arr(obj(answer.value)?.usageAccounts) });
   const usageRows = arr(obj(normalizedUsage)?.accounts).filter((row) => isTrue(row, 'registered'));
   const rows = [...managedRows, ...usageRows];
