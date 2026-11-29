@@ -1353,8 +1353,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
     ];
   }, [activeSession, agentActionsCapable, docsEnabled, chatTabsOnly]);
 
-  // A sideways swipe on the chat's transcript: the tab before or after it in the strip (`TabSwipe.tsx`), taken as a
-  // tap on that tab takes it. Not with two panes, whose edges and contents are their own.
+  // A sideways swipe on the chat's transcript, or anywhere on the terminal's state screen (Connecting, Connection
+  // Failed, Disconnected: `TerminalStateOverlay`): the tab before or after it in the strip (`TabSwipe.tsx`), taken as
+  // a tap on that tab takes it. Not with two panes, whose edges and contents are their own.
   const chatTabSwipe = useMemo<TabSwipe | null>(() => {
     if (twoPanes !== null || tabs.length < 2) return null;
     const neighbour = (delta: -1 | 1): TerminalTab | undefined => {
@@ -1722,6 +1723,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             onResetConnection={() => void useInventoryStore.getState().retryMachine(activeTab.machineId)}
             // Laptop pose: Retry and Reconnect above the fold, never on it; "Connecting..." clear of the not-sent sign.
             contentBottom={Math.max(foldAboveAreaBottom, notSentHeight > 0 ? notSentBottom + notSentHeight + 12 : 0)}
+            swipe={chatTabSwipe}
           />
         )}
         {activeTab !== null && !chatModeActive && twoPanes === null && (
@@ -1947,7 +1949,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
               agentIcon={activeSession.agentIcon}
               agentName={activeSession.agentName.length > 0 ? activeSession.agentName : activeSession.agent}
               closeAfterDoneActive={activeSession.closeAfterDone}
-              supportsCloseAfterDone={!activeSession.isCoordinator && (closeAfterDoneOn || activeSession.closeAfterDone)}
+              supportsCloseAfterDone={
+                !activeSession.isCoordinator && (closeAfterDoneOn || activeSession.closeAfterDone)
+              }
               visible
               sessionTitle={agentSessionTitle}
               remainingLabel={activeSession.delayedSendRemainingLabel}
