@@ -1,5 +1,5 @@
 import { isChannelRefusal } from '../remote/channelBudget';
-import { execRemoteCommand } from '../remote/commands';
+import { WSL_PROBE_FAILED_CODE, execRemoteCommand } from '../remote/commands';
 import { ensureConnected } from '../remote/connection';
 export { ensureConnected } from '../remote/connection';
 /**
@@ -247,6 +247,12 @@ function classifyFailure(error: unknown, hasPassword: boolean): Pick<FailureSumm
   if (code === 'E_TAILSCALE_OFF') return { message: FailureCopy.tailscaleOff, reasonCode: 'noRoute' };
   if (isChannelRefusal(error) || code === 'E_BUSY' || text === FailureCopy.channelsBusy) {
     return { message: FailureCopy.channelsBusy, reasonCode: 'channelsBusy' };
+  }
+  // CDXC:RemoteMachines 2026-11-29 DECISION: User (triage Q200, issue #720): when Windows is set to
+  // WSL and `wsl.exe` fails over SSH, show its real decoded error under the WSL hint instead of
+  // hiding it behind `FailureCopy.computerRefused` (Q1410/Q1411).
+  if (code === WSL_PROBE_FAILED_CODE || text.startsWith(FailureCopy.wslUnavailable)) {
+    return { message: text.length > 0 ? text : FailureCopy.wslUnavailable, reasonCode: 'unknown' };
   }
 
   if (

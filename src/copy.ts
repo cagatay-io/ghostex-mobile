@@ -622,6 +622,7 @@ export const FailureCopy = {
   persistenceNotZmx:
     'One setting on the computer needs changing: open Ghostex Settings there and turn on keeping terminals running in the background.',
   zmxMissing: 'Part of Ghostex is missing on the computer. Reinstall Ghostex there, then try again.',
+  wslUnavailable: 'Initialize the WSL distribution selected in Windows Ghostex settings.',
   emptyOutput: 'Could not connect to the machine.',
   noJson: 'Ghostex CLI did not return JSON.',
   incompleteJson: 'Ghostex CLI returned incomplete JSON.',
