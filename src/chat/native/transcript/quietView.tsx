@@ -17,7 +17,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
+import type { Json, ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
 import { WorkCardStack } from '../cards/WorkCards';
 import { SentAgentMessageCards } from './AgentMessageCards';
@@ -25,6 +25,7 @@ import { useNativeChatUi, useTranscriptEnv } from './context';
 import { DisclosureBody, FoldPlaceProvider } from './Disclosure';
 import { Glyph } from './icons';
 import { MessageRow } from './MessageRow';
+import { PlanCards } from './PlanCard';
 import { foldPart, keptParts, lineCards, type QuietLines } from './quietLines';
 import { QuietTurnContext } from './quietTurn';
 import { QuietLine, QuietStatusMark, type QuietSegment } from './quietWork';
@@ -206,6 +207,7 @@ function KeptTail({ item, tail }: { item: TranscriptItem; tail: NonNullable<Quie
                 <QuestionExchangeCards exchanges={turn.questions} />
               )}
               <SentAgentMessageCards cards={turn.sent} />
+              <PlanCards plans={turn.plans as Json} />
               {turn.reply !== null ? <MessageRow message={turn.reply} /> : null}
             </View>
           );

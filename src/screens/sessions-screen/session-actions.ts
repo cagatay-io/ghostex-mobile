@@ -9,6 +9,7 @@ import {
   cancelDelayedSendCommand,
   closeAfterDoneCommand,
   killSessionCommand,
+  markSessionUnreadCommand,
   parkSessionCommand,
   pinSessionCommand,
   reloadSessionCommand,
@@ -28,7 +29,13 @@ import type { MenuAnchor } from '../../components/sessions/ContextMenu';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { SessionCopy } from '../../copy';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
-import { lifecycleMutation, parkMutation, pinMutation, tagMutation } from '../../sessions/sessionCommands';
+import {
+  lifecycleMutation,
+  markUnreadMutation,
+  parkMutation,
+  pinMutation,
+  tagMutation,
+} from '../../sessions/sessionCommands';
 import type { MachineRecord } from '../../machines/store';
 import type { ExportedTranscript } from '../terminal-screen/session-lookups';
 import { isRunningSession } from './sidebar-menus';
@@ -166,6 +173,16 @@ export function pinSessionAction(session: GhostexSession, isPinned: boolean): Bu
     command: pinSessionCommand(session.sessionId, isPinned),
     closeWarmSession: false,
     optimisticChange: pinMutation(session.sessionId, isPinned),
+  };
+}
+
+export function markUnreadSessionAction(session: GhostexSession): BulkSessionAction {
+  const projectId = session.projectId.length > 0 ? session.projectId : undefined;
+  return {
+    sessionId: session.sessionId,
+    command: markSessionUnreadCommand(session.sessionId, projectId),
+    closeWarmSession: false,
+    optimisticChange: markUnreadMutation(session.sessionId),
   };
 }
 

@@ -85,6 +85,7 @@ export function lineCards(lines: QuietLines, line: QuietStretch): JsonRecord[] {
 type TurnParts = {
   artifacts: ProjectedMessage[];
   questions: unknown[];
+  plans?: unknown[];
   sentMessages?: unknown[];
   final?: ProjectedMessage;
 };
@@ -95,6 +96,7 @@ export type KeptTurn = {
   id: string;
   artifacts: ProjectedMessage[];
   questions: unknown[];
+  plans: unknown[];
   sent: unknown[];
   reply: ProjectedMessage | null;
 };
@@ -119,6 +121,7 @@ export function foldPart(item: TranscriptItem, tail: { turns: QuietTurnTail[] })
     return {
       artifacts: parts.artifacts.filter((row) => !keptIds.has(row.id)),
       questions: turn.questions === true ? [] : parts.questions,
+      plans: turn.plans === true ? [] : arr(parts.plans),
       sentMessages: arr(parts.sentMessages).filter((_, at) => !sends.has(at)),
       final: turn.reply === true ? undefined : parts.final,
     };
@@ -155,6 +158,7 @@ export function keptParts(item: TranscriptItem, tail: { turns: QuietTurnTail[] }
       id,
       artifacts: parts.artifacts.filter((row) => keptIds.has(row.id)),
       questions: turn.questions === true ? parts.questions : [],
+      plans: turn.plans === true ? arr(parts.plans) : [],
       sent: (turn.sends ?? []).map((at) => sent[at]).filter((card) => card !== undefined),
       reply: turn.reply === true && parts.final !== undefined ? parts.final : null,
     });
