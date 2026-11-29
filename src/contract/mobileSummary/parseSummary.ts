@@ -509,6 +509,7 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
     quickActionsByProject: parseQuickActionsByProject(root.quickActionsByProject),
     globalQuickActions: globalQuickActionsSupported ? parseQuickActions(root.globalQuickActions) : [],
     globalQuickActionsSupported,
+    pinnedSidebarOrderSupported: isObject(root.capabilities) && root.capabilities.pinnedSidebarOrder === true,
     workspaceGroups,
     projectCollections: parseProjectCollections(root.sidebarProjectCollections),
     projectCollectionsState: isObject(root.sidebarProjectCollections) ? root.sidebarProjectCollections : null,
