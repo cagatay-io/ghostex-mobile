@@ -230,6 +230,9 @@ export function summarizeFailure(raw: unknown, hasPassword: boolean): string {
 const SOCKET_DROPPED_TEXT =
   /\bsocket error:.*\bfailed: -(?:7|13|30|43)\b|\bfailed to open channel\b|\bconnection reset by peer\b|\bbroken pipe\b/iu;
 
+/** SQLite's busy errors as gxserver forwards them ("SQLite domain-state error: database is locked"). */
+const DATABASE_BUSY_TEXT = /\bdatabase (?:table )?is (?:locked|busy)\b/iu;
+
 /** "Connection timed out" / "Operation timed out" / "connect timed out"; never `--timeout` from a usage dump. */
 const TIMED_OUT_TEXT = /\b(?:connection|operation|connect|read|dial|handshake)\s+timed out\b/iu;
 
@@ -274,6 +277,13 @@ function classifyFailure(error: unknown, hasPassword: boolean): Pick<FailureSumm
   if (lowerText.includes('could not connect to local gxserver')) {
     // The sessions list swaps in its own line for this code (store.ts).
     return { message: FailureCopy.ghostexNotRunning, reasonCode: 'ghostexNotAnswering' };
+  }
+  // CDXC:Notices 2026-11-29 DECISION: User (via Arch PM, gxserver PR #854): a busy database on the
+  // computer shows only the plain sentence, raw output only behind Details. Computers with #854 send
+  // "Ghostex was busy and couldn't finish that." followed by the raw cause in brackets; older ones
+  // send the raw "database is locked". Both read as busy, not as the computer refusing.
+  if (text.includes("Ghostex was busy and couldn't finish that") || DATABASE_BUSY_TEXT.test(text)) {
+    return { message: FailureCopy.computerBusy, reasonCode: reason('unknown') };
   }
   if (nativeCode === 'sshRefused' || text.includes('Connection refused')) {
     return { message: FailureCopy.refused, reasonCode: 'sshRefused' };
