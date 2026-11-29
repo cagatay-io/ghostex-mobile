@@ -2071,16 +2071,16 @@ export const AgentReadsCopy = {
   heading: 'What Ghostex reads',
   signInsTitle: 'Claude and Codex sign-ins',
   askLine:
-    'Ghostex reads them to show your usage and limits, claim free limit resets, open Claude cloud sessions and use ChatGPT for voice. It never changes them.',
+    'Ghostex reads them to show your usage and limits, switch accounts when one hits its limit, claim free limit resets, open Claude cloud sessions and use ChatGPT for voice.',
   detailsLine:
-    'It reads the sign-in files Claude Code and Codex keep, the copies Claude Swap and Codex Swap save and, on a Mac, their Keychain items. They go only to Anthropic or OpenAI and are never copied to your other computers.',
+    'It reads the sign-in files Claude Code and Codex keep, the copies Claude Swap and Codex Swap save and, on a Mac, their Keychain items. They go to Anthropic or OpenAI, and your Codex sign-in also to your cloud boxes.',
   allow: 'Allow',
   deny: "Don't allow",
   details: 'Details',
   lessDetails: 'Less',
   allowedLine: 'Allowed. Ghostex shows your usage and limits.',
   deniedLine:
-    'Not allowed. Usage and limits, free limit resets, Claude cloud sessions and ChatGPT voice are off. Allow turns them back on.',
+    'Not allowed. Usage and limits, account switching and badges, limit resets, Claude cloud sessions and ChatGPT voice are off. Allow turns them back on.',
   outsideChatsTitle: 'Read chats from outside Ghostex',
   outsideChatsLine:
     'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',

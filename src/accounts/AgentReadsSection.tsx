@@ -7,7 +7,7 @@
  *
  * CDXC:AgentDataAccess 2026-11-29 DECISION:
  * User (Q195 "card and switch on the phone", then Q227): the phone gets the same short Allow / Don't allow row and
- * the switch, in JavaScript only, so it ships over the air. Don't allow hides the accounts below, since Ghostex then
+ * the switch, in JavaScript only, so it ships over the air. Don't allow hides the Claude and Codex accounts below (Cursor and Copilot stay), since Ghostex then
  * reads none. A computer whose Ghostex is older answers `notFound`, and one that can't be reached answers nothing:
  * the section is left out, since there is nothing it could change there.
  * SEE-ALSO: server/src/agent_data_access.rs (the decisions and `read_endpoint_value`),

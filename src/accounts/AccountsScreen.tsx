@@ -361,8 +361,9 @@ export function AccountsBody({
       ) : null}
       {job === null && jobError !== null ? <Text style={styles.paragraph}>{jobError}</Text> : null}
 
-      {reading.kind === 'accounts' && !signInsDenied ? (
+      {reading.kind === 'accounts' ? (
         <AccountsListSection
+          signInsDenied={signInsDenied}
           accounts={reading.accounts}
           computer={computer}
           signingIn={signingIn}
@@ -389,12 +390,15 @@ export function AccountsBody({
 }
 
 function AccountsListSection({
+  signInsDenied,
   accounts,
   computer,
   signingIn,
   onReconnect,
   onAdd,
 }: {
+  /** Don't allow is chosen: no Claude or Codex account is read, so only Cursor and Copilot show. */
+  signInsDenied: boolean;
   accounts: readonly ManagedAccount[];
   computer: string;
   signingIn: boolean;
@@ -403,11 +407,13 @@ function AccountsListSection({
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const managedAccounts = accounts.filter((account) => !account.usageOnly);
+  const managedAccounts = signInsDenied ? [] : accounts.filter((account) => !account.usageOnly);
   const usageOnlyAccounts = accounts.filter((account) => account.usageOnly);
   return (
     <>
-      {accounts.length === 0 ? <Text style={styles.paragraph}>{AccountsCopy.noAccounts(computer)}</Text> : null}
+      {accounts.length === 0 && !signInsDenied ? (
+        <Text style={styles.paragraph}>{AccountsCopy.noAccounts(computer)}</Text>
+      ) : null}
       {managedAccounts.map((account) => (
         <AccountRow
           key={`${account.provider}:${account.id}`}
@@ -417,19 +423,21 @@ function AccountsListSection({
           onReconnect={() => onReconnect(account)}
         />
       ))}
-      <View style={styles.addRow}>
-        {ACCOUNT_PROVIDERS.map((provider) => (
-          <Pressable
-            key={provider}
-            accessibilityRole="button"
-            disabled={signingIn}
-            onPress={() => onAdd(provider)}
-            style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
-          >
-            <Text style={styles.neutralLabel}>{AccountsCopy.addAccount(AccountsCopy.provider[provider])}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {signInsDenied ? null : (
+        <View style={styles.addRow}>
+          {ACCOUNT_PROVIDERS.map((provider) => (
+            <Pressable
+              key={provider}
+              accessibilityRole="button"
+              disabled={signingIn}
+              onPress={() => onAdd(provider)}
+              style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
+            >
+              <Text style={styles.neutralLabel}>{AccountsCopy.addAccount(AccountsCopy.provider[provider])}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       {usageOnlyAccounts.length > 0 ? (
         <>
           <Text style={styles.sectionHeading} accessibilityRole="header">
