@@ -475,9 +475,8 @@ export type SessionRowProps = {
    * connected (machines/computerIcons.ts, the desktop's native_sidebar/computer_mark.rs).
    */
   machineId?: string;
-  /** Main Hub per-computer folding (Ask Ghostex AI, Autopilot supervisor): lead `+N` chip or unfolded child row. */
+  /** A computer's own Ghostex AI or Autopilot supervisor row: drawn with its computer's name and icon. */
   machineFold?: MachineFoldInfo;
-  /** Toggles a Main Hub per-computer fold's `+N` chip. */
 };
 
 /**

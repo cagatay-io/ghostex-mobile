@@ -675,7 +675,18 @@ function nameHomeMachineRows(
       const item = children[idx];
       return item.type === 'SESSION' && item.machineId === leadMachineId;
     };
-    const ordered = [...indices.filter(onLead), ...indices.filter((idx) => !onLead(idx))];
+    const named = namedPerMachine(children, indices);
+    // This computer's rows first, then each other computer's in list order; a computer's named row leads its own.
+    const byMachine = [...indices.filter(onLead), ...indices.filter((idx) => !onLead(idx))];
+    const machineOf = (idx: number): string => {
+      const item = children[idx];
+      return item.type === 'SESSION' ? item.machineId : '';
+    };
+    const machineOrder = [...new Set(byMachine.map(machineOf))];
+    const ordered = machineOrder.flatMap((machineId) => {
+      const own = byMachine.filter((idx) => machineOf(idx) === machineId);
+      return [...own.filter((idx) => named.has(idx)), ...own.filter((idx) => !named.has(idx))];
+    });
     const moved = new Set<number>();
     const rows: DrawerItem[] = [];
     for (const idx of ordered) {
@@ -684,7 +695,7 @@ function nameHomeMachineRows(
         moved.add(sub);
         const item = children[sub];
         rows.push(
-          sub === idx && item.type === 'SESSION'
+          sub === idx && item.type === 'SESSION' && named.has(idx)
             ? { ...item, machineFold: { role: 'machine', machineLabel: machineLabel(item.machineId), machineId: item.machineId } }
             : item,
         );
@@ -696,6 +707,33 @@ function nameHomeMachineRows(
       ...rows,
       ...children.slice(anchor).filter((_, idx) => !moved.has(anchor + idx)),
     ];
+  }
+  /*
+   * One row per computer reads its computer's name: after a usage-limit switch Autopilot starts a new supervisor and
+   * keeps the old one asleep in the same project (gxserver autopilot_judge.rs), so a computer can have two. The awake
+   * one is named (else the newest); any other keeps its own title. Mirrors gx-core chief.rs `named_per_machine`.
+   */
+  function namedPerMachine(children: readonly DrawerItem[], indices: readonly number[]): Set<number> {
+    const best = new Map<string, number>();
+    const rank = (idx: number): [number, number] => {
+      const item = children[idx];
+      if (item.type !== 'SESSION') return [0, 0];
+      const created = Date.parse(item.session.createdAt);
+      return [item.session.isSleeping ? 0 : 1, Number.isNaN(created) ? 0 : created];
+    };
+    for (const idx of indices) {
+      const item = children[idx];
+      if (item.type !== 'SESSION') continue;
+      const current = best.get(item.machineId);
+      if (current === undefined) {
+        best.set(item.machineId, idx);
+        continue;
+      }
+      const [awake, created] = rank(idx);
+      const [bestAwake, bestCreated] = rank(current);
+      if (awake > bestAwake || (awake === bestAwake && created > bestCreated)) best.set(item.machineId, idx);
+    }
+    return new Set(best.values());
   }
   return blocks.map((block) => {
     if (block.kind === 'project') return { ...block, card: nameCard(block.card) };
