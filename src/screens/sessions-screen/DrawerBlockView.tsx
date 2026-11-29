@@ -73,7 +73,6 @@ export type DrawerBlockActions = {
   toggleSessionKind: (machineId: string, item: SessionKindLabelItem) => void;
   toggleCoordinator: (machineId: string, item: SessionItem) => void;
   toggleCoordinatorOlder: (machineId: string, coordinatorKey: string) => void;
-  toggleMachineFold: (machineId: string, foldKey: string) => void;
   /** A coordinator's merged-worktrees banner was answered (CleanupBanner.tsx), on `banner.machineId`. */
   answerCleanupThreads: (banner: CleanupBannerModel, answer: WorkCleanupThreadsAnswer) => void;
   openSession: (machineId: string, item: SessionItem) => void;
@@ -166,13 +165,12 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   const sessionRow = (item: SessionItem, tag?: string, treeAnchor?: number): ReactElement => {
     const rowMachineId = item.machineId;
     const key = sessionKey(rowMachineId, item.session.sessionId);
-    const foldContainsActive = item.machineFold?.role === 'lead' && item.machineFold.containsActive;
     return (
       <SessionRow
         key={item.key}
         session={item.session}
         capabilities={item.capabilities}
-        active={selectedSessionKey === key || item.nesting?.containsActive === true || foldContainsActive}
+        active={selectedSessionKey === key || item.nesting?.containsActive === true}
         expandedGroupSurface={props.rowSurface}
         sidebarBackground={props.appearance.background}
         sidebarForeground={props.appearance.foreground}
@@ -184,7 +182,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
         worktree={item.worktree}
         onToggleThreads={() => actions.toggleCoordinator(machineId, item)}
         machineFold={item.machineFold}
-        onToggleMachineFold={(foldKey) => actions.toggleMachineFold(machineId, foldKey)}
         workActions={actions.workChipActions(rowMachineId, item)}
         sessionLinksDisplay={linksDisplay}
         dimSleeping={dimSleeping}

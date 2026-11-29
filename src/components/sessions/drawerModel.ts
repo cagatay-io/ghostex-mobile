@@ -17,6 +17,7 @@ import {
   type CollectionHeaderItem,
   type DrawerItem,
   type ProjectHeaderItem,
+  type SessionItem,
 } from '../../contract/grouping';
 import { coordinatorRowKey } from '../../contract/coordinatorTree';
 import { creatingCopy, mergeComputers, type MergedComputers } from '../../contract/mergedComputers';
@@ -57,7 +58,6 @@ export type DrawerCollapseInput = {
   expandedCoordinatorsByMachine?: Record<string, string[]>;
   expandedCoordinatorOlderByMachine?: Record<string, string[]>;
   expandedParkedSessionKeysByMachine?: Record<string, string[]>;
-  expandedMachineFoldsByMachine?: Record<string, string[]>;
   expandedDraftSessionKeysByMachine?: Record<string, string[]>;
 };
 
@@ -260,8 +260,8 @@ function machineBlocks(
     ];
   }
   return withGbotsSection(
-    // One computer: its Ghostex AI row still reads the computer's name (`foldHomeMachineRows`).
-    foldHomeMachineRows(blocksFromItems(machine.id, items), machine.id, [machine], new Set(), selectedSessionKey),
+    // One computer: its Ghostex AI and Autopilot rows still read the computer's name (`nameHomeMachineRows`).
+    nameHomeMachineRows(blocksFromItems(machine.id, items), machine.id, [machine]),
     machine.id,
     inventory.summary,
     collapse,
@@ -605,15 +605,9 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
     selected.id,
     (machineId) => input.inventoriesByMachineId[machineId]?.summary ?? null,
   );
-  const foldedBlocks = foldHomeMachineRows(
-    blocksFromItems(selected.id, restored),
-    selected.id,
-    input.machines,
-    new Set(collapse.expandedMachineFoldsByMachine?.[selected.id] ?? []),
-    focused,
-  );
+  const namedBlocks = nameHomeMachineRows(blocksFromItems(selected.id, restored), selected.id, input.machines);
   return withGbotsSection(
-    foldedBlocks,
+    namedBlocks,
     selected.id,
     input.inventoriesByMachineId[selected.id]!.summary!,
     collapse,
@@ -623,17 +617,15 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
 }
 
 /**
- * Main Hub per-computer folding (mirroring gx-core `sidebar_view/chief.rs` `fold_home_machine_rows`):
- * with computers combined, show only the lead Ask Ghostex AI / Autopilot supervisor row with a
- * neutral `+N` chip that unfolds the other computers' rows under it, each showing its computer icon
- * and name.
+ * Ghostex AI's per-computer rows (mirroring gx-core `sidebar_view/chief.rs` `order_machine_kind`,
+ * `name_home_chief_rows`): each computer's Ask Ghostex AI row and each computer's Autopilot supervisor row reads its
+ * computer's name with the computer's icon, this computer's row first, the others after it in list order, each with
+ * its threads under it.
  */
-function foldHomeMachineRows(
+function nameHomeMachineRows(
   blocks: DrawerBlock[],
   leadMachineId: string,
   machines: readonly MachineRecord[],
-  expandedKeys: ReadonlySet<string>,
-  selectedSessionKey: string | null,
 ): DrawerBlock[] {
   const machineLabel = (machineId: string): string => {
     const record = machines.find((entry) => entry.id === machineId);
@@ -654,117 +646,29 @@ function foldHomeMachineRows(
     }
     return sub;
   };
-  const foldCard = (card: ProjectCardBlock): ProjectCardBlock => {
+  const nameCard = (card: ProjectCardBlock): ProjectCardBlock => {
     if (card.header.isHome !== true) return card;
-    let children = nameChiefRows([...card.children]);
-    const kinds: Array<{
-      kind: 'autopilot';
-      matches: (item: DrawerItem) => boolean;
-    }> = [
-      {
-        kind: 'autopilot',
-        matches: (item) =>
-          item.type === 'SESSION' && (item.nesting?.depth ?? 0) === 0 && item.isAutopilotSupervisor === true,
-      },
-    ];
-    for (const { kind, matches } of kinds) {
-      const indices: number[] = [];
-      for (let i = 0; i < children.length; i++) {
-        if (matches(children[i])) indices.push(i);
-      }
-      if (indices.length < 2) continue;
-      const leadPos = indices.findIndex((idx) => {
-        const candidate = children[idx];
-        return candidate.type === 'SESSION' && candidate.machineId === leadMachineId;
-      });
-      const leadIdx = indices[leadPos >= 0 ? leadPos : 0];
-      const leadItem = children[leadIdx];
-      if (leadItem.type !== 'SESSION') continue;
-      const otherIndices = indices.filter((idx) => {
-        if (idx === leadIdx) return false;
-        const candidate = children[idx];
-        return candidate.type === 'SESSION' && candidate.machineId !== leadItem.machineId;
-      });
-      if (otherIndices.length === 0) continue;
-      const foldKey = `${card.header.projectKey}:${kind}`;
-      const expanded = expandedKeys.has(foldKey);
-      let containsActive = false;
-      for (const childIdx of otherIndices) {
-        const childItem = children[childIdx];
-        if (childItem.type !== 'SESSION') continue;
-        if (!expanded) {
-          if (
-            selectedSessionKey === `${childItem.machineId}:${childItem.session.sessionId}` ||
-            childItem.nesting?.containsActive === true
-          ) {
-            containsActive = true;
-          }
-          const end = subtreeEnd(children, childIdx);
-          for (let sub = childIdx + 1; sub < end; sub++) {
-            const subItem = children[sub];
-            if (
-              subItem.type === 'SESSION' &&
-              selectedSessionKey === `${subItem.machineId}:${subItem.session.sessionId}`
-            ) {
-              containsActive = true;
-            }
-          }
-        } else {
-          children[childIdx] = {
-            ...childItem,
-            machineFold: {
-              role: 'child',
-              machineLabel: machineLabel(childItem.machineId),
-              machineId: childItem.machineId,
-            },
-          };
-        }
-      }
-      children[leadIdx] = {
-        ...leadItem,
-        machineFold: {
-          role: 'lead',
-          key: foldKey,
-          count: otherIndices.length,
-          expanded,
-          containsActive,
-        },
-      };
-      // Keep the lead row first and place unfolded computer rows directly under it.
-      const anchor = indices[0];
-      const moved = new Set<number>();
-      const next: DrawerItem[] = children.slice(0, anchor);
-      const leadEnd = subtreeEnd(children, leadIdx);
-      for (let idx = leadIdx; idx < leadEnd; idx++) {
-        moved.add(idx);
-        next.push(children[idx]);
-      }
-      for (const childIdx of otherIndices) {
-        const end = subtreeEnd(children, childIdx);
-        for (let idx = childIdx; idx < end; idx++) {
-          moved.add(idx);
-          if (expanded) next.push(children[idx]);
-        }
-      }
-      for (let idx = anchor; idx < children.length; idx++) {
-        if (!moved.has(idx)) next.push(children[idx]);
-      }
-      children = next;
-    }
-    return { ...card, children };
+    const chiefRows = nameMachineRows([...card.children], (item) => item.session.isChief);
+    return { ...card, children: nameMachineRows(chiefRows, (item) => item.isAutopilotSupervisor === true) };
   };
   /*
    * CDXC:Chief 2026-11-27 DECISION:
    * User (Q5286, Q5287 B): Main Hub is Ghostex AI, and each computer's agent is its own row showing only the computer's
    * name, with the computer's icon. The "+N" fold of the other computers' Ask Ghostex AI rows is gone: this computer's
-   * row comes first, then the others in list order, each with its threads under it. Autopilot keeps its fold. Mirrors
-   * gx-core sidebar_view/chief.rs (`order_machine_kind`, `name_home_chief_rows`).
+   * row comes first, then the others in list order, each with its threads under it. Mirrors gx-core
+   * sidebar_view/chief.rs (`order_machine_kind`, `name_home_chief_rows`).
+   *
+   * CDXC:Chief 2026-11-29 DECISION:
+   * User (from the phone, approved on a Live page): "Pls make auto pilot sessions show like ghostex ai sessions for
+   * each machine". The Autopilot section lists one row per computer named by its computer with its icon, as the Pinned
+   * Ghostex AI rows do; the "Autopilot supervisor" parent row with its "+N" fold is gone, on the phone and the desktop.
+   * Supersedes the 2026-11-24 fold that Autopilot kept after the Ghostex AI rows lost theirs.
    */
-  function nameChiefRows(children: DrawerItem[]): DrawerItem[] {
+  function nameMachineRows(children: DrawerItem[], matches: (item: SessionItem) => boolean): DrawerItem[] {
     const indices: number[] = [];
     for (let i = 0; i < children.length; i++) {
       const item = children[i];
-      if (item.type === 'SESSION' && (item.nesting?.depth ?? 0) === 0 && item.session.isChief) indices.push(i);
+      if (item.type === 'SESSION' && (item.nesting?.depth ?? 0) === 0 && matches(item)) indices.push(i);
     }
     if (indices.length === 0) return children;
     const onLead = (idx: number): boolean => {
@@ -794,8 +698,8 @@ function foldHomeMachineRows(
     ];
   }
   return blocks.map((block) => {
-    if (block.kind === 'project') return { ...block, card: foldCard(block.card) };
-    if (block.kind === 'collection') return { ...block, projects: block.projects.map(foldCard) };
+    if (block.kind === 'project') return { ...block, card: nameCard(block.card) };
+    if (block.kind === 'collection') return { ...block, projects: block.projects.map(nameCard) };
     return block;
   });
 }
