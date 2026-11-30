@@ -128,6 +128,10 @@ function approvalHint(agent: GbotAgentChoice | undefined): string {
   const ask = 'Ask: it asks before acting.';
   const full = "Full permissions: the agent won't ask for permission before edits or commands. At your own risk.";
   if (agent === undefined || agent.skipsAsking === null) return `${ask} Edits: it may change files. ${full}`;
+  // Pi and OMP ask before nothing, whatever the level.
+  if (agent.family === 'pi' || agent.family === 'omp') {
+    return `${agent.name} never asks before it acts, whichever level you pick.`;
+  }
   const held = agent.family === 'claude' || agent.family === 'codex';
   const edits = held ? 'Edits: it may change files.' : `Edits: ${agent.name} may still ask before edits.`;
   const fullLine = agent.skipsAsking
