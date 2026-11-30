@@ -599,7 +599,10 @@ export function NoticeCard({
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
-          : numbered
+          : // "Waiting…" while the agent signs in on the computer (gx-chat-core questions/sign_in.rs); the phone gets no link.
+            str(notice, 'signInNote').length > 0
+            ? [<PendingAnswerNote key="sign-in-wait" words={str(notice, 'signInNote')} />]
+            : numbered
             ? [
                 <Text key="number-hint" style={styles.numberHint}>
                   Tap a row to pick it
