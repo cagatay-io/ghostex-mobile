@@ -1224,6 +1224,8 @@ export type FindPromptsSearchOptions = {
   agents?: readonly string[];
   groupByDay?: boolean;
   includeFacets?: boolean;
+  /** Every agent this phone can show; gxserver sends rows of a newer agent only when it is named here. */
+  knownAgents?: readonly string[];
   limit?: number;
   offset?: number;
   project?: string;
@@ -1249,6 +1251,9 @@ export function searchAgentPromptsCommand(options?: FindPromptsSearchOptions): s
   if (project.length > 0) parts.push(`--project ${shellQuote(project)}`);
   const agents = options?.agents ?? [];
   if (agents.length > 0) parts.push(`--agents ${shellQuote(agents.join(','))}`);
+  // An older `ghostex` ignores this flag and sends the agents every phone knows.
+  const knownAgents = options?.knownAgents ?? [];
+  if (knownAgents.length > 0) parts.push(`--known-agents ${shellQuote(knownAgents.join(','))}`);
   if (options?.groupByDay !== undefined) {
     parts.push(`--group-by-day ${options.groupByDay ? 'true' : 'false'}`);
   }
