@@ -21,6 +21,8 @@ export type GbotComputerChange = { thisComputer?: true; screen?: false };
 
 export type GbotComputerViewProps = {
   name: string;
+  /** Whether Computer use off takes the screen tools away from its agent (Claude Code and Codex only). */
+  screenToolsHeld: boolean;
   load: () => Promise<GbotComputer>;
   /** Applies `change`, then answers where it works afterwards. */
   act: (change: GbotComputerChange) => Promise<GbotComputer>;
@@ -161,7 +163,9 @@ export default function GbotComputerView(props: GbotComputerViewProps): ReactEle
         <Text style={styles.line}>
           {computer.computerUse
             ? `${props.name} may open and drive apps on the computer it works on.`
-            : `${props.name}'s chats start without the screen tools. A Codex GBot at Full permissions can still run their command-line tools from a shell.`}
+            : props.screenToolsHeld
+              ? `${props.name}'s chats start without the screen tools. A Codex GBot at Full permissions can still run their command-line tools from a shell.`
+              : `${props.name} is asked not to use the screen tools. Ghostex can take them away from Claude Code and Codex only.`}
         </Text>
         {computer.computerUse ? <View style={styles.buttons}>{button('Turn off', { screen: false })}</View> : null}
       </View>

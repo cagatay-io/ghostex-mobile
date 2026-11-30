@@ -1,15 +1,15 @@
 /**
  * Settings › Voice's reads and saves of the voice agent settings, per computer id: the one read or save in flight
- * (with its deadline), the writes not settled yet, the notice after a save whose outcome is unclear, and the last
- * settings the phone really read from the computer. It lives here rather than in the page
- * (screens/settings/VoicePage.tsx), so closing and reopening Settings › Voice or switching computers never drops it;
- * an app restart loses it. The page starts reads and saves here and draws what this holds.
+ * (with its deadline), the writes not settled yet, the notice after a save whose outcome is unclear, the read-out
+ * levels such a save may still write, and the last settings the phone really read from the computer. It lives here
+ * rather than in the page (screens/settings/VoicePage.tsx), so closing and reopening Settings › Voice or switching
+ * computers never drops it; an app restart loses it. The page starts reads and saves here and draws what this holds.
  *
  * CDXC:VoiceMode 2026-11-26 DECISION: User: each computer's voice agent save state is kept in one place outside Settings › Voice: the read or save in flight and its deadline, the save the computer may still write, the notice after an unclear save, and the settings last read from the computer. An unclear save is recorded for its computer even when the page was closed or shows another computer meanwhile; reopening the page shows the notice, and a page reopened while a save or read is in flight stays locked, picker included, until that operation is answered or its deadline passes.
  * WHY: the page dropped what happened while it was closed, so leaving Settings › Voice before a save's outcome lost the notice, and a reopened page let the user switch computers while the save was still in flight.
  */
 
-import type { VoiceAgentLanguage, VoiceCallMode } from './conversation';
+import type { VoiceAgentLanguage, VoiceAgentReadOut, VoiceCallMode, VoiceReadOutKind } from './conversation';
 
 /** What a read of the computer's voice agent settings returned (`readComputerCallMode` in conversation.ts). */
 export type VoiceAgentRead = {
@@ -18,6 +18,8 @@ export type VoiceAgentRead = {
   waitForReply: boolean | null;
   /** `null`: a computer too old to have a language setting and turn words per language. */
   agentLanguage: VoiceAgentLanguage | null;
+  /** `null`: a computer without read-out settings. */
+  readOut: VoiceAgentReadOut | null;
 };
 
 /**
@@ -80,11 +82,21 @@ export type UnclearChange = {
   savedNow: VoiceAgentRead | null;
 };
 
+/**
+ * One read-out kind's saves on a computer: the levels of saves whose outcome is unclear (`unclear`: gxserver may still
+ * write them, in any order, at any time), the level the user chose last (`chosen`: the last save that was written or may
+ * have been), and, once a read showed an unclear write landing on a level other than `chosen`, that level
+ * (`overtaken`: an earlier change was applied after the user's).
+ */
+export type ReadOutWrites = { unclear: string[]; chosen?: string; overtaken?: string };
+
 type ComputerSaves = {
   operation?: VoiceAgentOperation;
   /** The last save until the phone's request for it has ended (answered or failed), whatever the page did meanwhile. */
   unsettled?: Promise<void>;
   unclear?: UnclearChange;
+  /** Per read-out kind, the writes whose outcome is unclear and what the user chose last (`ReadOutWrites`). */
+  readOutWrites?: Partial<Record<VoiceReadOutKind, ReadOutWrites>>;
   /** What the last read within its deadline returned. */
   read?: VoiceAgentRead;
 };
@@ -139,6 +151,16 @@ export function voiceAgentUnclearChange(id: string): UnclearChange | undefined {
   return computers.get(id)?.unclear;
 }
 
+/**
+ * Computer `id`'s read-out saves by kind (`ReadOutWrites`), for this app run: an unclear write stays until a read shows
+ * its level, whatever was saved or read meanwhile. The phone cannot tell when or whether gxserver writes it.
+ *
+ * CDXC:VoiceMode 2026-11-28 WHY: a save that ends with gxserver's renderer timeout (503) leaves the desktop's command queued, and the desktop applies it whenever it gets to it: after the read Try again makes, and after a later save of the same kind that succeeded, which it then overwrites. A read shows only the value saved at that moment and proves no write landed: the value can be the one from before. The page still ends its entry for a level when a read shows that level, so with the same level queued twice it can show that level as settled too early; that stays a known limit. Until a read shows the level the page never presents that kind's level as settled; if the late write landed on another level than the user's last choice, the page says an earlier change was applied after theirs, so they can set it again. Nothing is re-sent on the user's behalf. Only gxserver or the desktop settling the queued command could close this.
+ */
+export function voiceAgentReadOutWrites(id: string): Partial<Record<VoiceReadOutKind, ReadOutWrites>> {
+  return computers.get(id)?.readOutWrites ?? {};
+}
+
 /** Closes computer `id`'s notice. */
 export function closeVoiceAgentNotice(id: string): void {
   const saves = computers.get(id);
@@ -161,6 +183,19 @@ export function startVoiceAgentRead(
     if ('error' in answer) return { error: answer.error };
     saves.read = answer;
     if (saves.unclear !== undefined) saves.unclear = { ...saves.unclear, savedNow: answer };
+    const writes = saves.readOutWrites;
+    const levels = answer.readOut?.levels;
+    if (writes !== undefined && levels !== undefined) {
+      for (const [kind, entry] of Object.entries(writes) as [VoiceReadOutKind, ReadOutWrites][]) {
+        const level = levels[kind];
+        if (entry.unclear.includes(level)) {
+          // That write landed: everything saved later is ordered after it.
+          entry.unclear = entry.unclear.filter((asked) => asked !== level);
+          if (entry.chosen !== undefined && entry.chosen !== level) entry.overtaken = level;
+        }
+        if (level === entry.chosen) entry.overtaken = undefined;
+      }
+    }
     return { read: answer };
   });
   saves.operation = { kind: 'read', outcome };
@@ -169,14 +204,17 @@ export function startVoiceAgentRead(
 
 /**
  * Saves on computer `id` through `write`, which answers null when saved and a sentence otherwise. `turnWordsLanguage`
- * is set for a save of the language or of turn words: the language whose turn words it concerns. Its outcome is
- * recorded here whether or not a page still waits for it: an unclear outcome of such a save opens the notice, with
- * the last read as `Last read`. Call it only while the computer has nothing in flight and no unsettled save.
+ * is set for a save of the language or of turn words: the language whose turn words it concerns. `readOut` is set for
+ * a save of one read-out level. Its outcome is recorded here whether or not a page still waits for it: an unclear
+ * outcome of a language or turn word save opens the notice, with the last read as `Last read`; a read-out save that
+ * was written or may have been becomes that kind's `chosen` level, and an unclear one is added to its `unclear`
+ * writes (`voiceAgentReadOutWrites`). Call it only while the computer has nothing in flight and no unsettled save.
  */
 export function startVoiceAgentSave(
   id: string,
   write: () => Promise<string | null>,
   turnWordsLanguage?: string,
+  readOut?: { kind: VoiceReadOutKind; level: string },
 ): Promise<VoiceAgentSaveOutcome> {
   const saves = savesOf(id);
   assertFree(id, saves);
@@ -189,15 +227,28 @@ export function startVoiceAgentSave(
   saves.unsettled = unsettled;
   const outcome = withinDeadline(written).then((answer): VoiceAgentSaveOutcome => {
     saves.operation = undefined;
-    if (answer === null) return { kind: 'saved' };
+    if (answer === null) {
+      if (readOut !== undefined) readOutWritesOf(saves, readOut.kind).chosen = readOut.level;
+      return { kind: 'saved' };
+    }
     if (answer !== undefined && !UNCLEAR_SAVE_ANSWERS.some((pattern) => pattern.test(answer))) {
       return { kind: 'refused', error: answer };
     }
     if (turnWordsLanguage !== undefined && lastRead !== null) {
       saves.unclear = { target: turnWordsLanguage, lastRead, savedNow: null };
     }
+    if (readOut !== undefined) {
+      const entry = readOutWritesOf(saves, readOut.kind);
+      entry.chosen = readOut.level;
+      if (!entry.unclear.includes(readOut.level)) entry.unclear.push(readOut.level);
+    }
     return { kind: 'unclear', answer: answer ?? null };
   });
   saves.operation = { kind: 'save', outcome };
   return outcome;
+}
+
+function readOutWritesOf(saves: ComputerSaves, kind: VoiceReadOutKind): ReadOutWrites {
+  const writes = (saves.readOutWrites ??= {});
+  return (writes[kind] ??= { unclear: [] });
 }
