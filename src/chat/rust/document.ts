@@ -389,6 +389,8 @@ export type QuietTurnTail = {
   questions?: boolean;
   /** Its plan cards stay in view (gx-chat-core `plan_card.rs`). */
   plans?: boolean;
+  /** Its Antigravity helpers cards stay in view. */
+  helpers?: boolean;
   /** The places in its `sentMessages` of the messages that were not sent. */
   sends?: number[];
   /** Its reply stays in view. */
