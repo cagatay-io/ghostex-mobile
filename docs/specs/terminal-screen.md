@@ -94,7 +94,7 @@ Centered VStack(24): `terminal` icon 56 secondary; server name title2 semibold; 
 
 - Closing a tab disconnects immediately by default. When "Confirm before closing tabs" is enabled, show "Close Tab?" → destructive "Close" / "Cancel"; message: `This will disconnect "<title>".`
 - "Replace Trusted Host?" → "Cancel" / "Replace and Reconnect" (destructive); message includes host:port.
-- "Upload Failed" → "OK".
+- A failed upload (§5): "File Not Sent", or "File Sent, Link Missing" when only its link failed → "OK".
 
 ### Floating controls (browse mode, phone)
 
@@ -225,8 +225,9 @@ Profile: 2 rows × 7 columns, drag reorder, custom actions (≤100, title ≤24 
 - Entry: overflow menu "Send & Attach File" (paperclip), the floating Upload control and, on iOS, the Befehlspad's Upload key. Enabled only when connected. Each asks for the source first: "Photo Library" / "Choose File" / "Cancel" (on iOS the menu row waits for the menu to finish closing).
 - Picker: "Choose File" opens the document picker, any type, single selection; "Photo Library" the photo library, images, single selection.
 - Payload: read file data, filename (fallback `upload.bin`), MIME (`application/octet-stream` fallback), isImage by UTType/MIME.
-- Remote path creation (run over SSH, POSIX only):
+- Remote path creation (run over SSH, POSIX only; `set -e`, so a failed step ends it with its error and prints no path):
   ```sh
+  set -e
   tmp_base="${TMPDIR:-/tmp}"
   attachment_dir="${tmp_base%/}/ghostex-ios-attachments"
   mkdir -p "$attachment_dir"
@@ -237,7 +238,7 @@ Profile: 2 rows × 7 columns, drag reorder, custom actions (≤100, title ≤24 
   ```
 - Upload via SFTP (or exec-preferred on Darwin), permissions 0600. Delete remote file on failure.
 - On success insert into terminal (no trailing newline): `[<title>](<remotePath>)` where title = "Image #N" / "File #N" (per-kind counters).
-- Progress: icon flips to hourglass + disabled; failure → "Upload Failed" alert. Not-connected error copy: "Reconnect the terminal before uploading files."
+- Progress: the Upload control's icon turns busy (an hourglass on the floating control and the Befehlspad's Upload key, a loader in the bottom bar) and the control is disabled; so is the menu row. Failure (`uploadFailureNotice` in `uploads.ts`, texts in `src/copy/terminal.ts` `UploadFailedCopy`, the computer's name or "your computer"), one notice with "OK" only: no connection (`E_NOT_CONNECTED`, `E_UNREACHABLE`, `E_REFUSED`) → "File Not Sent", "The connection to <computer> dropped while making room for the file" (path step) or "… while sending the file" (send step), then "Reconnect it, then try again."; the path script exits with an error or prints no path → "<computer> refused to make room for the file. Try again; if it keeps failing, check <computer>."; a send that fails with `E_SFTP_FAILED` and the words "upload failed with exit status N" (iOS's words when the computer ends the send with an exit status) → "<computer> refused the file while it was being sent."; `E_TIMEOUT` or the size deadline → "<computer> took too long to make room for the file." / "Sending the file to <computer> took too long.", then "Try again in a moment."; 60 s without progress (`OwnUploadError` `noProgress`, nothing raises it yet) → "Sending the file to <computer> made no progress for 60 seconds, so Ghostex stopped. Try again."; anything else (for example `E_BUSY`, `E_CHANNEL_FAILED`, a Windows send the computer ends with an error, Android's words for an exit status, a picker that fails) → "Ghostex couldn't upload it.", with ": <words>" only for the app's own words (`OwnUploadError` `other`, "the file is no longer on this phone"). The file arrived but its reference failed (terminal: any error except `E_NOT_CONNECTED` on iOS; chat mode: the message not sent) → "File Sent, Link Missing", "The file is on <computer>; only its link was not inserted." On iOS a link the terminal cannot take (`E_NOT_CONNECTED`, `linkNotSent`) gets no notice; the native side reports it for the not-sent sign, which is tied to the session, not to one tab, and exists only while a tab with its session key is open (`notSentKeys.ts`). On Android that error is a failed reference. A dismissed picker shows nothing. A failed path, send or reference step, in the terminal view (also in chat mode) and in the chat box, writes an app log line: `Upload: <machine>: <where>: <path|send|reference> step failed (<code, exit or "error">[: <error>])`; identical lines in a row fold as `logAppEvent` does; the chat box's first attempt is marked "; retried" and its retry "; the retry"; the error text, if any, has the upload's own names (as picked, sanitized, its local path and URI, its path on the computer) replaced by `<file>` and a long text shortened. A failed picker and the iOS `linkNotSent` write no such line. Text from the computer or the phone's native layer is not shown in the notice.
 
 ## 6. Session plumbing (UI-side)
 
