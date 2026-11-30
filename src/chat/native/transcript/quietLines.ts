@@ -86,9 +86,13 @@ type TurnParts = {
   artifacts: ProjectedMessage[];
   questions: unknown[];
   plans?: unknown[];
+  workflows?: unknown[];
   sentMessages?: unknown[];
   final?: ProjectedMessage;
 };
+
+/** Whether a workflow card id is an Antigravity helpers card's (the core's `HELPERS_CARD_PREFIX`). */
+const isHelpersCard = (id: unknown) => typeof id === 'string' && id.startsWith('antigravity-helpers-');
 
 /** What one turn keeps in view after its line. */
 export type KeptTurn = {
@@ -99,6 +103,8 @@ export type KeptTurn = {
   plans: unknown[];
   sent: unknown[];
   reply: ProjectedMessage | null;
+  /** The ids of its Antigravity helpers cards, which stay in view (the core's `helpers`). */
+  helpers: string[];
 };
 
 function turnsOf(item: TranscriptItem): { id: string; parts: TurnParts }[] {
@@ -122,6 +128,8 @@ export function foldPart(item: TranscriptItem, tail: { turns: QuietTurnTail[] })
       artifacts: parts.artifacts.filter((row) => !keptIds.has(row.id)),
       questions: turn.questions === true ? [] : parts.questions,
       plans: turn.plans === true ? [] : arr(parts.plans),
+      workflows:
+        turn.helpers === true ? arr(parts.workflows).filter((id) => !isHelpersCard(id)) : arr(parts.workflows),
       sentMessages: arr(parts.sentMessages).filter((_, at) => !sends.has(at)),
       final: turn.reply === true ? undefined : parts.final,
     };
@@ -161,6 +169,7 @@ export function keptParts(item: TranscriptItem, tail: { turns: QuietTurnTail[] }
       plans: turn.plans === true ? arr(parts.plans) : [],
       sent: (turn.sends ?? []).map((at) => sent[at]).filter((card) => card !== undefined),
       reply: turn.reply === true && parts.final !== undefined ? parts.final : null,
+      helpers: turn.helpers === true ? (arr(parts.workflows).filter(isHelpersCard) as string[]) : [],
     });
   }
   return kept;

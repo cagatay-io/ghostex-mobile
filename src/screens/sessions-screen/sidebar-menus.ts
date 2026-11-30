@@ -312,15 +312,27 @@ function transcriptAgent(candidates: readonly string[]): string | null {
       case 'deepseek':
       case 'deepseek harness':
         return 'dsh';
+      case 'kiro':
+      case 'kiro-cli':
+      case 'kiro cli':
+      case 'fx':
+      case 'acp':
+        return 'acp';
       case 'command-code':
       case 'commandcode':
       case 'command code':
         return 'command-code';
       default:
+        if (isLocalAcpAgentLabel(candidate.trim().toLowerCase())) return 'acp';
         break;
     }
   }
   return null;
+}
+
+/** gx-protocol `is_local_acp_agent_label`: a saved Any ACP agent's id, `acp-<id>`. */
+function isLocalAcpAgentLabel(label: string): boolean {
+  return /^acp-[a-z0-9][a-z0-9-]{0,62}$/.test(label);
 }
 
 /** gx-core `supports_full_reload`, the rule this computer's own rows use. */

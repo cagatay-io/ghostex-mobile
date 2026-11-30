@@ -53,6 +53,9 @@ export function SubagentViewer({
   const error = str(state, 'error');
   const loading = isTrue(state, 'loading');
   const hasMore = isTrue(state, 'hasMore');
+  // The line saying the reader cannot write to this agent (the core's `readOnlyNote`:
+  // Antigravity's helpers), under the transcript and on one line.
+  const readOnlyNote = str(state, 'readOnlyNote');
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
@@ -108,6 +111,14 @@ export function SubagentViewer({
               }
             />
           ) : null}
+          {readOnlyNote.length > 0 ? (
+            <View style={styles.readOnly}>
+              <Glyph name="info-circle" size={14} color={P.muted} />
+              <Text style={styles.readOnlyText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                {readOnlyNote}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
       {menu}
@@ -161,7 +172,8 @@ function IconButton({ label, icon, onPress }: { label: string; icon: GlyphName; 
 const useStyles = themedStyles((P) => ({
   backdrop: {
     flex: 1,
-    paddingHorizontal: 12,
+    // A little wider than the 12 it had, so the read-only line fits on one line (Q5522).
+    paddingHorizontal: 6,
     justifyContent: 'center',
     backgroundColor: P.modalBackdrop,
   },
@@ -195,6 +207,21 @@ const useStyles = themedStyles((P) => ({
     fontWeight: '500',
   },
   description: {
+    color: P.muted,
+    fontSize: 12,
+  },
+  readOnly: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: P.border,
+  },
+  readOnlyText: {
+    flex: 1,
+    minWidth: 0,
     color: P.muted,
     fontSize: 12,
   },

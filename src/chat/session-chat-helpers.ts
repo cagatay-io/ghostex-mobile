@@ -35,8 +35,14 @@ const SESSION_CHAT_AGENT_IDS = new Set(SESSION_CHAT_SUPPORTED_AGENT_IDS);
 
 export function isSessionChatSupportedAgent(agentId: string): boolean {
   const normalized = agentId.trim().toLowerCase();
+  // A saved Any ACP agent runs as `acp-<id>` and reads the `acp` mirror, as the desktop's
+  // `session_chat_transcript_family` matches it by prefix.
   const transcriptAgentId =
-    normalized === 'cursor-cli' || normalized === 'cursor-agent' || normalized === 'cursor cli' ? 'cursor' : normalized;
+    normalized === 'cursor-cli' || normalized === 'cursor-agent' || normalized === 'cursor cli'
+      ? 'cursor'
+      : normalized.startsWith('acp-') && normalized.length > 4
+        ? 'acp'
+        : normalized;
   return SESSION_CHAT_AGENT_IDS.has(transcriptAgentId);
 }
 
