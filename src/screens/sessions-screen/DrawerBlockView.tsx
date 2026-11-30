@@ -213,8 +213,10 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
               accessibilityLabel="New Chat in No project"
               style={({ pressed }) => [styles.homeNewChatRow, pressed ? homeNewChatStyles.pressed : null]}
               onPress={() => {
-                if (primary !== null) actions.launchPrimary(machineId, header, primary);
-                else actions.agentMenu(machineId, header);
+                // The header's computer (`acting`): the list's own, as the one No project starts there (Q313).
+                const [onMachine, onHeader] = acting(header);
+                if (primary !== null) actions.launchPrimary(onMachine, onHeader, primary);
+                else actions.agentMenu(onMachine, onHeader);
               }}
             >
               <View style={styles.homeNewChatIcon}>
