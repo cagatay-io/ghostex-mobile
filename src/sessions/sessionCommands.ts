@@ -15,8 +15,16 @@ import type { MachineRecord } from '../machines/store';
 import { useTerminalStore } from '../terminal/sessions';
 import type { GhostexSession } from '../contract/mobileSummary';
 
-/** Agent icons whose sessions gxserver can fork (desktop sidebar parity). */
-export const FORK_AGENT_ICONS = ['codex', 'claude', 'pi', 'empryo', 'muse'];
+/** Agent icons whose sessions gxserver can fork (desktop sidebar parity, gx-core `supports_fork`). */
+export const FORK_AGENT_ICONS = ['codex', 'claude', 'copilot', 'pi', 'empryo', 'grok-build', 'muse'];
+
+/**
+ * Whether gxserver can fork a session of this agent icon: the agents above, and OpenCode while it runs
+ * Native (gx-core `supports_fork`; OpenCode forks only through its Native host).
+ */
+export function canForkAgentSession(agentIcon: string, nonCliMode: boolean | undefined): boolean {
+  return FORK_AGENT_ICONS.includes(agentIcon) || (agentIcon === 'opencode' && nonCliMode === true);
+}
 
 /**
  * True when gxserver can make a session of this agent icon (or agent id) a coordinator: any agent
