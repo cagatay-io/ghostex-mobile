@@ -318,7 +318,7 @@ function transcriptAgent(candidates: readonly string[]): string | null {
 /** gx-core `supports_full_reload`, the rule this computer's own rows use. */
 function supportsFullReload(session: GhostexSession, agentIcon: string): boolean {
   if (agentIcon === 'antigravity-cli') return session.agentSessionId.trim().length > 0;
-  return ['codex', 'claude', 'opencode', 'pi', 'cursor-cli'].includes(agentIcon);
+  return ['codex', 'claude', 'copilot', 'opencode', 'pi', 'cursor-cli'].includes(agentIcon);
 }
 
 type SessionCapabilities = {
