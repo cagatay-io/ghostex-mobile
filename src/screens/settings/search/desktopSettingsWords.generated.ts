@@ -31,6 +31,25 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "do not track"
     ]
   },
+  "antigravityIdleCompactAbove": {
+    "title": "Compact Antigravity chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
   "antigravityIdleCompaction": {
     "title": "Compact idle Antigravity chats",
     "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
@@ -142,6 +161,25 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Show Ghostex AI on all Spaces",
     "subtitle": "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.",
     "options": [],
+    "keywords": []
+  },
+  "claudeCodeIdleCompactAbove": {
+    "title": "Compact Claude Code chats above",
+    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
     "keywords": []
   },
   "claudeIdleCompactAbove": {
@@ -415,6 +453,25 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "grokIdleCompactAbove": {
+    "title": "Compact Grok Build chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
   "grokIdleCompaction": {
     "title": "Compact idle Grok Build chats",
     "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
@@ -503,6 +560,25 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Offer to compact long chats before sending",
     "subtitle": "When a chat is at or above Compact chats above and its prompt cache has expired, pressing Enter offers to compact it first to save usage (Option + Enter). For every agent with a compact command.",
     "options": [],
+    "keywords": []
+  },
+  "opencodeIdleCompactAbove": {
+    "title": "Compact OpenCode chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
     "keywords": []
   },
   "opencodeIdleCompaction": {
