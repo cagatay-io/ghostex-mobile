@@ -79,6 +79,7 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
         hue={isTrue(card, 'saved') ? SINGLE_LINE_CARD.badge.fill : undefined}
         title={str(card, 'label')}
         detail={str(card, 'closedLabel')}
+        body={str(card, 'error').length > 0 ? [<ErrorLine key="error" message={str(card, 'error')} />] : undefined}
         trailing={
           isTrue(card, 'dismissible') ? (
             <ToneButton
