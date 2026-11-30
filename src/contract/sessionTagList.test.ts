@@ -414,6 +414,74 @@ test("past a section's edge, Move Down and Move Up join the next section, crossi
   );
 });
 
+// At the list's ends a section edge counts too when the section beyond it lists nothing: the entry crosses that one
+// separator into the empty section, so a move made there can be undone with the opposite move.
+
+test('with the default list, No tag Move Up and then Move Down give the default list again (grouping on and off)', () => {
+  for (const grouping of [true, false]) {
+    // No tag, alone in the last section, joins Type as its last entry; the last section is left empty.
+    const up = heldMove(heldOf(DEFAULT_IDS), 'untagged', 'up', grouping);
+    expect(up).toEqual(movedBefore(DEFAULT_IDS, same, 'untagged', 'separator-type-untagged'));
+    expect(heldMove(heldOf(up), 'untagged', 'down', grouping)).toEqual(DEFAULT_IDS);
+  }
+});
+
+test('at the top with grouping off, Favorite alone in the first section: Move Down and then Move Up give the list again', () => {
+  // High Priority and Low Priority held after the first separator: Favorite is the first section's only listed entry,
+  // after the status entries, which grouping off does not list.
+  const order = movedBefore(movedBefore(DEFAULT_IDS, same, 'high-priority', 'todo'), same, 'low-priority', 'todo');
+  expect(order.slice(6, 10)).toEqual(['favorite', 'separator-priority-progress', 'high-priority', 'low-priority']);
+  const down = heldMove(heldOf(order), 'favorite', 'down', false);
+  expect(down).toEqual(movedBefore(order, same, 'favorite', 'high-priority'));
+  expect(heldMove(heldOf(down), 'favorite', 'up', false)).toEqual(order);
+});
+
+test('a section left empty at either end is entered again: by Move Down at the bottom, by Move Up at the top', () => {
+  // Bottom, grouping on: No tag leaves the last section by Move Up and goes to the top; Design is then the last row
+  // and Move Down puts it after the separator, into the empty section.
+  const emptied = heldMove(heldOf(DEFAULT_IDS), 'untagged', 'up', true);
+  const atTop = heldMove(heldOf(emptied), 'untagged', 'top', true);
+  expect(heldMove(heldOf(atTop), 'design', 'down', true)).toEqual(movedBefore(atTop, same, 'design', null));
+  // Top, grouping off: Low Priority, High Priority and Favorite each leave the first section by Move Down, which
+  // leaves it with only the status entries, which grouping off does not list; Move Up of Favorite enters it again.
+  let list = DEFAULT_IDS;
+  for (const id of ['low-priority', 'high-priority', 'favorite']) list = heldMove(heldOf(list), id, 'down', false);
+  expect(list.slice(6, 10)).toEqual(['separator-priority-progress', 'favorite', 'high-priority', 'low-priority']);
+  expect(heldMove(heldOf(list), 'favorite', 'up', false)).toEqual(
+    movedBefore(list, same, 'favorite', 'separator-priority-progress'),
+  );
+});
+
+test('at the end of the list, Move Down and a drop below the last row cross only the nearest of two separators', () => {
+  // Type's separator and No tag's both after No tag: the last two sections are empty.
+  const order = [
+    ...DEFAULT_IDS.filter((id) => id !== 'separator-progress-type' && id !== 'separator-type-untagged'),
+    'separator-progress-type',
+    'separator-type-untagged',
+  ];
+  const expected = movedBefore(order, same, 'untagged', 'separator-type-untagged');
+  expect(heldMove(heldOf(order), 'untagged', 'down', true)).toEqual(expected);
+  expect(heldMove(heldOf(order), 'untagged', 'end', true)).toEqual(expected);
+  // At the top the same, grouping off: both separators of Priority and Progress before Favorite, after the status
+  // entries; Move Up crosses the nearer one only.
+  const topOrder = [
+    ...DEFAULT_IDS.slice(0, 6),
+    'separator-progress-type',
+    'separator-priority-progress',
+    ...DEFAULT_IDS.slice(6).filter((id) => id !== 'separator-progress-type' && id !== 'separator-priority-progress'),
+  ];
+  expect(heldMove(heldOf(topOrder), 'favorite', 'up', false)).toEqual(
+    movedBefore(topOrder, same, 'favorite', 'separator-priority-progress'),
+  );
+});
+
+test("a drop below the last row's middle, of that last row's own entry, with only a separator below, enters that section", () => {
+  const up = heldMove(heldOf(DEFAULT_IDS), 'untagged', 'up', true);
+  expect(heldMove(heldOf(up), 'untagged', 'end', true)).toEqual(DEFAULT_IDS);
+  // With nothing below the last row, it stays: nothing to write.
+  expect(moveHeldTagItem(heldOf(DEFAULT_IDS), CATALOG, 'untagged', 'end', true)).toBeNull();
+});
+
 test('Move to top puts the entry just before the first listed entry', () => {
   const held = heldOf(DEFAULT_IDS);
   expect(heldMove(held, 'testing', 'top', true)).toEqual(movedBefore(DEFAULT_IDS, same, 'testing', 'status-needs-you'));
@@ -508,7 +576,9 @@ const PROPERTY_CATALOG = {
 /**
  * One random case: every default entry and both known custom tags in a shuffled order with random switches, plus up
  * to three entries the catalog lacks (a custom tag or a separator of a newer app) and up to two repeats (a later copy
- * of an entry, with other switches) at random places; grouping on or off; a listed entry and a random move of it.
+ * of an entry, with other switches) at random places; grouping on or off; a listed entry and a random move of it. In a
+ * third of the cases a known separator is put first, in another third last, so that the section at that end lists
+ * nothing; in half of those the moved entry is the listed entry next to that empty section.
  */
 function randomCase(next: () => number) {
   const pick = <T>(list: readonly T[]): T => {
@@ -524,6 +594,14 @@ function randomCase(next: () => number) {
   for (let i = known.length - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1));
     [known[i], known[j]] = [known[j], known[i]];
+  }
+  const ends = next();
+  const end = ends < 1 / 3 ? 'first' : ends < 2 / 3 ? 'last' : null;
+  if (end !== null) {
+    const edge = pick(known.filter((entry) => idOf(entry).startsWith('separator-')));
+    known.splice(known.indexOf(edge), 1);
+    if (end === 'first') known.unshift(edge);
+    else known.push(edge);
   }
   const held = [...known];
   const unread = new Set<unknown>();
@@ -541,7 +619,8 @@ function randomCase(next: () => number) {
   }
   const grouping = next() < 0.5;
   const listed = ids(listedTagItems(normalizeTagListItems(held, PROPERTY_CATALOG), grouping));
-  const id = pick(listed);
+  const nextToEmpty = end === null || next() < 0.5 ? undefined : end === 'first' ? listed[0] : listed.at(-1);
+  const id = nextToEmpty ?? pick(listed);
   const kind = pick(['up', 'down', 'top', 'end', 'before'] as const);
   const move: TagListMove = kind === 'before' ? { before: pick(listed) } : kind;
   // The held list as written back: each repeat dropped, every other entry as held.
@@ -586,7 +665,8 @@ test('only the moved entry changes place: every other held entry keeps its order
 });
 
 test('each move lands where the requirement puts it, and a move that would not change the list writes nothing (random lists)', () => {
-  const landed = { up: 0, down: 0, top: 0, end: 0, before: 0, edge: 0, none: 0 };
+  const landed = { up: 0, down: 0, top: 0, end: 0, before: 0, edge: 0, enter: 0, none: 0 };
+  let emptyEnds = 0;
   for (const c of randomCases()) {
     const listed = new Set(ids(listedTagItems(normalizeTagListItems(c.held, PROPERTY_CATALOG), c.grouping)));
     const kept = c.kept;
@@ -595,24 +675,36 @@ test('each move lands where the requirement puts it, and a move that would not c
     const indexes = kept.map((_, index) => index);
     const from = kept.findIndex((entry) => idOf(entry) === c.id);
     const after = (index: number) => (index + 1 < kept.length ? idOf(kept[index + 1]) : null);
+    const first = indexes.find((index) => isListed(index));
+    const last = indexes.filter((index) => isListed(index)).pop();
+    // A section at either end that lists nothing: a separator before the first listed entry or after the last.
+    if (indexes.some((index) => isEdge(index) && (index < (first ?? 0) || index > (last ?? kept.length)))) emptyEnds++;
+    // Move Down: just after the listed entry below, or, when separators stand between (or only separators and unlisted
+    // entries follow), just after the nearest of them; `undefined` when neither follows.
+    const down = (): string | null | undefined => {
+      const below = indexes.find((index) => index > from && isListed(index));
+      const edge = indexes.find((index) => index > from && index < (below ?? kept.length) && isEdge(index));
+      if (edge !== undefined) landed.edge++;
+      if (edge !== undefined && below === undefined) landed.enter++;
+      const to = edge ?? below;
+      return to === undefined ? undefined : after(to);
+    };
     // The entry the moved one is put back before (`null`: at the end), or `undefined` when there is nowhere to go.
     let before: string | null | undefined;
     if (c.kind === 'up') {
       const above = indexes.filter((index) => index < from && isListed(index)).pop();
-      const edge = indexes.filter((index) => index < from && index > (above ?? from) && isEdge(index)).pop();
-      before = above === undefined ? undefined : idOf(kept[edge ?? above]);
+      const edge = indexes.filter((index) => index < from && index > (above ?? -1) && isEdge(index)).pop();
+      const to = edge ?? above;
+      before = to === undefined ? undefined : idOf(kept[to]);
       if (edge !== undefined) landed.edge++;
+      if (edge !== undefined && above === undefined) landed.enter++;
     } else if (c.kind === 'down') {
-      const below = indexes.find((index) => index > from && isListed(index));
-      const edge = indexes.find((index) => index > from && index < (below ?? from) && isEdge(index));
-      before = below === undefined ? undefined : after(edge ?? below);
-      if (edge !== undefined) landed.edge++;
+      before = down();
     } else if (c.kind === 'top') {
-      const first = indexes.find((index) => isListed(index));
       before = first === undefined || first === from ? undefined : idOf(kept[first]);
     } else if (c.kind === 'end') {
-      const last = indexes.filter((index) => isListed(index)).pop();
-      before = last === undefined || last === from ? undefined : after(last);
+      // After the last listed entry; the last listed entry itself moves as Move Down does.
+      before = last === undefined ? undefined : last === from ? down() : after(last);
     } else if (typeof c.move === 'object') {
       before = c.move.before === c.id ? undefined : c.move.before;
     }
@@ -623,8 +715,10 @@ test('each move lands where the requirement puts it, and a move that would not c
     if (unchanged) landed.none++;
     else landed[c.kind]++;
   }
-  // Every kind of move lands many times, Move Up or Down across a section's edge and moves of nothing included.
+  // Every kind of move lands many times, Move Up or Down across a section's edge, into an empty section at either end,
+  // and moves of nothing included; many lists have an empty section at either end.
   for (const count of Object.values(landed)) expect(count > 50).toBe(true);
+  expect(emptyEnds > 1000).toBe(true);
 });
 
 /**
@@ -655,7 +749,16 @@ test('a move past no entry the page does not list saves exactly the list it save
     if (next === null) continue;
     const items = normalizeTagListItems(c.held, PROPERTY_CATALOG);
     const moved = moveListedTagItem(items, c.id, c.move, c.grouping);
-    if (moved === null) throw new Error('the held move moved, the listed move did not');
+    const fromHeld = c.kept.findIndex((entry) => idOf(entry) === c.id);
+    const toHeld = next.findIndex((entry) => idOf(entry) === c.id);
+    const passedHeld = toHeld > fromHeld ? c.kept.slice(fromHeld + 1, toHeld + 1) : c.kept.slice(toHeld, fromHeld);
+    if (moved === null) {
+      // The list as read does not change: in the held list the entry passed only entries the reading leaves out (a
+      // drop on the row just below its own, with such entries between the two).
+      expect(passedHeld.length > 0 && passedHeld.every((entry) => c.unread.has(entry))).toBe(true);
+      passedUnlisted++;
+      continue;
+    }
     const isListed = (item: TagListItem | undefined) =>
       item !== undefined && item.kind !== 'separator' && (c.grouping || item.kind !== 'status');
     // In the list as read: the entries the moved one passed are all listed.
@@ -678,9 +781,6 @@ test('a move past no entry the page does not list saves exactly the list it save
     // In the held list: no entry the catalog lacks and no repeat between the old and the new place either. The old
     // save kept every such entry at its index and filled the others' indexes in order with the old move, which equals
     // `moved` here.
-    const fromHeld = c.kept.findIndex((entry) => idOf(entry) === c.id);
-    const toHeld = next.findIndex((entry) => idOf(entry) === c.id);
-    const passedHeld = toHeld > fromHeld ? c.kept.slice(fromHeld + 1, toHeld + 1) : c.kept.slice(toHeld, fromHeld);
     const span = [c.kept[fromHeld], ...passedHeld].map((entry) => c.held.indexOf(entry));
     const between = c.held.slice(Math.min(...span), Math.max(...span) + 1);
     if (between.some((entry) => c.unread.has(entry))) continue;

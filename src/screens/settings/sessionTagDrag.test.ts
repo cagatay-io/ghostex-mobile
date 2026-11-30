@@ -1,9 +1,10 @@
 /**
  * Run with `bun test src/screens/settings/sessionTagDrag.test.ts`. A Session Tags row's drag in Settings, through the
  * callbacks the screen's gesture calls (lift, drop, cancel) and the real reorder function, with the writer and the
- * stores' list stood in for: a drop inside the list writes the whole list once; a drop outside it on either axis, a
- * cancelled drag, a drop without a lift and a drag whose list changed meanwhile write nothing. Expectations come from
- * the requirements (the shared contract's drag rules), not from the code.
+ * stores' list stood in for: a drop inside the list writes the whole list once, before the row it lands on or, on the
+ * lower half of the last row, last; a drop outside it on either axis, a cancelled drag, a drop without a lift and a
+ * drag whose list changed meanwhile write nothing. The list's frame is as high as its rows together, as the page lays
+ * it out. Expectations come from the requirements (the shared contract's drag rules), not from the code.
  */
 
 // The two `as` in `screen` only type its stand-ins: the drag state's first value (`null`, later the lifted entry's id
@@ -184,12 +185,69 @@ test('a drop on the row just below its own writes nothing: the entry already sta
 test('a drop inside the list below the last row puts the entry after the last listed entry', () => {
   const s = screen();
   const rows = listedTagItems(defaultTagListItems(), true).length;
-  // The list's frame reaches two rows' height below its last row.
-  const list = { ...s.list, height: s.list.height + 2 * ROW };
+  // The list's frame is its rows and nothing else, so below the last row inside it is only the frame's bottom edge.
+  expect(s.list.height).toBe(rows * ROW);
   liftTag(s.state, s.deps, 'favorite');
-  expect(dropTag(s.state, s.deps, 'favorite', { x: list.x + 100, y: list.y + rows * ROW + ROW }, list, s.rows)).toBe(
+  expect(dropTag(s.state, s.deps, 'favorite', { x: s.list.x + 100, y: s.list.y + s.list.height }, s.list, s.rows)).toBe(
     true,
   );
   expect(ids(s.writes[0])).toEqual(defaultIdsWith('favorite', null));
   expect(s.announced).toEqual([['favorite', rows - 1]]);
+});
+
+/**
+ * The default list's listed rows laid out as the page lays them out: one after another from the list's top, in a list
+ * frame exactly as high as its rows together (no padding). The rows are of unequal heights (60 pt for the status rows,
+ * 44 pt for the others), since the page measures each row's own frame.
+ */
+function laidOut() {
+  const listed = listedTagItems(defaultTagListItems(), true);
+  const rows = new Map<string, { y: number; height: number }>();
+  let y = 0;
+  for (const item of listed) {
+    const height = item.kind === 'status' ? 60 : ROW;
+    rows.set(item.id, { y, height });
+    y += height;
+  }
+  return { listed, rows, list: { x: 16, y: 100, width: 300, height: y } };
+}
+/** A drag of `id` in the default list let go at `fraction` of the height of the listed row `row`, from its top. */
+function dropOnRow(id: string, row: string, fraction: number) {
+  const s = screen();
+  const { rows, list } = laidOut();
+  const frame = rows.get(row);
+  if (frame === undefined) throw new Error(`the default list has no row ${row}`);
+  liftTag(s.state, s.deps, id);
+  const finger = { x: list.x + 100, y: list.y + frame.y + fraction * frame.height };
+  const wrote = dropTag(s.state, s.deps, id, finger, list, rows);
+  return { wrote, writes: s.writes, announced: s.announced };
+}
+
+test('a drop on the lower half of the last row puts the entry last, after that row: nothing else reaches the end', () => {
+  const { listed, rows, list } = laidOut();
+  expect(list.height).toBe([...rows.values()].reduce((sum, row) => sum + row.height, 0));
+  const last = listed[listed.length - 1];
+  if (last === undefined) throw new Error('the default list lists no row');
+  const d = dropOnRow('favorite', last.id, 0.75);
+  expect(d.wrote).toBe(true);
+  expect(ids(d.writes[0])).toEqual(defaultIdsWith('favorite', null));
+  expect(d.announced).toEqual([['favorite', listed.length - 1]]);
+});
+
+test('a drop on the upper half of the last row puts the entry just before that row', () => {
+  const { listed } = laidOut();
+  const last = listed[listed.length - 1];
+  if (last === undefined) throw new Error('the default list lists no row');
+  const d = dropOnRow('favorite', last.id, 0.25);
+  expect(d.wrote).toBe(true);
+  expect(ids(d.writes[0])).toEqual(defaultIdsWith('favorite', last.id));
+  expect(d.announced).toEqual([['favorite', listed.length - 2]]);
+});
+
+test('a drop on either half of a row other than the last puts the entry just before that row', () => {
+  for (const fraction of [0.25, 0.75]) {
+    const d = dropOnRow('favorite', 'testing', fraction);
+    expect(d.wrote).toBe(true);
+    expect(ids(d.writes[0])).toEqual(defaultIdsWith('favorite', 'testing'));
+  }
 });
