@@ -165,6 +165,24 @@ export function searchRows(rows: MenuRow[], query: string, create: MenuSearch['c
   return kept;
 }
 
+/**
+ * The core's menu rows with their `glyph` turned into the `iconPath` the menu sheet draws, and a
+ * heading before each new `section` (a folder's branch list: Recent, Local, Remote). The new chat's bar
+ * (`WorktreeTray.tsx`) and the where pill's branch list (`cards/WherePill.tsx`) both draw them.
+ */
+export function menuRows(rows: { [key: string]: unknown }[] | null | undefined): MenuRow[] {
+  const drawn: MenuRow[] = [];
+  let section: string | null = null;
+  for (const row of rows ?? []) {
+    if (typeof row.section === 'string' && row.section.length > 0 && row.section !== section) {
+      section = row.section;
+      drawn.push({ heading: true, label: section });
+    }
+    drawn.push(typeof row.glyph === 'string' ? { ...row, iconPath: `titlebar/${row.glyph}.svg` } : row);
+  }
+  return drawn;
+}
+
 export type MenuSheetProps = {
   /** Null closes the sheet. */
   rows: MenuRow[] | null;

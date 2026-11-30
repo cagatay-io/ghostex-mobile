@@ -1434,10 +1434,26 @@ export type WherePill = {
     serverId?: string | null;
     offline?: boolean;
   };
-  /** The checkout's branch, or null (no git, a detached HEAD). */
+  /** The checkout's branch, or null (no git). Off a branch (a detached HEAD) it is null too, or
+   * "No branch" with `detached` while the branch half can pick one (`branchMenu`). */
   branch: string | null;
+  detached?: boolean;
   /** The session runs in a worktree: the branch's icon is a fork. */
   worktree: boolean;
+  /**
+   * The branch half opens a branch list (core `extras/branch_picker.rs`), or null while it only
+   * shows (an older computer, a session in a box; older cores send none). `{type: 'wherePill', do:
+   * 'branches'}` reads the list again and `revision` moves on when the answer lands. `rows` are
+   * the new chat's branch menu rows (`{label, detail, checked, section, command}`), `create` the
+   * search's "Create <name> from <from>", `busy` a switch in flight.
+   */
+  branchMenu?: {
+    loading: boolean;
+    revision: number;
+    busy: boolean;
+    rows: { [key: string]: unknown }[];
+    create?: { from: string; command: { [key: string]: unknown } } | null;
+  } | null;
   ariaLabel: string;
   /** The details: the project and computer as the header, then one row per other fact. */
   card: { title: string; subtitle: string; rows: WherePillRow[]; icon?: 'folder' | 'mainHub' | string };
