@@ -199,7 +199,7 @@ export function NoticeCard({
   if (!collapsed && signInCode !== null) {
     body.push(
       <SignInCodeBox
-        key={`sign-in-code:${str(signInCode, 'page')}`}
+        key={`sign-in-code:${str(signInCode, 'signInId')}`}
         box={signInCode}
         link={str(notice, 'signInLink')}
         dispatch={dispatch}
@@ -633,7 +633,8 @@ export function NoticeCard({
 
 /**
  * The sign-in card's Open sign-in page and code box (`signInLink`, `signInCode`). The code stays in this
- * component until Finish sends it once; it is never saved, and a new page (`key`) starts an empty box.
+ * component until Finish sends it once, for the sign-in the box belongs to (`signInId`); it is never saved, and a
+ * new sign-in (`key`) starts an empty box. Only a web page (https) opens.
  */
 function SignInCodeBox({
   box,
@@ -649,21 +650,22 @@ function SignInCodeBox({
   const [code, setCode] = useState('');
   const sending = isTrue(box, 'sending');
   const error = str(box, 'error');
+  const page = link.startsWith('https://') ? link : '';
   const finish = () => {
     const value = code.trim();
     if (value.length === 0 || sending) return;
-    dispatch({ type: 'signInCode', agentId: str(box, 'agentId'), code: value, page: str(box, 'page') });
+    dispatch({ type: 'signInCode', agentId: str(box, 'agentId'), signInId: str(box, 'signInId'), code: value });
     setCode('');
   };
   return (
     <View style={styles.signInCode}>
-      {link.length > 0 ? (
+      {page.length > 0 ? (
         <View style={styles.actionMenuButton}>
           <ToneButton
             kind="secondary"
             icon="external-link"
             label="Open sign-in page"
-            onPress={() => void Linking.openURL(link).catch(() => undefined)}
+            onPress={() => void Linking.openURL(page).catch(() => undefined)}
           />
         </View>
       ) : null}
@@ -673,7 +675,7 @@ function SignInCodeBox({
           value={code}
           onChangeText={setCode}
           editable={!sending}
-          maxLength={2048}
+          maxLength={8192}
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
