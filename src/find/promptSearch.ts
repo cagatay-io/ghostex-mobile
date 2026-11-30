@@ -43,6 +43,7 @@ export const FIND_PROMPT_AGENTS = [
   'droid',
   'omp',
   'zcode',
+  'muse',
 ] as const;
 
 export type FindPromptAgent = (typeof FIND_PROMPT_AGENTS)[number];
