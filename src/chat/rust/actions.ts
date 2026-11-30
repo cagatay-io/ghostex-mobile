@@ -78,6 +78,8 @@ export type ActionFields = {
   deleteSideChat: { sessionId?: string };
   /** Save (`secret`) or Decline (`decline: true`) of a secret request card; the value is never kept. */
   answerSecretRequest: { requestId: string; secret?: string; decline?: boolean; dismiss?: boolean };
+  /** Finish sign-in under a sign-in card's code box (core `questions/sign_in.rs`); the code is never kept. */
+  signInCode: { agentId: string; signInId: string; code: string };
   /** A button of a card the core makes above the chat box (gx-chat-core `extras/composer_cards.rs`). */
   composerCard: { card: string; do: string };
   /** One button of a thread's approval card relayed to its coordinator's chat (core `extras/relayed_approvals.rs`). */
