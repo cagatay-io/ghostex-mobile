@@ -340,49 +340,50 @@ export function ModelMenuSheet({
             contentContainerStyle={styles.tabStripContent}
             keyboardShouldPersistTaps="handled"
           >
-          {tabs.map((entry) => {
-            const id = str(entry, 'id');
-            const name = str(entry, 'name');
-            const active = isTrue(entry, 'active');
-            const handoff = isTrue(entry, 'handoff');
-            const icon = str(entry, 'icon');
-            const Icon = icon.length > 0 ? AGENT_ICONS[icon] : undefined;
-            return (
-              <Pressable
-                key={id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                // Only another agent's tab carries the handoff badge (the user's decision in render.rs); its label says what a pick does.
-                accessibilityLabel={handoff ? `${name}: picking a model hands off to ${name}` : name}
-                onPress={() => {
-                  // Each tab starts unfiltered, as Tab does on the desktop pop-up.
-                  setQuery('');
-                  dispatch({ type: 'modelMenuView', tab: id, query: '' });
-                }}
-                onLayout={(event) => {
-                  if (active) tabStrip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 48), animated: false });
-                }}
-                style={({ pressed }) => [styles.tab, pressed && !active ? styles.tabPressed : null]}
-              >
-                <View style={active ? null : styles.tabIdle}>
-                  {Icon !== undefined ? (
-                    <Icon size={19} color={agentAccent(icon, P.light)} />
-                  ) : icon.length > 0 || id !== 'favorites' ? (
-                    // An agent whose logo this app does not have yet: its initial.
-                    <Text style={styles.tabInitial}>{name.slice(0, 1).toUpperCase()}</Text>
-                  ) : (
-                    <Glyph name="star-filled" size={18} color={active ? P.menuForeground : P.ink(0.64)} />
-                  )}
-                </View>
-                {handoff ? (
-                  <View style={styles.handoff}>
-                    <Glyph name="switch-horizontal" size={10} color={P.ink(0.64)} strokeWidth={2.4} />
+            {tabs.map((entry) => {
+              const id = str(entry, 'id');
+              const name = str(entry, 'name');
+              const active = isTrue(entry, 'active');
+              const handoff = isTrue(entry, 'handoff');
+              const icon = str(entry, 'icon');
+              const Icon = icon.length > 0 ? AGENT_ICONS[icon] : undefined;
+              return (
+                <Pressable
+                  key={id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  // Only another agent's tab carries the handoff badge (the user's decision in render.rs); its label says what a pick does.
+                  accessibilityLabel={handoff ? `${name}: picking a model hands off to ${name}` : name}
+                  onPress={() => {
+                    // Each tab starts unfiltered, as Tab does on the desktop pop-up.
+                    setQuery('');
+                    dispatch({ type: 'modelMenuView', tab: id, query: '' });
+                  }}
+                  onLayout={(event) => {
+                    if (active)
+                      tabStrip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 48), animated: false });
+                  }}
+                  style={({ pressed }) => [styles.tab, pressed && !active ? styles.tabPressed : null]}
+                >
+                  <View style={active ? null : styles.tabIdle}>
+                    {Icon !== undefined ? (
+                      <Icon size={19} color={agentAccent(icon, P.light)} />
+                    ) : icon.length > 0 || id !== 'favorites' ? (
+                      // An agent whose logo this app does not have yet: its initial.
+                      <Text style={styles.tabInitial}>{name.slice(0, 1).toUpperCase()}</Text>
+                    ) : (
+                      <Glyph name="star-filled" size={18} color={active ? P.menuForeground : P.ink(0.64)} />
+                    )}
                   </View>
-                ) : null}
-                {active ? <View style={styles.underline} /> : null}
-              </Pressable>
-            );
-          })}
+                  {handoff ? (
+                    <View style={styles.handoff}>
+                      <Glyph name="switch-horizontal" size={10} color={P.ink(0.64)} strokeWidth={2.4} />
+                    </View>
+                  ) : null}
+                  {active ? <View style={styles.underline} /> : null}
+                </Pressable>
+              );
+            })}
           </ScrollView>
           {isTrue(menu, 'addAgent') ? (
             // The "+" at the row's right end, as on desktop (CDXC:AgentLauncher 2026-11-21 in
@@ -520,7 +521,11 @@ export function ModelMenuSheet({
                       onPress={() => dispatch({ type: 'modelMenuFavorite', key })}
                       style={({ pressed }) => [styles.rowButton, pressed ? styles.rowButtonPressed : null]}
                     >
-                      <Glyph name={favorite ? 'star-filled' : 'star'} size={16} color={favorite ? P.star : P.ink(0.64)} />
+                      <Glyph
+                        name={favorite ? 'star-filled' : 'star'}
+                        size={16}
+                        color={favorite ? P.star : P.ink(0.64)}
+                      />
                     </Pressable>
                   ) : null}
                 </View>
@@ -609,7 +614,11 @@ function ModeChoices({ rows, onChoose }: { rows: JsonRecord[]; onChoose: (comman
             onPress={() => {
               if (command !== null) onChoose(command);
             }}
-            style={({ pressed }) => [styles.modeChoice, pressed ? styles.tabPressed : null, off ? styles.modeOff : null]}
+            style={({ pressed }) => [
+              styles.modeChoice,
+              pressed ? styles.tabPressed : null,
+              off ? styles.modeOff : null,
+            ]}
           >
             <View style={styles.modeChoiceText}>
               <Text style={styles.modeTitle} numberOfLines={1}>
@@ -721,7 +730,14 @@ const useStyles = themedStyles((P) => ({
   modeTitle: { color: P.menuForeground, fontSize: 15 },
   modeValue: { flex: 1, textAlign: 'right', color: P.ink(0.64), fontSize: 14 },
   modeChoices: { paddingVertical: 4 },
-  modeChoice: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16, paddingVertical: 6 },
+  modeChoice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
   modeChoiceText: { flex: 1, gap: 2 },
   modeDescription: { color: P.ink(0.64), fontSize: 12.5 },
   modeCaption: { color: P.ink(0.64), fontSize: 13, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 },
@@ -739,7 +755,8 @@ const useStyles = themedStyles((P) => ({
   tabPressed: { backgroundColor: P.ink(0.06) },
   tabIdle: { opacity: 0.72 },
   addAgent: { marginLeft: 'auto' },
-  tabStrip: { flex: 1, minWidth: 0 },
+  // As tall as the bar, so the open tab's underline (2pt under the tab) is not cut off by the strip.
+  tabStrip: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
   tabStripContent: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   tabInitial: { color: P.menuForeground, fontSize: 15, fontWeight: '600' },
   handoff: {
@@ -805,7 +822,12 @@ const useStyles = themedStyles((P) => ({
   rowButton: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   rowButtonPressed: { backgroundColor: P.ink(0.08) },
   description: { color: P.ink(0.64), fontSize: 13, lineHeight: 18, paddingBottom: 6, paddingRight: 8 },
-  legacyBar: { height: LEGACY_BAR_HEIGHT, justifyContent: 'center', paddingHorizontal: 6, backgroundColor: P.ink(0.02) },
+  legacyBar: {
+    height: LEGACY_BAR_HEIGHT,
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    backgroundColor: P.ink(0.02),
+  },
   legacy: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, paddingHorizontal: 10, minHeight: 40 },
   legacyLabel: { color: P.ink(0.64), fontSize: 14 },
   applyBar: {
