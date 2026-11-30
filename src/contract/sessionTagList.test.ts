@@ -312,8 +312,13 @@ test("a custom tag's switch saves the held list the same way when the selected c
     order: ['custom-review'],
     tags: { 'custom-review': { tagId: 'custom-review', name: 'Review', icon: 'server', color: '#3366cc' } },
   };
-  const held = [...heldWithUnknownEntries(), review];
-  expect(switchHeldTagItem(held, catalog, 'custom-review', true)).toEqual(switched(held, 'custom-review', true));
+  // Held among the hand tags, not last, so that a switch which also moved it would be seen.
+  const base = heldWithUnknownEntries();
+  const held = [...base.slice(0, 12), review, ...base.slice(12)];
+  const next = switchHeldTagItem(held, catalog, 'custom-review', true);
+  expect(next.length).toBe(held.length);
+  expect(next[12]).toEqual({ ...review, enabled: true, visible: true });
+  expect(next).toEqual(switched(held, 'custom-review', true));
 });
 
 test("No tag's switch saves the held list the same way", () => {
