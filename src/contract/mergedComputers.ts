@@ -163,8 +163,11 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
   );
   // CDXC:RemoteMachines 2026-11-16 SEE-ALSO: the DECISION at gx-core merged.rs `key_of`. A project with no git origin
   // is only itself: its key names its computer and project id, so it never joins a same-named folder or repository.
+  // CDXC:Projects 2026-12-01 SEE-ALSO: the DECISION at gx-core merged.rs `is_one_no_project_entry` ("merge these 3
+  // pls (No project) like we did for Ghostex AI", Q313 "This computer"): every computer's No project is one entry.
   const keyOf = (project: GhostexProject, machineId: string): string => {
     if (project.isHome === true) return 'home:';
+    if (project.isNoProject === true) return 'no-project:';
     const identity = identityOf(project);
     if (identity.key.startsWith('dir:')) return `${identity.key}@${machineId}#${project.projectId}`;
     const folder = folderInRepository(project.path ?? '', project.gitRepositoryRootPath);

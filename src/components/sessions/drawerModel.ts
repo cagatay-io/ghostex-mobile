@@ -530,6 +530,20 @@ function withOrigins(items: DrawerItem[], merged: MergedComputers, listMachineId
         projectId: origin.session.projectId,
       };
     }
+    if (item.type === 'PROJECT_HEADER' && item.isNoProject === true) {
+      // The one No project entry names no computer (its rows carry theirs), and its New Chat starts on the list's
+      // computer, not on the copy a chat last started in (gx-core merged.rs `is_one_no_project_entry`, Q313); only a
+      // list whose computer has no No project of its own creates on the entry's first copy.
+      const copy = merged.copies.get(item.projectId)?.[0];
+      if (copy === undefined || (copy.machineId === listMachineId && copy.projectId === item.projectId)) return item;
+      const theirs = summaryOf(copy.machineId);
+      return {
+        ...item,
+        actionTarget: copy,
+        agents: theirs?.agents ?? item.agents,
+        quickActions: theirs?.quickActionsByProject[copy.projectId] ?? [],
+      };
+    }
     if (item.type === 'PROJECT_HEADER') {
       // While the list holds more than one computer every project names its computers with their icons after its
       // title, one on a single computer too (gx-core view.rs `MachineChip`, CDXC:RemoteMachines 2026-11-15 in
