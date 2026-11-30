@@ -4,6 +4,9 @@
  * (drop, Move Up, Move Down, Move to top) through the one reorder function. Expectations come from the requirements.
  */
 
+// A type-only import, which Bun drops: it loads nothing before the mocks below.
+import type { TagListItem, TagListMove } from './sessionTagList';
+
 // A `!` in these cases marks a move the case expects to happen (`moveListedTagItem` and `moveHeldTagItem` give null
 // when nothing moves) or an entry the listed list has, and an `as const` keeps literal types; neither checks anything
 // at run time. Were such a move null or such an entry missing, the case fails at the latest where it is next read (a
@@ -21,8 +24,6 @@ type Matchers = {
 declare const test: (name: string, body: () => void) => void;
 declare const expect: (value: unknown) => Matchers;
 declare const jest: { mock(specifier: string, factory: () => unknown): void };
-
-import type { TagListItem, TagListMove } from './sessionTagList';
 
 const noop = () => null;
 jest.mock('react-native', () => ({ Platform: { OS: 'ios' }, StyleSheet: { create: (styles: unknown) => styles } }));
