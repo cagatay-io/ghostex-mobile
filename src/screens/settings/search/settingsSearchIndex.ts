@@ -440,11 +440,19 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'chat',
     section: 'settings:chat:claude-code',
-    group: 'Claude Code',
+    group: 'Every agent',
     title: 'Compact chats above',
     description:
-      'The size at which an idle chat is compacted (Claude Code, Antigravity, OpenCode and Grok Build), and Ghostex offers to compact before sending or before carrying a session on.',
+      'The size at which a chat counts as long, for every agent: idle chats are compacted, and Ghostex offers to compact before sending or before carrying a session on.',
     catalog: 'claudeIdleCompactAbove',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Claude Code',
+    title: 'Compact Claude Code chats above',
+    description: "Claude Code's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'claudeCodeIdleCompactAbove',
   },
   {
     page: 'chat',
@@ -483,6 +491,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Other agents',
+    title: 'Compact Antigravity chats above',
+    description: "Antigravity's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'antigravityIdleCompactAbove',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
     title: 'Compact idle OpenCode chats',
     description: 'Ghostex compacts a long OpenCode chat that has been idle for 25 minutes.',
     catalog: 'opencodeIdleCompaction',
@@ -491,9 +507,25 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Other agents',
+    title: 'Compact OpenCode chats above',
+    description: "OpenCode's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'opencodeIdleCompactAbove',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
     title: 'Compact idle Grok Build chats',
     description: 'Ghostex compacts a long Grok Build chat that has been idle for 25 minutes.',
     catalog: 'grokIdleCompaction',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact Grok Build chats above',
+    description: "Grok Build's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'grokIdleCompactAbove',
   },
 
   // Voice
