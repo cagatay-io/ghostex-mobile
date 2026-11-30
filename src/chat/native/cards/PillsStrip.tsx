@@ -47,7 +47,7 @@ import { BoostPill, BoostSheet, registerBoostSheetOpener } from './Boosts';
 import { NativeSwitchPill } from './NativeSwitchPill';
 import { SavedDraftPill, SavedDraftSheet } from './SavedDraftPill';
 import { SentHistoryPill, SentHistorySheet } from './SentHistorySheet';
-import { WherePill, WhereSheet } from './WherePill';
+import { BranchSheet, WherePill, WhereSheet } from './WherePill';
 import { VISUAL, type ArmedAction } from './WorkingStrip';
 
 /** The new-chat "No project" and "Coordinator" toggle pills, shown at the strip's left end while a draft is idle. */
@@ -236,6 +236,16 @@ export function PillsStrip({
   const nativeSwitchReason = nativeSwitchQueued ? (document.nativeSwitch?.queuedTooltip ?? '') : '';
   const [whereOpen, setWhereOpen] = useState(false);
   const closeWhere = useCallback(() => setWhereOpen(false), []);
+  // The where pill's branch list (`BranchSheet`): the list's revision when the branch half was
+  // tapped, null while closed. The tap reads the list again, and the sheet fills when it lands.
+  const [branchAskedAt, setBranchAskedAt] = useState<number | null>(null);
+  const closeBranches = useCallback(() => setBranchAskedAt(null), []);
+  const branchRevision = where?.branchMenu?.revision ?? null;
+  const openBranches = useCallback(() => {
+    if (branchRevision === null) return;
+    chat.dispatch({ type: 'wherePill', do: 'branches' } as unknown as UserAction);
+    setBranchAskedAt(branchRevision);
+  }, [branchRevision, chat]);
   useEffect(() => {
     if (where === null) setWhereOpen(false);
   }, [where]);
@@ -340,7 +350,14 @@ export function PillsStrip({
               <DraftTogglePills toggles={draftToggles} />
             ) : null}
             {shown && where !== null ? (
-              <WherePill pill={where} tier="full" open={whereOpen} onPress={() => setWhereOpen(true)} />
+              <WherePill
+                pill={where}
+                tier="full"
+                open={whereOpen}
+                onPress={() => setWhereOpen(true)}
+                branchOpen={branchAskedAt !== null}
+                onBranchPress={openBranches}
+              />
             ) : null}
             {shown && document.nativeSwitch?.showChip === true ? (
               <NativeSwitchPill
@@ -442,6 +459,7 @@ export function PillsStrip({
         dispatch={chat.dispatch}
         {...(onOpenFolder !== undefined ? { onOpenFolder } : {})}
       />
+      <BranchSheet pill={where} askedAt={branchAskedAt} onClose={closeBranches} dispatch={chat.dispatch} />
     </>
   );
 }
