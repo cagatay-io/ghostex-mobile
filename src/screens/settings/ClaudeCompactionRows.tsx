@@ -14,6 +14,15 @@
  * Ghostex compacts at before carrying a session on (server/src/carry_on_compaction.rs). A computer whose Ghostex is older answers `notFound`: the section says to update it.
  * SEE-ALSO: server/src/agents/claude_idle_compaction.rs (where the user's decision is),
  * apps/desktop/src/app/window/settings_modal/tabs/agents/claude_context.rs.
+ *
+ * CDXC:AgentProviders 2026-11-30 DECISION:
+ * User (W58 Q283, "Add on phone"): the Compact idle chats switches of the agents Ghostex compacts
+ * itself (Antigravity, OpenCode, Grok Build: `antigravityIdleCompaction`, `opencodeIdleCompaction`,
+ * `grokIdleCompaction`) sit under the Claude Code rows, for the same computer, read from the same
+ * endpoint and saved the same way. A computer whose Ghostex predates them does not return them, and
+ * the group is not shown for it.
+ * SEE-ALSO: server/src/agents/idle_compaction.rs (where the user's decision is),
+ * apps/desktop/src/app/window/settings_modal/tabs/agents/idle_compaction.rs.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -62,7 +71,18 @@ type Values = {
   claudeOneHourPromptCache: boolean;
   /** Null: the computer's Ghostex predates the switch, so the row is not shown. */
   compactWorkersBeforeReturn: boolean | null;
+  /** Null: the computer's Ghostex predates the switch, so the row is not shown. */
+  antigravityIdleCompaction: boolean | null;
+  opencodeIdleCompaction: boolean | null;
+  grokIdleCompaction: boolean | null;
 };
+
+/** The agents Ghostex compacts itself, in the desktop's order, with their desktop row titles. */
+const OTHER_AGENT_SWITCHES = [
+  { key: 'antigravityIdleCompaction', label: 'Compact idle Antigravity chats' },
+  { key: 'opencodeIdleCompaction', label: 'Compact idle OpenCode chats' },
+  { key: 'grokIdleCompaction', label: 'Compact idle Grok Build chats' },
+] as const;
 
 type Loaded = { kind: 'loading' } | { kind: 'values'; values: Values } | { kind: 'failed'; message: string };
 
@@ -92,6 +112,11 @@ async function readValues(machine: MachineRecord): Promise<Loaded> {
       claudeOneHourPromptCache: result.oneHourPromptCache === true,
       compactWorkersBeforeReturn:
         typeof result.compactWorkersBeforeReturn === 'boolean' ? result.compactWorkersBeforeReturn : null,
+      antigravityIdleCompaction:
+        typeof result.antigravityIdleCompaction === 'boolean' ? result.antigravityIdleCompaction : null,
+      opencodeIdleCompaction:
+        typeof result.opencodeIdleCompaction === 'boolean' ? result.opencodeIdleCompaction : null,
+      grokIdleCompaction: typeof result.grokIdleCompaction === 'boolean' ? result.grokIdleCompaction : null,
     },
   };
 }
@@ -179,8 +204,9 @@ export function ClaudeCompactionRows() {
           {/* Shown always: the size also decides which sessions Ghostex compacts before carrying them on
               (CDXC:AgentProviders 2026-11-14 in server/src/carry_on_compaction.rs, Q3239). */}
           <Caption>
-            Compact chats above: the size at which Claude Code compacts an idle chat, and Ghostex offers to compact
-            before sending or compacts a session before carrying it on after a restart or a usage-limit reset.
+            Compact chats above: the size at which an idle chat is compacted (Claude Code, Antigravity, OpenCode and
+            Grok Build), and Ghostex offers to compact before sending or compacts a session before carrying it on
+            after a restart or a usage-limit reset.
           </Caption>
           <SegmentedRow
             label="Compact chats above"
@@ -219,6 +245,28 @@ export function ClaudeCompactionRows() {
             cache has expired offers to compact it first to save usage. Saved on {machineDisplayLabel(machine)};
             applies to Claude sessions started or resumed after you change it.
           </Caption>
+          {OTHER_AGENT_SWITCHES.some((row) => loaded.values[row.key] !== null) ? (
+            <>
+              <SectionHeader title="Other agents" />
+              {OTHER_AGENT_SWITCHES.map((row) => {
+                const value = loaded.values[row.key];
+                return value === null ? null : (
+                  <ToggleRow
+                    key={row.key}
+                    label={row.label}
+                    value={value}
+                    onValueChange={(next) => change({ [row.key]: next } as Partial<Values>)}
+                  />
+                );
+              })}
+              <Caption>
+                Antigravity, OpenCode and Grok Build don't compact an idle chat themselves, so Ghostex does it: a
+                chat at or above Compact chats above that has been idle for 25 minutes is compacted once, so your
+                next message doesn't re-read the whole chat. Auto Sleep waits for it. Saved on{' '}
+                {machineDisplayLabel(machine)}.
+              </Caption>
+            </>
+          ) : null}
         </>
       ) : null}
     </>

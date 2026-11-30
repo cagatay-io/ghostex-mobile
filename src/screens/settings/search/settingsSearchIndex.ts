@@ -443,7 +443,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: 'Claude Code',
     title: 'Compact chats above',
     description:
-      'The size at which Claude Code compacts an idle chat, and Ghostex offers to compact before sending or before carrying a session on.',
+      'The size at which an idle chat is compacted (Claude Code, Antigravity, OpenCode and Grok Build), and Ghostex offers to compact before sending or before carrying a session on.',
     catalog: 'claudeIdleCompactAbove',
   },
   {
@@ -470,6 +470,30 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Use a 1-hour prompt cache',
     description: "Ask for Claude's 1-hour prompt cache on an API key, Bedrock, Vertex or Foundry.",
     catalog: 'claudeOneHourPromptCache',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact idle Antigravity chats',
+    description: 'Ghostex compacts a long Antigravity chat that has been idle for 25 minutes.',
+    catalog: 'antigravityIdleCompaction',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact idle OpenCode chats',
+    description: 'Ghostex compacts a long OpenCode chat that has been idle for 25 minutes.',
+    catalog: 'opencodeIdleCompaction',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact idle Grok Build chats',
+    description: 'Ghostex compacts a long Grok Build chat that has been idle for 25 minutes.',
+    catalog: 'grokIdleCompaction',
   },
 
   // Voice
