@@ -16,7 +16,7 @@ import { useTerminalStore } from '../terminal/sessions';
 import type { GhostexSession } from '../contract/mobileSummary';
 
 /** Agent icons whose sessions gxserver can fork (desktop sidebar parity, gx-core `supports_fork`). */
-export const FORK_AGENT_ICONS = ['codex', 'claude', 'copilot', 'pi', 'empryo', 'grok-build'];
+export const FORK_AGENT_ICONS = ['codex', 'claude', 'copilot', 'pi', 'empryo', 'grok-build', 'muse'];
 
 /**
  * Whether gxserver can fork a session of this agent icon: the agents above, and OpenCode while it runs

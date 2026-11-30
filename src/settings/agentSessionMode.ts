@@ -28,7 +28,8 @@ export type NativeModeFamily =
   | 'hermes'
   | 'cursor'
   | 'pi'
-  | 'omp';
+  | 'omp'
+  | 'muse';
 
 export const NATIVE_MODE_AGENTS: readonly { family: NativeModeFamily; label: string }[] = [
   { family: 'claude', label: 'Claude Code' },
@@ -40,6 +41,7 @@ export const NATIVE_MODE_AGENTS: readonly { family: NativeModeFamily; label: str
   { family: 'cursor', label: 'Cursor CLI' },
   { family: 'pi', label: 'Pi Agent' },
   { family: 'omp', label: 'OMP' },
+  { family: 'muse', label: 'Muse Code' },
 ];
 
 export const SESSION_MODE_OPTIONS: readonly { value: AgentSessionMode; label: string }[] = [
@@ -81,6 +83,9 @@ export function canonicalNativeModeFamily(raw: string): NativeModeFamily | null 
     case 'omp':
     case 'oh-my-pi':
       return 'omp';
+    case 'muse':
+    case 'muse-code':
+      return 'muse';
     default:
       return null;
   }
