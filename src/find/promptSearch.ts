@@ -254,6 +254,7 @@ export async function searchFindPrompts(
       // Absent means ungrouped, which also works with a `ghostex` older than 2026-10-01 (it read `false` as true).
       groupByDay: params.groupByDay ? true : undefined,
       includeFacets: params.includeFacets,
+      knownAgents: FIND_PROMPT_AGENTS,
       limit: params.limit,
       offset: params.offset,
       project: params.project ?? undefined,
