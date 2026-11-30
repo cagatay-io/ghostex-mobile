@@ -360,8 +360,7 @@ export function ModelMenuSheet({
                     dispatch({ type: 'modelMenuView', tab: id, query: '' });
                   }}
                   onLayout={(event) => {
-                    if (active)
-                      tabStrip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 48), animated: false });
+                    if (active) tabStrip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 48), animated: false });
                   }}
                   style={({ pressed }) => [styles.tab, pressed && !active ? styles.tabPressed : null]}
                 >
@@ -521,11 +520,7 @@ export function ModelMenuSheet({
                       onPress={() => dispatch({ type: 'modelMenuFavorite', key })}
                       style={({ pressed }) => [styles.rowButton, pressed ? styles.rowButtonPressed : null]}
                     >
-                      <Glyph
-                        name={favorite ? 'star-filled' : 'star'}
-                        size={16}
-                        color={favorite ? P.star : P.ink(0.64)}
-                      />
+                      <Glyph name={favorite ? 'star-filled' : 'star'} size={16} color={favorite ? P.star : P.ink(0.64)} />
                     </Pressable>
                   ) : null}
                 </View>
@@ -614,11 +609,7 @@ function ModeChoices({ rows, onChoose }: { rows: JsonRecord[]; onChoose: (comman
             onPress={() => {
               if (command !== null) onChoose(command);
             }}
-            style={({ pressed }) => [
-              styles.modeChoice,
-              pressed ? styles.tabPressed : null,
-              off ? styles.modeOff : null,
-            ]}
+            style={({ pressed }) => [styles.modeChoice, pressed ? styles.tabPressed : null, off ? styles.modeOff : null]}
           >
             <View style={styles.modeChoiceText}>
               <Text style={styles.modeTitle} numberOfLines={1}>
@@ -730,14 +721,7 @@ const useStyles = themedStyles((P) => ({
   modeTitle: { color: P.menuForeground, fontSize: 15 },
   modeValue: { flex: 1, textAlign: 'right', color: P.ink(0.64), fontSize: 14 },
   modeChoices: { paddingVertical: 4 },
-  modeChoice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 44,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-  },
+  modeChoice: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16, paddingVertical: 6 },
   modeChoiceText: { flex: 1, gap: 2 },
   modeDescription: { color: P.ink(0.64), fontSize: 12.5 },
   modeCaption: { color: P.ink(0.64), fontSize: 13, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 },
@@ -822,12 +806,7 @@ const useStyles = themedStyles((P) => ({
   rowButton: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   rowButtonPressed: { backgroundColor: P.ink(0.08) },
   description: { color: P.ink(0.64), fontSize: 13, lineHeight: 18, paddingBottom: 6, paddingRight: 8 },
-  legacyBar: {
-    height: LEGACY_BAR_HEIGHT,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-    backgroundColor: P.ink(0.02),
-  },
+  legacyBar: { height: LEGACY_BAR_HEIGHT, justifyContent: 'center', paddingHorizontal: 6, backgroundColor: P.ink(0.02) },
   legacy: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, paddingHorizontal: 10, minHeight: 40 },
   legacyLabel: { color: P.ink(0.64), fontSize: 14 },
   applyBar: {
