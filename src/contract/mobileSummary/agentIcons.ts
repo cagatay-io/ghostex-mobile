@@ -107,6 +107,8 @@ export const AGENT_NAME_ALIASES: Readonly<Record<string, AgentIconId>> = {
   codebuddy: 'codebuddy',
   'code buddy': 'codebuddy',
   kiro: 'kiro',
+  'kiro-cli': 'kiro',
+  'kiro cli': 'kiro',
   muse: 'muse',
   'muse code': 'muse',
   'muse-code': 'muse',
