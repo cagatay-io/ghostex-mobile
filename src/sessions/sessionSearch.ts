@@ -131,6 +131,8 @@ const IGNORED_PLACEHOLDER_SESSION_TITLES: readonly string[] = [
   'kimi code session',
   'kiro session',
   'kiro cli session',
+  'muse session',
+  'muse code session',
   'omp session',
   'openclaude session',
   'open claude session',

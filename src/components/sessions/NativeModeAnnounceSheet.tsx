@@ -31,6 +31,7 @@ const NATIVE_FAMILIES = [
   'cursor',
   'pi',
   'omp',
+  'muse',
 ] as const;
 
 type BulkSwitchSummary = {

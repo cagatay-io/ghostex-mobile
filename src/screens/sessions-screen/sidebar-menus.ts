@@ -298,6 +298,10 @@ function transcriptAgent(candidates: readonly string[]): string | null {
       case 'pi':
       case 'omp':
         return 'pi';
+      case 'muse':
+      case 'muse-code':
+      case 'muse code':
+        return 'muse';
       case 'zcode':
       case 'zcode-cli':
         return 'zcode';
