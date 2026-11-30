@@ -290,7 +290,7 @@ function ComputerRow({
     <SettingsSearchAnchor label="Claude Code computer">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Claude Code settings for ${machineDisplayLabel(machine)}`}
+        accessibilityLabel={`Settings for ${machineDisplayLabel(machine)}`}
         accessibilityHint="Picks another computer"
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.row, local.computer, pressed && styles.rowPressed]}
@@ -305,7 +305,7 @@ function ComputerRow({
       </Pressable>
       <ActionSheet
         visible={open}
-        title="Change Claude Code settings on"
+        title="Change settings on"
         items={machines.map((entry) => ({
           key: entry.id,
           label: `${entry.id === machine.id ? '✓ ' : ''}${machineDisplayLabel(entry)}`,
