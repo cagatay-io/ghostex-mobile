@@ -17,6 +17,7 @@ import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { arr, isTrue, str, type JsonRecord, obj } from './json';
 import { CARD_TEXT_SIZE } from './primitives';
+import { SINGLE_LINE_CARD } from '../transcript/singleLineCard';
 import { ToneButton, ToneCard } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, useOptionalNativeChatUi, type TranscriptEnv } from '../transcript/context';
@@ -68,28 +69,25 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
   const field = useMemo<SecretField>(() => ({}), []);
   useEffect(() => () => targets?.setSecretFocused(field, false), [targets, field]);
   if (!open) {
-    // CDXC:Secrets 2026-11-30 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): a saved card's lock is the
-    // success green, and it closes with its Close button. Desktop: `secret_request_card` in secret_request.rs.
-    const saved = isTrue(card, 'saved');
+    // CDXC:Secrets 2026-11-30 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): a saved card's lock wears the
+    // done check's green, and "Got it" in its header row closes it. Desktop: `secret_request_card` in secret_request.rs.
     return (
       <ToneCard
         tone="approval"
         icon="lock"
-        hue={saved ? savedLockColor(P.light) : undefined}
+        iconOnTitle
+        hue={isTrue(card, 'saved') ? SINGLE_LINE_CARD.badge.fill : undefined}
         title={str(card, 'label')}
         detail={str(card, 'closedLabel')}
-        footerEnd={
-          isTrue(card, 'dismissible')
-            ? [
-                <ToneButton
-                  key="close"
-                  kind="secondary"
-                  label={str(card, 'closeLabel')}
-                  disabled={busy}
-                  onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, dismiss: true })}
-                />,
-              ]
-            : undefined
+        trailing={
+          isTrue(card, 'dismissible') ? (
+            <ToneButton
+              kind="secondary"
+              label={str(card, 'closeLabel')}
+              disabled={busy}
+              onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, dismiss: true })}
+            />
+          ) : undefined
         }
       />
     );
@@ -103,6 +101,7 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
     <ToneCard
       tone="approval"
       icon="lock"
+      iconOnTitle
       title={str(card, 'label')}
       detail={str(card, 'title')}
       body={[
@@ -153,11 +152,6 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
       ]}
     />
   );
-}
-
-/** The chat's success green (desktop `ChatAppearance::success`). */
-function savedLockColor(light: boolean): string {
-  return light ? '#059669' : '#34d399';
 }
 
 /**
