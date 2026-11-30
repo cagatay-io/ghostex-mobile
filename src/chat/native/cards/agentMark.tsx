@@ -17,6 +17,7 @@ const ACCENTS: Record<string, string> = {
   'factory-droid': '#ff7a1a',
   'hermes-agent': '#f3c46b',
   kiro: '#a6e3ff',
+  muse: '#0082fb',
   omp: '#c8ff62',
   openclaude: '#f0a68a',
   opencode: '#6d96c0',

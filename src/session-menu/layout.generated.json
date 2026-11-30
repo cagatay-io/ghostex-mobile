@@ -219,11 +219,6 @@
       "icon": "arrow-up",
       "label": "Move Up"
     },
-    "newTab": {
-      "hotkey": "openBrowserPane",
-      "icon": "world",
-      "label": "New Tab"
-    },
     "newTerminal": {
       "icon": "terminal-2",
       "label": "New Terminal"
@@ -252,12 +247,14 @@
     "park": {
       "altIcon": "archive",
       "altLabel": "Unpark",
+      "hotkey": "parkFocusedSession",
       "icon": "archive",
       "label": "Park"
     },
     "pin": {
       "altIcon": "pin-filled",
       "altLabel": "Unpin",
+      "hotkey": "pinFocusedSession",
       "icon": "pin-outline",
       "label": "Pin"
     },
@@ -337,6 +334,7 @@
     "snooze": {
       "altIcon": "alarm",
       "altLabel": "Unsnooze",
+      "hotkey": "snoozeFocusedSession",
       "icon": "alarm",
       "label": "Snooze"
     },
@@ -921,8 +919,7 @@
         "tiles": [
           "renameProject",
           "addWorktree",
-          "newTerminal",
-          "newTab"
+          "newTerminal"
         ]
       },
       {

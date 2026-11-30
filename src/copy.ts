@@ -395,6 +395,11 @@ export const ShortRepliesCopy = {
 export const ContextMenuCopy = {
   /** The dimmed screen around the menu, as VoiceOver names it: a tap on it closes the menu. */
   close: 'Close menu',
+  /**
+   * A session menu row whose work waits for the menu to go (Make Main Coordinator), when the menu did not report
+   * that it had gone in time: the work was dropped, not started (SessionsScreen.tsx `SESSION_MENU_DISMISS_LIMIT_MS`).
+   */
+  notStarted: "Didn't start, try again",
 } as const;
 
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
@@ -501,7 +506,8 @@ export const EasyConnectFallbackCopy = {
   label: 'Fall back to Easy Connect',
   on: (via: string) => `When ${via} can't reach it, this phone connects through Easy Connect.`,
   off: (via: string) => `Off. This phone connects over ${via} only.`,
-  undecided: (via: string) => `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
+  undecided: (via: string) =>
+    `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
   waiting: (computer: string) => `Asking ${computer} to add this phone to Easy Connect.`,
   notAdded: (computer: string) => `${computer} hasn't added this phone to Easy Connect yet.`,
   computerOff: (computer: string) =>
@@ -1980,7 +1986,7 @@ export const UsageCopy = {
   resetsLeft: (count: number) =>
     count === 0 ? 'No limit resets left' : `${count} limit ${count === 1 ? 'reset' : 'resets'} left`,
   /** Known provider display names for Home Screen widget bars and fallbacks. */
-  provider: { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', copilot: 'Copilot' },
+  provider: { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot' },
   /** A Home Screen widget bar: the provider's or, with several accounts of one provider, the account's name. */
   widgetBar: (owner: string, window: string) => `${owner} ${window}`,
 } as const;
@@ -2075,6 +2081,28 @@ export const AccountsCopy = {
   done: 'Done',
   failed: 'The sign-in did not finish.',
   close: 'Close',
+} as const;
+
+/** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */
+export const AgentReadsCopy = {
+  heading: 'What Ghostex reads',
+  signInsTitle: 'Claude and Codex sign-ins',
+  askLine:
+    'Ghostex reads them to show your usage and limits, switch accounts when one hits its limit, claim free limit resets, open Claude cloud sessions and use ChatGPT for voice.',
+  detailsLine:
+    'It reads the sign-in files Claude Code and Codex keep, the copies Claude Swap and Codex Swap save and, on a Mac, their Keychain items. They go to Anthropic or OpenAI, and your Codex sign-in also to your cloud boxes.',
+  allow: 'Allow',
+  deny: "Don't allow",
+  details: 'Details',
+  lessDetails: 'Less',
+  allowedLine: 'Allowed. Ghostex shows your usage and limits.',
+  deniedLine:
+    'Not allowed. Usage and limits, account switching and badges, limit resets, Claude cloud sessions and ChatGPT voice are off, and Allow turns them back on. Cloud boxes already running keep their copy of your Codex sign-in.',
+  outsideChatsTitle: 'Read chats from outside Ghostex',
+  outsideChatsLine:
+    'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',
+  cantReach: "Couldn't reach the computer.",
+  saveFailed: (error: string) => `Couldn't save it: ${error}`,
 } as const;
 
 /** Titles of the Settings screens that are not pages of their own (the pages' are in screens/settings/pages.ts). */
