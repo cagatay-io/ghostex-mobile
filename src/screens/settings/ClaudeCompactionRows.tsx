@@ -299,7 +299,7 @@ function ComputerRow({
           <Text style={styles.linkTitle}>{machineDisplayLabel(machine)}</Text>
           <Text
             style={styles.linkDescription}
-          >{`The Claude Code settings below are saved on ${machineName(machine)}`}</Text>
+          >{`The settings below are saved on ${machineName(machine)}`}</Text>
         </View>
         <Text style={[styles.chevron, { color: appearance.muted }]}>⌄</Text>
       </Pressable>
