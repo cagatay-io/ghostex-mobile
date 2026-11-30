@@ -33,7 +33,7 @@ import { parseGbotApi, type GbotApi } from '../../contract/gbotApi';
 import { parseGbotComputer, type GbotComputer } from '../../contract/gbotComputer';
 import { parseGbotDepartments } from '../../contract/gbotDepartments';
 import { parseGbotRoutines, type GbotRoutine } from '../../contract/gbotRoutines';
-import { parseChiefAgents } from '../../contract/chief';
+import { parseGbotAgents } from '../../contract/chief';
 import { parseGbotMemory, type GbotMemory } from '../../contract/gbotMemory';
 import { parseGbotVoiceAnswer } from '../../contract/gbotVoice';
 import { parseGbotDetails, type GbotFields } from '../../contract/gbots';
@@ -121,7 +121,7 @@ export default function GbotSettingsHost({
         if (details === null) throw new Error(`${name} could not be read. Try again in a moment.`);
         return details;
       }}
-      loadAgents={async () => parseChiefAgents((await runGhostexCli(target, chiefStatusCommand())).json)}
+      loadAgents={async () => parseGbotAgents((await runGhostexCli(target, chiefStatusCommand())).json)}
       onSave={async (fields: GbotFields) => {
         await runGhostexCli(target, gbotsEditCommand(botId, fields));
         onClose();
