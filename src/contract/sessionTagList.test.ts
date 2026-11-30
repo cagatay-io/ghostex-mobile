@@ -175,12 +175,10 @@ const flagsById = (items: ReadonlyArray<{ id: string; enabled: boolean; visible:
   Object.fromEntries(items.map((item) => [item.id, [item.enabled, item.visible]]));
 
 test('a drop, Move Up, Move Down and Move to top keep the same entries and flags in the new order', () => {
-  const listed = ids(listedTagItems(LIST, true));
-  const at = (id: string) => listed.indexOf(id);
-  const drop = moveListedTagItem(LIST, 'status-working', at('status-finished'), true)!;
-  const up = moveListedTagItem(LIST, 'bug', at('bug') - 1, true)!;
-  const down = moveListedTagItem(LIST, 'status-question', at('status-question') + 1, true)!;
-  const top = moveListedTagItem(LIST, 'status-idle', 0, true)!;
+  const drop = moveListedTagItem(LIST, 'status-working', { before: 'status-finished' }, true)!;
+  const up = moveListedTagItem(LIST, 'bug', 'up', true)!;
+  const down = moveListedTagItem(LIST, 'status-question', 'down', true)!;
+  const top = moveListedTagItem(LIST, 'status-idle', 'top', true)!;
   for (const next of [drop, up, down, top]) {
     expect(ids(next).slice().sort()).toEqual(ids(LIST).slice().sort());
     expect(flagsById(next)).toEqual(flagsById(LIST));
@@ -217,12 +215,12 @@ test('a drop, Move Up, Move Down and Move to top keep the same entries and flags
 });
 
 test('every separator keeps its place in the stored list; the others change places around them', () => {
-  for (const [id, position] of [
-    ['status-working', 0],
-    ['status-needs-you', 5],
-    ['bug', 1],
+  for (const [id, move, position] of [
+    ['status-working', 'top', 0],
+    ['status-needs-you', { before: 'status-working' }, 5],
+    ['bug', { before: 'status-question' }, 1],
   ] as const) {
-    const next = moveListedTagItem(LIST, id, position, true)!;
+    const next = moveListedTagItem(LIST, id, move, true)!;
     expect(separatorPlaces(next)).toEqual(separatorPlaces(LIST));
     expect(ids(listedTagItems(next, true))[position]).toBe(id);
   }
@@ -235,7 +233,7 @@ test('with grouping off the hidden status entries keep their places while hand t
       .filter((place) => place !== null);
   const listed = ids(listedTagItems(LIST, false));
   expect(listed.some((id) => id.startsWith('status-'))).toBe(false);
-  const next = moveListedTagItem(LIST, 'design', 0, false)!;
+  const next = moveListedTagItem(LIST, 'design', 'top', false)!;
   expect(statusPlaces(next)).toEqual(statusPlaces(LIST));
   expect(separatorPlaces(next)).toEqual(separatorPlaces(LIST));
   expect(ids(listedTagItems(next, false))[0]).toBe('design');
@@ -243,11 +241,11 @@ test('with grouping off the hidden status entries keep their places while hand t
 
 test('a move past either end, to its own place or of an unlisted entry writes nothing', () => {
   const listed = listedTagItems(LIST, true);
-  expect(moveListedTagItem(LIST, listed[0]!.id, -1, true)).toBeNull();
-  expect(moveListedTagItem(LIST, listed[listed.length - 1]!.id, listed.length, true)).toBeNull();
-  expect(moveListedTagItem(LIST, 'bug', ids(listed).indexOf('bug'), true)).toBeNull();
-  expect(moveListedTagItem(LIST, 'separator-priority-progress', 0, true)).toBeNull();
-  expect(moveListedTagItem(LIST, 'status-idle', 0, false)).toBeNull();
+  expect(moveListedTagItem(LIST, listed[0]!.id, 'up', true)).toBeNull();
+  expect(moveListedTagItem(LIST, listed[listed.length - 1]!.id, 'down', true)).toBeNull();
+  expect(moveListedTagItem(LIST, 'bug', { before: 'bug' }, true)).toBeNull();
+  expect(moveListedTagItem(LIST, 'separator-priority-progress', 'top', true)).toBeNull();
+  expect(moveListedTagItem(LIST, 'status-idle', 'top', false)).toBeNull();
 });
 
 test('The default list round-trips unchanged', () => {
@@ -263,7 +261,7 @@ test('a move keeps held entries the selected computer does not know, in place an
   const held = [custom, ...known.slice(0, 8), separator, ...known.slice(8)];
   const read = normalizeTagListItems(held, CATALOG);
   expect(ids(read).includes('custom-release')).toBe(false);
-  const next = moveHeldTagItem(held, CATALOG, 'status-working', 0, true)!;
+  const next = moveHeldTagItem(held, CATALOG, 'status-working', 'top', true)!;
   expect(next.length).toBe(held.length);
   expect(next[0]).toEqual(custom);
   expect(next[9]).toEqual(separator);
@@ -271,9 +269,9 @@ test('a move keeps held entries the selected computer does not know, in place an
   expect(ids(listedTagItems(after, true))[0]).toBe('status-working');
   expect(flagsById(after)).toEqual(flagsById(read));
   // Nothing moves: nothing to save. Without a held list, the move saves the list as read.
-  expect(moveHeldTagItem(held, CATALOG, 'status-needs-you', 0, true)).toBeNull();
-  expect(moveHeldTagItem(null, CATALOG, 'status-working', 0, true)).toEqual(
-    storedTagListItems(moveListedTagItem(defaultTagListItems(), 'status-working', 0, true)!),
+  expect(moveHeldTagItem(held, CATALOG, 'status-needs-you', 'top', true)).toBeNull();
+  expect(moveHeldTagItem(null, CATALOG, 'status-working', 'top', true)).toEqual(
+    storedTagListItems(moveListedTagItem(defaultTagListItems(), 'status-working', 'top', true)!),
   );
 });
 

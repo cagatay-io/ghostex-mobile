@@ -26,12 +26,14 @@ import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import { EMPTY_CUSTOM_SESSION_TAGS } from '../../contract/mobileSummary/model';
 import {
   isStatusTagId,
+  listedPosition,
   listedTagItems,
   moveHeldTagItem,
   normalizeTagListItems,
   switchHeldTagItem,
   type StatusTagId,
   type TagListItem,
+  type TagListMove,
 } from '../../contract/sessionTagList';
 import { SESSION_TAG_SECTIONS } from '../../contract/sessionTags';
 import { STATUS_GROUP_LOOK } from '../../contract/unified/sessionGroups';
@@ -112,15 +114,17 @@ export function SessionTagsSection({
         : (BUILTIN_LABELS[item.id] ?? catalog.tags[item.id]?.name ?? item.id);
   const setShown = (id: string, shown: boolean) =>
     setSidebarSetting('sidebarSessionTagListItems', switchHeldTagItem(items, known, id, shown));
-  const move = (item: TagListItem, position: number): void => {
-    const next = moveHeldTagItem(items, known, item.id, position, grouping);
+  const move = (item: TagListItem, to: TagListMove): void => {
+    const next = moveHeldTagItem(items, known, item.id, to, grouping);
     if (next === null) return;
     setSidebarSetting('sidebarSessionTagListItems', next);
-    AccessibilityInfo.announceForAccessibility(SessionGroupsCopy.tags.moved(label(item), position + 1));
+    AccessibilityInfo.announceForAccessibility(
+      SessionGroupsCopy.tags.moved(label(item), listedPosition(next, known, item.id, grouping) + 1),
+    );
   };
-  const onAction = (item: TagListItem, at: number) => (event: AccessibilityActionEvent) => {
-    if (event.nativeEvent.actionName === 'moveUp') move(item, at - 1);
-    else if (event.nativeEvent.actionName === 'moveDown') move(item, at + 1);
+  const onAction = (item: TagListItem) => (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === 'moveUp') move(item, 'up');
+    else if (event.nativeEvent.actionName === 'moveDown') move(item, 'down');
   };
 
   const dragDeps: TagDragDeps = {
@@ -144,9 +148,9 @@ export function SessionTagsSection({
 
   const menuItem = listed.find((item) => item.id === menuFor) ?? null;
   const menuAt = menuItem === null ? -1 : listed.indexOf(menuItem);
-  const menuMove = (position: number) => () => {
+  const menuMove = (to: TagListMove) => () => {
     setMenuFor(null);
-    if (menuItem !== null) move(menuItem, position);
+    if (menuItem !== null) move(menuItem, to);
   };
 
   return (
@@ -174,7 +178,7 @@ export function SessionTagsSection({
                 label={SessionGroupsCopy.tags.handleLabel(name, at + 1, listed.length)}
                 color={appearance.mutedGlyph}
                 onOpenMenu={() => setMenuFor(item.id)}
-                onAccessibilityAction={onAction(item, at)}
+                onAccessibilityAction={onAction(item)}
                 onLift={() => {
                   liftTag(dragState.current, dragDeps, item.id);
                   setDrag({ id: item.id, dy: 0 });
@@ -191,7 +195,7 @@ export function SessionTagsSection({
                   value={item.enabled && item.visible}
                   onValueChange={(next) => setShown(item.id, next)}
                   accessibilityActions={MOVE_ACTIONS}
-                  onAccessibilityAction={onAction(item, at)}
+                  onAccessibilityAction={onAction(item)}
                 />
               </View>
             </View>
@@ -208,21 +212,21 @@ export function SessionTagsSection({
               key: 'up',
               label: SessionGroupsCopy.tags.moveUp,
               disabled: menuAt <= 0,
-              onPress: menuMove(menuAt - 1),
+              onPress: menuMove('up'),
             },
             {
               kind: 'item',
               key: 'down',
               label: SessionGroupsCopy.tags.moveDown,
               disabled: menuAt >= listed.length - 1,
-              onPress: menuMove(menuAt + 1),
+              onPress: menuMove('down'),
             },
             {
               kind: 'item',
               key: 'top',
               label: SessionGroupsCopy.tags.moveToTop,
               disabled: menuAt <= 0,
-              onPress: menuMove(0),
+              onPress: menuMove('top'),
             },
             { kind: 'separator', key: 'done-separator' },
             { kind: 'item', key: 'done', label: SessionGroupsCopy.tags.done, onPress: () => setMenuFor(null) },

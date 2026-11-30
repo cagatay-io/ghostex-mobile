@@ -8,6 +8,7 @@
 
 import type { GhostexCustomSessionTags } from '../../contract/mobileSummary/model';
 import {
+  listedPosition,
   listedTagItems,
   moveHeldTagItem,
   normalizeTagListItems,
@@ -79,10 +80,11 @@ export function dropTag(
   const listed = listedTagItems(normalizeTagListItems(held, deps.catalog), deps.grouping);
   const position = dropPosition(listed, rows, list, finger);
   const item = listed.find((entry) => entry.id === id);
-  if (position === null || item === undefined) return false;
-  const next = moveHeldTagItem(held, deps.catalog, id, position, deps.grouping);
+  const row = position === null ? undefined : listed[position];
+  if (row === undefined || item === undefined) return false;
+  const next = moveHeldTagItem(held, deps.catalog, id, { before: row.id }, deps.grouping);
   if (next === null) return false;
   deps.write(next);
-  deps.announce(item, position);
+  deps.announce(item, listedPosition(next, deps.catalog, id, deps.grouping));
   return true;
 }

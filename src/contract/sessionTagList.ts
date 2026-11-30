@@ -193,19 +193,35 @@ export function listedTagItems(items: readonly TagListItem[], grouping: boolean)
 }
 
 /**
- * The whole list with the listed entry `id` moved to `position` among the listed entries (`listedTagItems`), every
- * entry keeping its switches. An entry that is not listed (a separator, a status entry while grouping is off) keeps
- * its index in the stored list, and the listed entries change places among the remaining indexes. `null` when nothing
+ * A move in Session Tags: Move Up or Move Down (`'up'`, `'down'`), Move to top (`'top'`), a drop on a listed row
+ * (`{ before }`, that row's entry id) or below the last row (`'end'`).
+ */
+export type TagListMove = 'up' | 'down' | 'top' | 'end' | { before: string };
+
+/**
+ * The whole list with the listed entry `id` moved by `move` among the listed entries (`listedTagItems`), every entry
+ * keeping its switches. An entry that is not listed (a separator, a status entry while grouping is off) keeps its
+ * index in the stored list, and the listed entries change places among the remaining indexes. `null` when nothing
  * moves. Settings saves a move through `moveHeldTagItem`, which applies this to the held list.
  */
 export function moveListedTagItem(
   items: readonly TagListItem[],
   id: string,
-  position: number,
+  move: TagListMove,
   grouping: boolean,
 ): TagListItem[] | null {
   const listed = listedTagItems(items, grouping);
   const from = listed.findIndex((item) => item.id === id);
+  const position =
+    move === 'up'
+      ? from - 1
+      : move === 'down'
+        ? from + 1
+        : move === 'top'
+          ? 0
+          : move === 'end'
+            ? listed.length - 1
+            : listed.findIndex((item) => item.id === move.before);
   if (from < 0 || position < 0 || position >= listed.length || position === from) return null;
   const reordered = [...listed];
   reordered.splice(position, 0, ...reordered.splice(from, 1));
@@ -221,12 +237,25 @@ export function moveHeldTagItem(
   held: readonly unknown[] | null,
   catalog: GhostexCustomSessionTags | null,
   id: string,
-  position: number,
+  move: TagListMove,
   grouping: boolean,
 ): unknown[] | null {
   const items = normalizeTagListItems(held, catalog);
-  const moved = moveListedTagItem(items, id, position, grouping);
+  const moved = moveListedTagItem(items, id, move, grouping);
   return moved === null ? null : withHeldEntriesKept(held, catalog, items, moved);
+}
+
+/**
+ * The 0-based place of entry `id` among the listed entries of the stored list `stored` as Settings reads and lists it,
+ * which is where its row stands after a move is saved; -1 when it is not listed.
+ */
+export function listedPosition(
+  stored: readonly unknown[],
+  catalog: GhostexCustomSessionTags | null,
+  id: string,
+  grouping: boolean,
+): number {
+  return listedTagItems(normalizeTagListItems(stored, catalog), grouping).findIndex((item) => item.id === id);
 }
 
 /**
