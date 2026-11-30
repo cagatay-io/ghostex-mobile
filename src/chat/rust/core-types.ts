@@ -94,6 +94,8 @@ export type ChatCoreEvent =
    * showing it again catches them up. A core older than this event refuses it (`badEvent`) and
    * keeps every timer running, as before. */
   | { type: 'visibility'; shown: boolean }
+  /** Whether this chat is focused in an active window (gx-chat-core `announcements.rs`). */
+  | { type: 'focus'; focused: boolean }
   /** The computer the session runs on (`computer.ts`): the offline card and held messages. A core
    * older than this event refuses it (`badEvent`) and keeps its old wording. */
   | { type: 'computerChanged'; computer: import('./computer').ChatSessionComputer | null }
@@ -246,6 +248,8 @@ export type ChatCoreQuery =
   | 'transcriptMenu'
   /** `transcriptReply({draft, quote, reply})`: the chat box after the transcript menu's Reply adds a reply. */
   | 'transcriptReply'
+  /** `expandQuoteInDraft({draft, start, end})`: the chat box with the quote pill at UTF-16 `start..end` turned into its plain quote, as `{text, caret}`. */
+  | 'expandQuoteInDraft'
   /** `answerInChatBox({draft, name, tags, settles, reply})`: the chat box after a Reply in chat box puts the question's pill and the words in it. */
   | 'answerInChatBox'
   | 'sendBlockedToast'

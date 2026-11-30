@@ -9,7 +9,7 @@
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,6 +41,7 @@ import {
   type ManagedAccount,
   type SignInJob,
 } from './client';
+import { AgentReadsSection } from './AgentReadsSection';
 
 /** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
 const NEEDS_SIGN_IN_AMBER = { dark: '#fcd34d', light: '#b45309' } as const;
@@ -72,6 +73,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
   const [jobError, setJobError] = useState<string | null>(null);
   const [probes, setProbes] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState(false);
+  const [signInsDenied, setSignInsDenied] = useState(false);
   const ticket = useRef(0);
   const opened = useRef<string | null>(null);
 
@@ -239,6 +241,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
         onCancel={onCancel}
         onDone={onDone}
         onOpenCliProxy={() => navigation.navigate('CliProxyStatus', { machineId })}
+        agentReads={<AgentReadsSection machineId={machineId} onDeniedChange={setSignInsDenied} />}
+        signInsDenied={signInsDenied}
       />
       <ActionSheet
         visible={picking}
@@ -276,6 +280,8 @@ export function AccountsBody({
   onCancel,
   onDone,
   onOpenCliProxy,
+  agentReads,
+  signInsDenied = false,
 }: {
   computer: string;
   canPick: boolean;
@@ -291,12 +297,17 @@ export function AccountsBody({
   onCancel: () => void;
   onDone: () => void;
   onOpenCliProxy?: () => void;
+  /** What Ghostex reads (AgentReadsSection), first on the screen: it applies to every computer. */
+  agentReads?: ReactNode;
+  /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
+  signInsDenied?: boolean;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const signingIn = job !== null && signInRunning(job);
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {agentReads}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={AccountsCopy.computerLabel(computer)}
@@ -352,6 +363,7 @@ export function AccountsBody({
 
       {reading.kind === 'accounts' ? (
         <AccountsListSection
+          signInsDenied={signInsDenied}
           accounts={reading.accounts}
           computer={computer}
           signingIn={signingIn}
@@ -378,12 +390,15 @@ export function AccountsBody({
 }
 
 function AccountsListSection({
+  signInsDenied,
   accounts,
   computer,
   signingIn,
   onReconnect,
   onAdd,
 }: {
+  /** Don't allow is chosen: no Claude or Codex account is read, so only Cursor and Copilot show. */
+  signInsDenied: boolean;
   accounts: readonly ManagedAccount[];
   computer: string;
   signingIn: boolean;
@@ -392,11 +407,13 @@ function AccountsListSection({
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const managedAccounts = accounts.filter((account) => !account.usageOnly);
+  const managedAccounts = signInsDenied ? [] : accounts.filter((account) => !account.usageOnly);
   const usageOnlyAccounts = accounts.filter((account) => account.usageOnly);
   return (
     <>
-      {accounts.length === 0 ? <Text style={styles.paragraph}>{AccountsCopy.noAccounts(computer)}</Text> : null}
+      {accounts.length === 0 && !signInsDenied ? (
+        <Text style={styles.paragraph}>{AccountsCopy.noAccounts(computer)}</Text>
+      ) : null}
       {managedAccounts.map((account) => (
         <AccountRow
           key={`${account.provider}:${account.id}`}
@@ -406,19 +423,21 @@ function AccountsListSection({
           onReconnect={() => onReconnect(account)}
         />
       ))}
-      <View style={styles.addRow}>
-        {ACCOUNT_PROVIDERS.map((provider) => (
-          <Pressable
-            key={provider}
-            accessibilityRole="button"
-            disabled={signingIn}
-            onPress={() => onAdd(provider)}
-            style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
-          >
-            <Text style={styles.neutralLabel}>{AccountsCopy.addAccount(AccountsCopy.provider[provider])}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {signInsDenied ? null : (
+        <View style={styles.addRow}>
+          {ACCOUNT_PROVIDERS.map((provider) => (
+            <Pressable
+              key={provider}
+              accessibilityRole="button"
+              disabled={signingIn}
+              onPress={() => onAdd(provider)}
+              style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
+            >
+              <Text style={styles.neutralLabel}>{AccountsCopy.addAccount(AccountsCopy.provider[provider])}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       {usageOnlyAccounts.length > 0 ? (
         <>
           <Text style={styles.sectionHeading} accessibilityRole="header">
@@ -480,7 +499,9 @@ function AccountRow({
         {Icon !== undefined ? (
           <View style={styles.icon}>
             <Icon size={16} color={iconColor} />
-            {amber !== null ? <CornerDot color={amber} ringColor={appearance.card} border={0} unit={(value) => value} /> : null}
+            {amber !== null ? (
+              <CornerDot color={amber} ringColor={appearance.card} border={0} unit={(value) => value} />
+            ) : null}
           </View>
         ) : null}
         <Text style={styles.name} numberOfLines={1}>

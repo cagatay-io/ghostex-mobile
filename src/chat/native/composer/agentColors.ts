@@ -16,6 +16,7 @@ const ACCENTS: Record<string, string> = {
   'hermes-agent': '#f3c46b',
   kimi: '#7b6cf6',
   kiro: '#a6e3ff',
+  muse: '#0082fb',
   omp: '#c8ff62',
   openclaude: '#f0a68a',
   opencode: '#6d96c0',

@@ -16,13 +16,13 @@ import { UsageCopy } from '../copy';
 /** The managed providers in `accounts` (Claude Swap, Codex Swap, CLIProxyAPI hubs). */
 const MANAGED_PROVIDERS = ['claude', 'codex'] as const;
 /** Known usage-only providers in `usageAccounts` (`server/src/accounts/usage_only/`). */
-const KNOWN_USAGE_ONLY_PROVIDERS = ['cursor', 'copilot'] as const;
+const KNOWN_USAGE_ONLY_PROVIDERS = ['antigravity', 'cursor', 'copilot'] as const;
 /**
- * Usage-only providers Ghostex retired (2026-11-27, `server/src/accounts/usage_only/retire.rs`): it reads no
- * Antigravity or Gemini usage, since Antigravity offers other apps only ACP, which has no usage yet. A computer
- * on an older Ghostex may still send them; the phone shows them nowhere.
+ * Usage-only providers Ghostex retired (`server/src/accounts/usage_only/retire.rs`): Gemini since 2026-11-26. A
+ * computer on an older Ghostex may still send it; the phone shows it nowhere. Antigravity came back on 2026-11-29
+ * (user, Q187 and Q189): its usage is read from the Antigravity CLI's own status line on the computer.
  */
-const RETIRED_USAGE_ONLY_PROVIDERS: ReadonlySet<string> = new Set(['antigravity', 'gemini']);
+const RETIRED_USAGE_ONLY_PROVIDERS: ReadonlySet<string> = new Set(['gemini']);
 export type UsageProvider =
   | (typeof MANAGED_PROVIDERS)[number]
   | (typeof KNOWN_USAGE_ONLY_PROVIDERS)[number]
@@ -264,9 +264,9 @@ export function withHubAccounts(answer: unknown): unknown {
 }
 
 /**
- * The answer with each usage-only account (`usageAccounts`, e.g. Cursor, Copilot from
+ * The answer with each usage-only account (`usageAccounts`, e.g. Antigravity, Cursor, Copilot from
  * `server/src/accounts/usage_only/`) appended to `accounts` so the chat core projects its windows
- * alongside Claude and Codex, without the retired Antigravity and Gemini ones. Older computers that
+ * alongside Claude and Codex, without the retired Gemini one. Older computers that
  * omit `usageAccounts` pass through untouched.
  */
 export function withUsageAccounts(answer: unknown): unknown {

@@ -1,8 +1,9 @@
 /**
  * The terminal's "not sent" sign: keys typed, and texts sent (the pad's text editor, a paste, an upload's link), while
  * the terminal's link to the computer is replaced go nowhere and are not sent later, and the card above the keyboard
- * says so. Kept apart from src/copy.ts so that file stays under the size limit; the same rules apply (no em dashes, the
- * card rule for notices).
+ * says so; and the notice when a file the terminal view sent failed, which shares the sign's link sentence. Kept apart
+ * from src/copy.ts so that file stays under the size limit; the same rules apply (no em dashes, the card rule for
+ * notices).
  */
 
 /**
@@ -40,10 +41,15 @@ function hasOthers(counts: NotSentKeyCounts): boolean {
   return counts.keys + counts.returns + counts.backspaces + counts.escapes + counts.texts + counts.pastes > 0;
 }
 
+/** One upload whose link was not inserted: the file itself is on the computer, so it is not uploaded again. */
+function fileOnComputer(computer: string): string {
+  return `The file is on ${computer}; only its link was not inserted.`;
+}
+
 /** An upload whose link was not inserted: the file itself is on the computer, so it is not uploaded again. */
 function links(computer: string, counts: NotSentKeyCounts): string {
   return counts.links.length === 1
-    ? `The file is on ${computer}; only its link was not inserted.`
+    ? fileOnComputer(computer)
     : `The files are on ${computer}; only their links were not inserted.`;
 }
 
@@ -84,4 +90,39 @@ export const NotSentCopy = {
   /** A computer without a saved name. */
   computerFallback: 'your computer',
   close: 'Close',
+} as const;
+
+/**
+ * The terminal view's notice when a file it was sending failed (`uploadFailureNotice` in uploads.ts): the step that
+ * failed and why, with the computer's name. A computer's or the phone's raw error text never goes here; it is in the
+ * app log.
+ */
+export const UploadFailedCopy = {
+  title: 'File Not Sent',
+  /** The file arrived but its link did not go into the terminal (or, in chat mode, the message with it did not go). */
+  linkMissingTitle: 'File Sent, Link Missing',
+  linkMissing: fileOnComputer,
+  /** No connection, while making the path (`path`) or while sending the bytes (`send`). */
+  connectionDropped: (computer: string, step: 'path' | 'send') =>
+    step === 'path'
+      ? `The connection to ${computer} dropped while making room for the file. Reconnect it, then try again.`
+      : `The connection to ${computer} dropped while sending the file. Reconnect it, then try again.`,
+  /**
+   * The computer's script for the file's path ended with an error or printed no path (`path`), or the computer ended
+   * the transfer of the bytes with an error, an exit status (`send`).
+   */
+  refused: (computer: string, step: 'path' | 'send') =>
+    step === 'path'
+      ? `${computer} refused to make room for the file. Try again; if it keeps failing, check ${computer}.`
+      : `${computer} refused the file while it was being sent.`,
+  /** Making the path ran past its limit (`path`), or the bytes' transfer did (`send`). */
+  timedOut: (computer: string, step: 'path' | 'send') =>
+    step === 'path'
+      ? `${computer} took too long to make room for the file. Try again in a moment.`
+      : `Sending the file to ${computer} took too long. Try again in a moment.`,
+  noProgress: (computer: string) =>
+    `Sending the file to ${computer} made no progress for 60 seconds, so Ghostex stopped. Try again.`,
+  /** Any other failure; `words` only when the app wrote them itself ("the file is no longer on this phone"). */
+  other: (words: string | null) =>
+    words === null ? "Ghostex couldn't upload it." : `Ghostex couldn't upload it: ${words.replace(/[.\s]+$/u, '')}.`,
 } as const;

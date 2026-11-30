@@ -1,16 +1,23 @@
 /**
  * The Notifications list, drawn as the desktop's Notifications panel (`titlebar_notifications_panel.rs` in the Ghostex
- * repo; the rules in `feedPanel.ts`, CDXC:Notifications 2026-11-12): one ⋯ button whose menu holds Mark all read
- * and Clear all; then the computer's feed rows in two groups, Unread and Read, newest first. A row is the desktop's
+ * repo; the rules in `feedPanel.ts`, CDXC:Notifications 2026-11-12): two icon buttons at the top right, Mark all
+ * read and Clear all; then the computer's feed rows in two groups, Unread and Read, newest first. A row is the desktop's
  * card: the agent's icon (or the kind's) in a square tile, the bold title followed by its computer's icon (with several
  * computers, as a session row ends with it) and the time, a two-line body, and "project · kind" as its footer, with
  * the blue accent wash while unread (red for an approval, a failure, a message not sent and an expiring reset), dimmed
  * once read.
  *
  * CDXC:Notifications 2026-11-12 DECISION: User, on the desktop panel's options page: "Yes" to the phone getting the
- * same change (Q2736). The two equal-width header actions became one ⋯ menu (Q2734 C), and the computer's name chip
- * became the computer's own icon right after the title (Q2735 B), on every row while several computers feed the list
- * (Q2741 B, the sidebar's rule). The computer's name stays in the card's VoiceOver label.
+ * same change (Q2736). The computer's name chip became the computer's own icon right after the title (Q2735 B), on
+ * every row while several computers feed the list (Q2741 B, the sidebar's rule). The computer's name stays in the
+ * card's VoiceOver label.
+ *
+ * CDXC:Notifications 2026-11-29 DECISION: User, of the desktop panel's ⋯ menu holding Mark all read and Clear all:
+ * "pls move these 2 menu items here to be 2 icon buttons on the top right of notitifcations instead of inside dropdown
+ * so we save a click", "also when i dismiss all please close it right away", and "phone too" (Q225). So the list's ⋯
+ * menu became two icon buttons, and Clear all also leaves the Notifications screen (`onCleared`). Its icon is
+ * `CLEAR_ALL_GLYPH`, the same as the desktop's; not an x (it reads as "close") and not a trash can (Q224). Supersedes
+ * the ⋯ menu (Q2734 C).
  *
  * Touch stands in for the desktop's hover and right click: the card's check is always shown (the desktop shows it on
  * hover): on an unread card it marks the card read, on a read card it clears it; an open approval has none, as on the
@@ -95,7 +102,7 @@ import {
   restoreEndedSession,
   useAttentionFeedStore,
 } from './feedStore';
-import { CloudOffGlyph, feedKindGlyph, PanelGlyph } from './icons';
+import { CloudOffGlyph, feedKindGlyph, PanelGlyph, type PanelGlyphName } from './icons';
 import { useFeedPanel } from './useFeedPanel';
 
 /** What opening a row's session asks for. */
@@ -441,35 +448,42 @@ function EmptyState({
   );
 }
 
-/** The list's ⋯ (the desktop panel's header button): its menu holds Mark all read and Clear all. */
-function HeaderMenuButton({
+/** Clear all's icon: the desktop panel's (`NOTIFICATION_PANEL_CLEAR_ICON` in `titlebar_notifications_panel.rs`). */
+const CLEAR_ALL_GLYPH: PanelGlyphName = 'listX';
+
+/** One of the list's header actions (the desktop panel's header buttons): an icon in the card-radius square. */
+function HeaderButton({
   appearance,
+  glyph,
+  label,
+  testID,
   enabled,
   onPress,
 }: {
   appearance: Appearance;
+  glyph: PanelGlyphName;
+  label: string;
+  testID: string;
   enabled: boolean;
-  onPress: (frame: MenuAnchor) => void;
+  onPress: () => void;
 }) {
-  const ref = useRef<ViewInstance>(null);
   const line = colorWithOpacity(appearance.foreground, 12);
   return (
     <Pressable
-      ref={ref}
       accessibilityRole="button"
-      accessibilityLabel={NotificationsCopy.feed.listMenu}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      testID="notifications-menu"
+      testID={testID}
       hitSlop={6}
-      onPress={() => measureInWindow(ref, onPress)}
+      onPress={onPress}
       style={({ pressed }) => [
-        styles.headerMenu,
+        styles.headerButton,
         { borderColor: line },
         pressed && { backgroundColor: colorWithOpacity(appearance.foreground, 14) },
       ]}
     >
-      <MoreGlyph size={17} color={colorWithOpacity(appearance.foreground, enabled ? 78 : 38)} />
+      <PanelGlyph name={glyph} size={17} color={colorWithOpacity(appearance.foreground, enabled ? 78 : 38)} />
     </Pressable>
   );
 }
@@ -605,9 +619,12 @@ type Section = { key: 'unread' | 'read'; title: string; data: PanelRow[] };
 
 export default function AttentionList({
   onOpenSession,
+  onCleared,
   pane,
 }: {
   onOpenSession: (target: OpenSessionTarget) => void;
+  /** After Clear all: the Notifications screen goes back; a pane keeps showing the (now empty) list. */
+  onCleared?: () => void;
   /** Shown in a pane: how far its rows stay off the body's edges to keep off a book fold. */
   pane?: { controlInset: PaneBarInset };
 }) {
@@ -627,7 +644,6 @@ export default function AttentionList({
   const questions = useMemo(() => questionKeys(inbox), [inbox]);
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState<{ row: PanelRow; frame: MenuAnchor } | null>(null);
-  const [listMenu, setListMenu] = useState<MenuAnchor | null>(null);
   const [endedTarget, setEndedTarget] = useState<EndedTarget | null>(null);
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
@@ -781,41 +797,17 @@ export default function AttentionList({
   }, [menu, open, change]);
 
   const nothing = panel.unread.length + panel.read.length === 0;
-  const listMenuItems = useMemo((): ContextMenuItem[] => {
-    const item = (
-      key: string,
-      label: string,
-      disabled: boolean,
-      run: () => void,
-      destructive = false,
-    ): ContextMenuItem => ({
-      kind: 'item',
-      key,
-      label,
-      destructive,
-      disabled,
-      onPress: () => {
-        setListMenu(null);
-        run();
-      },
-    });
-    return [
-      item('mark-all-read', NotificationsCopy.feed.markAllRead, panel.unreadCount === 0, () => {
-        keptUnreadKeysRef.current.clear();
-        report(changeEveryFeed(onlineMachines, 'markAllRead'));
-      }),
-      item(
-        'clear-all',
-        NotificationsCopy.feed.clearAll,
-        nothing,
-        () => {
-          keptUnreadKeysRef.current.clear();
-          report(changeEveryFeed(onlineMachines, 'clearAll'));
-        },
-        true,
-      ),
-    ];
-  }, [panel.unreadCount, nothing, onlineMachines, report]);
+  const markAllRead = useCallback(() => {
+    keptUnreadKeysRef.current.clear();
+    report(changeEveryFeed(onlineMachines, 'markAllRead'));
+  }, [onlineMachines, report]);
+  const clearAll = useCallback(() => {
+    keptUnreadKeysRef.current.clear();
+    report(changeEveryFeed(onlineMachines, 'clearAll'));
+    // The cleared rows are gone (the store drops them at once), so leaving marks none of them read.
+    unreadRef.current = unreadRef.current.filter((row) => row.awaitingApproval === true);
+    onCleared?.();
+  }, [onlineMachines, report, onCleared]);
   const sections: Section[] = [
     { key: 'unread' as const, title: NotificationsCopy.feed.unread, data: panel.unread },
     { key: 'read' as const, title: NotificationsCopy.feed.read, data: panel.read },
@@ -908,7 +900,24 @@ export default function AttentionList({
               ]
         }
       >
-        <HeaderMenuButton appearance={appearance} enabled={!nothing} onPress={setListMenu} />
+        <View style={styles.headerButtons}>
+          <HeaderButton
+            appearance={appearance}
+            glyph="check"
+            label={NotificationsCopy.feed.markAllRead}
+            testID="notifications-mark-all-read"
+            enabled={panel.unreadCount > 0}
+            onPress={markAllRead}
+          />
+          <HeaderButton
+            appearance={appearance}
+            glyph={CLEAR_ALL_GLYPH}
+            label={NotificationsCopy.feed.clearAll}
+            testID="notifications-clear-all"
+            enabled={!nothing}
+            onPress={clearAll}
+          />
+        </View>
       </View>
       <FoldListFrame fold={pane === undefined ? laptopFold : null}>
         <SectionList
@@ -956,13 +965,6 @@ export default function AttentionList({
               }
         }
       />
-      <ContextMenu
-        visible={listMenu !== null}
-        title={NotificationsCopy.feed.listMenuTitle}
-        items={listMenuItems}
-        onClose={() => setListMenu(null)}
-        rowAnchor={listMenu ?? undefined}
-      />
       <EndedSheet target={endedTarget} onClose={() => setEndedTarget(null)} appearance={appearance} />
     </View>
   );
@@ -976,9 +978,9 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: 12, paddingBottom: 28, flexGrow: 1 },
   actionsFrame: { paddingHorizontal: 12, paddingTop: 4 },
-  // The ⋯ at the list's top right, the desktop header button's square on the card radius.
-  headerMenu: {
-    alignSelf: 'flex-end',
+  // Mark all read and Clear all at the list's top right, the desktop header buttons' squares on the card radius.
+  headerButtons: { flexDirection: 'row', alignSelf: 'flex-end', gap: 8 },
+  headerButton: {
     width: 40,
     height: 36,
     alignItems: 'center',

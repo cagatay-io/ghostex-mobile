@@ -10,6 +10,7 @@ import { isValidElement, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { Glyph, type GlyphName } from './icons';
+import { ApprovalSpansText, hasApprovalSpans } from './ApprovalText';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 
 /** `packages/gx-chat-core/visual/notice-tone.json`. */
@@ -47,7 +48,9 @@ export function ToneCard({
   tone,
   icon,
   title,
+  titleDisplay,
   detail,
+  detailDisplay,
   trailing,
   body,
   footerStart,
@@ -58,6 +61,7 @@ export function ToneCard({
   hue,
   tileGlyph,
   pinFooter,
+  iconOnTitle,
 }: {
   tone: string;
   /**
@@ -67,6 +71,11 @@ export function ToneCard({
    * GPUI card with room lays out the same either way.
    */
   pinFooter?: boolean;
+  /**
+   * Sets the icon level with the title's line instead of centred on the title and detail together
+   * (the secret request cards; desktop `ToneLook::icon_on_title`).
+   */
+  iconOnTitle?: boolean;
   /** Replaces the tone's own glyph (an API error card draws its failure's). */
   icon?: GlyphName;
   /** Replaces the tone's colour (`#rrggbb`; a GBot card wears its bot's). */
@@ -74,7 +83,9 @@ export function ToneCard({
   /** Drawn in the tile in place of the glyph, given the size and colour it should take (a GBot's own icon). */
   tileGlyph?: (size: number, color: string) => ReactNode;
   title: string;
+  titleDisplay?: unknown;
   detail?: string;
+  detailDisplay?: unknown;
   trailing?: ReactNode;
   body?: ReactNode[];
   footerStart?: ReactNode[];
@@ -116,7 +127,7 @@ export function ToneCard({
   const headerContent = (
     <>
       {/* CDXC:SessionChat 2026-11-13 DECISION: Q2944 "the icon's colour only": the card's mark is its icon alone, with no tinted tile, no wash down the card and no shaded footer band (desktop `tone_tile`, tone_card.rs). */}
-      <View style={styles.tile}>
+      <View style={[styles.tile, iconOnTitle === true && styles.tileOnTitle]}>
         {tileGlyph !== undefined ? (
           tileGlyph(SHELL.tileIcon, look.hue ?? P.muted)
         ) : (
@@ -124,11 +135,19 @@ export function ToneCard({
         )}
       </View>
       <View style={styles.titleColumn}>
-        <Text style={styles.title}>{title}</Text>
+        {hasApprovalSpans(titleDisplay) ? (
+          <ApprovalSpansText display={titleDisplay} fallback={title} style={styles.title} />
+        ) : (
+          <Text style={styles.title}>{title}</Text>
+        )}
         {detail ? (
-          <Text style={styles.detail} numberOfLines={1}>
-            {detail}
-          </Text>
+          hasApprovalSpans(detailDisplay) ? (
+            <ApprovalSpansText display={detailDisplay} fallback={detail} style={styles.detail} numberOfLines={1} />
+          ) : (
+            <Text style={styles.detail} numberOfLines={1}>
+              {detail}
+            </Text>
+          )
         ) : null}
       </View>
       {trailing}
@@ -162,10 +181,7 @@ export function ToneCard({
         <View style={styles.body}>{bodyItems}</View>
       )}
       {hasFooter ? (
-        <View
-          onLayout={measureFooter}
-          style={[styles.footer, bodyItems.length === 0 && styles.footerAfterHeader]}
-        >
+        <View onLayout={measureFooter} style={[styles.footer, bodyItems.length === 0 && styles.footerAfterHeader]}>
           {start}
           {footerNote !== undefined ? <Text style={styles.footerNote}>{footerNote}</Text> : null}
           {/*
@@ -318,6 +334,10 @@ const useStyles = themedStyles((P) => ({
   tile: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tileOnTitle: {
+    alignSelf: 'flex-start',
+    height: SHELL.titleLineHeight,
   },
   titleColumn: {
     flex: 1,

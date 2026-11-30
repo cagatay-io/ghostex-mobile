@@ -24,6 +24,10 @@
       "icon": "git-branch",
       "label": "Branches"
     },
+    "bringBackToParent": {
+      "icon": "arrow-back-up",
+      "label": "Bring Back to Parent"
+    },
     "catchUp": {
       "icon": "history",
       "label": "Catch Me Up"
@@ -175,6 +179,14 @@
       "icon": "circle-check",
       "label": "Mark Thread Done"
     },
+    "markUnread": {
+      "icon": "circle-dot",
+      "label": "Mark Unread"
+    },
+    "moveDown": {
+      "icon": "arrow-down",
+      "label": "Move Down"
+    },
     "moveProjectDown": {
       "icon": "arrow-down",
       "label": "Move Project Down"
@@ -182,6 +194,10 @@
     "moveProjectUp": {
       "icon": "arrow-up",
       "label": "Move Project Up"
+    },
+    "moveToBottom": {
+      "icon": "arrow-bar-to-down",
+      "label": "Move to Bottom"
     },
     "moveToGroup": {
       "icon": "layout-sidebar-right-expand",
@@ -191,14 +207,17 @@
       "icon": "folders",
       "label": "Move to project"
     },
+    "moveToTop": {
+      "icon": "arrow-bar-to-up",
+      "label": "Move to Top"
+    },
     "moveToWorkspace": {
       "icon": "switch-horizontal",
       "label": "Move to Workspace"
     },
-    "newTab": {
-      "hotkey": "openBrowserPane",
-      "icon": "world",
-      "label": "New Tab"
+    "moveUp": {
+      "icon": "arrow-up",
+      "label": "Move Up"
     },
     "newTerminal": {
       "icon": "terminal-2",
@@ -228,12 +247,14 @@
     "park": {
       "altIcon": "archive",
       "altLabel": "Unpark",
+      "hotkey": "parkFocusedSession",
       "icon": "archive",
       "label": "Park"
     },
     "pin": {
       "altIcon": "pin-filled",
       "altLabel": "Unpin",
+      "hotkey": "pinFocusedSession",
       "icon": "pin-outline",
       "label": "Pin"
     },
@@ -313,6 +334,7 @@
     "snooze": {
       "altIcon": "alarm",
       "altLabel": "Unsnooze",
+      "hotkey": "snoozeFocusedSession",
       "icon": "alarm",
       "label": "Snooze"
     },
@@ -407,6 +429,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -507,6 +532,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -656,6 +684,9 @@
         "row": "keepWorktree"
       },
       {
+        "row": "markUnread"
+      },
+      {
         "row": "snooze"
       },
       {
@@ -686,6 +717,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -719,6 +753,21 @@
           },
           {
             "row": "postponeBy"
+          },
+          {
+            "separator": true
+          },
+          {
+            "row": "moveToTop"
+          },
+          {
+            "row": "moveUp"
+          },
+          {
+            "row": "moveDown"
+          },
+          {
+            "row": "moveToBottom"
           },
           {
             "separator": true
@@ -786,6 +835,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
@@ -867,8 +919,7 @@
         "tiles": [
           "renameProject",
           "addWorktree",
-          "newTerminal",
-          "newTab"
+          "newTerminal"
         ]
       },
       {
@@ -961,6 +1012,9 @@
         "row": "keepWorktree"
       },
       {
+        "row": "markUnread"
+      },
+      {
         "row": "snooze"
       },
       {
@@ -997,6 +1051,9 @@
           },
           {
             "row": "fork"
+          },
+          {
+            "row": "bringBackToParent"
           },
           {
             "row": "fullReload"
