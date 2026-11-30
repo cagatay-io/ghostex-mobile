@@ -150,3 +150,46 @@ test('a drop keeps a held custom tag the selected computer does not know, with i
   expect(ids(s.writes[0]).slice(0, 3)).toEqual(['custom-release', 'status-working', 'status-needs-you']);
   expect(s.writes[0].length).toBe(defaultTagListItems().length + 1);
 });
+
+/** The default list's ids with `id` taken out and put back just before `before`, or at the end for `null`. */
+function defaultIdsWith(id: string, before: string | null): string[] {
+  const rest = defaultTagListItems()
+    .map((item) => item.id)
+    .filter((other) => other !== id);
+  const at = before === null ? rest.length : rest.indexOf(before);
+  if (at < 0) throw new Error(`the default list has no ${before}`);
+  return [...rest.slice(0, at), id, ...rest.slice(at)];
+}
+/** The 0-based place of `id` among the default list's listed rows (grouping on). */
+const rowOf = (id: string) => listedTagItems(defaultTagListItems(), true).findIndex((item) => item.id === id);
+
+test("a drop on a row below its own puts the entry just before that row, in that row's section, and says where", () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-needs-you');
+  // Todo is the first row of the Progress section, after the separator the page does not draw.
+  expect(dropTag(s.state, s.deps, 'status-needs-you', s.over(rowOf('todo')), s.list, s.rows)).toBe(true);
+  expect(s.writes.length).toBe(1);
+  expect(ids(s.writes[0])).toEqual(defaultIdsWith('status-needs-you', 'todo'));
+  expect(s.announced).toEqual([['status-needs-you', rowOf('todo') - 1]]);
+});
+
+test('a drop on the row just below its own writes nothing: the entry already stands before that row', () => {
+  const s = screen();
+  liftTag(s.state, s.deps, 'status-needs-you');
+  expect(dropTag(s.state, s.deps, 'status-needs-you', s.over(1), s.list, s.rows)).toBe(false);
+  expect(s.writes.length).toBe(0);
+  expect(s.announced).toEqual([]);
+});
+
+test('a drop inside the list below the last row puts the entry after the last listed entry', () => {
+  const s = screen();
+  const rows = listedTagItems(defaultTagListItems(), true).length;
+  // The list's frame reaches two rows' height below its last row.
+  const list = { ...s.list, height: s.list.height + 2 * ROW };
+  liftTag(s.state, s.deps, 'favorite');
+  expect(dropTag(s.state, s.deps, 'favorite', { x: list.x + 100, y: list.y + rows * ROW + ROW }, list, s.rows)).toBe(
+    true,
+  );
+  expect(ids(s.writes[0])).toEqual(defaultIdsWith('favorite', null));
+  expect(s.announced).toEqual([['favorite', rows - 1]]);
+});
