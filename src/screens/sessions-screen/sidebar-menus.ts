@@ -40,7 +40,7 @@ import { hasBackgroundWork } from '../../components/sessions/sessionStatus';
 import type { SessionWorkLinks, WorkLinkKind } from '../../commands/ghostexCli';
 import { enabledVisibleTagIds } from '../../contract/sessionTagList';
 import { effectiveSessionTag, SESSION_TAG_SECTIONS } from '../../contract/sessionTags';
-import { FORK_AGENT_ICONS, isCoordinatorAgent } from '../../sessions/sessionCommands';
+import { canForkAgentSession, isCoordinatorAgent } from '../../sessions/sessionCommands';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
@@ -318,7 +318,7 @@ function transcriptAgent(candidates: readonly string[]): string | null {
 /** gx-core `supports_full_reload`, the rule this computer's own rows use. */
 function supportsFullReload(session: GhostexSession, agentIcon: string): boolean {
   if (agentIcon === 'antigravity-cli') return session.agentSessionId.trim().length > 0;
-  return ['codex', 'claude', 'opencode', 'pi', 'cursor-cli'].includes(agentIcon);
+  return ['codex', 'claude', 'copilot', 'opencode', 'pi', 'cursor-cli'].includes(agentIcon);
 }
 
 type SessionCapabilities = {
@@ -358,7 +358,7 @@ function sessionCapabilities(session: GhostexSession): SessionCapabilities {
       !draft &&
       hasProject &&
       transcriptAgent([session.agentName, session.agentIcon, session.agent]) !== null,
-    canFork: terminal && !draft && FORK_AGENT_ICONS.includes(agentIcon),
+    canFork: terminal && !draft && canForkAgentSession(agentIcon, session.nonCliMode),
     canFullReload: terminal && !draft && supportsFullReload(session, agentIcon),
     // gx-core `full_menu` shows Make Coordinator on the same sessions gxserver can promote: an
     // orchestrator agent (`isCoordinatorAgent`), not a draft, not in a box, and not already a coordinator or a coordinator's thread.
