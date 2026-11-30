@@ -68,7 +68,31 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
   const field = useMemo<SecretField>(() => ({}), []);
   useEffect(() => () => targets?.setSecretFocused(field, false), [targets, field]);
   if (!open) {
-    return <ToneCard tone="approval" icon="lock" title={str(card, 'label')} detail={str(card, 'closedLabel')} />;
+    // CDXC:Secrets 2026-11-30 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): a saved card's lock is the
+    // success green, and it closes with its Close button. Desktop: `secret_request_card` in secret_request.rs.
+    const saved = isTrue(card, 'saved');
+    return (
+      <ToneCard
+        tone="approval"
+        icon="lock"
+        hue={saved ? savedLockColor(P.light) : undefined}
+        title={str(card, 'label')}
+        detail={str(card, 'closedLabel')}
+        footerEnd={
+          isTrue(card, 'dismissible')
+            ? [
+                <ToneButton
+                  key="close"
+                  kind="secondary"
+                  label={str(card, 'closeLabel')}
+                  disabled={busy}
+                  onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, dismiss: true })}
+                />,
+              ]
+            : undefined
+        }
+      />
+    );
   }
   const canSave = !busy && secret.trim().length > 0;
   const save = () => {
@@ -129,6 +153,11 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
       ]}
     />
   );
+}
+
+/** The chat's success green (desktop `ChatAppearance::success`). */
+function savedLockColor(light: boolean): string {
+  return light ? '#059669' : '#34d399';
 }
 
 /**
