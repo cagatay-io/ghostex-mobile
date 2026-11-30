@@ -415,7 +415,8 @@ test("past a section's edge, Move Down and Move Up join the next section, crossi
 });
 
 // At the list's ends a section edge counts too when the section beyond it lists nothing: the entry crosses that one
-// separator into the empty section, so a move made there can be undone with the opposite move.
+// separator into the empty section, so the opposite move brings it back to its row and its section (among entries the
+// page does not list, its stored place can differ).
 
 test('with the default list, No tag Move Up and then Move Down give the default list again (grouping on and off)', () => {
   for (const grouping of [true, false]) {
@@ -452,7 +453,7 @@ test('a section left empty at either end is entered again: by Move Down at the b
   );
 });
 
-test('at the end of the list, Move Down and a drop below the last row cross only the nearest of two separators', () => {
+test("at the end of the list, Move Down and `'end'` of the last row's own entry cross only the nearest of two separators", () => {
   // Type's separator and No tag's both after No tag: the last two sections are empty.
   const order = [
     ...DEFAULT_IDS.filter((id) => id !== 'separator-progress-type' && id !== 'separator-type-untagged'),
@@ -475,7 +476,7 @@ test('at the end of the list, Move Down and a drop below the last row cross only
   );
 });
 
-test("a drop below the last row's middle, of that last row's own entry, with only a separator below, enters that section", () => {
+test("`'end'` of the last row's own entry, with only a separator below, enters that section as Move Down does", () => {
   const up = heldMove(heldOf(DEFAULT_IDS), 'untagged', 'up', true);
   expect(heldMove(heldOf(up), 'untagged', 'end', true)).toEqual(DEFAULT_IDS);
   // With nothing below the last row, it stays: nothing to write.
