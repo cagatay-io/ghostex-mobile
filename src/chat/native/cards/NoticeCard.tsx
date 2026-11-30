@@ -192,6 +192,20 @@ export function NoticeCard({
       />,
     );
   }
+  // CDXC:AgentProviders 2026-12-01 DECISION in packages/gx-chat-core/src/questions/sign_in.rs (Q216, "On the
+  // phone"): the owner's phone opens the sign-in page itself and pastes the code its last page shows into this box.
+  // An older gxserver or core sends no `signInCode`, and the card stays as it was.
+  const signInCode = obj(notice.signInCode);
+  if (!collapsed && signInCode !== null) {
+    body.push(
+      <SignInCodeBox
+        key={`sign-in-code:${str(signInCode, 'page')}`}
+        box={signInCode}
+        link={str(notice, 'signInLink')}
+        dispatch={dispatch}
+      />,
+    );
+  }
   // CDXC:AgentProviders 2026-11-14 DECISION in server/src/carry_on_compaction.rs (GitHub #608, Q3238): a card
   // Ghostex makes itself can carry checkboxes (Compact first; one per thread on the stopped-threads card, Q68) with an
   // (i) that shows why on a tap; a tap on a row sends its `answer`, and gxserver redraws the card (desktop notice.rs
@@ -599,7 +613,7 @@ export function NoticeCard({
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
-          : // "Waiting…" while the agent signs in on the computer (gx-chat-core questions/sign_in.rs); the phone gets no link.
+          : // "Waiting…" while the agent signs in (gx-chat-core questions/sign_in.rs).
             str(notice, 'signInNote').length > 0
             ? [<PendingAnswerNote key="sign-in-wait" words={str(notice, 'signInNote')} />]
             : numbered
@@ -614,6 +628,77 @@ export function NoticeCard({
       accessibilityLabel={collapsed ? 'Show all options' : 'Show less'}
       onPressHeader={foldable ? () => setExpandedKey(collapsed ? key : null) : undefined}
     />
+  );
+}
+
+/**
+ * The sign-in card's Open sign-in page and code box (`signInLink`, `signInCode`). The code stays in this
+ * component until Finish sends it once; it is never saved, and a new page (`key`) starts an empty box.
+ */
+function SignInCodeBox({
+  box,
+  link,
+  dispatch,
+}: {
+  box: Record<string, unknown>;
+  link: string;
+  dispatch: RustChat['dispatch'];
+}) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const [code, setCode] = useState('');
+  const sending = isTrue(box, 'sending');
+  const error = str(box, 'error');
+  const finish = () => {
+    const value = code.trim();
+    if (value.length === 0 || sending) return;
+    dispatch({ type: 'signInCode', agentId: str(box, 'agentId'), code: value, page: str(box, 'page') });
+    setCode('');
+  };
+  return (
+    <View style={styles.signInCode}>
+      {link.length > 0 ? (
+        <View style={styles.actionMenuButton}>
+          <ToneButton
+            kind="secondary"
+            icon="external-link"
+            label="Open sign-in page"
+            onPress={() => void Linking.openURL(link).catch(() => undefined)}
+          />
+        </View>
+      ) : null}
+      <View style={styles.signInCodeRow}>
+        <TextInput
+          style={[styles.dialogInput, styles.signInCodeInput]}
+          value={code}
+          onChangeText={setCode}
+          editable={!sending}
+          maxLength={2048}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          importantForAutofill="no"
+          spellCheck={false}
+          submitBehavior="submit"
+          returnKeyType="done"
+          onSubmitEditing={finish}
+          placeholder={str(box, 'placeholder')}
+          placeholderTextColor={P.placeholder}
+          accessibilityLabel={str(box, 'placeholder')}
+        />
+        <ToneButton
+          kind="primary"
+          label={str(box, 'button')}
+          disabled={sending || code.trim().length === 0}
+          onPress={finish}
+        />
+      </View>
+      {error.length > 0 ? (
+        <Text accessibilityRole="alert" style={styles.signInCodeError}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -1033,6 +1118,23 @@ const useStyles = themedStyles((P) => ({
   dialogInputMultiline: {
     minHeight: 60,
     maxHeight: 140,
+  },
+  signInCode: {
+    gap: 8,
+  },
+  signInCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  signInCodeInput: {
+    flex: 1,
+    minWidth: 0,
+  },
+  signInCodeError: {
+    color: P.error,
+    fontSize: 13,
+    lineHeight: 18,
   },
   keyInput: {
     color: P.foreground,
