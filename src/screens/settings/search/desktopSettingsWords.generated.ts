@@ -31,6 +31,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "do not track"
     ]
   },
+  "antigravityIdleCompaction": {
+    "title": "Compact idle Antigravity chats",
+    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In Antigravity's row.",
+    "options": [],
+    "keywords": []
+  },
   "attentionAlertsFor": {
     "title": "Alert me for",
     "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
@@ -140,7 +146,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "claudeIdleCompactAbove": {
     "title": "Compact chats above",
-    "subtitle": "The size at and above which Claude Code compacts an idle chat, and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. Claude Code's default is 200K.",
+    "subtitle": "The size at and above which an idle chat is compacted (by Claude Code itself, and by Ghostex for Antigravity, OpenCode and Grok Build), and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. One size for every agent. Claude Code's default is 200K.",
     "options": [
       "100K",
       "100000",
@@ -409,6 +415,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "grokIdleCompaction": {
+    "title": "Compact idle Grok Build chats",
+    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In Grok Build's row.",
+    "options": [],
+    "keywords": []
+  },
   "groupWorkingSessions": {
     "title": "Group working sessions",
     "subtitle": "Move sessions into a collapsed Working section under their project while their agent works; they return to Sessions when it stops or needs you. Also in the sidebar's Sort & Filter menu.",
@@ -490,6 +502,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "offerCompactBeforeSending": {
     "title": "Offer to compact long chats before sending",
     "subtitle": "When a chat is at or above Compact chats above and its prompt cache has expired, pressing Enter offers to compact it first to save usage (Option + Enter). For every agent with a compact command.",
+    "options": [],
+    "keywords": []
+  },
+  "opencodeIdleCompaction": {
+    "title": "Compact idle OpenCode chats",
+    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In OpenCode's row.",
     "options": [],
     "keywords": []
   },
