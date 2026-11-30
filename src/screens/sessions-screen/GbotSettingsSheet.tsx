@@ -12,10 +12,10 @@
  * `check_approval`). So the phone says that in plain words as soon as a level above Ask is picked, and never sends
  * it: from here a level can only go back to Ask. A gxserver answer that still refuses it is said the same way.
  *
- * CDXC:GBots 2026-11-09 WHY: the agent choices are the ones gxserver accepts for a GBot, which is Chief of Staff's
- * picker list (server/src/gbots/session.rs `bot_agent_rows`), read with `ghostex chief status --json` as Chief's own
- * picker does; the phone's generated chat agents would offer agents gxserver refuses. There is no GBots list
- * endpoint for them yet.
+ * CDXC:GBots 2026-11-09 WHY: the agent choices are the ones gxserver accepts for a GBot (server/src/gbots/session.rs
+ * `bot_agent_rows`, every agent turned on since 2026-11-30), read from `gbotAgents` of `ghostex chief status --json`
+ * (`agents` from an older computer, contract/chief.ts `parseGbotAgents`); the phone's generated chat agents would
+ * offer agents gxserver refuses.
  * SEE-ALSO: the DECISION in contract/gbots.ts, server/src/gbots/endpoint.rs (who may change what).
  */
 
@@ -32,6 +32,7 @@ import {
   type GbotDetails,
   type GbotFields,
 } from '../../contract/gbots';
+import type { GbotAgentChoice } from '../../contract/chief';
 import type { GbotMemory } from '../../contract/gbotMemory';
 import type { GbotVoiceState } from '../../contract/gbotVoice';
 import { SegmentedRow } from '../settings/SettingsControls';
@@ -81,8 +82,8 @@ export type GbotSettingsSheetProps = {
   /** The name to show while the GBot loads. */
   name: string;
   load: () => Promise<GbotDetails>;
-  /** The agents a GBot can run on (`agentId`, label); empty or failed falls back to a text field. */
-  loadAgents: () => Promise<{ agentId: string; name: string }[]>;
+  /** The agents a GBot can run on (`agentId`, label, family); empty or failed falls back to a text field. */
+  loadAgents: () => Promise<GbotAgentChoice[]>;
   /** Saves the changed fields; resolves when the computer answered, a rejection keeps the sheet open with its sentence. */
   onSave: (fields: GbotFields) => Promise<void>;
   onCancel: () => void;
@@ -107,12 +108,22 @@ export type GbotSettingsSheetProps = {
   saveVoice: (voice: string) => Promise<GbotVoiceState>;
 };
 
+/**
+ * Whether Computer use off takes the screen tools away from the agent the GBot runs on: only Claude Code's and
+ * Codex's launches can be held to it (server/src/agents/gbot_computer_use.rs). An agent the list can't name keeps the
+ * old sentence.
+ */
+function screenToolsHeld(agents: GbotAgentChoice[], agentId: string): boolean {
+  const agent = agents.find((choice) => choice.agentId === agentId);
+  return agent === undefined || agent.family === null || agent.family === 'claude' || agent.family === 'codex';
+}
+
 export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactElement {
   const { appearance, styles } = useGbotFormStyles();
   const [tab, setTab] = useState<Tab>(props.initialTab ?? 'profile');
   const [saved, setSaved] = useState<GbotDetails | null>(null);
   const [draft, setDraft] = useState<Required<GbotFields> | null>(null);
-  const [agents, setAgents] = useState<{ agentId: string; name: string }[]>([]);
+  const [agents, setAgents] = useState<GbotAgentChoice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -308,7 +319,12 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
         <GbotRoutinesView name={saved?.name ?? props.name} load={props.loadRoutines} act={props.actRoutine} />
       ) : null}
       {tab === 'computer' ? (
-        <GbotComputerView name={saved?.name ?? props.name} load={props.loadComputer} act={props.actComputer} />
+        <GbotComputerView
+          name={saved?.name ?? props.name}
+          screenToolsHeld={screenToolsHeld(agents, saved?.agentId ?? '')}
+          load={props.loadComputer}
+          act={props.actComputer}
+        />
       ) : null}
       {tab === 'api' ? <GbotApiView name={saved?.name ?? props.name} load={props.loadApi} act={props.actApi} /> : null}
       {error !== null ? <Text style={styles.error}>{error}</Text> : null}

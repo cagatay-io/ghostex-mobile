@@ -155,6 +155,27 @@ export function parseChiefAgents(json: unknown): { agentId: string; name: string
   });
 }
 
+/** An agent a GBot can run on, from `ghostex chief status --json`. */
+export type GbotAgentChoice = { agentId: string; name: string; family: string | null };
+
+/**
+ * `ghostex chief status --json`: the agents a GBot can run on. `gbotAgents` lists every agent turned on (CDXC:GBots
+ * 2026-11-30 in server/src/gbots/session.rs, "allow all please"); a computer whose Ghostex predates it answers only
+ * `agents`, Chief of Staff's list, which was the GBots' list there.
+ */
+export function parseGbotAgents(json: unknown): GbotAgentChoice[] {
+  const root = typeof json === 'object' && json !== null ? (json as Record<string, unknown>) : {};
+  const rows = Array.isArray(root.gbotAgents) ? root.gbotAgents : Array.isArray(root.agents) ? root.agents : [];
+  return rows.flatMap((agent) => {
+    if (typeof agent !== 'object' || agent === null) return [];
+    const row = agent as Record<string, unknown>;
+    const agentId = typeof row.agentId === 'string' ? row.agentId : '';
+    const name = typeof row.name === 'string' && row.name.length > 0 ? row.name : agentId;
+    const family = typeof row.family === 'string' && row.family.length > 0 ? row.family : null;
+    return agentId.length === 0 ? [] : [{ agentId, name, family }];
+  });
+}
+
 /**
  * One earlier Ask Ghostex AI chat (asleep, still open) from `ghostex chief status --json`
  * (`earlierChats`, server/src/chief/session.rs `earlier_chats`).
