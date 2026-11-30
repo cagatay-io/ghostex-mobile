@@ -26,6 +26,7 @@ import { DisclosureBody, FoldPlaceProvider } from './Disclosure';
 import { Glyph } from './icons';
 import { MessageRow } from './MessageRow';
 import { PlanCards } from './PlanCard';
+import { WorkflowCards } from './WorkflowCard';
 import { foldPart, keptParts, lineCards, type QuietLines } from './quietLines';
 import { QuietTurnContext } from './quietTurn';
 import { QuietLine, QuietStatusMark, type QuietSegment } from './quietWork';
@@ -207,6 +208,7 @@ function KeptTail({ item, tail }: { item: TranscriptItem; tail: NonNullable<Quie
                 <QuestionExchangeCards exchanges={turn.questions} />
               )}
               <SentAgentMessageCards cards={turn.sent} />
+              <WorkflowCards ids={turn.helpers} />
               <PlanCards plans={turn.plans as Json} />
               {turn.reply !== null ? <MessageRow message={turn.reply} /> : null}
             </View>

@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
@@ -455,6 +455,23 @@ export function NoticeCard({
             icon="switch-horizontal"
             label={str(action, 'label')}
             onPress={() => onHostAction('pickModel')}
+          />,
+        );
+      }
+      continue;
+    }
+    // A button that opens a page in the browser ("Verify account" on Antigravity's verify card,
+    // server/src/session_chat_antigravity_turn_error.rs), on this phone.
+    if (str(action, 'kind') === 'openLink') {
+      const url = str(action, 'url');
+      if (url.length > 0) {
+        actions.push(
+          <ToneButton
+            key={`action:${str(action, 'id')}`}
+            kind={actions.length === 0 ? 'primary' : 'secondary'}
+            icon="external-link"
+            label={str(action, 'label')}
+            onPress={() => void Linking.openURL(url).catch(() => undefined)}
           />,
         );
       }
