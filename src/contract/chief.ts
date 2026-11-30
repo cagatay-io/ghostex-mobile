@@ -156,7 +156,13 @@ export function parseChiefAgents(json: unknown): { agentId: string; name: string
 }
 
 /** An agent a GBot can run on, from `ghostex chief status --json`. */
-export type GbotAgentChoice = { agentId: string; name: string; family: string | null };
+export type GbotAgentChoice = {
+  agentId: string;
+  name: string;
+  family: string | null;
+  /** False when the computer can't find its CLI; such an agent is offered only as the GBot's own. */
+  installed: boolean;
+};
 
 /**
  * `ghostex chief status --json`: the agents a GBot can run on. `gbotAgents` lists every agent turned on (CDXC:GBots
@@ -172,7 +178,8 @@ export function parseGbotAgents(json: unknown): GbotAgentChoice[] {
     const agentId = typeof row.agentId === 'string' ? row.agentId : '';
     const name = typeof row.name === 'string' && row.name.length > 0 ? row.name : agentId;
     const family = typeof row.family === 'string' && row.family.length > 0 ? row.family : null;
-    return agentId.length === 0 ? [] : [{ agentId, name, family }];
+    const installed = row.installed !== false;
+    return agentId.length === 0 ? [] : [{ agentId, name, family, installed }];
   });
 }
 

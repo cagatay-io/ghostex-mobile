@@ -118,6 +118,13 @@ function screenToolsHeld(agents: GbotAgentChoice[], agentId: string): boolean {
   return agent === undefined || agent.family === null || agent.family === 'claude' || agent.family === 'codex';
 }
 
+/** The GBot's own agent when the installed list lacks it, named "(not installed)" when its CLI is missing. */
+function ownAgentOption(agents: GbotAgentChoice[], agentId: string): { value: string; label: string }[] {
+  if (agentId.length === 0 || agents.some((agent) => agent.installed && agent.agentId === agentId)) return [];
+  const agent = agents.find((choice) => choice.agentId === agentId);
+  return [{ value: agentId, label: agent === undefined ? agentId : `${agent.name} (not installed)` }];
+}
+
 export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactElement {
   const { appearance, styles } = useGbotFormStyles();
   const [tab, setTab] = useState<Tab>(props.initialTab ?? 'profile');
@@ -198,10 +205,8 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
     draft === null
       ? []
       : [
-          ...agents.map((agent) => ({ value: agent.agentId, label: agent.name })),
-          ...(draft.agentId.length > 0 && !agents.some((agent) => agent.agentId === draft.agentId)
-            ? [{ value: draft.agentId, label: draft.agentId }]
-            : []),
+          ...agents.filter((agent) => agent.installed).map((agent) => ({ value: agent.agentId, label: agent.name })),
+          ...ownAgentOption(agents, draft.agentId),
         ];
 
   return (
