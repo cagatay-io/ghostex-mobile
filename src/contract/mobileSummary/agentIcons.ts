@@ -27,6 +27,7 @@ export type AgentIconId =
   | 'grok-build'
   | 'hermes-agent'
   | 'kiro'
+  | 'muse'
   | 'omp'
   | 'openclaude'
   | 'opencode'
@@ -54,6 +55,7 @@ const AGENT_ICON_TINTS: Record<AgentIconId, string> = {
   'grok-build': '#FFFFFF',
   'hermes-agent': '#F3C46B',
   kiro: '#A6E3FF',
+  muse: '#0082FB',
   omp: '#C8FF62',
   openclaude: '#f0a68a',
   opencode: '#6D96C0',
@@ -101,6 +103,9 @@ export const AGENT_NAME_ALIASES: Readonly<Record<string, AgentIconId>> = {
   codebuddy: 'codebuddy',
   'code buddy': 'codebuddy',
   kiro: 'kiro',
+  muse: 'muse',
+  'muse code': 'muse',
+  'muse-code': 'muse',
   omp: 'omp',
   'oh my pi': 'omp',
   qoder: 'qoder',
@@ -164,6 +169,7 @@ const AGENT_ICON_NAMES: Partial<Record<AgentIconId, string>> = {
   'grok-build': 'Grok Build',
   'hermes-agent': 'Hermes Agent',
   kiro: 'Kiro CLI',
+  muse: 'Muse Code',
   omp: 'OMP',
   openclaude: 'OpenClaude',
   opencode: 'OpenCode',
