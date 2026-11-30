@@ -1,8 +1,14 @@
 /**
  * The Themes page's library: Built-in themes and Community themes as two tabs, a search field and
- * All / Dark / Light, then a grid of cards (picture, name, "by <author>", Apply or Applied), as on the
+ * All / Dark / Light, then a grid of cards (picture, name, "by <author>", Applied), as on the
  * desktop's Settings > Themes (CDXC:Theming 2026-11-29 in ../../theme/communityThemes.ts).
- * Community themes come from the first connected computer's catalog.
+ * Community themes come from the first connected computer's catalog. One tap on a card applies it;
+ * the look from before is kept and comes back from the Your theme card (../../theme/lookBeforeTrying.ts).
+ *
+ * CDXC:Theming 2026-11-30 DECISION: User, on the Community themes Ship-it page (Q5542 note): "show max
+ * of 2.5 rows (scroll to see the rest) keep area same height always". The grid scrolls inside an area
+ * two and a half cards tall on both tabs, whatever the number of cards; what shows instead of cards
+ * takes the same area.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +16,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -34,6 +41,12 @@ import {
   type CommunityList,
   type CommunityTheme,
 } from '../../theme/communityThemes';
+import {
+  backToLookBeforeTrying,
+  forgetLookBeforeTrying,
+  keepLookBeforeTrying,
+  useLookBeforeTrying,
+} from '../../theme/lookBeforeTrying';
 import { colorWithOpacity, GhostexRadii } from '../../theme/palette';
 import { ALL_THEME_LOOKS, themeLookMatches, themeLookPatch, type ThemeLook } from '../../theme/themeLooks';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
@@ -63,11 +76,17 @@ const BUILT_IN_PREVIEWS: Readonly<Record<string, ImageSourcePropType>> = {
 /** The narrowest a card gets before the grid drops a column. */
 const MIN_CARD_WIDTH = 150;
 const GRID_GAP = 10;
+/** The card under its picture: name, author and one more line, so every card is as tall. */
+const META_HEIGHT = 66;
+/** How many rows of cards the grid's area shows before it scrolls. */
+const ROWS_IN_VIEW = 2.5;
 
 type Card = {
   readonly key: string;
   readonly name: string;
   readonly author: string;
+  /** The line under the name ("by <author>"). */
+  readonly byline: string;
   readonly description: string;
   readonly credits: string | null;
   readonly dark: boolean;
@@ -161,6 +180,7 @@ function builtInCard(look: ThemeLook, settings: GhostexSettings, communityOn: bo
     key: `builtin-${look.id}`,
     name: look.name,
     author: 'Ghostex',
+    byline: 'by Ghostex',
     description: '',
     credits: null,
     dark: true,
@@ -178,6 +198,7 @@ function communityCard(theme: CommunityTheme, settings: GhostexSettings): Card {
     key: `community-${theme.id}`,
     name: theme.name,
     author: theme.author,
+    byline: `by ${theme.author}`,
     description: theme.description,
     credits: theme.credits,
     dark: theme.dark,
@@ -187,6 +208,28 @@ function communityCard(theme: CommunityTheme, settings: GhostexSettings): Card {
     applied: communityThemeMatches(theme, settings),
     apply: () => patchThemeSettings(communityThemePatch(theme, settings)),
     picks: theme.dark,
+  };
+}
+
+/** The Your theme card: the look from before trying, with its built-in look's picture when it is one. */
+function yourThemeCard(kept: Partial<Record<keyof GhostexSettings, unknown>>, settings: GhostexSettings): Card {
+  const look = { ...settings, ...kept } as GhostexSettings;
+  const builtIn = ALL_THEME_LOOKS.find((item) => themeLookMatches(look, item));
+  const dark = look.sidebarTheme !== 'plain-light';
+  return {
+    key: 'your-theme',
+    name: 'Your theme',
+    author: '',
+    byline: 'The look you had before',
+    description: '',
+    credits: null,
+    dark,
+    picture: builtIn !== undefined ? (BUILT_IN_PREVIEWS[builtIn.id] ?? null) : null,
+    gradient: null,
+    tint: dark ? look.customSidebarTitlebarBackgroundTintColor : look.customSidebarTitlebarLightBackgroundTintColor,
+    applied: false,
+    apply: backToLookBeforeTrying,
+    picks: null,
   };
 }
 
@@ -201,8 +244,16 @@ function ThemeCard({ card, width, appearance }: { card: Card; width: number; app
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const pictureHeight = Math.round(width * 0.56);
   const gradientId = `lib-${card.key.replace(/[^a-zA-Z0-9_-]/gu, '')}`;
+  const label = card.key === 'your-theme' ? 'Go back to your theme' : `Apply ${card.name}`;
   return (
-    <View style={[styles.card, { width }]} accessible={false}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={card.applied ? `${card.name} is applied` : label}
+      accessibilityState={{ selected: card.applied, disabled: card.applied }}
+      disabled={card.applied}
+      onPress={card.apply}
+      style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
+    >
       <View style={[styles.picture, { height: pictureHeight, backgroundColor: card.tint ?? appearance.cardActive }]}>
         {card.picture === null && card.gradient !== null ? (
           <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
@@ -228,26 +279,20 @@ function ThemeCard({ card, width, appearance }: { card: Card; width: number; app
           </Text>
         </View>
         <Text numberOfLines={1} style={styles.author}>
-          by {card.author}
+          {card.byline}
         </Text>
-        {card.credits !== null ? <Text style={styles.credits}>{card.credits}</Text> : null}
         {card.applied ? (
-          <View style={styles.applied} accessibilityLabel={`${card.name} is applied`}>
+          <View style={styles.applied}>
             <Glyph name="check" size={12} color={appearance.muted} />
             <Text style={styles.appliedText}>Applied</Text>
           </View>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Apply ${card.name}`}
-            onPress={card.apply}
-            style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}
-          >
-            <Text style={styles.applyText}>Apply</Text>
-          </Pressable>
-        )}
+        ) : card.credits !== null ? (
+          <Text numberOfLines={1} style={styles.credits}>
+            {card.credits}
+          </Text>
+        ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -261,6 +306,7 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
   const [query, setQuery] = useState('');
   const [width, setWidth] = useState(0);
   const { state, retry } = useCommunityThemes(tab === 'community');
+  const kept = useLookBeforeTrying(settings);
 
   const communityThemes = state.kind === 'list' && state.list.kind === 'ready' ? state.list.themes : [];
   const communityOn = communityThemes.some((theme) => communityThemeMatches(theme, settings));
@@ -271,11 +317,13 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
   const community = communityThemes
     .map((theme) => communityCard(theme, settings))
     .filter((card) => matches(card, needle, mode));
-  const shown = tab === 'builtIn' ? builtIn : community;
-
+  const yourTheme = kept !== null ? yourThemeCard(kept, settings) : null;
+  const shown = [...(yourTheme !== null ? [yourTheme] : []), ...(tab === 'builtIn' ? builtIn : community)];
   const columns = width > 0 ? Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP))) : 2;
   // Rounded down: two cards and the gap landing exactly on the edge wrapped the second card.
   const cardWidth = width > 0 ? Math.floor((width - GRID_GAP * (columns - 1)) / columns) : MIN_CARD_WIDTH;
+  const cardHeight = Math.round(cardWidth * 0.56) + META_HEIGHT + 2 * StyleSheet.hairlineWidth;
+  const areaHeight = Math.round(ROWS_IN_VIEW * cardHeight + Math.floor(ROWS_IN_VIEW) * GRID_GAP);
 
   const note = (text: string, action?: { label: string; onPress: () => void }) => (
     <View style={styles.note}>
@@ -306,31 +354,31 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
     body = note(`Update Ghostex on ${state.computer} to see community themes.`);
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'failed') {
     body = note(`Community themes didn’t load. ${state.list.message}`, { label: 'Try again', onPress: retry });
-  } else if (tab === 'community' && communityThemes.length === 0) {
+  } else if (tab === 'community' && communityThemes.length === 0 && yourTheme === null) {
     body = note('No community themes yet.');
   } else if (shown.length === 0) {
     body = note('No themes match.');
   } else {
     body = (
-      <View
-        style={[styles.grid, { gap: GRID_GAP }]}
-        onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
-      >
-        {shown.map((card) => (
-          <ThemeCard
-            key={card.key}
-            card={{
-              ...card,
-              apply: () => {
-                card.apply();
-                if (card.picks !== null) onPicked(card.picks);
-              },
-            }}
-            width={cardWidth}
-            appearance={appearance}
-          />
-        ))}
-      </View>
+      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={{ height: areaHeight }}>
+        <View style={[styles.grid, { gap: GRID_GAP }]}>
+          {shown.map((card) => (
+            <ThemeCard
+              key={card.key}
+              card={{
+                ...card,
+                apply: () => {
+                  if (card.key !== 'your-theme') keepLookBeforeTrying(settings);
+                  card.apply();
+                  if (card.picks !== null) onPicked(card.picks);
+                },
+              }}
+              width={cardWidth}
+              appearance={appearance}
+            />
+          ))}
+        </View>
+      </ScrollView>
     );
   }
 
@@ -376,7 +424,21 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
             { key: 'light', label: 'Light' },
           ]}
         />
-        {body}
+        <View style={{ height: areaHeight }} onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
+          {body}
+        </View>
+        {yourTheme !== null ? (
+          <View style={styles.note}>
+            <Text style={styles.noteText}>Your theme puts back the look you had before you tried themes.</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={forgetLookBeforeTrying}
+              style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}
+            >
+              <Text style={styles.applyText}>Keep this theme</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {tab === 'community' ? (
           <Text style={styles.footer}>
             Made a theme you like? Save it on your computer under Settings › Themes › Your themes, then choose Submit to
@@ -394,6 +456,9 @@ const createStyles = (appearance: Appearance) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
     },
+    cardPressed: {
+      backgroundColor: appearance.neutralFillPressed,
+    },
     card: {
       borderRadius: GhostexRadii.section,
       borderWidth: StyleSheet.hairlineWidth,
@@ -407,6 +472,7 @@ const createStyles = (appearance: Appearance) =>
       overflow: 'hidden',
     },
     meta: {
+      height: META_HEIGHT,
       paddingHorizontal: 10,
       paddingTop: 8,
       paddingBottom: 10,
@@ -432,19 +498,16 @@ const createStyles = (appearance: Appearance) =>
       fontSize: 11,
     },
     applied: {
-      marginTop: 6,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      height: 30,
     },
     appliedText: {
       color: appearance.muted,
       fontSize: 12,
     },
     apply: {
-      marginTop: 6,
-      alignSelf: 'flex-start',
+      alignSelf: 'center',
       height: 30,
       paddingHorizontal: 14,
       borderRadius: 8,
