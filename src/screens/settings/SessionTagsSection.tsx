@@ -77,9 +77,9 @@ const MOVE_ACTIONS = [
  * changed. A move saves it with the moved entry at its new place among the listed rows, every entry keeping its
  * switches. In both, the entries the page does not list (the separators, the status entries while grouping is off,
  * and custom tags or separators the selected computer's catalog lacks, which another computer may still know) keep
- * their places. Because the separators keep theirs, a move shifts the listed rows between its old and new place by
- * one, and one of them can cross a separator. A drag let go outside the list, cancelled by the system, or started on a
- * list that has changed since writes nothing.
+ * their places. Because these keep theirs, the listed rows between the moved row's old and new place shift around
+ * them, so other listed rows can cross a separator. A drag let go outside the list, cancelled by the system, or
+ * started on a list that has changed since writes nothing.
  */
 export function SessionTagsSection({
   items,
