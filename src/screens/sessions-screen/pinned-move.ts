@@ -9,6 +9,8 @@
  */
 
 import type { GhostexMobileSummary } from '../../contract/mobileSummary';
+import type { UnifiedRow, UnifiedSettings, UnifiedView } from '../../contract/unified/build';
+import { groupUnifiedList } from '../../contract/unified/grouping';
 
 export type PinnedMove = 'top' | 'up' | 'down' | 'bottom';
 
@@ -24,6 +26,41 @@ const same = (peer: { machineId: string; sessionId: string }, machineId: string,
 /** The computer's `ghostex` reads `pin-session --sidebar-order` (its summary's `capabilities.pinnedSidebarOrder`). */
 export function writesPinnedOrder(summary: GhostexMobileSummary | null | undefined): boolean {
   return summary?.pinnedSidebarOrderSupported === true;
+}
+
+/** What a pinned Unified card's peers depend on besides the list itself. */
+export type UnifiedPinnedLayout = {
+  pinnedOrder: UnifiedSettings['pinnedOrder'];
+  /** `unifiedGroupByProject`. */
+  groupByProject: boolean;
+  /** `unifiedProjectOrder`. */
+  projectOrder: readonly string[];
+  /** `groupSessionsByTags`: while on, the list draws no project group. */
+  grouping: boolean;
+};
+
+/**
+ * The pinned cards drawn with a pinned Unified card (its project's group with Group by Project on, else the whole list), in
+ * order, which its Move rows place it among, as the desktop's pinned drag does (native_sidebar/unified/pinned_drag.rs
+ * `unified_pinned_cards`). None while Pinned order is Most recently updated or a computer can't write the order.
+ */
+export function unifiedPinnedPeersOf<S>(
+  row: UnifiedRow<S>,
+  view: UnifiedView<S>,
+  layout: UnifiedPinnedLayout,
+  summaryOf: (machineId: string) => GhostexMobileSummary | null,
+): PinnedPeer[] {
+  if (row.shelf !== 'pinned' || layout.pinnedOrder !== 'manual') return [];
+  const groups = layout.groupByProject && !layout.grouping ? groupUnifiedList(view, layout.projectOrder) : [];
+  const rows = layout.groupByProject
+    ? (groups.find((group) => group.repoKey === row.repo.key)?.pinned ?? [])
+    : view.pinned;
+  if (!rows.every((peer) => writesPinnedOrder(summaryOf(peer.machine)))) return [];
+  return rows.map((peer) => ({
+    machineId: peer.machine,
+    sessionId: peer.session.sessionId,
+    sidebarOrder: peer.session.sidebarOrder ?? null,
+  }));
 }
 
 /**
