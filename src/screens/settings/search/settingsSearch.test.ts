@@ -11,12 +11,14 @@
 // an `as const` keeps a literal type; neither checks anything at run time.
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types). The
-// mocks stand in for the modules that only tell the Settings list which other pages this phone has (notifications,
-// Live Activities, voice, updates, the Android self-update flag), and for what the real crash-report module reaches at
-// import and Bun cannot load: React Native, the clipboard, the phone's storage and secure store, the native modules and
-// the theme artworks, the same stand-ins as in sidebarOrganization.test.ts. Bun shares a stand-in with every test file
-// of the run, and that file needs the whole crash-report module, so it is not stood in. The modules under test are
-// imported after them. React Native is never loaded: the landing choice lives in settingsSearchFocus.ts.
+// mocks stand in for the modules that tell the Settings list which other pages this phone has (notifications, Live
+// Activities, voice, updates, the Android self-update flag), and for what the real crash-report module reaches at
+// import: React Native, the clipboard, the phone's storage and secure store, the native modules and the theme
+// artworks, the same stand-ins as in sidebarOrganization.test.ts. Without any one of them but the storage, Bun cannot
+// load this file. Bun does load the phone's real storage module; its stand-in stays so that the stores the
+// crash-report module reaches read and write the stand-in, not that module. Bun shares a stand-in with every test
+// file of the run, and that file needs the whole crash-report module, so it is not stood in. The modules under test
+// are imported after them. React Native is never loaded: the landing choice lives in settingsSearchFocus.ts.
 type Matchers = { toBe(expected: unknown): void; toEqual(expected: unknown): void; toBeNull(): void; not: Matchers };
 declare const test: (name: string, body: () => void) => void;
 declare const expect: (value: unknown) => Matchers;
