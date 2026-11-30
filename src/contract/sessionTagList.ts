@@ -184,12 +184,17 @@ export function enabledVisibleTagFilters(candidate: unknown, catalog: GhostexCus
     .map((item) => item.id);
 }
 
+/** Whether the Session Tags settings list `item`: not a separator, and a status entry only while grouping is on. */
+function isListedTagItem(item: TagListItem, grouping: boolean): boolean {
+  return item.kind !== 'separator' && (grouping || item.kind !== 'status');
+}
+
 /**
  * The entries the Session Tags settings list, in the stored order: every entry but the separators, and the status
  * entries only while Group sessions by tags is on.
  */
 export function listedTagItems(items: readonly TagListItem[], grouping: boolean): TagListItem[] {
-  return items.filter((item) => item.kind !== 'separator' && (grouping || item.kind !== 'status'));
+  return items.filter((item) => isListedTagItem(item, grouping));
 }
 
 /**
@@ -199,10 +204,63 @@ export function listedTagItems(items: readonly TagListItem[], grouping: boolean)
 export type TagListMove = 'up' | 'down' | 'top' | 'end' | { before: string };
 
 /**
- * The whole list with the listed entry `id` moved by `move` among the listed entries (`listedTagItems`), every entry
- * keeping its switches. An entry that is not listed (a separator, a status entry while grouping is off) keeps its
- * index in the stored list, and the listed entries change places among the remaining indexes. `null` when nothing
- * moves. Settings saves a move through `moveHeldTagItem`, which applies this to the held list.
+ * `entries` (a stored list, each entry read by `itemOf`, `null` for one this phone does not read) with only the listed
+ * entry `id` taken out and put back where `move` puts it; every other entry keeps its order. A section is the run of
+ * entries between two separators. Move Up puts it just before the listed entry above it, Move Down just after the one
+ * below it; when a separator stands between the two, the entry crosses only the nearest separator instead and joins the
+ * next section, as its last entry (Up) or its first (Down). Move to top puts it just before the first listed entry, a
+ * drop just before the row's entry, in that row's section, and a drop below the last row just after the last listed
+ * entry. `null` when the entry is not listed, there is no listed entry to move past, or it would stay where it is.
+ */
+function movedEntries<T>(
+  entries: readonly T[],
+  itemOf: (entry: T) => TagListItem | null,
+  id: string,
+  move: TagListMove,
+  grouping: boolean,
+): T[] | null {
+  const from = entries.findIndex((entry) => {
+    const item = itemOf(entry);
+    return item !== null && item.id === id && isListedTagItem(item, grouping);
+  });
+  if (from < 0) return null;
+  // Indexes below are those of `rest`, the list with the moved entry taken out.
+  const rest = entries.filter((_, index) => index !== from);
+  const items = rest.map(itemOf);
+  const listed = items.flatMap((item, index) => (item !== null && isListedTagItem(item, grouping) ? [index] : []));
+  const isEdge = (index: number) => items[index]?.kind === 'separator';
+  const above = listed.filter((index) => index < from);
+  const below = listed.filter((index) => index >= from);
+  let to: number | undefined;
+  if (move === 'up') {
+    const neighbour = above.at(-1);
+    if (neighbour !== undefined) {
+      const edges = items.flatMap((_, index) => (index > neighbour && index < from && isEdge(index) ? [index] : []));
+      to = edges.at(-1) ?? neighbour;
+    }
+  } else if (move === 'down') {
+    const neighbour = below[0];
+    if (neighbour !== undefined) {
+      const edges = items.flatMap((_, index) => (index >= from && index < neighbour && isEdge(index) ? [index] : []));
+      to = (edges[0] ?? neighbour) + 1;
+    }
+  } else if (move === 'top') {
+    to = above[0];
+  } else if (move === 'end') {
+    const last = below.at(-1);
+    to = last === undefined ? undefined : last + 1;
+  } else {
+    to = listed.find((index) => items[index]?.id === move.before);
+  }
+  if (to === undefined || to === from) return null;
+  return [...rest.slice(0, to), ...entries.slice(from, from + 1), ...rest.slice(to)];
+}
+
+/**
+ * The whole list as read with the listed entry `id` moved by `move` (`movedEntries`), every entry keeping its switches
+ * and every other entry its order: the separators, the status entries while grouping is off, and the other listed
+ * entries. `null` when nothing moves. Settings saves a move through `moveHeldTagItem`, which moves the entry the same
+ * way in the held list.
  */
 export function moveListedTagItem(
   items: readonly TagListItem[],
@@ -210,28 +268,14 @@ export function moveListedTagItem(
   move: TagListMove,
   grouping: boolean,
 ): TagListItem[] | null {
-  const listed = listedTagItems(items, grouping);
-  const from = listed.findIndex((item) => item.id === id);
-  const position =
-    move === 'up'
-      ? from - 1
-      : move === 'down'
-        ? from + 1
-        : move === 'top'
-          ? 0
-          : move === 'end'
-            ? listed.length - 1
-            : listed.findIndex((item) => item.id === move.before);
-  if (from < 0 || position < 0 || position >= listed.length || position === from) return null;
-  const reordered = [...listed];
-  reordered.splice(position, 0, ...reordered.splice(from, 1));
-  let next = 0;
-  return items.map((item) => (listed.includes(item) ? (reordered[next++] ?? item) : item));
+  return movedEntries(items, (item) => item, id, move, grouping);
 }
 
 /**
- * A move in Settings (a drop, Move Up, Move Down or Move to top) as the list to save: `moveListedTagItem` over the held
- * list as `normalizeTagListItems` reads it, written back by `withHeldEntriesKept`. `null` when nothing moves.
+ * A move in Settings (a drop, Move Up, Move Down or Move to top) as the list to save: the held list as
+ * `normalizeTagListItems` reads it, with the held entries that reading leaves out in their places (`heldPlaces`), and
+ * the entry moved by `move` (`movedEntries`), so every other held entry keeps its order, also one the selected
+ * computer's catalog lacks. `null` when nothing moves.
  */
 export function moveHeldTagItem(
   held: readonly unknown[] | null,
@@ -240,9 +284,12 @@ export function moveHeldTagItem(
   move: TagListMove,
   grouping: boolean,
 ): unknown[] | null {
-  const items = normalizeTagListItems(held, catalog);
-  const moved = moveListedTagItem(items, id, move, grouping);
-  return moved === null ? null : withHeldEntriesKept(held, catalog, items, moved);
+  const places = heldPlaces(held, catalog, normalizeTagListItems(held, catalog));
+  const moved = movedEntries(places, (place) => ('item' in place ? place.item : null), id, move, grouping);
+  if (moved === null) return null;
+  const stored = storedTagListItems(moved.flatMap((place) => ('item' in place ? [place.item] : [])));
+  let next = 0;
+  return moved.map((place) => ('raw' in place ? place.raw : stored[next++]));
 }
 
 /**
@@ -275,11 +322,9 @@ export function switchHeldTagItem(
 }
 
 /**
- * An edit of the held list as read (`items`, as `normalizeTagListItems` reads `held`; `edited`, the same number of
- * entries in their new order and switches) as the list to save, with every held entry that reading leaves out (a custom
- * tag or separator the selected computer's catalog lacks) kept as it is held and at its index, like a separator. The
- * list syncs to every computer, and another one may still know such an entry; a repeat of an entry already read is not
- * kept, since it would stand before an edited entry for a computer that reads the first of two.
+ * An edit of the held list as read that keeps every entry in its place (`items`, as `normalizeTagListItems` reads
+ * `held`; `edited`, the same entries in the same order with their new switches) as the list to save, with every held
+ * entry that reading leaves out in its place (`heldPlaces`).
  */
 function withHeldEntriesKept(
   held: readonly unknown[] | null,
@@ -289,6 +334,27 @@ function withHeldEntriesKept(
 ): unknown[] {
   const stored = storedTagListItems(edited);
   if (held === null) return stored;
+  let next = 0;
+  return heldPlaces(held, catalog, items).map((place) => ('raw' in place ? place.raw : stored[next++]));
+}
+
+/** A place in the held list: an entry as `normalizeTagListItems` reads it, or a held entry that reading leaves out. */
+type HeldPlace = { item: TagListItem } | { raw: unknown };
+
+/**
+ * The held list as read (`items`, as `normalizeTagListItems` reads `held`) with every held entry that reading leaves
+ * out (a custom tag or separator the selected computer's catalog lacks) kept as it is held, after the read entry held
+ * before it, like a separator. The list syncs to every computer, and another one may still know such an entry; a
+ * repeat of an entry already read is not kept, since it would stand before an edited entry for a computer that reads
+ * the first of two.
+ */
+function heldPlaces(
+  held: readonly unknown[] | null,
+  catalog: GhostexCustomSessionTags | null,
+  items: readonly TagListItem[],
+): HeldPlace[] {
+  const placed = items.map((item) => ({ item }));
+  if (held === null) return placed;
   const read = readHeldItems(held, catalog);
   const readIds = new Set(read.flatMap((item) => (item === null ? [] : [item.id])));
   const firstRead = read.find((item) => item !== null)?.id;
@@ -307,18 +373,16 @@ function withHeldEntriesKept(
     if (heldId !== null) leftOutIds.add(heldId);
     leftOut.set(previous, [...(leftOut.get(previous) ?? []), raw]);
   });
-  if (leftOut.size === 0) return stored;
-  // The list as read with the left-out entries in their places; the edited list fills the read entries' places in order.
-  const places: ({ read: true } | { raw: unknown })[] = [];
+  if (leftOut.size === 0) return placed;
+  const places: HeldPlace[] = [];
   const keep = (anchor: string) => places.push(...(leftOut.get(anchor) ?? []).map((raw) => ({ raw })));
   for (const item of items) {
     if (item.id === firstRead) keep('');
-    places.push({ read: true });
+    places.push({ item });
     if (readIds.has(item.id)) keep(item.id);
   }
   if (firstRead === undefined) keep('');
-  let next = 0;
-  return places.map((place) => ('raw' in place ? place.raw : stored[next++]));
+  return places;
 }
 
 /** gx-core `matches_session_filters` without the Cloud Box filter: no filter keeps every row. */

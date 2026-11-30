@@ -170,10 +170,6 @@ const LIST = normalizeTagListItems(
   ],
   CATALOG,
 );
-const separatorPlaces = (items: ReadonlyArray<{ id: string; kind: string }>) =>
-  items
-    .map((item, index) => (item.kind === 'separator' ? `${index}:${item.id}` : null))
-    .filter((place) => place !== null);
 const flagsById = (items: ReadonlyArray<{ id: string; enabled: boolean; visible: boolean }>) =>
   Object.fromEntries(items.map((item) => [item.id, [item.enabled, item.visible]]));
 
@@ -205,10 +201,17 @@ test('a drop, Move Up, Move Down and Move to top keep the same entries and flags
     'status-working',
     'status-idle',
   ]);
+  // Move Down past the separator after Question: Question joins the next section as its first entry, its row stays.
+  expect(ids(down).slice(0, 4)).toEqual([
+    'status-needs-you',
+    'separator-priority-progress',
+    'status-question',
+    'status-error',
+  ]);
   expect(listedOf(down)).toEqual([
     'status-needs-you',
-    'status-error',
     'status-question',
+    'status-error',
     'bug',
     'status-finished',
     'status-working',
@@ -217,28 +220,23 @@ test('a drop, Move Up, Move Down and Move to top keep the same entries and flags
   expect(listedOf(top)[0]).toBe('status-idle');
 });
 
-test('every separator keeps its place in the stored list; the others change places around them', () => {
+test('every separator keeps its order in the stored list; only the moved entry changes place', () => {
   for (const [id, move, position] of [
     ['status-working', 'top', 0],
-    ['status-needs-you', { before: 'status-working' }, 5],
+    ['status-needs-you', { before: 'status-working' }, 4],
     ['bug', { before: 'status-question' }, 1],
   ] as const) {
     const next = moveListedTagItem(LIST, id, move, true)!;
-    expect(separatorPlaces(next)).toEqual(separatorPlaces(LIST));
+    expect(next.filter((item) => item.id !== id)).toEqual(LIST.filter((item) => item.id !== id));
     expect(ids(listedTagItems(next, true))[position]).toBe(id);
   }
 });
 
 test('with grouping off the hidden status entries keep their places while hand tags move', () => {
-  const statusPlaces = (items: typeof LIST) =>
-    items
-      .map((item, index) => (item.kind === 'status' ? `${index}:${item.id}` : null))
-      .filter((place) => place !== null);
   const listed = ids(listedTagItems(LIST, false));
   expect(listed.some((id) => id.startsWith('status-'))).toBe(false);
   const next = moveListedTagItem(LIST, 'design', 'top', false)!;
-  expect(statusPlaces(next)).toEqual(statusPlaces(LIST));
-  expect(separatorPlaces(next)).toEqual(separatorPlaces(LIST));
+  expect(next.filter((item) => item.id !== 'design')).toEqual(LIST.filter((item) => item.id !== 'design'));
   expect(ids(listedTagItems(next, false))[0]).toBe('design');
 });
 

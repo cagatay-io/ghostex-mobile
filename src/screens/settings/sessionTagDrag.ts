@@ -2,8 +2,9 @@
  * A Session Tags row's drag in Settings (SessionTagsSection.tsx): where a drop lands and whether it writes. The finger's
  * position and the list's frame are both window coordinates measured at the drop, so the page's scroll is in them; a
  * drop outside the list on either axis, a cancelled drag, or a drag started on a list that has changed since (an edit
- * synced in) writes nothing. A drop inside writes the whole held list with the entry moved (`moveHeldTagItem`), every
- * held entry the selected computer's catalog lacks kept in its place.
+ * synced in) writes nothing. A drop inside writes the whole held list with the entry moved (`moveHeldTagItem`): just
+ * before the row it lands on, in that row's section, or after the last listed entry when it lands below the last row.
+ * Every other held entry keeps its order, also one the selected computer's catalog lacks.
  */
 
 import type { GhostexCustomSessionTags } from '../../contract/mobileSummary/model';
@@ -13,6 +14,7 @@ import {
   moveHeldTagItem,
   normalizeTagListItems,
   type TagListItem,
+  type TagListMove,
 } from '../../contract/sessionTagList';
 
 /** A frame in window coordinates (`measureInWindow`). */
@@ -38,7 +40,10 @@ export type TagDragDeps = {
 
 const signature = (held: readonly unknown[] | null): string => JSON.stringify(held);
 
-/** The listed position under the finger, or `null` when the finger is outside the list on either axis. */
+/**
+ * The listed position under the finger: the index of the row it is on, or `listed.length` below the last row; `null`
+ * when the finger is outside the list on either axis or on no row.
+ */
 export function dropPosition(
   listed: readonly TagListItem[],
   rows: ReadonlyMap<string, RowFrame>,
@@ -52,7 +57,9 @@ export function dropPosition(
     const row = rows.get(item.id);
     if (row !== undefined && y >= row.y && y < row.y + row.height) return index;
   }
-  return null;
+  const last = listed.at(-1);
+  const lastRow = last === undefined ? undefined : rows.get(last.id);
+  return lastRow !== undefined && y >= lastRow.y + lastRow.height ? listed.length : null;
 }
 
 export function liftTag(state: TagDragState, deps: TagDragDeps, id: string): void {
@@ -80,9 +87,10 @@ export function dropTag(
   const listed = listedTagItems(normalizeTagListItems(held, deps.catalog), deps.grouping);
   const position = dropPosition(listed, rows, list, finger);
   const item = listed.find((entry) => entry.id === id);
-  const row = position === null ? undefined : listed[position];
-  if (row === undefined || item === undefined) return false;
-  const next = moveHeldTagItem(held, deps.catalog, id, { before: row.id }, deps.grouping);
+  if (position === null || item === undefined) return false;
+  const row = listed[position];
+  const move: TagListMove = row === undefined ? 'end' : { before: row.id };
+  const next = moveHeldTagItem(held, deps.catalog, id, move, deps.grouping);
   if (next === null) return false;
   deps.write(next);
   deps.announce(item, listedPosition(next, deps.catalog, id, deps.grouping));
