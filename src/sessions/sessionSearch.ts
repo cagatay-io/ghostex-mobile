@@ -166,6 +166,7 @@ const DEFAULT_SESSION_AGENT_TITLE_NAMES: readonly string[] = [
   'Hermes Agent',
   'Kimi Code',
   'Kiro CLI',
+  'Muse Code',
   'OMP',
   'OpenClaude',
   'OpenCode',
