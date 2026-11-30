@@ -199,7 +199,7 @@ export function listedTagItems(items: readonly TagListItem[], grouping: boolean)
 
 /**
  * A move in Session Tags: Move Up or Move Down (`'up'`, `'down'`), Move to top (`'top'`), a drop on a listed row
- * (`{ before }`, that row's entry id) or below the last row (`'end'`).
+ * (`{ before }`, that row's entry id) or on the lower half of the last row (`'end'`).
  */
 export type TagListMove = 'up' | 'down' | 'top' | 'end' | { before: string };
 
@@ -208,9 +208,12 @@ export type TagListMove = 'up' | 'down' | 'top' | 'end' | { before: string };
  * entry `id` taken out and put back where `move` puts it; every other entry keeps its order. A section is the run of
  * entries between two separators. Move Up puts it just before the listed entry above it, Move Down just after the one
  * below it; when a separator stands between the two, the entry crosses only the nearest separator instead and joins the
- * next section, as its last entry (Up) or its first (Down). Move to top puts it just before the first listed entry, a
- * drop just before the row's entry, in that row's section, and a drop below the last row just after the last listed
- * entry. `null` when the entry is not listed, there is no listed entry to move past, or it would stay where it is.
+ * next section, as its last entry (Up) or its first (Down). At the list's ends the same holds when no listed entry lies
+ * beyond the separator: Move Up on the first listed entry puts it just before the nearest separator above it, Move Down
+ * on the last just after the nearest one below it, into the section there that lists nothing. Move to top puts it just
+ * before the first listed entry, a drop just before the row's entry, in that row's section, and `'end'` just after the
+ * last listed entry; `'end'` of the last listed entry itself moves it as Move Down does. `null` when the entry is not
+ * listed, there is neither a listed entry nor a separator to move past, or it would stay where it is.
  */
 function movedEntries<T>(
   entries: readonly T[],
@@ -234,16 +237,17 @@ function movedEntries<T>(
   let to: number | undefined;
   if (move === 'up') {
     const neighbour = above.at(-1);
-    if (neighbour !== undefined) {
-      const edges = items.flatMap((_, index) => (index > neighbour && index < from && isEdge(index) ? [index] : []));
-      to = edges.at(-1) ?? neighbour;
-    }
-  } else if (move === 'down') {
+    const edges = items.flatMap((_, index) =>
+      index > (neighbour ?? -1) && index < from && isEdge(index) ? [index] : [],
+    );
+    to = edges.at(-1) ?? neighbour;
+  } else if (move === 'down' || (move === 'end' && below.length === 0)) {
     const neighbour = below[0];
-    if (neighbour !== undefined) {
-      const edges = items.flatMap((_, index) => (index >= from && index < neighbour && isEdge(index) ? [index] : []));
-      to = (edges[0] ?? neighbour) + 1;
-    }
+    const edges = items.flatMap((_, index) =>
+      index >= from && index < (neighbour ?? items.length) && isEdge(index) ? [index] : [],
+    );
+    const past = edges[0] ?? neighbour;
+    to = past === undefined ? undefined : past + 1;
   } else if (move === 'top') {
     to = above[0];
   } else if (move === 'end') {

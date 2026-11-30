@@ -81,10 +81,13 @@ const MOVE_ACTIONS = [
  * grouping is off, and custom tags or separators the selected computer's catalog lacks, which another computer may
  * still know). The separators split the list into sections the page does not draw. Move Up and Move Down step past one
  * row; when a separator stands between the two rows, the entry crosses only the separator nearest to it and joins that
- * next section, at its end (Up) or start (Down), so its row stays where it is. Move to top puts it before the first
- * row, a drop before the row it lands on, in that row's section, and a drop below the last row after the last row. The
- * announced place is where the row stands in the saved list. A drag let go outside the list, cancelled by the system,
- * or started on a list that has changed since writes nothing.
+ * next section, at its end (Up) or start (Down), so its row stays where it is. On the first row Move Up, and on the
+ * last row Move Down, cross the nearest separator beyond it in the same way when one stands there, into a section that
+ * lists no row; the menu offers each move only where it moves the entry. Move to top puts it before the first row. A
+ * drop puts it before the row it lands on, in that row's section; a drop on the lower half of the last row puts it
+ * after the last row, the only drop that lands after a row, since nothing else reaches the end (on its own row, it
+ * moves as Move Down). The announced place is where the row stands in the saved list. A drag let go outside the list,
+ * cancelled by the system, or started on a list that has changed since writes nothing.
  */
 export function SessionTagsSection({
   items,
@@ -162,6 +165,7 @@ export function SessionTagsSection({
       <Caption>{SessionGroupsCopy.tags.reorderCaption}</Caption>
       {grouping ? <Caption>{SessionGroupsCopy.tags.statusCaption}</Caption> : null}
       <Caption>{SessionGroupsCopy.tags.syncCaption}</Caption>
+      {/* The list's frame is its rows and nothing else, which a drop's place (sessionTagDrag.ts) relies on. */}
       <View ref={listRef} collapsable={false}>
         {listed.map((item, at) => {
           const name = label(item);
@@ -214,14 +218,16 @@ export function SessionTagsSection({
               kind: 'item',
               key: 'up',
               label: SessionGroupsCopy.tags.moveUp,
-              disabled: menuAt <= 0,
+              // Offered where it moves the entry: on the first row, only when a separator stands above it.
+              disabled: moveHeldTagItem(items, known, menuItem.id, 'up', grouping) === null,
               onPress: menuMove('up'),
             },
             {
               kind: 'item',
               key: 'down',
               label: SessionGroupsCopy.tags.moveDown,
-              disabled: menuAt >= listed.length - 1,
+              // Offered where it moves the entry: on the last row, only when a separator stands below it.
+              disabled: moveHeldTagItem(items, known, menuItem.id, 'down', grouping) === null,
               onPress: menuMove('down'),
             },
             {
