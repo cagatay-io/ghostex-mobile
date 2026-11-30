@@ -836,6 +836,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'autopilot',
+    section: 'settings:autopilot:flagged',
+    title: 'Removals Claude flags as dangerous',
+    anchor: header('Removals Claude flags as dangerous'),
+    description: 'Leave for me, or Approve dangerous commands after checking with supervisor model.',
+    catalog: 'autopilotFlaggedRemovals',
+  },
+  {
+    page: 'autopilot',
     section: 'settings:autopilot:limits',
     title: 'Hard limits it may cross',
     anchor: header('Hard limits it may cross'),

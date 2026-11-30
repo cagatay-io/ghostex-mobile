@@ -57,6 +57,12 @@ type Config = {
    * so the computer lets it turn the switch on.
    */
   useLimitResets?: boolean;
+  /**
+   * Removals Claude's own safety check flags as dangerous (server/src/autopilot/config.rs `flagged_removals`):
+   * left for the user, or approved only after Autopilot's supervisor checks them. Absent on a computer whose Ghostex
+   * predates it, which hides the row. Only the user turns the supervisor option on; the phone is the user's device.
+   */
+  flaggedRemovals?: 'leaveForMe' | 'askSupervisor';
   /** The old two choices, still saved alongside `supervisorPick` (`custom` for any other pick). */
   supervisor: 'opusMedium' | 'solHigh' | 'custom';
   sweepSeconds: number;
@@ -513,6 +519,29 @@ function AutopilotBody({
               />
             ) : null}
           </SettingsSection>
+          {/* CDXC:Autopilot 2026-11-30 DECISION: user (Q258), "Yes, add it": the desktop's "Removals Claude flags as
+              dangerous" row on the phone, with its wording. Only All but limits hands these to the supervisor, so
+              the row shows only there, and only on a computer that sends the field. */}
+          {permission === 'all' && config.flaggedRemovals !== undefined ? (
+            <SettingsSection name="settings:autopilot:flagged">
+              <SectionHeader title="Removals Claude flags as dangerous" />
+              <ChoiceRow
+                label="Leave for me"
+                selected={config.flaggedRemovals !== 'askSupervisor'}
+                onPress={() => set({ flaggedRemovals: 'leaveForMe' })}
+              />
+              <ChoiceRow
+                label="Approve dangerous commands after checking with supervisor model"
+                selected={config.flaggedRemovals === 'askSupervisor'}
+                onPress={() => set({ flaggedRemovals: 'askSupervisor' })}
+              />
+              <Caption>
+                {config.flaggedRemovals === 'askSupervisor'
+                  ? "After a minute without your answer, the supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you."
+                  : "Commands like rm -rf . that Claude's own safety check stops always wait for you."}
+              </Caption>
+            </SettingsSection>
+          ) : null}
           {/* The hard limits show and count only with All but limits (Q3033). */}
           {permission === 'all' ? (
             <SettingsSection name="settings:autopilot:limits">
