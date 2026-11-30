@@ -162,6 +162,11 @@ export type GbotAgentChoice = {
   family: string | null;
   /** False when the computer can't find its CLI; such an agent is offered only as the GBot's own. */
   installed: boolean;
+  /**
+   * Whether Ghostex has a switch that stops this agent asking, so Full permissions does what it says
+   * (server/src/chief/endpoint.rs). `null` from a computer whose Ghostex predates the field.
+   */
+  skipsAsking: boolean | null;
 };
 
 /**
@@ -179,7 +184,8 @@ export function parseGbotAgents(json: unknown): GbotAgentChoice[] {
     const name = typeof row.name === 'string' && row.name.length > 0 ? row.name : agentId;
     const family = typeof row.family === 'string' && row.family.length > 0 ? row.family : null;
     const installed = row.installed !== false;
-    return agentId.length === 0 ? [] : [{ agentId, name, family, installed }];
+    const skipsAsking = typeof row.skipsAsking === 'boolean' ? row.skipsAsking : null;
+    return agentId.length === 0 ? [] : [{ agentId, name, family, installed, skipsAsking }];
   });
 }
 

@@ -27,6 +27,7 @@ import {
   changedGbotFields,
   GBOT_APPROVALS,
   GBOT_CODEX_APPROVAL_NOTE,
+  GBOT_SECRET_FOLDERS_NOTE,
   gbotColorHex,
   type GbotApproval,
   type GbotDetails,
@@ -110,12 +111,29 @@ export type GbotSettingsSheetProps = {
 
 /**
  * Whether Computer use off takes the screen tools away from the agent the GBot runs on: only Claude Code's and
- * Codex's launches can be held to it (server/src/agents/gbot_computer_use.rs). An agent the list can't name keeps the
- * old sentence.
+ * Codex's launches can be held to it (server/src/agents/gbot_computer_use.rs). An older computer, whose list predates
+ * GBots on every agent (`skipsAsking` missing), keeps the old sentence; an agent it can't name is only asked.
  */
 function screenToolsHeld(agents: GbotAgentChoice[], agentId: string): boolean {
   const agent = agents.find((choice) => choice.agentId === agentId);
-  return agent === undefined || agent.family === null || agent.family === 'claude' || agent.family === 'codex';
+  if (agent === undefined || agent.skipsAsking === null) return true;
+  return agent.family === 'claude' || agent.family === 'codex';
+}
+
+/**
+ * The line under the approval level for a GBot on `agent`: Edits is an accept-edits mode only Claude Code and Codex
+ * get, and Full only stops an agent asking when Ghostex has a switch for it. An older computer keeps the old line.
+ */
+function approvalHint(agent: GbotAgentChoice | undefined): string {
+  const ask = 'Ask: it asks before acting.';
+  const full = "Full permissions: the agent won't ask for permission before edits or commands. At your own risk.";
+  if (agent === undefined || agent.skipsAsking === null) return `${ask} Edits: it may change files. ${full}`;
+  const held = agent.family === 'claude' || agent.family === 'codex';
+  const edits = held ? 'Edits: it may change files.' : `Edits: ${agent.name} may still ask before edits.`;
+  const fullLine = agent.skipsAsking
+    ? full
+    : `Full permissions: Ghostex has no switch that stops ${agent.name} asking, so it asks as its own settings say.`;
+  return `${ask} ${edits} ${fullLine}`;
 }
 
 /** The GBot's own agent when the installed list lacks it, named "(not installed)" when its CLI is missing. */
@@ -201,6 +219,7 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
   const name = draft !== null && draft.name.trim().length > 0 ? draft.name.trim() : props.name;
   const raisingApproval =
     draft !== null && saved !== null && draft.approval !== saved.approval && draft.approval !== 'ask';
+  const draftAgent = draft === null ? undefined : agents.find((agent) => agent.agentId === draft.agentId);
   const agentOptions =
     draft === null
       ? []
@@ -279,11 +298,12 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
               onChange={(value) => set('approval', value)}
             />
             <Text style={raisingApproval ? styles.warning : styles.hint}>
-              {raisingApproval
-                ? approvalFromComputer(name)
-                : "Ask: it asks before acting. Edits: it may change files. Full permissions: the agent won't ask for permission before edits or commands. At your own risk."}
+              {raisingApproval ? approvalFromComputer(name) : approvalHint(draftAgent)}
             </Text>
-            <Text style={styles.hint}>{GBOT_CODEX_APPROVAL_NOTE}</Text>
+            <Text style={styles.hint}>{GBOT_SECRET_FOLDERS_NOTE}</Text>
+            {draftAgent === undefined || draftAgent.family === 'codex' ? (
+              <Text style={styles.hint}>{GBOT_CODEX_APPROVAL_NOTE}</Text>
+            ) : null}
           </View>
           <Pressable accessibilityRole="button" style={styles.field} onPress={() => setTab('department')}>
             <Text style={styles.fieldLabel}>Department</Text>
