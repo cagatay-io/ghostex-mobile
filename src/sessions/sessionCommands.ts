@@ -16,7 +16,7 @@ import { useTerminalStore } from '../terminal/sessions';
 import type { GhostexSession } from '../contract/mobileSummary';
 
 /** Agent icons whose sessions gxserver can fork (desktop sidebar parity). */
-export const FORK_AGENT_ICONS = ['codex', 'claude', 'pi', 'empryo'];
+export const FORK_AGENT_ICONS = ['codex', 'claude', 'pi', 'empryo', 'muse'];
 
 /**
  * True when gxserver can make a session of this agent icon (or agent id) a coordinator: any agent
