@@ -1,7 +1,8 @@
 /**
  * Run with `bun test src/screens/settings/search/settingsSearch.test.ts`. The Settings search result for Group sessions
  * by tags in both sidebars, through the real search (`searchSettings`) and the real landing choice of the opened page
- * (`focusedAnchor`), over the rows Sidebar & Sessions' Layout section draws in each sidebar (SessionsListPage.tsx).
+ * (`focusedAnchor`), over the rows Sidebar & Sessions' Layout section draws in each sidebar with Computers set to One
+ * list (SessionsListPage.tsx), under the page's labels.
  * Expectations come from the requirements: in the Project sidebar the result says where
  * the switch is and leads to the Sidebar choice without changing it; once Unified is chosen there, the switch's row is
  * on the page and the landing moves to it; in the Unified sidebar the result opens the switch.
@@ -57,14 +58,17 @@ const SECTION = 'settings:sessions-list:sidebar';
 const SWITCH = 'Group sessions by tags';
 const row = (label: string) => ({ section: SECTION, kind: 'row' as const, label });
 
-/** The Layout section's anchors as SessionsListPage draws them in each sidebar, in order. */
+/**
+ * The Layout section's anchors as SessionsListPage draws them in each sidebar with Computers set to One list (which
+ * draws every row), in order and under the page's labels.
+ */
 const PROJECT_ROWS = [
   { section: SECTION, kind: 'header' as const, label: 'Layout' },
   row('Sidebar'),
-  row('Separate by machine'),
+  row('Computers'),
   row('Merge copies of the same repository'),
   row('Hide projects without sessions'),
-  row('Worktree sessions show in their project'),
+  row('Worktree sessions'),
   row("Hide sessions and projects from computers that aren't connected"),
   row('Group working sessions'),
   row('Pinned order'),
