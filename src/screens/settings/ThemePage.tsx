@@ -65,8 +65,6 @@ import {
   QUICK_ACCENT_SWATCHES,
   resetThemeToDefaultPatch,
   themeLookMatches,
-  themeLookPatch,
-  type ThemeLook,
 } from '../../theme/themeLooks';
 import {
   countThemeRoleOverrides,
@@ -80,6 +78,7 @@ import {
 } from '../../theme/themeRoles';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { CopyComputerThemeSheet } from './CopyComputerThemeSheet';
+import { ThemeLibrarySection } from './ThemeLibrary';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -212,117 +211,6 @@ function LiveMiniChatPreview() {
         </View>
       </View>
     </View>
-  );
-}
-
-/** One tile in the Themes gallery strip (Default, Moonwater, Polar, and the rest in desktop order). */
-function LookTile({
-  look,
-  selected,
-  appearance,
-  onPress,
-}: {
-  look: ThemeLook;
-  selected: boolean;
-  appearance: Appearance;
-  onPress: () => void;
-}) {
-  const gradId = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
-  const thumbBorder = selected ? appearance.accent : colorWithOpacity(appearance.foreground, 14);
-  const thumbSource = look.artId !== null ? artworkThumbSource(look.artId) : null;
-  const artMeta = look.artId !== null ? artworkById(look.artId) : undefined;
-  const fallbackGradient = look.preview.gradient ?? artMeta?.previewStops;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${look.name} theme`}
-      accessibilityState={{ selected }}
-      style={styles.lookTile}
-      onPress={onPress}
-    >
-      <View
-        style={[
-          styles.lookThumb,
-          {
-            borderColor: thumbBorder,
-            borderWidth: selected ? 2 : 1.5,
-            backgroundColor: look.preview.work,
-          },
-        ]}
-      >
-        {fallbackGradient !== undefined ? (
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-            <Defs>
-              <LinearGradient id={`look-${gradId}`} x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0%" stopColor={fallbackGradient[0]} />
-                <Stop offset="55%" stopColor={fallbackGradient[1]} />
-                <Stop offset="100%" stopColor={fallbackGradient[2]} />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#look-${gradId})`} />
-          </Svg>
-        ) : (
-          <View style={styles.lookDefaultSplit}>
-            <View style={[styles.lookDefaultSide, { backgroundColor: look.preview.sidebar }]} />
-            <View style={[styles.lookDefaultMain, { backgroundColor: look.preview.work }]} />
-          </View>
-        )}
-        {thumbSource !== null ? (
-          <Image source={thumbSource} resizeMode="cover" style={StyleSheet.absoluteFill} />
-        ) : null}
-        <View style={[styles.lookAccentDot, { backgroundColor: look.preview.accent }]} />
-      </View>
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.lookName,
-          {
-            color: selected ? appearance.foreground : appearance.muted,
-            fontWeight: selected ? '600' : '400',
-          },
-        ]}
-      >
-        {look.label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** Themes gallery strip: Default, Moonwater, Polar, and the remaining Art themes & still-art looks. */
-function ThemesGallerySection({ onPicked }: { onPicked: (dark: boolean) => void }) {
-  const settings = useSettingsStore((state) => state.settings);
-  const settingsStyles = useSettingsStyles();
-  const appearance = useAppearance();
-
-  return (
-    <SettingsSearchAnchor label="Themes">
-      <View style={settingsStyles.card}>
-        <View style={styles.colourHeader}>
-          <Text style={settingsStyles.cardLabel}>Themes</Text>
-          <Text style={[styles.readout, { color: appearance.muted }]}>Art themes</Text>
-        </View>
-        <ScrollView
-          horizontal
-          accessibilityLabel="Built-in themes"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.lookStrip}
-        >
-          {ALL_THEME_LOOKS.map((look) => (
-            <LookTile
-              key={look.id}
-              look={look}
-              selected={themeLookMatches(settings, look)}
-              appearance={appearance}
-              onPress={() => {
-                patchThemeSettings(themeLookPatch(look, settings.themeRoles));
-                if (look.kind !== 'default') onPicked(true);
-              }}
-            />
-          ))}
-        </ScrollView>
-      </View>
-    </SettingsSearchAnchor>
   );
 }
 
@@ -1200,7 +1088,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:gallery">
-        <ThemesGallerySection onPicked={onPicked} />
+        <ThemeLibrarySection onPicked={onPicked} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:artwork">
@@ -1374,18 +1262,6 @@ const styles = StyleSheet.create({
   artworkNoneGlyph: {
     fontSize: 18,
     fontWeight: '500',
-  },
-  lookDefaultSplit: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  lookDefaultSide: {
-    width: '34%',
-    height: '100%',
-  },
-  lookDefaultMain: {
-    flex: 1,
-    height: '100%',
   },
   lookAccentDot: {
     position: 'absolute',
