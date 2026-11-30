@@ -1,7 +1,7 @@
 /**
  * Logs bottom sheet, opened from the Sessions ☰ menu, the Connections sheet and Settings › Connection: the
- * in-app event log (appLog.ts) as selectable timestamped lines, newest last,
- * with a Copy button that puts the full plain-text log on the clipboard, Export, which shares it as a .txt file
+ * in-app event log (appLog.ts) as selectable timestamped lines, newest last, with a Copy button that puts the full
+ * log on the clipboard with personal details replaced as in Export, Export, which shares it as a .txt file
  * (logExport.ts), and Send to developer, which opens its review step (SendLogsReview.tsx) in the same sheet and is the
  * only path that files a GitHub issue. Half folded like a laptop it starts below the fold and the log scrolls inside.
  * It rides above the keyboard on both platforms (KeyboardAvoidingContainer; React Native's KeyboardAvoidingView does
@@ -22,10 +22,10 @@ import KeyboardAvoidingContainer from './keyboard/KeyboardAvoidingContainer';
 import { useVerticalBarSpace } from './verticalBar/VerticalBarArea';
 import * as Clipboard from 'expo-clipboard';
 
-import { formatAppLog, formatLogTime, logEntryBuild, logEntryText, useAppLogStore } from '../../app/appLog';
+import { formatLogTime, logEntryBuild, logEntryText, useAppLogStore } from '../../app/appLog';
 import { LogsCopy, SendLogsCopy } from '../../copy';
 import SendLogsReview from './SendLogsReview';
-import { exportLogs } from '../../feedback/logExport';
+import { exportLogs, scrubbedLogLines } from '../../feedback/logExport';
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 
 export type LogsSheetProps = {
@@ -63,7 +63,8 @@ export default function LogsSheet({ visible, onClose, exportNow = false }: LogsS
   );
 
   const copyLog = (): void => {
-    void Clipboard.setStringAsync(formatAppLog(entries)).then(() => {
+    // The same personal details replaced as in Export and Send to developer: a copied log can end up anywhere.
+    void Clipboard.setStringAsync(scrubbedLogLines(entries).join('\n')).then(() => {
       setCopied(true);
       if (copiedTimer.current !== null) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 2000);

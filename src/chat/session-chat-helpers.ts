@@ -11,13 +11,17 @@ import { readSessionChatQueueCommand, setSessionChatDraftCommand } from '../comm
 import { runGhostexCli } from '../components/sessions/cli';
 import {
   localPathFromUri,
+  logUploadFailure,
+  makeRemoteUploadPath,
   remoteSessionChatUploadPathScript,
   sanitizeSessionChatAttachmentName,
+  sendUploadBytes,
   sessionChatImageExtension,
+  UploadStepError,
+  type UploadOrigin,
 } from '../components/terminal/uploads';
 import { ensureConnected } from '../inventory/client';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { execRemoteScript, remoteUploadPath, uploadOverLink } from '../remote/commands';
 import { windowsChatUploadPath } from '../remote/files';
 import { SESSION_CHAT_SUPPORTED_AGENT_IDS } from './session-chat-agents.generated';
 
@@ -43,33 +47,32 @@ export function isSessionChatSupportedAgent(agentId: string): boolean {
 }
 
 const SESSION_CHAT_ACTION_TIMEOUT_MS = 20000;
-/** Exec timeout for staging a machine-side temp path (mirrors uploads.ts). */
-const REMOTE_PATH_EXEC_TIMEOUT_MS = 20000;
 /** Filename used when a non-image attachment arrives without one. */
 const ATTACHMENT_FALLBACK_NAME = 'attachment.bin';
 
-/** Stages a machine-side path in the Ghostex `i` or `f` folder and SFTPs a local file into it. */
+/**
+ * Stages a machine-side path in the Ghostex `i` or `f` folder and SFTPs a local file into it. Connecting first is part
+ * of the path step; a failed step throws an `UploadStepError`. The staged path joins `fileNames` once known.
+ */
 async function uploadStagedChatFile(
   machine: MachineConnectionTarget,
   localUri: string,
   kind: 'image' | 'file',
   prefix: string,
   tail: string,
+  fileNames: string[],
 ): Promise<string> {
-  await ensureConnected(machine, { dialNow: true, reason: 'sending a file' });
-  const exec = await execRemoteScript(
-    machine.id,
-    {
-      posix: remoteSessionChatUploadPathScript(kind === 'image' ? 'i' : 'f', prefix, tail),
-      powershell: windowsChatUploadPath(kind === 'image' ? 'i' : 'f', prefix, tail),
-    },
-    REMOTE_PATH_EXEC_TIMEOUT_MS,
-  );
-  const remotePath = exec.stdout.trim().split('\n').pop()?.trim() ?? '';
-  if (exec.exitCode !== 0 || remotePath.length === 0) {
-    throw new Error(exec.stderr.trim().length > 0 ? exec.stderr.trim() : 'Remote path creation failed.');
+  try {
+    await ensureConnected(machine, { dialNow: true, reason: 'sending a file' });
+  } catch (error) {
+    throw new UploadStepError('path', error);
   }
-  await uploadOverLink(machine.id, localPathFromUri(localUri), await remoteUploadPath(machine.id, remotePath));
+  const remotePath = await makeRemoteUploadPath(machine.id, {
+    posix: remoteSessionChatUploadPathScript(kind === 'image' ? 'i' : 'f', prefix, tail),
+    powershell: windowsChatUploadPath(kind === 'image' ? 'i' : 'f', prefix, tail),
+  });
+  fileNames.push(remotePath);
+  await sendUploadBytes(machine.id, localUri, remotePath);
   return remotePath;
 }
 
@@ -79,20 +82,35 @@ async function uploadStagedChatFile(
  * SSH command line would blow past ARG_MAX), so the file takes the terminal attach flow's route: stage
  * a path in the machine's Ghostex data directory (`i` for images, `f` for everything else, the
  * folders those endpoints use) and SFTP the file there. Used by the Rust chat host for the core's
- * `importNativeAttachments` request, which carries local paths.
+ * `importNativeAttachments` request, which carries local paths. A failed attempt is logged once (`log`:
+ * where it started, and whether it is tried again or was the retry) and thrown as an `UploadStepError`.
  */
 export async function uploadSessionChatLocalFile(
   machine: MachineConnectionTarget,
   localUri: string,
   suggestedName: string | undefined,
   kind: 'image' | 'file',
+  log: { origin: UploadOrigin; retry?: 'retried' | 'retry' } = { origin: 'chat' },
 ): Promise<string> {
   const prefix = String(Date.now());
   const tail =
     kind === 'image'
       ? `.${sessionChatImageExtension('', suggestedName)}`
       : `-${sanitizeSessionChatAttachmentName(suggestedName ?? '') ?? ATTACHMENT_FALLBACK_NAME}`;
-  return uploadStagedChatFile(machine, localUri, kind, prefix, tail);
+  // This upload's own names, kept out of its log entry (`logUploadFailure`).
+  const fileNames = [
+    suggestedName ?? '',
+    sanitizeSessionChatAttachmentName(suggestedName ?? '') ?? '',
+    `${prefix}${tail}`,
+    localUri,
+    localPathFromUri(localUri),
+  ];
+  try {
+    return await uploadStagedChatFile(machine, localUri, kind, prefix, tail, fileNames);
+  } catch (error) {
+    if (error instanceof UploadStepError) logUploadFailure(machine.id, log.origin, error, fileNames, log.retry);
+    throw error;
+  }
 }
 
 /*
