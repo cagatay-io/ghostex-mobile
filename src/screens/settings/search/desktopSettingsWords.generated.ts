@@ -33,7 +33,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "antigravityIdleCompaction": {
     "title": "Compact idle Antigravity chats",
-    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In Antigravity's row.",
+    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
     "options": [],
     "keywords": []
   },
@@ -146,7 +146,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "claudeIdleCompactAbove": {
     "title": "Compact chats above",
-    "subtitle": "The size at and above which an idle chat is compacted (by Claude Code itself, and by Ghostex for Antigravity, OpenCode and Grok Build), and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. One size for every agent. Claude Code's default is 200K.",
+    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for its idle compaction; Inherit there follows this one.",
     "options": [
       "100K",
       "100000",
@@ -417,7 +417,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "grokIdleCompaction": {
     "title": "Compact idle Grok Build chats",
-    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In Grok Build's row.",
+    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
     "options": [],
     "keywords": []
   },
@@ -507,7 +507,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "opencodeIdleCompaction": {
     "title": "Compact idle OpenCode chats",
-    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In OpenCode's row.",
+    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
     "options": [],
     "keywords": []
   },
