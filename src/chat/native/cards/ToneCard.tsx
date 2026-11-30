@@ -61,6 +61,7 @@ export function ToneCard({
   hue,
   tileGlyph,
   pinFooter,
+  iconOnTitle,
 }: {
   tone: string;
   /**
@@ -70,6 +71,11 @@ export function ToneCard({
    * GPUI card with room lays out the same either way.
    */
   pinFooter?: boolean;
+  /**
+   * Sets the icon level with the title's line instead of centred on the title and detail together
+   * (the secret request cards; desktop `ToneLook::icon_on_title`).
+   */
+  iconOnTitle?: boolean;
   /** Replaces the tone's own glyph (an API error card draws its failure's). */
   icon?: GlyphName;
   /** Replaces the tone's colour (`#rrggbb`; a GBot card wears its bot's). */
@@ -121,7 +127,7 @@ export function ToneCard({
   const headerContent = (
     <>
       {/* CDXC:SessionChat 2026-11-13 DECISION: Q2944 "the icon's colour only": the card's mark is its icon alone, with no tinted tile, no wash down the card and no shaded footer band (desktop `tone_tile`, tone_card.rs). */}
-      <View style={styles.tile}>
+      <View style={[styles.tile, iconOnTitle === true && styles.tileOnTitle]}>
         {tileGlyph !== undefined ? (
           tileGlyph(SHELL.tileIcon, look.hue ?? P.muted)
         ) : (
@@ -175,10 +181,7 @@ export function ToneCard({
         <View style={styles.body}>{bodyItems}</View>
       )}
       {hasFooter ? (
-        <View
-          onLayout={measureFooter}
-          style={[styles.footer, bodyItems.length === 0 && styles.footerAfterHeader]}
-        >
+        <View onLayout={measureFooter} style={[styles.footer, bodyItems.length === 0 && styles.footerAfterHeader]}>
           {start}
           {footerNote !== undefined ? <Text style={styles.footerNote}>{footerNote}</Text> : null}
           {/*
@@ -331,6 +334,10 @@ const useStyles = themedStyles((P) => ({
   tile: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tileOnTitle: {
+    alignSelf: 'flex-start',
+    height: SHELL.titleLineHeight,
   },
   titleColumn: {
     flex: 1,
