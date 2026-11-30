@@ -33,7 +33,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "antigravityIdleCompaction": {
     "title": "Compact idle Antigravity chats",
-    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
+    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In Antigravity's row.",
     "options": [],
     "keywords": []
   },
@@ -411,7 +411,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "grokIdleCompaction": {
     "title": "Compact idle Grok Build chats",
-    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
+    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In Grok Build's row.",
     "options": [],
     "keywords": []
   },
@@ -501,7 +501,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "opencodeIdleCompaction": {
     "title": "Compact idle OpenCode chats",
-    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
+    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above Compact chats above (in Claude Code's row). Auto Sleep waits for it. In OpenCode's row.",
     "options": [],
     "keywords": []
   },
