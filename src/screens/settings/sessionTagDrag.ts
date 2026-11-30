@@ -6,8 +6,9 @@
  * without padding), so it ends at the last row's lower edge. A drop inside writes the whole held list with the entry
  * moved (`moveHeldTagItem`): just before the row it lands on, in that row's section; on the lower half of the last row
  * (or its lower edge), after the last listed entry instead. That is the only drop that lands after a row: nothing else
- * would reach the end of the list. Every other held entry keeps its order, also one the selected computer's catalog
- * lacks.
+ * would reach the end of the list. A drop on the dragged row itself, on either half, writes nothing, as every drop that
+ * moves nothing, so a hold let go without moving never changes the list, also on the last row with only a separator
+ * below it. Every other held entry keeps its order, also one the selected computer's catalog lacks.
  */
 
 import type { GhostexCustomSessionTags } from '../../contract/mobileSummary/model';
@@ -93,6 +94,10 @@ export function dropTag(
   const position = dropPosition(listed, rows, list, finger);
   const item = listed.find((entry) => entry.id === id);
   if (position === null || item === undefined) return false;
+  // A drop on its own row moves nothing, on either half: for the last row's own entry, its lower half (and the list's
+  // lower edge) gives `listed.length`, which is still that row, not the move past it into a section beyond.
+  const own = listed.indexOf(item);
+  if (position === own || (position === listed.length && own === listed.length - 1)) return false;
   const row = listed[position];
   const move: TagListMove = row === undefined ? 'end' : { before: row.id };
   const next = moveHeldTagItem(held, deps.catalog, id, move, deps.grouping);

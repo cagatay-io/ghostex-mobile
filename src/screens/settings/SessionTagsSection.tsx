@@ -85,9 +85,10 @@ const MOVE_ACTIONS = [
  * last row Move Down, cross the nearest separator beyond it in the same way when one stands there, into a section that
  * lists no row; the menu offers each move only where it moves the entry. Move to top puts it before the first row. A
  * drop puts it before the row it lands on, in that row's section; a drop on the lower half of the last row puts it
- * after the last row, the only drop that lands after a row, since nothing else reaches the end (on its own row, it
- * moves as Move Down). The announced place is where the row stands in the saved list. A drag let go outside the list,
- * cancelled by the system, or started on a list that has changed since writes nothing.
+ * after the last row, the only drop that lands after a row, since nothing else reaches the end. A drop of a row on
+ * itself, on either half, writes nothing, so a hold let go without moving never changes the list, also on the last row.
+ * The announced place is where the row stands in the saved list. A drag let go outside the list, cancelled by the
+ * system, or started on a list that has changed since writes nothing.
  */
 export function SessionTagsSection({
   items,
