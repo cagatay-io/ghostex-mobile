@@ -3,7 +3,8 @@
  *
  * Order matches desktop Settings > Themes (commits 8ac98a01d, 5ce4a5f7d, 67eb86437):
  * 1. Compact live mini-chat preview (with dimmed still artwork backdrop behind the card)
- * 2. Copy from a computer (one-time copy with live swatch preview over chatMachineLink + SSH fallback)
+ * 2. Use <computer>'s look: one tap copies the selected computer's colours (UseComputerLookRow); Other computer…
+ *    opens the Copy sheet (live swatch preview over chatMachineLink + SSH fallback)
  * 3. Appearance mode (System / Dark / Light)
  * 4. Themes strip (Default, Moonwater, Polar with blue accents, remaining Art themes & still-art looks)
  * 5. Artwork strip (None + 32 on-demand artworks) + Show artwork toggle + Dimming slider
@@ -79,6 +80,7 @@ import {
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { CopyComputerThemeSheet } from './CopyComputerThemeSheet';
 import { ThemeLibrarySection } from './ThemeLibrary';
+import { UseComputerLookRow } from './UseComputerLookRow';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -1022,7 +1024,6 @@ export default function ThemePage() {
 
   const [picked, setPicked] = useState<Picked>({ dark: false, light: false });
   const [copySheetOpen, setCopySheetOpen] = useState(false);
-  const [copiedNote, setCopiedNote] = useState<string | null>(null);
 
   const onPicked = (dark: boolean): void =>
     setPicked((current) => (dark ? { ...current, dark: true } : { ...current, light: true }));
@@ -1030,7 +1031,6 @@ export default function ThemePage() {
   const clearLocalThemeState = useMemo(
     () => () => {
       setPicked({ dark: false, light: false });
-      setCopiedNote(null);
     },
     [],
   );
@@ -1057,30 +1057,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:copy-computer">
-        <SettingsSearchAnchor label="Copy from a computer">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Copy from a computer"
-            onPress={() => setCopySheetOpen(true)}
-            style={({ pressed }) => [settingsStyles.row, pressed && settingsStyles.rowPressed]}
-          >
-            <View
-              style={[
-                styles.copyIconBox,
-                { backgroundColor: appearance.cardActive, borderColor: appearance.border },
-              ]}
-            >
-              <Glyph name="device-desktop" size={17} color={appearance.foreground} />
-            </View>
-            <View style={settingsStyles.linkText}>
-              <Text style={settingsStyles.linkTitle}>Copy from a computer…</Text>
-              <Text style={settingsStyles.linkDescription}>
-                {copiedNote ?? 'Pick a paired computer and preview its look.'}
-              </Text>
-            </View>
-            <Text style={settingsStyles.chevron}>›</Text>
-          </Pressable>
-        </SettingsSearchAnchor>
+        <UseComputerLookRow onPickOther={() => setCopySheetOpen(true)} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:appearance">
@@ -1141,7 +1118,6 @@ export default function ThemePage() {
       <CopyComputerThemeSheet
         visible={copySheetOpen}
         onClose={() => setCopySheetOpen(false)}
-        onCopied={(machineName, themeName) => setCopiedNote(`Last copied ${themeName} from ${machineName}.`)}
       />
     </SettingsScreenLayout>
   );
@@ -1231,14 +1207,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     lineHeight: 14,
-  },
-  copyIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: GhostexStrokeWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   lookStrip: {
     gap: 10,
