@@ -1,4 +1,5 @@
 import type { GhostexPathProblem } from '../folderProblem';
+import type { GitHostProvider } from '../gitProvider';
 
 /**
  * The normalized model's project, launcher, workspace and session-link types.
@@ -38,8 +39,14 @@ export type GhostexProject = {
   projectId: string;
   name?: string;
   path?: string;
-  /** The project at the computer's home folder, whose header is Main Hub's row (server/src/chief/home.rs). */
+  /** The project at the computer's home folder, whose header is Ghostex AI's row (server/src/chief/home.rs). */
   isHome?: boolean;
+  /**
+   * The No project project (`isNoProject`, server/src/no_project/project.rs): every chat started without a project,
+   * run in the home folder. Always drawn, with a New Chat row; the New session sheet lists it first as New Chat.
+   * Not sent by a computer from before it.
+   */
+  isNoProject?: boolean;
   /**
    * A GBot's folder (`gbotsProject`, server/src/gbots/presentation.rs), sent whether GBots are on or off: never one of
    * the user's projects, so no projects list, Space, picker or Unified list shows it (contract/gbots.ts).
@@ -84,6 +91,11 @@ export type GhostexProject = {
   workTracker?: 'linear' | 'github';
   /** The worktree's name and branch, which Copy Details quotes; absent for a plain project. */
   worktree?: { name: string; branch: string };
+  /**
+   * The repos of a project that spans several (a folder of repos, a .code-workspace file or a repo with
+   * submodules), by name (`repos` on the wire); absent for one repo or from an older computer.
+   */
+  repos?: string[];
   /** `launchSettings.workspaceId`; absent = the default workspace (a worktree follows its parent's). */
   workspaceId?: string;
   /** Shown in every workspace (the Ghostex config folder's project, where Help chats live). */
@@ -344,8 +356,10 @@ export type GhostexSessionLinks = {
 export type GhostexSessionWork = {
   branch: string;
   pullRequestUrl: string;
-  /** The linked PR's number, or null; the Link to submenu shows it as `#123`. */
+  /** The linked PR/MR's number, or null; the Link to submenu shows it as `#123` or `!123`. */
   pullRequestNumber: number | null;
+  /** The PR/MR's hosting provider when reported by gxserver (`github` or `gitlab`). */
+  pullRequestProvider?: GitHostProvider | null;
   /** `open`, `draft`, `merged` or `closed`; empty without a PR. */
   pullRequestState: string;
   /** `passing`, `failing` or `pending`; empty until the checks were read. */

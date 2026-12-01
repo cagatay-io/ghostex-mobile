@@ -5,7 +5,9 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 
 import { useTranscriptEnv } from './context';
 import { Glyph } from './icons';
@@ -32,6 +34,36 @@ export function ToolBody({
 }) {
   // Tool call lines cut a long output at 12 lines instead of capping its box (`ToolCard.tsx`).
   const { theme, toolLines } = useTranscriptEnv();
+  return (
+    <View style={styles.bodyGroup}>
+      <ToolBodyHeader label={label} copyText={copyText} copyPending={copyPending} />
+      <NestedVerticalScroll
+        nestedScrollEnabled
+        style={[styles.bodyBox, toolLines === true && styles.bodyBoxUncapped, { backgroundColor: theme.input }]}
+        contentContainerStyle={styles.bodyContent}
+      >
+        <Text selectable style={[styles.bodyText, { color: failed ? theme.error : theme.muted }]}>
+          {content}
+        </Text>
+      </NestedVerticalScroll>
+    </View>
+  );
+}
+
+/**
+ * A detail block's label row, with the copy button for the whole call when `copyText` is set or
+ * `copyPending` (desktop `tool_body_header`). Nothing when it has neither.
+ */
+export function ToolBodyHeader({
+  label,
+  copyText,
+  copyPending = false,
+}: {
+  label: string | null;
+  copyText: string;
+  copyPending?: boolean;
+}) {
+  const { theme } = useTranscriptEnv();
   const [copied, setCopied] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const copy = useCallback(() => {
@@ -49,35 +81,23 @@ export function ToolBody({
     copy();
   }, [copy, copyText, waiting]);
   const copyShown = copyText.length > 0 || copyPending;
+  if (label === null && !copyShown) return null;
   return (
-    <View style={styles.bodyGroup}>
-      {label !== null || copyShown ? (
-        <View style={styles.bodyHeader}>
-          <Text numberOfLines={1} style={[styles.bodyLabel, { color: theme.muted }]}>
-            {label ?? ''}
-          </Text>
-          {copyShown ? (
-            <Pressable
-              hitSlop={6}
-              onPress={copy}
-              accessibilityRole="button"
-              accessibilityLabel={copied ? 'Copied' : 'Copy tool call'}
-              style={({ pressed }) => [styles.copyAction, pressed && { backgroundColor: theme.pressed }]}
-            >
-              <Glyph name={copied ? 'check' : 'copy'} size={14} color={theme.muted} />
-            </Pressable>
-          ) : null}
-        </View>
+    <View style={styles.bodyHeader}>
+      <Text numberOfLines={1} style={[styles.bodyLabel, { color: theme.muted }]}>
+        {label ?? ''}
+      </Text>
+      {copyShown ? (
+        <Pressable
+          hitSlop={6}
+          onPress={copy}
+          accessibilityRole="button"
+          accessibilityLabel={copied ? 'Copied' : 'Copy tool call'}
+          style={({ pressed }) => [styles.copyAction, pressed && { backgroundColor: theme.pressed }]}
+        >
+          <Glyph name={copied ? 'check' : 'copy'} size={14} color={theme.muted} />
+        </Pressable>
       ) : null}
-      <ScrollView
-        nestedScrollEnabled
-        style={[styles.bodyBox, toolLines === true && styles.bodyBoxUncapped, { backgroundColor: theme.input }]}
-        contentContainerStyle={styles.bodyContent}
-      >
-        <Text selectable style={[styles.bodyText, { color: failed ? theme.error : theme.muted }]}>
-          {content}
-        </Text>
-      </ScrollView>
     </View>
   );
 }

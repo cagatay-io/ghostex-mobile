@@ -1,7 +1,7 @@
 /**
  * ghostex-mobile entry: dark navigation shell over the shared TS core.
  * Welcome shows while no machine is saved; once one exists Sessions is home.
- * The setup routes (ConnectChoose, ScanCode, TailscaleForm, SshDetailsForm, MachineForm) are registered in both states so the stack survives the
+ * The setup routes (ConnectChoose, ScanCode, TailscaleForm, SshDetailsForm, MachineForm, MachineSection) are registered in both states so the stack survives the
  * moment the first machine is saved mid-flow.
  */
 
@@ -89,11 +89,14 @@ import UsageScreen from './src/screens/UsageScreen';
 import AccountsScreen from './src/accounts/AccountsScreen';
 import CliProxyStatusScreen from './src/accounts/CliProxyStatusScreen';
 import ApprovalsScreen from './src/screens/ApprovalsScreen';
+import LinkComputersScreen from './src/screens/LinkComputersScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
 import SwitchRequestToast from './src/components/common/SwitchRequestToast';
+import { ToastHost } from './src/components/common/appToast';
+import { AlertHost } from './src/components/common/dialog/AlertHost';
 import TestFlightNotice from './src/components/common/TestFlightNotice';
 import { useWebPreviewStore } from './src/webPreview/store';
 import {
@@ -106,6 +109,7 @@ import {
   DocsCopy,
   FeedbackCopy,
   FindPromptsCopy,
+  LinkComputersCopy,
   MachineCopy,
   NotificationsCopy,
   AccountsCopy,
@@ -294,6 +298,11 @@ export default function App() {
                     route.params?.machineId !== undefined ? MachineCopy.editor.editTitle : MachineCopy.editor.addTitle,
                 })}
               />
+              <Stack.Screen
+                name="MachineSection"
+                component={MachineFormScreen}
+                options={{ title: MachineCopy.editor.editTitle }}
+              />
               {/* Outside the machine routes: feedback posts with no computer connected. */}
               <Stack.Screen name="Feedback" component={FeedbackScreen} options={{ title: FeedbackCopy.title }} />
               {hasMachines ? (
@@ -353,6 +362,11 @@ export default function App() {
                   <Stack.Screen name="Accounts" component={AccountsScreen} options={{ title: AccountsCopy.title }} />
                   <Stack.Screen name="CliProxyStatus" component={CliProxyStatusScreen} options={{ title: 'CLIProxyAPI' }} />
                   <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: ApprovalsCopy.open }} />
+                  <Stack.Screen
+                    name="LinkComputers"
+                    component={LinkComputersScreen}
+                    options={{ title: LinkComputersCopy.sectionLabel }}
+                  />
                   <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: SettingsCopy.title }} />
                   <Stack.Screen
                     name="SettingsPage"
@@ -421,6 +435,10 @@ export default function App() {
         <SwitchRequestToast />
         {/* TestFlight installs only: switch to the App Store version (src/updates/testFlightNotice.ts). */}
         <TestFlightNotice />
+        {/* Short notices (src/components/common/appToast.tsx). */}
+        <ToastHost />
+        {/* `alert()` questions while no sheet is open (src/components/common/dialog/AlertHost.tsx). */}
+        <AlertHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

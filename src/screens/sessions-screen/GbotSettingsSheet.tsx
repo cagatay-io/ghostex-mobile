@@ -12,10 +12,10 @@
  * `check_approval`). So the phone says that in plain words as soon as a level above Ask is picked, and never sends
  * it: from here a level can only go back to Ask. A gxserver answer that still refuses it is said the same way.
  *
- * CDXC:GBots 2026-11-09 WHY: the agent choices are the ones gxserver accepts for a GBot, which is Chief of Staff's
- * picker list (server/src/gbots/session.rs `bot_agent_rows`), read with `ghostex chief status --json` as Chief's own
- * picker does; the phone's generated chat agents would offer agents gxserver refuses. There is no GBots list
- * endpoint for them yet.
+ * CDXC:GBots 2026-11-09 WHY: the agent choices are the ones gxserver accepts for a GBot (server/src/gbots/session.rs
+ * `bot_agent_rows`, every agent turned on since 2026-11-30), read from `gbotAgents` of `ghostex chief status --json`
+ * (`agents` from an older computer, contract/chief.ts `parseGbotAgents`); the phone's generated chat agents would
+ * offer agents gxserver refuses.
  * SEE-ALSO: the DECISION in contract/gbots.ts, server/src/gbots/endpoint.rs (who may change what).
  */
 
@@ -27,11 +27,13 @@ import {
   changedGbotFields,
   GBOT_APPROVALS,
   GBOT_CODEX_APPROVAL_NOTE,
+  GBOT_SECRET_FOLDERS_NOTE,
   gbotColorHex,
   type GbotApproval,
   type GbotDetails,
   type GbotFields,
 } from '../../contract/gbots';
+import type { GbotAgentChoice } from '../../contract/chief';
 import type { GbotMemory } from '../../contract/gbotMemory';
 import type { GbotVoiceState } from '../../contract/gbotVoice';
 import { SegmentedRow } from '../settings/SettingsControls';
@@ -81,8 +83,8 @@ export type GbotSettingsSheetProps = {
   /** The name to show while the GBot loads. */
   name: string;
   load: () => Promise<GbotDetails>;
-  /** The agents a GBot can run on (`agentId`, label); empty or failed falls back to a text field. */
-  loadAgents: () => Promise<{ agentId: string; name: string }[]>;
+  /** The agents a GBot can run on (`agentId`, label, family); empty or failed falls back to a text field. */
+  loadAgents: () => Promise<GbotAgentChoice[]>;
   /** Saves the changed fields; resolves when the computer answered, a rejection keeps the sheet open with its sentence. */
   onSave: (fields: GbotFields) => Promise<void>;
   onCancel: () => void;
@@ -107,12 +109,50 @@ export type GbotSettingsSheetProps = {
   saveVoice: (voice: string) => Promise<GbotVoiceState>;
 };
 
+/**
+ * Whether Computer use off takes the screen tools away from the agent the GBot runs on: only Claude Code's and
+ * Codex's launches can be held to it (server/src/agents/gbot_computer_use.rs). An older computer, whose list predates
+ * GBots on every agent (`skipsAsking` missing), keeps the old sentence; an agent it can't name is only asked.
+ */
+function screenToolsHeld(agents: GbotAgentChoice[], agentId: string): boolean {
+  const agent = agents.find((choice) => choice.agentId === agentId);
+  if (agent === undefined || agent.skipsAsking === null) return true;
+  return agent.family === 'claude' || agent.family === 'codex';
+}
+
+/**
+ * The line under the approval level for a GBot on `agent`: Edits is an accept-edits mode only Claude Code and Codex
+ * get, and Full only stops an agent asking when Ghostex has a switch for it. An older computer keeps the old line.
+ */
+function approvalHint(agent: GbotAgentChoice | undefined): string {
+  const ask = 'Ask: it asks before acting.';
+  const full = "Full permissions: the agent won't ask for permission before edits or commands. At your own risk.";
+  if (agent === undefined || agent.skipsAsking === null) return `${ask} Edits: it may change files. ${full}`;
+  // Pi and OMP ask before nothing, whatever the level.
+  if (agent.family === 'pi' || agent.family === 'omp') {
+    return `${agent.name} never asks before it acts, whichever level you pick.`;
+  }
+  const held = agent.family === 'claude' || agent.family === 'codex';
+  const edits = held ? 'Edits: it may change files.' : `Edits: ${agent.name} may still ask before edits.`;
+  const fullLine = agent.skipsAsking
+    ? full
+    : `Full permissions: Ghostex has no switch that stops ${agent.name} asking, so it asks as its own settings say.`;
+  return `${ask} ${edits} ${fullLine}`;
+}
+
+/** The GBot's own agent when the installed list lacks it, named "(not installed)" when its CLI is missing. */
+function ownAgentOption(agents: GbotAgentChoice[], agentId: string): { value: string; label: string }[] {
+  if (agentId.length === 0 || agents.some((agent) => agent.installed && agent.agentId === agentId)) return [];
+  const agent = agents.find((choice) => choice.agentId === agentId);
+  return [{ value: agentId, label: agent === undefined ? agentId : `${agent.name} (not installed)` }];
+}
+
 export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactElement {
   const { appearance, styles } = useGbotFormStyles();
   const [tab, setTab] = useState<Tab>(props.initialTab ?? 'profile');
   const [saved, setSaved] = useState<GbotDetails | null>(null);
   const [draft, setDraft] = useState<Required<GbotFields> | null>(null);
-  const [agents, setAgents] = useState<{ agentId: string; name: string }[]>([]);
+  const [agents, setAgents] = useState<GbotAgentChoice[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -183,14 +223,13 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
   const name = draft !== null && draft.name.trim().length > 0 ? draft.name.trim() : props.name;
   const raisingApproval =
     draft !== null && saved !== null && draft.approval !== saved.approval && draft.approval !== 'ask';
+  const draftAgent = draft === null ? undefined : agents.find((agent) => agent.agentId === draft.agentId);
   const agentOptions =
     draft === null
       ? []
       : [
-          ...agents.map((agent) => ({ value: agent.agentId, label: agent.name })),
-          ...(draft.agentId.length > 0 && !agents.some((agent) => agent.agentId === draft.agentId)
-            ? [{ value: draft.agentId, label: draft.agentId }]
-            : []),
+          ...agents.filter((agent) => agent.installed).map((agent) => ({ value: agent.agentId, label: agent.name })),
+          ...ownAgentOption(agents, draft.agentId),
         ];
 
   return (
@@ -263,11 +302,12 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
               onChange={(value) => set('approval', value)}
             />
             <Text style={raisingApproval ? styles.warning : styles.hint}>
-              {raisingApproval
-                ? approvalFromComputer(name)
-                : "Ask: it asks before acting. Edits: it may change files. Full permissions: the agent won't ask for permission before edits or commands. At your own risk."}
+              {raisingApproval ? approvalFromComputer(name) : approvalHint(draftAgent)}
             </Text>
-            <Text style={styles.hint}>{GBOT_CODEX_APPROVAL_NOTE}</Text>
+            <Text style={styles.hint}>{GBOT_SECRET_FOLDERS_NOTE}</Text>
+            {draftAgent === undefined || draftAgent.family === 'codex' ? (
+              <Text style={styles.hint}>{GBOT_CODEX_APPROVAL_NOTE}</Text>
+            ) : null}
           </View>
           <Pressable accessibilityRole="button" style={styles.field} onPress={() => setTab('department')}>
             <Text style={styles.fieldLabel}>Department</Text>
@@ -308,7 +348,12 @@ export default function GbotSettingsSheet(props: GbotSettingsSheetProps): ReactE
         <GbotRoutinesView name={saved?.name ?? props.name} load={props.loadRoutines} act={props.actRoutine} />
       ) : null}
       {tab === 'computer' ? (
-        <GbotComputerView name={saved?.name ?? props.name} load={props.loadComputer} act={props.actComputer} />
+        <GbotComputerView
+          name={saved?.name ?? props.name}
+          screenToolsHeld={screenToolsHeld(agents, saved?.agentId ?? '')}
+          load={props.loadComputer}
+          act={props.actComputer}
+        />
       ) : null}
       {tab === 'api' ? <GbotApiView name={saved?.name ?? props.name} load={props.loadApi} act={props.actApi} /> : null}
       {error !== null ? <Text style={styles.error}>{error}</Text> : null}

@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
@@ -32,12 +32,14 @@ import {
 } from './primitives';
 import { Glyph } from './icons';
 import { DetailsToggle } from './DetailsToggle';
+import { ApprovalSpansText, hasShortApprovalDisplay } from './ApprovalText';
 import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
 import { PanelBlocks } from './PanelBlocks';
 import { PermissionDetails } from './PermissionDetails';
 import { SideAnswer, SideQuestionCard } from './SideQuestionCard';
 import { PassthroughCard, TerminalPickerCard } from './TerminalPickerCard';
 import type { CardHostAction } from './types';
+import { InlineChoices } from './workItemParts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { InfoHint } from '../transcript/QuestionForm';
 
@@ -45,10 +47,13 @@ export function NoticeCard({
   chat,
   document,
   onHostAction,
+  onActionMenuOpen,
 }: {
   chat: RustChat;
   document: ChatDocument;
   onHostAction?: CardHostAction;
+  /** The card's action menu (`actionMenu`) is opening: the band holding the card brings its rows into view. */
+  onActionMenuOpen?: () => void;
 }) {
   const cardText = useCardText();
   const styles = useStyles();
@@ -60,6 +65,8 @@ export function NoticeCard({
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [moreKey, setMoreKey] = useState<string | null>(null);
   const [choiceWidths, setChoiceWidths] = useState<Record<string, number>>({});
+  // The notice whose action menu is open, by key, so a new notice opens with it shut.
+  const [menuKey, setMenuKey] = useState<string | null>(null);
   const dialogInput = useDialogInput(obj(notice?.dialog));
   if (notice === null || document.noticeVisible !== true) return null;
 
@@ -177,9 +184,26 @@ export function NoticeCard({
   }
   if (!collapsed && !panel && approval === null && typeof notice.detail === 'string') {
     body.push(
-      <Text key="detail" style={cardText.prose}>
-        {notice.detail}
-      </Text>,
+      <ApprovalSpansText
+        key="detail"
+        display={notice.detailDisplay}
+        fallback={notice.detail}
+        style={cardText.prose}
+      />,
+    );
+  }
+  // CDXC:AgentProviders 2026-12-01 DECISION in packages/gx-chat-core/src/questions/sign_in.rs (Q216, "On the
+  // phone"): the owner's phone opens the sign-in page itself and pastes the code its last page shows into this box.
+  // An older gxserver or core sends no `signInCode`, and the card stays as it was.
+  const signInCode = obj(notice.signInCode);
+  if (!collapsed && signInCode !== null) {
+    body.push(
+      <SignInCodeBox
+        key={`sign-in-code:${str(signInCode, 'signInId')}`}
+        box={signInCode}
+        link={str(notice, 'signInLink')}
+        dispatch={dispatch}
+      />,
     );
   }
   // CDXC:AgentProviders 2026-11-14 DECISION in server/src/carry_on_compaction.rs (GitHub #608, Q3238): a card
@@ -234,12 +258,17 @@ export function NoticeCard({
       </View>,
     );
   }
-  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core).
-  if (collapsed && typeof notice.collapsedDetail === 'string') {
+  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core), drawn open on a card
+  // that never folds (`collapsedDetailAlways`: a Hermes approval answers with buttons, not choices; notice.rs).
+  if ((collapsed || notice.collapsedDetailAlways === true) && typeof notice.collapsedDetail === 'string') {
     body.push(
-      <Text key="collapsed-detail" style={styles.monoText}>
-        {notice.collapsedDetail}
-      </Text>,
+      <CollapsedDetailBlock
+        key="collapsed-detail"
+        display={notice.collapsedDetailDisplay}
+        fallback={notice.collapsedDetail}
+        textStyle={styles.monoText}
+        toggleStyle={styles.numberHint}
+      />,
     );
   }
   // The terminal's own words (`details`) and what a failed start printed (`errorLines`), behind Details (notice.rs).
@@ -445,6 +474,23 @@ export function NoticeCard({
       }
       continue;
     }
+    // A button that opens a page in the browser ("Verify account" on Antigravity's verify card,
+    // server/src/session_chat_antigravity_turn_error.rs), on this phone.
+    if (str(action, 'kind') === 'openLink') {
+      const url = str(action, 'url');
+      if (url.length > 0) {
+        actions.push(
+          <ToneButton
+            key={`action:${str(action, 'id')}`}
+            kind={actions.length === 0 ? 'primary' : 'secondary'}
+            icon="external-link"
+            label={str(action, 'label')}
+            onPress={() => void Linking.openURL(url).catch(() => undefined)}
+          />,
+        );
+      }
+      continue;
+    }
     // The every-account-full card's "Sign in …" (gx-chat-core questions/account_wait.rs):
     // opens the computer's Accounts screen on that account's sign-in, as AccountsPanel's Reconnect does.
     if (str(action, 'kind') === 'accountSignIn') {
@@ -499,6 +545,47 @@ export function NoticeCard({
       </Text>,
     );
   }
+  /*
+   * CDXC:AgentProviders 2026-11-27 DECISION: User: "I want the options there shown as one dropdown under choices, not as
+   * individual buttons, if you get my point, so we can fit this even if the screen is narrower." A notice with an
+   * `actionMenu` (the usage-limit card with no account to move to, the early usage warning) draws every footer button
+   * as one neutral button on its own line under the text, opening the items in place one a row, each label whole.
+   * SEE-ALSO: packages/gx-chat-core/src/questions/account_wait.rs (`wait_action_menu`, `decorate_usage_warning`),
+   * apps/desktop/src/app/native_chat/notice.rs
+   */
+  const menu = actionMenuEntries(notice, dispatch, onHostAction);
+  if (menu !== null) {
+    const menuOpen = menuKey === key;
+    body.push(
+      <View key="action-menu" style={styles.actionMenu}>
+        <View style={styles.actionMenuButton}>
+          <ToneButton
+            kind="secondary"
+            label={menu.label}
+            accessibilityLabel={`${menu.label}, ${menu.entries.length} ${menu.entries.length === 1 ? 'choice' : 'choices'}`}
+            disabled={busy}
+            trailing={<Glyph name={menuOpen ? 'chevron-up' : 'chevron-down'} size={14} color={look.P.foreground} />}
+            onPress={() => {
+              if (!menuOpen) onActionMenuOpen?.();
+              setMenuKey(menuOpen ? null : key);
+            }}
+          />
+        </View>
+        {menuOpen ? (
+          <InlineChoices
+            answers={menu.entries.map((entry, index) => ({ label: entry.label, command: { pick: index } }))}
+            disabled={busy}
+            onPick={(command) => {
+              const entry = menu.entries[num(command, 'pick') ?? -1];
+              if (entry === undefined) return;
+              setMenuKey(null);
+              entry.run();
+            }}
+          />
+        ) : null}
+      </View>,
+    );
+  }
   return (
     <ToneCard
       tone={str(notice, 'tone')}
@@ -507,7 +594,16 @@ export function NoticeCard({
           ? str(approval, 'title')
           : (panel && str(obj(dialog?.presentation), 'title')) || str(notice, 'title')
       }
+      // The spans belong to the title that is drawn: a panel's own title is not the notice's.
+      titleDisplay={
+        approval !== null
+          ? approval.titleDisplay
+          : panel && str(obj(dialog?.presentation), 'title').length > 0
+            ? undefined
+            : notice.titleDisplay
+      }
       detail={approval !== null ? str(approval, 'source') : undefined}
+      detailDisplay={approval !== null ? approval.sourceDisplay : undefined}
       trailing={
         foldable ? (
           <FoldChevron open={!collapsed} size={14} color={look.P.muted} />
@@ -517,7 +613,10 @@ export function NoticeCard({
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
-          : numbered
+          : // "Waiting…" while the agent signs in (gx-chat-core questions/sign_in.rs).
+            str(notice, 'signInNote').length > 0
+            ? [<PendingAnswerNote key="sign-in-wait" words={str(notice, 'signInNote')} />]
+            : numbered
             ? [
                 <Text key="number-hint" style={styles.numberHint}>
                   Tap a row to pick it
@@ -525,11 +624,151 @@ export function NoticeCard({
               ]
             : undefined
       }
-      footerEnd={[...actions, ...footerEnd]}
+      footerEnd={menu !== null ? [] : [...actions, ...footerEnd]}
       accessibilityLabel={collapsed ? 'Show all options' : 'Show less'}
       onPressHeader={foldable ? () => setExpandedKey(collapsed ? key : null) : undefined}
     />
   );
+}
+
+/**
+ * The sign-in card's Open sign-in page and code box (`signInLink`, `signInCode`). The code stays in this
+ * component until Finish sends it once, for the sign-in the box belongs to (`signInId`); it is never saved, and a
+ * new sign-in (`key`) starts an empty box. Only a web page (https) opens.
+ */
+function SignInCodeBox({
+  box,
+  link,
+  dispatch,
+}: {
+  box: Record<string, unknown>;
+  link: string;
+  dispatch: RustChat['dispatch'];
+}) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const [code, setCode] = useState('');
+  const sending = isTrue(box, 'sending');
+  const error = str(box, 'error');
+  const page = link.startsWith('https://') ? link : '';
+  const finish = () => {
+    const value = code.trim();
+    if (value.length === 0 || sending) return;
+    dispatch({ type: 'signInCode', agentId: str(box, 'agentId'), signInId: str(box, 'signInId'), code: value });
+    setCode('');
+  };
+  return (
+    <View style={styles.signInCode}>
+      {page.length > 0 ? (
+        <View style={styles.actionMenuButton}>
+          <ToneButton
+            kind="secondary"
+            icon="external-link"
+            label="Open sign-in page"
+            onPress={() => void Linking.openURL(page).catch(() => undefined)}
+          />
+        </View>
+      ) : null}
+      <View style={styles.signInCodeRow}>
+        <TextInput
+          style={[styles.dialogInput, styles.signInCodeInput]}
+          value={code}
+          onChangeText={setCode}
+          editable={!sending}
+          maxLength={8192}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          importantForAutofill="no"
+          spellCheck={false}
+          submitBehavior="submit"
+          returnKeyType="done"
+          onSubmitEditing={finish}
+          placeholder={str(box, 'placeholder')}
+          placeholderTextColor={P.placeholder}
+          accessibilityLabel={str(box, 'placeholder')}
+        />
+        <ToneButton
+          kind="primary"
+          label={str(box, 'button')}
+          disabled={sending || code.trim().length === 0}
+          onPress={finish}
+        />
+      </View>
+      {error.length > 0 ? (
+        <Text accessibilityRole="alert" style={styles.signInCodeError}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Monospace approval text with optional start+end expand toggle (`collapsedDetailDisplay` / `dialog.bodyDisplay`). */
+function CollapsedDetailBlock({
+  display,
+  fallback,
+  textStyle,
+  toggleStyle,
+}: {
+  display: unknown;
+  fallback: string;
+  textStyle: object;
+  toggleStyle: object;
+}) {
+  const [open, setOpen] = useState(false);
+  const shortened = hasShortApprovalDisplay(display);
+  return (
+    <View style={{ gap: 4 }}>
+      <ApprovalSpansText display={display} fallback={fallback} expanded={open} style={textStyle} selectable />
+      {shortened ? (
+        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setOpen((was) => !was)}>
+          <Text style={toggleStyle}>{open ? 'Show less' : 'Show full command'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** One row of a notice's action menu: its whole label and what picking it does. */
+type ActionMenuEntry = { label: string; run: () => void };
+
+/**
+ * A notice's `actionMenu` (gx-chat-core questions/account_wait.rs `wait_action_menu`), as the rows the phone can act on, or null
+ * when it has none. A sign-in or Accounts row opens the computer's Accounts screen, Pick an account the account panel, Not now
+ * closes the card, and any other row sends its `answer`. A row whose app action this chat cannot run is left out.
+ */
+function actionMenuEntries(
+  notice: Record<string, unknown>,
+  dispatch: RustChat['dispatch'],
+  onHostAction: CardHostAction | undefined,
+): { label: string; entries: ActionMenuEntry[] } | null {
+  const actionMenu = obj(notice.actionMenu);
+  if (actionMenu === null) return null;
+  const entries: ActionMenuEntry[] = [];
+  for (const raw of arr(actionMenu.items)) {
+    const item = obj(raw);
+    const label = str(item, 'label');
+    if (item === null || label.length === 0) continue;
+    const kind = str(item, 'kind');
+    if (kind === 'accountSignIn' || kind === 'openAccountsSettings') {
+      if (!onHostAction) continue;
+      const accountId = kind === 'accountSignIn' ? str(item, 'accountId') : '';
+      entries.push({
+        label,
+        run: () => onHostAction('openAccountsSettings', accountId.length > 0 ? { accountId } : undefined),
+      });
+    } else if (kind === 'pickAccount') {
+      if (!onHostAction) continue;
+      entries.push({ label, run: () => onHostAction('switchAccount') });
+    } else if (kind === 'dismiss') {
+      entries.push({ label, run: () => dispatch({ type: 'dismissNotice' }) });
+    } else {
+      entries.push({ label, run: () => dispatch({ type: 'answer', answer: asJson(item.answer) }) });
+    }
+  }
+  if (entries.length === 0) return null;
+  return { label: str(actionMenu, 'label') || 'Choose what to do', entries };
 }
 
 /** The themed styles a terminal dialog draws with, read by the card that owns it. */
@@ -588,7 +827,12 @@ function terminalDialogParts(
     body.push(
       <View key="dialog-body" style={[wellStyle, styles.dialogBody]}>
         <ScrollView nestedScrollEnabled>
-          <Text style={styles.monoText}>{str(dialog, 'body')}</Text>
+          <CollapsedDetailBlock
+            display={dialog.bodyDisplay}
+            fallback={str(dialog, 'body')}
+            textStyle={styles.monoText}
+            toggleStyle={styles.numberHint}
+          />
         </ScrollView>
       </View>,
     );
@@ -845,6 +1089,14 @@ const useStyles = themedStyles((P) => ({
     flex: 1,
     minWidth: 0,
   },
+  actionMenu: {
+    gap: 8,
+  },
+  // The menu's button on its own line, at the card's left edge.
+  actionMenuButton: {
+    flexDirection: 'row',
+    justifyContent: 'flex-start',
+  },
   dialogBody: {
     maxHeight: 256,
     backgroundColor: P.light ? P.input : 'rgba(29,29,29,0.3)',
@@ -868,6 +1120,23 @@ const useStyles = themedStyles((P) => ({
   dialogInputMultiline: {
     minHeight: 60,
     maxHeight: 140,
+  },
+  signInCode: {
+    gap: 8,
+  },
+  signInCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  signInCodeInput: {
+    flex: 1,
+    minWidth: 0,
+  },
+  signInCodeError: {
+    color: P.error,
+    fontSize: 13,
+    lineHeight: 18,
   },
   keyInput: {
     color: P.foreground,

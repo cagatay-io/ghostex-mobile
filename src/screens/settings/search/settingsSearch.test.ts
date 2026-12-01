@@ -49,6 +49,8 @@ jest.mock('../../../notifications/notificationCentre', () => ({ NOTIFICATIONS_SU
 jest.mock('../../../notifications/liveActivity', () => ({ LIVE_ACTIVITY_SUPPORTED: true }));
 jest.mock('../../../updates/overTheAir', () => ({ OTA_ENABLED: true }));
 jest.mock('../../../voice/conversation', () => ({ VOICE_SUPPORTED: true }));
+// The Voice page's waiting music choices (its module loads expo-asset and the music files at import).
+jest.mock('../../../voice/waitingMusic', () => ({ WAITING_MUSIC_PIECES: [] }));
 
 const { searchSettings } = await import('./settingsSearchIndex');
 const { focusedAnchor } = await import('./settingsSearchFocus');

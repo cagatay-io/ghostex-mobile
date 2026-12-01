@@ -71,10 +71,11 @@ export const GBOT_APPROVALS: readonly { value: GbotApproval; label: string }[] =
 export const GBOT_CODEX_APPROVAL_NOTE =
   "Codex GBots start at Full permissions: below it, Codex's sandbox stops them reaching Ghostex.";
 
+/** Which GBots Full permissions keeps out of the secret folders (server/src/agents/home_secret_folders.rs). */
+export const GBOT_SECRET_FOLDERS_NOTE = 'Only Codex at Full permissions is kept out of your secret folders.';
+
 /** Whether GBots are on for a computer (server/src/gbots/feature.rs). */
-export function gbotsOnIn(
-  summary: Pick<GhostexMobileSummary, 'builtInFeatures'> | null | undefined,
-): boolean {
+export function gbotsOnIn(summary: Pick<GhostexMobileSummary, 'builtInFeatures'> | null | undefined): boolean {
   return summary?.builtInFeatures.includes(GBOTS_FEATURE) === true;
 }
 
@@ -163,7 +164,9 @@ export function gbotsSection(input: {
   const nowMs = input.nowMs ?? Date.now();
   const botProjects = summary.projects
     .filter((project): project is GhostexProject & { gbotsBot: GhostexGbotsBot } => project.gbotsBot !== undefined)
-    .sort((left, right) => compareGbots(left.gbotsBot, right.gbotsBot) || left.projectId.localeCompare(right.projectId));
+    .sort(
+      (left, right) => compareGbots(left.gbotsBot, right.gbotsBot) || left.projectId.localeCompare(right.projectId),
+    );
   if (botProjects.length === 0) return null;
   const sessions = visibleSessions(summary.sessions);
   const badges = coordinatorBadges(summary.sessions, summary.capabilities, nowMs);

@@ -1,6 +1,6 @@
 /**
  * The pill strip along the chat box's top edge (`NativeComposer.tsx` draws it inside the box): a
- * faintly tinted band with a hairline under it and the box's top corners, holding all of the
+ * faintly tinted square band with a hairline under it, holding all of the
  * chat's pills in one horizontal scrolling row with uniform spacing (`PILL_GAP`): the where pill
  * (`WherePill.tsx`), the Saved draft pill (`SavedDraftPill.tsx`), view status chips ("Summary view"
  * or "Detailed view"), armed timers, the ? (a question waits), hidden page pills, panel pills
@@ -47,7 +47,7 @@ import { BoostPill, BoostSheet, registerBoostSheetOpener } from './Boosts';
 import { NativeSwitchPill } from './NativeSwitchPill';
 import { SavedDraftPill, SavedDraftSheet } from './SavedDraftPill';
 import { SentHistoryPill, SentHistorySheet } from './SentHistorySheet';
-import { WherePill, WhereSheet } from './WherePill';
+import { BranchSheet, WherePill, WhereSheet } from './WherePill';
 import { VISUAL, type ArmedAction } from './WorkingStrip';
 
 /** The new-chat "No project" and "Coordinator" toggle pills, shown at the strip's left end while a draft is idle. */
@@ -236,6 +236,16 @@ export function PillsStrip({
   const nativeSwitchReason = nativeSwitchQueued ? (document.nativeSwitch?.queuedTooltip ?? '') : '';
   const [whereOpen, setWhereOpen] = useState(false);
   const closeWhere = useCallback(() => setWhereOpen(false), []);
+  // The where pill's branch list (`BranchSheet`): the list's revision when the branch half was
+  // tapped, null while closed. The tap reads the list again, and the sheet fills when it lands.
+  const [branchAskedAt, setBranchAskedAt] = useState<number | null>(null);
+  const closeBranches = useCallback(() => setBranchAskedAt(null), []);
+  const branchRevision = where?.branchMenu?.revision ?? null;
+  const openBranches = useCallback(() => {
+    if (branchRevision === null) return;
+    chat.dispatch({ type: 'wherePill', do: 'branches' } as unknown as UserAction);
+    setBranchAskedAt(branchRevision);
+  }, [branchRevision, chat]);
   useEffect(() => {
     if (where === null) setWhereOpen(false);
   }, [where]);
@@ -340,7 +350,14 @@ export function PillsStrip({
               <DraftTogglePills toggles={draftToggles} />
             ) : null}
             {shown && where !== null ? (
-              <WherePill pill={where} tier="full" open={whereOpen} onPress={() => setWhereOpen(true)} />
+              <WherePill
+                pill={where}
+                tier="full"
+                open={whereOpen}
+                onPress={() => setWhereOpen(true)}
+                branchOpen={branchAskedAt !== null}
+                onBranchPress={openBranches}
+              />
             ) : null}
             {shown && document.nativeSwitch?.showChip === true ? (
               <NativeSwitchPill
@@ -442,6 +459,7 @@ export function PillsStrip({
         dispatch={chat.dispatch}
         {...(onOpenFolder !== undefined ? { onOpenFolder } : {})}
       />
+      <BranchSheet pill={where} askedAt={branchAskedAt} onClose={closeBranches} dispatch={chat.dispatch} />
     </>
   );
 }
@@ -625,11 +643,14 @@ export function planStripTiers(
 }
 
 const useStyles = themedStyles((P) => ({
-  /** Inside the box's border, at its top, with its top corners. */
+  /**
+   * Under the box's top hairline, square like the box (`NativeComposer.tsx` `styles.dock`); it clips its pills while its height tweens.
+   *
+   * CDXC:SessionChat 2026-11-29 DECISION:
+   * User, of the phone's chat box after it became a square dock: "the bar that has the pills still has border ardius top right/topleft please make that bar regular and not have this rounding inside it". The strip has no corner rounding on the phone. The desktop's box keeps its rounded corners, so its strip keeps them (`pills_strip.rs`).
+   */
   strip: {
     overflow: 'hidden',
-    borderTopLeftRadius: 21,
-    borderTopRightRadius: 21,
     backgroundColor: P.ink(STRIP_TINT),
   },
   bandScroll: {

@@ -10,6 +10,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import SessionLinksSheet from '../../chat/native/SessionLinksSheet';
+import { openSessionTab } from '../../chat/native/sessionShell';
 import { ProjectPickerSheet } from '../../chat/native/composer/ProjectPickerSheet';
 import { cloudBoxRowMenu } from '../../cloudBoxes/rowMenu';
 import { runPhoneBoxStart, type PhoneBoxStart } from '../../cloudBoxes/phoneStartFlow';
@@ -31,6 +32,7 @@ import PromptDialog from '../../components/common/PromptDialog';
 import type { useLiveMenuAnchor } from '../../components/common/verticalBar/VerticalBarArea';
 import ConnectionsSheet from '../../components/sessions/ConnectionsSheet';
 import ContextMenu, { type ContextMenuItem } from '../../components/sessions/ContextMenu';
+import { ProjectMachineIcons } from '../../components/sessions/rows';
 import DelayedSendDialog from '../../components/sessions/DelayedSendDialog';
 import { FilterGlyph } from '../../components/sessions/icons';
 import { useTagFilterStore } from '../../components/sessions/tagFilterStore';
@@ -39,6 +41,7 @@ import ExportTranscriptSheet from '../../components/terminal/ExportTranscriptShe
 import { HOME_LABEL } from '../../contract/chief';
 import { stateWithCollectionTitle } from '../../contract/collectionsState';
 import { folderAskAiPrompt, folderFixedWords, type FolderProblemView } from '../../contract/folderProblem';
+import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { recentProjectsWithoutGbots } from '../../contract/gbotsFilter';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import { NO_SUMMARY_CAPABILITIES, type GhostexMobileSummary } from '../../contract/mobileSummary';
@@ -48,6 +51,7 @@ import LinksSheet from '../../links/LinksSheet';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { plural } from '../../plural';
+import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
 import { renameInitialTitle, runSessionCommand as runSessionCommandOnMachine } from '../../sessions/sessionCommands';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
@@ -55,7 +59,8 @@ import type { Appearance } from '../../theme/useAppearance';
 import { closeConfirmCopy } from './close-confirm';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
-import { projectChoicesNow } from './new-session-place';
+import { moveChatToProject, moveToProjectChoicesNow } from './move-to-project';
+import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
   closePutsSessionToSleep,
@@ -227,6 +232,12 @@ function sortFilterItems(
 export type SessionsScreenOverlaysProps = {
   overlay: Overlay;
   setOverlay: (overlay: Overlay) => void;
+  /**
+   * The session menu shown: the open one, or (iOS) the one a row closed to start work once it has gone, drawn hidden
+   * until its dismissal reports back to `onSessionMenuDismissed` (SessionsScreen `closeSessionMenuThen`).
+   */
+  sessionMenu: Extract<Overlay, { kind: 'sessionMenu' }> | null;
+  onSessionMenuDismissed: () => void;
   navigation: NativeStackScreenProps<RootStackParamList, 'Sessions'>['navigation'];
   actions: ReturnType<typeof useSessionsScreenActions>;
   menus: ReturnType<typeof useSessionsScreenMenus>;
@@ -255,6 +266,8 @@ export type SessionsScreenOverlaysProps = {
 export function SessionsScreenOverlays({
   overlay,
   setOverlay,
+  sessionMenu,
+  onSessionMenuDismissed,
   navigation,
   actions,
   menus,
@@ -316,22 +329,28 @@ export function SessionsScreenOverlays({
     resolvePrimaryAgent,
   } = menus;
   const { tagFilters, tagLabel } = sortFilter;
+  // The New session sheet's rows, read while it is open: New Chat first, then the projects.
+  const newSessionSheet =
+    overlay.kind === 'newSessionProject'
+      ? newSessionSheetChoicesNow(overlay.currentMachineId)
+      : { newChat: null, projects: [] };
   return (
     <>
-      {overlay.kind === 'sessionMenu' ? (
+      {sessionMenu !== null ? (
         <ContextMenu
-          visible
-          title={sessionTitle(overlay.ctx.item.session)}
-          {...sessionMenuView(overlay.ctx, overlay.menuPath)}
+          visible={overlay.kind === 'sessionMenu'}
+          title={sessionTitle(sessionMenu.ctx.item.session)}
+          {...sessionMenuView(sessionMenu.ctx, sessionMenu.menuPath)}
           // A Cloud Box session's row holds the box's actions: the computer's session actions would
           // reach the computer, not the box (cloudBoxes/menu.tsx).
           {...cloudBoxRowMenu(
-            overlay.ctx,
-            () => void attach(overlay.ctx.machine, overlay.ctx.item.session),
+            sessionMenu.ctx,
+            () => void attach(sessionMenu.ctx.machine, sessionMenu.ctx.item.session),
             (message) => setTransientStatus(message),
             () => setOverlay(NONE),
           )}
           onClose={() => setOverlay(NONE)}
+          onDismissed={onSessionMenuDismissed}
         />
       ) : null}
 
@@ -363,6 +382,33 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
+      {/* Move to project: the chat's computer's own projects; a pick moves it there and opens it. */}
+      <ProjectPickerSheet
+        visible={overlay.kind === 'moveToProject'}
+        title="Move to project"
+        choices={overlay.kind === 'moveToProject' ? moveToProjectChoicesNow(overlay.ctx.machine.id) : []}
+        onClose={() => setOverlay(NONE)}
+        onPick={(choice) => {
+          if (overlay.kind !== 'moveToProject') return;
+          const { machine, item } = overlay.ctx;
+          const target = choice.machines[0];
+          setOverlay(NONE);
+          if (target === undefined) return;
+          void moveChatToProject(
+            machine,
+            { projectId: item.session.projectId, sessionId: item.session.sessionId },
+            target.projectId,
+          )
+            .then((moved) => openSessionTab(machine, moved.sessionId, moved.projectId))
+            .catch((error: unknown) =>
+              setTransientStatus(error instanceof Error ? error.message : String(error), {
+                title: "Couldn't move the chat",
+                error: true,
+              }),
+            );
+        }}
+      />
+
       {overlay.kind === 'sessionLinks' ? (
         <SessionLinksSheet
           visible
@@ -386,7 +432,10 @@ export function SessionsScreenOverlays({
               : overlay.ctx.item.session.agent
           }
           closeAfterDoneActive={overlay.ctx.item.session.closeAfterDone}
-          supportsCloseAfterDone={!overlay.ctx.item.session.isCoordinator}
+          supportsCloseAfterDone={
+            !overlay.ctx.item.session.isCoordinator &&
+            (closeAfterDoneOnIn(summaryFor(overlay.ctx.machine.id)) || overlay.ctx.item.session.closeAfterDone)
+          }
           visible
           sessionTitle={sessionTitle(overlay.ctx.item.session)}
           remainingLabel={overlay.ctx.item.session.delayedSendRemainingLabel}
@@ -445,6 +494,11 @@ export function SessionsScreenOverlays({
         <ContextMenu
           visible
           title={overlay.ctx.header.title}
+          headerAccessory={
+            overlay.menuPath.length === 0 ? (
+              <ProjectMachineIcons machineIds={overlay.ctx.header.machineIds ?? [overlay.ctx.machine.id]} />
+            ) : undefined
+          }
           {...projectMenuView(overlay.ctx, overlay.menuPath)}
           onClose={() => setOverlay(NONE)}
         />
@@ -698,7 +752,8 @@ export function SessionsScreenOverlays({
       <ProjectPickerSheet
         visible={overlay.kind === 'newSessionProject'}
         title="Choose a project"
-        choices={overlay.kind === 'newSessionProject' ? projectChoicesNow(overlay.currentMachineId) : []}
+        choices={newSessionSheet.projects}
+        newChat={newSessionSheet.newChat}
         onClose={() => setOverlay(NONE)}
         onDismissed={() => {
           const work = afterProjectSheet.current;
@@ -718,6 +773,13 @@ export function SessionsScreenOverlays({
       {overlay.kind === 'workLinkPicker' ? (
         <WorkLinkPicker
           kind={overlay.linkKind}
+          gitProvider={resolveGitHostProvider({
+            provider: overlay.ctx.item.session.work?.pullRequestProvider,
+            prUrl: overlay.ctx.item.session.work?.pullRequestUrl,
+            remoteUrl: inventoriesByMachineId[overlay.ctx.machine.id]?.summary?.projects.find(
+              (entry) => entry.projectId === overlay.ctx.item.session.projectId,
+            )?.gitRemoteOriginUrl,
+          })}
           sessionTitle={sessionTitle(overlay.ctx.item.session)}
           load={(query) => loadWorkLinkCandidates(overlay.ctx, overlay.linkKind, query)}
           onPick={(values) => saveWorkLinks(overlay.ctx, overlay.linkKind, values)}

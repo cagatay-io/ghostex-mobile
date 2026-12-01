@@ -14,6 +14,7 @@
  * element, which iOS would read as one element holding all of them.
  */
 
+import { AlertOutlet, closeOrCancelAlert } from '../common/dialog/AlertHost';
 import { useMemo, Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
@@ -125,6 +126,8 @@ export type ContextMenuProps = {
   title: string;
   /** Optional second header line, e.g. the current submenu. */
   subtitle?: string;
+  /** Drawn on the second header line when there is no subtitle (the project menu's computer icons). */
+  headerAccessory?: ReactNode;
   items: ContextMenuItem[];
   onClose: () => void;
   /**
@@ -226,6 +229,7 @@ export default function ContextMenu({
   visible,
   title,
   subtitle,
+  headerAccessory,
   items,
   onClose,
   onDismissed,
@@ -367,6 +371,8 @@ export default function ContextMenu({
             <Text style={styles.headerSubtitle} numberOfLines={1}>
               {subtitle}
             </Text>
+          ) : headerAccessory !== undefined && headerAccessory !== null ? (
+            <View style={{ flexDirection: 'row' }}>{headerAccessory}</View>
           ) : null}
         </View>
         <ScrollView style={styles.menuScroll} contentContainerStyle={styles.menuContent} bounces={false}>
@@ -520,8 +526,15 @@ export default function ContextMenu({
   );
   if (inline) return visible ? content : null;
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismissed}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={closeOrCancelAlert(onClose)}
+      onDismiss={onDismissed}
+    >
       {content}
+      <AlertOutlet active={visible} />
     </Modal>
   );
 }

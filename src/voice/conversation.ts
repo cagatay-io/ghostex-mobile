@@ -21,6 +21,7 @@ import { create } from 'zustand';
 import { GhostexNative, type VoiceEvent } from '../../modules/ghostex-native/src';
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink } from '../chat/rust/machine-link';
+import { isRecord } from '../docs/entries';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { enabledMachines, useMachinesStore } from '../machines/store';
 import {
@@ -45,8 +46,10 @@ import {
   stopClipTalk,
 } from './clipTalk';
 import { saveGbotVoice } from './gbotVoice';
+import { parseCallSessions, type CallSessions } from './callSessions';
 import { captionParagraphs, toolLineFrame } from './lines';
 import { microphoneAllowed, microphoneDeniedMessage } from './microphone';
+import { prepareWaitingMusicForCall } from './waitingMusic';
 
 /** Where the conversation is: not running, opening, talking, reconnecting after a dropped link, over. */
 export type VoicePhase = 'idle' | 'starting' | 'live' | 'reattaching' | 'ended';
@@ -111,6 +114,10 @@ type VoiceState = {
   focus: VoiceFocus | null;
   /** The session a call being started was asked to be about, until gxserver's `ready` names it. */
   requestedFocus: VoiceFocusTarget | null;
+  /** The sessions of this call (gxserver's `sessions` frame, `callSessions.ts`); null until one came, and always from an older computer. */
+  callSessions: CallSessions | null;
+  /** The `projectId:sessionId` a tap asked the running call to move to, until the computer answers (`focus` frame, `focusNotFound`, or `ready`). */
+  pendingFocus: string | null;
   /** The call microphone kept stopping, so each turn is recorded while Talk is held (`clipTalk.ts`). */
   clipTalk: boolean;
 };
@@ -180,6 +187,8 @@ const INITIAL: VoiceState = {
   shownSession: null,
   focus: null,
   requestedFocus: null,
+  callSessions: null,
+  pendingFocus: null,
   clipTalk: false,
 };
 
@@ -413,6 +422,7 @@ function onFrame(json: string): void {
       set({
         focus,
         requestedFocus: null,
+        pendingFocus: null,
         ...(focus !== null ? { shownSession: shownFromFocus(focus) } : {}),
       });
       currentProvider = text('provider') || currentProvider;
@@ -503,7 +513,7 @@ function onFrame(json: string): void {
       const next = parseFocus(frame.focus);
       voiceLog(next !== null ? 'the call is about one session now' : 'the call is about all sessions now');
       const note = focusChangeNotice(useVoiceStore.getState().focus, next);
-      set({ focus: next, ...(next !== null ? { shownSession: shownFromFocus(next) } : {}) });
+      set({ focus: next, pendingFocus: null, ...(next !== null ? { shownSession: shownFromFocus(next) } : {}) });
       if (note !== null) notice(note);
       return;
     }
@@ -557,6 +567,14 @@ function onFrame(json: string): void {
       if (shown !== null) set({ shownSession: shown });
       return;
     }
+    case 'sessions': {
+      // The call's session list; the log names how many, never the titles.
+      const list = parseCallSessions(frame);
+      if (list === null) return;
+      if (useVoiceStore.getState().callSessions === null) voiceLog(`the computer listed ${list.sessions.length + list.more} sessions for the call`);
+      set({ callSessions: list });
+      return;
+    }
     case 'announcement':
       noticeSeq += 1;
       pushLine({ kind: 'announcement', key: `announcement-${noticeSeq}`, text: text('text') });
@@ -567,6 +585,8 @@ function onFrame(json: string): void {
       logAppEvent(`Voice agent: ${code || 'error'}${frame.fatal === true ? ' (call ended)' : ''}: ${message}`);
       if (frame.fatal === true) set({ problem: { code, message } });
       else notice(message);
+      // A move the computer could not make leaves the call as it was.
+      if (code === 'focusNotFound') set({ pendingFocus: null });
       return;
     }
     case 'ended': {
@@ -773,8 +793,21 @@ export function initVoice(): void {
         muted: status.muted,
         talking: status.talking === true,
       });
+      // The call is handed this phone's waiting music settings again, and the changes made during it reach it.
+      followWaitingMusic(status.id);
     })
     .catch(() => undefined);
+}
+
+/**
+ * This phone's waiting music follows call `session` once its piece is found, and only while that call runs
+ * (`waitingMusic.ts`); the call never waits for it, and starts natively without music until then.
+ */
+function followWaitingMusic(session: string): void {
+  void prepareWaitingMusicForCall(
+    session,
+    () => nativeSessionId === session && voiceActive(useVoiceStore.getState().phase),
+  );
 }
 
 /** True while a conversation is open or opening (the button shows it, the screen controls it). */
@@ -934,13 +967,17 @@ export async function startVoice(
     }
     if (useVoiceStore.getState().phase !== 'starting') return;
     askedForFocus = about !== undefined;
+    // CDXC:VoiceMode 2026-11-25 WHY: the call sends the phone's language as Dictate does; the computer speaks it while its language setting is "Same as the calling device" (an older computer ignores it and keeps English). The native code adds it to the conversation query only from the build that has this change.
+    const language = deviceLanguage();
     nativeSessionId = await GhostexNative.voiceStart({
       mode: 'conversation',
       localPort: forward.localPort,
       authToken: forward.authToken,
       title: machineName,
+      ...(language !== undefined ? { language } : {}),
       ...(about !== undefined ? { focus: focusQuery(about) } : {}),
     });
+    followWaitingMusic(nativeSessionId);
     voiceLog(`the phone opened its call (${provider}, speed ${speed}×${clipTurns ? ', recorded turns offered' : ''})`);
     if (movedNote !== null) notice(movedNote);
     if (speed !== 1) await GhostexNative.voiceSetSpeed(speed);
@@ -959,12 +996,15 @@ export async function startVoice(
  * CDXC:VoiceMode 2026-10-23 WHY: The banner the user picked has no way to widen, and "Yes, both ways" needs one on the phone, so the banner gets a small All sessions button at its right end (the desktop strip's button, same word).
  */
 export function focusVoiceOn(about: VoiceFocusTarget | null): void {
+  const session = about !== null ? focusRef(about) : null;
   if (clipTalkActive()) {
-    clipSend({ type: 'focus', session: about !== null ? focusRef(about) : null });
+    clipSend({ type: 'focus', session });
+    if (session !== null) set({ pendingFocus: session });
     return;
   }
   if (nativeSessionId === null || !voiceActive(useVoiceStore.getState().phase)) return;
-  void GhostexNative.voiceSetFocus(about !== null ? focusRef(about) : null).catch(() => undefined);
+  void GhostexNative.voiceSetFocus(session).catch(() => undefined);
+  if (session !== null) set({ pendingFocus: session });
 }
 
 /** Hangs up (or abandons a conversation still opening). */
@@ -1097,17 +1137,31 @@ export function setCallMode(mode: VoiceCallMode): void {
 /** The call mode saved on `machine` (Settings › Voice agent), or an error sentence. */
 export async function readComputerCallMode(
   machine: MachineConnectionTarget,
-): Promise<{ mode: VoiceCallMode; waitForReply: boolean | null } | { error: string }> {
+): Promise<
+  | {
+      mode: VoiceCallMode;
+      waitForReply: boolean | null;
+      agentLanguage: VoiceAgentLanguage | null;
+      readOut: VoiceAgentReadOut | null;
+    }
+  | { error: string }
+> {
   try {
     const answer = await chatMachineLink(machine).rpc('readVoiceAgent', {}, READ_TIMEOUT_MS);
     if (answer.error !== null) return { error: answer.error.message };
-    const result = (answer.result ?? {}) as { callMode?: string; callModeLive?: boolean; waitForReply?: boolean };
+    const result = (answer.result ?? {}) as {
+      callMode?: string;
+      callModeLive?: boolean;
+      waitForReply?: boolean;
+    } & Record<string, unknown>;
     // A gxserver that switches a running call says so here too, so Settings' note is right before any call.
     if (result.callModeLive === true) liveCallModeComputers.add(machine.id);
     return {
       mode: result.callMode === 'pushToTalk' ? 'pushToTalk' : 'regular',
       // `null`: an older gxserver without "Answer when I say "reply"" (server/src/voice_agent/keys.rs).
       waitForReply: typeof result.waitForReply === 'boolean' ? result.waitForReply : null,
+      agentLanguage: voiceAgentLanguageFrom(machine, result),
+      readOut: voiceAgentReadOutFrom(machine, result),
     };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Couldn't reach your computer." };
@@ -1130,16 +1184,292 @@ export async function saveComputerCallMode(
 }
 
 /**
- * Saves "Answer when I say "reply"" (`voiceAgentWaitForReply`) on `machine` through gxserver;
- * answers an error sentence, or null when saved. The computer reads it when a call starts.
+ * One change Settings › Voice saves in the computer's voice agent settings: "Answer when I say …"
+ * (`voiceAgentWaitForReply`), the language (`voiceAgentLanguage`), one language's turn words
+ * (`voiceAgentTurnWords`; an empty list brings back that language's defaults), or read-out settings
+ * (`readOut`, only the kinds sent are changed).
  */
-export async function saveComputerWaitForReply(machine: MachineConnectionTarget, on: boolean): Promise<string | null> {
+export type VoiceAgentSettingsChange =
+  | { waitForReply: boolean }
+  | { language: string }
+  | { turnWordsLanguage: string; turnWords: string[] }
+  | { readOut: Partial<Record<VoiceReadOutKind, string>> };
+
+/**
+ * Saves `change` on `machine` through gxserver's `setVoiceAgentSettings`; answers gxserver's own
+ * error text when it refuses the change, or null when saved. The computer reads it when a call starts.
+ */
+export async function saveComputerVoiceAgent(
+  machine: MachineConnectionTarget,
+  change: VoiceAgentSettingsChange,
+): Promise<string | null> {
   try {
-    const answer = await chatMachineLink(machine).rpc('setVoiceAgentSettings', { waitForReply: on }, READ_TIMEOUT_MS);
+    const answer = await chatMachineLink(machine).rpc('setVoiceAgentSettings', change, READ_TIMEOUT_MS);
     return answer.error !== null ? answer.error.message : null;
   } catch (error) {
     return error instanceof Error ? error.message : "Couldn't reach your computer.";
   }
+}
+
+/**
+ * The voice agent's language on a computer (`readVoiceAgent`): the saved choice (`"device"` or a
+ * code), the languages the computer offers, and each language's turn words in effect and by default.
+ *
+ * CDXC:VoiceMode 2026-11-25 DECISION: User: the language the voice agent speaks is a setting, by default the language of the device that places the call; and "mehrere Wörter festlegen können pro Sprache" (several turn words per language). Defaults: English "reply" and "go ahead" ("over" is no longer one), German "fertig" and "antworte"; any other language uses the English ones until the user sets some. The computer holds both settings and the defaults (server/src/voice_agent/keys.rs); the phone only shows and saves them.
+ */
+export type VoiceAgentLanguage = {
+  /** `"device"` or a code from `languages`. */
+  language: string;
+  languages: { code: string; label: string }[];
+  /** Each language's turn words in effect: the user's, else the defaults. */
+  turnWords: Record<string, string[]>;
+  turnWordDefaults: Record<string, string[]>;
+};
+
+/** The saved language that follows the device placing the call. */
+export const VOICE_AGENT_DEVICE_LANGUAGE = 'device';
+
+/** The language whose turn words apply when the computer has none for the one asked for. */
+const FALLBACK_LANGUAGE = 'en';
+
+/** At most this many turn words per language, each at most this long once trimmed: gxserver refuses more. */
+export const TURN_WORDS_MAX = 8;
+export const TURN_WORD_MAX_LENGTH = 40;
+
+function isWordsByLanguage(value: unknown): value is Record<string, string[]> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every((words) => Array.isArray(words) && words.every((word) => typeof word === 'string'))
+  );
+}
+
+function isLanguageList(value: unknown): value is { code: string; label: string }[] {
+  return (
+    Array.isArray(value) &&
+    value.every((entry) => isRecord(entry) && typeof entry.code === 'string' && typeof entry.label === 'string')
+  );
+}
+
+/**
+ * The language fields of a `readVoiceAgent` answer, or null from a gxserver without them (it then
+ * keeps English and "reply", and Settings › Voice shows what it showed before).
+ */
+function voiceAgentLanguageFrom(machine: MachineConnectionTarget, result: Record<string, unknown>): VoiceAgentLanguage | null {
+  const { language, languages, turnWords, turnWordDefaults } = result;
+  if (language === undefined && languages === undefined && turnWords === undefined && turnWordDefaults === undefined) {
+    return null;
+  }
+  if (
+    typeof language !== 'string' ||
+    !isLanguageList(languages) ||
+    !isWordsByLanguage(turnWords) ||
+    !isWordsByLanguage(turnWordDefaults)
+  ) {
+    // Shown as from an older computer, so a wrong answer never offers a list it can't save.
+    logAppEvent(`Voice agent: ${machine.id}'s readVoiceAgent has unreadable language fields; showing none`);
+    return null;
+  }
+  return {
+    language,
+    languages: languages.map(({ code, label }) => ({ code, label })),
+    turnWords,
+    turnWordDefaults,
+  };
+}
+
+/**
+ * What the voice agent reads out (`readVoiceAgent`'s `readOut` and `readOutOptions`): each kind's saved level and the
+ * levels the computer offers for it, in its order. The levels are the computer's words ("whole", "summarize", "omit",
+ * or one a later computer adds), so a level a newer computer offers shows without a phone update.
+ *
+ * CDXC:VoiceMode 2026-11-28 SEE-ALSO: the six read-out settings, their defaults (today's read-out) and what each level does are explained in server/src/voice_agent/read_out.rs (CDXC:VoiceMode 2026-11-28 WHY), which holds them per computer; Settings › Voice shows them in a Read-out section and saves one kind at a time.
+ */
+export type VoiceReadOutKind = 'questions' | 'diffs' | 'commands' | 'code' | 'paths' | 'longAnswers';
+
+/** The read-out rows in the desktop's order and with its labels; `noun` is what the row's sheet names. */
+export const VOICE_READ_OUT_KINDS: readonly { kind: VoiceReadOutKind; label: string; noun: string }[] = [
+  { kind: 'questions', label: 'Questions and options', noun: 'questions and their options' },
+  { kind: 'diffs', label: 'Diffs', noun: 'diffs' },
+  { kind: 'commands', label: 'Commands', noun: 'commands' },
+  { kind: 'code', label: 'Code', noun: 'code' },
+  { kind: 'paths', label: 'File paths', noun: 'file paths' },
+  { kind: 'longAnswers', label: 'Long answers', noun: 'long answers' },
+];
+
+export type VoiceAgentReadOut = {
+  /** Each kind's saved level, as the computer reports it. */
+  levels: Record<VoiceReadOutKind, string>;
+  /** The levels each kind offers, in the computer's order. */
+  options: Record<VoiceReadOutKind, string[]>;
+};
+
+/**
+ * The read-out fields of a `readVoiceAgent` answer, or null from a gxserver without them (its read-out is today's, the
+ * defaults). A kind the phone does not know is left out: it has no label for it.
+ */
+function voiceAgentReadOutFrom(
+  machine: MachineConnectionTarget,
+  result: Record<string, unknown>,
+): VoiceAgentReadOut | null {
+  const { readOut, readOutOptions } = result;
+  if (readOut === undefined && readOutOptions === undefined) return null;
+  const levels: Partial<Record<VoiceReadOutKind, string>> = {};
+  const options: Partial<Record<VoiceReadOutKind, string[]>> = {};
+  for (const { kind } of VOICE_READ_OUT_KINDS) {
+    const level = isRecord(readOut) ? readOut[kind] : undefined;
+    const offered = isRecord(readOutOptions) ? readOutOptions[kind] : undefined;
+    if (
+      typeof level !== 'string' ||
+      level.length === 0 ||
+      !Array.isArray(offered) ||
+      offered.length === 0 ||
+      !offered.every((entry) => typeof entry === 'string' && entry.length > 0)
+    ) {
+      // Shown as from an older computer, so a wrong answer never offers a row it can't save.
+      logAppEvent(`Voice agent: ${machine.id}'s readVoiceAgent has unreadable read-out fields; showing none`);
+      return null;
+    }
+    levels[kind] = level;
+    options[kind] = offered.map(String);
+  }
+  // VOICE_READ_OUT_KINDS names every VoiceReadOutKind, and the loop returns null before here unless each kind got a
+  // level and its options, so both records are complete.
+  return { levels: levels as Record<VoiceReadOutKind, string>, options: options as Record<VoiceReadOutKind, string[]> };
+}
+
+const READ_OUT_LEVEL_LABELS: Record<string, string> = { whole: 'Whole', summarize: 'Summarize', omit: 'Omit' };
+
+/** A level's label: the desktop's, or for a level only a later computer has, its own word capitalized. */
+export function voiceReadOutLevelLabel(level: string): string {
+  return READ_OUT_LEVEL_LABELS[level] ?? `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
+}
+
+/**
+ * The line under a level in a row's sheet: what the agent does at that level; undefined for a level the phone does not
+ * know. The meanings are server/src/voice_agent/read_out.rs's.
+ *
+ * CDXC:VoiceMode 2026-11-28 WHY: "Omit" withholds only an approval's diff or command from the voice provider; for the other kinds it only changes what the agent says, so the provider still gets that text. The lines say exactly that much, so the setting never promises more privacy than it gives.
+ */
+export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): string | undefined {
+  if (level === 'summarize') return 'In a few words.';
+  if (level === 'whole') {
+    return kind === 'questions'
+      ? 'The question and every option, in plain words; code, paths and links in them are summarized. Long questions and options can be shortened. What a session waits on can carry the whole question.'
+      : 'Read in full.';
+  }
+  if (level !== 'omit') return undefined;
+  switch (kind) {
+    case 'questions':
+      return 'Only says a question is waiting. You answer by its number or in the app.';
+    case 'diffs':
+      return "An approval's change isn't sent to OpenAI or xAI. Where that approval can be answered by voice, you can approve or deny it without hearing it.";
+    case 'commands':
+      return "An approval's command isn't sent to OpenAI or xAI. Where that approval can be answered by voice, you can approve or deny it without hearing it.";
+    case 'code':
+      return 'Only says there is code.';
+    case 'paths':
+      return 'Leaves file and folder names out.';
+    case 'longAnswers':
+      return 'Only says it is long. You read it in the app.';
+  }
+}
+
+/** Settings › Voice's note under the Read-out rows. */
+export const VOICE_READ_OUT_NOTE =
+  "Omit for Diffs or Commands: Ghostex doesn't send an approval's change or command to OpenAI or xAI. Where the approval can be answered by voice, you can do it without hearing it; some approvals can only be answered in the terminal. A session's own chat messages can still contain them and still reach the provider: when you have them read, and when a call about that session starts with its latest messages. The other Omit settings only change what the agent says aloud.";
+
+/** A locale's primary language subtag, lowercase: "de" from "de-DE"; undefined when it has none. */
+export function primaryLanguage(locale: string): string | undefined {
+  const primary = locale.split(/[-_]/)[0]?.toLowerCase();
+  return primary !== undefined && primary.length > 0 ? primary : undefined;
+}
+
+/**
+ * The phone's language as a lowercase primary subtag ("de"): the `language` a call sends, which the
+ * computer speaks while its setting is "device", and the language Settings › Voice shows for "Same
+ * as this phone".
+ *
+ * CDXC:VoiceMode 2026-11-25 WHY: the phone's first preferred language in its system settings, read natively. The app is localized in English only, so iOS reports English as the app's locale (what `Intl` says) even on a German iPhone, and the agent would speak English there. A native build from before `preferredLanguage` has no such function: the app's locale, as before, so a newer update on an older app still starts calls. Dictate keeps its own hint (`dictation.ts`).
+ */
+export function deviceLanguage(): string | undefined {
+  try {
+    const preferred = GhostexNative.preferredLanguage?.();
+    if (typeof preferred === 'string' && preferred.length > 0) return preferred;
+  } catch {
+    // An unreadable system language: the app's locale below.
+  }
+  try {
+    return primaryLanguage(Intl.DateTimeFormat().resolvedOptions().locale);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The language a call through this phone speaks, which is the one whose turn words apply: the saved
+ * code, or for "device" the phone's language when the computer offers it, else English (what the
+ * computer then speaks too).
+ */
+export function voiceAgentCallLanguage(settings: VoiceAgentLanguage, device: string | undefined = deviceLanguage()): string {
+  const offered = (code: string | undefined): code is string =>
+    code !== undefined && settings.languages.some((entry) => entry.code === code);
+  if (settings.language !== VOICE_AGENT_DEVICE_LANGUAGE) {
+    return offered(settings.language) ? settings.language : FALLBACK_LANGUAGE;
+  }
+  return offered(device) ? device : FALLBACK_LANGUAGE;
+}
+
+/** `language`'s built-in turn words; a language without its own uses English's. */
+export function voiceAgentDefaultTurnWords(settings: VoiceAgentLanguage, language: string): string[] {
+  return settings.turnWordDefaults[language] ?? settings.turnWordDefaults[FALLBACK_LANGUAGE] ?? [];
+}
+
+/** `language`'s turn words in effect: the user's, else its defaults. */
+export function voiceAgentTurnWords(settings: VoiceAgentLanguage, language: string): string[] {
+  return settings.turnWords[language] ?? voiceAgentDefaultTurnWords(settings, language);
+}
+
+/** Turn words as a sentence names them: `"fertig" or "antworte"`, `"a", "b" or "c"`. */
+export function turnWordsPhrase(words: string[]): string {
+  const quoted = words.map((word) => `"${word}"`);
+  if (quoted.length <= 1) return quoted.join('');
+  return `${quoted.slice(0, -1).join(', ')} or ${quoted[quoted.length - 1]}`;
+}
+
+/**
+ * Whether `a` and `b` are the same turn word to the computer of a call in `language`, which tells
+ * words apart by everything but case: each character lowercased by Unicode's language-independent
+ * mapping, except that in a Turkish call ("tr") "İ" is "i" and "I" is "ı".
+ *
+ * CDXC:VoiceMode 2026-11-26 WHY: gxserver folds case this way when it matches a turn word, whatever
+ * the phone's locale, so the editor refuses a word only when gxserver would treat it as one already
+ * in the list. The app's locale (`toLocaleLowerCase`) made "KIR" a copy of "kir" in a Turkish call
+ * on an English phone, where gxserver folds "KIR" to "kır", so a word the user needs could not be added.
+ */
+export function sameTurnWord(a: string, b: string, language: string): boolean {
+  const turkish = language === 'tr';
+  const fold = (word: string) =>
+    Array.from(word, (c) => (turkish && c === 'İ' ? 'i' : turkish && c === 'I' ? 'ı' : c.toLowerCase())).join('');
+  return fold(a) === fold(b);
+}
+
+/**
+ * The label and second line of Settings › Voice's "Answer when I say …" switch. Without `words` (a
+ * computer too old to have turn words per language) it is today's text, word for word.
+ */
+export function waitForReplyText(words: string[] | null): { label: string; detail: string } {
+  if (words === null) {
+    return {
+      label: 'Answer when I say "reply"',
+      detail:
+        'The voice agent keeps listening until you end with "reply", "over" or "go ahead", then answers. Each Regular call starts with it saying "Hey, I hear you. Please say reply after you finish speaking so I can reply to you." Off: it answers when you pause.',
+    };
+  }
+  const phrase = turnWordsPhrase(words);
+  return {
+    label: `Answer when I say ${phrase}`,
+    detail: `The voice agent keeps listening until you end with ${phrase}, then answers. Each Regular call starts with it telling you which words to say. Off: it answers when you pause.`,
+  };
 }
 
 /** What holding the talk button does now (server/src/voice_agent/talk.rs decides the turn). */

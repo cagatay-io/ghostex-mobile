@@ -8,6 +8,11 @@
  * peeks in and only the active tab shows its close button, on Android and every iPhone. WHY the peek: in the
  * iPhone Duo's narrow status band (which keeps the chat button) a strip of whole tabs gave no sign that it
  * swipes; a quarter of the next tab does, and a peeking tab shows its title rather than a lone close button.
+ *
+ * CDXC:Terminal 2026-12-01 DECISION:
+ * User: "for all the tabs on the mobile phone, I want to see the X button always shown so I can close a tab
+ * without switching to it first." Every tab now shows its close button, in a scrolling strip too (this replaces
+ * the active-tab-only close above; the peek stays). A tab's title truncates to make room.
  */
 
 export const TRACK_INNER_PAD = 4;

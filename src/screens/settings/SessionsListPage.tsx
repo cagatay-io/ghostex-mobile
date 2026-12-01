@@ -9,6 +9,7 @@ import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { SettingsSection } from './SectionBoundary';
 import { BoolChoiceRow, Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
 import { SessionTagsSection } from './SessionTagsSection';
+import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 
 const VIEW_OPTIONS: { value: SidebarOrganization['sidebarView']; label: string }[] = [
   { value: 'project', label: 'Project sidebar' },
@@ -171,15 +172,18 @@ export default function SessionsListPage() {
               'Active projects',
               'A star before your Spaces lists the projects you are working on from every Space.',
             )}
-            {toggle('chiefShowOnAllSpaces', 'Show Main Hub on all Spaces', 'Main Hub stays at the top of every Space.')}
+            {toggle('chiefShowOnAllSpaces', 'Show Ghostex AI on all Spaces', 'Ghostex AI stays at the top of every Space.')}
           </>
         ) : null}
       </SettingsSection>
-      <SessionTagsSection
-        items={organization.sidebarSessionTagListItems}
-        summary={selectedSummary}
-        grouping={unified && organization.groupSessionsByTags}
-      />
+      {/* Session Tags off on the computer (`sessions/sessionTagsSwitch.ts`): no Session Tags section. */}
+      {sessionTagsOnIn(selectedSummary) ? (
+        <SessionTagsSection
+          items={organization.sidebarSessionTagListItems}
+          summary={selectedSummary}
+          grouping={unified && organization.groupSessionsByTags}
+        />
+      ) : null}
       <SettingsSection name="settings:sessions-list:sync">
         <Caption>
           {!carrying

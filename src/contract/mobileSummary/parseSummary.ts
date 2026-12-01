@@ -4,6 +4,7 @@
  */
 
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
+import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { parseExtensionPanels } from '../extensionPanels';
 import { parsePathProblem } from '../folderProblem';
 import { boolValue, firstNonEmpty, isObject, trimmedValue, type JsonObject } from './json';
@@ -41,6 +42,7 @@ function parseProjects(value: unknown): GhostexProject[] {
       name: trimmedValue(entry, 'name'),
       path,
       isHome: entry.isHome === true,
+      isNoProject: entry.isNoProject === true ? true : undefined,
       gbotsProject: entry.gbotsProject === true || isObject(entry.gbotsBot) ? true : undefined,
       gbotsBot: parseGbotsBot(entry.gbotsBot),
       autopilotSupervisorProject: entry.autopilotSupervisorProject === true ? true : undefined,
@@ -54,6 +56,7 @@ function parseProjects(value: unknown): GhostexProject[] {
       worktree: isObject(entry.worktree)
         ? { name: trimmedValue(entry.worktree, 'name'), branch: trimmedValue(entry.worktree, 'branch') }
         : undefined,
+      repos: parseRepoNames(entry.repos),
       workspaceId: trimmedValue(entry, 'workspaceId') || undefined,
       everyWorkspace: entry.everyWorkspace === true ? true : undefined,
       gitRemoteOriginUrl: trimmedValue(entry, 'gitRemoteOriginUrl') || undefined,
@@ -64,6 +67,13 @@ function parseProjects(value: unknown): GhostexProject[] {
     });
   }
   return projects;
+}
+
+/** `repos: [{name, rel, kind}]` to the repos' names, or undefined when the project has one repo. */
+function parseRepoNames(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const names = value.flatMap((repo) => (isObject(repo) && typeof repo.name === 'string' ? [repo.name] : []));
+  return names.length > 1 ? names : undefined;
 }
 
 function parseGbotsBot(value: unknown): GhostexGbotsBot | undefined {
@@ -478,12 +488,15 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
     : undefined;
   // While Session notes is off on the computer a row draws no note dot; the note stays saved there.
   const sessionNotesOn = sessionNotesOnIn({ builtInFeaturesOff });
+  // While Session Tags is off a row shows no tag but Favorite; the tag stays saved there.
+  const sessionTagsOn = sessionTagsOnIn({ builtInFeaturesOff });
   for (const entry of rawSessions) {
     if (isObject(entry) && typeof entry.sortOrder === 'number' && Number.isFinite(entry.sortOrder)) {
       anySortOrder = true;
     }
     const session = parseSession(entry);
     if (session !== null && !sessionNotesOn) session.sessionNote = '';
+    if (session !== null && !sessionTagsOn && session.sessionTag !== 'favorite') session.sessionTag = '';
     if (session !== null && session.provider === 'zmx') sessions.push(session);
   }
   const workspaceGroups = parseWorkspaceGroups(root.workspaceGroups);
@@ -496,6 +509,7 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
     quickActionsByProject: parseQuickActionsByProject(root.quickActionsByProject),
     globalQuickActions: globalQuickActionsSupported ? parseQuickActions(root.globalQuickActions) : [],
     globalQuickActionsSupported,
+    pinnedSidebarOrderSupported: isObject(root.capabilities) && root.capabilities.pinnedSidebarOrder === true,
     workspaceGroups,
     projectCollections: parseProjectCollections(root.sidebarProjectCollections),
     projectCollectionsState: isObject(root.sidebarProjectCollections) ? root.sidebarProjectCollections : null,

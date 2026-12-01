@@ -12,7 +12,6 @@ import { plural } from '../../../plural';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import {
-  Alert,
   Animated,
   Easing,
   Pressable,
@@ -32,11 +31,13 @@ import { SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
 import type { TablerIconComponent } from '../../../assets/tablerIcons.generated';
 import { TagGlyph } from '../../../components/sessions/icons';
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { customSessionTagIcon, sessionTagIcon } from '../../../contract/sessionTags';
 import { arr, asJson, isTrue, num, obj, str } from './json';
 import { usePageCountRefresh } from './pageCounts';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, type TranscriptEnv } from '../transcript/context';
+import { useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { LinkWords } from '../transcript/LinkWords';
 import { askColor, tint } from './askCard';
 import {
@@ -55,6 +56,7 @@ import { remoteWorkerNotice } from './remoteWorker';
 import { AgentMark } from './agentMark';
 import { BoardRelayButtons } from './RelayedApprovalCard';
 import { openRelayedCardForThread } from './relayedApprovals';
+import { showAlert } from '../../../components/common/dialog/alert';
 
 /** Each group's colour: the sidebar's question pink, approval red and working amber. */
 const GROUP_COLOR: Record<string, string | null> = {
@@ -66,11 +68,18 @@ const GROUP_COLOR: Record<string, string | null> = {
   done: '#2fa865',
 };
 
-/** A chip's words: what the link is, then its label ("PR #414", "Issue #12", "GHX-142"). */
-function chipLabel(kind: string, label: string): string {
+/** A chip's words: what the link is, then its label ("PR #414", "MR !414", "Issue #12", "GHX-142"). */
+function chipLabel(kind: string, label: string, provider?: unknown, url?: string): string {
   switch (kind) {
-    case 'pr':
-      return `PR ${label}`;
+    case 'pr': {
+      const terms = gitHostTerms(
+        resolveGitHostProvider({
+          provider: label.startsWith('!') ? 'gitlab' : provider,
+          prUrl: url,
+        }),
+      );
+      return `${terms.short} ${label}`;
+    }
     case 'issue':
       return `Issue ${label}`;
     default:
@@ -583,6 +592,8 @@ type BoardMenuProps = {
   chat: RustChat;
   document: ChatDocument;
   onDone: () => void;
+  /** Takes a Reply's opening to run once this sheet has gone (`WorkAnswerLine`'s `afterSheet`); none: at once. */
+  afterSheet?: (open: () => void) => void;
   /** The card to scroll to and ring for a moment (desktop `scroll_into_view`). */
   focus?: BoardFocus | null;
 };
@@ -669,7 +680,7 @@ function GroupBlinkOutline({ light }: { light: boolean }) {
   );
 }
 
-function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMenuProps) {
+function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null }: BoardMenuProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   // Where each group sits in the list and each card in its group, so a board pill's card can be
@@ -724,6 +735,8 @@ function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMen
   const { width: screenWidth, fontScale } = useWindowDimensions();
   // The chat the dock registered, so a Reply from here keeps its draft (`replyDrafts.ts`).
   const scope = replyDraftScopeOf(chat.dispatch);
+  // A Reply from here opens in this chat.
+  const owner = useQuestionReplyOwner();
   // The Topic being rewritten in place, and its words so far.
   const [topicDraft, setTopicDraft] = useState<string | null>(null);
   const board = obj(document.coordinatorBoard);
@@ -757,7 +770,7 @@ function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMen
     // A thread on another computer: the phone talks only to the coordinator's computer.
     if (type === 'openCoordinatorThread' && str(command, 'serverId').trim().length > 0) {
       const notice = remoteWorkerNotice('another computer');
-      Alert.alert(notice.title, notice.message);
+      showAlert(notice.title, notice.message);
       return;
     }
     chat.dispatch(asJson(command) as unknown as UserAction);
@@ -1092,6 +1105,7 @@ function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMen
                                   chat.dispatch(asJson(toggle) as unknown as UserAction);
                                 }}
                                 context={obj(actions?.context)}
+                                afterSheet={afterSheet}
                                 before={(kind) => (kind === 'reply' ? onDone() : undefined)}
                               />
                             </View>
@@ -1115,7 +1129,9 @@ function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMen
                                 }}
                                 onReply={(target) => {
                                   onDone();
-                                  openWorkReply(target, scope);
+                                  const open = () => openWorkReply(target, owner, scope);
+                                  if (afterSheet !== undefined) afterSheet(open);
+                                  else open();
                                 }}
                               />
                             </>
@@ -1157,7 +1173,7 @@ function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMen
                                     numberOfLines={1}
                                     ellipsizeMode="tail"
                                   >
-                                    {chipLabel(tagKind, str(tag, 'label'))}
+                                    {chipLabel(tagKind, str(tag, 'label'), str(tag, 'provider'), str(open, 'url'))}
                                   </Text>
                                 </Pressable>
                               );
@@ -1198,6 +1214,7 @@ function CoordinatorBoardList({ chat, document, onDone, focus = null }: BoardMen
                           pills={pills}
                           scope={scope}
                           dispatch={dispatchFromLine as never}
+                          afterSheet={afterSheet}
                           before={(kind) => (kind === 'reply' ? onDone() : undefined)}
                           context={obj(actions?.context)}
                         />

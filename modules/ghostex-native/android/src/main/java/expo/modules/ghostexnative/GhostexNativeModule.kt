@@ -202,6 +202,16 @@ class GhostexNativeModule : Module() {
     // src/machines/routeChoice.ts).
     Function("supportsDialTimeout") { true }
 
+    // The first language of the system's language list, as a lowercase primary subtag ("de" from "de-DE"), or null.
+    // The system's configuration, not the app's: a per-app language (Android 13+) or the app's own resources would
+    // give the app's locale instead of the phone's. toLanguageTag gives today's codes ("id", "he"), where
+    // Locale.language can give the legacy ones ("in", "iw"). A call's `language` (src/voice/conversation.ts,
+    // deviceLanguage); an older build has no such function, so JS checks.
+    Function("preferredLanguage") {
+      val tag = android.content.res.Resources.getSystem().configuration.locales.get(0)?.toLanguageTag()
+      tag?.substringBefore('-')?.lowercase()?.takeIf { it.isNotEmpty() && it != "und" }
+    }
+
     // This build has the connection check's own lane (`exec` with lane "probe") and ends a timed-out command alone;
     // JS turns the Android stall checks on only when it is true (src/remote/channelBudget.ts).
     Function("probeLane") { true }
@@ -787,6 +797,21 @@ class GhostexNativeModule : Module() {
 
     AsyncFunction("voiceStatus") {
       GhostexVoice.status()
+    }
+
+    // A call's waiting music and Settings › Voice's preview of it (GhostexVoiceAudio.kt). `path` is expo-asset's
+    // `file://` URI of the bundled piece; `session` is the call it is for (null: the preview's volume only).
+    AsyncFunction("voiceSetWaitingMusic") { enabled: Boolean, volume: Double, path: String?, session: String? ->
+      GhostexVoice.setWaitingMusic(enabled, volume, path?.let { GhostexVoiceAudio.localFilePath(it) }, session)
+    }
+
+    AsyncFunction("voicePreviewWaitingMusic") { path: String, volume: Double, seconds: Double ->
+      val file = GhostexVoiceAudio.localFilePath(path) ?: throw IllegalArgumentException("The music file is missing.")
+      GhostexVoiceAudio.WaitingMusicPreview.play(file, volume.coerceIn(0.0, 1.0).toFloat(), maxOf(1.0, seconds))
+    }
+
+    AsyncFunction("voiceStopWaitingMusicPreview") {
+      GhostexVoiceAudio.WaitingMusicPreview.stop()
     }
 
     // Dictate's recordings (GhostexVoiceRecorder.kt): record to a file first, upload it after.

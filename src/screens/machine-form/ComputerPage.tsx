@@ -1,7 +1,7 @@
 /**
  * A computer's page (Machines > a computer, Sessions' Remote Settings): whether it is connected and how, its
- * Approvals, the devices that can reach it, then four rows (name and Sessions tab, Ghostex updates, agents and
- * tools, Advanced) that each open a short page, and Remove at the bottom. Nothing on it is saved with a button.
+ * Approvals, the devices that can reach it, then the More rows (name and Sessions tab, Ghostex updates, agents and
+ * tools, Advanced, Connect to another computer) that each open a short page, and Remove at the bottom. Nothing on it is saved with a button.
  * CDXC:RemotePairing 2026-11-10 in src/copy/machines.ts (`ComputerPageCopy`) has the user's pick.
  */
 
@@ -55,14 +55,12 @@ import { machineCardStatus, machineCardTitle } from '../machines-screen/machineC
 import { EasyConnectFallbackSwitch } from './EasyConnectFallbackSwitch';
 import PairedDevicesSection from './PairedDevicesSection';
 import ServerLinksSection from './ServerLinksSection';
-import LinkComputersSection from './LinkComputersSection';
+import { linkableComputers } from './LinkComputersSection';
 import { FormSection } from './SectionBoundary';
 import { useFormStyles } from './styles';
 
 /** "Connected now": the computer answered within the last 3 minutes. */
 const CONNECTED_NOW_WINDOW_MS = 3 * 60 * 1000;
-
-export type MachineFormSection = 'name' | 'updates' | 'tools' | 'advanced';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList, 'MachineForm'>;
 
@@ -133,13 +131,21 @@ function ComputerPageBody({
   const plainApprovals = usePlainApprovals((state) => state.plain[machine.id] === true);
   const removalAsksComputer = useRemovalAsksComputer();
   const [removeOpen, setRemoveOpen] = useState(false);
+  /**
+   * CDXC:MachineCredentials 2026-11-27 WHY:
+   * Security review finding 6: the page stayed usable while Remove waited on the computer, so a row
+   * could open the form and Save while the computer was being removed. The page waits for Remove.
+   */
+  const [removing, setRemoving] = useState(false);
   const [waiting, setWaiting] = useState<number | null>(null);
   const [requirePresence, setRequirePresenceShown] = useState<boolean | null>(null);
   const [requirePresenceError, setRequirePresenceError] = useState<string | null>(null);
   const name = machineCardTitle(machine);
+  const linkable = useMachinesStore((state) => linkableComputers(state.machines, machine).length);
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: name });
+    // No Save left in the header by a section this route showed before.
+    navigation.setOptions({ title: name, headerRight: undefined });
   }, [navigation, name]);
 
   // Its Ghostex version, agent CLIs and tools, for the rows below; and what waits for approval.
@@ -230,26 +236,37 @@ function ComputerPageBody({
       key: 'name',
       label: easyConnect ? copy.rows.name.easyConnect : copy.rows.name.tailscale,
       detail: `${name} · ${isMachineEnabled(machine) ? copy.rows.shown : copy.rows.hidden}`,
-      onPress: () => navigation.navigate('MachineForm', { machineId: machine.id, section: 'name' }),
+      onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'name' }),
     },
     {
       key: 'updates',
       label: copy.rows.updates,
       detail: updateLine,
-      onPress: () => navigation.navigate('MachineForm', { machineId: machine.id, section: 'updates' }),
+      onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'updates' }),
     },
     {
       key: 'tools',
       label: copy.rows.tools,
       detail: toolUpdates > 0 ? copy.rows.toolsUpdates(toolUpdates) : copy.rows.toolsNone,
-      onPress: () => navigation.navigate('MachineForm', { machineId: machine.id, section: 'tools' }),
+      onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'tools' }),
     },
     {
       key: 'advanced',
       label: copy.rows.advanced,
       detail: easyConnect ? copy.rows.advancedEasyConnect : copy.rows.advancedTailscale,
-      onPress: () => navigation.navigate('MachineForm', { machineId: machine.id, section: 'advanced' }),
+      onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'advanced' }),
     },
+    // CDXC:RemotePairing 2026-12-01 in LinkComputersSection.tsx: the list is a page of its own, this row last.
+    ...(linkable > 0
+      ? [
+          {
+            key: 'linkComputers',
+            label: copy.rows.linkComputers,
+            detail: copy.rows.linkComputersCount(linkable),
+            onPress: () => navigation.navigate('LinkComputers', { machineId: machine.id }),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -399,19 +416,27 @@ function ComputerPageBody({
           <ServerLinksSection machine={machine} reachable={reachable} />
         </FormSection>
 
-        <FormSection name="machine-form:link-computers">
-          <LinkComputersSection machine={machine} name={name} />
-        </FormSection>
-
         <Text style={formStyles.sectionLabel}>{copy.moreLabel}</Text>
         <View style={formStyles.rowsCard}>
           {moreRows.map((row, index) => (
-            <PageRow key={row.key} first={index === 0} label={row.label} detail={row.detail} onPress={row.onPress} />
+            <PageRow
+              key={row.key}
+              first={index === 0}
+              label={row.label}
+              detail={row.detail}
+              onPress={removing ? () => undefined : row.onPress}
+            />
           ))}
         </View>
 
         <View style={formStyles.divider} />
-        <Pressable accessibilityRole="button" style={styles.removeButton} onPress={() => setRemoveOpen(true)}>
+        <Pressable
+          accessibilityRole="button"
+          style={styles.removeButton}
+          onPress={() => {
+            if (!removing) setRemoveOpen(true);
+          }}
+        >
           <Text style={[styles.removeLabel, formStyles.danger]}>{EditMachineCopy.remove.button(name)}</Text>
         </Pressable>
       </ScrollView>
@@ -424,7 +449,9 @@ function ComputerPageBody({
         destructive
         onConfirm={() => {
           setRemoveOpen(false);
-          void removeComputerFromPhone(machine.id).then(onRemoved);
+          if (removing) return;
+          setRemoving(true);
+          void removeComputerFromPhone(machine.id).then(onRemoved, () => setRemoving(false));
         }}
         onCancel={() => setRemoveOpen(false)}
       />

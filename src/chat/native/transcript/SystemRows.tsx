@@ -7,8 +7,11 @@
  */
 
 import { memo, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
+
+import type { UserAction } from '../../rust/actions';
 import type { ProjectedMessage } from '../../rust/document';
 import { useNativeChatUi, useTranscriptEnv, useTranscriptFlags } from './context';
 import { DisclosureHeading, LaneMarker } from './Disclosure';
@@ -119,6 +122,8 @@ export const SystemCard = memo(function SystemCard({ message }: { message: Proje
       return <AutoNamedCard card={card} />;
     case 'fork-boundary':
       return <ForkBoundary card={card} />;
+    case 'forked-from':
+      return <ForkedFrom card={card} />;
     case 'goal':
       return <GoalCard id={message.id} card={card} />;
     case 'command-output':
@@ -158,6 +163,39 @@ function ForkBoundary({ card }: { card: JsonRecord }) {
       <View style={[styles.forkRule, { backgroundColor: theme.border }]} />
       <Glyph name="git-branch" size={14} color={theme.muted} />
       <Text style={[styles.prose, { color: theme.muted }]}>{str(card, 'text')}</Text>
+      <View style={[styles.forkRule, { backgroundColor: theme.border }]} />
+    </View>
+  );
+}
+
+/** A forked chat's "Forked from <chat>" line (gx-chat-core `transcript/forked_from.rs`): the
+ * interrupted divider's look with the fork glyph; tapping the source chat's name opens it (the
+ * branch menu's `selectForkBranch`). Desktop: `system_cards.rs` `forked_from_row`. */
+function ForkedFrom({ card }: { card: JsonRecord }) {
+  const { theme, dispatch } = useTranscriptEnv();
+  const gapBelow = useInnerGap(LANE_GAP_BELOW);
+  const command = obj(card.command);
+  const title = str(card, 'title');
+  return (
+    <View style={[styles.dividerRow, { paddingBottom: gapBelow }]}>
+      <View style={[styles.forkRule, { backgroundColor: theme.border }]} />
+      <Glyph name="git-fork" size={15} color={theme.muted} />
+      <View style={styles.forkedFromLabel}>
+        <Text style={[styles.dividerText, { color: theme.muted }]}>{str(card, 'lead')}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${title}`}
+          hitSlop={8}
+          disabled={command === null}
+          onPress={() => command !== null && dispatch(command as unknown as UserAction)}
+          style={styles.forkedFromLink}
+        >
+          <Text numberOfLines={1} style={[styles.dividerText, styles.forkedFromTitle, { color: theme.foreground }]}>
+            {title}
+          </Text>
+          <Glyph name="arrow-up-right" size={13} color={theme.muted} />
+        </Pressable>
+      </View>
       <View style={[styles.forkRule, { backgroundColor: theme.border }]} />
     </View>
   );
@@ -226,11 +264,11 @@ function CommandOutputCard({ id, card }: { id: string; card: JsonRecord }) {
         <DisclosureHeading label={str(card, 'command')} open={open} onToggle={toggle} color={theme.cardMuted} medium />
       </View>
       {open && output.length > 0 ? (
-        <ScrollView nestedScrollEnabled style={[styles.commandBody, { borderTopColor: theme.border }]}>
+        <NestedVerticalScroll nestedScrollEnabled style={[styles.commandBody, { borderTopColor: theme.border }]}>
           <Text selectable style={[styles.commandText, { color: theme.cardMuted }]}>
             {output}
           </Text>
-        </ScrollView>
+        </NestedVerticalScroll>
       ) : null}
     </View>
   );
@@ -411,14 +449,14 @@ function StatusRows({ id, suppressed }: { id: string; suppressed: JsonRecord }) 
         />
       ))}
       {expandable && open && body.length > 0 ? (
-        <ScrollView
+        <NestedVerticalScroll
           nestedScrollEnabled
           style={[styles.suppressedBody, { borderColor: theme.border, backgroundColor: theme.input }]}
         >
           <Text selectable style={[styles.commandText, { color: theme.muted }]}>
             {body}
           </Text>
-        </ScrollView>
+        </NestedVerticalScroll>
       ) : null}
     </View>
   );
@@ -521,14 +559,14 @@ function CollapsedSuppressed({ id, suppressed }: { id: string; suppressed: JsonR
     <View style={styles.collapsed}>
       <DisclosureHeading label={str(suppressed, 'label')} open={open} onToggle={toggle} color={theme.muted} />
       {open && body.length > 0 ? (
-        <ScrollView
+        <NestedVerticalScroll
           nestedScrollEnabled
           style={[styles.suppressedBody, { borderColor: theme.border, backgroundColor: theme.input }]}
         >
           <Text selectable style={[styles.commandText, { color: theme.muted }]}>
             {body}
           </Text>
-        </ScrollView>
+        </NestedVerticalScroll>
       ) : null}
     </View>
   );
@@ -698,6 +736,9 @@ const styles = StyleSheet.create({
   forkRule: { height: 1, flex: 1 },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4 },
   dividerText: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
+  forkedFromLabel: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
+  forkedFromLink: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1, minWidth: 0 },
+  forkedFromTitle: { flexShrink: 1 },
   goalTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   goalPill: { borderRadius: 999, paddingHorizontal: 6 },
   goalPillText: { fontSize: 11, fontWeight: '500' },

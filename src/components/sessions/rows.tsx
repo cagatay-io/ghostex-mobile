@@ -41,6 +41,7 @@ import {
   ChevronDownGlyph,
   ChevronRightGlyph,
   FlowerGlyph,
+  MessageGlyph,
   FolderGlyph,
   MoreGlyph,
   PlusGlyph,
@@ -55,7 +56,7 @@ import type { FolderProblemView } from '../../contract/folderProblem';
  * decorations.rs). The dark values are the ones the phone's list has always drawn.
  *
  * CDXC:Theming DECISION: as the phone copies the Mac app's theme functions,
- * the Sessions list's ink flips with the appearance as the Mac sidebar's does, so a light preset draws dark text on
+ * the Sessions list's ink flips with the appearance as the Mac sidebar's does, so a light colour draws dark text on
  * its light list. Status and other meaning-carrying colours keep their values in both appearances.
  */
 export type SidebarInk = {
@@ -1112,7 +1113,7 @@ export function ProjectHeaderRow({
   onOpenAgentMenu,
   onMenu,
   home,
-  machineIds,
+  noProject = false,
   folderProblem,
   onFolderMark,
 }: {
@@ -1123,8 +1124,6 @@ export function ProjectHeaderRow({
    */
   folderProblem?: FolderProblemView;
   onFolderMark?: () => void;
-  /** The computers a project of the one list of every computer is on, when more than one: their icons follow the title. */
-  machineIds?: readonly string[];
   /** Project identity, ranked by ProjectIcon like the desktop header does. */
   icon: GhostexProjectIcon;
   collapsed: boolean;
@@ -1146,8 +1145,17 @@ export function ProjectHeaderRow({
    * The home project's header is Main Hub (CDXC:Chief 2026-11-08 in contract/chief.ts): the flower and "Main Hub"; a tap
    * folds it like any project, and a long press opens Main Hub's menu (what it is, then the project's options). Chief of
    * Staff is a row pinned first under it.
+   *
+   * CDXC:Chief 2026-11-27 DECISION:
+   * User (Q5299): the Ghostex AI header keeps only what belongs to Ghostex AI: no New terminal button and no agent
+   * split (New chat, Terminal, Coordinator); its ⋯ opens the same menu as the long press.
    */
   home?: { onMenu: () => void };
+  /**
+   * The No project project: the message icon (desktop project_header.rs) and no New terminal button, since its header
+   * offers only New Chat (gx-core sidebar_menu/header.rs).
+   */
+  noProject?: boolean;
 }) {
   const ink = useSidebarInk();
   const lightTheme = useAppearance().light;
@@ -1159,6 +1167,8 @@ export function ProjectHeaderRow({
       leading={
         home !== undefined ? (
           <FlowerGlyph size={ds(16)} color={ink.muted} />
+        ) : noProject ? (
+          <MessageGlyph size={ds(16)} color={ink.muted} />
         ) : showProjectIcons ? (
           <ProjectIcon icon={icon} title={title} />
         ) : null
@@ -1178,7 +1188,6 @@ export function ProjectHeaderRow({
           <LaptopOffGlyph size={ds(14)} color={folderProblem.quiet ? ink.muted : folderMarkAmber(lightTheme)} />
         </HeaderButton>
       ) : null}
-      {machineIds !== undefined && machineIds.length > 1 ? <ProjectMachineIcons machineIds={machineIds} /> : null}
       {collapsed ? (
         <ProjectStatusCounts
           workingCount={workingCount}
@@ -1190,13 +1199,18 @@ export function ProjectHeaderRow({
         />
       ) : (
         <View style={buttonStyles.actions}>
-          <HeaderButton accessibilityLabel={`${title} options`} onAnchorPress={onMenu}>
+          <HeaderButton
+            accessibilityLabel={`${home !== undefined ? HOME_LABEL : title} options`}
+            onAnchorPress={home !== undefined ? () => home.onMenu() : onMenu}
+          >
             <MoreGlyph size={ds(14)} color={ink.muted} />
           </HeaderButton>
-          <HeaderButton accessibilityLabel={`New terminal in ${title}`} onPress={onCreateTerminal}>
-            <TerminalGlyph size={ds(14)} color={ink.muted} />
-          </HeaderButton>
-          {primaryAgent !== null ? (
+          {noProject || home !== undefined ? null : (
+            <HeaderButton accessibilityLabel={`New terminal in ${title}`} onPress={onCreateTerminal}>
+              <TerminalGlyph size={ds(14)} color={ink.muted} />
+            </HeaderButton>
+          )}
+          {primaryAgent !== null && home === undefined ? (
             <AgentSplitButton
               primaryAgent={primaryAgent}
               onLaunchPrimary={onLaunchPrimary}
@@ -1214,8 +1228,13 @@ function folderMarkAmber(light: boolean): string {
   return light ? '#b8650a' : '#e8a33d';
 }
 
-/** The icons of a merged project's computers (desktop native_sidebar/project_header.rs machine chips). */
-function ProjectMachineIcons({ machineIds }: { machineIds: readonly string[] }) {
+/**
+ * The icons of a project's computers, shown in the header of the project's ⋯ menu where "Project" stood.
+ *
+ * CDXC:ProjectHeader 2026-11-26: The user asked to take the computer icons off the phone's project header row so the
+ * name gets the room, and to show them only inside the project's ⋯ menu; session rows keep their own computer icon.
+ */
+export function ProjectMachineIcons({ machineIds }: { machineIds: readonly string[] }) {
   const ink = useSidebarInk();
   const drawings = useComputerIconsStore(
     useShallow((state) =>

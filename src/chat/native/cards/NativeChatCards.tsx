@@ -3,7 +3,8 @@
  * (`render_composer` in apps/desktop/src/app/native_chat/composer.rs):
  *
  * 1. the composer-not-ready card, or a refused operation's error line,
- * 2. the terminal notice, then any secret requests,
+ * 2. the terminal notice, then the core's own cards (Agent not responding with the error banners,
+ *    Branch changed here) and any secret requests,
  * 3. the async questions,
  * 4. the blocking question.
  *
@@ -28,6 +29,7 @@ import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
 import { AsyncQuestionsCard } from './AsyncQuestionsCard';
+import { ComposerCards, composerCardsShown } from './ComposerCards';
 import { ComposerNotReadyCard } from './ComposerNotReadyCard';
 import { arr, obj, str } from './json';
 import { NoticeCard } from './NoticeCard';
@@ -57,7 +59,11 @@ export function isErrorTerminalNotice(document: ChatDocument): boolean {
 
 /** Whether any error/issue banner shows above the Inbox dock (`NativeChatErrorCards`). */
 export function chatErrorCardsShown(document: ChatDocument): boolean {
-  return typeof document.operationError === 'string' || isErrorTerminalNotice(document);
+  return (
+    typeof document.operationError === 'string' ||
+    isErrorTerminalNotice(document) ||
+    composerCardsShown(document, true)
+  );
 }
 
 /** Whether the non-error card stack below the dock/working card draws anything (`WorkingCard.tsx`). */
@@ -70,6 +76,7 @@ export function chatCardsShown(document: ChatDocument): boolean {
   return (
     nonErrorNotice ||
     arr(document.secretRequests).length > 0 ||
+    composerCardsShown(document, false) ||
     typeof document.asyncQuestions?.question?.key === 'string' ||
     (document.questionCard?.visible === true && document.approvalInDock !== 'prompt')
   );
@@ -91,18 +98,44 @@ export function NativeChatErrorCards({
   gapBelow = 0,
 }: NativeChatCardsProps & { gapBelow?: number }) {
   const { height } = useChatViewSize();
+  const band = useRef<ScrollViewInstance>(null);
+  const revealMenu = useRef(false);
   const document = chat.state?.document ?? null;
   if (document === null || !chatErrorCardsShown(document)) return null;
   const errorNotice = isErrorTerminalNotice(document);
+  /*
+   * CDXC:AgentProviders 2026-11-28 WHY:
+   * 12.5.0 smoke on the iPhone Duo: the out-of-usage card's "Choose what to do" showed 3 of its 7 rows. The band
+   * shrinks to the room left above the chat box and the menu opened below what it showed, with nothing to say the rest
+   * was there. Opening the menu now scrolls the band to its end, as the card band below already keeps its newest card
+   * in view, so the rows come into view and the rest of the card scrolls back.
+   */
   return (
     <ScrollView
+      ref={band}
+      onContentSizeChange={() => {
+        if (!revealMenu.current) return;
+        revealMenu.current = false;
+        band.current?.scrollToEnd({ animated: true });
+      }}
       style={[styles.band, { maxHeight: height * CARD_BAND_SHARE }]}
       contentContainerStyle={[styles.errorStack, { paddingBottom: gapBelow }]}
       keyboardShouldPersistTaps="handled"
       nestedScrollEnabled
     >
       <ComposerNotReadyCard chat={chat} document={document} onHostAction={onHostAction} />
-      {errorNotice ? <NoticeCard chat={chat} document={document} onHostAction={onHostAction} /> : null}
+      {/* Agent not responding (gx-chat-core `extras/composer_cards.rs`). */}
+      <ComposerCards chat={chat} document={document} warnings />
+      {errorNotice ? (
+        <NoticeCard
+          chat={chat}
+          document={document}
+          onHostAction={onHostAction}
+          onActionMenuOpen={() => {
+            revealMenu.current = true;
+          }}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -128,6 +161,8 @@ export function NativeChatCards({ chat, onHostAction }: NativeChatCardsProps) {
       {/* Error/issue notices stack above the Inbox dock (`NativeChatErrorCards`); interactive
           dialogs, pickers and approvals not in the dock stay here. */}
       {nonErrorNotice ? <NoticeCard chat={chat} document={document} onHostAction={onHostAction} /> : null}
+      {/* Branch changed (gx-chat-core `extras/composer_cards.rs`). */}
+      <ComposerCards chat={chat} document={document} warnings={false} />
       <SecretRequestCards chat={chat} document={document} />
       <AsyncQuestionsCard chat={chat} document={document} />
       {document.approvalInDock === 'prompt' ? null : <QuestionCard chat={chat} document={document} />}

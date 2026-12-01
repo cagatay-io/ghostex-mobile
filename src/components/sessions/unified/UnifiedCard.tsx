@@ -26,6 +26,7 @@ import {
   type GhostexProjectIcon,
   type GhostexSession,
 } from '../../../contract/mobileSummary';
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { SessionCopy } from '../../../copy';
 import { SidebarPalette } from '../../../theme/palette';
 import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
@@ -327,6 +328,12 @@ export function UnifiedCard({
   const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
   const branch = session.gitBranch !== undefined && session.gitBranch.length > 0 ? session.gitBranch : (session.work?.branch ?? '');
   const prNumber = session.work?.pullRequestNumber ?? null;
+  const prPrefix = gitHostTerms(
+    resolveGitHostProvider({
+      provider: session.work?.pullRequestProvider,
+      prUrl: session.work?.pullRequestUrl,
+    }),
+  ).numberPrefix;
   // CDXC:Sidebar 2026-11-04 DECISION: a session outside git keeps its third line, "Untracked"
   // (Q1239) by a crossed-out branch in the branch's colour (cards.rs, build.ts `noSourceControl`).
   // CDXC:Sidebar 2026-11-05 DECISION: every card draws its third line ("i want rows to always
@@ -335,7 +342,11 @@ export function UnifiedCard({
   const lastBranch = useRef('');
   if (branch.length > 0) lastBranch.current = branch;
   const placeholder = branch.length === 0 && !row.noSourceControl;
-  const shownBranch = branch.length > 0 ? branch : lastBranch.current.length > 0 ? lastBranch.current : SessionCopy.noBranch;
+  const knownBranch = branch.length > 0 ? branch : lastBranch.current.length > 0 ? lastBranch.current : SessionCopy.noBranch;
+  // CDXC:Sidebar 2026-11-27 DECISION: User picked "The phone gets the same" (Q5270): a session of a
+  // project that spans several repos names them after its branch ("add-order-refunds · api, web"),
+  // as the desktop's worktree line does (gx-core `RowWorktree::line`).
+  const shownBranch = row.repos !== undefined && row.repos.length > 0 ? `${knownBranch} · ${row.repos.join(', ')}` : knownBranch;
   const hasScreenArt = useHasScreenArtBackdrop(ink.light);
   const openMenu = (): void => {
     cardRef.current?.measureInWindow((x, y, width, height) => onMenu({ x, y, width, height }));
@@ -344,7 +355,17 @@ export function UnifiedCard({
     <View style={styles.cardGap}>
       <SwipeRevealRow
         revealWidth={SWIPE_ACTION_WIDTH * swipeActions.length}
-        actions={<CardActions actions={swipeActions} onSnooze={onSnooze} onPark={onPark} onSleep={onSleep} />}
+        actions={
+          <CardActions
+            // A Native chat has no Sleep (CDXC:SessionSleep 2026-11-27 in screens/sessions-screen/sidebar-menus.ts `canSleep`).
+            actions={
+              row.session.source?.nonCliMode === true ? swipeActions.filter((action) => action !== 'sleep') : swipeActions
+            }
+            onSnooze={onSnooze}
+            onPark={onPark}
+            onSleep={onSleep}
+          />
+        }
       >
         <Pressable
           ref={cardRef}
@@ -418,7 +439,8 @@ export function UnifiedCard({
               <View style={styles.pullRequest}>
                 <GitPullRequestGlyph size={ds(12)} color={pullRequestColor(session.work?.pullRequestState ?? '', ink)} />
                 <Text style={[styles.meta, { color: pullRequestColor(session.work?.pullRequestState ?? '', ink) }]}>
-                  #{prNumber}
+                  {prPrefix}
+                  {prNumber}
                 </Text>
               </View>
             ) : null}

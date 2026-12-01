@@ -15,6 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import {
   Animated,
   PanResponder,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -34,6 +35,7 @@ import { attachSessionKey } from '../../../terminal/sessions';
 import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
+import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import {
   ASKS_GROUP_NAME,
   ASKS_GROUP_PLURAL,
@@ -48,11 +50,13 @@ import { askColor, tint } from './askCard';
 import { AgentMark } from './agentMark';
 import { toneColor } from './CoordinatorBoard';
 import { QuestionFlashFrame } from '../transcript/OpenQuestions';
+import { useDropWaitingReply } from '../transcript/QuestionReply';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
   TranscriptEnvProvider,
   TranscriptFlagsProvider,
   transcriptFlags,
+  useChatInView,
   useTranscriptFlags,
   type TranscriptEnv,
 } from '../transcript/context';
@@ -326,6 +330,28 @@ export function WorkDock({
   const dispatch = chat.dispatch;
   // The row whose ask is shown in its sheet (`DockRow` with `onClose`), by key.
   const [sheetKey, setSheetKey] = useState<string | null>(null);
+  /*
+   * A Reply picked in the row's sheet opens once the sheet has gone on iOS, which cannot present the Reply sheet over
+   * one still closing and drops it without a word (the Work sheet's way, `ChatPills.tsx` `openAfterDismiss`); Android's
+   * sheets are dialogs that open over a closing one, so it opens at once. A Reply still waiting when the chat goes out
+   * of sight, or changes where it goes (`useDropWaitingReply`), is dropped: it does not come up when the chat is seen
+   * again, nor in another session.
+   */
+  const replyAfterDismiss = useRef<(() => void) | null>(null);
+  const replyAfterSheet = (open: () => void) => {
+    if (Platform.OS === 'ios') replyAfterDismiss.current = open;
+    else open();
+  };
+  const sheetDismissed = () => {
+    const open = replyAfterDismiss.current;
+    replyAfterDismiss.current = null;
+    open?.();
+  };
+  const inView = useChatInView();
+  useEffect(() => {
+    if (!inView) replyAfterDismiss.current = null;
+  }, [inView]);
+  useDropWaitingReply(replyAfterDismiss);
   const [all, setAll] = useState(false);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
@@ -660,10 +686,21 @@ export function WorkDock({
             )}
           </View>
         </View>
-        <Sheet visible={sheetRow !== null} onClose={() => setSheetKey(null)} maxHeight="85%">
+        <Sheet
+          visible={sheetRow !== null}
+          onClose={() => setSheetKey(null)}
+          onDismissed={sheetDismissed}
+          maxHeight="85%"
+        >
           {sheetRow !== null ? (
             <ScrollView style={styles.askSheet} contentContainerStyle={styles.askSheetContent}>
-              <DockRow row={sheetRow} chat={chat} scope={scope} onClose={() => setSheetKey(null)} />
+              <DockRow
+                row={sheetRow}
+                chat={chat}
+                scope={scope}
+                onClose={() => setSheetKey(null)}
+                afterSheet={replyAfterSheet}
+              />
             </ScrollView>
           ) : null}
         </Sheet>
@@ -1153,12 +1190,15 @@ function DockRow({
   scope,
   onShow,
   onClose,
+  afterSheet,
 }: {
   row: JsonRecord;
   chat: RustChat;
   scope: ReplyDraftScope | null;
   onShow?: () => void;
   onClose?: () => void;
+  /** In the sheet: takes its Reply's opening to run once the sheet has gone (`WorkAnswerLine`'s `afterSheet`). */
+  afterSheet?: (open: () => void) => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -1300,6 +1340,7 @@ function DockRow({
           question={str(row, 'title')}
           scope={scope}
           dispatch={dispatch as never}
+          afterSheet={afterSheet}
           before={onClose === undefined ? undefined : () => onClose()}
           pills={pills}
           logos={logos}
@@ -1360,7 +1401,14 @@ function DockRow({
           <View style={styles.dockMain}>
             <View style={styles.dockTitleRow}>
               <View style={styles.dockTitleFlex}>
-                {direct && count.length > 0 ? (
+                {hasApprovalSpans(row.titleDisplay) ? (
+                  <ApprovalSpansText
+                    display={row.titleDisplay}
+                    fallback={str(row, 'title')}
+                    numberOfLines={opened ? undefined : 2}
+                    style={[styles.dockTitle, { color: titleColor }]}
+                  />
+                ) : direct && count.length > 0 ? (
                   <Text
                     numberOfLines={1}
                     style={[styles.dockTitle, { color: titleColor }]}
@@ -1436,9 +1484,11 @@ function DockRow({
                 Inbox preview line: Inbox rows show only their title line (full detail text stays
                 reachable through Details / tapping the row). */}
             {noteText.length > 0 ? (
-              <Text style={[styles.dockNote, str(note, 'tone') === 'warning' && { color: P.light ? '#b45309' : '#f5a524' }]}>
-                {noteText}
-              </Text>
+              <ApprovalSpansText
+                display={note?.display}
+                fallback={noteText}
+                style={[styles.dockNote, str(note, 'tone') === 'warning' && { color: P.light ? '#b45309' : '#f5a524' }]}
+              />
             ) : null}
             {error.length > 0 ? <Text style={styles.dockError}>{error}</Text> : null}
           </View>
@@ -1817,35 +1867,66 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
     return () => clearTimeout(timer);
   }, [copied]);
   const command = str(row, 'command');
-  if (command.trim().length === 0) return null;
-  const more = typeof row.commandMore === 'number' ? row.commandMore : 0;
+  const path = str(row, 'path');
+  const hasCommand = command.trim().length > 0;
+  const hasPath = path.trim().length > 0;
+  if (!hasCommand && !hasPath) return null;
+  const display = row.commandDisplay;
+  const hasDisplay = hasApprovalSpans(display);
+  const more = hasDisplay ? omittedApprovalChars(display) : typeof row.commandMore === 'number' ? row.commandMore : 0;
   const shown = more === 0 || open ? command : str(row, 'commandPreview');
   const cut = str(row, 'commandCut');
   // A Collab message's words are drawn in the chat's own type and copied as a message.
   const plain = isTrue(row, 'commandPlain');
   // Cut whole lines say so with "…" (a line cut short already ends with one).
-  const ellipsis = more > 0 && !open && !shown.trimEnd().endsWith('…');
+  const ellipsis = !hasDisplay && more > 0 && !open && !shown.trimEnd().endsWith('…');
   return (
     <View style={styles.approvalCommandLine}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${plain ? 'Copy message' : 'Copy command'} ${command}`}
-        onPress={() => {
-          void Clipboard.setStringAsync(command);
-          setCopied(true);
-        }}
-        style={({ pressed }) => [styles.approvalCommand, pressed && { backgroundColor: P.ink(0.1) }]}
-      >
-        <Text style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}>
-          {shown}
-          {ellipsis ? '\n…' : ''}
-        </Text>
-        {copied ? <Text style={styles.approvalCommandMeta}>Copied</Text> : null}
-      </Pressable>
-      {more > 0 ? (
+      {hasPath ? (
+        <ApprovalSpansText
+          display={row.pathDisplay}
+          fallback={path}
+          style={[styles.commandChipText, { color: P.cardMuted }]}
+        />
+      ) : null}
+      {hasCommand ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${plain ? 'Copy message' : 'Copy command'} ${command}`}
+          onPress={() => {
+            void Clipboard.setStringAsync(command);
+            setCopied(true);
+          }}
+          style={({ pressed }) => [styles.approvalCommand, pressed && { backgroundColor: P.ink(0.1) }]}
+        >
+          {hasDisplay ? (
+            <ApprovalSpansText
+              display={display}
+              fallback={command}
+              expanded={open}
+              style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}
+            />
+          ) : (
+            <Text style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}>
+              {shown}
+              {ellipsis ? '\n…' : ''}
+            </Text>
+          )}
+          {copied ? <Text style={styles.approvalCommandMeta}>Copied</Text> : null}
+        </Pressable>
+      ) : null}
+      {hasCommand && more > 0 ? (
         <Pressable accessibilityRole="button" hitSlop={WORK_BUTTON_SLOP} onPress={() => setOpen((was) => !was)}>
           <Text style={styles.approvalCommandMeta}>
-            {open ? 'Show fewer' : more === 1 ? 'Show 1 more line' : `Show ${more} more lines`}
+            {open
+              ? hasDisplay
+                ? 'Show less'
+                : 'Show fewer'
+              : hasDisplay
+                ? 'Show full command'
+                : more === 1
+                  ? 'Show 1 more line'
+                  : `Show ${more} more lines`}
           </Text>
         </Pressable>
       ) : null}

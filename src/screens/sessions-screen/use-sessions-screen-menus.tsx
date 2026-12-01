@@ -44,6 +44,7 @@ import {
   LinkGlyph,
   ListGlyph,
   MessageCircleGlyph,
+  MessagePlusGlyph,
   NoteGlyph,
   PaletteGlyph,
   PencilGlyph,
@@ -95,7 +96,7 @@ import {
   type QuickActionRef,
 } from '../../actions/quickActions';
 import { recentProjectsWithoutGbots } from '../../contract/gbotsFilter';
-import { homeProjectIdIn } from '../../contract/chief';
+import { noProjectIdIn } from '../../contract/chief';
 import { projectHeaderOf, type ProjectHeaderItem } from '../../contract/grouping';
 import {
   agentIconTint,
@@ -137,7 +138,9 @@ import {
   lifecycleSessionAction,
   NONE,
   parkSessionAction,
+  markUnreadSessionAction,
   pinSessionAction,
+  pinnedOrderAction,
   reloadSessionAction,
   sessionTitle,
   tagSessionAction,
@@ -159,6 +162,7 @@ import {
 } from './CoordinatorDetailsSheet';
 import { parseWorkLinkCandidates, type WorkLinkCandidates } from './work-link-picker';
 import { sidebarMenuView } from './sidebar-menu-view';
+import { pinnedMovesOf, planPinnedMove, writesPinnedOrder, type PinnedPeer } from './pinned-move';
 import { useSessionMenuLayout } from '../../session-menu/layout';
 import {
   COORDINATOR_UPDATED_NOTICE,
@@ -169,6 +173,7 @@ import {
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
+  bringBackFork as bringBackForkWith,
   unlinkLead as unlinkLeadWith,
   type SessionMenuFeedback,
 } from './session-menu-actions';
@@ -177,11 +182,14 @@ import { callVoiceAbout } from '../../voice/callAbout';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { voiceAgentOnFor } from '../../voice/VoiceButton';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
+import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
+import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
 import {
   buildProjectMenu,
   buildSessionMenu,
   isInactiveSession,
+  isSleepableSession,
   isRunningSession as isRunningMenuSession,
   isBrowserSession as isBrowserMenuSession,
   type ProjectOwnAction,
@@ -256,6 +264,12 @@ export type SessionsScreenMenusDeps = {
   ) => Promise<void>;
   sessionsForProject: (target: MachineRecord, header: ProjectHeaderItem) => GhostexSession[];
   setOverlay: (overlay: Overlay) => void;
+  /**
+   * Closes the long-press session menu, then runs `work` once the menu has gone (iOS; at once on Android), for a row
+   * whose work presents a modal of its own; dropped with a notice if the menu does not report that it has gone in
+   * time (SessionsScreen.tsx `afterSessionMenu`).
+   */
+  closeSessionMenuThen: (work: () => void) => void;
   setTransientStatus: (message: string | null, options?: { title?: string }) => void;
   /** The Unified list's Snooze (a wake time) and Unsnooze (`null`), through gxserver. */
   snoozeSession?: (target: MachineRecord, session: GhostexSession, wakeAt: Date | null) => Promise<void>;
@@ -283,6 +297,7 @@ export function useSessionsScreenMenus({
   runSessionCommand,
   sessionsForProject,
   setOverlay,
+  closeSessionMenuThen,
   setTransientStatus,
   snoozeSession,
   workChipActions,
@@ -423,6 +438,69 @@ export function useSessionsScreenMenus({
     return [];
   };
 
+  /**
+   * The pinned rows drawn with a pinned row, in order, which its Move rows place it among (./pinned-move.ts): the
+   * Unified card's own (`pinnedPeers`), or in the Project list the pinned rows of its group in its project, as the
+   * desktop's Pinned drag renumbers them. None while Pinned order is Most recently updated or the computer can't
+   * write the order.
+   */
+  const pinnedPeersFor = (ctx: SessionContext): readonly PinnedPeer[] => {
+    if (ctx.unified === true) return ctx.pinnedPeers ?? [];
+    const summary = summaryFor(ctx.machine.id);
+    if (!ctx.item.session.isPinned || summary?.pinnedSessionOrder === 'recent' || !writesPinnedOrder(summary)) return [];
+    const peer = (session: GhostexSession): PinnedPeer => ({
+      machineId: ctx.machine.id,
+      sessionId: session.sessionId,
+      sidebarOrder: session.sidebarOrder,
+    });
+    for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
+      const block = entries[blockIndex];
+      if (block.machineId !== ctx.machine.id) continue;
+      if (block.kind === 'row') {
+        if (block.item.key !== ctx.item.key) continue;
+        // The run of session rows this one is drawn in.
+        const inRun = (index: number): boolean => {
+          const other = entries[index];
+          return (
+            other !== undefined &&
+            other.kind === 'row' &&
+            other.machineId === ctx.machine.id &&
+            (other.item.type === 'SESSION' ||
+              other.item.type === 'SESSION_KIND_LABEL' ||
+              other.item.type === 'COORDINATOR_OLDER')
+          );
+        };
+        let first = blockIndex;
+        while (inRun(first - 1)) first--;
+        let last = blockIndex;
+        while (inRun(last + 1)) last++;
+        return entries.slice(first, last + 1).flatMap((other) =>
+          other.kind === 'row' && other.item.type === 'SESSION' && other.item.session.isPinned
+            ? [peer(other.item.session)]
+            : [],
+        );
+      }
+      const cards = block.kind === 'project' ? [block.card] : block.projects;
+      for (const card of cards) {
+        if (!card.children.some((child) => child.key === ctx.item.key)) continue;
+        const segments: { session: GhostexSession; segment: string | null; pressed: boolean }[] = [];
+        let segment: string | null = null;
+        for (const child of card.children) {
+          if (child.type === 'GROUP_HEADER') segment = child.groupId;
+          else if (child.type === 'SESSION_KIND_LABEL') segment = null;
+          else if (child.type === 'SESSION') {
+            segments.push({ session: child.session, segment, pressed: child.key === ctx.item.key });
+          }
+        }
+        const pressedSegment = segments.find((entry) => entry.pressed)?.segment ?? null;
+        return segments
+          .filter((entry) => entry.segment === pressedSegment && entry.session.isPinned)
+          .map((entry) => peer(entry.session));
+      }
+    }
+    return [];
+  };
+
   /** One session-scoped message as the CLI action that performs it. */
   const sessionMessageAction = (machine: MachineRecord, message: SidebarMenuMessage): BulkSessionAction => {
     switch (message.type) {
@@ -430,6 +508,8 @@ export function useSessionsScreenMenus({
         return lifecycleSessionAction(menuSession(machine, message.sessionId), message.sleeping);
       case 'setSessionPinned':
         return pinSessionAction(menuSession(machine, message.sessionId), message.pinned);
+      case 'markSessionUnread':
+        return markUnreadSessionAction(menuSession(machine, message.sessionId));
       case 'setSessionParked':
         return parkSessionAction(menuSession(machine, message.sessionId), message.parked);
       case 'setSessionTag':
@@ -639,6 +719,9 @@ export function useSessionsScreenMenus({
           ProgressCopy.creatingTerminal(requireSession().item.projectTitle),
         );
         return;
+      case 'bringBackFork':
+        void bringBackForkWith(machine, requireSession().item.session, menuFeedback);
+        return;
       case 'exportSessionTranscript':
         void exportTranscript(requireSession());
         return;
@@ -689,7 +772,10 @@ export function useSessionsScreenMenus({
         const sessions = sessionsForProject(machine, requireProject().header);
         void runBulkSessionActions(
           machine,
-          sessions.filter(isSleepingSession).map((session) => lifecycleSessionAction(session, false)),
+          sessions
+            .filter(isSleepableSession)
+            .filter(isSleepingSession)
+            .map((session) => lifecycleSessionAction(session, false)),
         );
         return;
       }
@@ -697,7 +783,10 @@ export function useSessionsScreenMenus({
         const sessions = sessionsForProject(machine, requireProject().header);
         void runBulkSessionActions(
           machine,
-          sessions.filter(isInactiveSession).map((session) => lifecycleSessionAction(session, true)),
+          sessions
+            .filter(isSleepableSession)
+            .filter(isInactiveSession)
+            .map((session) => lifecycleSessionAction(session, true)),
         );
         return;
       }
@@ -772,6 +861,31 @@ export function useSessionsScreenMenus({
           if (ctx === undefined) throw new Error('Clean up needs a session.');
           setOverlay(NONE);
           workChipActions(machine, ctx.item.session)?.answerCleanup(menuCommand.answer);
+          return;
+        }
+        case 'movePinned': {
+          const ctx = scope.session;
+          if (ctx === undefined) throw new Error('Moving needs a session.');
+          const writes = planPinnedMove(pinnedPeersFor(ctx), machine.id, menuCommand.sessionId, menuCommand.move);
+          setOverlay(NONE);
+          // Each row's place is written on its own computer, as the desktop's pinned drag does.
+          const computers = useMachinesStore.getState().machines;
+          for (const machineId of new Set(writes.map((write) => write.machineId))) {
+            const target = computers.find((entry) => entry.id === machineId);
+            if (target === undefined) continue;
+            void runBulkSessionActions(
+              target,
+              writes
+                .filter((write) => write.machineId === machineId)
+                .map((write) => pinnedOrderAction(write.sessionId, write.sidebarOrder)),
+            );
+          }
+          return;
+        }
+        case 'moveToProject': {
+          const ctx = scope.session;
+          if (ctx === undefined) throw new Error('Move to project needs a chat.');
+          setOverlay({ kind: 'moveToProject', ctx });
           return;
         }
         case 'sessionLinks': {
@@ -850,8 +964,7 @@ export function useSessionsScreenMenus({
             return;
           }
           if (menuCommand.action === 'makeMain') {
-            setOverlay(NONE);
-            void makeMainCoordinator(machine, ctx.item.session);
+            closeSessionMenuThen(() => void makeMainCoordinator(machine, ctx.item.session));
             return;
           }
           if (menuCommand.action === 'unlinkLead' || menuCommand.action === 'stopLeading') {
@@ -918,11 +1031,15 @@ export function useSessionsScreenMenus({
           chatMachineLink(ctx.machine).capabilities()?.includes('voiceAgent') === true &&
           voiceAgentOnFor(ctx.machine.id),
         sessionNotes: sessionNotesOnIn(summaryFor(ctx.machine.id)),
+        sessionTags: sessionTagsOnIn(summaryFor(ctx.machine.id)),
+        delayedSend: delayedSendOnIn(summaryFor(ctx.machine.id)),
+        closeAfterDone: closeAfterDoneOnIn(summaryFor(ctx.machine.id)),
         beads: beadsOnIn(summaryFor(ctx.machine.id)),
         // Both lists offer Snooze, as both desktop sidebars do (the Project list's Snoozed section, contract/grouping.ts).
         snooze: true,
         tagListItems: summaryFor(ctx.machine.id)?.sessionTagListItems,
         parking: summaryFor(ctx.machine.id)?.enableSessionParking !== false,
+        pinnedMoves: pinnedMovesOf(pinnedPeersFor(ctx), ctx.machine.id, ctx.item.session.sessionId),
         actionsIcon:
           actionsEntry === null ? undefined : actionsEntry.action.actionType === 'browser' ? 'world' : 'player-play',
       },
@@ -1033,12 +1150,38 @@ export function useSessionsScreenMenus({
   const projectMenuView = (
     ctx: ProjectContext,
     menuPath: readonly string[],
-  ): { subtitle: string; items: ContextMenuItem[] } => {
+  ): { subtitle?: string; items: ContextMenuItem[] } => {
     const { header } = ctx;
+    /*
+     * CDXC:Projects 2026-11-27 DECISION:
+     * User (Q5282 A): No project's menu is New Chat and Hide only (gx-core sidebar_menu/project.rs). The phone hides
+     * no project, so it keeps New Chat alone.
+     */
+    if (header.isNoProject === true) {
+      return {
+        items: [
+          {
+            kind: 'item',
+            key: 'new-chat',
+            label: 'New Chat',
+            icon: <MessagePlusGlyph size={14} color={menuIconColor} />,
+            onPress: () => {
+              setOverlay(NONE);
+              const primary = resolvePrimaryAgent(header);
+              if (primary !== null) launchAgent(ctx.machine, header, primary);
+              else setOverlay({ kind: 'agentMenu', ctx });
+            },
+          },
+        ],
+      };
+    }
     const summary = summaryFor(ctx.machine.id);
     const order = projectOrderOf(ctx);
-    const own: ProjectOwnAction[] = ['newTerminal', 'projectDetails', 'moveProjectUp', 'moveProjectDown', 'refreshSessions'];
-    if (actionsEntryOf(ctx) !== null) own.push('projectActions');
+    // Ghostex AI's project options start no work in the home folder (Q5299, gx-core sidebar_menu/header.rs).
+    const home = header.isHome === true;
+    const own: ProjectOwnAction[] = ['projectDetails', 'moveProjectUp', 'moveProjectDown', 'refreshSessions'];
+    if (!home) own.unshift('newTerminal');
+    if (!home && actionsEntryOf(ctx) !== null) own.push('projectActions');
     if (header.projectId.length > 0 && header.projectPath.length > 0) own.push('files');
     if (header.projectId.length > 0) own.push('automations');
     const ownDisabled: ProjectOwnAction[] = [];
@@ -1069,7 +1212,8 @@ export function useSessionsScreenMenus({
       },
       appearance.foreground,
     );
-    return { subtitle: view.openedLabel ?? 'Project', items: view.items };
+    // CDXC:ProjectHeader 2026-11-26: no "Project" under the name; the root shows the project's computer icons there.
+    return view.openedLabel !== null ? { subtitle: view.openedLabel, items: view.items } : { items: view.items };
   };
 
   /** COLLECTION header menu root — desktop project-collection menu. */
@@ -1077,8 +1221,9 @@ export function useSessionsScreenMenus({
     const summary = summaryFor(ctx.machine.id);
     const state = summary?.projectCollectionsState ?? null;
     const sessions = collectionMemberSessions(ctx);
-    const awake = sessions.filter(isRunningSession);
-    const sleeping = sessions.filter(isSleepingSession);
+    // Native chats are never slept or woken from a menu (CDXC:SessionSleep 2026-11-27 in sidebar-menus.ts `canSleep`).
+    const awake = sessions.filter(isSleepableSession).filter(isRunningSession);
+    const sleeping = sessions.filter(isSleepableSession).filter(isSleepingSession);
     // A coordinator's thread is never pinned (CDXC:Coordinators 2026-11-25 in contract/coordinatorTree.ts).
     const unpinned = sessions.filter((session) => !session.isPinned && !staysUnderCoordinator(session));
     const pinned = sessions.filter((session) => session.isPinned);
@@ -1227,8 +1372,8 @@ export function useSessionsScreenMenus({
   /** Named session-group header menu — desktop group-head menu. */
   const groupMenuItems = (ctx: GroupContext): ContextMenuItem[] => {
     const sessions = groupMemberSessions(ctx);
-    const running = sessions.filter(isRunningSession);
-    const sleeping = sessions.filter(isSleepingSession);
+    const running = sessions.filter(isSleepableSession).filter(isRunningSession);
+    const sleeping = sessions.filter(isSleepableSession).filter(isSleepingSession);
     const allSleeping = running.length === 0 && sleeping.length > 0;
     const nonBrowser = sessions.filter((session) => !isBrowserSession(session));
     const items: ContextMenuItem[] = [];
@@ -1294,7 +1439,9 @@ export function useSessionsScreenMenus({
       const session = summary?.sessions.find((entry) => entry.sessionId === sessionId);
       return session === undefined ? [] : [session];
     });
-    const sleepable = parked.filter((session) => !isBrowserMenuSession(session) && isRunningMenuSession(session));
+    const sleepable = parked.filter(
+      (session) => !isBrowserMenuSession(session) && isSleepableSession(session) && isRunningMenuSession(session),
+    );
     return [
       {
         kind: 'item',
@@ -1728,7 +1875,7 @@ export function useSessionsScreenMenus({
 
   /**
    * The header's New session (./new-session-button.tsx): immediately creates a Native draft in the
-   * open session's project, or Main Hub when there is no open session (falling back to gx-core's
+   * open session's project, or No project when there is no open session (falling back to gx-core's
    * `unifiedNewSessionTarget`), and opens its empty chat without showing a picker. With no connected
    * project to start in, returns false so the screen offers Add computer, Add project, or says why.
    */
@@ -1758,13 +1905,14 @@ export function useSessionsScreenMenus({
       resolved = findConnectedHeader(active.machineId, active.projectId);
     }
     if (resolved === null) {
-      // No open session (or its computer is disconnected): prefer Main Hub on the current or first connected computer.
+      // No open session (or its computer is disconnected): a chat in No project on the current or first connected
+      // computer (CDXC:Projects 2026-11-27, Q5260 C: chats without a project live there, not in Ghostex AI).
       const preferredOrder = [
         ...machines.filter((entry) => entry.id === currentMachineId),
         ...machines.filter((entry) => entry.id !== currentMachineId),
       ];
       for (const candidate of preferredOrder) {
-        const homeId = homeProjectIdIn(inventories[candidate.id]?.summary ?? null);
+        const homeId = noProjectIdIn(inventories[candidate.id]?.summary ?? null);
         if (homeId !== null) {
           resolved = findConnectedHeader(candidate.id, homeId);
           if (resolved !== null) break;

@@ -122,15 +122,24 @@ export const ComposerInput = forwardRef<
     references: readonly ComposerReference[];
     /** The text the references were parsed from; they are dropped while it differs from `text`. */
     parsedFor: string;
+    /**
+     * `references` are the core's own parse of `parsedFor`, not the last pills carried over while its answer is on
+     * its way (`createDraftReferenceParser`): a reference the host just put in is a chip only once this is true.
+     */
+    parseAnswered: boolean;
     /** Parses a draft's references now, for an edit that lands before `references` caught up. */
     parse: (text: string) => readonly ComposerReference[];
     placeholder: string;
     collapsed: boolean;
     maxHeight: number;
+    /** The expanded box (More actions' Expand): the field stands this tall even when the draft is short. */
+    minHeight?: number;
     onTextChange: (text: string) => void;
     onCaret: (caret: number) => void;
     /** Images the keyboard inserted or Paste put in (`GhostexImageIntakeView`, Android). */
     onImages: (event: { nativeEvent: unknown }) => void;
+    /** A quote pill was held (its words selected by a long press): its menu opens. */
+    onHoldQuote?: (reference: ComposerReference) => void;
   }
 >(function ComposerInput(
   {
@@ -138,13 +147,16 @@ export const ComposerInput = forwardRef<
     input,
     references,
     parsedFor,
+    parseAnswered,
     parse,
     placeholder,
     collapsed,
     maxHeight,
+    minHeight,
     onTextChange,
     onCaret,
     onImages,
+    onHoldQuote,
   },
   ref,
 ) {
@@ -161,7 +173,22 @@ export const ComposerInput = forwardRef<
   const shownSelection = useRef<Selection | null>(null);
   /** What the field holds now: its own last edit, or what this component last showed. */
   const fieldText = useRef<string | null>(null);
-  /** The host asked for a caret (a send, a pick, a restore): place it once the text is shown. */
+  /**
+   * The host asked for a caret (a send, a pick, a restore): place it once the text is shown, and again on each new
+   * look of that text until the core's parse of it arrived (`parseAnswered`) or the user types.
+   *
+   * CDXC:SessionChat 2026-11-29 WHY:
+   * User (phone): "when i did + and picked the name of the session it put my caret before the session tag i picked not
+   * after pls fix for all similar cases". A pick (a session, an `@` file, a skill, a Boost, a Reply or Add to Chat, a
+   * board item) comes back from the core as new text with the caret after the reference. The core answers which
+   * parts are references a turn later, so the field first showed the new text with the reference as raw
+   * `[label](path)`, and the host's caret was placed, and held, on that text alone. When the answer came the field
+   * got the shorter text with the chip, and the caret only went through `force`: React Native runs the selection
+   * command before it swaps in the new text (Android dispatches view commands ahead of the mount) and the swap keeps
+   * the caret's distance from the end of the old, longer text, while the hold still guarded the raw text's offset,
+   * so the caret ended before the chip. The request now lasts until the text is shown as it finally reads, so the
+   * hold guards the caret after the chip.
+   */
   const caretRequested = useRef(false);
   /** The caret the host placed, until the user moves it or types, or its hold runs out. */
   const hostCaret = useRef<{ offset: number; until: number } | null>(null);
@@ -260,6 +287,26 @@ export const ComposerInput = forwardRef<
     }
   }, [model.replaceSequence, model.text, model.caret, onTextChange]);
 
+  /*
+   * The caret this field placed by itself is the model's too (`input.selected`).
+   *
+   * CDXC:Dictate 2026-11-28 FIX:
+   * User (phone): "When I clicked the stop button to stop my recording, it added my recording at the start of the text
+   * of the chat box even though my caret was at the end after an image." Dictate's words, and a pasted or picked
+   * picture, go where the host's model says the caret is (`dictationPoint`, `placeUploads` in chat/rust/composer.ts),
+   * and the model only heard where it is from the field's selection reports. iOS sends none for a caret the phone
+   * sets itself (`setSelection`, the `selection` prop) and none for a tap that leaves the caret where it already was.
+   * A restored draft ("Look at this [Image #1]") is drawn with the caret at its end, so a tap after the picture moved
+   * nothing, the model kept the 0 it started with, and the words went before the picture. The field now tells the
+   * model where its caret is when it is first drawn and whenever it is given new text, so the two never differ.
+   */
+  const caretPlaced = (shown: ChipText, caret: number): void => {
+    const inDraft = draftOffset(shown, caret);
+    draftSelection.current = { start: inDraft, end: inDraft };
+    input.selected(draftSelection.current);
+    onCaret(inDraft);
+  };
+
   // The shown text changed without the field typing it (the host replaced the draft, or the core's
   // parse turned markdown into a chip): the field gets the new text, and the caret goes where it was
   // in the draft.
@@ -275,12 +322,19 @@ export const ComposerInput = forwardRef<
       if (shown !== null) draftSelection.current = { start: draftOffset(text, shown.start), end: draftOffset(text, shown.end) };
       return;
     }
-    if (first) return;
+    // A field drawn with text has its caret at the end (`draftSelection` starts there).
+    if (first) {
+      caretPlaced(text, shownOffset(text, draftSelection.current.end));
+      return;
+    }
     const hostPlaced = caretRequested.current;
-    caretRequested.current = false;
+    // A reference the host just wrote is a chip only once the core's parse of this text is in: until then the text
+    // is shown again, so the host's caret is placed again then (see `caretRequested`).
+    if (parsedFor === text.draft && parseAnswered) caretRequested.current = false;
     const caret = shownOffset(text, draftSelection.current.end);
     force({ start: caret, end: caret });
     if (hostPlaced) holdHostCaret(caret);
+    caretPlaced(text, caret);
   }, [text]);
 
   const onChangeText = (next: string): void => {
@@ -288,6 +342,7 @@ export const ComposerInput = forwardRef<
     if (next === before.shown) return;
     // The user typed: the caret is theirs now.
     hostCaret.current = null;
+    caretRequested.current = false;
     // Key repeats (a held Backspace) arrive before the next render: each is diffed against the
     // text the last one left.
     const result = editShown(before, next);
@@ -320,6 +375,27 @@ export const ComposerInput = forwardRef<
     // chip Backspace half-deleted, before the phone's whole edit reached it) is stale.
     const reportedText = (event.nativeEvent as { text?: unknown }).text;
     if (typeof reportedText === 'string' && reportedText !== current.shown) return;
+    /*
+     * CDXC:SessionChat 2026-11-28 DECISION: User (Q5375): "Hold on phone on the pill shows same options". A long press on
+     * a quote pill's chip selects words inside it (the field has no hold of its own to tell us); that selection opens
+     * the pill's menu (Go to message, Expand text) instead, and the caret goes after the chip.
+     */
+    const heldQuote = onHoldQuote !== undefined && selection.end > selection.start
+      ? current.chips.find(
+          (chip) => chip.reference.kind === 'quote' && chip.start <= selection.start && selection.end <= chip.end,
+        )
+      : undefined;
+    if (heldQuote !== undefined && onHoldQuote !== undefined) {
+      const after = { start: heldQuote.end, end: heldQuote.end };
+      shownSelection.current = after;
+      force(after);
+      const inDraft = { start: draftOffset(current, heldQuote.end), end: draftOffset(current, heldQuote.end) };
+      draftSelection.current = inDraft;
+      input.selected(inDraft);
+      onCaret(inDraft.end);
+      onHoldQuote(heldQuote.reference);
+      return;
+    }
     const snapped = snapSelection(current, selection, shownSelection.current);
     const moved = snapped.start !== selection.start || snapped.end !== selection.end;
     const held = hostCaret.current;
@@ -402,7 +478,10 @@ export const ComposerInput = forwardRef<
         keyboardAppearance={P.light ? 'light' : 'dark'}
         autoCapitalize="sentences"
         textAlignVertical="top"
-        style={[styles.input, collapsed ? styles.collapsed : { maxHeight }]}
+        style={[
+          styles.input,
+          collapsed ? styles.collapsed : { maxHeight, ...(minHeight !== undefined ? { minHeight } : {}) },
+        ]}
         {...TEXT_DROPS}
       >
         {children}

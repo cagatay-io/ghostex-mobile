@@ -9,6 +9,7 @@
  * User decision: Ghostex-owned user-facing copy in the desktop, web, and mobile apps uses no em dashes; use punctuation that preserves the sentence's natural reading instead.
  */
 
+import { gitHostTerms, type GitHostProvider } from './contract/gitProvider';
 import { plural } from './plural';
 
 /** The first screen, shown while no computer is saved: the app's name over the connect steps. */
@@ -277,14 +278,22 @@ export const SessionCopy = {
   dismissCleanupHint: 'Hide this line. The threads stay asleep under the coordinator.',
   cleaningUp: 'Cleaning up…',
   /**
-   * A row's merged-PR offer: its line-1 badge and the sheet the badge opens (MergedPrSheet.tsx, the desktop's
-   * merged-PR popup). `prNumber` is null when the computer did not send the number.
+   * A row's merged-PR/MR offer: its line-1 badge and the sheet the badge opens (MergedPrSheet.tsx,
+   * the desktop's merged-PR popup). `prNumber` is null when the computer did not send the number.
    */
-  mergedPrTitle: (prNumber: number | null) => (prNumber === null ? 'PR is merged' : `PR #${prNumber} is merged`),
+  mergedPrTitle: (prNumber: number | null, provider: GitHostProvider = 'github') => {
+    const terms = gitHostTerms(provider);
+    return prNumber === null ? `${terms.short} is merged` : `${terms.short} ${terms.numberPrefix}${prNumber} is merged`;
+  },
   mergedPrBadgeHint: 'Opens Clean up and Keep for this worktree',
   mergedPrBody:
     "Clean up removes this session's worktree and parks the session. Keep leaves both and won't ask again for this PR.",
+  mergedPrBodyFor: (provider: GitHostProvider = 'github') => {
+    const terms = gitHostTerms(provider);
+    return `Clean up removes this session's worktree and parks the session. Keep leaves both and won't ask again for this ${terms.short}.`;
+  },
   mergedPrOpen: 'Open PR',
+  mergedPrOpenFor: (provider: GitHostProvider = 'github') => gitHostTerms(provider).openShort,
   mergedPrKeep: 'Keep',
   mergedPrCleanUp: 'Clean up',
   /** Desktop reference sidebar section label. */
@@ -430,6 +439,11 @@ export const ShortRepliesCopy = {
 export const ContextMenuCopy = {
   /** The dimmed screen around the menu, as VoiceOver names it: a tap on it closes the menu. */
   close: 'Close menu',
+  /**
+   * A session menu row whose work waits for the menu to go (Make Main Coordinator), when the menu did not report
+   * that it had gone in time: the work was dropped, not started (SessionsScreen.tsx `SESSION_MENU_DISMISS_LIMIT_MS`).
+   */
+  notStarted: "Didn't start, try again",
 } as const;
 
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
@@ -536,7 +550,8 @@ export const EasyConnectFallbackCopy = {
   label: 'Fall back to Easy Connect',
   on: (via: string) => `When ${via} can't reach it, this phone connects through Easy Connect.`,
   off: (via: string) => `Off. This phone connects over ${via} only.`,
-  undecided: (via: string) => `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
+  undecided: (via: string) =>
+    `Not chosen yet. On: when ${via} can't reach it, this phone connects through Easy Connect.`,
   waiting: (computer: string) => `Asking ${computer} to add this phone to Easy Connect.`,
   notAdded: (computer: string) => `${computer} hasn't added this phone to Easy Connect yet.`,
   computerOff: (computer: string) =>
@@ -652,6 +667,8 @@ export const FailureCopy = {
   ghostexNotAnswering: "They'll appear in a moment.",
   /** Any other action that failed because Ghostex on the computer didn't answer. */
   ghostexNotRunning: "Ghostex on the computer isn't answering yet. Open it there, or try again in a moment.",
+  /** Ghostex on the computer was too busy to finish (its database stayed locked); trying again works. */
+  computerBusy: "Ghostex on the computer was busy and couldn't finish that. Try again in a moment.",
   /** An action the computer refused for a reason the phone doesn't recognise; the raw text goes to the app log. */
   computerRefused:
     "Ghostex on the computer couldn't do that. Try again; if it keeps failing, check Ghostex on the computer.",
@@ -666,6 +683,7 @@ export const FailureCopy = {
   persistenceNotZmx:
     'One setting on the computer needs changing: open Ghostex Settings there and turn on keeping terminals running in the background.',
   zmxMissing: 'Part of Ghostex is missing on the computer. Reinstall Ghostex there, then try again.',
+  wslUnavailable: 'Initialize the WSL distribution selected in Windows Ghostex settings.',
   emptyOutput: 'Could not connect to the machine.',
   noJson: 'Ghostex CLI did not return JSON.',
   incompleteJson: 'Ghostex CLI returned incomplete JSON.',
@@ -1023,6 +1041,18 @@ export const ChangesCopy = {
   testFilesHidden: (count: number) => (count === 1 ? '1 test file hidden' : `${count} test files hidden`),
   showTests: 'Show',
   onlyTestFiles: 'Only test files changed.',
+  repoFiles: (count: number) => (count === 1 ? '1 file' : `${count} files`),
+  onBranch: (branch: string) => `on ${branch}`,
+  commitRepos: (count: number) => (count === 1 ? 'Commit 1 repo' : `Commit ${count} repos`),
+  committing: 'Committing…',
+  commitMessage: 'Commit message (empty: the agent writes it)',
+  commitDone: (count: number) => (count === 1 ? 'Done in 1 repo' : `Done in ${count} repos`),
+  commitFailed: (failed: number, total: number) =>
+    `${failed} of ${total} ${total === 1 ? 'repo' : 'repos'} didn’t finish`,
+  commitCouldNot: 'Could not commit',
+  committed: 'Committed',
+  tryAgain: 'Try again',
+  close: 'Close',
 };
 
 /** The Beads screens: a project's beads as the desktop Beads view's Tree shows them, and one bead full screen. */
@@ -1450,7 +1480,7 @@ export const PanesCopy = {
 } as const;
 
 /**
- * The usage of a computer's saved accounts (Claude, Codex, and usage-only accounts such as Gemini, Cursor and
+ * The usage of a computer's saved accounts (Claude, Codex, and usage-only accounts such as Cursor and
  * Copilot), in a usage pane and full screen: the chat Accounts panel's head, meters and sentences
  * (`AccountsPanel.tsx`), and the computer it is for.
  */
@@ -1496,7 +1526,7 @@ export const UsageCopy = {
   resetsLeft: (count: number) =>
     count === 0 ? 'No limit resets left' : `${count} limit ${count === 1 ? 'reset' : 'resets'} left`,
   /** Known provider display names for Home Screen widget bars and fallbacks. */
-  provider: { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', cursor: 'Cursor', copilot: 'Copilot' },
+  provider: { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot' },
   /** A Home Screen widget bar: the provider's or, with several accounts of one provider, the account's name. */
   widgetBar: (owner: string, window: string) => `${owner} ${window}`,
 } as const;
@@ -1591,6 +1621,28 @@ export const AccountsCopy = {
   done: 'Done',
   failed: 'The sign-in did not finish.',
   close: 'Close',
+} as const;
+
+/** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */
+export const AgentReadsCopy = {
+  heading: 'What Ghostex reads',
+  signInsTitle: 'Claude and Codex sign-ins',
+  askLine:
+    'Ghostex reads them to show your usage and limits, switch accounts when one hits its limit, claim free limit resets, open Claude cloud sessions and use ChatGPT for voice.',
+  detailsLine:
+    'It reads the sign-in files Claude Code and Codex keep, the copies Claude Swap and Codex Swap save and, on a Mac, their Keychain items. They go to Anthropic or OpenAI, and your Codex sign-in also to your cloud boxes.',
+  allow: 'Allow',
+  deny: "Don't allow",
+  details: 'Details',
+  lessDetails: 'Less',
+  allowedLine: 'Allowed. Ghostex shows your usage and limits.',
+  deniedLine:
+    'Not allowed. Usage and limits, account switching and badges, limit resets, Claude cloud sessions and ChatGPT voice are off, and Allow turns them back on. Cloud boxes already running keep their copy of your Codex sign-in.',
+  outsideChatsTitle: 'Read chats from outside Ghostex',
+  outsideChatsLine:
+    'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',
+  cantReach: "Couldn't reach the computer.",
+  saveFailed: (error: string) => `Couldn't save it: ${error}`,
 } as const;
 
 /** Titles of the Settings screens that are not pages of their own (the pages' are in screens/settings/pages.ts). */
@@ -1802,9 +1854,6 @@ export const NotificationsCopy = {
     read: 'Read',
     markAllRead: 'Mark all read',
     clearAll: 'Clear all',
-    /** The list's ⋯ (Mark all read, Clear all) and its menu's title. */
-    listMenu: 'Notification actions',
-    listMenuTitle: 'Notifications',
     emptyTitle: 'No notifications yet',
     emptyText: 'Agents that finish or need you will show up here.',
     offlineOne: (machine: string) => `${machine} is offline. Its notifications show again when it reconnects.`,
@@ -2107,6 +2156,8 @@ export const ApprovalAlertCopy = {
 /** Connect two of this phone's computers to each other (`machines/linkComputers.ts`). */
 export const LinkComputersCopy = {
   sectionLabel: 'Connect to another computer',
+  /** The list page with no other computer left on this phone (one was removed while it was open). */
+  empty: 'No other computer is on this phone.',
   idle: (computer: string, other: string) => `Let ${computer} and ${other} open each other's chats and terminals.`,
   connect: 'Connect',
   confirmTitle: (first: string, second: string) => `Connect ${first} and ${second}?`,

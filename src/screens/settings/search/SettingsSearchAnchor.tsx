@@ -75,6 +75,11 @@ export function SettingsSearchFocusProvider({
 
 /** Room left above the row it scrolls to, so the row reads under the section header above it. */
 const REVEAL_TOP = 72;
+/** The search result this page was opened at, if any: a page that folds its rows opens the one it lands in. */
+export function useSettingsSearchFocus(): SettingsSearchFocus | null {
+  return useContext(FocusContext)?.focus ?? null;
+}
+
 /** How long a page waits for the row itself before it settles for the top of its section. */
 const FALLBACK_AFTER_MS = 900;
 /** How long a page keeps looking for rows that load late (a computer's settings). */

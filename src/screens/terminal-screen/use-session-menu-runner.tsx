@@ -12,7 +12,6 @@
  */
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert } from 'react-native';
 
 import {
   coordinatorEditCommand,
@@ -23,6 +22,7 @@ import {
 } from '../../commands/ghostexCli';
 import NoticeToast, { type Notice } from '../../components/common/NoticeToast';
 import { runGhostexCli } from '../../components/sessions/cli';
+import { resolveGitHostProvider } from '../../contract/gitProvider';
 import { NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../../contract/mobileSummary';
 import { SessionCopy } from '../../copy';
 import { useInventoryStore } from '../../inventory/store';
@@ -44,6 +44,7 @@ import {
 import {
   COORDINATOR_UPDATED_NOTICE,
   COPY_NOTICES,
+  bringBackFork,
   copyWithNotice,
   makeCoordinator,
   makeCoordinatorConfirm,
@@ -56,6 +57,7 @@ import {
 import type { SidebarMenuCommand } from '../sessions-screen/sidebar-menus';
 import WorkLinkPicker, { parseWorkLinkCandidates } from '../sessions-screen/work-link-picker';
 import { machineRecordFor } from './session-lookups';
+import { showAlert } from '../../components/common/dialog/alert';
 
 /** The session a shared row was built for. */
 export type SessionMenuTarget = { machineId: string; sessionId: string };
@@ -125,7 +127,7 @@ export function useSessionMenuRunner({
             title: 'Close session?',
             body: 'This closes the selected Ghostex session on the connected machine.',
           });
-      Alert.alert(copy.title, `${sessionTitle(session)}\n\n${copy.body}`, [
+      showAlert(copy.title, `${sessionTitle(session)}\n\n${copy.body}`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Close Session',
@@ -182,7 +184,7 @@ export function useSessionMenuRunner({
               return;
             case 'makeCoordinator': {
               const confirm = makeCoordinatorConfirm(session);
-              Alert.alert(confirm.title, confirm.body, [
+              showAlert(confirm.title, confirm.body, [
                 { text: 'Cancel', style: 'cancel' },
                 { text: confirm.confirmLabel, onPress: () => void makeCoordinator(machine, session, feedback) },
               ]);
@@ -190,6 +192,9 @@ export function useSessionMenuRunner({
             }
             case 'sleepInactiveCoordinatorThreads':
               void sleepInactiveCoordinatorThreads(machine, session, feedback);
+              return;
+            case 'bringBackFork':
+              void bringBackFork(machine, session, feedback);
               return;
             case 'setSessionWorkLinks':
               void runSessionCommand(
@@ -270,9 +275,19 @@ export function useSessionMenuRunner({
     );
   } else if (sheet.kind === 'workLinkPicker') {
     const { machine, session, linkKind } = sheet;
+    const project =
+      useInventoryStore
+        .getState()
+        .inventoriesByMachineId[machine.id]?.summary?.projects.find((entry) => entry.projectId === session.projectId) ??
+      null;
     sheetView = (
       <WorkLinkPicker
         kind={linkKind}
+        gitProvider={resolveGitHostProvider({
+          provider: session.work?.pullRequestProvider,
+          prUrl: session.work?.pullRequestUrl,
+          remoteUrl: project?.gitRemoteOriginUrl,
+        })}
         sessionTitle={sessionTitle(session)}
         load={async (query) =>
           parseWorkLinkCandidates(

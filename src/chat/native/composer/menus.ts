@@ -20,7 +20,7 @@ import {
 import type { SidebarMenuItem } from '../../../screens/sessions-screen/sidebar-menus';
 
 /** The toolbar controls in desktop's order, which is also the order they fold into More actions
- * (`toolbar.rs`, `COMPOSER_CONTROLS`). Maximize is desktop-only. Files & Links, Summary mode (under
+ * (`toolbar.rs`, `COMPOSER_CONTROLS`). Maximize is no button here: the phone's is the Expand row of More actions. Files & Links, Summary mode (under
  * View) and Stash Prompt are always More actions rows, and Dictate always shows right before Send and
  * never folds (desktop CDXC:SessionChat 2026-10-20). */
 export const COMPOSER_CONTROLS = [
@@ -75,6 +75,16 @@ export type MoreActionsInput = {
   allFolded?: boolean;
   /** The session sleeps: the core's Sleep row reads Wake, as the sidebar's does. */
   sleeping?: boolean;
+  /**
+   * The computer has Delayed Send on (`sessions/delayedActionsSwitch.ts`); off, no Delayed Send row. On when absent.
+   * Close After Done is a shared place, so `sessionRows` already follows its switch.
+   */
+  delayedSend?: boolean;
+  /**
+   * The chat box's Expand: false offers Expand, true (the box fills the chat) offers Collapse; absent where the chat
+   * box cannot expand (`NativeComposer`'s `expanded`).
+   */
+  expanded?: boolean;
 };
 
 /**
@@ -351,6 +361,7 @@ const SHARED_PLACES = new Set([
   'markThreadDone',
   'copy',
   'tagAs',
+  'bringBackToParent',
   'closeAfterDone',
   'linkTo',
   'makeCoordinator',
@@ -375,6 +386,8 @@ export function moreActionsRows({
   voiceCallGbotName = '',
   allFolded = false,
   sleeping = false,
+  delayedSend = true,
+  expanded,
 }: MoreActionsInput): MenuRow[] {
   const folded = (id: string): boolean => allFolded || overflowed(document, id);
   const actions = document.hostActions ?? [];
@@ -402,10 +415,12 @@ export function moreActionsRows({
   const fill = (id: string): MenuRow[] => {
     if (SHARED_PLACES.has(id)) return sessionRows === undefined ? [] : sessionRows(id);
     switch (id) {
+      case 'delayedSend':
+        // Delayed Send off on the computer (CDXC:DelayedSend 2026-11-28 in sessions/delayedActionsSwitch.ts).
+        return delayedSend ? coreRow(id) : [];
       case 'rename':
       case 'fork':
       case 'fullReload':
-      case 'delayedSend':
         return coreRow(id);
       case 'sleep':
         // The session sleeps: the core's Sleep row reads Wake, as the sidebar's does.
@@ -430,6 +445,20 @@ export function moreActionsRows({
       case 'chatToolbar': {
         // The toolbar controls folded off the chat box, in their own words (`COMPOSER_CONTROLS`).
         const rows: MenuRow[] = [];
+        /*
+         * CDXC:SessionChat 2026-11-28 DECISION:
+         * User: "please add the button to expand the chat box to the options of the chat box under 3 dots on mobile".
+         * Desktop's chat box has Maximize on its toolbar (`toolbar.rs`, `maximizeComposer`); the phone's box has no
+         * room for it, so Expand is the first of the toolbar's rows here, with desktop's maximize/minimize glyphs. It
+         * grows the box over the transcript (`NativeComposer`'s `expanded`) and reads Collapse while it does.
+         */
+        if (expanded !== undefined) {
+          rows.push({
+            label: expanded ? 'Collapse' : 'Expand',
+            iconPath: expanded ? 'titlebar/minimize.svg' : 'titlebar/maximize.svg',
+            command: { type: 'composerHost', action: 'toggleExpanded' },
+          });
+        }
         if (folded('attach') && available('attach')) {
           rows.push({
             label: 'Attach a file or folder',

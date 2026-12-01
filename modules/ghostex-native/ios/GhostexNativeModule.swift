@@ -333,6 +333,15 @@ public class GhostexNativeModule: Module {
             true
         }
 
+        // The first language in Settings › General › Language & Region, as a lowercase primary subtag ("de" from
+        // "de-DE"), or nil. Locale.current would follow the app's own languages, which are English only. A call's
+        // `language` (src/voice/conversation.ts, deviceLanguage); an older build has no such function, so JS checks.
+        Function("preferredLanguage") { () -> String? in
+            guard let tag = Locale.preferredLanguages.first,
+                  let primary = tag.split(separator: "-").first, !primary.isEmpty else { return nil }
+            return primary.lowercased()
+        }
+
         OnStartObserving("onNetworkChanged") { [weak self] in
             guard let self, self.networkObserver == nil else { return }
             self.networkObserver = GhostexNetworkObserver { [weak self] in
@@ -1238,6 +1247,25 @@ public class GhostexNativeModule: Module {
         AsyncFunction("voiceStatus") { () -> [String: Any]? in
             GhostexVoice.status().map(eventPayload)
         }
+
+        // A call's waiting music and Settings › Voice's preview of it (GhostexVoiceAudio.swift). `path` is expo-asset's
+        // `file://` URI of the bundled piece; `session` is the call it is for (nil: the preview's volume only).
+        AsyncFunction("voiceSetWaitingMusic") { (enabled: Bool, volume: Double, path: String?, session: String?) in
+            GhostexVoice.setWaitingMusic(
+                enabled: enabled, volume: volume, path: path.flatMap(GhostexVoiceAudio.localFilePath), session: session
+            )
+        }
+
+        AsyncFunction("voicePreviewWaitingMusic") { (path: String, volume: Double, seconds: Double) throws in
+            do {
+                guard let file = GhostexVoiceAudio.localFilePath(path) else { throw CocoaError(.fileNoSuchFile) }
+                try GhostexWaitingMusicPreview.play(path: file, volume: Float(min(1, max(0, volume))), seconds: max(1, seconds))
+            } catch {
+                throw GhostexException(code: .channelFailed, reason: "Couldn't play the music: \(error.localizedDescription)")
+            }
+        }
+
+        AsyncFunction("voiceStopWaitingMusicPreview") { GhostexWaitingMusicPreview.stop() }
 
         // Dictate's recordings (GhostexVoiceRecorder.swift): record to a file first, upload it after.
         AsyncFunction("dictationRecordStart") { () throws -> String in

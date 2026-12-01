@@ -23,7 +23,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   BackHandler,
   Keyboard,
   Platform,
@@ -120,10 +119,11 @@ import { DuoChromeCopy, PanesCopy, RenameCopy, SessionCopy, TerminalHeaderCopy }
 import { summarizeFailure } from '../inventory/client';
 import { hasPassword } from '../machines/credentials';
 import { useInventoryStore } from '../inventory/store';
+import { closeAfterDoneOnIn } from '../sessions/delayedActionsSwitch';
 import { sessionNotesOnIn } from '../sessions/sessionNotesSwitch';
 import { useBeadsOn } from '../beads/featureSwitch';
 import type { RootStackParamList } from '../navigation/types';
-import { FORK_AGENT_ICONS, renameInitialTitle } from '../sessions/sessionCommands';
+import { canForkAgentSession, renameInitialTitle } from '../sessions/sessionCommands';
 import { useSettingsStore } from '../settings/store';
 import { acknowledgeSessionAttention } from '../terminal/attention';
 import { useTerminalStore, type TerminalTab } from '../terminal/sessions';
@@ -175,6 +175,7 @@ import { boxIdOfMachine } from '../cloudBoxes/types';
 import CloudBoxPill from '../components/terminal/CloudBoxPill';
 import CoordinatorPlaybookSheet, { loadCoordinatorPlaybook } from './sessions-screen/CoordinatorPlaybookSheet';
 import type { MachineConnectionTarget } from '../machines/credentials';
+import { showAlert } from '../components/common/dialog/alert';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Terminal'>;
 
@@ -338,6 +339,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const beadsOn = useBeadsOn(activeTab?.machineId);
   const sessionNotesOn = useInventoryStore((state) =>
     activeTab === null ? true : sessionNotesOnIn(state.inventoriesByMachineId[activeTab.machineId]?.summary),
+  );
+  // Delayed Actions' Close After Done switch only while the computer has Close After Done on, or this session is
+  // already set to close (CDXC:DelayedSend 2026-11-28 in sessions/delayedActionsSwitch.ts).
+  const closeAfterDoneOn = useInventoryStore((state) =>
+    activeTab === null ? true : closeAfterDoneOnIn(state.inventoriesByMachineId[activeTab.machineId]?.summary),
   );
   const sessionLinkOpenTarget = useInventoryStore((state) =>
     activeTab === null
@@ -970,7 +976,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
         void closeTab(tab.sessionKey);
         return;
       }
-      Alert.alert('Close Tab?', `This will disconnect "${tab.title}".`, [
+      showAlert('Close Tab?', `This will disconnect "${tab.title}".`, [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Close', style: 'destructive', onPress: () => void closeTab(tab.sessionKey) },
       ]);
@@ -1231,7 +1237,16 @@ export default function TerminalScreen({ navigation, route }: Props) {
    * the composer keeps only its keyboard gap (`KeyboardLiftedView`). With the keyboard down the spacer stays as decided
    * above; the iPhone is unchanged (its composer lifts itself to the keyboard from wherever the spacer leaves it).
    */
-  const chatBottomSpacer = headerPlacement.kind === 'top' && !(Platform.OS === 'android' && keyboardVisible);
+  /*
+   * CDXC:SessionChat 2026-11-28 DECISION:
+   * User: "make the chat box fill the bottom width and not rounded". The chat box is a square dock flush on the
+   * screen's bottom edge that keeps the home indicator's or gesture bar's inset inside its own background
+   * (`NativeComposer`), so while it shows the spacer goes (supersedes the 2026-10-29 spacing above for the chat box).
+   * A question card standing in its place keeps the spacer.
+   */
+  const [chatComposerShown, setChatComposerShown] = useState(true);
+  const chatBottomSpacer =
+    headerPlacement.kind === 'top' && !(Platform.OS === 'android' && keyboardVisible) && !chatComposerShown;
   // The same buttons in the iPhone Duo's side bar (rail) and status band (`useTerminalRailButtons`).
   const railButtons = useTerminalRailButtons({
     appearance,
@@ -1338,8 +1353,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
     ];
   }, [activeSession, agentActionsCapable, docsEnabled, chatTabsOnly]);
 
-  // A sideways swipe on the chat's transcript: the tab before or after it in the strip (`TabSwipe.tsx`), taken as a
-  // tap on that tab takes it. Not with two panes, whose edges and contents are their own.
+  // A sideways swipe on the chat's transcript, or anywhere on the terminal's state screen (Connecting, Connection
+  // Failed, Disconnected: `TerminalStateOverlay`): the tab before or after it in the strip (`TabSwipe.tsx`), taken as
+  // a tap on that tab takes it. Not with two panes, whose edges and contents are their own.
   const chatTabSwipe = useMemo<TabSwipe | null>(() => {
     if (twoPanes !== null || tabs.length < 2) return null;
     const neighbour = (delta: -1 | 1): TerminalTab | undefined => {
@@ -1447,6 +1463,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
               }
               onHostAction={chatHostActionFor(paneChatTarget, chatProjectId)}
               visible
+              screenFocused={isFocused}
               inPane
               focusRequestId={composerFocusRequestId}
               openSearchRequestId={chatSearchRequestId}
@@ -1569,6 +1586,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
               <SplitPaneChat
                 tab={tab}
                 focused={sideBySide.focus === side}
+                screenFocused={isFocused}
                 sideKeys={side === 'left' ? sideBySide.left : sideBySide.right}
                 onSelect={handleSelectTab}
                 hostActions={activeChatHostActions}
@@ -1681,9 +1699,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
                   hostActions={activeChatHostActions}
                   onHostAction={activeChatHostAction}
                   visible={chatModeActive && twoPanes === null}
+                  screenFocused={isFocused}
                   openSearchRequestId={chatSearchRequestId}
                   openSessionNoteRequestId={chatSessionNoteRequestId}
                   onQueueCountChange={handleChatQueueCount}
+                  onComposerShownChange={setChatComposerShown}
                   tabSwipe={chatTabSwipe}
                   links={activeChatLinks}
                   style={activeChatStyle}
@@ -1703,6 +1723,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             onResetConnection={() => void useInventoryStore.getState().retryMachine(activeTab.machineId)}
             // Laptop pose: Retry and Reconnect above the fold, never on it; "Connecting..." clear of the not-sent sign.
             contentBottom={Math.max(foldAboveAreaBottom, notSentHeight > 0 ? notSentBottom + notSentHeight + 12 : 0)}
+            swipe={chatTabSwipe}
           />
         )}
         {activeTab !== null && !chatModeActive && twoPanes === null && (
@@ -1879,7 +1900,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
         machineId={activeTab?.machineId ?? null}
         onSessionCommand={handleSessionMenuCommand}
         sleeping={activeSession?.isSleeping === true}
-        forkEnabled={FORK_AGENT_ICONS.includes(activeAgentId)}
+        forkEnabled={canForkAgentSession(activeAgentId, activeSession?.nonCliMode)}
         // gxserver only parses the transcripts of the agents the chat view
         // supports, so anything else would only ever get `unsupportedAgent`.
         exportTranscriptEnabled={isSessionChatSupportedAgent(activeAgentId)}
@@ -1928,7 +1949,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
               agentIcon={activeSession.agentIcon}
               agentName={activeSession.agentName.length > 0 ? activeSession.agentName : activeSession.agent}
               closeAfterDoneActive={activeSession.closeAfterDone}
-              supportsCloseAfterDone={!activeSession.isCoordinator}
+              supportsCloseAfterDone={
+                !activeSession.isCoordinator && (closeAfterDoneOn || activeSession.closeAfterDone)
+              }
               visible
               sessionTitle={agentSessionTitle}
               remainingLabel={activeSession.delayedSendRemainingLabel}

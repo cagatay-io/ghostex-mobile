@@ -98,6 +98,7 @@ import { UnifiedSessionTile } from '../wall/SessionTile';
 import WallTileRow from '../wall/WallTileRow';
 import { lifecycleSessionAction, parkSessionAction, type BulkSessionAction, type Overlay } from './session-actions';
 import { shelfOpen, useUnifiedListStore } from './unified-list-store';
+import { writesPinnedOrder, type PinnedPeer } from './pinned-move';
 
 export { shelfOpen, useUnifiedListStore };
 
@@ -128,8 +129,10 @@ export function makeSnoozeSession(deps: {
       );
       return;
     }
-    if (wakeAt !== null) await deps.runBulkSessionActions(target, [lifecycleSessionAction(session, true)]);
-    else await deps.refreshMachine(target);
+    // A snoozed Native chat is not put to sleep: Ghostex stops its idle agent by itself (CDXC:SessionSleep 2026-11-27 in sidebar-menus.ts `canSleep`).
+    if (wakeAt !== null && session.nonCliMode !== true) {
+      await deps.runBulkSessionActions(target, [lifecycleSessionAction(session, true)]);
+    } else await deps.refreshMachine(target);
   };
 }
 
@@ -676,6 +679,24 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     machines.find((machine) => machine.id === machineId) ?? null;
   const summaryOf = (machineId: string) => inventoriesByMachineId[machineId]?.summary ?? null;
 
+  /**
+   * The pinned cards drawn with a pinned card (its project's group with Group by Project on, else the whole list), in
+   * order, which its Move rows place it among, as the desktop's pinned drag does (native_sidebar/unified/pinned_drag.rs
+   * `unified_pinned_cards`). None while Pinned order is Most recently updated or a computer can't write the order.
+   */
+  const pinnedPeersOf = (row: UnifiedRow<GhostexSession>): PinnedPeer[] => {
+    if (row.shelf !== 'pinned' || unifiedSettings.pinnedOrder !== 'manual') return [];
+    const rows = layout.groupByProject
+      ? (groups.find((group) => group.repoKey === row.repo.key)?.pinned ?? [])
+      : view.pinned;
+    if (!rows.every((peer) => writesPinnedOrder(summaryOf(peer.machine)))) return [];
+    return rows.map((peer) => ({
+      machineId: peer.machine,
+      sessionId: peer.session.source!.sessionId,
+      sidebarOrder: peer.session.sidebarOrder ?? null,
+    }));
+  };
+
   const openMenu = (row: UnifiedRow<GhostexSession>): void => {
     const target = machineById(row.machine);
     if (target === null) return;
@@ -683,7 +704,12 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     const sessionOptions = (): void =>
       setOverlay({
         kind: 'sessionMenu',
-        ctx: { machine: target, item: sessionItemOf(target.id, session, summaryOf(target.id)), unified: true },
+        ctx: {
+          machine: target,
+          item: sessionItemOf(target.id, session, summaryOf(target.id)),
+          unified: true,
+          pinnedPeers: pinnedPeersOf(row),
+        },
         menuPath: [],
       });
     // Ask Ghostex AI's row opens its own menu first (New Chat, Earlier Chats, Change Agent), as in Project View.

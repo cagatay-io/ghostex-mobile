@@ -37,6 +37,7 @@ import {
 } from '../../components/sessions/rows';
 import { SessionKindLabelRow } from '../../components/sessions/SectionKindLabelRow';
 import { ChiefPlaceholderRow } from '../../components/sessions/ChiefRow';
+import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import GbotsRows from '../../components/sessions/GbotsRows';
 import { MessagePlusGlyph } from '../../components/sessions/icons';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
@@ -72,7 +73,6 @@ export type DrawerBlockActions = {
   toggleSessionKind: (machineId: string, item: SessionKindLabelItem) => void;
   toggleCoordinator: (machineId: string, item: SessionItem) => void;
   toggleCoordinatorOlder: (machineId: string, coordinatorKey: string) => void;
-  toggleMachineFold: (machineId: string, foldKey: string) => void;
   /** A coordinator's merged-worktrees banner was answered (CleanupBanner.tsx), on `banner.machineId`. */
   answerCleanupThreads: (banner: CleanupBannerModel, answer: WorkCleanupThreadsAnswer) => void;
   openSession: (machineId: string, item: SessionItem) => void;
@@ -165,13 +165,12 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   const sessionRow = (item: SessionItem, tag?: string, treeAnchor?: number): ReactElement => {
     const rowMachineId = item.machineId;
     const key = sessionKey(rowMachineId, item.session.sessionId);
-    const foldContainsActive = item.machineFold?.role === 'lead' && item.machineFold.containsActive;
     return (
       <SessionRow
         key={item.key}
         session={item.session}
         capabilities={item.capabilities}
-        active={selectedSessionKey === key || item.nesting?.containsActive === true || foldContainsActive}
+        active={selectedSessionKey === key || item.nesting?.containsActive === true}
         expandedGroupSurface={props.rowSurface}
         sidebarBackground={props.appearance.background}
         sidebarForeground={props.appearance.foreground}
@@ -183,7 +182,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
         worktree={item.worktree}
         onToggleThreads={() => actions.toggleCoordinator(machineId, item)}
         machineFold={item.machineFold}
-        onToggleMachineFold={(foldKey) => actions.toggleMachineFold(machineId, foldKey)}
         workActions={actions.workChipActions(rowMachineId, item)}
         sessionLinksDisplay={linksDisplay}
         dimSleeping={dimSleeping}
@@ -212,23 +210,22 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
           <View key={child.key} style={styles.homeNewChatBlock}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="New chat in Main Hub"
+              accessibilityLabel="New Chat in No project"
               style={({ pressed }) => [styles.homeNewChatRow, pressed ? homeNewChatStyles.pressed : null]}
               onPress={() => {
-                if (primary !== null) actions.launchPrimary(machineId, header, primary);
-                else actions.agentMenu(machineId, header);
+                // The header's computer (`acting`): the list's own, as the one No project starts there (Q313).
+                const [onMachine, onHeader] = acting(header);
+                if (primary !== null) actions.launchPrimary(onMachine, onHeader, primary);
+                else actions.agentMenu(onMachine, onHeader);
               }}
             >
               <View style={styles.homeNewChatIcon}>
                 <MessagePlusGlyph size={ds(14)} color={ink.muted} />
               </View>
               <Text style={[styles.homeNewChatLabel, homeNewChatStyles.label]} numberOfLines={1}>
-                New chat
+                New Chat
               </Text>
             </Pressable>
-            <Text style={[styles.homeNewChatHint, homeNewChatStyles.hint]} numberOfLines={1}>
-              Anything, no project needed
-            </Text>
           </View>
         );
       }
@@ -430,7 +427,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
           backgroundWorkCount={header.backgroundWorkCount}
           awakeCount={header.awakeCount}
           primaryAgent={primaryAgent}
-          machineIds={header.machineIds}
           folderProblem={header.folderProblem}
           onFolderMark={() => actions.folderMark(machineId, header)}
           onToggle={() => actions.toggleProject(machineId, header)}
@@ -441,12 +437,15 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
           onCreateTerminal={() => actions.createProjectTerminal(...acting(header))}
           onOpenAgentMenu={() => actions.agentMenu(...acting(header))}
           home={header.isHome === true ? { onMenu: () => actions.homeMenu(machineId, header) } : undefined}
+          noProject={header.isNoProject === true}
         />
-        {/* Main Hub before Chief of Staff's first open: its row's place (ChiefRow.tsx). */}
+        {/* Ghostex AI before Chief of Staff's first open: its row's place (ChiefRow.tsx). */}
         {header.isHome === true && !header.collapsed && header.chief === null ? (
           <ChiefPlaceholderRow
             onPress={() => actions.openHomeChief(machineId, header)}
             onLongPress={() => actions.openHomeChiefMenu(machineId, header)}
+            machineId={machineId}
+            machineLabel={homeMachineLabel(machineId)}
           />
         ) : null}
         {!header.collapsed && (card.children.length > 0 || card.gbots != null) ? projectFold(card) : null}
@@ -566,13 +565,6 @@ const styles = StyleSheet.create({
     fontWeight: '300',
     lineHeight: ds(20),
   },
-  homeNewChatHint: {
-    paddingLeft: ds(26),
-    paddingRight: ds(6),
-    paddingBottom: ds(4),
-    fontSize: ds(12),
-    fontWeight: '300',
-  },
   /* session_group_tree.rs `reach_left`: the fold reaches 12px left so the tree line sits inside it. */
   fold: {
     marginLeft: -FOLD_REACH,
@@ -632,7 +624,12 @@ const treeInkStyles = inkStyleSheets((ink) => StyleSheet.create({ line: { backgr
 const homeNewChatInkStyles = inkStyleSheets((ink) =>
   StyleSheet.create({
     label: { color: ink.muted },
-    hint: { color: ink.muted, opacity: 0.78 },
     pressed: { backgroundColor: ink.light ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)' },
   }),
 );
+
+/** A computer's name, as Ghostex AI's row before its first open shows it (CDXC:Chief 2026-11-27, Q5287 B). */
+function homeMachineLabel(machineId: string): string | undefined {
+  const record = useMachinesStore.getState().machines.find((machine) => machine.id === machineId);
+  return record === undefined ? undefined : machineDisplayLabel(record);
+}

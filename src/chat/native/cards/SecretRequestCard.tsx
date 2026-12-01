@@ -17,6 +17,7 @@ import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { arr, isTrue, str, type JsonRecord, obj } from './json';
 import { CARD_TEXT_SIZE } from './primitives';
+import { SINGLE_LINE_CARD } from '../transcript/singleLineCard';
 import { ToneButton, ToneCard } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, useOptionalNativeChatUi, type TranscriptEnv } from '../transcript/context';
@@ -68,7 +69,29 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
   const field = useMemo<SecretField>(() => ({}), []);
   useEffect(() => () => targets?.setSecretFocused(field, false), [targets, field]);
   if (!open) {
-    return <ToneCard tone="approval" icon="lock" title={str(card, 'label')} detail={str(card, 'closedLabel')} />;
+    // CDXC:Secrets 2026-11-30 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): a saved card's lock wears the
+    // done check's green, and "Got it" in its header row closes it. Desktop: `secret_request_card` in secret_request.rs.
+    return (
+      <ToneCard
+        tone="approval"
+        icon="lock"
+        iconOnTitle
+        hue={isTrue(card, 'saved') ? SINGLE_LINE_CARD.badge.fill : undefined}
+        title={str(card, 'label')}
+        detail={str(card, 'closedLabel')}
+        body={str(card, 'error').length > 0 ? [<ErrorLine key="error" message={str(card, 'error')} />] : undefined}
+        trailing={
+          isTrue(card, 'dismissible') ? (
+            <ToneButton
+              kind="secondary"
+              label={str(card, 'closeLabel')}
+              disabled={busy}
+              onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, dismiss: true })}
+            />
+          ) : undefined
+        }
+      />
+    );
   }
   const canSave = !busy && secret.trim().length > 0;
   const save = () => {
@@ -79,6 +102,7 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
     <ToneCard
       tone="approval"
       icon="lock"
+      iconOnTitle
       title={str(card, 'label')}
       detail={str(card, 'title')}
       body={[

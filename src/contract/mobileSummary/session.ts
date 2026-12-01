@@ -57,6 +57,7 @@ export type GhostexSession = {
   kind: string;
   surface: string;
   createdAt: string;
+  forkedFromSessionId?: string;
   isDraft?: true;
   /**
    * The agentbox box the session's agent runs in (`PresentationAgentbox`). `pending` is a draft
@@ -147,6 +148,13 @@ export type GhostexSession = {
   isChief: boolean;
   /** gxserver is switching it between Native and Terminal-based (`switchingHostMode`): its chat keeps its view and says so above the chat box. */
   switchingHostMode?: boolean;
+  /**
+   * A Native chat (gxserver's `nonCliMode`; absent from an older computer). Ghostex stops its idle
+   * agent by itself and starts it again when a message is sent, so it has no Sleep row, no
+   * sleeping look and opening it never wakes it, while `isSleeping` still says whether its agent
+   * runs (server/src/session_native_release.rs).
+   */
+  nonCliMode?: true;
   /** A GBot's chat (`gbotsChat`), while GBots are on: drawn under its bot's row (contract/gbots.ts). */
   gbotsChat?: GhostexGbotsChat;
   /**
@@ -328,6 +336,12 @@ export type GhostexMobileSummary = {
    * `run-action --scope global`. Without it no Global Action is shown or run.
    */
   globalQuickActionsSupported: boolean;
+  /**
+   * `capabilities.pinnedSidebarOrder === true`: the answering `ghostex` writes a pinned session's place with
+   * `pin-session --sidebar-order`, so the long-press menu offers Move to Top, Move Up, Move Down and Move to Bottom on
+   * pinned sessions (screens/sessions-screen/pinned-move.ts). Absent on older computers.
+   */
+  pinnedSidebarOrderSupported?: boolean;
   workspaceGroups: GhostexWorkspaceGroups | null;
   /** Ordered colored project collections; empty when the overlay is absent. */
   projectCollections: GhostexProjectCollection[];

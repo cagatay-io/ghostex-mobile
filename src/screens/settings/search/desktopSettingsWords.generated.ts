@@ -15,7 +15,7 @@ export type DesktopSettingWords = {
 export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords>> = {
   "agentSessionMode": {
     "title": "Session mode",
-    "subtitle": "Choose Native (faster, more stable structured host; default on new Chat-first installs; switching to Terminal-based asks first and interrupts any active turn) or Terminal-based (legacy interactive terminal, will be removed in a future release). Applies to sessions started or resumed after you change it.",
+    "subtitle": "Choose Native (faster, with live approvals; the default on new Chat-first installs; switching a chat to Terminal-based asks first and interrupts any active turn) or Terminal-based (the agent's own app in a terminal, with instant switching between Chat and Terminal). Applies to sessions started or resumed after you change it.",
     "options": [],
     "keywords": []
   },
@@ -31,9 +31,34 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "do not track"
     ]
   },
+  "antigravityIdleCompactAbove": {
+    "title": "Compact Antigravity chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
+  "antigravityIdleCompaction": {
+    "title": "Compact idle Antigravity chats",
+    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
+    "options": [],
+    "keywords": []
+  },
   "attentionAlertsFor": {
     "title": "Alert me for",
-    "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the finished sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
+    "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
     "options": [
       "All",
       "all",
@@ -66,9 +91,15 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "autopilotFlaggedRemovals": {
+    "title": "Removals Claude flags as dangerous",
+    "subtitle": "Leave for me (the default) or Approve dangerous commands after checking with supervisor model. Commands like rm -rf . that Claude's own safety check stops are never approved by Autopilot's rules. With the supervisor option, after a minute without your answer the supervisor checks the whole command, the folder it runs in and Claude's warning, then approves it or declines it and tells the agent to do it another way; if the supervisor can't answer, the card waits for you. Hard limits are still declined first. Only you can turn the supervisor option on, and only you or the supervisor can approve these cards. Shows on All but limits; on Safe steps these always wait for you. Also ghostex autopilot flagged-removals leave|supervisor.",
+    "options": [],
+    "keywords": []
+  },
   "autopilotHardLimits": {
     "title": "Hard limits it may cross",
-    "subtitle": "With All but limits only. Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, post publicly. Sign-ins, 2FA, identity checks and payments are never done.",
+    "subtitle": "With All but limits only. Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, change files outside the project, post publicly. Sign-ins, 2FA, identity checks and payments are never done.",
     "options": [],
     "keywords": []
   },
@@ -97,8 +128,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "chatComposerContextRing": {
-    "title": "Context ring in the chat box",
-    "subtitle": "Show how full the agent's context is as a ring in the chat box. Off, it stays in ••• › More › Context window.",
+    "title": "Context ring in the phone's chat box",
+    "subtitle": "Show how full the agent's context is as a ring in the phone's chat box. Off, it stays in ••• › More. On the computer the Session Details button at the top of the window shows it.",
     "options": [],
     "keywords": []
   },
@@ -127,14 +158,33 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "chiefShowOnAllSpaces": {
-    "title": "Show Main Hub on all Spaces",
-    "subtitle": "Show Main Hub and your home folder's sessions at the top of every Space. Off, they stay at the top of the Space you moved them to.",
+    "title": "Show Ghostex AI on all Spaces",
+    "subtitle": "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.",
     "options": [],
+    "keywords": []
+  },
+  "claudeCodeIdleCompactAbove": {
+    "title": "Compact Claude Code chats above",
+    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
     "keywords": []
   },
   "claudeIdleCompactAbove": {
     "title": "Compact chats above",
-    "subtitle": "The size at and above which Claude Code compacts an idle chat, and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. Claude Code's default is 200K.",
+    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for its idle compaction; Inherit there follows this one.",
     "options": [
       "100K",
       "100000",
@@ -199,7 +249,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "completionSound": {
     "title": "Agent finished sound",
-    "subtitle": "The sound when an agent finishes a task or needs you, or Off.",
+    "subtitle": "The sound when an agent finishes a task, or Off.",
     "options": [
       "Off",
       "off",
@@ -375,7 +425,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "experiencePreset": {
     "title": "Experience",
-    "subtitle": "How many buttons and details Ghostex shows. Chill: a simple chat box and a calm chat. Regular: pick the model, the mode and the effort as you chat. Advanced: for people who use terminals more. Pick one to try it in the preview first; nothing changes until Apply. Each area below follows it; change one and it says Custom.",
+    "subtitle": "How many buttons and details Ghostex shows. Chill: a simple chat box and a calm chat. Regular: pick the model, the mode and the effort as you chat. Advanced: for people who use terminals more, and it shows the Power User Flags at the bottom of Settings pages. Pick one to try it in the preview first; nothing changes until Apply. Each area below follows it; change one and it says Custom.",
     "options": [
       "Chill",
       "chill",
@@ -401,6 +451,31 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Custom",
       "custom"
     ],
+    "keywords": []
+  },
+  "grokIdleCompactAbove": {
+    "title": "Compact Grok Build chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
+  "grokIdleCompaction": {
+    "title": "Compact idle Grok Build chats",
+    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
+    "options": [],
     "keywords": []
   },
   "groupSessionsByTags": {
@@ -490,6 +565,31 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "offerCompactBeforeSending": {
     "title": "Offer to compact long chats before sending",
     "subtitle": "When a chat is at or above Compact chats above and its prompt cache has expired, pressing Enter offers to compact it first to save usage (Option + Enter). For every agent with a compact command.",
+    "options": [],
+    "keywords": []
+  },
+  "opencodeIdleCompactAbove": {
+    "title": "Compact OpenCode chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
+  "opencodeIdleCompaction": {
+    "title": "Compact idle OpenCode chats",
+    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
     "options": [],
     "keywords": []
   },
@@ -1874,6 +1974,86 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Push-to-talk",
       "pushToTalk"
     ],
+    "keywords": []
+  },
+  "voiceAgentLanguage": {
+    "title": "Language",
+    "subtitle": "The language the voice agent speaks and listens for, English by default. Same as the calling device follows the language of the phone or computer that starts the call, and English when that language isn't one the agent speaks. A change applies to your next call.",
+    "options": [],
+    "keywords": []
+  },
+  "voiceAgentReadCode": {
+    "title": "Code",
+    "subtitle": "Summarize: the agent describes code in a few words and never reads it out. Omit: it only says there is code. The provider still gets the text the code is in.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadCommands": {
+    "title": "Commands",
+    "subtitle": "Summarize: the agent says in a few words what an approval's command does. Omit: Ghostex doesn't send an approval's command to the voice provider, and the agent says it is hidden. Where the approval can be answered by voice, you can still approve or deny it without hearing it; some approvals can only be answered in the terminal. Chat text still reaches the provider and can contain the command: a session's own messages, which the agent reads when you ask and, in a call about one session, at its start.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadDiffs": {
+    "title": "Diffs",
+    "subtitle": "Summarize: the agent says in a few words what an approval would change. Omit: Ghostex doesn't send an approval's change to the voice provider, and the agent says it is hidden. Where the approval can be answered by voice, you can still approve or deny it without hearing it; some approvals can only be answered in the terminal. Chat text still reaches the provider and can contain the change: a session's own messages, which the agent reads when you ask and, in a call about one session, at its start.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadLongAnswers": {
+    "title": "Long answers",
+    "subtitle": "Summarize: the agent retells a long message in its own words. Omit: it only says the message is long, and you read it in the app. The provider still gets the message.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadPaths": {
+    "title": "File paths",
+    "subtitle": "Summarize: the agent names files and folders in a few words and never reads a path out. Omit: it leaves them out. The provider still gets the text the paths are in.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadQuestions": {
+    "title": "Questions and options",
+    "subtitle": "Whole: the agent says a question and every option in plain words, summarizing code, paths, commands and links inside them. Summarize: the gist in a few words. Omit: it only says that a question waits; you answer by the option's number or in the app. The provider still gets the question's text. Long questions and options can be shortened. What a session waits on, as the agent lists it, can carry a question's words in full.",
+    "options": [
+      "Whole",
+      "whole",
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentTurnWords": {
+    "title": "Turn words",
+    "subtitle": "The words that end your turn, separated by commas, for one language at a time: English \"reply\", \"over\" and \"go ahead\", German \"fertig\" and \"antworte\", and the English ones for any other language until you set some. Up to 8, each up to 40 characters. Reset to defaults puts that language's own words back.",
+    "options": [],
     "keywords": []
   },
   "workspaceBackgroundColor": {

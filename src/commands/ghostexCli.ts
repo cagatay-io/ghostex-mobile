@@ -83,7 +83,13 @@ export function attachCommand(sessionId: string, projectId?: string): string {
   return `ghostex attach --session-id ${shellQuote(requireId(sessionId, 'session id'))}${projectFlag(projectId)}`;
 }
 
-export type SessionAction = 'focus' | 'wake' | 'sleep' | 'kill' | 'acknowledge-session-attention';
+export type SessionAction =
+  | 'focus'
+  | 'wake'
+  | 'sleep'
+  | 'kill'
+  | 'acknowledge-session-attention'
+  | 'mark-session-unread';
 
 /**
  * Lifecycle/focus actions: `ghostex <action> --session-id <id> [--project-id <id>] --json`.
@@ -91,7 +97,14 @@ export type SessionAction = 'focus' | 'wake' | 'sleep' | 'kill' | 'acknowledge-s
  * remote commands.
  */
 export function sessionActionCommand(action: SessionAction, sessionId: string, projectId?: string): string {
-  const supported: readonly SessionAction[] = ['focus', 'wake', 'sleep', 'kill', 'acknowledge-session-attention'];
+  const supported: readonly SessionAction[] = [
+    'focus',
+    'wake',
+    'sleep',
+    'kill',
+    'acknowledge-session-attention',
+    'mark-session-unread',
+  ];
   if (!supported.includes(action)) {
     throw new Error(`Unsupported Ghostex session action: ${action as string}`);
   }
@@ -128,6 +141,18 @@ export function renameSessionCommand(sessionId: string, title: string, projectId
   return (
     `ghostex rename-session --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
     `${projectFlag(projectId)} --title=${shellQuote(title)} --json`
+  );
+}
+
+/**
+ * Move to project: `ghostex move-session-to-project --session-id <id> --project-id <id> --to <project id> --json`,
+ * for a chat in No project (screens/sessions-screen/move-to-project.ts). Answers `{ok, session}`, the chat where it is
+ * now.
+ */
+export function moveSessionToProjectCommand(sessionId: string, projectId: string, targetProjectId: string): string {
+  return (
+    `ghostex move-session-to-project --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    `${projectFlag(projectId)} --to ${shellQuote(requireId(targetProjectId, 'project id'))} --json`
   );
 }
 
@@ -600,10 +625,13 @@ export function parkSessionCommand(sessionId: string, projectId: string, parked:
 }
 
 /** Pin/unpin: `ghostex pin-session --session-id <id> --pinned <bool> --json`. */
-export function pinSessionCommand(sessionId: string, pinned: boolean): string {
+export function pinSessionCommand(sessionId: string, pinned: boolean, sidebarOrder?: number): string {
+  // `--sidebar-order`: a pinned row's place (screens/sessions-screen/pinned-move.ts); only computers whose summary
+  // announces `pinnedSidebarOrder` are sent it.
+  const order = pinned && sidebarOrder !== undefined ? ` --sidebar-order ${Math.round(sidebarOrder)}` : '';
   return (
     `ghostex pin-session --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
-    ` --pinned ${pinned ? 'true' : 'false'} --json`
+    ` --pinned ${pinned ? 'true' : 'false'}${order} --json`
   );
 }
 
@@ -662,7 +690,7 @@ export function restartSessionCommand(sessionId: string): string {
 
 /**
  * Fork: `ghostex fork-session --session-id <id> [--message-id <id>] --json` (daemon-side fork). With a message id the
- * fork's conversation ends at that message (a chat message's Fork from here, Claude Code only).
+ * fork's conversation ends at that message (a chat message's Fork from here).
  */
 export function forkSessionCommand(sessionId: string, messageId?: string): string {
   const base = `ghostex fork-session --session-id ${shellQuote(requireId(sessionId, 'session id'))}`;
@@ -671,6 +699,16 @@ export function forkSessionCommand(sessionId: string, messageId?: string): strin
       ? ` --message-id ${shellQuote(requireId(messageId, 'message id'))}`
       : '';
   return `${base}${atMessage} --json`;
+}
+
+/**
+ * Bring back a fork to its parent chat: `ghostex bring-back-fork --session-id <id> [--project-id <id>] --json`.
+ */
+export function bringBackForkCommand(sessionId: string, projectId?: string): string {
+  return (
+    `ghostex bring-back-fork --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    `${projectFlag(projectId)} --json`
+  );
 }
 
 /**
@@ -755,6 +793,11 @@ export function acknowledgeAttentionCommand(sessionId: string): string {
   return (
     `ghostex acknowledge-session-attention --session-id` + ` ${shellQuote(requireId(sessionId, 'session id'))} --json`
   );
+}
+
+/** Mark unread: `ghostex mark-session-unread --session-id <id> [--project-id <id>] --json`. */
+export function markSessionUnreadCommand(sessionId: string, projectId?: string): string {
+  return sessionActionCommand('mark-session-unread', sessionId, projectId);
 }
 
 export type DelayedSendTrigger = 'afterDelay' | 'agentStops' | 'allAgentsStop';
@@ -1181,6 +1224,8 @@ export type FindPromptsSearchOptions = {
   agents?: readonly string[];
   groupByDay?: boolean;
   includeFacets?: boolean;
+  /** Every agent this phone can show; gxserver sends rows of a newer agent only when it is named here. */
+  knownAgents?: readonly string[];
   limit?: number;
   offset?: number;
   project?: string;
@@ -1206,6 +1251,9 @@ export function searchAgentPromptsCommand(options?: FindPromptsSearchOptions): s
   if (project.length > 0) parts.push(`--project ${shellQuote(project)}`);
   const agents = options?.agents ?? [];
   if (agents.length > 0) parts.push(`--agents ${shellQuote(agents.join(','))}`);
+  // An older `ghostex` ignores this flag and sends the agents every phone knows.
+  const knownAgents = options?.knownAgents ?? [];
+  if (knownAgents.length > 0) parts.push(`--known-agents ${shellQuote(knownAgents.join(','))}`);
   if (options?.groupByDay !== undefined) {
     parts.push(`--group-by-day ${options.groupByDay ? 'true' : 'false'}`);
   }
@@ -1260,6 +1308,8 @@ export function previousSessionsCommand(options: {
   cursor?: string;
   projectId?: string;
   limit: number;
+  /** Also match what was said in each chat (`--chat-search`); an older ghostex ignores it. */
+  chatSearch?: boolean;
 }): string {
   const parts = ['ghostex previous-sessions'];
   const query = options.query?.trim() ?? '';
@@ -1269,6 +1319,7 @@ export function previousSessionsCommand(options: {
   const projectId = options.projectId?.trim() ?? '';
   if (projectId.length > 0) parts.push(`--project-id ${shellQuote(projectId)}`);
   parts.push(`--limit ${Math.max(1, Math.floor(options.limit))}`);
+  if (options.chatSearch === true && query.length > 0) parts.push('--chat-search');
   parts.push('--json');
   return parts.join(' ');
 }

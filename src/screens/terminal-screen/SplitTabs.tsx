@@ -14,7 +14,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { NativeChatScreenProps } from '../../chat/native/NativeChatScreen';
 import { showSuggestedSessionLinks } from '../../chat/native/sessionLinks';
-import type { TabSwipe } from '../../chat/native/TabSwipe';
+import { TabSwipeView, type TabSwipe } from '../../chat/native/TabSwipe';
 import TerminalStateOverlay from '../../components/terminal/TerminalStateOverlay';
 import TerminalTabsBar from '../../components/terminal/TerminalTabsBar';
 import { ChatDropZone, type TabDrag } from '../../components/terminal/tabDrag/TabDrag';
@@ -131,6 +131,8 @@ export function SplitChatPanes({ tabs, view, dividerColor, onFocus, renderPane, 
 export type SplitPaneChatProps = {
   tab: TerminalTab;
   focused: boolean;
+  /** Whether the terminal screen is the focused screen (the chat's `screenFocused`). */
+  screenFocused: boolean;
   /** This side's tabs, for the transcript's sideways swipe between them. */
   sideKeys: readonly string[];
   onSelect: (sessionKey: string) => void;
@@ -166,6 +168,7 @@ function useFocusedRequests(requestId: number, focused: boolean): number {
 export function SplitPaneChat({
   tab,
   focused,
+  screenFocused,
   sideKeys,
   onSelect,
   hostActions,
@@ -211,17 +214,22 @@ export function SplitPaneChat({
           onRetry={() => void useTerminalStore.getState().reopenTab(tab.sessionKey)}
           onReconnect={() => void useTerminalStore.getState().reopenTab(tab.sessionKey)}
           onResetConnection={() => void useInventoryStore.getState().retryMachine(tab.machineId)}
+          swipe={tabSwipe}
         />
       </View>
     );
   }
   if (machine === null) {
+    // Swipes to the side's neighbouring tab like its chats and its terminal's state screen (CDXC:Mobile 2026-11-29 in
+    // `TerminalStateOverlay.tsx`); a tap still shows the terminal.
     return (
-      <Pressable accessibilityRole="button" style={styles.noChat} onPress={() => onSwitchToTerminal(tab.sessionKey)}>
-        <Text style={[styles.noChatText, { color: textColor }]}>
-          {`${tab.title} has no chat view here. Tap to show its terminal on the whole screen.`}
-        </Text>
-      </Pressable>
+      <TabSwipeView swipe={tabSwipe} entranceKey={tab.sessionKey}>
+        <Pressable accessibilityRole="button" style={styles.noChat} onPress={() => onSwitchToTerminal(tab.sessionKey)}>
+          <Text style={[styles.noChatText, { color: textColor }]}>
+            {`${tab.title} has no chat view here. Tap to show its terminal on the whole screen.`}
+          </Text>
+        </Pressable>
+      </TabSwipeView>
     );
   }
   return (
@@ -234,6 +242,7 @@ export function SplitPaneChat({
       hostActions={hostActions}
       onHostAction={onHostAction}
       visible
+      screenFocused={screenFocused}
       openSearchRequestId={searchRequests}
       openSessionNoteRequestId={noteRequests}
       onQueueCountChange={focused ? onQueueCountChange : undefined}

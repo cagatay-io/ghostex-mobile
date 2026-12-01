@@ -5,7 +5,9 @@
  */
 
 import { memo, useContext, useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+
+import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 import Animated, {
   Easing,
   FadeIn,
@@ -45,6 +47,7 @@ import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
 import { InterAgentCard, SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { estimatedLines, StartupDelivery, SuppressedRow, SystemCard } from './SystemRows';
 import { MESSAGE_PART_GAP, MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
@@ -136,10 +139,10 @@ function ApiErrorRow({ message }: { message: ProjectedMessage }) {
 }
 
 /**
- * The transcript menu of a message (desktop's right press), with the message's own text as the
- * selection and its own actions (`actions`) under Copy and Add to Chat: a hold beside the words or
- * the selection menu's More opens it (`messageSelection.tsx`). The
- * main transcript and the subagent viewer share the menu (`TranscriptMenu.tsx`).
+ * The transcript menu of a message (desktop's right press): a hold beside the words opens the
+ * message's own rows (Copy for its whole text, then `actions`), the selection menu's More the
+ * selection rows for the selected words (`messageSelection.tsx`, `TranscriptMenu.tsx`). The
+ * main transcript and the subagent viewer share the menu.
  */
 function useMessageMenu(
   message: ProjectedMessage,
@@ -148,7 +151,12 @@ function useMessageMenu(
   const selection = messageMenuSelection(message);
   return selection !== null
     ? (selectedWords?: string) =>
-        openTranscriptMenu({ selection, actions, ...(selectedWords !== undefined ? { selectedWords } : {}) })
+        openTranscriptMenu({
+          selection,
+          actions,
+          message: true,
+          ...(selectedWords !== undefined ? { selectedWords } : {}),
+        })
     : undefined;
 }
 
@@ -440,6 +448,19 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
           <WorkflowCards ids={message.workflows} />
         </View>
       ) : null}
+      {!inWorkFold && arr(message.plans).length > 0 ? (
+        <View
+          style={{
+            marginTop: cardStackMargin(
+              callsCard || questionCards || sentCards || gbotCards || arr(message.workflows).length > 0,
+              MESSAGE_PART_GAP,
+              cardGap,
+            ),
+          }}
+        >
+          <PlanCards plans={message.plans} />
+        </View>
+      ) : null}
       {hasReplyActions(message, flags.finalIds) ? <ReplyActions message={message} flush={flush} work={work} /> : null}
       {/* Agent work Quiet: the opened work sits right under the reply's time row. */}
       {work !== null && work.open ? work.steps : null}
@@ -595,7 +616,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
           style={[styles.boxedThoughtBody, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}
         >
           <View style={styles.boxedThoughtProse}>
-            <ScrollView
+            <NestedVerticalScroll
               ref={scroll}
               style={styles.thinkingScroll}
               nestedScrollEnabled
@@ -613,7 +634,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
                 color={lane}
                 headingColor={mutedThinking ? lane : undefined}
               />
-            </ScrollView>
+            </NestedVerticalScroll>
           </View>
           {calls !== undefined ? <BoxedCardToolRows message={message} /> : null}
         </Animated.View>
@@ -679,7 +700,7 @@ function SlimThinkingLine({ id, body, message }: { id: string; body: string; mes
       {open && expandable ? (
         <View style={styles.thinkingInset}>
           <DisclosureBody onCollapse={toggle} label="Collapse thinking" gap={4}>
-            <ScrollView
+            <NestedVerticalScroll
               ref={scroll}
               style={styles.thinkingScroll}
               nestedScrollEnabled
@@ -697,7 +718,7 @@ function SlimThinkingLine({ id, body, message }: { id: string; body: string; mes
                 color={lane}
                 headingColor={mutedThinking ? lane : undefined}
               />
-            </ScrollView>
+            </NestedVerticalScroll>
           </DisclosureBody>
         </View>
       ) : null}

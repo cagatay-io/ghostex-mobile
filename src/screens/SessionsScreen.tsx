@@ -21,11 +21,11 @@ import {
   BackHandler,
   Platform,
   Pressable,
-  RefreshControl,
   Text,
   View,
   type ViewInstance,
 } from 'react-native';
+import { RefreshControl } from 'react-native-gesture-handler';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
@@ -117,6 +117,7 @@ import { createSessionInGroupCommand } from '../commands/ghostexCli';
 import { countTileStatus, machineSessionCounts, sessionItemCoordinatorKey } from '../contract/grouping';
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
+  ContextMenuCopy,
   DuoChromeCopy,
   NewSessionCopy,
   ProgressCopy,
@@ -190,6 +191,7 @@ import { useWallPreviews } from './wall/useWallPreviews';
 import WallSwitch from './wall/WallSwitch';
 import { foldedOuterDisplay, triageSessions, unifiedTriageWaits, type TriageWait } from './triage/model';
 import TriageSection from './triage/TriageSection';
+import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
@@ -202,6 +204,12 @@ const MAIN_HUB_NOTES: ContextMenuItem[] = [
   })),
   { kind: 'separator', key: 'main-hub-note-end' },
 ];
+
+/**
+ * How long a session menu closed by a row that waits for it (`afterSessionMenu`) may take to report its dismissal
+ * before the row's work is dropped: a working value, well over the menu's fade.
+ */
+const SESSION_MENU_DISMISS_LIMIT_MS = 1500;
 
 export default function SessionsScreen({ navigation }: Props) {
   const headerPlacement = useHeaderPlacement();
@@ -253,9 +261,60 @@ export default function SessionsScreen({ navigation }: Props) {
     [sidebarAppearance.background],
   );
 
-  const [overlay, setOverlay] = useState<Overlay>(NONE);
+  const [overlay, setOverlayState] = useState<Overlay>(NONE);
   /** What a pick in the agent menu's project list opens once the sheet has gone. */
   const afterProjectSheet = useRef<(() => void) | null>(null);
+  /**
+   * What a session menu row starts once the menu has gone (iOS), and that menu, drawn hidden until its dismissal
+   * reports back. Such a row presents a modal of its own (Make Main Coordinator's progress), and a presentation
+   * started while the menu's modal is still dismissing can throw or never settle (ContextMenu `onDismissed`).
+   * Unmounted at once, as every other row still has it, the menu never reports its dismissal. Android has no
+   * `onDismiss`, so the work runs at once.
+   *
+   * While such a menu is going, a long press opens no session menu: a menu opened over the dismissing one would
+   * take its place, and its dismissal would no longer say which menu had gone. If the dismissal is not reported
+   * within `SESSION_MENU_DISMISS_LIMIT_MS`, the work is dropped, never started, and the notice says so.
+   */
+  const afterSessionMenu = useRef<(() => void) | null>(null);
+  const sessionMenuDismissLimit = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [closingSessionMenu, setClosingSessionMenu] = useState<Extract<Overlay, { kind: 'sessionMenu' }> | null>(
+    null,
+  );
+  const setOverlay = useCallback((next: Overlay): void => {
+    if (next.kind === 'sessionMenu' && afterSessionMenu.current !== null) return;
+    setOverlayState(next);
+  }, []);
+  const closeSessionMenuThen = (work: () => void): void => {
+    const shown = overlay.kind === 'sessionMenu' ? overlay : null;
+    setOverlay(NONE);
+    if (Platform.OS !== 'ios' || shown === null) {
+      work();
+      return;
+    }
+    afterSessionMenu.current = work;
+    setClosingSessionMenu(shown);
+    sessionMenuDismissLimit.current = setTimeout(() => {
+      sessionMenuDismissLimit.current = null;
+      afterSessionMenu.current = null;
+      setClosingSessionMenu(null);
+      setTransientStatus(ContextMenuCopy.notStarted);
+    }, SESSION_MENU_DISMISS_LIMIT_MS);
+  };
+  const onSessionMenuDismissed = (): void => {
+    if (sessionMenuDismissLimit.current !== null) clearTimeout(sessionMenuDismissLimit.current);
+    sessionMenuDismissLimit.current = null;
+    const work = afterSessionMenu.current;
+    afterSessionMenu.current = null;
+    setClosingSessionMenu(null);
+    work?.();
+  };
+  useEffect(
+    () => () => {
+      if (sessionMenuDismissLimit.current !== null) clearTimeout(sessionMenuDismissLimit.current);
+    },
+    [],
+  );
+  const sessionMenu = overlay.kind === 'sessionMenu' ? overlay : closingSessionMenu;
   /** New session › Cloud Box with the computer off: the first message the phone starts the box with. */
   const [phoneBoxStart, setPhoneBoxStart] = useState<PhoneBoxStart | null>(null);
   // New session › Where (This computer or Cloud Box) for the project whose agent menu is open.
@@ -523,9 +582,15 @@ export default function SessionsScreen({ navigation }: Props) {
    */
   const storedTagFilters = useTagFilterStore((state) => state.filters);
   useEffect(() => void useTagFilterStore.getState().hydrate(), []);
+  // Session Tags off on the computer (`sessions/sessionTagsSwitch.ts`): no tag rows, and a stored filter filters
+  // nothing until it is turned back on.
+  const sessionTagsOn = sessionTagsOnIn(selectedSummary);
   const offeredTagFilters = useMemo(
-    () => enabledVisibleTagFilters(selectedSummary?.sessionTagListItems, selectedSummary?.customSessionTags ?? null),
-    [selectedSummary?.sessionTagListItems, selectedSummary?.customSessionTags],
+    () =>
+      sessionTagsOn
+        ? enabledVisibleTagFilters(selectedSummary?.sessionTagListItems, selectedSummary?.customSessionTags ?? null)
+        : [],
+    [sessionTagsOn, selectedSummary?.sessionTagListItems, selectedSummary?.customSessionTags],
   );
   const tagFilters = useMemo(
     () => storedTagFilters.filter((filter) => offeredTagFilters.includes(filter)),
@@ -562,7 +627,6 @@ export default function SessionsScreen({ navigation }: Props) {
           expandedCoordinatorsByMachine: collapse.expandedCoordinatorsByMachine,
           expandedCoordinatorOlderByMachine: collapse.expandedCoordinatorOlderByMachine,
           expandedParkedSessionKeysByMachine: collapse.expandedParkedSessionKeysByMachine,
-          expandedMachineFoldsByMachine: collapse.expandedMachineFoldsByMachine,
           expandedDraftSessionKeysByMachine: collapse.expandedDraftSessionKeysByMachine,
         },
       }),
@@ -582,7 +646,6 @@ export default function SessionsScreen({ navigation }: Props) {
       collapse.expandedCoordinatorsByMachine,
       collapse.expandedCoordinatorOlderByMachine,
       collapse.expandedParkedSessionKeysByMachine,
-      collapse.expandedMachineFoldsByMachine,
       collapse.expandedDraftSessionKeysByMachine,
       sessionListNowMs,
       spaceCountsNowMs,
@@ -859,6 +922,7 @@ export default function SessionsScreen({ navigation }: Props) {
     runSessionCommand,
     sessionsForProject,
     setOverlay,
+    closeSessionMenuThen,
     setTransientStatus,
     workChipActions,
   });
@@ -1179,7 +1243,6 @@ export default function SessionsScreen({ navigation }: Props) {
     toggleSessionKind: (machineId, item) => collapse.toggleSessionKind(machineId, item.kindCollapseKey),
     toggleCoordinator: (machineId, item) => collapse.toggleCoordinator(machineId, sessionItemCoordinatorKey(item)),
     toggleCoordinatorOlder: (machineId, coordinatorKey) => collapse.toggleCoordinatorOlder(machineId, coordinatorKey),
-    toggleMachineFold: (machineId, foldKey) => collapse.toggleMachineFold(machineId, foldKey),
     answerCleanupThreads: (banner, answer) =>
       withMachine(banner.machineId, (target) => answerCleanupThreads(target, banner.coordinator, answer)),
     openSession: (machineId, item) => withMachine(machineId, (target) => void attach(target, item.session)),
@@ -1848,21 +1911,26 @@ export default function SessionsScreen({ navigation }: Props) {
         visible={sessionSearch !== null}
         machines={machines}
         projectHistory={sessionSearch?.kind === 'projectHistory' ? sessionSearch.scope : null}
-        onOpen={(target, session) => {
+        onOpen={(target, session, chatSearchQuery) => {
           setSessionSearch(null);
           // A result can come from another computer; show that computer's list, as if the row had been tapped there.
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, session.sessionId);
-          void attach(target, session);
+          void attach(target, session, chatSearchQuery ? { chatSearchQuery } : undefined);
         }}
-        onRestore={async (target, closed) => {
+        onRestore={async (target, closed, chatSearchQuery) => {
           // A failure here stays in the search panel, which shows it under the field.
           const restored = await restoreClosedSession(target, closed);
           await refreshMachine(target);
           setSessionSearch(null);
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, restored.sessionId);
-          void attachCreated(target, restored.sessionId).catch((error: unknown) => {
+          void attachCreated(
+            target,
+            restored.sessionId,
+            undefined,
+            chatSearchQuery ? { chatSearchQuery, projectId: restored.projectId } : undefined,
+          ).catch((error: unknown) => {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
         }}
@@ -1872,6 +1940,8 @@ export default function SessionsScreen({ navigation }: Props) {
       <SessionsScreenOverlays
         overlay={overlay}
         setOverlay={setOverlay}
+        sessionMenu={sessionMenu}
+        onSessionMenuDismissed={onSessionMenuDismissed}
         navigation={navigation}
         actions={actions}
         menus={menus}

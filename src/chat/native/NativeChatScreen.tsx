@@ -25,6 +25,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Keyboard,
   Linking,
   Platform,
@@ -93,7 +94,7 @@ import { ModelMenuSheet } from './composer/ModelMenuSheet';
 import type { MenuRow } from './composer/MenuSheet';
 import { attachIntakeImages } from './composer/imageIntake';
 import { SavedPromptsSheet } from './composer/SavedPromptsSheet';
-import { openForkBranch, runCommandInTerminal, takeLaunchDraft } from './sessionShell';
+import { openForkBranch, runCommandInTerminal, takeLaunchDraft, takeSessionChatSearch } from './sessionShell';
 import {
   DictatedFormBoxes,
   NativeChatUiProvider,
@@ -138,6 +139,11 @@ export type NativeChatScreenProps = {
    * nothing, takes no touches, closes its sheets and the keyboard, and tells the core it is hidden.
    */
   parked?: boolean;
+  /**
+   * Whether the screen this chat is on is the focused one (the navigator's `isFocused`): another screen pushed over it
+   * leaves the chat mounted and `visible`, but out of the reader's sight, so it shows no question Reply.
+   */
+  screenFocused?: boolean;
   /** Bumped by the terminal header's Search Conversation; each new value opens the search bar. */
   openSearchRequestId?: number;
   /** Bumped by the header's Session Note; each new value opens the note. */
@@ -145,6 +151,11 @@ export type NativeChatScreenProps = {
   /** The Ghostex queue's length, for the terminal view's "Queued: N" button. Never called before
    * the machine reports a queue at all. */
   onQueueCountChange?: (count: number) => void;
+  /**
+   * Whether the chat box shows (no question card in its place): it then keeps the bottom inset inside its own
+   * background, so the terminal screen drops its spacer below the chat.
+   */
+  onComposerShownChange?: (shown: boolean) => void;
   /** The session's links for the working card's Links pill and the tap that opens their sheet. */
   links?: PillsStripLinks | null;
   /**
@@ -168,9 +179,11 @@ export default function NativeChatScreen({
   onHostAction,
   visible,
   parked = false,
+  screenFocused = true,
   openSearchRequestId = 0,
   openSessionNoteRequestId = 0,
   onQueueCountChange,
+  onComposerShownChange,
   links = null,
   inPane = false,
   focusRequestId = 0,
@@ -645,6 +658,13 @@ export default function NativeChatScreen({
     handledSearch.current = openSearchRequestId;
     if (openSearchRequestId > 0) chat.dispatch({ type: 'searchOpen' });
   }, [chat, openSearchRequestId]);
+  // A chat-text result picked in Sessions search arms Find on the matched words; start it once
+  // this chat is shown (both on a fresh mount and when returning to a parked warm tab).
+  useEffect(() => {
+    if (!visible || !screenFocused || chat.state === null) return;
+    const pending = takeSessionChatSearch(machine.id, projectId, sessionId);
+    if (pending !== null) chat.dispatch({ type: 'searchOpen', query: pending });
+  }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
     if (openSessionNoteRequestId === handledNote.current) return;
@@ -685,6 +705,14 @@ export default function NativeChatScreen({
 
   // An image dropped anywhere on the chat view joins the draft, as the attach button adds one.
   const composerShown = !questionReplacesComposer(document);
+  // The chat box keeps the bottom inset inside its own background (`NativeComposer`'s dock), so the screen keeps none
+  // below the chat while it shows; a question card in its place leaves the screen's spacer as it was.
+  useEffect(() => {
+    onComposerShownChange?.(composerShown);
+  }, [composerShown, onComposerShownChange]);
+  // More actions' Expand: the chat box fills the chat (`NativeComposer`'s `expanded`); another session starts collapsed.
+  const [composerExpanded, setComposerExpanded] = useState(false);
+  useEffect(() => setComposerExpanded(false), [sessionId]);
   // The sheet outlives the composer when a live question replaces it, including during modal dismissal.
   const [pillMenu, setPillMenu] = useState<string | null>(null);
   // The card a board pill in the chat asked to see (gx-chat-core `show_item`): the board opens at
@@ -729,6 +757,30 @@ export default function NativeChatScreen({
   const seenFocus = useRef<number | null | undefined>(undefined);
   // Before the chat has a document there is no tap to see yet; the first document's focus counts as seen.
   const hasDocument = document !== null;
+  // Screen reader announcements (gx-chat-core `announcements.rs`): speak each new `seq` once while
+  // this chat is open and not parked. The first document's seq counts as seen so opening a warm
+  // chat never re-speaks an earlier announcement.
+  const announcement = document?.announcement ?? null;
+  const announcementSeq = announcement?.seq ?? null;
+  const announcementText = announcement?.text ?? '';
+  const seenAnnouncementSeq = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    seenAnnouncementSeq.current = undefined;
+  }, [sessionId]);
+  useEffect(() => {
+    if (!hasDocument) return;
+    if (seenAnnouncementSeq.current === undefined) {
+      seenAnnouncementSeq.current = announcementSeq ?? 0;
+      return;
+    }
+    if (announcementSeq === null || announcementSeq <= seenAnnouncementSeq.current) {
+      return;
+    }
+    seenAnnouncementSeq.current = announcementSeq;
+    if (!parked && announcementText.length > 0) {
+      AccessibilityInfo.announceForAccessibility(announcementText);
+    }
+  }, [hasDocument, parked, announcementSeq, announcementText]);
   useEffect(() => {
     if (!hasDocument) return;
     if (seenFocus.current === undefined || focusSeq === null || focusSeq === seenFocus.current) {
@@ -767,7 +819,7 @@ export default function NativeChatScreen({
       : Math.round(
           composerFrame.height -
             composerFrame.transcriptTop -
-            TRANSCRIPT_KEPT_IN_VIEW -
+            (composerExpanded ? 0 : TRANSCRIPT_KEPT_IN_VIEW) -
             (composerFrame.composerTop - composerFrame.transcriptBottom),
         );
 
@@ -814,7 +866,13 @@ export default function NativeChatScreen({
   const subagentOpen = document?.subagent !== undefined && document.subagent !== null;
 
   return (
-    <NativeChatUiProvider chat={chat} shown={visible} sessionId={sessionId}>
+    <NativeChatUiProvider
+      chat={chat}
+      shown={visible}
+      sessionId={sessionId}
+      projectId={projectId}
+      inView={visible && !parked && screenFocused}
+    >
       <ForkFromMessageProvider value={forkFromMessage}>
         <DictatedFormBoxes chat={chat} />
         <ChatPlacementProvider value={placement}>
@@ -929,6 +987,8 @@ export default function NativeChatScreen({
                     sleeping={sleeping}
                     voiceAgent={voiceAgent}
                     holdSend={switchingToTerminal}
+                    expanded={composerExpanded}
+                    onExpandedChange={setComposerExpanded}
                     {...(composerRoom !== undefined ? { room: composerRoom } : {})}
                     {...(document !== null
                       ? {
@@ -1264,7 +1324,7 @@ function useChatViewRequests(
               });
             } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'agents') {
               // The model picker's "+": this computer's Agent CLIs, where agents are installed.
-              navigation.navigate('MachineForm', { machineId, section: 'tools' });
+              navigation.navigate('MachineSection', { machineId, section: 'tools' });
             } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'connectors') {
               // The Session details panel's Connectors Manage: the phone has no Connectors settings.
               show('Open Settings › Connectors in Ghostex on your computer.', false, 'Connectors');
