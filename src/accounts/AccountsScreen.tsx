@@ -222,7 +222,11 @@ export default function AccountsScreen({ navigation, route }: Props) {
       if (!answer.ok) {
         setAgyReconnect(false);
         if (answer.unreachable) setReading({ kind: 'unreachable' });
-        else setAgyError(answer.message);
+        else {
+          setAgyError(answer.message);
+          // A refused Sign in may have found it signed in some other way: the list reads it again.
+          read(true);
+        }
         return;
       }
       const signIn = answer.value;
