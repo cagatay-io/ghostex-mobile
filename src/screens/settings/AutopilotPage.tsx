@@ -64,6 +64,11 @@ type Config = {
    * predates it, which hides the row. Only the user turns the supervisor option on; the phone is the user's device.
    */
   flaggedRemovals?: 'leaveForMe' | 'askSupervisor';
+  /**
+   * "GitHub commands" (server/src/autopilot/config.rs `GhCommands`): what Autopilot does with the gh commands that
+   * change something on GitHub. Absent on a computer whose Ghostex predates it, which hides the row.
+   */
+  ghCommands?: 'allowAll' | 'checkSupervisor' | 'holdRisky';
   /** The old two choices, still saved alongside `supervisorPick` (`custom` for any other pick). */
   supervisor: 'opusMedium' | 'solHigh' | 'custom';
   sweepSeconds: number;
@@ -103,6 +108,40 @@ const CHECKUP_CHOICES: readonly { minutes: number; label: string }[] = [
   { minutes: 20, label: 'Every 20 minutes' },
   { minutes: 30, label: 'Every 30 minutes' },
   { minutes: 60, label: 'Every hour' },
+];
+
+/*
+ * CDXC:Autopilot 2026-12-01 DECISION: user (Q332, the phone), "Yes, add it": the desktop's "GitHub commands" choice
+ * on the phone, with the same three choices and the same words (the user's Q316, Q327 and Q328 answers are in
+ * server/src/autopilot/config.rs `GhCommands`). It reads and sets the computer's own setting.
+ */
+const GH_COMMANDS: readonly {
+  value: NonNullable<Config['ghCommands']>;
+  label: string;
+  short: string;
+  detail: string;
+}[] = [
+  {
+    value: 'allowAll',
+    label: 'Allow all',
+    short: 'Allow all',
+    detail:
+      'Autopilot approves the other gh commands: closing or editing pull requests and issues, gists, runs, workflows, secrets, repository settings, deleting. Merging, creating pull requests and comments, releases and running workflows follow the switches above.',
+  },
+  {
+    value: 'checkSupervisor',
+    label: 'Check them with the supervisor',
+    short: 'Supervisor checks',
+    detail:
+      "After a minute without your answer, the supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you. Merging, creating pull requests and comments, releases and running workflows follow the switches above.",
+  },
+  {
+    value: 'holdRisky',
+    label: 'Hold the risky ones',
+    short: 'Hold the risky ones',
+    detail:
+      'Autopilot declines gh commands that are hard to undo or touch access: deleting anything, creating, renaming, archiving, transferring or editing a repository, secrets and variables, SSH and GPG keys, signing out. It approves the rest. Merging, creating pull requests and comments, releases and running workflows follow the switches above.',
+  },
 ];
 
 /** The hard limits, as the desktop page lists them. */
@@ -349,7 +388,7 @@ export default function AutopilotPage() {
 }
 
 /** The sections of the page that fold, at most one open at a time. */
-type Fold = 'sessions' | 'questions' | 'permission' | 'flagged' | 'limits' | 'supervisor' | 'log';
+type Fold = 'sessions' | 'questions' | 'permission' | 'flagged' | 'limits' | 'ghCommands' | 'supervisor' | 'log';
 
 /** The fold a Settings search result lands in, so it opens there. */
 function foldOf(section: string, label: string | undefined): Fold | null {
@@ -364,6 +403,8 @@ function foldOf(section: string, label: string | undefined): Fold | null {
       return 'flagged';
     case 'settings:autopilot:limits':
       return 'limits';
+    case 'settings:autopilot:gh-commands':
+      return 'ghCommands';
     case 'settings:autopilot:advanced':
       return 'supervisor';
     case 'settings:autopilot:log':
@@ -700,6 +741,31 @@ function AutopilotBody({
                     Signing in, 2FA, identity checks and payments are never done: Autopilot leaves them for you with a
                     note.
                   </Caption>
+                </>
+              ) : null}
+            </SettingsSection>
+          ) : null}
+          {/* Shown, like the hard limits above it, only with All but limits, and only on a computer that sends the
+              choice (CDXC:Autopilot 2026-12-01 at `GH_COMMANDS`). */}
+          {permission === 'all' && config.ghCommands !== undefined ? (
+            <SettingsSection name="settings:autopilot:gh-commands">
+              <FoldRow
+                title="GitHub commands"
+                value={GH_COMMANDS.find((choice) => choice.value === config.ghCommands)?.short ?? ''}
+                open={open === 'ghCommands'}
+                onPress={() => toggle('ghCommands')}
+              />
+              {open === 'ghCommands' ? (
+                <>
+                  {GH_COMMANDS.map((choice) => (
+                    <ChoiceRow
+                      key={choice.value}
+                      label={choice.label}
+                      selected={config.ghCommands === choice.value}
+                      onPress={() => set({ ghCommands: choice.value })}
+                    />
+                  ))}
+                  <Caption>{GH_COMMANDS.find((choice) => choice.value === config.ghCommands)?.detail ?? ''}</Caption>
                 </>
               ) : null}
             </SettingsSection>
