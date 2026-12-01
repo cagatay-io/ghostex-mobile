@@ -1601,7 +1601,24 @@ export const AccountsCopy = {
   provider: { claude: 'Claude', codex: 'Codex' },
   usageOnlyHeading: 'Usage only',
   reconnectOnComputer: (computer: string) => `Sign in again in Ghostex on ${computer}.`,
-  addAccount: (provider: string) => `Add ${provider} account`,
+  /** The foot of the list (AddAccountFoot): logos over one Add account button, as Settings › Accounts on the computer. */
+  addProvider: (provider: string) => `Add ${provider} account`,
+  addAccountButton: '+ Add account',
+  addAccountTitle: 'Add account',
+  /** `elsewhere`: the kinds that computer adds in its own Settings (no Antigravity on a Windows computer). */
+  addSheetSubtitle: (computer: string, elsewhere: readonly string[]) =>
+    elsewhere.length === 0
+      ? `The sign-in runs on ${computer}.`
+      : `The sign-in runs on ${computer}. ${
+          elsewhere.length === 1
+            ? elsewhere[0]
+            : `${elsewhere.slice(0, -1).join(', ')} and ${elsewhere[elsewhere.length - 1]}`
+        } ${elsewhere.length === 1 ? 'is' : 'are'} added in Ghostex on ${computer}.`,
+  addOnComputer: (provider: string, computer: string) =>
+    `Add ${provider} in Ghostex on ${computer}: Settings › Accounts › Add account.`,
+  /** Under the Antigravity entry: the computer's words, with "here" said as "on that computer". */
+  antigravityOneAccount:
+    "Antigravity works with one account per computer: the one signed in on that computer. Using Antigravity regularly in Ghostex is safe as per the latest Google policy (1 December 2026). Switching between several accounts on one computer isn't recommended, since it can get an account banned. To use another account, sign it in on another computer and run a coordinator's threads there.",
   reconnect: 'Reconnect',
   turnedOff: 'Turned off',
   needsSignIn: 'Sign in needed',
