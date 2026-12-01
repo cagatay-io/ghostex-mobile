@@ -1621,6 +1621,18 @@ export const AccountsCopy = {
   done: 'Done',
   failed: 'The sign-in did not finish.',
   close: 'Close',
+  /** The Antigravity row's Sign in, on a computer that takes the phone's sign-in (gxserver's `signInFromPhone`). */
+  signIn: 'Sign in',
+  signedOutOn: (computer: string) => `Signed out on ${computer}, so its usage can't be read.`,
+  /** The Antigravity sign-in card (AntigravitySignInCard.tsx), as the phone's chat card words it. */
+  antigravityOpenAndPaste: 'Open the sign-in page, sign in with Google, then paste the code its last page shows.',
+  /** A Switch Google account the computer runs: it stays on the computer from start to finish. */
+  switchingTitle: 'Switching Google account',
+  antigravitySwitching: (computer: string) => `This happens in Settings on ${computer}. Finish or cancel it there.`,
+  checkingCode: 'Checking the code…',
+  finish: 'Finish',
+  codeDidntWork: "That code didn't work",
+  didntFinish: "Sign-in didn't finish",
 } as const;
 
 /** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */

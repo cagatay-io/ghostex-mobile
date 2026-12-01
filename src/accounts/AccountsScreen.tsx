@@ -6,6 +6,9 @@
  *
  * Opened from the chat's Accounts & limits panel (Reconnect, Add account) on the session's own computer, with the
  * account to reconnect, and from a usage pane (Manage accounts) on its computer.
+ *
+ * The Antigravity entry gets Sign in when its computer takes the phone's sign-in (`signInFromPhone`): the card in
+ * AntigravitySignInCard.tsx follows the computer's one Antigravity sign-in (a chat's or Settings' too).
  */
 
 import * as Clipboard from 'expo-clipboard';
@@ -30,21 +33,25 @@ import {
   ACCOUNT_PROVIDERS,
   acknowledgeSignIn,
   asksForCode,
+  cancelAntigravitySignIn,
   cancelSignIn,
   isManagedProvider,
+  readAntigravitySignIn,
   readManagedAccounts,
   readSignIns,
+  sendAntigravityCode,
   sendSignInCode,
   signInRunning,
+  startAntigravitySignIn,
   startSignIn,
   type AccountProvider,
+  type AccountsAnswer,
+  type AntigravitySignIn,
   type ManagedAccount,
   type SignInJob,
 } from './client';
 import { AgentReadsSection } from './AgentReadsSection';
-
-/** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
-const NEEDS_SIGN_IN_AMBER = { dark: '#fcd34d', light: '#b45309' } as const;
+import { AntigravitySignInCard, NEEDS_SIGN_IN_AMBER, type AntigravityCardState } from './AntigravitySignInCard';
 
 /** How often a running sign-in is asked for its progress, as desktop Settings › Accounts does. */
 const POLL_MS = 2_000;
@@ -76,6 +83,16 @@ export default function AccountsScreen({ navigation, route }: Props) {
   const [signInsDenied, setSignInsDenied] = useState(false);
   const ticket = useRef(0);
   const opened = useRef<string | null>(null);
+  // The computer's Antigravity sign-in: the card, the entry it signs in, and the sign-in it follows.
+  const [agy, setAgy] = useState<AntigravityCardState | null>(null);
+  const [agyError, setAgyError] = useState<string | null>(null);
+  const [agyReconnect, setAgyReconnect] = useState(false);
+  const [agySending, setAgySending] = useState(false);
+  const agyAccount = useRef<string | null>(null);
+  const agyFollow = useRef<string | null>(null);
+  const agyPressed = useRef(false);
+  const agyOpened = useRef<string | null>(null);
+  const agyLooked = useRef(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: AccountsCopy.title });
@@ -104,6 +121,11 @@ export default function AccountsScreen({ navigation, route }: Props) {
     setReading({ kind: 'loading' });
     setJob(null);
     setJobError(null);
+    setAgy(null);
+    setAgyError(null);
+    agyFollow.current = null;
+    agyPressed.current = false;
+    agyLooked.current = false;
     read(false);
     const machine = machineTargetFor(machineId);
     if (machine !== null) {
@@ -194,6 +216,125 @@ export default function AccountsScreen({ navigation, route }: Props) {
     read(false);
   }, [machineId, job, read]);
 
+  /** Where the computer's Antigravity sign-in stands, as the card shows it. */
+  const applyAntigravity = useCallback(
+    (answer: AccountsAnswer<AntigravitySignIn>) => {
+      if (!answer.ok) {
+        setAgyReconnect(false);
+        if (answer.unreachable) setReading({ kind: 'unreachable' });
+        else {
+          setAgyError(answer.message);
+          // A refused Sign in may have found it signed in some other way: the list reads it again.
+          read(true);
+        }
+        return;
+      }
+      const signIn = answer.value;
+      if (signIn.state === 'waiting' || signIn.state === 'checking') {
+        // A computer's Switch comes without an id (it stays on the computer): nothing to follow.
+        agyFollow.current = signIn.signInId.length > 0 ? signIn.signInId : null;
+        setAgy({ kind: 'signIn', signIn });
+        // `agy acp --login` opens no browser: the page opens on this phone once, when its own Sign in started it.
+        if (agyPressed.current && signIn.url.length > 0 && agyOpened.current !== signIn.url) {
+          agyOpened.current = signIn.url;
+          void Linking.openURL(signIn.url).catch(() => undefined);
+        }
+        return;
+      }
+      if (signIn.state === 'failed' && signIn.signInId.length > 0 && signIn.signInId === agyFollow.current) {
+        setAgy({ kind: 'signIn', signIn });
+        return;
+      }
+      // Ended: signed in (the sign-in this card followed), or cancelled on the computer.
+      const signedIn =
+        agyFollow.current !== null && agyFollow.current.length > 0 && signIn.signedInId === agyFollow.current;
+      agyFollow.current = null;
+      setAgy(signedIn ? { kind: 'connected' } : null);
+      read(signedIn);
+    },
+    [read],
+  );
+
+  const startAntigravity = useCallback(
+    (accountId: string) => {
+      const machine = machineTargetFor(machineId);
+      if (machine === null) return;
+      agyAccount.current = accountId;
+      agyPressed.current = true;
+      agyFollow.current = null;
+      setAgyError(null);
+      setAgyReconnect(false);
+      void startAntigravitySignIn(machine, accountId).then(applyAntigravity);
+    },
+    [machineId, applyAntigravity],
+  );
+
+  // A sign-in that already runs on the computer (a chat's, or Settings') shows once its entry is read.
+  useEffect(() => {
+    if (agyLooked.current || reading.kind !== 'accounts') return;
+    if (!reading.accounts.some((account) => account.signInFromPhone)) return;
+    agyLooked.current = true;
+    const machine = machineTargetFor(machineId);
+    if (machine === null) return;
+    void readAntigravitySignIn(machine).then((answer) => {
+      if (answer.ok && (answer.value.state === 'waiting' || answer.value.state === 'checking')) {
+        applyAntigravity(answer);
+      }
+    });
+  }, [reading, machineId, applyAntigravity]);
+
+  // While it runs: its progress every two seconds.
+  const agyRunning = agy?.kind === 'signIn' && (agy.signIn.state === 'waiting' || agy.signIn.state === 'checking');
+  useEffect(() => {
+    if (!agyRunning) return undefined;
+    const machine = machineTargetFor(machineId);
+    if (machine === null) return undefined;
+    const timer = setInterval(() => {
+      void readAntigravitySignIn(machine).then((answer) => {
+        // A lost answer while polling is tried again on the next tick, not shown as unreachable.
+        if (answer.ok) applyAntigravity(answer);
+      });
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [agyRunning, machineId, applyAntigravity]);
+
+  const onAntigravityFinish = useCallback(
+    async (code: string) => {
+      const machine = machineTargetFor(machineId);
+      const signInId = agy?.kind === 'signIn' ? agy.signIn.signInId : '';
+      if (machine === null || signInId.length === 0) return false;
+      setAgySending(true);
+      setAgyError(null);
+      setAgyReconnect(false);
+      const answer = await sendAntigravityCode(machine, signInId, code);
+      setAgySending(false);
+      if (!answer.ok) {
+        setAgyError(answer.message);
+        setAgyReconnect(answer.unreachable);
+        // Link down: the box keeps the code for Finish again. Any other refusal spent it.
+        return !answer.unreachable;
+      }
+      void readAntigravitySignIn(machine).then((next) => {
+        if (next.ok) applyAntigravity(next);
+      });
+      return true;
+    },
+    [machineId, agy, applyAntigravity],
+  );
+  const onAntigravityCancel = useCallback(() => {
+    const machine = machineTargetFor(machineId);
+    agyFollow.current = null;
+    setAgy(null);
+    setAgyError(null);
+    if (machine !== null) void cancelAntigravitySignIn(machine).then(() => read(false));
+  }, [machineId, read]);
+  const onAntigravityClose = useCallback(() => {
+    agyFollow.current = null;
+    setAgy(null);
+    setAgyError(null);
+    read(false);
+  }, [read]);
+
   // The switch's sheet says, for each computer, whether it answers and how many accounts it keeps.
   useEffect(() => {
     if (!picking) return undefined;
@@ -233,8 +374,35 @@ export default function AccountsScreen({ navigation, route }: Props) {
         onReconnect={(account) => {
           if (!account.usageOnly && isManagedProvider(account.provider)) {
             start(account.provider, account.id);
+          } else if (account.signInFromPhone) {
+            startAntigravity(account.id);
           }
         }}
+        antigravity={
+          agy !== null && reading.kind !== 'unreachable' ? (
+            <AntigravitySignInCard
+              key={agy.kind === 'signIn' ? agy.signIn.signInId : 'connected'}
+              card={agy}
+              computer={computer}
+              sending={agySending}
+              error={agyError}
+              reconnect={agyReconnect}
+              onOpenPage={(url) => {
+                if (url.startsWith('https://')) void Linking.openURL(url).catch(() => undefined);
+              }}
+              onFinish={onAntigravityFinish}
+              onCancel={onAntigravityCancel}
+              onTryAgain={() => {
+                if (agyAccount.current !== null) startAntigravity(agyAccount.current);
+                else onAntigravityClose();
+              }}
+              onClose={onAntigravityClose}
+            />
+          ) : agyError !== null ? (
+            <Text style={{ color: appearance.muted, fontSize: 13, lineHeight: 18 }}>{agyError}</Text>
+          ) : null
+        }
+        antigravityBusy={agy !== null}
         onAdd={(provider) => start(provider, null)}
         onOpenPage={(url) => void Linking.openURL(url).catch(() => undefined)}
         onSendCode={onSendCode}
@@ -282,6 +450,8 @@ export function AccountsBody({
   onOpenCliProxy,
   agentReads,
   signInsDenied = false,
+  antigravity = null,
+  antigravityBusy = false,
 }: {
   computer: string;
   canPick: boolean;
@@ -301,10 +471,14 @@ export function AccountsBody({
   agentReads?: ReactNode;
   /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
   signInsDenied?: boolean;
+  /** The Antigravity sign-in card (AntigravitySignInCard), or why its Sign in was refused. */
+  antigravity?: ReactNode;
+  /** The Antigravity card shows: no other sign-in starts meanwhile. */
+  antigravityBusy?: boolean;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const signingIn = job !== null && signInRunning(job);
+  const signingIn = (job !== null && signInRunning(job)) || antigravityBusy;
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {agentReads}
@@ -360,6 +534,7 @@ export function AccountsBody({
         />
       ) : null}
       {job === null && jobError !== null ? <Text style={styles.paragraph}>{jobError}</Text> : null}
+      {reading.kind !== 'unreachable' ? antigravity : null}
 
       {reading.kind === 'accounts' ? (
         <AccountsListSection
@@ -449,7 +624,7 @@ function AccountsListSection({
               account={account}
               computer={computer}
               busy={signingIn}
-              onReconnect={null}
+              onReconnect={account.signInFromPhone ? () => onReconnect(account) : null}
             />
           ))}
         </>
@@ -510,16 +685,18 @@ function AccountRow({
         <Text style={styles.email} numberOfLines={1}>
           {subtitle}
         </Text>
-        {account.needsSignIn && !account.usageOnly && onReconnect !== null ? (
+        {account.needsSignIn && (!account.usageOnly || account.signInFromPhone) && onReconnect !== null ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${displayName} ${AccountsCopy.reconnect}`}
+            accessibilityLabel={`${displayName} ${account.usageOnly ? AccountsCopy.signIn : AccountsCopy.reconnect}`}
             disabled={busy}
             hitSlop={8}
             onPress={onReconnect}
             style={busy ? styles.dim : null}
           >
-            <Text style={styles.action}>{AccountsCopy.reconnect}</Text>
+            <Text style={busy ? [styles.action, styles.muted] : styles.action}>
+              {account.usageOnly ? AccountsCopy.signIn : AccountsCopy.reconnect}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -529,7 +706,11 @@ function AccountRow({
       ) : null}
       {!account.disabled && account.usageError.length === 0 && account.needsSignIn ? (
         <Text style={styles.paragraph}>
-          {account.usageOnly ? AccountsCopy.reconnectOnComputer(computer) : AccountsCopy.needsSignIn}
+          {!account.usageOnly
+            ? AccountsCopy.needsSignIn
+            : account.signInFromPhone
+              ? AccountsCopy.signedOutOn(computer)
+              : AccountsCopy.reconnectOnComputer(computer)}
         </Text>
       ) : null}
       {!account.disabled && account.usageOnly ? (
@@ -695,6 +876,7 @@ const createStyles = (appearance: Appearance) =>
     name: { color: appearance.foreground, fontSize: 14, fontWeight: '600', flexShrink: 1 },
     email: { flex: 1, minWidth: 0, color: appearance.muted, fontSize: 12 },
     action: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+    muted: { color: appearance.muted },
     addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     neutralButton: {
       alignSelf: 'flex-start',
