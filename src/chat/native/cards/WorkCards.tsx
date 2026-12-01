@@ -2097,7 +2097,7 @@ function ItemLine({ row, chips, dispatch }: { row: JsonRecord; chips: JsonRecord
 }
 
 /**
- * Snooze (1 hour, 6 hours or 24 hours, opened from a quiet "Snooze") and Cancel, on a docked ask,
+ * Snooze (1 hour, 6 hours, 24 hours or 1 week, opened from a quiet "Snooze") and Cancel, on a docked ask,
  * form or page (gx-chat-core `snooze_choices`; desktop `snooze_cancel_row`). Null when neither.
  */
 function SnoozeCancelRow({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) {
