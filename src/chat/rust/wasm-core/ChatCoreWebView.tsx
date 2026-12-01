@@ -4,38 +4,16 @@
  * view behind the app.
  */
 
-import { Asset } from 'expo-asset';
 import { Paths } from 'expo-file-system';
-import * as Updates from 'expo-updates';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { findNodeHandle, StyleSheet, View, type HostInstance } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { logAppEvent } from '../../../app/appLog';
 import { loadSessionMenuLayout } from '../../../session-menu/layout';
 import { wasmCoreBridge } from './bridge';
-import { describeLoadError, pageFromUpdate, pageUriProblem, uriBasename, type PagePathKind } from './pageLoad';
-
-// Built by `cargo xtask build-mobile-chat-wasm` in the main repo (gitignored); Metro bundles it as
-// an asset, so it ships in every over-the-air update.
-const CHAT_CORE_PAGE = require('../../../../assets/chat-core/chat-core.html') as number;
-
-/**
- * The page's file: expo-asset's copy, or, when expo-asset found none in the running update, the
- * update's own HTML asset (pageLoad.ts pageFromUpdate). Returns '' when neither exists.
- *
- * CDXC:SessionChat 2026-11-02 WHY: issue #393. When expo-asset finds no local copy it leaves the
- * URI empty, and `downloadAsync()` on iOS turns '' into `file:///`, a folder WKWebView can never
- * load. So the empty case is caught before `downloadAsync()` runs.
- */
-async function resolvePageUri(): Promise<{ uri: string; from: string }> {
-  const asset = Asset.fromModule(CHAT_CORE_PAGE);
-  if (asset.localUri == null && asset.uri === '') {
-    return { uri: pageFromUpdate(Updates.manifest, Updates.localAssets) ?? '', from: 'the update manifest' };
-  }
-  const downloaded = await asset.downloadAsync();
-  return { uri: downloaded.localUri ?? downloaded.uri, from: 'expo-asset' };
-}
+import { keptPageMissing, PageCopyError, resolvePageFile, type PageFile } from './pageFile';
+import { describeLoadError, isFileNotFoundError, pageUriProblem, uriBasename, type PagePathKind } from './pageLoad';
 
 /** One stat of a local page path; null for remote URIs or when the app may not read the folder. */
 function pagePathKind(uri: string): PagePathKind {
@@ -49,36 +27,72 @@ function pagePathKind(uri: string): PagePathKind {
   }
 }
 
+/** What the WebView loads now: the page's file, for which reload, and whether it was copied again after a failed load. */
+type PageLoad = { uri: string; reloadKey: number; recopied: boolean };
+
 /** Mounted as soon as the app shows, so the page starts while SSH connects; a chat waits for it (`wasmCoreBridge.ready`). */
 export function ChatCoreWebViewHost() {
   const reloadKey = useSyncExternalStore(wasmCoreBridge.subscribeView, wasmCoreBridge.reloadKey);
-  const [uri, setUri] = useState<string | null>(null);
+  const [load, setLoad] = useState<PageLoad | null>(null);
   const hostRef = useRef<HostInstance>(null);
+  /** The page's file as last resolved; null until the first resolve. */
+  const pageRef = useRef<PageFile | null>(null);
+  /** The reload now under way, for a copy that finishes after another reload began. */
+  const reloadKeyRef = useRef(reloadKey);
 
-  useEffect(() => {
-    let cancelled = false;
-    resolvePageUri()
-      .then(({ uri: resolved, from }) => {
-        if (cancelled) return;
-        const kind = pagePathKind(resolved);
-        logAppEvent(
-          `Chat engine: page ${uriBasename(resolved) || '(none)'} from ${from}${kind ? `, a ${kind === 'directory' ? 'folder' : 'file'}` : ''}.`,
-        );
-        const problem = pageUriProblem(resolved, kind);
-        if (problem !== null) {
-          console.warn(`[chat-core] ${problem}`);
-          wasmCoreBridge.fail(problem);
-          return;
-        }
-        setUri(resolved);
-      })
-      .catch((error: unknown) => {
+  /**
+   * The page's file for the next load: the one resolved before while it is still there, else
+   * resolved (and copied) again. Null after telling the bridge why there is none.
+   *
+   * CDXC:SessionChat 2026-12-01 WHY: Q5593. The file was resolved once per process, so a copy the
+   * system deleted failed every reload and retry (pageFile.ts). Each load now checks the kept copy
+   * first, and `force` (a load that found no file) resolves and copies it again.
+   */
+  const preparePage = useCallback(async (force: boolean): Promise<PageFile | null> => {
+    const current = pageRef.current;
+    if (current !== null && !force && !keptPageMissing(current)) return current;
+    if (current !== null && !force) logAppEvent('Chat engine: the copy of the page is gone; copying it again.');
+    try {
+      const page = await resolvePageFile({ fresh: current !== null });
+      const kind = pagePathKind(page.uri);
+      logAppEvent(
+        `Chat engine: page ${uriBasename(page.uri) || '(none)'} from ${page.from}${kind ? `, a ${kind === 'directory' ? 'folder' : 'file'}` : ''}.`,
+      );
+      const problem = pageUriProblem(page.uri, kind);
+      if (problem !== null) {
+        console.warn(`[chat-core] ${problem}`);
+        wasmCoreBridge.fail(problem);
+        return null;
+      }
+      pageRef.current = page;
+      return page;
+    } catch (error: unknown) {
+      if (error instanceof PageCopyError) {
+        // The file system's error runs to several lines (a Java exception on Android): the log keeps
+        // it, the chat says it in one line.
+        const reason = 'The app could not copy the chat core page.';
+        console.warn(`[chat-core] ${reason} ${error.message}`);
+        logAppEvent(`Chat engine: ${reason} ${error.message}`);
+        wasmCoreBridge.fail(reason, { restartApp: true });
+      } else {
         wasmCoreBridge.fail(`The chat core page is missing from this build (${String(error)}).`);
-      });
+      }
+      return null;
+    }
+  }, []);
+
+  // Every load, the first one and each reload (a crash, a grown page, a retry), starts from a page
+  // file that is there.
+  useEffect(() => {
+    reloadKeyRef.current = reloadKey;
+    let cancelled = false;
+    void preparePage(false).then((page) => {
+      if (!cancelled && page !== null) setLoad({ uri: page.uri, reloadKey, recopied: false });
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [preparePage, reloadKey]);
 
   useEffect(() => {
     wasmCoreBridge.mounted();
@@ -93,12 +107,33 @@ export function ChatCoreWebViewHost() {
     if (reloadKey > 0) wasmCoreBridge.mounted();
   }, [reloadKey]);
 
-  if (uri === null) return null;
+  if (load === null || load.reloadKey !== reloadKey) return null;
+  const { uri } = load;
+
+  /**
+   * A load that found no file copies the page again and loads once more before it counts as a
+   * failed start (Q5593); a load that fails again, or fails any other way, goes to the bridge.
+   */
+  const onLoadError = (error: Parameters<typeof describeLoadError>[0]) => {
+    const reason = describeLoadError(error, uri, pagePathKind(uri));
+    if (!isFileNotFoundError(error) || load.recopied) {
+      wasmCoreBridge.died(reason);
+      return;
+    }
+    logAppEvent(`Chat engine: ${reason} Copying the page again.`);
+    void preparePage(true).then((page) => {
+      if (page === null || reloadKeyRef.current !== load.reloadKey) return;
+      // Nothing started in the load that failed: the bridge waits for the new one from the start.
+      wasmCoreBridge.mounted();
+      setLoad({ uri: page.uri, reloadKey: load.reloadKey, recopied: true });
+    });
+  };
+
   return (
     // Keyed with the page, so a reload gives the wrapper a fresh tag too; never flattened, as the
     // bridge posts to the page through the wrapper's tag (bridge.ts `attach`).
     <View
-      key={reloadKey}
+      key={`${load.reloadKey}:${load.recopied ? 'recopied' : 'first'}`}
       ref={hostRef}
       collapsable={false}
       style={styles.host}
@@ -120,7 +155,7 @@ export function ChatCoreWebViewHost() {
         onContentProcessDidTerminate={() => wasmCoreBridge.died('The chat core page stopped.')}
         // Keeps WebKit's own reason (code, domain, the file it tried and whether that is a folder):
         // issue #393's -1101 reached no log while it was dropped here.
-        onError={(event) => wasmCoreBridge.died(describeLoadError(event.nativeEvent, uri, pagePathKind(uri)))}
+        onError={(event) => onLoadError(event.nativeEvent)}
         style={styles.webView}
       />
     </View>
