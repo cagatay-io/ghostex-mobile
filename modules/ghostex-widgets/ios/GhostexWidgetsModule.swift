@@ -6,15 +6,49 @@ import WidgetKit
 /// live in the widget extension (`Extension/`); both sides find the file through `Shared/GhostexWidgetStore.swift`.
 ///
 /// At start it tells the answer intents (`Shared/GhostexBoardIntents.swift`, which iOS runs in this process) how to
-/// read whether the device is unlocked; without it every answer counts as sent from a locked phone and sends nothing.
+/// read whether the device is unlocked, and registers the transport that hands each answer to the app's JavaScript
+/// (`Shared/GhostexAnswerRelay.swift`): an `onAnswer` event per answer, settled by `settleAnswer`. Without them every
+/// answer counts as sent from a locked phone, or as not available, and sends nothing. On destroy every answer still
+/// waiting ends as not sent and the transport is taken back.
 public final class GhostexWidgetsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("GhostexWidgets")
 
+    Events("onAnswer")
+
+    let relay = GhostexAnswerRelay { [weak self] id, answer in
+      await MainActor.run {
+        self?.sendEvent(
+          "onAnswer",
+          [
+            "id": id,
+            "requestId": answer.requestId,
+            "machineId": answer.machineId,
+            "sessionId": answer.sessionId,
+            "decision": answer.decision.rawValue,
+            "unlocked": UIApplication.shared.isProtectedDataAvailable,
+          ])
+      }
+    }
+
     OnCreate {
       Task { @MainActor in
         GhostexAnswerEnvironment.isDeviceUnlocked = { UIApplication.shared.isProtectedDataAvailable }
+        GhostexAnswerEnvironment.transport = relay
       }
+    }
+
+    OnDestroy {
+      Task { @MainActor in
+        if let registered = GhostexAnswerEnvironment.transport as? GhostexAnswerRelay, registered === relay {
+          GhostexAnswerEnvironment.transport = nil
+        }
+      }
+      Task { await relay.close() }
+    }
+
+    AsyncFunction("settleAnswer") { (id: String, sent: Bool, reason: String?) in
+      await relay.settle(id: id, sent: sent, reason: reason)
     }
 
     AsyncFunction("writeSnapshot") { (json: String) throws in

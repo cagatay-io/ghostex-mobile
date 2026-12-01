@@ -1,10 +1,10 @@
 /**
- * Runs the Live Activity for the app's lifetime: every change of the inventory, the machines, the
- * settings or the app's state (AppState) rebuilds the content state from the polled summaries and hands it to the
- * controller, which starts, updates or ends the activity through ActivityKit. ActivityKit starts an activity only for
- * an app in front, so the controller learns whether the app is active, and the change to active is a pass of its own:
- * an agent read in the background starts its activity when the app comes to front, also before the next read. iOS
- * only; on Android the native module does not exist and nothing is installed.
+ * Runs the Live Activity for the app's lifetime: every change of the inventory, the machines, the app's approval
+ * requests (`approvals.ts`), the settings or the app's state (AppState) rebuilds the content state from the polled
+ * summaries and hands it to the controller, which starts, updates or ends the activity through ActivityKit.
+ * ActivityKit starts an activity only for an app in front, so the controller learns whether the app is active, and the
+ * change to active is a pass of its own: an agent read in the background starts its activity when the app comes to
+ * front, also before the next read. iOS only; on Android the native module does not exist and nothing is installed.
  *
  * `updateLiveActivity` applies the latest summaries after a background push refreshed them. It installs the existing
  * consumer when a background launch mounted no screen, and resolves once ActivityKit has the result.
@@ -24,12 +24,14 @@ import {
   type ActivityController,
   type LiveActivityAdapter,
 } from './activityController';
+import { currentApprovals, initApprovals, onApprovalsChange } from './approvals';
 import { LOCKED_STALE_AFTER_MS, lockedPushesOn } from './liveActivityPushState';
 import {
   buildContentState,
   computersNeedingUpdate,
   workingStints,
   type ActivitySource,
+  type ApprovalSource,
   type FinishedMemory,
 } from './contentState';
 
@@ -50,6 +52,7 @@ let lastInputs: {
   showSessionNames: boolean;
   hideProjectNames: boolean;
   inFront: boolean;
+  approvals: ApprovalSource;
 } | null = null;
 /** The finished events seen while the app runs (in memory: a restart forgets them). */
 const finishedMemory: FinishedMemory = new Map();
@@ -118,6 +121,7 @@ function sameInputs(
   showSessionNames: boolean,
   hideProjectNames: boolean,
   inFront: boolean,
+  approvals: ApprovalSource,
 ): boolean {
   if (
     lastInputs === null ||
@@ -125,6 +129,7 @@ function sameInputs(
     lastInputs.showSessionNames !== showSessionNames ||
     lastInputs.hideProjectNames !== hideProjectNames ||
     lastInputs.inFront !== inFront ||
+    lastInputs.approvals !== approvals ||
     lastInputs.sources.length !== sources.length
   ) {
     return false;
@@ -158,11 +163,12 @@ function syncLiveActivity(): void {
   } = settings.settings;
   const sources = currentSources();
   const inFront = AppState.currentState === 'active';
-  if (sameInputs(sources, enabled, showSessionNames, hideProjectNames, inFront)) return;
-  lastInputs = { sources, enabled, showSessionNames, hideProjectNames, inFront };
+  const approvals = currentApprovals();
+  if (sameInputs(sources, enabled, showSessionNames, hideProjectNames, inFront, approvals)) return;
+  lastInputs = { sources, enabled, showSessionNames, hideProjectNames, inFront, approvals };
   const now = Date.now();
   controller.process(
-    buildContentState(sources, now, finishedMemory, showSessionNames, computerName, hideProjectNames),
+    buildContentState(sources, now, finishedMemory, showSessionNames, computerName, hideProjectNames, approvals),
     workingStints(sources, now),
     enabled,
     computersNeedingUpdate(sources).length === 0,
@@ -189,6 +195,8 @@ export function initLiveActivity(): void {
   useInventoryStore.subscribe(syncLiveActivity);
   useMachinesStore.subscribe(syncLiveActivity);
   useSettingsStore.subscribe(syncLiveActivity);
+  initApprovals(currentSources);
+  onApprovalsChange(syncLiveActivity);
   AppState.addEventListener('change', syncLiveActivity);
   syncLiveActivity();
 }

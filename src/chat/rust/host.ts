@@ -270,6 +270,9 @@ export class RustChatHost {
   private lastRevision: number | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly viewListeners = new Set<(request: ChatViewRequest) => void>();
+  private readonly rpcAnswerListeners = new Set<
+    (method: string, params: Readonly<Record<string, unknown>>, answer: RpcAnswer) => void
+  >();
   private heldViewRequests: ChatViewRequest[] = [];
   private queue: { event: ChatCoreEvent; rawEventJson?: string }[] = [];
   private driving = false;
@@ -653,6 +656,20 @@ export class RustChatHost {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * gxserver's reply to each call this chat's core sends over the link, with the call's method and fields, for a
+   * caller that needs the computer's own reply to one call rather than what the chat draws afterwards (the widgets'
+   * and the Live Activity's answers, `notifications/answerTransport.ts`).
+   */
+  onRpcAnswer(
+    listener: (method: string, params: Readonly<Record<string, unknown>>, answer: RpcAnswer) => void,
+  ): () => void {
+    this.rpcAnswerListeners.add(listener);
+    return () => {
+      this.rpcAnswerListeners.delete(listener);
     };
   }
 
@@ -1698,6 +1715,7 @@ export class RustChatHost {
         recordOnboardingStep('first_prompt', this.target.machine);
       }
       if (method === 'setSessionChatDraft') this.settleDraftSave(requestId, answer);
+      for (const listener of [...this.rpcAnswerListeners]) listener(method, fields, answer);
       this.settle(requestId, answer);
     });
   }

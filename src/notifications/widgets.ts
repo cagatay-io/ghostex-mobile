@@ -1,11 +1,14 @@
 /**
  * Runs the Home Screen widgets' writer for the app's lifetime: every change of the inventory (each summary refresh),
- * of the machines or of the settings (the "Show session names" switch) brings the App Group snapshot in line and,
- * when it changed, asks WidgetKit to reload the widgets (`widgetWriter.ts`). iOS only; on Android the native module
- * does not exist and nothing is installed.
+ * of the machines, of the app's approval requests (`approvals.ts`) or of the settings (the "Show session names"
+ * switch) brings the App Group snapshot in line and, when it changed, asks WidgetKit to reload the widgets
+ * (`widgetWriter.ts`). iOS only; on Android the native module does not exist and nothing is installed.
  *
  * `updateWidgets` applies the latest summaries after a background push refreshed them, beside `updateLiveActivity`.
  * It installs the existing writer when a background launch mounted no screen and resolves after its write/reload.
+ *
+ * Approve and Deny tapped on a widget or the Live Activity reach the app as the native module's `onAnswer` events,
+ * listened to here once; each is sent through its session's chat (`answerTransport.ts`) and settled back.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -22,6 +25,14 @@ import { useSettingsStore } from '../settings/store';
 import { readAccountsAnswer } from '../usage/client';
 import { onMeterChange } from '../usage/meterChanges';
 import { buildUsageBars, withUsageAccounts } from '../usage/usageMeters';
+import { createAnswerTransport } from './answerTransport';
+import {
+  approvalChatFor,
+  computerBindsNamedAnswers,
+  currentApprovals,
+  initApprovals,
+  onApprovalsChange,
+} from './approvals';
 import { computerName, currentSources } from './liveActivity';
 import { createWidgetWriter, type NamesRecord, type WidgetInputs, type WidgetWriter } from './widgetWriter';
 
@@ -54,6 +65,7 @@ function currentInputs(): WidgetInputs | null {
     polling: useInventoryStore.getState().polling,
     showSessionNames: settings.settings.liveActivitySessionNames,
     computerName,
+    approvals: currentApprovals(),
   };
 }
 
@@ -98,6 +110,27 @@ export function initWidgets(): void {
   });
   useInventoryStore.subscribe(() => void syncWidgets());
   useMachinesStore.subscribe(() => void syncWidgets());
+  initApprovals(currentSources);
+  onApprovalsChange(() => void syncWidgets());
+  // A build made before the widgets answered has no `settleAnswer` and sends no `onAnswer`.
+  if (native.settleAnswer !== undefined) {
+    const transport = createAnswerTransport({
+      chatFor: approvalChatFor,
+      bindsNamedAnswers: computerBindsNamedAnswers,
+      after: (ms, run) => {
+        const timer = setTimeout(run, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    native.addListener('onAnswer', (event) => {
+      void transport
+        .answer(event)
+        .then((outcome) => native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason))
+        .catch((error: unknown) =>
+          logAppEvent(`widgets answer: ${error instanceof Error ? error.message : String(error)}`),
+        );
+    });
+  }
   // Of the settings only these two reach the snapshot; any other change would rebuild it to write nothing.
   useSettingsStore.subscribe((state, previous) => {
     if (

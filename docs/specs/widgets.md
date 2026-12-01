@@ -29,8 +29,24 @@ Code: `src/notifications/widgetSnapshot.ts`,
   the widget has answer buttons, iOS 17 and later; the Lock Screen
   and the expanded island also say "Approvals paused" for such a request). Approve and Deny are App Intents
   (`GhostexAnswerIntent`): locked, they send nothing and the card asks to unlock; a long command offers Approve only
-  on its last part; the answer names exactly the shown request. The transport that sends the answer to the computer
-  is a protocol (`GhostexAnswerTransport`) with no implementation yet: until one is registered, nothing is sent.
+  on its last part; the answer names exactly the shown request. The transport (`GhostexAnswerTransport`) is the app
+  module's `GhostexAnswerRelay`: it hands the answer to the app's JavaScript as an `onAnswer` event and waits up to
+  20 s for its word (`settleAnswer`); an intent that starts the app first waits up to 5 s for the module to register
+  it (iOS gives an App Intent about 30 s), else nothing is sent. The JavaScript side
+  (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver; it takes the
+  session's chat, waits up to 6 s for its approval card and sends only if that card is still the tapped request
+  (`toolUseId`), naming it (`toolUseId`, tool and command) on Approve and on Deny. The tap counts as sent only on
+  gxserver's successful reply to that call within 12 s; a refusal, no reply or no chat is "not sent", and a hidden
+  card proves nothing.
+- The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
+  row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
+  the folded triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
+  lets the chat go once the session no longer waits for an approval or its computer is gone. The request id is the
+  approval's `toolUseId` (the tool call that asked); a card without one, and a permission notice read off the terminal,
+  carry no request. A request is answerable only while the card shows (not restoring an answer, not sending one), has
+  command text, and the computer's gxserver is 12.6.0 or later (its `GET /api/health` version), the first that refuses
+  an answer naming a card that is no longer shown, on Approve and on Deny; an older or unknown gxserver gets no
+  buttons. The command is carried only for an answerable request.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
   name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
   on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's name; the mark tells the
@@ -72,8 +88,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   `answerable`} only from the app's own approval data), optional `staleComputers` [{`name`, `readAt`}], optional
   `usage.bars` (at most 6)) over every enabled computer's summary (`boardRowFor` in `contentState.ts`), and writes it
   as `widget-snapshot.json` into the App Group container (atomic), then asks WidgetKit to reload the widget
-  (`reloadTimelines(ofKind: "GhostexStatus")`), once per write. The app has no approval data outside an open chat
-  yet, so today no session carries `approval` and every approval session shows as a "Needs you" row.
+  (`reloadTimelines(ofKind: "GhostexStatus")`), once per write. A change of the app's approval data writes again.
 - A version 2 snapshot an older app left behind is drawn until the app's next session refresh replaces it; any other
   version shows the empty state. No name-based identity is reconstructed from an old snapshot.
 - Data time (`writtenAt`): when the oldest summary used was read; the refresh time when every computer answered.

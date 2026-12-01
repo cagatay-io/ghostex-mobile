@@ -23,7 +23,7 @@
  */
 
 import type { UsageBar } from '../usage/usageMeters';
-import type { ActivitySource } from './contentState';
+import type { ActivitySource, ApprovalSource } from './contentState';
 import { buildSnapshot } from './widgetSnapshot';
 
 export const USAGE_READ_EVERY_MS = 120_000;
@@ -59,6 +59,8 @@ export type WidgetInputs = {
   showSessionNames: boolean;
   /** A computer's name as the app shows it, for the rows while sessions come from more than one computer. */
   computerName: (machineId: string) => string;
+  /** The app's approval requests (`approvals.ts`); absent, no session carries one. */
+  approvals?: ApprovalSource;
 };
 
 export type WidgetWriterDeps = {
@@ -134,6 +136,7 @@ export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
       fresh ? reading.bars : [],
       inputs.showSessionNames,
       inputs.computerName,
+      inputs.approvals,
     );
     // The data time and the stale time follow each other; the widgets show both to the minute.
     const shown = JSON.stringify({

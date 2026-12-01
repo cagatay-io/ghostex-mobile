@@ -7,8 +7,8 @@ import WidgetKit
 //
 // Compiled into the app (`GhostexWidgets` pod) and the widget extension: the extension needs the types for
 // `Button(intent:)`; the answer and the Live Activity pager are `LiveActivityIntent`s, which iOS runs in the app's
-// process, where the app's link to its computers is. The answer goes through `GhostexAnswerTransport`; this change
-// ships no transport, so until one is registered every answer ends as `transportUnavailable` and sends nothing.
+// process, where the app's link to its computers is. The answer goes through `GhostexAnswerTransport`, which the app's
+// module registers (`GhostexAnswerRelay`); the intent may start the app, so it waits a bounded time for the module.
 
 /// The answer to one request, naming exactly the request id the card showed.
 public struct GhostexAnswer: Hashable, Sendable {
@@ -27,7 +27,7 @@ public struct GhostexAnswer: Hashable, Sendable {
   }
 }
 
-/// How an answer reaches the computer. Implemented by the app's answer path; not here.
+/// How an answer reaches the computer. The app's module registers `GhostexAnswerRelay`.
 public protocol GhostexAnswerTransport: Sendable {
   func send(_ answer: GhostexAnswer) async throws
 }
@@ -75,6 +75,23 @@ public enum GhostexAnswerCore {
       return .failed(String(describing: error))
     }
   }
+
+  /// An answer intent's run: waits up to `within` for the app's module to register the lock reader and the transport
+  /// (an intent may start the app, and the module comes up with it), then reads the lock state and the app's data and
+  /// passes the rules of `answer`. Nothing registered in time: the answer is not sent.
+  @MainActor
+  public static func answerWhenReady(
+    _ answer: GhostexAnswer, part: Int, parts: Int, now: () -> Date, snapshot: () -> GhostexBoardSnapshot?,
+    within: UInt64 = GhostexAnswerEnvironment.coldStartWait,
+    sleep: @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
+  ) async -> GhostexAnswerOutcome {
+    guard let environment = await GhostexAnswerEnvironment.ready(within: within, sleep: sleep) else {
+      return .failed("the app did not register its answer path in time")
+    }
+    return await self.answer(
+      answer, part: part, parts: parts, now: now(), unlocked: environment.isDeviceUnlocked(), snapshot: snapshot(),
+      transport: environment.transport)
+  }
 }
 
 /// What the app registers at start (`GhostexWidgetsModule`): whether the device is unlocked, and the transport once
@@ -84,6 +101,31 @@ public enum GhostexAnswerCore {
 public enum GhostexAnswerEnvironment {
   public static var isDeviceUnlocked: (@MainActor () -> Bool)?
   public static var transport: GhostexAnswerTransport?
+
+  /// How long an answer intent waits for the app's module. An intent that starts the app runs while the app comes
+  /// up; iOS gives an App Intent about 30 s, and the answer itself may take up to `GhostexAnswerRelay.timeout` (20 s)
+  /// after this wait.
+  public static let coldStartWait: UInt64 = 5 * NSEC_PER_SEC
+  /// How often the wait looks again.
+  static let readyPoll: UInt64 = 100 * NSEC_PER_MSEC
+
+  /// The lock reader and the transport once both are registered, looking every `readyPoll` for up to `within`; nil
+  /// when they are not registered by then.
+  public static func ready(
+    within: UInt64, sleep: @Sendable (UInt64) async throws -> Void
+  ) async -> (isDeviceUnlocked: @MainActor () -> Bool, transport: GhostexAnswerTransport)? {
+    var waited: UInt64 = 0
+    while true {
+      if let isDeviceUnlocked, let transport { return (isDeviceUnlocked, transport) }
+      guard waited < within else { return nil }
+      do {
+        try await sleep(readyPoll)
+      } catch {
+        return nil
+      }
+      waited += readyPoll
+    }
+  }
 }
 
 /// The page each widget size shows, kept in the App Group (a file, like the snapshot) so a tap on ‹ or › survives the
@@ -159,6 +201,8 @@ public struct GhostexWidgetPageIntent: AppIntent {
   }
 }
 
+// `LiveActivityIntent` exists only on iOS; the rules above also build on macOS, where the answer path's tests run.
+#if os(iOS)
 @available(iOS 17.0, *)
 public struct GhostexActivityPageIntent: LiveActivityIntent {
   public static let title: LocalizedStringResource = "Show page"
@@ -208,15 +252,18 @@ public struct GhostexAnswerIntent: LiveActivityIntent {
   }
 
   public func perform() async throws -> some IntentResult {
-    let (unlocked, transport) = await MainActor.run {
-      (GhostexAnswerEnvironment.isDeviceUnlocked?() ?? false, GhostexAnswerEnvironment.transport)
-    }
-    let snapshot = GhostexBoardSnapshot.read(GhostexWidgetStore.snapshotURL().flatMap { try? Data(contentsOf: $0) })
-    let outcome = await GhostexAnswerCore.answer(
+    let outcome = await GhostexAnswerCore.answerWhenReady(
       GhostexAnswer(requestId: requestId, machineId: machineId, sessionId: sessionId, decision: approve ? .approve : .deny),
-      part: part, parts: parts, now: Date(), unlocked: unlocked, snapshot: snapshot, transport: transport)
+      part: part, parts: parts, now: Date.init,
+      snapshot: {
+        guard let url = GhostexWidgetStore.snapshotURL(), let data = FileManager.default.contents(atPath: url.path) else {
+          return nil
+        }
+        return GhostexBoardSnapshot.read(data)
+      })
     guard outcome == .sent else { throw GhostexIntentError.notSent(outcome) }
     WidgetCenter.shared.reloadTimelines(ofKind: GhostexWidgetStore.kind)
     return .result()
   }
 }
+#endif
