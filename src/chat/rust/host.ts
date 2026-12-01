@@ -64,7 +64,7 @@ import { isDemoMachine } from '../../demo/identity';
 import { chatMachineLink, TOOL_OUTPUT_CUT_CAPABILITY } from './machine-link';
 import { findUploadTokens } from './uploadTokens';
 import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscribeSessionComputer } from './computer';
-import { coreUnavailableMessage } from './wasm-core/pageLoad';
+import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
 import { AttachmentCarrier } from './carryAttachments';
 import { SessionChatStream, sessionChatRpc, type RpcAnswer } from './transport';
 import { markSessionOpen } from '../../terminal/openTiming';
@@ -948,9 +948,13 @@ export class RustChatHost {
     // CDXC:SessionChat 2026-11-02 WHY: issue #393. The chat named no reason, so a page that could
     // never load looked like any slow start; the bridge's reason (the WebView's error, the path it
     // tried) now shows in the chat itself.
+    // A page the app could not copy into its documents folder (wasm-core/pageFile.ts) asks for an
+    // app restart instead.
     this.fail(
-      code === 'unavailable'
-        ? coreUnavailableMessage(error instanceof ChatCoreError ? error.message : null)
+      code === 'unavailable' || code === PAGE_COPY_FAILED_CODE
+        ? coreUnavailableMessage(error instanceof ChatCoreError ? error.message : null, {
+            restartApp: code === PAGE_COPY_FAILED_CODE,
+          })
         : CORE_FAILURE_MESSAGE,
     );
   }

@@ -28,7 +28,7 @@
 import { logAppEvent } from '../../../app/appLog';
 import { ChatCoreError } from '../core-types';
 import { GhostexNative } from '../../../../modules/ghostex-native/src';
-import { PageRestarts } from './pageLoad';
+import { PAGE_COPY_FAILED_CODE, PageRestarts } from './pageLoad';
 
 /** One request the page answers (`{id, op, handle?, args?}` in the page's protocol). */
 export type WasmCoreRequest = { op: string; handle?: number; args?: readonly unknown[] };
@@ -54,6 +54,8 @@ class WasmCoreBridge {
   private failure: string | null = null;
   /** The failure came from a page that kept dying, so a chat opening a minute later may try again. */
   private failureRetryable = false;
+  /** The ChatCoreError code the failure rejects with: 'unavailable', or PAGE_COPY_FAILED_CODE when only an app restart can help. */
+  private failureCode = 'unavailable';
   /** Why the page last failed to load or died, for the "did not start in time" message. */
   private lastError: string | null = null;
   private readonly restarts = new PageRestarts();
@@ -149,12 +151,17 @@ class WasmCoreBridge {
     this.lose(reason);
   }
 
-  /** The page could not even start (the asset is missing from this build, for example). */
-  fail(reason: string, { retryable = false }: { retryable?: boolean } = {}): void {
+  /**
+   * The page could not even start (the asset is missing from this build, for example). With
+   * `restartApp`, the app could not copy the page's file (pageFile.ts), and the chat asks for an
+   * app restart rather than reopening the chat.
+   */
+  fail(reason: string, { retryable = false, restartApp = false }: { retryable?: boolean; restartApp?: boolean } = {}): void {
     this.phase = 'failed';
     this.failure = reason;
     this.failureRetryable = retryable;
-    this.rejectWaiting(new ChatCoreError('unavailable', reason));
+    this.failureCode = restartApp ? PAGE_COPY_FAILED_CODE : 'unavailable';
+    this.rejectWaiting(new ChatCoreError(this.failureCode, reason));
   }
 
   /** One message the page posted. */
@@ -208,7 +215,7 @@ class WasmCoreBridge {
       this.reload();
     }
     if (this.phase === 'failed') {
-      return Promise.reject(new ChatCoreError('unavailable', this.failure ?? 'The chat core could not start.'));
+      return Promise.reject(new ChatCoreError(this.failureCode, this.failure ?? 'The chat core could not start.'));
     }
     if (this.readyTimer === null) {
       // A slow start turns away the chats waiting now but leaves the page loading, so the next chat
