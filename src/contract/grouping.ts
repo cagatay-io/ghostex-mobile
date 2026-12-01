@@ -1047,7 +1047,8 @@ function mergeRepositoryCopyBuckets(
 }
 
 /**
- * CDXC:Coordinators 2026-11-16 SEE-ALSO: the WHY in packages/gx-core/src/sidebar_view/thread_fold.rs. In the Project list a coordinator's thread that lives in another project of this computer (linked with `ghostex coordinator link`, or started with `--project-id`/`--path`) moves into the bucket that holds its coordinator, so it is nested under it instead of listed as a plain row in its own project; the session still runs and acts in its own project. Chief of Staff's sessions stay in their projects. The Unified list nests across projects itself. Returns the moved threads' row keys.
+ * CDXC:Coordinators 2026-11-16 SEE-ALSO: the WHY in packages/gx-core/src/sidebar_view/thread_fold.rs. In the Project list a coordinator's thread that lives in another project of this computer (linked with `ghostex coordinator link`, or started with `--project-id`/`--path`) moves into the bucket that holds its coordinator, so it is nested under it instead of listed as a plain row in its own project; the session still runs and acts in its own project. The Unified list nests across projects itself. Returns the moved threads' row keys.
+ * CDXC:Coordinators 2026-12-01 SEE-ALSO: the user's decision in packages/gx-core/src/sidebar_view/thread_fold.rs ("we need to show worker threads under their coordinator, not show this thread under No project"). Ghostex AI's chat on each computer (`isChief`, listed in the home bucket) folds its threads like any coordinator, a thread in its own project too, since that chat is drawn in the home bucket and not in its project's. This runs on the summary `mergeComputers` built (contract/mergedComputers.ts), so another computer's threads fold under that computer's row, as the desktop folds after its computer merge.
  * CDXC:Coordinators 2026-11-25 SEE-ALSO: the user's decision in server/src/coordinators/thread_shelves.rs ("they always appear below it"): a thread in a worktree project listed on its own moves under its coordinator too (one in a worktree the worktree fold already put in its coordinator's bucket stays there), and `withMovedThreads` puts a thread in its coordinator's session group.
  */
 function foldCrossProjectThreads(
@@ -1060,7 +1061,7 @@ function foldCrossProjectThreads(
   const bucketOfCoordinator = new Map<string, string>();
   for (const [bucketKey, bucket] of sessionsByProjectKey) {
     for (const session of bucket) {
-      if (session.isCoordinator && !session.isChief) bucketOfCoordinator.set(coordinatorRowKey(session), bucketKey);
+      if (session.isCoordinator) bucketOfCoordinator.set(coordinatorRowKey(session), bucketKey);
     }
   }
   if (bucketOfCoordinator.size === 0) return moved;
@@ -1070,7 +1071,6 @@ function foldCrossProjectThreads(
       const parentProjectId = session.coordinatorProjectId ?? '';
       const parentSessionId = session.coordinatorSessionId ?? '';
       if (parentProjectId.length === 0 || parentSessionId.length === 0) continue;
-      if (session.projectId === parentProjectId) continue;
       const target = bucketOfCoordinator.get(
         coordinatorRowKey({ projectId: parentProjectId, sessionId: parentSessionId }),
       );
