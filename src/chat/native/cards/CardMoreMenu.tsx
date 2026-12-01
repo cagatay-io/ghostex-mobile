@@ -31,7 +31,7 @@ import { Glyph } from '../composer/icons';
 import { pageIdOfUrl, pageLink } from '../referenceLabel';
 import { pickExportedAnswers } from './pageExport';
 
-/** The menu's Snooze row: a clock that opens the dock's three lengths. */
+/** The menu's Snooze row: opens the dock's four snooze lengths. */
 export function snoozeRow(id: string): MenuRow {
   return {
     label: 'Snooze',
@@ -40,6 +40,7 @@ export function snoozeRow(id: string): MenuRow {
       { label: '1 hour', hours: 1 },
       { label: '6 hours', hours: 6 },
       { label: '24 hours', hours: 24 },
+      { label: '1 week', hours: 168 },
     ].map(({ label, hours }) => ({ label, command: { type: 'snoozeQuestion', id, hours } })),
   };
 }
