@@ -124,6 +124,18 @@ const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
     label: 'Delete outside the project',
     detail: 'Delete files outside the project and its work folders.',
   },
+  /*
+   * CDXC:Autopilot 2026-11-30 DECISION: user (Q292, "Add a switch"): file changes outside the project get a
+   * switch with the same shape as the other hard limits, on the computer and on the phone. A computer that
+   * does not know the limit yet sends no `writeOutsideProject`, so the row is left out there (`knownLimits`).
+   * User (Q310, "short"): its line is exactly "Edit files outside the project. Never keys or settings files."
+   * The exception for what Claude itself flags in a Native Claude chat is not on the row; Ghostex Help explains it.
+   */
+  {
+    key: 'writeOutsideProject',
+    label: 'Change files outside the project',
+    detail: 'Edit files outside the project. Never keys or settings files.',
+  },
   { key: 'postPublicly', label: 'Post publicly', detail: 'Post on Discord or X, comment on GitHub, or send email.' },
 ];
 
@@ -462,7 +474,9 @@ function AutopilotBody({
       : config.scope === 'all'
         ? view.projects.filter((project) => !project.in)
         : [];
-  const allowedLimits = HARD_LIMITS.filter((limit) => config.limits[limit.key] === true).length;
+  // Only the limits this computer knows: an older one has no switch for a newer limit.
+  const knownLimits = HARD_LIMITS.filter((limit) => limit.key in config.limits);
+  const allowedLimits = knownLimits.filter((limit) => config.limits[limit.key] === true).length;
   const supervisorValue =
     view.supervisorLabels?.supervisor.label ??
     (config.supervisor === 'solHigh' ? 'GPT 6.1 Sol · High' : config.supervisor === 'opusMedium' ? 'Opus 5.5 · Medium' : 'Custom');
@@ -673,7 +687,7 @@ function AutopilotBody({
               />
               {open === 'limits' ? (
                 <>
-                  {HARD_LIMITS.map((limit) => (
+                  {knownLimits.map((limit) => (
                     <ToggleRow
                       key={limit.key}
                       label={limit.label}
