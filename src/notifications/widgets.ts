@@ -22,7 +22,7 @@ import { useSettingsStore } from '../settings/store';
 import { readAccountsAnswer } from '../usage/client';
 import { onMeterChange } from '../usage/meterChanges';
 import { buildUsageBars, withUsageAccounts } from '../usage/usageMeters';
-import { currentSources } from './liveActivity';
+import { computerName, currentSources } from './liveActivity';
 import { createWidgetWriter, type NamesRecord, type WidgetInputs, type WidgetWriter } from './widgetWriter';
 
 let installed = false;
@@ -53,6 +53,7 @@ function currentInputs(): WidgetInputs | null {
     selectedMachineId: selectedMachine(machines)?.id ?? null,
     polling: useInventoryStore.getState().polling,
     showSessionNames: settings.settings.liveActivitySessionNames,
+    computerName,
   };
 }
 

@@ -77,12 +77,20 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
   public var hasQuestion: Bool?
   /// The computer the session runs on, by its name, only while the activity shows more than one computer.
   public var computer: String?
+  /// The approved set's state (`approval`, `question`, `error`, `waiting`, `working`), beside the three-valued `state`
+  /// an older build decodes. Kept as text: a value this build does not know falls back to `state`, never fails the
+  /// whole content.
+  public var status: String?
+  /// The request of an approval row, from the app's own approval data only; a computer's push never carries it.
+  public var approval: GhostexActivityApproval?
+  /// The row's computer has old data while another computer is current: shown at full contrast with "last known".
+  public var lastKnown: Bool?
 
   public init(
     target: GhostexActivityTarget, agentName: String, agentIcon: String, agentTint: UInt32,
     project: String, state: GhostexAgentState,
     startedAt: Date, finishedAt: Date? = nil, expiresAt: Date? = nil, hasQuestion: Bool? = nil,
-    computer: String? = nil
+    computer: String? = nil, status: String? = nil, approval: GhostexActivityApproval? = nil, lastKnown: Bool? = nil
   ) {
     self.target = target
     self.agentName = agentName
@@ -95,11 +103,14 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     self.expiresAt = expiresAt
     self.hasQuestion = hasQuestion
     self.computer = computer
+    self.status = status
+    self.approval = approval
+    self.lastKnown = lastKnown
   }
 
   private enum CodingKeys: String, CodingKey {
     case target, agentName, agentIcon, agentTint, project, state, startedAt, finishedAt, expiresAt, hasQuestion
-    case computer
+    case computer, status, approval, lastKnown
   }
 
   public init(from decoder: Decoder) throws {
@@ -115,6 +126,9 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     expiresAt = try ActivityTime.decodeIfPresent(container, .expiresAt)
     hasQuestion = try container.decodeIfPresent(Bool.self, forKey: .hasQuestion)
     computer = try container.decodeIfPresent(String.self, forKey: .computer).flatMap { $0.isEmpty ? nil : $0 }
+    status = try container.decodeIfPresent(String.self, forKey: .status)
+    approval = try container.decodeIfPresent(GhostexActivityApproval.self, forKey: .approval)
+    lastKnown = try container.decodeIfPresent(Bool.self, forKey: .lastKnown)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -130,6 +144,9 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     try container.encodeIfPresent(expiresAt.map(ActivityTime.text), forKey: .expiresAt)
     try container.encodeIfPresent(hasQuestion, forKey: .hasQuestion)
     try container.encodeIfPresent(computer, forKey: .computer)
+    try container.encodeIfPresent(status, forKey: .status)
+    try container.encodeIfPresent(approval, forKey: .approval)
+    try container.encodeIfPresent(lastKnown, forKey: .lastKnown)
   }
 
   /// Whether the row says "has a question" instead of "waiting".
@@ -152,16 +169,29 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   public var agents: [GhostexActivityRow]
   /// Agents that are not shown as a row.
   public var moreCount: Int
+  /// Per state of the approved set (`approval`, `question`, `error`, `waiting`, `working`), beside `counts`, which an
+  /// older build reads. Absent from a computer that does not send it: then `counts` alone is shown.
+  public var statusCounts: [String: Int]?
+  /// The computers whose data is old while others are current: the footer names them.
+  public var staleComputers: [GhostexActivityStaleComputer]?
+  /// The page the pager shows; kept by the app across its own updates (`GhostexLiveActivityModule`).
+  public var page: Int?
 
-  public init(updatedAt: Date, counts: GhostexActivityCounts, agents: [GhostexActivityRow], moreCount: Int) {
+  public init(
+    updatedAt: Date, counts: GhostexActivityCounts, agents: [GhostexActivityRow], moreCount: Int,
+    statusCounts: [String: Int]? = nil, staleComputers: [GhostexActivityStaleComputer]? = nil, page: Int? = nil
+  ) {
     self.updatedAt = updatedAt
     self.counts = counts
     self.agents = agents
     self.moreCount = moreCount
+    self.statusCounts = statusCounts
+    self.staleComputers = staleComputers
+    self.page = page
   }
 
   private enum CodingKeys: String, CodingKey {
-    case updatedAt, counts, agents, moreCount
+    case updatedAt, counts, agents, moreCount, statusCounts, staleComputers, page
   }
 
   public init(from decoder: Decoder) throws {
@@ -170,6 +200,9 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     counts = try container.decode(GhostexActivityCounts.self, forKey: .counts)
     agents = try container.decode([GhostexActivityRow].self, forKey: .agents)
     moreCount = try container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0
+    statusCounts = try container.decodeIfPresent([String: Int].self, forKey: .statusCounts)
+    staleComputers = try container.decodeIfPresent([GhostexActivityStaleComputer].self, forKey: .staleComputers)
+    page = try container.decodeIfPresent(Int.self, forKey: .page)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -178,6 +211,9 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     try container.encode(counts, forKey: .counts)
     try container.encode(agents, forKey: .agents)
     try container.encode(moreCount, forKey: .moreCount)
+    try container.encodeIfPresent(statusCounts, forKey: .statusCounts)
+    try container.encodeIfPresent(staleComputers, forKey: .staleComputers)
+    try container.encodeIfPresent(page, forKey: .page)
   }
 
   /// No agent works or waits: both counts are 0. Not "no rows": an approval wait is counted without a row, so
@@ -197,15 +233,170 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   /// This content within `budget`: rows are dropped from the end and counted in `moreCount` until attributes
-  /// plus content fit. Throws only if even no rows do not fit.
+  /// plus content fit. Measured with the widest page the pager can write (`Int.max`), so a later page tap, which
+  /// changes only `page`, never takes it past the budget. Throws only if even no rows do not fit.
   public func fitted<Attributes: Encodable>(with attributes: Attributes, budget: Int = byteBudget) throws -> Self {
     var content = self
-    while try Self.encodedSize(content, with: attributes) > budget {
+    func size() throws -> Int {
+      var widest = content
+      widest.page = Int.max
+      return try Self.encodedSize(widest, with: attributes)
+    }
+    while try size() > budget {
       guard !content.agents.isEmpty else { throw ActivityContentTooLarge(budget: budget) }
       content.agents.removeLast()
       content.moreCount += 1
     }
     return content
+  }
+}
+
+// MARK: - Writes
+
+/// A running activity as the app writes it: ActivityKit's `Activity` in the app (`GhostexLiveActivityModule`), a
+/// stand-in in the tests.
+public protocol GhostexActivityHandle: AnyObject {
+  var id: String { get }
+  /// The content state and stale date the activity shows now.
+  var shown: (state: GhostexActivityContent, staleDate: Date?) { get }
+  func show(_ state: GhostexActivityContent, staleDate: Date?) async
+}
+
+/// The one owner of every write to the app's Live Activity: the app's start, update and end and the pager's taps run
+/// one after another in the order they arrive, each against what the activity shows when it runs, so no write puts
+/// back a state read before an earlier write. After `close()` (the app module's `OnDestroy`) returns, no queued or
+/// later write starts.
+///
+/// Every ActivityKit call a write makes goes through `callLocked` (synchronous calls) or `call` (asynchronous ones),
+/// after the write has read what it needs and built the payload:
+/// - A synchronous call (`Activity.request`) runs under the same lock `close()` takes, so the check and the call are
+///   one step against it: once `close()` returns, no such call begins; one that began before waits `close()` out.
+/// - An asynchronous call (`update`, `end`) is admitted only if the owner is open at its check, the last synchronous
+///   step before the call with no suspension between them. That is admission before close, not more: the check and
+///   the call's entry cannot share the lock (a lock cannot be held across the `await` that enters the call), so a
+///   `close()` on another thread that lands between them returns while that call still begins. A call ActivityKit
+///   already has cannot be withdrawn either.
+public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
+  private let lock = NSLock()
+  /// The last write queued; each write starts once the one before it finished.
+  private var tail: Task<Void, Never>?
+  private var closed = false
+
+  public init() {}
+
+  /// Runs `write` after every earlier write; false, with nothing run, once the owner is closed.
+  @discardableResult
+  public func run(_ write: @escaping () async throws -> Void) async throws -> Bool {
+    try await enqueue(write).value
+  }
+
+  /// A pager tap on the activity `activityID` (the one the tapped view draws): `page` on what that activity shows
+  /// when this write runs, its latest content and stale date. Nothing when that activity is no longer running.
+  public func page(_ page: Int, activityID: String, in activities: @escaping () -> [Handle]) {
+    enqueue { [weak self] in
+      guard let activity = activities().first(where: { $0.id == activityID }) else { return }
+      let shown = activity.shown
+      var state = shown.state
+      state.page = max(0, page)
+      await self?.call { await activity.show(state, staleDate: shown.staleDate) }
+    }
+  }
+
+  /// Within a write: the asynchronous ActivityKit call `sdkCall`, admitted only while the owner is open; nil, with
+  /// nothing called, once it is closed. Read and build everything the call needs before: between this check and the
+  /// call's entry nothing suspends, but a `close()` on another thread can still land there (see the type's comment).
+  @discardableResult
+  public func call<Result>(_ sdkCall: () async throws -> Result) async rethrows -> Result? {
+    guard isOpen else { return nil }
+    return try await sdkCall()
+  }
+
+  /// Within a write: the synchronous ActivityKit call `sdkCall` under the lock `close()` takes, so it either begins
+  /// before `close()` returns or not at all; nil, with nothing called, once the owner is closed.
+  @discardableResult
+  public func callLocked<Result>(_ sdkCall: () throws -> Result) rethrows -> Result? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !closed else { return nil }
+    return try sdkCall()
+  }
+
+  /// Stops the writes: nothing queued runs any more, nothing is queued later, no call is admitted any more. Waits for
+  /// a synchronous call that already holds the lock (`callLocked`).
+  public func close() {
+    lock.lock()
+    closed = true
+    lock.unlock()
+  }
+
+  /// The app's content as a write puts it on `activity`: the page that activity shows at that moment stays (the app's
+  /// content names none, the pager's is kept across the app's updates), fitted into ActivityKit's 4 KB.
+  public static func content(_ state: GhostexActivityContent, keepingPageOf activity: Handle?) throws
+    -> GhostexActivityContent
+  {
+    var state = state
+    if state.page == nil { state.page = activity?.shown.state.page }
+    return try state.fitted(with: GhostexActivityAttributes())
+  }
+
+  @discardableResult
+  private func enqueue(_ write: @escaping () async throws -> Void) -> Task<Bool, Error> {
+    lock.lock()
+    defer { lock.unlock() }
+    let previous = tail
+    let task = Task<Bool, Error> { [weak self] in
+      await previous?.value
+      guard let self, self.isOpen else { return false }
+      try await write()
+      return true
+    }
+    tail = Task { _ = await task.result }
+    return task
+  }
+
+  private var isOpen: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return !closed
+  }
+}
+
+/// The request an approval row answers (the widget snapshot's `GhostexApprovalRequest`, same keys).
+public struct GhostexActivityApproval: Codable, Hashable, Sendable {
+  public var requestId: String
+  /// The app's command text; nil when the app does not have it (Approve/Deny pause).
+  public var command: String?
+  /// The app's card answers it with exact buttons; absent counts as false.
+  public var answerable: Bool?
+
+  public init(requestId: String, command: String?, answerable: Bool?) {
+    self.requestId = requestId
+    self.command = command
+    self.answerable = answerable
+  }
+}
+
+public struct GhostexActivityStaleComputer: Codable, Hashable, Sendable {
+  public var name: String
+  public var readAt: Date
+
+  public init(name: String, readAt: Date) {
+    self.name = name
+    self.readAt = readAt
+  }
+
+  private enum CodingKeys: String, CodingKey { case name, readAt }
+
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    name = try container.decode(String.self, forKey: .name)
+    readAt = try ActivityTime.decode(container, .readAt)
+  }
+
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(name, forKey: .name)
+    try container.encode(ActivityTime.text(readAt), forKey: .readAt)
   }
 }
 

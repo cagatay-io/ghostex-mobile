@@ -1,40 +1,52 @@
 # Home Screen widgets — Implementation Spec (iOS)
 
 One Ghostex widget in three sizes on the Home Screen; StandBy shows the small one. It shows the app's last view of the
-agents on the computers: no push reaches it, so it is as fresh as the app's last session refresh, and every size says
-when that was. Code: `src/notifications/widgetSnapshot.ts`, `widgetWriter.ts`, `widgets.ts`; native
-`modules/ghostex-widgets` (app side and the widget's SwiftUI in `ios/Extension`), compiled into the WidgetKit extension
-of `plugins/withWidgets.js` together with the Live Activity.
+sessions on the computers: no push reaches it, so it is as fresh as the app's last session refresh. Layout, sizes and
+colours follow the approved widget design kept in the project records; the behaviour is the one this spec states.
+Code: `src/notifications/widgetSnapshot.ts`,
+`widgetWriter.ts`, `widgets.ts`; native `modules/ghostex-widgets` (app side, the shared board model and intents in
+`ios/Shared`, the widget's SwiftUI in `ios/Extension`), compiled into the WidgetKit extension of
+`plugins/withWidgets.js` together with the Live Activity.
 
 ## 1. Sizes and content
 
-| Size                 | Shows                                                                                                                                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Small (also StandBy) | Ghostex mark; "Needs you" with a bell while an agent waits; the number of working agents and the number of waiting agents, each with its glyph and word; "Updated {time}"                                                                                                             |
-| Medium               | Left: the small widget's content. Right: the first three agents in two lines (mark and name; state glyph and word, project) or, with none working or waiting, "No agent is working or waiting."                                                                                       |
-| Large                | Head: mark, "{n} working", "{n} waiting", "Needs you" while one waits. Rows: up to eight agents, as many as the height leaves room for, one line each (mark, name, project, state glyph and word, "since {time}"). Usage bars where the app has usage (below). Foot: "Updated {time}" |
+| Size                 | Shows                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Small (also StandBy) | Head: mark and the counts per state; rows: up to four sessions (three when the head takes two lines); pager when more; an approval card with Deny/Approve where the request allows it |
+| Medium               | Head and pager; up to three sessions, or the approval card with one preview row below                                                                                                 |
+| Large                | Head and pager; the sessions as a list (8 per page, every session reachable), the approval card on top; usage bars where the app has usage (below)                                    |
 
-- Agents: working and waiting, waiting first; inside a state the longest wait and the longest work first. Finished
-  agents are neither counted nor listed. A waiting agent with a question says "waiting" (the snapshot carries no
-  question field).
+- States and order as the Sessions list row says them (`boardStatusOf` in `contentState.ts`, from the row's own dot
+  `rowActivityIndicator` and the question indicator): approval ("Needs you"), question ("has a question"), error
+  ("failed"), waiting, working, idle (grey, no dot); inside a state the longest wait or work first. Idle sessions are
+  rows but not counted.
 - Agent marks and tints come from the same resolved identity as the session list and Live Activity, not from the
   displayed name. An explicit icon keeps its identity even when the agent has a custom name.
-- "No agent is working or waiting." (medium and large, in the agents' place) only when both counts are 0. An agent
-  counted without a row (a computer that sends no start time, an approval without a time) leaves that place empty;
-  the counts still show it.
-- Text level: event and session only. Leading name, project, state and times; no prompt or reply. The leading name
-  ("name" in the table above) is the session's name as the Sessions list shows it while Settings › Live Activity ›
-  "Show session names" is on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's
-  name; the mark tells the agent either way. The Live Activity's rows follow the same switch and rule (`leadingName`
-  in `src/notifications/contentState.ts`). The snapshot carries that name in `agentName`, the key the widgets draw
-  first, so the format version stays 2 and the widgets need no new build.
-- No data written yet (or a snapshot of another version, or one with an agent neither working nor waiting): the
-  Ghostex mark only, no numbers.
-- Colour never carries meaning alone: every state colour comes with its glyph (open arc working, clock waiting, bell
-  "Needs you") and word, so the tinted Home Screen and StandBy at night (red) keep the meaning. Dark: the app's
-  surface and state colours; light: white surface, the darker state tones the app uses on light surfaces. StandBy and
-  tinted mode remove the background (`containerBackground`).
-- Tapping a widget opens the app.
+- An approval session shows the approval card only with its request from the app's own approval data: request id,
+  the command text the app's card shows, and whether that card answers it with exact buttons. Without it, or while
+  the data is old, the session is an ordinary "Needs you" row without Approve or Deny; the widgets draw no footer for
+  a request they cannot answer, only old data adds "Updated {time} · Approvals paused" ("· Approvals paused" only where
+  the widget has answer buttons, iOS 17 and later; the Lock Screen
+  and the expanded island also say "Approvals paused" for such a request). Approve and Deny are App Intents
+  (`GhostexAnswerIntent`): locked, they send nothing and the card asks to unlock; a long command offers Approve only
+  on its last part; the answer names exactly the shown request. The transport that sends the answer to the computer
+  is a protocol (`GhostexAnswerTransport`) with no implementation yet: until one is registered, nothing is sent.
+- Text level: event and session; the approval card adds the command text only from the app's own data. The leading
+  name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
+  on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's name; the mark tells the
+  agent either way. The Live Activity's rows follow the same switch and rule (`leadingName` in
+  `src/notifications/contentState.ts`).
+- Old data: "Updated {time}" in the footer only once the data is older than its stale time (`staleAt`), and a
+  computer whose data is old while another one is current is named there with its rows marked "last known".
+- No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A
+  version 2 snapshot an older app left behind is drawn (no session ids: rows open the app, no approval card).
+- Colour never carries meaning alone: every state dot comes with its word. Dark, light and tinted palettes are the
+  approved design's; StandBy and tinted mode remove the background (`containerBackground`).
+- Tapping a row opens its session (a "has a question" row opens the question); the pager pages without opening the
+  app (`GhostexWidgetPageIntent`, page kept in the App Group file `widget-pager.json`). On iOS 16, which has no
+  interactive widgets, nothing tappable is drawn: no pager and no X/N label, only the first page shows (the header
+  still counts every session; the widget has no "+N more", so the rest is not named), approvals are "Needs you"
+  rows, and old data says "Updated {time}" without "· Approvals paused".
 
 ## 2. Usage bars (large)
 
@@ -42,7 +54,7 @@ of `plugins/withWidgets.js` together with the Live Activity.
   usage pane lists them (`agentAccounts` with `operation: "list"`, `src/usage/client.ts`), one bar per usage window in
   the pane's order, the first six. Label "{Provider} {window}" ("Claude 5h"); where the computer has more than one
   account of a provider, "{account name} {window}". Percent as the pane rounds it, kept within 0 to 100; "Resets
-  {time left}" counting down (iOS 18; a timer before), gone once the reset has passed.
+  {time left}" ("Resets 2h 18m"), drawn again each minute by the widget's timeline, gone once the reset has passed.
 - Read while the summary poll runs, when no read of the selected computer started in the last 2 minutes, also after
   switching to another computer and back; the computer answers from a reading of up to 2 minutes anyway. Never in the
   background. Each computer keeps its last reading, so switching back shows its bars again while they are fresh.
@@ -51,18 +63,23 @@ of `plugins/withWidgets.js` together with the Live Activity.
 
 ## 3. Data path
 
-- After every session refresh the app builds the snapshot (`buildSnapshot`, `widget-snapshot` format version 2:
-  `schemaVersion`, `writtenAt`, `counts`, `attention`, `agents` (at most 8, each `working` or `waiting`, with resolved
-  artwork `agentIcon` and packed RGB `agentTint`), optional `usage.bars` (at most 6)) over every enabled computer's
-  summary, with the Live Activity's classification of a session (`candidateFor` in `contentState.ts`), and writes it
+- After every session refresh the app builds the snapshot (`buildSnapshot`, `widget-snapshot` format version 3:
+  `schemaVersion`, `writtenAt`, `staleAt` (`writtenAt` + `STALE_AFTER_MS`), `counts` per state (idle and zeros left
+  out), `sessions` (every session with a row, no cut, each with `machineId`, `sessionId`, leading `agentName`, resolved artwork `agentIcon`
+  and packed RGB `agentTint`, `project`, `computer` while more than one computer shows sessions, `status`, `sinceAt`
+  (absent when the computer sends no time for the session's state),
+  `lastKnown` on a computer whose data is old while another is current, `approval` {`requestId`, `command`?,
+  `answerable`} only from the app's own approval data), optional `staleComputers` [{`name`, `readAt`}], optional
+  `usage.bars` (at most 6)) over every enabled computer's summary (`boardRowFor` in `contentState.ts`), and writes it
   as `widget-snapshot.json` into the App Group container (atomic), then asks WidgetKit to reload the widget
-  (`reloadTimelines(ofKind: "GhostexStatus")`), once per write.
-- Older snapshots show the existing empty state until the app's next session refresh replaces them with the current
-  format. The app and extension ship together; no name-based identity is reconstructed from an old snapshot.
+  (`reloadTimelines(ofKind: "GhostexStatus")`), once per write. The app has no approval data outside an open chat
+  yet, so today no session carries `approval` and every approval session shows as a "Needs you" row.
+- A version 2 snapshot an older app left behind is drawn until the app's next session refresh replaces it; any other
+  version shows the empty state. No name-based identity is reconstructed from an old snapshot.
 - Data time (`writtenAt`): when the oldest summary used was read; the refresh time when every computer answered.
-- A refresh that changes nothing shown, compared with the data time to the minute, writes nothing; while the poll runs
-  an unchanged state is written once a minute, so the shown time stays current. Switching "Show session names"
-  writes at once, and nothing is written before the stored settings were read.
+- A refresh that changes nothing shown, compared with the data and stale times to the minute, writes nothing; while
+  the poll runs an unchanged state is written once a minute, so the shown time stays current. Switching "Show session
+  names" writes at once, and nothing is written before the stored settings were read.
 - Nothing is written before the first summary was read. Removing the last computer deletes the file.
 - "Show session names" switched off never leaves names in the widgets: with summaries read, the snapshot is written
   again without them; with none (the computers cannot be reached, every computer is disabled, the app just started),
@@ -80,8 +97,11 @@ of `plugins/withWidgets.js` together with the Live Activity.
   background launch mounted no screen and applies that list. The task awaits the write and reload within its 25 s
   budget. If the refresh fails or reads no computer, the snapshot stays as it is; a successfully read empty list
   still updates it. No second summary read or background usage read is added.
-- An agent of a computer that does not send a start time (`workingStartedAt`, `attention.enteredAt`) is counted but
-  gets no row. On a computer that does not send `attention.kind`, every agent in attention counts as waiting.
+- A session of a computer that does not send the time its state needs (`workingStartedAt`, `attention.enteredAt`)
+  keeps its row without a time, after the timed rows of its state; no time is invented. An idle session without
+  `lastInteractionAt` is left out. A session whose ids fall outside the pattern is counted but gets no row (its row
+  could not open it); when only such sessions are counted, the widget shows its counts, never "No agent is working or
+  waiting.". On a computer that does not send `attention.kind`, every agent in attention counts as waiting.
 
 ## 4. App Group and signing
 

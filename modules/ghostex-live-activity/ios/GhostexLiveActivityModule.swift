@@ -21,6 +21,10 @@ public final class GhostexLiveActivityModule: Module {
   /// The activities whose token updates are already observed, by activity id.
   private var observed: Set<String> = []
   private var startTokenTask: Task<Void, Never>?
+  /// The pager's taps (`GhostexActivityPageIntent`, run by iOS in this process), removed in `OnDestroy`.
+  private var pageObserver: NSObjectProtocol?
+  /// Every write to the activity (start, update, end and the pager's taps), one after another; closed in `OnDestroy`.
+  private let writes = GhostexActivityWrites<Activity<GhostexActivityAttributes>>()
   /// Guards `latestTokens` and `observed`: the async functions and the token streams run on different threads.
   private let lock = NSLock()
 
@@ -35,10 +39,17 @@ public final class GhostexLiveActivityModule: Module {
         self.observeTokens(of: activity)
       }
       self.observeStartTokens()
+      self.observePager()
     }
 
     OnDestroy {
       self.startTokenTask?.cancel()
+      if let pageObserver = self.pageObserver {
+        NotificationCenter.default.removeObserver(pageObserver)
+        self.pageObserver = nil
+      }
+      // A tap or update still queued writes nothing after this, and no ActivityKit call is admitted any more.
+      self.writes.close()
     }
 
     // Reads ActivityKit's in-process list; no I/O.
@@ -52,41 +63,58 @@ public final class GhostexLiveActivityModule: Module {
     }
 
     AsyncFunction("start") { (stateJson: String, staleDateMs: Double) async throws in
-      let content = try Self.content(stateJson, staleDateMs)
-      if let activity = Self.liveActivities().first {
-        await activity.update(content)
-        self.observeTokens(of: activity)
-        return
-      }
-      let activity: Activity<GhostexActivityAttributes>
-      do {
-        activity = try Activity.request(attributes: GhostexActivityAttributes(), content: content, pushType: .token)
-      } catch {
-        // A build without the push entitlement, or push refused: the activity still runs, updated by the app.
-        do {
-          activity = try Activity.request(attributes: GhostexActivityAttributes(), content: content, pushType: nil)
-        } catch {
-          throw LiveActivityRequestException(error.localizedDescription)
+      let (state, staleDate) = try Self.decode(stateJson, staleDateMs)
+      try await self.writes.run {
+        if let activity = Self.liveActivities().first {
+          let content = try Self.content(state, keepingPageOf: activity)
+          guard await self.writes.call({ await activity.show(content, staleDate: staleDate) }) != nil else { return }
+          self.observeTokens(of: activity)
+          return
         }
+        let content = ActivityContent(state: try Self.content(state, keepingPageOf: nil), staleDate: staleDate)
+        let requested: Activity<GhostexActivityAttributes>?
+        do {
+          requested = try self.writes.callLocked {
+            try Activity.request(attributes: GhostexActivityAttributes(), content: content, pushType: .token)
+          }
+        } catch {
+          // A build without the push entitlement, or push refused: the activity still runs, updated by the app.
+          do {
+            requested = try self.writes.callLocked {
+              try Activity.request(attributes: GhostexActivityAttributes(), content: content, pushType: nil)
+            }
+          } catch {
+            throw LiveActivityRequestException(error.localizedDescription)
+          }
+        }
+        // None when the module was torn down before the request: nothing was started.
+        guard let activity = requested else { return }
+        self.observeTokens(of: activity)
       }
-      self.observeTokens(of: activity)
     }
 
     AsyncFunction("update") { (stateJson: String, staleDateMs: Double) async throws in
-      let content = try Self.content(stateJson, staleDateMs)
-      // One activity per phone: any other one, left from an earlier run, is ended.
-      for (index, activity) in Self.liveActivities().enumerated() {
-        if index == 0 {
-          await activity.update(content)
-        } else {
-          await activity.end(nil, dismissalPolicy: .immediate)
+      let (state, staleDate) = try Self.decode(stateJson, staleDateMs)
+      try await self.writes.run {
+        // One activity per phone: any other one, left from an earlier run, is ended. Each ActivityKit call is
+        // admitted only while the module is not torn down, after its payload is read and built.
+        for (index, activity) in Self.liveActivities().enumerated() {
+          if index == 0 {
+            let content = try Self.content(state, keepingPageOf: activity)
+            guard await self.writes.call({ await activity.show(content, staleDate: staleDate) }) != nil else { return }
+          } else {
+            let ended: Void? = await self.writes.call { await activity.end(nil, dismissalPolicy: .immediate) }
+            guard ended != nil else { return }
+          }
         }
       }
     }
 
-    AsyncFunction("end") { () async in
-      for activity in Activity<GhostexActivityAttributes>.activities {
-        await activity.end(nil, dismissalPolicy: .immediate)
+    AsyncFunction("end") { () async throws in
+      try await self.writes.run {
+        for activity in Activity<GhostexActivityAttributes>.activities {
+          guard await self.writes.call({ await activity.end(nil, dismissalPolicy: .immediate) }) != nil else { return }
+        }
       }
       _ = self.locked { self.latestTokens.removeValue(forKey: "update") }
     }
@@ -131,25 +159,53 @@ public final class GhostexLiveActivityModule: Module {
     sendEvent("onPushToken", ["kind": kind, "token": hex])
   }
 
+  /// A tap on the Live Activity's ‹ or › (`GhostexActivityPageIntent` in `modules/ghostex-widgets/ios/Shared`, which
+  /// posts this notification; keep the name and keys in step): the activity the tapped view draws shows that page,
+  /// written in turn with the app's updates onto what it shows at that moment.
+  private func observePager() {
+    pageObserver = NotificationCenter.default.addObserver(
+      forName: Notification.Name("io.ghostex.liveActivity.page"), object: nil, queue: nil
+    ) { [weak self] note in
+      guard let page = note.userInfo?["page"] as? Int, let activityID = note.userInfo?["activityID"] as? String else {
+        return
+      }
+      self?.writes.page(page, activityID: activityID, in: Self.liveActivities)
+    }
+  }
+
   /// Activities that are on screen: neither ended nor dismissed.
   private static func liveActivities() -> [Activity<GhostexActivityAttributes>] {
     Activity<GhostexActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
   }
 
-  private static func content(_ stateJson: String, _ staleDateMs: Double) throws -> ActivityContent<GhostexActivityContent> {
-    let state: GhostexActivityContent
+  /// The app's content state and stale date from JavaScript.
+  private static func decode(_ stateJson: String, _ staleDateMs: Double) throws -> (GhostexActivityContent, Date) {
     do {
-      state = try JSONDecoder().decode(GhostexActivityContent.self, from: Data(stateJson.utf8))
+      let state = try JSONDecoder().decode(GhostexActivityContent.self, from: Data(stateJson.utf8))
+      return (state, Date(timeIntervalSince1970: staleDateMs / 1000))
     } catch {
       throw InvalidLiveActivityStateException(String(describing: error))
     }
-    let fitted: GhostexActivityContent
+  }
+
+  /// The pager's page lives in the content state and the app's state carries none, so the page `activity` shows when
+  /// the write runs stays (the views clamp it to the pages there are); fitted into ActivityKit's 4 KB.
+  private static func content(_ state: GhostexActivityContent, keepingPageOf activity: Activity<GhostexActivityAttributes>?)
+    throws -> GhostexActivityContent
+  {
     do {
-      fitted = try state.fitted(with: GhostexActivityAttributes())
+      return try GhostexActivityWrites.content(state, keepingPageOf: activity)
     } catch {
       throw InvalidLiveActivityStateException(String(describing: error))
     }
-    return ActivityContent(state: fitted, staleDate: Date(timeIntervalSince1970: staleDateMs / 1000))
+  }
+}
+
+extension Activity: GhostexActivityHandle where Attributes == GhostexActivityAttributes {
+  public var shown: (state: GhostexActivityContent, staleDate: Date?) { (content.state, content.staleDate) }
+
+  public func show(_ state: GhostexActivityContent, staleDate: Date?) async {
+    await update(ActivityContent(state: state, staleDate: staleDate))
   }
 }
 

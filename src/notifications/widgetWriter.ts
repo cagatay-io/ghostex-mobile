@@ -57,6 +57,8 @@ export type WidgetInputs = {
   polling: boolean;
   /** The Settings switch (`liveActivitySessionNames`): the agents lead with their sessions' names. */
   showSessionNames: boolean;
+  /** A computer's name as the app shows it, for the rows while sessions come from more than one computer. */
+  computerName: (machineId: string) => string;
 };
 
 export type WidgetWriterDeps = {
@@ -126,8 +128,19 @@ export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
     const now = deps.now();
     const reading = inputs.selectedMachineId === null ? undefined : usage.get(inputs.selectedMachineId);
     const fresh = reading !== undefined && now - reading.readAt <= USAGE_MAX_AGE_MS;
-    const snapshot = buildSnapshot(inputs.sources, now, fresh ? reading.bars : [], inputs.showSessionNames);
-    const shown = JSON.stringify({ ...snapshot, writtenAt: snapshot.writtenAt.slice(0, 16) });
+    const snapshot = buildSnapshot(
+      inputs.sources,
+      now,
+      fresh ? reading.bars : [],
+      inputs.showSessionNames,
+      inputs.computerName,
+    );
+    // The data time and the stale time follow each other; the widgets show both to the minute.
+    const shown = JSON.stringify({
+      ...snapshot,
+      writtenAt: snapshot.writtenAt.slice(0, 16),
+      staleAt: snapshot.staleAt.slice(0, 16),
+    });
     if (shown === lastShown) return queue;
     const json = JSON.stringify(snapshot);
     return run(shown, inputs.showSessionNames, () => deps.host.write(json));

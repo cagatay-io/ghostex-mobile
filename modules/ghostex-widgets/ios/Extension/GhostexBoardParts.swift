@@ -1,0 +1,725 @@
+import AppIntents
+import SwiftUI
+import UIKit
+import WidgetKit
+
+// The building blocks every surface of the approved design shares (`mock.css` "vorschlag" and "pill"
+// layers): colours per appearance, the status dot, the header with its counts and the closed `X/N [‹][›]` pager,
+// the rows, the approval card's command lines and buttons. Sizes are the set's CSS values, 1 CSS px = 1 pt; every
+// text line sits in a frame of the set's line height, so a surface is exactly as tall as the set's.
+
+// MARK: - Geometry tags (audit build only)
+
+#if GHOSTEX_GEOMETRY_AUDIT
+  /// A tagged element's frame, read by the geometry audit of the test package; not compiled into the app.
+  struct GeometryTag {
+    let name: String
+    let anchor: Anchor<CGRect>
+  }
+
+  struct GeometryTagKey: PreferenceKey {
+    static let defaultValue: [GeometryTag] = []
+    static func reduce(value: inout [GeometryTag], nextValue: () -> [GeometryTag]) {
+      value.append(contentsOf: nextValue())
+    }
+  }
+
+  /// What a drawn element says, and for a button what a tap runs, with its frame: the tests of the test package read
+  /// the text and intent the view actually draws, not only its plan. Not compiled into the app.
+  struct GeometryValue {
+    let text: String
+    let intent: BoardIntent?
+    let anchor: Anchor<CGRect>
+  }
+
+  struct GeometryValueKey: PreferenceKey {
+    static let defaultValue: [GeometryValue] = []
+    static func reduce(value: inout [GeometryValue], nextValue: () -> [GeometryValue]) {
+      value.append(contentsOf: nextValue())
+    }
+  }
+
+  /// The App Intent a drawn button hands to the system, with the button's frame: the tests of the test package read
+  /// the parameters a tap would run with. Not compiled into the app.
+  struct HandedIntent {
+    let intent: any AppIntent
+    let anchor: Anchor<CGRect>
+  }
+
+  struct HandedIntentKey: PreferenceKey {
+    static let defaultValue: [HandedIntent] = []
+    static func reduce(value: inout [HandedIntent], nextValue: () -> [HandedIntent]) {
+      value.append(contentsOf: nextValue())
+    }
+  }
+
+  extension View {
+    /// Names this element after the set's CSS class, so the audit can compare it with the set's element.
+    func gxTag(_ name: String) -> some View {
+      transformAnchorPreference(key: GeometryTagKey.self, value: .bounds) { $0.append(GeometryTag(name: name, anchor: $1)) }
+    }
+
+    /// Records the text this element draws and, for a button, the intent a tap runs.
+    func gxValue(_ text: String, intent: BoardIntent? = nil) -> some View {
+      transformAnchorPreference(key: GeometryValueKey.self, value: .bounds) {
+        $0.append(GeometryValue(text: text, intent: intent, anchor: $1))
+      }
+    }
+
+    /// Records the App Intent this button hands to the system.
+    func gxHanded(_ intent: any AppIntent) -> some View {
+      transformAnchorPreference(key: HandedIntentKey.self, value: .bounds) {
+        $0.append(HandedIntent(intent: intent, anchor: $1))
+      }
+    }
+  }
+#else
+  extension View {
+    @inline(__always)
+    func gxTag(_ name: String) -> some View { self }
+
+    @inline(__always)
+    func gxValue(_ text: String, intent: BoardIntent? = nil) -> some View { self }
+
+    @inline(__always)
+    func gxHanded(_ intent: any AppIntent) -> some View { self }
+  }
+#endif
+
+// MARK: - Colours
+
+/// The set's colour tokens for one appearance.
+struct BoardPalette {
+  var background: Color
+  var text: Color
+  var secondary: Color
+  var line: Color
+  var approval: Color
+  var question: Color
+  var error: Color
+  var waiting: Color
+  var working: Color
+  var buttonNeutral: Color
+  var buttonNeutralBorder: Color
+  var buttonPrimary: Color
+  var buttonPrimaryInk: Color
+  var pagerPill: Color
+  var pagerPillBorder: Color
+  var pagerLabel: Color
+  var bar: Color
+  var track: Color
+  /// Tinted rendering: every dot and agent mark in one grey.
+  var markOverride: Color?
+  /// Light appearance: the white Codex mark is drawn dark (`.light.vw --tint-codex`).
+  var light: Bool
+
+  func dot(_ status: GhostexSessionStatus) -> Color {
+    switch status {
+    case .approval: return approval
+    case .question: return question
+    case .error: return error
+    case .waiting: return waiting
+    case .working: return working
+    case .idle: return secondary
+    }
+  }
+
+  func markColor(tint: UInt32) -> Color? {
+    if let markOverride { return markOverride }
+    if light && tint == 0xFFFFFF { return Color(hex: 0x1C1C1E) }
+    return nil
+  }
+
+  static let dark = BoardPalette(
+    background: Color(hex: 0x0B0B0B), text: Color(hex: 0xFAFAFA), secondary: Color(hex: 0xB5B5B5),
+    line: .white.opacity(0.08), approval: Color(hex: 0xEF4444), question: Color(hex: 0xF472B6),
+    error: Color(hex: 0xEF4444), waiting: Color(hex: 0x95D7F6), working: Color(hex: 0xC68A06),
+    buttonNeutral: .white.opacity(0.14), buttonNeutralBorder: .white.opacity(0.18), buttonPrimary: .white,
+    buttonPrimaryInk: Color(hex: 0x0B0B0B), pagerPill: .white.opacity(0.14), pagerPillBorder: .white.opacity(0.18),
+    pagerLabel: Color(hex: 0xB5B5B5), bar: Color(hex: 0x7DD3FC), track: .white.opacity(0.10), markOverride: nil,
+    light: false)
+
+  static let light = BoardPalette(
+    background: .white, text: Color(hex: 0x1C1C1E), secondary: Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.72),
+    line: .black.opacity(0.08), approval: Color(hex: 0xEF4444), question: Color(hex: 0xBE185D),
+    error: Color(hex: 0xEF4444), waiting: Color(hex: 0x0369A1), working: Color(hex: 0xB45309),
+    buttonNeutral: .black.opacity(0.07), buttonNeutralBorder: .black.opacity(0.16), buttonPrimary: Color(hex: 0x1C1C1E),
+    buttonPrimaryInk: .white, pagerPill: .black.opacity(0.07), pagerPillBorder: .black.opacity(0.16),
+    pagerLabel: Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.72), bar: Color(hex: 0x0369A1),
+    track: .black.opacity(0.08), markOverride: nil, light: true)
+
+  /// Tinted / monochrome (`.mono`): the system tints the widget; status words keep the meaning.
+  static let tinted: BoardPalette = {
+    var palette = dark
+    let grey = Color(hex: 0x9A9A9A)
+    palette.background = Color(hex: 0x1F2124)
+    palette.approval = grey
+    palette.question = grey
+    palette.error = grey
+    palette.waiting = grey
+    palette.working = grey
+    palette.bar = grey
+    palette.buttonPrimary = Color(hex: 0xD4D4D4)
+    palette.buttonPrimaryInk = Color(hex: 0x111111)
+    palette.markOverride = grey
+    return palette
+  }()
+
+  /// The Lock Screen card (`.la.vl`): white text on the system's material, pager pills at 12 % / 20 %.
+  static let lockScreen: BoardPalette = {
+    var palette = dark
+    palette.background = Color(red: 12 / 255, green: 12 / 255, blue: 14 / 255).opacity(0.74)
+    palette.text = .white
+    palette.secondary = .white.opacity(0.72)
+    palette.pagerPill = .white.opacity(0.12)
+    palette.pagerPillBorder = .white.opacity(0.20)
+    palette.pagerLabel = .white.opacity(0.72)
+    return palette
+  }()
+
+  /// The Dynamic Island (`.di`): black, text `#fafafa`, pager like the Lock Screen.
+  static let island: BoardPalette = {
+    var palette = lockScreen
+    palette.background = .black
+    palette.text = Color(hex: 0xFAFAFA)
+    return palette
+  }()
+}
+
+extension Color {
+  init(hex: UInt32) {
+    self.init(
+      red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+  }
+}
+
+// MARK: - Text
+
+/// One line of text in a frame of the set's line height.
+struct BoardLine: View {
+  let text: String
+  let size: CGFloat
+  let weight: Font.Weight
+  let lineHeight: CGFloat
+  let color: Color
+  /// Tabular digits (`font-variant-numeric: tabular-nums` of the set's surfaces).
+  let tabular: Bool
+
+  init(
+    _ text: String, size: CGFloat, weight: Font.Weight = .regular, lineHeight: CGFloat, color: Color, tabular: Bool = true
+  ) {
+    self.text = text
+    self.size = size
+    self.weight = weight
+    self.lineHeight = lineHeight
+    self.color = color
+    self.tabular = tabular
+  }
+
+  var body: some View {
+    Text(text)
+      .font(.system(size: size, weight: weight))
+      .monospacedDigit(tabular)
+      .foregroundStyle(color)
+      .lineLimit(1)
+      .truncationMode(.tail)
+      .frame(height: lineHeight)
+      .gxValue(text)
+  }
+}
+
+extension View {
+  @ViewBuilder
+  fileprivate func monospacedDigit(_ on: Bool) -> some View {
+    if on { monospacedDigit() } else { self }
+  }
+}
+
+/// A command split into the lines and parts the card's text area holds (CSS `white-space: pre-line`,
+/// `overflow-wrap: anywhere`), measured with the system font the card draws it in.
+enum CommandLayout {
+  static func lines(_ command: String, size: CGFloat, width: CGFloat) -> [String] {
+    let font = UIFont.systemFont(ofSize: size)
+    func measure(_ text: String) -> CGFloat {
+      (text as NSString).size(withAttributes: [.font: font]).width
+    }
+    var lines: [String] = []
+    for paragraph in command.components(separatedBy: "\n") {
+      let words = paragraph.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+      var current = ""
+      for word in words {
+        let candidate = current.isEmpty ? word : current + " " + word
+        if measure(candidate) <= width {
+          current = candidate
+          continue
+        }
+        if !current.isEmpty { lines.append(current) }
+        // A word wider than the line breaks anywhere.
+        var rest = word
+        while measure(rest) > width {
+          var cut = rest.count
+          while cut > 1 && measure(String(rest.prefix(cut))) > width { cut -= 1 }
+          lines.append(String(rest.prefix(cut)))
+          rest = String(rest.dropFirst(cut))
+        }
+        current = rest
+      }
+      lines.append(current)
+    }
+    return lines
+  }
+
+  /// The parts of a command: one when all its lines fit `maxLines`; otherwise the first `firstLines` lines, then parts
+  /// of up to `maxLines` lines. Approve is offered only on the last (part 1 shows lines 1–3, so the card stays
+  /// ≤ 160 pt).
+  static func parts(_ command: String, size: CGFloat, width: CGFloat, maxLines: Int, firstLines: Int? = nil) -> [[String]] {
+    let all = lines(command, size: size, width: width)
+    let perPart = max(1, maxLines)
+    guard all.count > perPart else { return [all] }
+    let first = min(max(1, firstLines ?? perPart), perPart)
+    return [Array(all[0..<first])]
+      + stride(from: first, to: all.count, by: perPart).map { Array(all[$0..<min($0 + perPart, all.count)]) }
+  }
+}
+
+// MARK: - Marks and dots
+
+/// Where the asset catalog is: the extension's own bundle, or the test package's resources in the audit build.
+enum BoardAssets {
+  #if GHOSTEX_GEOMETRY_AUDIT
+    static let bundle: Bundle = .module
+  #else
+    static let bundle: Bundle = .main
+  #endif
+}
+
+struct GhostexLogo: View {
+  let size: CGFloat
+  var radius: CGFloat? = nil
+
+  var body: some View {
+    Image("GhostexMark", bundle: BoardAssets.bundle)
+      .resizable()
+      .frame(width: size, height: size)
+      .clipShape(RoundedRectangle(cornerRadius: radius ?? size / 4, style: .continuous))
+      .accessibilityLabel(Text("Ghostex"))
+      .gxTag("gx")
+  }
+}
+
+struct StatusDot: View {
+  let color: Color
+  let size: CGFloat
+  var offsetY: CGFloat = 0
+
+  var body: some View {
+    Circle().fill(color).frame(width: size, height: size).offset(y: offsetY).accessibilityHidden(true).gxTag("dot")
+  }
+}
+
+// MARK: - Header counts
+
+/// The type of a header's counts (`.hc`) on one surface.
+struct CountStyle {
+  var size: CGFloat
+  var lineHeight: CGFloat
+  var dot: CGFloat
+  var dotOffset: CGFloat
+  var innerGap: CGFloat
+  /// Gap between counts: with words (and the `·` between them), and numbers only.
+  var gapWords: CGFloat
+  var gapNumbers: CGFloat
+  /// The `·` inherits the surface's font: 15 pt normal line height on widgets, 10 / 9.5 pt where the set sets it.
+  var separatorSize: CGFloat
+  var separatorLineHeight: CGFloat
+
+  static let small = CountStyle(
+    size: 10, lineHeight: 12, dot: 5.5, dotOffset: 1, innerGap: 1.5, gapWords: 2.5, gapNumbers: 3,
+    separatorSize: 9.5, separatorLineHeight: 12)
+  static let regular = CountStyle(
+    size: 10.5, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 3,
+    separatorSize: 15, separatorLineHeight: 18)
+  static let lock = CountStyle(
+    size: 10.5, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
+    separatorSize: 10, separatorLineHeight: 14)
+  /// The expanded island: the `·` inherits the island's 15 px / 22.5 px.
+  static let island = CountStyle(
+    size: 10.5, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
+    separatorSize: 15, separatorLineHeight: 22.5)
+}
+
+struct HeaderCounts: View {
+  let counts: [(status: GhostexSessionStatus, count: Int)]
+  let words: Bool
+  let style: CountStyle
+  let palette: BoardPalette
+
+  var body: some View {
+    HStack(spacing: words ? style.gapWords : style.gapNumbers) {
+      ForEach(Array(counts.enumerated()), id: \.offset) { offset, item in
+        if words && offset > 0 {
+          BoardLine("·", size: style.separatorSize, lineHeight: style.separatorLineHeight, color: palette.text)
+            .accessibilityHidden(true)
+        }
+        HStack(spacing: style.innerGap) {
+          StatusDot(color: palette.dot(item.status), size: style.dot, offsetY: style.dotOffset)
+          BoardLine("\(item.count)", size: style.size, weight: .bold, lineHeight: style.lineHeight, color: palette.text)
+            .fixedSize()
+          if words {
+            BoardLine(item.status.word, size: style.size, weight: .medium, lineHeight: style.lineHeight, color: palette.text)
+              .fixedSize()
+          }
+        }
+        .gxTag("hc")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(item.count) \(item.status.word)"))
+      }
+    }
+    .fixedSize()
+    // `.hcounts` is `flex: 1 1 auto; min-width: 0; overflow: hidden`: it takes the header's free room and clips there.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    .clipped()
+    .gxTag("hcounts")
+  }
+}
+
+/// "No agent is working or waiting." with today's check in a circle.
+struct NoneLine: View {
+  enum Form { case column, wide, header }
+  let form: Form
+  let palette: BoardPalette
+
+  var body: some View {
+    switch form {
+    case .column:
+      VStack(spacing: 6) {
+        CheckGlyph(size: 17, color: palette.secondary)
+        Text("No agent is working or waiting.")
+          .font(.system(size: 13)).foregroundStyle(palette.secondary).multilineTextAlignment(.center)
+          .lineSpacing(17 - UIFont.systemFont(ofSize: 13).lineHeight)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .gxTag("none")
+    case .wide:
+      HStack(spacing: 6) {
+        CheckGlyph(size: 17, color: palette.secondary)
+        BoardLine("No agent is working or waiting.", size: 13, lineHeight: 17, color: palette.secondary)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .gxTag("none")
+    case .header:
+      HStack(spacing: 4) {
+        CheckGlyph(size: 12, color: palette.secondary)
+        BoardLine("No agent is working or waiting.", size: 10.5, lineHeight: 12.5, color: palette.secondary)
+      }
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+      .gxTag("none-hdr")
+    }
+  }
+}
+
+struct CheckGlyph: View {
+  let size: CGFloat
+  let color: Color
+
+  var body: some View {
+    Image(systemName: "checkmark.circle").font(.system(size: size * 0.82, weight: .semibold))
+      .foregroundStyle(color).frame(width: size, height: size).accessibilityHidden(true)
+  }
+}
+
+// MARK: - Pager
+
+/// Where a tap on ‹, › or a button goes: the widget's own pager file, one Live Activity, or nowhere (the geometry
+/// audit and previews, which draw the controls as iOS 17 shows them).
+enum BoardActions {
+  case widget(family: String)
+  /// The Live Activity this view draws (`ActivityViewContext.activityID`): a page tap updates exactly that activity.
+  case activity(id: String)
+  case preview
+
+  /// The surface draws its controls (pager arrows, Approve/Deny, "See part"): only where a tap can run them, iOS 17
+  /// with its interactive widgets and Live Activities; on iOS 16 nothing is drawn that looks tappable. The preview
+  /// draws them as iOS 17 does.
+  var controls: Bool {
+    if case .preview = self { return true }
+    if #available(iOS 17.0, *) { return true }
+    return false
+  }
+
+  /// A tap runs an intent.
+  var interactive: Bool {
+    if case .preview = self { return false }
+    return controls
+  }
+}
+
+/// The pager's sizes (`.wpager`, `.p-slot`, `.p-pill`, `.p-ov`).
+struct PagerStyle {
+  var labelSize: CGFloat
+  var labelLineHeight: CGFloat
+  var gap: CGFloat
+  var slot: CGSize
+  var radius: CGFloat
+  var glyphSize: CGFloat
+  var previousTap: CGSize
+  var nextTap: CGSize
+  /// The set's small pager label draws its digits proportionally (measured 15.05 pt for "1/5" at 10 pt; tabular
+  /// digits would be 16.7 pt and move the pager 2 pt).
+  var tabularLabel = true
+
+  static let small = PagerStyle(
+    labelSize: 10, labelLineHeight: 12, gap: 2, slot: CGSize(width: 16, height: 15), radius: 5, glyphSize: 10.5,
+    previousTap: CGSize(width: 22, height: 29), nextTap: CGSize(width: 22, height: 29), tabularLabel: false)
+  static let widget = PagerStyle(
+    labelSize: 11, labelLineHeight: 14, gap: 3, slot: CGSize(width: 22, height: 18), radius: 6, glyphSize: 12,
+    previousTap: CGSize(width: 44, height: 44), nextTap: CGSize(width: 34, height: 44))
+  static let card = PagerStyle(
+    labelSize: 11, labelLineHeight: 14, gap: 3, slot: CGSize(width: 22, height: 18), radius: 6, glyphSize: 12,
+    previousTap: CGSize(width: 44, height: 44), nextTap: CGSize(width: 36, height: 44))
+}
+
+struct PagerView: View {
+  let index: Int
+  let count: Int
+  let style: PagerStyle
+  let palette: BoardPalette
+  let actions: BoardActions
+
+  var body: some View {
+    HStack(spacing: style.gap) {
+      BoardLine("\(index + 1)/\(count)", size: style.labelSize, weight: .semibold, lineHeight: style.labelLineHeight,
+        color: palette.pagerLabel, tabular: style.tabularLabel)
+        .fixedSize()
+        .gxTag("p-lbl")
+        .padding(.trailing, 1)
+        .accessibilityLabel(Text("Page \(index + 1) of \(count)"))
+      // iOS 16 runs no tap here: the label still says which page of how many shows, no arrow suggests paging.
+      if actions.controls {
+        slot("‹", enabled: index > 0, target: index - 1, tap: style.previousTap, alignment: .topTrailing, name: "prev",
+          label: "Previous page")
+        slot("›", enabled: index + 1 < count, target: index + 1, tap: style.nextTap, alignment: .topLeading, name: "next",
+          label: "Next page")
+      }
+    }
+    .fixedSize()
+    .gxTag("wpager")
+  }
+
+  private func slot(
+    _ glyph: String, enabled: Bool, target: Int, tap: CGSize, alignment: Alignment, name: String, label: LocalizedStringKey
+  ) -> some View {
+    let shape = RoundedRectangle(cornerRadius: style.radius, style: .continuous)
+    return Text(glyph)
+      .font(.system(size: style.glyphSize, weight: .bold))
+      .foregroundStyle(enabled ? palette.text : palette.secondary)
+      .frame(width: style.slot.width, height: style.slot.height)
+      .background(shape.fill(enabled ? palette.pagerPill : .clear))
+      .overlay(shape.strokeBorder(enabled ? palette.pagerPillBorder : palette.line, lineWidth: 1))
+      .opacity(enabled ? 1 : 0.28)
+      .gxTag("p-pill-\(name)")
+      .overlay(alignment: alignment) {
+        // The tap area adds no layout size (the set's overlay hit boxes), 7 pt above the pill's top.
+        TapTarget(enabled: enabled, actions: actions, intent: .page(target), label: label)
+          .frame(width: tap.width, height: tap.height)
+          .offset(y: -7)
+          .gxTag("p-ov-\(name)")
+      }
+  }
+}
+
+/// What a button does.
+enum BoardIntent: Equatable {
+  case page(Int)
+  case answer(GhostexApprovalRequest, GhostexBoardSession, approve: Bool, part: Int, parts: Int)
+}
+
+/// An invisible tap area running `intent` (iOS 17 interactive widgets and Live Activities).
+struct TapTarget: View {
+  let enabled: Bool
+  let actions: BoardActions
+  let intent: BoardIntent
+  let label: LocalizedStringKey
+
+  var body: some View {
+    if enabled && actions.interactive, #available(iOS 17.0, *) {
+      IntentButton(actions: actions, intent: intent) { Color.clear.contentShape(Rectangle()) }
+        .accessibilityLabel(Text(label))
+    } else {
+      Color.clear.accessibilityHidden(true)
+    }
+  }
+}
+
+@available(iOS 17.0, *)
+struct IntentButton<Label: View>: View {
+  let actions: BoardActions
+  let intent: BoardIntent
+  @ViewBuilder let label: () -> Label
+
+  var body: some View {
+    switch (actions, intent) {
+    case (.widget(let family), .page(let page)):
+      Button(intent: GhostexWidgetPageIntent(family: family, page: page), label: label).buttonStyle(.plain)
+    case (.activity(let id), .page(let page)):
+      Button(intent: GhostexActivityPageIntent(activityID: id, page: page), label: label).buttonStyle(.plain)
+    case (_, .answer(let request, let session, let approve, let part, let parts)):
+      let handed = GhostexAnswerIntent(request: request, session: session, approve: approve, part: part, parts: parts)
+      Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
+    case (.preview, .page):
+      label()
+    }
+  }
+}
+
+// MARK: - Buttons
+
+/// Deny / Approve / "See part 2/2 ›" (`.btn-hit` ≥ 44 pt with the `.btn` pill inside).
+struct CardButtons: View {
+  struct Style {
+    var buttonHeight: CGFloat = 32
+    var fontSize: CGFloat = 12.5
+    var lineHeight: CGFloat = 16
+    var padTop: CGFloat = 6
+    var padBottom: CGFloat = 6
+    var gap: CGFloat = 6
+
+    static let small = Style(fontSize: 12, lineHeight: 14)
+    static let regular = Style()
+    static let medium = Style(padTop: 4, padBottom: 4)
+    static let island = Style(padTop: 4, padBottom: 2)
+  }
+
+  let page: GhostexBoardPage
+  let style: Style
+  let palette: BoardPalette
+  let actions: BoardActions
+  @Environment(\.boardPageIndex) private var pageIndex
+
+  /// One button of a card: its title, its look and what a tap runs.
+  struct Choice: Equatable {
+    let title: String
+    let primary: Bool
+    let intent: BoardIntent
+  }
+
+  /// The buttons of `page`, shown as page `pageIndex` of its surface. None unless it is an approval card whose request
+  /// offers buttons (its text and exact buttons from the app's own data); then Deny, and "See part n/N ›" until the
+  /// last part of the command was shown, Approve only on that part. Each answer names the shown request and
+  /// part.
+  static func choices(for page: GhostexBoardPage, at pageIndex: Int) -> [Choice] {
+    guard case let .approval(session, _, _, part, parts, _, _) = page, let request = session.approval,
+      request.offersButtons
+    else { return [] }
+    let deny = Choice(
+      title: "Deny", primary: false, intent: .answer(request, session, approve: false, part: part, parts: parts))
+    if part + 1 < parts {
+      return [deny, Choice(title: "See part \(part + 2)/\(parts) ›", primary: true, intent: .page(pageIndex + 1))]
+    }
+    return [
+      deny,
+      Choice(title: "Approve", primary: true, intent: .answer(request, session, approve: true, part: part, parts: parts)),
+    ]
+  }
+
+  var body: some View {
+    let choices = Self.choices(for: page, at: pageIndex)
+    if !choices.isEmpty {
+      HStack(spacing: style.gap) {
+        ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
+          button(choice).gxTag("btn-hit")
+        }
+      }
+      .gxTag("ab-actions")
+    }
+  }
+
+  private func button(_ choice: Choice) -> some View {
+    let title = choice.title
+    let primary = choice.primary
+    let pill = Capsule(style: .continuous)
+    let face = Text(title)
+      .font(.system(size: style.fontSize, weight: .semibold))
+      .foregroundStyle(primary ? palette.buttonPrimaryInk : palette.text)
+      .lineLimit(1)
+      .padding(.horizontal, 8)
+      .frame(maxWidth: .infinity)
+      .frame(height: style.buttonHeight)
+      .background(pill.fill(primary ? palette.buttonPrimary : palette.buttonNeutral))
+      .overlay(pill.strokeBorder(primary ? .clear : palette.buttonNeutralBorder, lineWidth: 1))
+      .gxTag("btn")
+    return VStack(spacing: 0) { face }
+      .padding(.top, style.padTop)
+      .padding(.bottom, style.padBottom)
+      .frame(maxWidth: .infinity, minHeight: 44)
+      .contentShape(Rectangle())
+      .modifier(CardButtonAction(actions: actions, intent: choice.intent, title: title))
+  }
+}
+
+/// Wraps a card button's face in its intent.
+private struct CardButtonAction: ViewModifier {
+  let actions: BoardActions
+  let intent: BoardIntent
+  let title: String
+
+  func body(content: Content) -> some View {
+    let face = content.gxValue(title, intent: intent)
+    if actions.interactive, #available(iOS 17.0, *) {
+      return AnyView(IntentButton(actions: actions, intent: intent) { face }.accessibilityLabel(Text(title)))
+    }
+    return AnyView(face)
+  }
+}
+
+private struct BoardPageIndexKey: EnvironmentKey {
+  static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+  /// The page a surface shows, for "See part n/N ›".
+  var boardPageIndex: Int {
+    get { self[BoardPageIndexKey.self] }
+    set { self[BoardPageIndexKey.self] = newValue }
+  }
+}
+
+// MARK: - Times
+
+enum BoardTime {
+  /// "11m", "1h 1m" (`elapsed` in the set); nil without a start (a session whose computer sends no time for it).
+  static func elapsed(from start: Date?, to end: Date) -> String? {
+    guard let start else { return nil }
+    let minutes = max(0, Int(end.timeIntervalSince(start) / 60))
+    return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
+  }
+
+  /// The phone's locale and time zone; the geometry audit sets the set's 24-hour clock ("10:42").
+  static var locale = Locale.autoupdatingCurrent
+  static var timeZone = TimeZone.autoupdatingCurrent
+
+  /// "10:42" in the phone's clock format.
+  static func clock(_ date: Date) -> String {
+    var style = Date.FormatStyle.dateTime.hour().minute()
+    style.locale = locale
+    style.timeZone = timeZone
+    return date.formatted(style)
+  }
+
+  /// "Updated 10:42", "Laptop: Updated 10:24", each with " · Approvals paused" while approvals pause (`updated_html`).
+  static func footer(host: String?, time: Date, paused: Bool, compact: Bool) -> String {
+    let clock = clock(time)
+    if compact, let host { return paused ? "\(host) \(clock) · paused" : "\(host) \(clock)" }
+    let prefix = host.map { "\($0): Updated" } ?? "Updated"
+    if paused { return compact ? "\(prefix) \(clock) · paused" : "\(prefix) \(clock) · Approvals paused" }
+    return "\(prefix) \(clock)"
+  }
+
+  /// The footer of `board` while its data, or a computer's, is old; nil while it is current. It adds "Approvals paused"
+  /// only where the surface has answer buttons to pause (`controls`) and an approval shows.
+  static func staleFooter(_ board: GhostexBoard, controls: Bool, compact: Bool) -> String? {
+    guard board.approvalsPaused, let footer = board.staleFooter else { return nil }
+    let approvals = board.counts[.approval, default: 0] > 0
+    return Self.footer(host: footer.host, time: footer.time, paused: controls && approvals, compact: compact)
+  }
+}

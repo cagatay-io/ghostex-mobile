@@ -2,43 +2,96 @@ import SwiftUI
 import WidgetKit
 
 /// The Ghostex Home Screen widget in three sizes (StandBy shows the small one): what the app last wrote into the App
-/// Group (`GhostexWidgetSnapshot`). The app asks for a reload after each write (`GhostexWidgetsModule`), so the
-/// timeline never asks for one itself; it adds an entry at each shown reset, so a passed reset leaves its bar's label
-/// without a reload. The widget never reaches the network.
+/// Group (`GhostexBoardSnapshot`, version 3; a version 2 file from before an update is still drawn). The app asks for a
+/// reload after each write (`GhostexWidgetsModule`), and a tap on the pager reloads it (`GhostexWidgetPageIntent`), so
+/// the timeline never asks for one itself; it adds an entry each minute for the next hour (the rows' "11m" and the
+/// "Resets 2h 18m" count on), when the data turns old (the footer and the paused buttons appear without a reload)
+/// and at each shown reset. The widget never reaches the network.
 struct GhostexStatusWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: GhostexWidgetStore.kind, provider: StatusProvider()) { entry in
       StatusWidgetView(entry: entry)
     }
     .configurationDisplayName("Ghostex")
-    .description("Agents working and waiting for you, as of the app's last update.")
+    .description("Sessions that need you, wait or work, as of the app's last update.")
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    // The approved design's paddings are the widget's own.
+    .contentMarginsDisabledIfAvailable()
+  }
+}
+
+extension WidgetConfiguration {
+  func contentMarginsDisabledIfAvailable() -> some WidgetConfiguration {
+    if #available(iOS 17.0, *) {
+      return contentMarginsDisabled()
+    }
+    return self
   }
 }
 
 struct StatusEntry: TimelineEntry {
   let date: Date
   /// Nil before the app wrote one, or when it cannot be read: the widget shows its empty state.
-  let snapshot: GhostexWidgetSnapshot?
+  let board: GhostexBoard?
+  /// The page the widget's pager shows (`GhostexPagerStore`).
+  let page: Int
 }
 
 struct StatusProvider: TimelineProvider {
   func placeholder(in context: Context) -> StatusEntry {
-    StatusEntry(date: Date(), snapshot: nil)
+    StatusEntry(date: Date(), board: nil, page: 0)
   }
 
   func getSnapshot(in context: Context, completion: @escaping (StatusEntry) -> Void) {
-    completion(StatusEntry(date: Date(), snapshot: Self.load()))
+    let now = Date()
+    completion(StatusEntry(date: now, board: Self.load()?.board(now), page: Self.page(context.family)))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<StatusEntry>) -> Void) {
     let now = Date()
-    let snapshot = Self.load()
-    let dates = [now] + (snapshot?.resets(after: now) ?? [])
-    completion(Timeline(entries: dates.map { StatusEntry(date: $0, snapshot: snapshot) }, policy: .never))
+    let source = Self.load()
+    let page = Self.page(context.family)
+    let dates = [now] + (source?.laterDates(after: now) ?? [])
+    completion(Timeline(entries: dates.map { StatusEntry(date: $0, board: source?.board($0), page: page) }, policy: .never))
   }
 
-  private static func load() -> GhostexWidgetSnapshot? {
-    GhostexWidgetSnapshot.read(GhostexWidgetStore.snapshotURL().flatMap { try? Data(contentsOf: $0) })
+  private static func page(_ family: WidgetFamily) -> Int {
+    switch family {
+    case .systemMedium: return GhostexPagerStore.page(for: "medium")
+    case .systemLarge: return GhostexPagerStore.page(for: "large")
+    default: return GhostexPagerStore.page(for: "small")
+    }
+  }
+
+  private static func load() -> WidgetSource? {
+    let data = GhostexWidgetStore.snapshotURL().flatMap { try? Data(contentsOf: $0) }
+    if let snapshot = GhostexBoardSnapshot.read(data) { return .current(snapshot) }
+    if let snapshot = GhostexWidgetSnapshot.read(data) { return .previous(snapshot) }
+    return nil
+  }
+}
+
+/// The snapshot in the App Group: this version, or the previous one an update left behind.
+enum WidgetSource {
+  case current(GhostexBoardSnapshot)
+  case previous(GhostexWidgetSnapshot)
+
+  func board(_ now: Date) -> GhostexBoard {
+    switch self {
+    case .current(let snapshot): return snapshot.board(at: now)
+    case .previous(let snapshot): return snapshot.board(at: now)
+    }
+  }
+
+  /// When an entry must be drawn again without a reload: each minute for the next hour, the data turning old, and
+  /// each shown reset.
+  func laterDates(after now: Date) -> [Date] {
+    let marks: [Date]
+    switch self {
+    case .current(let snapshot): marks = [snapshot.staleAt] + snapshot.usageBars.compactMap(\.resetsAt)
+    case .previous(let snapshot): marks = [snapshot.staleAt] + snapshot.resets(after: now)
+    }
+    let minutes = (1...60).map { now.addingTimeInterval(TimeInterval($0) * 60) }
+    return Array(Set((marks + minutes).filter { $0 > now })).sorted()
   }
 }

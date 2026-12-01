@@ -36,8 +36,41 @@ import {
   sessionAgentName,
   type AgentArtId,
 } from '../contract/mobileSummary';
+import { rowActivityIndicator } from '../components/sessions/sessionStatus';
+import { STALE_AFTER_MS } from './activityController';
 
 export type LiveActivityAgentState = 'working' | 'waiting' | 'finished';
+
+/**
+ * A session's state on the widgets and the Live Activity, in its urgency order: the
+ * session row's own dot (`rowActivityIndicator`) plus the question indicator, so the surfaces say what the Sessions
+ * list says. `idle`: an open session that neither works nor waits (grey, no dot).
+ */
+export type BoardStatus = 'approval' | 'question' | 'error' | 'waiting' | 'working' | 'idle';
+export const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
+  'approval',
+  'question',
+  'error',
+  'waiting',
+  'working',
+  'idle',
+];
+
+/**
+ * The request of an approval, from the app's own approval card data only (never from a computer's push): its id, the
+ * command text the card shows (absent when the app does not have it: Approve/Deny pause) and whether the card answers
+ * it with exact buttons. Never derived from command text or terminal content.
+ */
+export type LiveActivityApproval = { requestId: string; command?: string; answerable: boolean };
+
+/** The app's approval requests by computer and session (`approvalKey`). */
+export type ApprovalSource = ReadonlyMap<string, LiveActivityApproval>;
+
+export function approvalKey(machineId: string, sessionId: string): string {
+  return `${machineId}\n${sessionId}`;
+}
+
+const NO_APPROVALS: ApprovalSource = new Map();
 
 export type LiveActivityTarget = { machineId: string; sessionId: string };
 
@@ -68,7 +101,20 @@ export type LiveActivityRow = {
    * it ignores it.
    */
   computer?: string;
+  /**
+   * The set's state beside `state`, which keeps its three values for older builds (a new value there would fail
+   * the whole content on an old phone); a build that does not know it ignores it. A finished agent is `waiting`, as
+   * its Sessions list row's dot says.
+   */
+  status: BoardStatus;
+  /** Only on an approval row whose request the app has. */
+  approval?: LiveActivityApproval;
+  /** Only while this row's computer has old data and another computer is current. */
+  lastKnown?: true;
 };
+
+/** A computer whose data is old while another one is current: the footer names it. */
+export type StaleComputer = { name: string; readAt: string };
 
 export type LiveActivityContentState = {
   /** The data time (`dataTimeOf`): when the oldest summary with an agent to show was read from its computer. */
@@ -76,6 +122,9 @@ export type LiveActivityContentState = {
   counts: { working: number; waiting: number };
   agents: LiveActivityRow[];
   moreCount: number;
+  /** Every counted agent per state of the set (zeros left out), beside `counts` for older builds. */
+  statusCounts?: Partial<Record<Exclude<BoardStatus, 'idle'>, number>>;
+  staleComputers?: StaleComputer[];
 };
 
 /** One computer's summary as the inventory store holds it. */
@@ -86,8 +135,16 @@ export type ActivitySource = {
   loadedAt: number;
 };
 
-/** Four rows plus "+N more". */
-export const MAX_ACTIVITY_ROWS = 4;
+/**
+ * Rows the content carries at most: the Lock Screen pages through every session (20 sessions on 8 pages
+ * at most). Fewer when they do not fit `MAX_CONTENT_BYTES`: rows go from the end into `moreCount`, so the urgent stay.
+ */
+export const MAX_ACTIVITY_ROWS = 24;
+/**
+ * ActivityKit takes at most 4 KB of content state; the content as JSON stays below this, which leaves room for the
+ * pager's `page` the native module adds and for its own encoding of the same keys.
+ */
+export const MAX_CONTENT_BYTES = 3_584;
 /** A finished agent stays a row candidate this long. */
 export const FINISHED_ROW_MS = 120_000;
 /** `agentName`, the session's name and `project` are cut to this many characters. */
@@ -96,7 +153,18 @@ export const MAX_NAME_CHARACTERS = 64;
 /** The pattern for `target.machineId` and `target.sessionId`: printable ASCII, 1 to 64 characters. */
 const TARGET_ID = /^[\x21-\x7e]{1,64}$/;
 
-const STATE_RANK: Record<LiveActivityAgentState, number> = { waiting: 0, working: 1, finished: 2 };
+/** The set's state of a session (`BoardStatus`). */
+export function boardStatusOf(session: GhostexSession, capabilities: GhostexSummaryCapabilities): BoardStatus {
+  const dot = rowActivityIndicator(session);
+  if (dot === 'approval') return 'approval';
+  if (hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer)) {
+    return 'question';
+  }
+  if (dot === 'failed') return 'error';
+  if (dot === 'working') return 'working';
+  if (dot === 'attention') return 'waiting';
+  return 'idle';
+}
 
 /**
  * A row under its agent's name, the time it sorts by (working, waiting: its start; finished: when it finished) and
@@ -106,12 +174,13 @@ export type Shown = { row: LiveActivityRow; sortTime: number; sessionName: strin
 
 /**
  * A working, waiting or recently finished agent; `shown` is null when it cannot have a row (see buildContentState).
- * A finished one carries when it finished (epoch ms), from which its 2 minutes run. The widgets classify the
- * sessions the same way (`widgetSnapshot.ts`), so both surfaces show the same agents.
+ * A finished one carries when it finished (epoch ms), from which its 2 minutes run. `status` is the set's state
+ * (`boardStatusOf`), also for a candidate without a row, so the header counts it. The widgets classify the sessions
+ * the same way (`widgetSnapshot.ts`), so both surfaces show the same agents.
  */
 export type Candidate =
-  | { state: 'working' | 'waiting'; shown: Shown | null }
-  | { state: 'finished'; shown: Shown | null; finishedAt: number };
+  | { state: 'working' | 'waiting'; status: BoardStatus; shown: Shown | null }
+  | { state: 'finished'; status: BoardStatus; shown: Shown | null; finishedAt: number };
 
 /** A finished event the app has seen: its computer and its candidate, with the names, start and finish seen then. */
 type RememberedFinish = { machineId: string; candidate: Extract<Candidate, { state: 'finished' }> };
@@ -145,8 +214,67 @@ function isoTime(time: number): string {
  * A session's agent name as the Sessions list shows it ("Claude"), from the summary's launchers (`agents`); '' for a
  * plain terminal, which is not an agent and never a row.
  */
-function agentNameOf(session: GhostexSession, agents: readonly GhostexAgentLauncher[] = []): string {
+export function agentNameOf(session: GhostexSession, agents: readonly GhostexAgentLauncher[] = []): string {
   return truncateName(sessionAgentName(session, agents));
+}
+
+/** What every row of a session carries, whatever its state: its target, names, artwork, project and set state. */
+function rowBase(
+  machineId: string,
+  session: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  agentName: string,
+) {
+  const agentIcon = resolveAgentArtId(
+    session.agentIcon,
+    session.agentName.length > 0 ? session.agentName : session.agent,
+  );
+  return {
+    target: { machineId, sessionId: session.sessionId },
+    agentName,
+    agentIcon,
+    agentTint: Number.parseInt(agentIconTint(agentIcon).slice(1), 16),
+    project: truncateName(session.projectName),
+    status: boardStatusOf(session, capabilities),
+  };
+}
+
+/**
+ * The widgets' view of an agent session: its set state (`boardStatusOf`), as the Sessions list shows every open
+ * session, and its row: since its stint began (working), since it waits (approval, question, waiting; error: since it
+ * is blocked where the computer says so) or since its last use (idle). Null for a plain terminal; `shown` null for ids
+ * outside the pattern (counted, no row: the row could not open its session) and for an idle session without its last
+ * use (left out). An active session without a readable time for its state keeps its row without a time: `startedAt`
+ * '' and `sortTime` Infinity, so it sorts after the timed rows of its state; no time is invented.
+ */
+export function boardRowFor(
+  machineId: string,
+  session: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  agents: readonly GhostexAgentLauncher[] = [],
+): { status: BoardStatus; shown: Shown | null } | null {
+  const agentName = agentNameOf(session, agents);
+  if (agentName.length === 0) return null;
+  const base = rowBase(machineId, session, capabilities, agentName);
+  const status = base.status;
+  const since =
+    status === 'working'
+      ? hostTime(session.workingStartedAt)
+      : status === 'idle'
+        ? hostTime(session.lastInteractionAt)
+        : status === 'error'
+          ? (hostTime(session.blockedSince ?? '') ?? hostTime(session.attentionEnteredAt))
+          : hostTime(session.attentionEnteredAt);
+  if ((since === null && status === 'idle') || !TARGET_ID.test(machineId) || !TARGET_ID.test(session.sessionId)) {
+    return { status, shown: null };
+  }
+  const state: LiveActivityAgentState = status === 'working' ? 'working' : 'waiting';
+  const row: LiveActivityRow = { ...base, state, startedAt: since === null ? '' : isoTime(since) };
+  if (status === 'question') row.hasQuestion = true;
+  return {
+    status,
+    shown: { row, sortTime: since ?? Number.POSITIVE_INFINITY, sessionName: truncateName(session.displayTitle) },
+  };
 }
 
 /**
@@ -183,17 +311,8 @@ export function candidateFor(
   // An open question card counts only from a computer that announces the field; the counted questions always.
   const question = hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer);
   const waitsOnUser = session.awaitingApproval || question;
-  const agentIcon = resolveAgentArtId(
-    session.agentIcon,
-    session.agentName.length > 0 ? session.agentName : session.agent,
-  );
-  const base = {
-    target: { machineId, sessionId: session.sessionId },
-    agentName,
-    agentIcon,
-    agentTint: Number.parseInt(agentIconTint(agentIcon).slice(1), 16),
-    project: truncateName(session.projectName),
-  };
+  const base = rowBase(machineId, session, capabilities, agentName);
+  const status = base.status;
   // The Sessions list's title of the row (`displayTitle`), without its "Ghostex Session" stand-in for an empty one.
   const sessionName = truncateName(session.displayTitle);
   const routable = TARGET_ID.test(machineId) && TARGET_ID.test(session.sessionId);
@@ -204,7 +323,7 @@ export function candidateFor(
     if (finishedAt === null || now - finishedAt >= FINISHED_ROW_MS) return null;
     const workStart = hostTime(session.attentionWorkingStartedAt);
     if (!routable || workStart === null || workStart > finishedAt)
-      return { state: 'finished', shown: null, finishedAt };
+      return { state: 'finished', status, shown: null, finishedAt };
     const row: LiveActivityRow = {
       ...base,
       state: 'finished',
@@ -212,22 +331,23 @@ export function candidateFor(
       finishedAt: isoTime(finishedAt),
       expiresAt: isoTime(finishedAt + FINISHED_ROW_MS),
     };
-    return { state: 'finished', shown: { row, sortTime: finishedAt, sessionName }, finishedAt };
+    return { state: 'finished', status, shown: { row, sortTime: finishedAt, sessionName }, finishedAt };
   }
 
   if (attention || session.awaitingApproval) {
     const since = hostTime(session.attentionEnteredAt);
-    if (!routable || since === null) return { state: 'waiting', shown: null };
+    if (!routable || since === null) return { state: 'waiting', status, shown: null };
     const row: LiveActivityRow = { ...base, state: 'waiting', startedAt: isoTime(since) };
     if (question) row.hasQuestion = true;
-    return { state: 'waiting', shown: { row, sortTime: since, sessionName } };
+    return { state: 'waiting', status, shown: { row, sortTime: since, sessionName } };
   }
 
   if (session.activity === 'working') {
     const since = hostTime(session.workingStartedAt);
-    if (!routable || since === null) return { state: 'working', shown: null };
+    if (!routable || since === null) return { state: 'working', status, shown: null };
     return {
       state: 'working',
+      status,
       shown: { row: { ...base, state: 'working', startedAt: isoTime(since) }, sortTime: since, sessionName },
     };
   }
@@ -236,15 +356,13 @@ export function candidateFor(
 }
 
 /**
- * Display priority waiting > working > finished; inside a class the oldest start first (finished: the newest
- * finish first); ties by session id, then machine id.
+ * Display priority in urgency order (approval, question, error, waiting, working, idle);
+ * inside a state the one waiting or working longest first; ties by session id, then machine id.
  */
 export function compareShown(a: Shown, b: Shown): number {
-  const rank = STATE_RANK[a.row.state] - STATE_RANK[b.row.state];
+  const rank = BOARD_STATUS_ORDER.indexOf(a.row.status) - BOARD_STATUS_ORDER.indexOf(b.row.status);
   if (rank !== 0) return rank;
-  if (a.sortTime !== b.sortTime) {
-    return a.row.state === 'finished' ? b.sortTime - a.sortTime : a.sortTime - b.sortTime;
-  }
+  if (a.sortTime !== b.sortTime) return a.sortTime - b.sortTime;
   if (a.row.target.sessionId !== b.row.target.sessionId)
     return a.row.target.sessionId < b.row.target.sessionId ? -1 : 1;
   if (a.row.target.machineId === b.row.target.machineId) return 0;
@@ -283,11 +401,14 @@ export function dataTimeOf(readAt: ReadonlyMap<string, number>, shown: ReadonlyS
 /**
  * The content state at `now` (epoch ms) for every working and waiting agent plus every agent that finished
  * less than 2 minutes ago, over all given computers. `counts` hold every working and waiting agent (finished
- * excluded); `moreCount` the candidates without a row, including a candidate whose identifiers cannot be
- * routed (outside the id pattern) or whose start the summary does not give, which is counted but
- * never given a row. The finished agents come from `memory`, which this call updates with what the summaries
- * show; without one, only the finishes the summaries still show count. `showSessionNames` is the Settings switch
- * (`liveActivitySessionNames`): off, every row leads with its agent's name.
+ * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle excluded; `moreCount` the candidates without a
+ * row, including a candidate whose identifiers cannot be routed (outside the id pattern) or whose start the summary
+ * does not give, which is counted but never given a row. The finished agents come from `memory`, which this call
+ * updates with what the summaries show; without one, only the finishes the summaries still show count.
+ * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
+ * `approvals`: the app's own requests (`approvalKey`); an approval row without one carries no request, so its
+ * Approve/Deny pause. A computer read longer ago than the stale interval while another shown computer is current is
+ * named in `staleComputers` and its rows are `lastKnown`.
  */
 export function buildContentState(
   sources: readonly ActivitySource[],
@@ -296,9 +417,18 @@ export function buildContentState(
   showSessionNames = false,
   computerName: (machineId: string) => string = () => '',
   hideProjectNames = false,
+  approvals: ApprovalSource = NO_APPROVALS,
 ): LiveActivityContentState {
   const candidates: Candidate[] = [];
   const counts = { working: 0, waiting: 0 };
+  /**
+   * Every agent session per set state, as the widgets count: the candidates, and the agents that are no candidate but
+   * whose Sessions list row still says error or waiting (blocked while idle, finished longer ago than 2 minutes).
+   */
+  const statusCounts: NonNullable<LiveActivityContentState['statusCounts']> = {};
+  const countStatus = (status: BoardStatus) => {
+    if (status !== 'idle') statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+  };
   /** When each computer's summary was read. */
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
@@ -320,7 +450,12 @@ export function buildContentState(
       }
       // Working, waiting or in another attention: a finish remembered for this session is over.
       if (candidate !== null || session.activity === 'attention') memory.delete(key);
-      if (candidate === null) continue;
+      if (candidate === null) {
+        if (agentNameOf(session, source.summary.agents).length > 0) {
+          countStatus(boardStatusOf(session, source.summary.capabilities));
+        }
+        continue;
+      }
       if (candidate.state === 'working') counts.working += 1;
       if (candidate.state === 'waiting') counts.waiting += 1;
       candidates.push(candidate);
@@ -334,6 +469,8 @@ export function buildContentState(
       machinesShown.add(machineId);
     }
   }
+  const stale = staleMachines(machinesRead, machinesShown, now);
+  for (const candidate of candidates) countStatus(candidate.status);
   const agents = candidates
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
     .sort(compareShown)
@@ -346,14 +483,45 @@ export function buildContentState(
       };
       const name = machinesShown.size > 1 ? truncateName(computerName(shown.row.target.machineId)) : '';
       if (name.length > 0) row.computer = name;
+      const approval =
+        row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
+      if (approval !== undefined) row.approval = approval;
+      if (stale.has(row.target.machineId)) row.lastKnown = true;
       return row;
     });
-  return {
+  const content: LiveActivityContentState = {
     updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
     counts,
     agents,
     moreCount: candidates.length - agents.length,
+    statusCounts,
   };
+  if (stale.size > 0) {
+    content.staleComputers = [...stale].map((machineId) => ({
+      name: truncateName(computerName(machineId)),
+      readAt: new Date(machinesRead.get(machineId) ?? now).toISOString(),
+    }));
+  }
+  const encoder = new TextEncoder();
+  while (content.agents.length > 0 && encoder.encode(JSON.stringify(content)).length > MAX_CONTENT_BYTES) {
+    content.agents.pop();
+    content.moreCount += 1;
+  }
+  return content;
+}
+
+/**
+ * The shown computers whose summary is older than the stale interval while at least one other shown computer is
+ * current. When every shown computer is old, the whole content is old (its stale date passes) and none is
+ * named alone.
+ */
+export function staleMachines(
+  readAt: ReadonlyMap<string, number>,
+  shown: ReadonlySet<string>,
+  now: number,
+): Set<string> {
+  const old = [...shown].filter((machineId) => now - (readAt.get(machineId) ?? now) > STALE_AFTER_MS);
+  return old.length > 0 && old.length < shown.size ? new Set(old) : new Set();
 }
 
 /**

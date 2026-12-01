@@ -1,0 +1,474 @@
+import Foundation
+
+// The one model behind every surface of the approved widget and Live Activity design: the Home Screen
+// widgets (small, medium, large, StandBy), the Lock Screen card and every Dynamic Island presentation read their
+// sessions, counts and pages from here, so they agree on order, paging and when Approve/Deny are offered.
+//
+// Compiled into the app (the `GhostexWidgets` pod, where the answer and pager intents run) and into the widget
+// extension (the views). It holds no view code; `GhostexBoardPlan` holds the page rules of every surface.
+
+/// A session's state in urgency order: approval → question → error → waiting → working,
+/// idle last (grey, no dot).
+public enum GhostexSessionStatus: String, Codable, Hashable, Sendable, CaseIterable {
+  case approval
+  case question
+  case error
+  case waiting
+  case working
+  case idle
+
+  /// The active states in the set's order; idle is not counted.
+  public static let urgencyOrder: [GhostexSessionStatus] = [.approval, .question, .error, .waiting, .working]
+
+  public var rank: Int { Self.allCases.firstIndex(of: self) ?? Self.allCases.count }
+
+  public var isActive: Bool { self != .idle }
+
+  /// The neutral state word beside the dot.
+  public var word: String {
+    switch self {
+    case .approval: return "Needs you"
+    case .question: return "has a question"
+    case .error: return "failed"
+    case .waiting: return "waiting"
+    case .working: return "working"
+    case .idle: return ""
+    }
+  }
+
+  /// The compact island groups the urgent states on the leading wing and the passive ones on the trailing wing.
+  public var isUrgent: Bool { self == .approval || self == .question || self == .error }
+}
+
+/// The request an approval card answers. Only the app's own approval data fills it: the command text is never part of
+/// anything that leaves the phone in the clear.
+public struct GhostexApprovalRequest: Codable, Hashable, Sendable {
+  /// The computer's id for the request; an answer names exactly this id.
+  public var requestId: String
+  /// The command as the app's approval card shows it; nil when the app does not have it (a request known only from a
+  /// push). Without it Approve/Deny pause (a lasting rule: they return only once the app has the text).
+  public var command: String?
+  /// Whether the app's approval card answers it with exact buttons. False: no Approve/Deny here; the set has no
+  /// approved card for it yet, so it renders like a request without text (paused).
+  public var answerable: Bool
+
+  public init(requestId: String, command: String?, answerable: Bool) {
+    self.requestId = requestId
+    self.command = command
+    self.answerable = answerable
+  }
+
+  private enum CodingKeys: String, CodingKey { case requestId, command, answerable }
+
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    requestId = try container.decode(String.self, forKey: .requestId)
+    command = try container.decodeIfPresent(String.self, forKey: .command).flatMap { $0.isEmpty ? nil : $0 }
+    // Absent means "not known to be answerable": no button is offered on a guess.
+    answerable = try container.decodeIfPresent(Bool.self, forKey: .answerable) ?? false
+  }
+
+  /// Approve/Deny may be offered for it: its text is in the app and the app's card answers it with exact buttons.
+  public var offersButtons: Bool { answerable && command != nil && !requestId.isEmpty }
+}
+
+/// One session as every surface shows it.
+public struct GhostexBoardSession: Hashable, Sendable {
+  /// The session a row opens (`ghostex://session?machineId=…&sessionId=…`); empty ids open the app.
+  public var machineId: String
+  public var sessionId: String
+  /// The leading name (agent, or the session's name with "Show session names" on).
+  public var name: String
+  public var icon: String
+  public var tint: UInt32
+  public var project: String
+  /// The computer's name, only while sessions of more than one computer show.
+  public var computer: String?
+  public var status: GhostexSessionStatus
+  /// Since when the session is in its state; nil when its computer sends no time for it (the row shows no time).
+  public var since: Date?
+  /// Its computer's data is old ("last known"): shown at full contrast, never dimmed.
+  public var lastKnown: Bool
+  /// Only on an approval session the app knows the request of.
+  public var approval: GhostexApprovalRequest?
+
+  public init(
+    machineId: String, sessionId: String, name: String, icon: String, tint: UInt32, project: String,
+    computer: String?, status: GhostexSessionStatus, since: Date?, lastKnown: Bool = false,
+    approval: GhostexApprovalRequest? = nil
+  ) {
+    self.machineId = machineId
+    self.sessionId = sessionId
+    self.name = name
+    self.icon = icon
+    self.tint = tint
+    self.project = project
+    self.computer = computer
+    self.status = status
+    self.since = since
+    self.lastKnown = lastKnown
+    self.approval = approval
+  }
+
+  /// The project line (`where` in the set): the computer leads when several show, "last known" for an old computer.
+  public var whereText: String {
+    let base = computer.map { "\($0) · \(project)" } ?? project
+    return lastKnown ? "\(base) · last known" : base
+  }
+
+  /// A live approval card is offered for it (approval with text and exact buttons).
+  public var hasLiveCard: Bool { status == .approval && approval?.offersButtons == true }
+
+  /// Unreserved URL characters (RFC 3986); everything else in an id is percent-encoded.
+  private static let unreserved = CharacterSet(
+    charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+  /// The app's session link, as the Live Activity rows have used it (`deepLinkHandler.ts`).
+  public var deepLink: URL? {
+    guard
+      !machineId.isEmpty, !sessionId.isEmpty,
+      let machine = machineId.addingPercentEncoding(withAllowedCharacters: Self.unreserved),
+      let session = sessionId.addingPercentEncoding(withAllowedCharacters: Self.unreserved)
+    else { return nil }
+    let view = status == .question ? "&view=question" : ""
+    return URL(string: "ghostex://session?machineId=\(machine)&sessionId=\(session)\(view)")
+  }
+}
+
+public struct GhostexBoardUsageBar: Hashable, Sendable {
+  public var label: String
+  public var usedPercent: Double
+  public var resetsAt: Date?
+
+  public init(label: String, usedPercent: Double, resetsAt: Date?) {
+    self.label = label
+    self.usedPercent = min(100, max(0, usedPercent))
+    self.resetsAt = resetsAt
+  }
+}
+
+/// A computer whose data is older than the stale interval: the footer names it.
+public struct GhostexStaleComputer: Hashable, Sendable {
+  public var name: String
+  public var readAt: Date
+
+  public init(name: String, readAt: Date) {
+    self.name = name
+    self.readAt = readAt
+  }
+}
+
+/// Everything a surface shows.
+public struct GhostexBoard: Hashable, Sendable {
+  /// Active sessions in urgency order, the longest in its state first; then idle sessions, the longest idle first.
+  public var sessions: [GhostexBoardSession]
+  /// Every counted session per active state, also those without a row (a computer that sends no time).
+  public var counts: [GhostexSessionStatus: Int]
+  /// The data time: when the oldest summary behind the board was read.
+  public var dataTime: Date
+  /// The whole board is past its stale time.
+  public var isStale: Bool
+  /// The computers whose data is old while others are current.
+  public var staleComputers: [GhostexStaleComputer]
+  public var usageBars: [GhostexBoardUsageBar]
+  /// Counted sessions the content carries no row for (the Live Activity's `moreCount`: rows cut for the 4 KB limit, or
+  /// a session without the time its row needs). A surface that pages says "+N more" on its last page, so neither its
+  /// pages nor its rows drop a session silently. The widgets' snapshot carries every session with a row: 0 there.
+  public var moreCount: Int
+
+  public init(
+    sessions: [GhostexBoardSession], counts: [GhostexSessionStatus: Int], dataTime: Date, isStale: Bool,
+    staleComputers: [GhostexStaleComputer] = [], usageBars: [GhostexBoardUsageBar] = [], moreCount: Int
+  ) {
+    self.sessions = Self.ordered(sessions)
+    self.counts = counts
+    self.dataTime = dataTime
+    self.isStale = isStale
+    self.staleComputers = staleComputers
+    self.usageBars = usageBars
+    self.moreCount = max(0, moreCount)
+  }
+
+  /// The set's order (`v_order`, `idle`): state rank, then the earliest `since` first; a session without a time after
+  /// the timed ones of its state.
+  public static func ordered(_ sessions: [GhostexBoardSession]) -> [GhostexBoardSession] {
+    sessions.enumerated().sorted { lhs, rhs in
+      if lhs.element.status.rank != rhs.element.status.rank { return lhs.element.status.rank < rhs.element.status.rank }
+      switch (lhs.element.since, rhs.element.since) {
+      case let (left?, right?) where left != right: return left < right
+      case (.some, nil): return true
+      case (nil, .some): return false
+      default: return lhs.offset < rhs.offset
+      }
+    }.map(\.element)
+  }
+
+  public var active: [GhostexBoardSession] { sessions.filter { $0.status.isActive } }
+  public var idle: [GhostexBoardSession] { sessions.filter { !$0.status.isActive } }
+
+  /// The non-zero counts in urgency order (zeros are not shown).
+  public var countList: [(status: GhostexSessionStatus, count: Int)] {
+    GhostexSessionStatus.urgencyOrder.compactMap { status in
+      let count = counts[status] ?? 0
+      return count > 0 ? (status, count) : nil
+    }
+  }
+
+  /// Approve/Deny pause: the data is old, or a computer's data is.
+  public var approvalsPaused: Bool { isStale || !staleComputers.isEmpty }
+
+  /// An approval session shows whose Approve/Deny the app can offer (request, text and exact buttons from its own data).
+  public var hasAnswerableApproval: Bool { active.contains(where: \.hasLiveCard) }
+
+  /// An approval session shows whose request the app cannot answer here: known only from a push (no request or no
+  /// text in the app) or not answerable with exact buttons. Its Approve/Deny pause until the app has it (a lasting
+  /// rule), which the footer says as the set's "Approvals paused", without a data time.
+  public var hasHeldApproval: Bool { active.contains { $0.status == .approval && !$0.hasLiveCard } }
+
+  /// The footer of a paused or old board: "Updated 10:42", or "Laptop: Updated 10:24" when only some computers are old.
+  public var staleFooter: (host: String?, time: Date)? {
+    if staleComputers.count == 1, let only = staleComputers.first { return (only.name, only.readAt) }
+    if staleComputers.count > 1 {
+      let names = staleComputers.map(\.name).sorted().joined(separator: ", ")
+      return (names, staleComputers.map(\.readAt).min() ?? dataTime)
+    }
+    return isStale ? (nil, dataTime) : nil
+  }
+}
+
+// MARK: - Pages
+
+/// What one page of a surface shows.
+public enum GhostexBoardPage: Hashable, Sendable {
+  /// Nothing is counted: the set's "No agent is working or waiting." with the idle rows the surface shows. A board that
+  /// counts sessions without a row for them (ids the app cannot open) gets a list page with its counts instead.
+  case empty(idle: [GhostexBoardSession])
+  /// An open approval card; `part` of `parts` of its command (Approve only on the last part).
+  case approval(GhostexBoardSession, index: Int, of: Int, part: Int, parts: Int, preview: GhostexBoardSession?,
+    below: [GhostexBoardSession])
+  /// Rows: active sessions, then idle fill.
+  case rows(active: [GhostexBoardSession], idle: [GhostexBoardSession])
+
+  /// The position label on an approval card (`pos_label_for`), never repeating the header's X/N.
+  public var positionLabel: String? {
+    guard case let .approval(_, index, count, part, parts, _, _) = self else { return nil }
+    if parts > 1 { return part + 1 < parts ? "Part \(part + 1)/\(parts) · approve on \(parts)/\(parts)" : "Part \(part + 1)/\(parts)" }
+    return count > 1 ? "Approval \(index + 1)/\(count)" : nil
+  }
+}
+
+/// The surfaces of the set.
+public enum GhostexSurface: Hashable, Sendable {
+  case small
+  case medium
+  case large(usage: Bool)
+  /// The Lock Screen card; `locked`: a locked phone shows no command text and no buttons.
+  case lock(locked: Bool)
+  /// The expanded Dynamic Island, regular iPhone (364 pt) or iPhone Duo (364 / 371 pt).
+  case expanded
+  case duoExpanded
+}
+
+/// A surface's pages and the header rules that go with them.
+public struct GhostexBoardPlan: Hashable, Sendable {
+  public let surface: GhostexSurface
+  public let pages: [GhostexBoardPage]
+  /// The page shown, clamped.
+  public let index: Int
+  /// Whether the surface can run its controls (pager, Approve/Deny): interactive widgets and Live Activities need iOS 17.
+  /// Without them nothing tappable is drawn, every approval is a "Needs you" row and only the first page shows.
+  public let controls: Bool
+  /// "+N more" on this page: on the last page the board's `moreCount`, without controls also every session on the pages
+  /// that cannot be reached; 0 on every other page.
+  public let moreCount: Int
+
+  public var page: GhostexBoardPage { pages[index] }
+  public var hasPager: Bool { pages.count > 1 }
+
+  /// `parts(command)`: the command split into the parts the surface's text area holds (one part when it fits).
+  public init(
+    board: GhostexBoard, surface: GhostexSurface, page requested: Int, controls: Bool,
+    parts: (String) -> Int = { _ in 1 }
+  ) {
+    self.surface = surface
+    self.controls = controls
+    var pages = Self.pages(board: board, surface: surface, controls: controls, parts: parts)
+    // The sessions without a row are named on a list page: after the last card when no list page follows it.
+    if board.moreCount > 0, case .approval? = pages.last { pages.append(.rows(active: [], idle: [])) }
+    var more = board.moreCount
+    // Without controls no tap reaches a later page: the first shows alone, without X/N, and "+N more" counts the
+    // sessions of the pages it cannot reach with the board's own.
+    if !controls, pages.count > 1 {
+      more += pages.dropFirst().reduce(0) { count, page in
+        switch page {
+        case .approval: return count + 1
+        case let .rows(active, idle): return count + active.count + idle.count
+        case let .empty(idle): return count + idle.count
+        }
+      }
+      pages = [pages[0]]
+    }
+    self.pages = pages
+    index = min(max(0, requested), pages.count - 1)
+    moreCount = index == pages.count - 1 ? more : 0
+  }
+
+  // swiftlint:disable:next cyclomatic_complexity function_body_length
+  static func pages(board: GhostexBoard, surface: GhostexSurface, controls: Bool, parts: (String) -> Int)
+    -> [GhostexBoardPage]
+  {
+    let active = board.active
+    let idle = board.idle
+    // A card is offered only for an approval the app can answer (text known, exact buttons) on fresh data, on a surface
+    // that can run its buttons; any other approval stays a row with its own dot (the set's paused pattern).
+    let liveAllowed: Bool
+    switch surface {
+    case .lock(let locked): liveAllowed = controls && !locked && !board.approvalsPaused
+    default: liveAllowed = controls && !board.approvalsPaused
+    }
+    let cards = liveAllowed ? active.filter(\.hasLiveCard) : []
+    let rest = active.filter { session in !cards.contains(session) }
+    // Sessions are counted that have no row (ids the app cannot open): the widgets keep their counts, never "No agent".
+    let counted = !board.countList.isEmpty
+
+    func chunks<T>(_ items: [T], _ size: Int) -> [[T]] {
+      stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
+    }
+    func cardPages(preview: (Int) -> GhostexBoardSession?, below: (Int) -> [GhostexBoardSession]) -> [GhostexBoardPage] {
+      cards.enumerated().flatMap { offset, card -> [GhostexBoardPage] in
+        let count = max(1, card.approval?.command.map(parts) ?? 1)
+        return (0..<count).map { part in
+          .approval(
+            card, index: offset, of: cards.count, part: part, parts: count,
+            preview: count > 1 ? nil : preview(offset), below: count > 1 ? [] : below(offset))
+        }
+      }
+    }
+    func after(_ offset: Int) -> [GhostexBoardSession] { Array(cards.dropFirst(offset + 1)) + rest }
+
+    switch surface {
+    case .small:
+      if active.isEmpty { return [counted ? .rows(active: [], idle: []) : .empty(idle: [])] }
+      if !cards.isEmpty {
+        return cardPages(preview: { _ in nil }, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
+      }
+      if active.count == 1 { return [.rows(active: active, idle: Array(idle.prefix(3)))] }
+      if active.count <= 4 { return [.rows(active: active, idle: [])] }
+      return chunks(active, 3).map { .rows(active: $0, idle: []) }
+
+    case .medium:
+      if active.isEmpty {
+        if idle.isEmpty { return [counted ? .rows(active: [], idle: []) : .empty(idle: [])] }
+        return chunks(idle, 3).map { .empty(idle: $0) }
+      }
+      if !cards.isEmpty {
+        // The quiet preview row under the card: the next session, else the first idle one (`v_medium`).
+        let previewOf: (Int) -> GhostexBoardSession? = { offset in after(offset).first ?? idle.first }
+        return cardPages(preview: previewOf, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
+      }
+      let pages = chunks(active, 3)
+      return pages.map { shown in
+        .rows(active: shown, idle: pages.count == 1 ? Array(idle.prefix(3 - shown.count)) : [])
+      }
+
+    case .large(let usage):
+      if active.isEmpty {
+        if idle.isEmpty { return [counted ? .rows(active: [], idle: []) : .empty(idle: [])] }
+        return [.empty(idle: Array(idle.prefix(usage ? 5 : 7)))]
+      }
+      if !cards.isEmpty {
+        let belowCap = usage ? 2 : 5
+        let perList = usage ? 5 : 8
+        let listPages: [[GhostexBoardSession]]
+        if cards.count == 1 && rest.count <= belowCap {
+          listPages = []
+        } else {
+          listPages = chunks(rest, perList)
+        }
+        let cardsPart = cardPages(
+          preview: { _ in nil },
+          below: { offset in Array(after(offset).prefix(belowCap)) })
+        let withFill = cardsPart.map { page -> GhostexBoardPage in
+          guard case let .approval(card, index, count, part, parts, preview, below) = page else { return page }
+          // Idle rows fill the card page only when nothing active is hidden (`fill` in `v_large`).
+          let hidden = active.count - 1 - below.count > 0
+          let fill = hidden ? [] : Array(idle.prefix(max(0, (usage ? 2 : 4) - below.count)))
+          return .approval(card, index: index, of: count, part: part, parts: parts, preview: preview, below: below + fill)
+        }
+        return withFill + listPages.map { .rows(active: $0, idle: []) }
+      }
+      let perPage = usage ? 5 : 8
+      let pages = chunks(active, perPage)
+      return pages.map { shown in
+        .rows(active: shown, idle: pages.count == 1 ? Array(idle.prefix(max(0, (usage ? 4 : 6) - shown.count))) : [])
+      }
+
+    case .lock:
+      if !cards.isEmpty {
+        return cardPages(preview: { offset in after(offset).first }, below: { _ in [] })
+          + chunks(rest, 3).map { .rows(active: $0, idle: []) }
+      }
+      if active.isEmpty { return [.empty(idle: [])] }
+      return chunks(active, 4).map { .rows(active: $0, idle: []) }
+
+    case .expanded, .duoExpanded:
+      if active.isEmpty { return [.empty(idle: [])] }
+      if !cards.isEmpty {
+        return cardPages(preview: { _ in nil }, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
+      }
+      return chunks(active, 3).map { .rows(active: $0, idle: []) }
+    }
+  }
+}
+
+// MARK: - Header rules
+
+/// The set's header rules (`hcounts_html`, `words_fit_header`, `text_w`): words ("3 Needs you") while they fit the
+/// header's room, numbers only otherwise; the same calibrated advance widths as the set's renderer, so the choice
+/// is the approved one for every case.
+public enum GhostexHeaderFit {
+  /// Calibrated advance width of SF Pro Text at `size` (`text_w`).
+  public static func textWidth(_ text: String, size: Double, bold: Bool) -> Double {
+    text.reduce(0) { width, character in
+      let factor: Double
+      if character.isNumber && character.isASCII {
+        factor = 0.60
+      } else if character == " " {
+        factor = 0.27
+      } else if character == "·" || character == "." {
+        factor = 0.30
+      } else {
+        factor = bold ? 0.54 : 0.50
+      }
+      return width + factor * size
+    }
+  }
+
+  /// All counts as "● N Word" fit `maxWidth` in one line (`words_fit_header`).
+  public static func wordsFit(
+    _ counts: [(status: GhostexSessionStatus, count: Int)], maxWidth: Double, fontSize: Double
+  ) -> Bool {
+    let dot = fontSize < 11 ? 5.5 : 7.0
+    let perDot = dot + 2.5
+    var width = counts.reduce(0) { $0 + perDot + textWidth("\($1.count) \($1.status.word)", size: fontSize, bold: true) }
+    width += 0.9 * fontSize * Double(max(0, counts.count - 1))
+    return width <= maxWidth
+  }
+
+  /// The small widget's one exception: all five groups two-digit split the header into two lines.
+  public static func smallTwoLine(_ counts: [(status: GhostexSessionStatus, count: Int)]) -> Bool {
+    counts.count == 5 && counts.allSatisfy { $0.count >= 10 }
+  }
+
+  /// Whether a Lock Screen row keeps its project beside the name (`proj_fits_lock`).
+  public static func lockProjectFits(
+    name: String, project: String, status: GhostexSessionStatus, extraRight: Double, rowWidth: Double
+  ) -> Bool {
+    guard !project.isEmpty, status != .idle else { return false }
+    let stateWidth: [GhostexSessionStatus: Double] = [
+      .approval: 78, .question: 100, .error: 48, .waiting: 60, .working: 64,
+    ]
+    let room = rowWidth - 18 - 6 - (stateWidth[status] ?? 64) - 6 - 28 - 10 - extraRight
+    return textWidth(name, size: 14.5, bold: true) + 8 + textWidth(project, size: 12.5, bold: false) <= room
+  }
+}

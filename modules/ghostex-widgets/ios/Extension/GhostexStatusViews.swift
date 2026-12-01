@@ -1,59 +1,22 @@
 import SwiftUI
 import WidgetKit
 
-// The widget design: small shows the counts of working and waiting agents, "Needs you"
-// while one waits and the data time; medium adds three agents in two lines (name; state and project); large shows the
-// counts in its head, then the agents (up to eight, as many as fit), each with its state and since when, the usage
-// bars where there are any, and the data time. Every state colour comes with its glyph and word, so meaning survives
-// the tinted Home Screen and StandBy at night, where colours go. The Live Activity's glyphs, agent marks and Ghostex
-// mark are reused; the light appearance draws the states in the darker tones the app uses on light surfaces.
+// The Home Screen widgets of the approved design: small (170 × 170 and 158 × 158 pt), medium
+// (364 × 170, 338 × 158) and large (364 × 382, 338 × 354), dark, light and tinted. One header everywhere: the Ghostex
+// mark and a dot with a neutral number per active state, and the closed `X/N [‹][›]` pager flush right on the same
+// axis. Open approvals come first as cards with Deny / Approve (≥ 44 pt), then the other sessions; old data pauses
+// the buttons and says "Updated … · Approvals paused". Every value is the set's CSS (`mock.css`, `build4.py`).
 
-struct WidgetColors {
-  let background: Color
-  let text: Color
-  let secondary: Color
-  let line: Color
-  let working: Color
-  let waiting: Color
-  let bar: Color
-  let track: Color
+/// Which widget the entry is drawn in.
+struct WidgetFrame {
+  let family: WidgetFamily
+  let size: CGSize
 
-  static func of(_ scheme: ColorScheme) -> WidgetColors {
-    if scheme == .light {
-      return WidgetColors(
-        background: .white,
-        text: Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255),
-        secondary: Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.72),
-        line: Color.black.opacity(0.08),
-        working: Color(red: 0xB4 / 255, green: 0x53 / 255, blue: 0x09 / 255),
-        waiting: Color(red: 0x03 / 255, green: 0x69 / 255, blue: 0xA1 / 255),
-        bar: Color(red: 0x03 / 255, green: 0x69 / 255, blue: 0xA1 / 255),
-        track: Color.black.opacity(0.08))
-    }
-    return WidgetColors(
-      background: Color(red: 0x0B / 255, green: 0x0B / 255, blue: 0x0B / 255),
-      text: Color(red: 0xFA / 255, green: 0xFA / 255, blue: 0xFA / 255),
-      secondary: ActivityStyle.finished,
-      line: ActivityStyle.divider,
-      working: ActivityStyle.working,
-      waiting: ActivityStyle.waiting,
-      bar: Color(red: 0x7D / 255, green: 0xD3 / 255, blue: 0xFC / 255),
-      track: Color.white.opacity(0.1))
-  }
-
-  func color(_ state: GhostexWidgetSnapshot.State) -> Color {
-    switch state {
-    case .working: return working
-    case .waiting: return waiting
-    }
-  }
-}
-
-extension ActivityStatus {
-  init(widgetState state: GhostexWidgetSnapshot.State) {
-    switch state {
-    case .working: self = .working
-    case .waiting: self = .waiting
+  var familyKey: String {
+    switch family {
+    case .systemMedium: return "medium"
+    case .systemLarge: return "large"
+    default: return "small"
     }
   }
 }
@@ -62,25 +25,25 @@ struct StatusWidgetView: View {
   let entry: StatusEntry
   @Environment(\.widgetFamily) private var family
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.widgetRenderingMode) private var renderingMode
 
   var body: some View {
-    let colors = WidgetColors.of(scheme)
-    Group {
-      if let snapshot = entry.snapshot {
-        switch family {
-        case .systemMedium: MediumStatus(snapshot: snapshot, colors: colors)
-        case .systemLarge: LargeStatus(snapshot: snapshot, now: entry.date, colors: colors)
-        default: SmallStatus(snapshot: snapshot, colors: colors)
+    let palette = renderingMode == .accented ? BoardPalette.tinted : (scheme == .light ? BoardPalette.light : .dark)
+    GeometryReader { proxy in
+      Group {
+        if let board = entry.board {
+          BoardWidget(
+            board: board, frame: WidgetFrame(family: family, size: proxy.size), page: entry.page, now: entry.date,
+            palette: palette, actions: .widget(family: WidgetFrame(family: family, size: proxy.size).familyKey))
+        } else {
+          // Nothing written yet, or a snapshot this widget cannot read: no numbers rather than invented ones.
+          GhostexLogo(size: 16).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-      } else {
-        // Nothing written yet, or a snapshot this widget cannot read: no numbers rather than invented ones.
-        GhostexMark().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
     }
-    .foregroundStyle(colors.text)
-    // Fixed widget sizes: larger text sizes would clip the rows.
+    // The set's sizes are fixed; larger text would clip rows (A11Y-04: the reason for the cap).
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    .widgetBackground(colors.background)
+    .widgetBackground(palette.background)
   }
 }
 
@@ -91,310 +54,746 @@ extension View {
     if #available(iOS 17.0, *) {
       containerBackground(for: .widget) { color }
     } else {
-      padding().background(color)
+      background(color)
     }
   }
 }
 
-struct DataTime: View {
-  let writtenAt: Date
-  let colors: WidgetColors
+/// One widget of any size, drawn edge to edge (the set's paddings are its own; the system margins are off).
+struct BoardWidget: View {
+  let board: GhostexBoard
+  let frame: WidgetFrame
+  let page: Int
+  let now: Date
+  let palette: BoardPalette
+  let actions: BoardActions
 
   var body: some View {
-    Text("Updated \(Text(writtenAt, style: .time))")
-      .font(.caption2)
-      .monospacedDigit()
-      .foregroundStyle(colors.secondary)
-      .lineLimit(1)
-  }
-}
-
-/// "Needs you" with a bell while an agent waits; nothing otherwise.
-struct AttentionMarker: View {
-  let colors: WidgetColors
-
-  var body: some View {
-    HStack(spacing: 3) {
-      Image(systemName: "bell").fontWeight(.bold).accessibilityHidden(true)
-      Text("Needs you")
-    }
-    .font(.caption2.weight(.bold))
-    .foregroundStyle(colors.waiting)
-    .lineLimit(1)
-    .padding(.horizontal, 7)
-    .frame(height: 20)
-    .background(colors.waiting.opacity(0.18), in: Capsule())
-    .widgetAccentable()
-  }
-}
-
-/// A large count with its glyph and word below: the small widget and the medium widget's left side.
-struct BigCount: View {
-  let state: GhostexWidgetSnapshot.State
-  let count: Int
-  let colors: WidgetColors
-
-  var body: some View {
-    let status = ActivityStatus(widgetState: state)
-    HStack(alignment: .center, spacing: 6) {
-      Text("\(count)")
-        .font(.system(size: 32, weight: .bold, design: .rounded))
-        .monospacedDigit()
-        .minimumScaleFactor(0.6)
-        .widgetAccentable()
-      HStack(spacing: 3) {
-        StatusGlyph(status: status, size: 12, tint: colors.color(state))
-          .widgetAccentable()
-        Text(status.word)
+    Group {
+      switch frame.family {
+      case .systemMedium: MediumBoard(board: board, size: frame.size, page: page, now: now, palette: palette, actions: actions)
+      case .systemLarge: LargeBoard(board: board, size: frame.size, page: page, now: now, palette: palette, actions: actions)
+      default: SmallBoard(board: board, size: frame.size, page: page, now: now, palette: palette, actions: actions)
       }
-      .font(.caption.weight(.semibold))
-      .foregroundStyle(colors.secondary)
     }
-    .lineLimit(1)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("\(count) \(Text(status.word))"))
+    .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
+    .foregroundStyle(palette.text)
+    .gxTag("surface")
   }
 }
 
-/// The small widget's content: mark and marker, the two counts, the data time.
-struct SummaryColumn: View {
-  let snapshot: GhostexWidgetSnapshot
-  let colors: WidgetColors
+// MARK: - Header
+
+/// The widgets' one header line (`.hl`): mark, counts or the empty sentence, pager flush right; a hairline under it.
+struct WidgetHeader<Left: View>: View {
+  let height: CGFloat
+  let gap: CGFloat
+  let logo: CGFloat
+  let border: Bool
+  let pager: PagerView?
+  @ViewBuilder let left: () -> Left
+  var palette: BoardPalette
+
+  var body: some View {
+    VStack(spacing: 0) {
+      // The counts (or the empty sentence) take the free room, as `flex: 1 1 auto` does; the pager sits flush right.
+      HStack(spacing: gap) {
+        GhostexLogo(size: logo)
+        left()
+        if let pager { pager }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(height: border ? height - 5 : height)
+      if border {
+        Spacer(minLength: 4).frame(height: 4)
+        palette.line.frame(height: 1)
+      }
+    }
+    .frame(height: height)
+    .gxTag("hl")
+  }
+}
+
+// MARK: - Rows
+
+/// A medium or large row (`.row`): mark, name over project on the left, dot and state over time flush right.
+struct GridRowView: View {
+  struct Style {
+    var height: CGFloat
+    var mark: CGFloat
+    var nameSize: CGFloat
+    var nameLine: CGFloat
+    var projectSize: CGFloat
+    var projectLine: CGFloat
+    var stateSize: CGFloat
+    var stateLine: CGFloat
+    var stateDot: CGFloat
+    var timeSize: CGFloat
+    var timeLine: CGFloat
+    var idleWeight: Font.Weight
+  }
+
+  let session: GhostexBoardSession
+  let style: Style
+  let time: String?
+  let first: Bool
+  let palette: BoardPalette
+
+  var body: some View {
+    let idle = session.status == .idle
+    HStack(spacing: 8) {
+      AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
+        .frame(width: 20)
+      Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
+        GridRow(alignment: .firstTextBaseline) {
+          BoardLine(session.name, size: style.nameSize, weight: idle ? style.idleWeight : .semibold,
+            lineHeight: style.nameLine, color: idle ? palette.secondary : palette.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .gxTag("name")
+          if idle {
+            Color.clear.frame(width: 0, height: 0)
+          } else {
+            StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: style.stateDot,
+              gap: 5, dimmed: session.lastKnown, palette: palette)
+              .gridColumnAlignment(.trailing)
+          }
+        }
+        GridRow(alignment: .firstTextBaseline) {
+          if idle {
+            BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .gridCellColumns(2)
+              .gxTag("proj")
+          } else {
+            BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .gxTag("proj")
+            BoardLine(time ?? "", size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary)
+              .fixedSize()
+              .gxTag("time")
+          }
+        }
+      }
+    }
+    .frame(height: style.height)
+    .frame(maxWidth: .infinity)
+    .overlay(alignment: .top) { if !first { palette.line.frame(height: 1) } }
+    .gxTag("row")
+    .modifier(SessionLink(session: session))
+  }
+}
+
+/// A row opens its session; a question row its question card.
+struct SessionLink: ViewModifier {
+  let session: GhostexBoardSession
+
+  func body(content: Content) -> some View {
+    if let url = session.deepLink {
+      Link(destination: url) { content }
+    } else {
+      content
+    }
+  }
+}
+
+/// Dot and state word (`.st`), neutral text.
+struct StateLabel: View {
+  let status: GhostexSessionStatus
+  let size: CGFloat
+  let lineHeight: CGFloat
+  let dot: CGFloat
+  let gap: CGFloat
+  /// A row of a computer whose data is old: the dot at 45 % (`.stale-host .st .dot`), text at full contrast.
+  var dimmed: Bool = false
+  var weight: Font.Weight = .medium
+  var text: String? = nil
+  let palette: BoardPalette
+
+  var body: some View {
+    HStack(spacing: gap) {
+      StatusDot(color: palette.dot(status), size: dot).opacity(dimmed ? 0.45 : 1)
+      BoardLine(text ?? status.word, size: size, weight: weight, lineHeight: lineHeight, color: palette.text)
+    }
+    .fixedSize()
+    .gxTag("st")
+  }
+}
+
+/// A Lock-Screen-style row (`.row.lk`), used in the widgets' approval cards: mark, name (+ project), state flush right
+/// against a fixed time column.
+struct LineRowView: View {
+  struct Style {
+    var height: CGFloat
+    var mark: CGFloat
+    var gap: CGFloat = 6
+    var nameSize: CGFloat
+    var nameLine: CGFloat
+    var projectSize: CGFloat
+    var projectLine: CGFloat
+    var stateSize: CGFloat
+    var stateLine: CGFloat
+    var positionSize: CGFloat = 11
+    var timeSize: CGFloat
+    var timeLine: CGFloat = 13
+    /// nil: the time's own width ("since 10:31" in the large card).
+    var timeWidth: CGFloat?
+    var rowWidth: Double
+  }
+
+  let session: GhostexBoardSession
+  let style: Style
+  let position: String?
+  let time: String?
+  let palette: BoardPalette
+
+  var body: some View {
+    let extra = max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
+    let showsProject = GhostexHeaderFit.lockProjectFits(
+      name: session.name, project: session.whereText, status: session.status, extraRight: position == nil ? 0 : extra,
+      rowWidth: style.rowWidth)
+    let idle = session.status == .idle
+    HStack(spacing: style.gap) {
+      AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        BoardLine(session.name, size: style.nameSize, weight: idle ? .medium : .semibold, lineHeight: style.nameLine,
+          color: idle ? palette.secondary : palette.text)
+          .layoutPriority(1)
+          .gxTag("name")
+        if showsProject || idle {
+          BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary)
+            .gxTag("proj")
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if !idle {
+        if let position {
+          StateLabel(status: session.status, size: style.positionSize, lineHeight: 14, dot: 7, gap: 4,
+            weight: .semibold, text: position, palette: palette)
+        } else {
+          StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
+            dimmed: session.lastKnown, palette: palette)
+        }
+        BoardLine(time ?? "", size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary)
+          .frame(width: style.timeWidth, alignment: .trailing)
+          .fixedSize(horizontal: style.timeWidth == nil, vertical: false)
+          .gxTag("time")
+      }
+    }
+    .frame(height: style.height)
+    .gxTag("row")
+    .modifier(SessionLink(session: session))
+  }
+}
+
+/// The command lines of a card (`.ab-cmd`, `.sa-cmd`).
+struct CommandLines: View {
+  let lines: [String]
+  let size: CGFloat
+  let lineHeight: CGFloat
+  let palette: BoardPalette
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      HStack {
-        GhostexMark()
-        Spacer(minLength: 4)
-        if snapshot.attention { AttentionMarker(colors: colors) }
-      }
-      Spacer(minLength: 2)
-      VStack(alignment: .leading, spacing: 0) {
-        BigCount(state: .working, count: snapshot.counts.working, colors: colors)
-        BigCount(state: .waiting, count: snapshot.counts.waiting, colors: colors)
-      }
-      Spacer(minLength: 2)
-      DataTime(writtenAt: snapshot.writtenAt, colors: colors)
-    }
-  }
-}
-
-struct SmallStatus: View {
-  let snapshot: GhostexWidgetSnapshot
-  let colors: WidgetColors
-
-  var body: some View {
-    SummaryColumn(snapshot: snapshot, colors: colors)
-  }
-}
-
-/// The agent list's place when it has no row: "No agent is working or waiting." only when both counts are 0; with
-/// counted agents that have no row the place stays empty and the counts speak.
-struct EmptyAgents: View {
-  let snapshot: GhostexWidgetSnapshot
-  let colors: WidgetColors
-
-  var body: some View {
-    VStack(spacing: 6) {
-      if snapshot.noAgentWorkingOrWaiting {
-        Image(systemName: "checkmark.circle").font(.body).accessibilityHidden(true)
-        Text("No agent is working or waiting.").font(.caption).multilineTextAlignment(.center)
+      ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+        BoardLine(line, size: size, lineHeight: lineHeight, color: palette.secondary)
       }
     }
-    .foregroundStyle(colors.secondary)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+    .gxTag("ab-cmd")
   }
 }
 
-/// The state's glyph and word in the state's colour.
-struct StateLabel: View {
-  let state: GhostexWidgetSnapshot.State
-  let colors: WidgetColors
+// MARK: - Small
 
-  var body: some View {
-    let status = ActivityStatus(widgetState: state)
-    HStack(spacing: 3) {
-      StatusGlyph(status: status, size: 11, tint: colors.color(state)).widgetAccentable()
-      Text(status.word).fontWeight(.semibold)
+struct SmallBoard: View {
+  let board: GhostexBoard
+  let size: CGSize
+  let page: Int
+  let now: Date
+  let palette: BoardPalette
+  let actions: BoardActions
+
+  private var contentWidth: CGFloat { size.width - 18 }
+
+  /// Command lines the card's text area holds between the header and the buttons.
+  var maxLines: Int {
+    let headerHeight: CGFloat = GhostexHeaderFit.smallTwoLine(board.countList) ? 45 : 22
+    let commandRoom = size.height - 8 - 6 - headerHeight - 44 - 7 - 13.5 - 3
+    return max(1, Int((commandRoom / 13).rounded(.down)))
+  }
+
+  var plan: GhostexBoardPlan {
+    let maxLines = maxLines
+    let width = contentWidth
+    return GhostexBoardPlan(board: board, surface: .small, page: page, controls: actions.controls) { command in
+      CommandLayout.parts(command, size: 10.5, width: width, maxLines: maxLines).count
     }
-    .lineLimit(1)
   }
-}
-
-struct MediumStatus: View {
-  let snapshot: GhostexWidgetSnapshot
-  let colors: WidgetColors
-  private let shownAgents = 3
 
   var body: some View {
-    HStack(spacing: 12) {
-      SummaryColumn(snapshot: snapshot, colors: colors)
-        .frame(width: 124)
-      Rectangle().fill(colors.line).frame(width: 1)
-      if snapshot.agents.isEmpty {
-        EmptyAgents(snapshot: snapshot, colors: colors)
-      } else {
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(Array(snapshot.agents.prefix(shownAgents).enumerated()), id: \.offset) { _, agent in
-            VStack(alignment: .leading, spacing: 2) {
-              HStack(spacing: 6) {
-                AgentMarkView(iconId: agent.agentIcon, tint: agent.agentTint)
-                Text(agent.agentName).font(.footnote.weight(.semibold))
-              }
-              HStack(spacing: 6) {
-                StateLabel(state: agent.state, colors: colors)
-                Text(agent.project).foregroundStyle(colors.secondary)
-              }
-              .font(.caption2)
-              .padding(.leading, 24)
+    let counts = board.countList
+    let twoLine = GhostexHeaderFit.smallTwoLine(counts)
+    let maxLines = maxLines
+    let plan = plan
+    if case .empty = plan.page {
+      VStack(spacing: 0) {
+        WidgetHeader(height: 22, gap: 5, logo: 16, border: false, pager: nil, left: { EmptyView() }, palette: palette)
+        NoneLine(form: .column, palette: palette)
+      }
+      .padding(16)
+    } else {
+      let pager = plan.hasPager
+        ? PagerView(index: plan.index, count: plan.pages.count, style: .small, palette: palette, actions: actions) : nil
+      VStack(spacing: 0) {
+        if twoLine {
+          VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 3) {
+              GhostexLogo(size: 12, radius: 3)
+              Spacer(minLength: 0)
+              if let pager { pager }
             }
-            .lineLimit(1)
-            .accessibilityElement(children: .combine)
-            .frame(maxHeight: .infinity, alignment: .center)
+            .frame(height: 18)
+            HeaderCounts(counts: counts, words: false, style: twoLineCounts, palette: palette).frame(height: 12)
+          }
+          .padding(.bottom, 4)
+          .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
+          .padding(.bottom, 1)
+          .gxTag("hl-2")
+        } else {
+          let words = GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 64 : 112, fontSize: 10)
+          WidgetHeader(height: 22, gap: 3, logo: 12, border: true, pager: pager, left: {
+            HeaderCounts(counts: counts, words: words, style: .small, palette: palette)
+          }, palette: palette)
+        }
+        switch plan.page {
+        case let .approval(session, _, _, part, _, _, _):
+          approval(session, part: part, maxLines: maxLines)
+        case let .rows(active, idle):
+          rows(active + idle, paged: plan.hasPager)
+        case .empty:
+          EmptyView()
+        }
+      }
+      .padding(.top, 8)
+      .padding(.horizontal, 9)
+      .padding(.bottom, 6)
+      .environment(\.boardPageIndex, plan.index)
+    }
+  }
+
+  private var twoLineCounts: CountStyle {
+    var style = CountStyle.small
+    style.gapNumbers = 4
+    return style
+  }
+
+  @ViewBuilder
+  private func approval(_ session: GhostexBoardSession, part: Int, maxLines: Int) -> some View {
+    let parts = CommandLayout.parts(session.approval?.command ?? "", size: 10.5, width: contentWidth, maxLines: maxLines)
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(spacing: 4) {
+        AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
+        BoardLine(session.name, size: 11.5, weight: .semibold, lineHeight: 13.5, color: palette.text)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .gxTag("sa-who")
+      CommandLines(lines: parts[min(part, parts.count - 1)], size: 10.5, lineHeight: 13, palette: palette)
+    }
+    .padding(.top, 5)
+    .padding(.bottom, 2)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .gxTag("sa-body")
+    .modifier(SessionLink(session: session))
+    CardButtons(
+      page: .approval(session, index: 0, of: 1, part: part, parts: parts.count, preview: nil, below: []),
+      style: .small, palette: palette, actions: actions)
+  }
+
+  @ViewBuilder
+  private func rows(_ sessions: [GhostexBoardSession], paged: Bool) -> some View {
+    let stale = board.approvalsPaused
+    // `stale-1p` (≤ 4 rows, one page) packs rows to 27 pt; `stale-p` keeps 29 pt with smaller type.
+    let height: CGFloat = stale && !paged ? 27 : 29
+    let smallType = stale && paged
+    VStack(spacing: 0) {
+      ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
+        smallRow(session, first: offset == 0, height: height, smallType: smallType)
+      }
+      Spacer(minLength: 0)
+    }
+    .frame(maxHeight: .infinity, alignment: .top)
+    .gxTag("srows")
+    if let footer = BoardTime.staleFooter(board, controls: actions.controls, compact: true) {
+      BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
+        .gxTag("upd")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 1)
+        .gxTag("upd-line")
+    }
+  }
+
+  private func smallRow(_ session: GhostexBoardSession, first: Bool, height: CGFloat, smallType: Bool) -> some View {
+    let idle = session.status == .idle
+    let name = session.lastKnown ? "\(session.name) · \(session.computer ?? "")" : session.name
+    return VStack(alignment: .leading, spacing: 0.5) {
+      HStack(spacing: 4) {
+        AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
+        BoardLine(name, size: smallType ? 10.5 : 11, weight: idle ? .medium : .semibold, lineHeight: smallType ? 11.5 : 13,
+          color: idle ? palette.secondary : palette.text)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .gxTag("name")
+      }
+      .frame(height: 13)
+      HStack(alignment: .firstTextBaseline, spacing: 0) {
+        if idle {
+          BoardLine(session.whereText, size: 10, lineHeight: 11.5, color: palette.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          StateLabel(status: session.status, size: smallType ? 9.5 : 10.5, lineHeight: smallType ? 11 : 12, dot: 6.5, gap: 4,
+            dimmed: session.lastKnown, palette: palette)
+          // `justify-content: space-between` with a 4 pt gap.
+          Spacer(minLength: 4)
+          BoardLine(session.lastKnown ? "last known" : BoardTime.elapsed(from: session.since, to: now) ?? "",
+            size: smallType ? 9.5 : 10, lineHeight: smallType ? 11 : 12, color: palette.secondary)
+            .fixedSize()
+            .gxTag("time")
+        }
+      }
+      .padding(.leading, 17)
+      .frame(height: smallType ? 11.25 : 12.75)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(height: height - 2 - (first ? 0 : 1))
+    .padding(.top, first ? 1 : 2)
+    .padding(.bottom, 1)
+    .overlay(alignment: .top) { if !first { palette.line.frame(height: 1) } }
+    .gxTag("srow")
+    .modifier(SessionLink(session: session))
+  }
+}
+
+// MARK: - Medium
+
+struct MediumBoard: View {
+  let board: GhostexBoard
+  let size: CGSize
+  let page: Int
+  let now: Date
+  let palette: BoardPalette
+  let actions: BoardActions
+
+  private var contentWidth: CGFloat { size.width - 24 }
+
+  var body: some View {
+    let counts = board.countList
+    let plan = GhostexBoardPlan(board: board, surface: .medium, page: page, controls: actions.controls) { command in
+      CommandLayout.parts(command, size: 11, width: contentWidth, maxLines: commandLines(preview: true)).count
+    }
+    let pager = plan.hasPager
+      ? PagerView(index: plan.index, count: plan.pages.count, style: .widget, palette: palette, actions: actions) : nil
+    let isCard: Bool = { if case .approval = plan.page { return true } else { return false } }()
+    VStack(spacing: 0) {
+      if case let .empty(idle) = plan.page, idle.isEmpty {
+        WidgetHeader(height: 24, gap: 5, logo: 15, border: false, pager: nil, left: { EmptyView() }, palette: palette)
+        NoneLine(form: .wide, palette: palette)
+      } else {
+        WidgetHeader(height: 24, gap: plan.hasPager ? 4 : 5, logo: 15, border: true, pager: pager, left: {
+          if counts.isEmpty {
+            NoneLine(form: .header, palette: palette)
+          } else {
+            HeaderCounts(
+              counts: counts, words: GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 216 : 265, fontSize: 10.5),
+              style: .regular, palette: palette)
+          }
+        }, palette: palette)
+        switch plan.page {
+        case let .approval(session, _, _, part, parts, preview, _):
+          card(session, part: part, parts: parts, preview: preview, page: plan.page)
+        case let .rows(active, idle):
+          listRows(active + idle)
+        case let .empty(idle):
+          listRows(idle)
+        }
+      }
+    }
+    .padding(.top, isCard ? 7 : 8)
+    .padding(.horizontal, 12)
+    .padding(.bottom, isCard ? 3 : 6)
+    .environment(\.boardPageIndex, plan.index)
+  }
+
+  private func commandLines(preview: Bool) -> Int {
+    let room = size.height - 10 - 24 - (preview ? 20 : 0) - (2 + 18 + 2 + 1 + 2 + 44)
+    return max(1, Int((room / 12.5).rounded(.down)))
+  }
+
+  private var stale: Bool { board.approvalsPaused }
+
+  @ViewBuilder
+  private func listRows(_ sessions: [GhostexBoardSession]) -> some View {
+    let style = GridRowView.Style(
+      height: stale ? 32 : 36, mark: 18, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11.5,
+      stateLine: 14, stateDot: 7, timeSize: 10.5, timeLine: 12.5, idleWeight: .semibold)
+    VStack(spacing: 0) {
+      ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
+        GridRowView(
+          session: session, style: style,
+          time: session.status == .idle ? nil : BoardTime.elapsed(from: session.since, to: now),
+          first: offset == 0, palette: palette)
+      }
+      Spacer(minLength: 0)
+    }
+    .frame(maxHeight: .infinity, alignment: .top)
+    .gxTag("rows")
+    if let footer = BoardTime.staleFooter(board, controls: actions.controls, compact: false) {
+      BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
+        .gxTag("upd")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 1)
+        .gxTag("upd-line")
+    }
+  }
+
+  @ViewBuilder
+  private func card(
+    _ session: GhostexBoardSession, part: Int, parts: Int, preview: GhostexBoardSession?, page: GhostexBoardPage
+  ) -> some View {
+    let lines = CommandLayout.parts(
+      session.approval?.command ?? "", size: 11, width: contentWidth, maxLines: commandLines(preview: true))
+    VStack(alignment: .leading, spacing: 2) {
+      LineRowView(
+        session: session,
+        style: LineRowView.Style(
+          height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
+          timeSize: 10.5, timeWidth: 28, rowWidth: 314),
+        position: page.positionLabel, time: BoardTime.elapsed(from: session.since, to: now), palette: palette)
+      CommandLines(lines: lines[min(part, lines.count - 1)], size: 11, lineHeight: 12.5, palette: palette)
+        .padding(.top, 1)
+      Spacer(minLength: 0)
+      CardButtons(page: page, style: .medium, palette: palette, actions: actions)
+    }
+    .padding(.top, 2)
+    .frame(maxHeight: .infinity)
+    .gxTag("ab")
+    if let preview {
+      VStack(spacing: 0) {
+        palette.line.frame(height: 1)
+        LineRowView(
+          session: preview,
+          style: LineRowView.Style(
+            height: 18, mark: 16, gap: 5, nameSize: 12.5, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11,
+            stateLine: 14, timeSize: 10.5, timeWidth: 28, rowWidth: 314),
+          position: nil, time: preview.status == .idle ? nil : BoardTime.elapsed(from: preview.since, to: now),
+          palette: palette)
+          .padding(.top, 1)
+      }
+      .frame(height: 20, alignment: .top)
+      .gxTag("ab-lower")
+    }
+  }
+}
+
+// MARK: - Large
+
+struct LargeBoard: View {
+  let board: GhostexBoard
+  let size: CGSize
+  let page: Int
+  let now: Date
+  let palette: BoardPalette
+  let actions: BoardActions
+
+  private var contentWidth: CGFloat { size.width - 24 }
+  private var usage: Bool { !board.usageBars.isEmpty }
+  private var stale: Bool { board.approvalsPaused }
+
+  var body: some View {
+    let counts = board.countList
+    let plan = GhostexBoardPlan(board: board, surface: .large(usage: usage), page: page, controls: actions.controls) {
+      command in
+      CommandLayout.parts(command, size: 12, width: contentWidth, maxLines: commandLines(below: 0)).count
+    }
+    let pager = plan.hasPager
+      ? PagerView(index: plan.index, count: plan.pages.count, style: .widget, palette: palette, actions: actions) : nil
+    VStack(spacing: 0) {
+      if case let .empty(idle) = plan.page, idle.isEmpty {
+        WidgetHeader(height: 24, gap: 5, logo: 16, border: false, pager: nil, left: { EmptyView() }, palette: palette)
+        NoneLine(form: .wide, palette: palette)
+      } else {
+        WidgetHeader(height: 24, gap: plan.hasPager ? 4 : 5, logo: 16, border: true, pager: pager, left: {
+          if counts.isEmpty {
+            NoneLine(form: .header, palette: palette)
+          } else {
+            HeaderCounts(
+              counts: counts, words: GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 216 : 265, fontSize: 10.5),
+              style: .regular, palette: palette)
+          }
+        }, palette: palette)
+        switch plan.page {
+        case let .approval(session, _, _, part, _, _, below):
+          card(session, part: part, below: below, page: plan.page)
+          rowList(below, style: usage ? Self.belowCardUsage : Self.belowCard, grow: true)
+        case let .rows(active, idle):
+          rowList(active + idle, style: listStyle(rows: active.count + idle.count, pages: plan.pages.count), grow: true)
+        case let .empty(idle):
+          rowList(idle, style: Self.regular(usage ? 38 : 37), grow: true)
+        }
+      }
+      if usage { usageBox }
+      if let footer = BoardTime.staleFooter(board, controls: actions.controls, compact: false) {
+        BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
+          .gxTag("upd")
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.top, 1)
+          .gxTag("upd-line")
+      }
+    }
+    .padding(.vertical, 8)
+    .padding(.horizontal, 12)
+    .environment(\.boardPageIndex, plan.index)
+  }
+
+  /// The list's row class (`v_large`): `with-usage` 38, `fixed8` 35 from 7 rows, `compact2` 52 for one or two rows, else
+  /// `grow` 37.
+  private func listStyle(rows: Int, pages: Int) -> GridRowView.Style {
+    if usage { return Self.regular(38) }
+    if rows >= 7 { return Self.regular(35) }
+    if rows <= 2 && pages == 1 { return Self.regular(52) }
+    return Self.regular(37)
+  }
+
+  static func regular(_ height: CGFloat) -> GridRowView.Style {
+    GridRowView.Style(
+      height: height, mark: 20, nameSize: 15, nameLine: 19, projectSize: 13, projectLine: 17, stateSize: 13, stateLine: 16,
+      stateDot: 8, timeSize: 11, timeLine: 13, idleWeight: .medium)
+  }
+
+  static let belowCard = GridRowView.Style(
+    height: 38, mark: 20, nameSize: 14, nameLine: 17, projectSize: 12.5, projectLine: 16, stateSize: 12.5, stateLine: 16,
+    stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
+
+  static let belowCardUsage = GridRowView.Style(
+    height: 38, mark: 20, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, stateSize: 12, stateLine: 15,
+    stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
+
+  private func commandLines(below: Int) -> Int {
+    let room = size.height - 16 - 24 - (4 + 22 + 3 + 1 + 44 + 2 + 1) - CGFloat(below) * 38 - (usage ? 89 : 0)
+    return max(1, min(4, Int((room / 15).rounded(.down))))
+  }
+
+  @ViewBuilder
+  private func rowList(_ sessions: [GhostexBoardSession], style: GridRowView.Style, grow: Bool) -> some View {
+    VStack(spacing: 0) {
+      ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
+        GridRowView(
+          session: session, style: style,
+          time: session.status == .idle ? nil : session.since.map { "since \(BoardTime.clock($0))" },
+          first: offset == 0, palette: palette)
+      }
+      if grow { Spacer(minLength: 0) }
+    }
+    .frame(maxHeight: grow ? .infinity : nil, alignment: .top)
+    .gxTag("rows")
+  }
+
+  @ViewBuilder
+  private func card(_ session: GhostexBoardSession, part: Int, below: [GhostexBoardSession], page: GhostexBoardPage)
+    -> some View
+  {
+    let lines = CommandLayout.parts(session.approval?.command ?? "", size: 12, width: contentWidth, maxLines: commandLines(below: 0))
+    VStack(alignment: .leading, spacing: 0) {
+      LineRowView(
+        session: session,
+        style: LineRowView.Style(
+          height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
+          stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314),
+        position: page.positionLabel, time: session.since.map { "since \(BoardTime.clock($0))" }, palette: palette)
+      CommandLines(lines: lines[min(part, lines.count - 1)], size: 12, lineHeight: 15, palette: palette)
+        .padding(.top, 3)
+        .padding(.bottom, 1)
+      CardButtons(page: page, style: .regular, palette: palette, actions: actions)
+    }
+    .padding(.top, 4)
+    .padding(.bottom, 2)
+    .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
+    .padding(.bottom, 1)
+    .gxTag("ab")
+  }
+
+  private var usageBox: some View {
+    VStack(spacing: 4) {
+      palette.line.frame(height: 1).gxTag("hr")
+      Grid(horizontalSpacing: 16, verticalSpacing: 6) {
+        ForEach(Array(stride(from: 0, to: board.usageBars.count, by: 2)), id: \.self) { start in
+          GridRow {
+            usageBar(board.usageBars[start])
+            if start + 1 < board.usageBars.count {
+              usageBar(board.usageBars[start + 1])
+            } else {
+              Color.clear.frame(height: 37)
+            }
           }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
       }
+      .gxTag("usage")
     }
+    .padding(.top, 4)
+    .gxTag("ubox")
   }
-}
 
-/// A count in the large widget's head: glyph, number and word on one line.
-struct InlineCount: View {
-  let state: GhostexWidgetSnapshot.State
-  let count: Int
-  let colors: WidgetColors
-
-  var body: some View {
-    let status = ActivityStatus(widgetState: state)
-    HStack(spacing: 4) {
-      StatusGlyph(status: status, size: 13, tint: colors.color(state))
-        .widgetAccentable()
-      Text("\(count)").font(.subheadline.weight(.bold)).monospacedDigit()
-      Text(status.word).font(.footnote)
-    }
-    .lineLimit(1)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("\(count) \(Text(status.word))"))
-  }
-}
-
-struct LargeAgentRow: View {
-  let agent: GhostexWidgetSnapshot.Agent
-  let colors: WidgetColors
-
-  var body: some View {
-    HStack(spacing: 8) {
-      AgentMarkView(iconId: agent.agentIcon, tint: agent.agentTint)
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Text(agent.agentName).font(.footnote.weight(.semibold)).layoutPriority(1)
-        Text(agent.project).font(.caption).foregroundStyle(colors.secondary)
+  private func usageBar(_ bar: GhostexBoardUsageBar) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      HStack(spacing: 4) {
+        BoardLine(bar.label, size: 11, weight: .semibold, lineHeight: 13, color: palette.text)
+        Spacer(minLength: 0)
+        BoardLine("\(Int(bar.usedPercent.rounded()))%", size: 11, weight: .semibold, lineHeight: 13, color: palette.text)
+          .fixedSize()
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      StateLabel(state: agent.state, colors: colors).font(.caption)
-      Text("since \(Text(agent.sinceAt, style: .time))")
-        .font(.caption2)
-        .monospacedDigit()
-        .foregroundStyle(colors.secondary)
+      GeometryReader { proxy in
+        ZStack(alignment: .leading) {
+          RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.track)
+          RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.bar)
+            .frame(width: proxy.size.width * bar.usedPercent / 100)
+        }
+      }
+      .frame(height: 5)
+      ResetLine(resetsAt: bar.resetsAt, now: now, palette: palette)
     }
-    .lineLimit(1)
+    .frame(maxWidth: .infinity)
+    .gxTag("ubar")
     .accessibilityElement(children: .combine)
   }
 }
 
-/// A bar's countdown to its reset: live where the system counts it (iOS 18), a timer before; gone once it passed.
-struct ResetText: View {
-  let resetsAt: Date
+/// "Resets 2h 18m", gone once the reset passed; counts down by itself on iOS 18.
+struct ResetLine: View {
+  let resetsAt: Date?
   let now: Date
+  let palette: BoardPalette
 
-  private static let units = Duration.UnitsFormatStyle(
-    allowedUnits: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2)
-
-  var body: some View {
-    if resetsAt > now {
-      if #available(iOS 18.0, *) {
-        Text("Resets \(Text(.durationOffset(to: resetsAt), format: Self.units))")
-      } else {
-        Text("Resets \(Text(timerInterval: now...resetsAt, countsDown: true))")
-      }
-    }
+  /// "2h 18m", "3d 6h": the two largest units, as the set writes them.
+  static func remaining(_ seconds: TimeInterval) -> String {
+    let minutes = Int(seconds / 60)
+    let (days, hours, rest) = (minutes / 1440, minutes % 1440 / 60, minutes % 60)
+    if days > 0 { return hours > 0 ? "\(days)d \(hours)h" : "\(days)d" }
+    if hours > 0 { return rest > 0 ? "\(hours)h \(rest)m" : "\(hours)h" }
+    return "\(max(1, rest))m"
   }
-}
-
-struct UsageBars: View {
-  let bars: [GhostexWidgetSnapshot.UsageBar]
-  let now: Date
-  let colors: WidgetColors
 
   var body: some View {
-    LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], alignment: .leading, spacing: 6) {
-      ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
-        VStack(alignment: .leading, spacing: 3) {
-          HStack {
-            Text(bar.label)
-            Spacer(minLength: 4)
-            Text(bar.percentText).monospacedDigit()
-          }
-          .font(.caption2.weight(.semibold))
-          GeometryReader { proxy in
-            Capsule().fill(colors.track)
-              .overlay(alignment: .leading) {
-                Capsule().fill(colors.bar).frame(width: proxy.size.width * bar.usedPercent / 100).widgetAccentable()
-              }
-          }
-          .frame(height: 5)
-          if let resetsAt = bar.resetsAt {
-            ResetText(resetsAt: resetsAt, now: now).font(.caption2).foregroundStyle(colors.secondary)
-          }
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-      }
-    }
-  }
-}
-
-struct LargeStatus: View {
-  let snapshot: GhostexWidgetSnapshot
-  /// The timeline entry's date: a reset that passed by then shows no countdown.
-  let now: Date
-  let colors: WidgetColors
-  private let rowHeight: CGFloat = 24
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 10) {
-        GhostexMark()
-        InlineCount(state: .working, count: snapshot.counts.working, colors: colors)
-        InlineCount(state: .waiting, count: snapshot.counts.waiting, colors: colors)
-        Spacer(minLength: 4)
-        if snapshot.attention { AttentionMarker(colors: colors) }
-      }
-      if snapshot.agents.isEmpty {
-        EmptyAgents(snapshot: snapshot, colors: colors)
+    Group {
+      if let resetsAt, resetsAt > now {
+        Text("Resets \(Self.remaining(resetsAt.timeIntervalSince(now)))")
       } else {
-        // As many of the (at most eight) agents as the space leaves room for.
-        GeometryReader { proxy in
-          let fitting = max(1, Int(proxy.size.height / rowHeight))
-          VStack(spacing: 0) {
-            ForEach(Array(snapshot.agents.prefix(fitting).enumerated()), id: \.offset) { index, agent in
-              LargeAgentRow(agent: agent, colors: colors)
-                .frame(height: rowHeight)
-                .overlay(alignment: .top) {
-                  if index > 0 { Rectangle().fill(colors.line).frame(height: 1) }
-                }
-            }
-          }
-        }
-      }
-      if !snapshot.usageBars.isEmpty {
-        Rectangle().fill(colors.line).frame(height: 1)
-        UsageBars(bars: snapshot.usageBars, now: now, colors: colors)
-      }
-      HStack {
-        Spacer()
-        DataTime(writtenAt: snapshot.writtenAt, colors: colors)
+        Text(" ")
       }
     }
+    .font(.system(size: 11))
+    .monospacedDigit()
+    .foregroundStyle(palette.secondary)
+    .lineLimit(1)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(height: 13)
   }
 }

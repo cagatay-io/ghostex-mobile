@@ -140,8 +140,8 @@ function sameInputs(
   });
 }
 
-/** A computer's name as the app shows it, for a row while the activity shows more than one computer. */
-function computerName(machineId: string): string {
+/** A computer's name as the app shows it, for a row while the activity or the widgets show more than one computer. */
+export function computerName(machineId: string): string {
   const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
   return machine === undefined ? '' : machineDisplayLabel(machine);
 }
