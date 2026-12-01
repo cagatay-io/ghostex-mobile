@@ -350,7 +350,6 @@ function WorkButton({
   accessibilityLabel,
   keep,
   iconOnly,
-  quiet,
   hasDot,
 }: {
   label: string;
@@ -358,9 +357,6 @@ function WorkButton({
   /** Only its icon, in a square at the buttons' height: the dock's Details and Reply (its label
    * is what a screen reader says). */
   iconOnly?: boolean;
-  /** Quiet neutral button (the folded row's "Details" button beside answer buttons: subtle neutral
-   * fill and border, muted text, never accent-coloured). */
-  quiet?: boolean;
   trailing?: ReactNode;
   disabled?: boolean;
   onPress: () => void;
@@ -372,7 +368,6 @@ function WorkButton({
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const labelColor = quiet === true ? P.cardMuted : P.foreground;
   return (
     <Pressable
       accessibilityRole="button"
@@ -385,18 +380,13 @@ function WorkButton({
         styles.button,
         keep === true && styles.kept,
         iconOnly === true && styles.iconButton,
-        quiet === true
-          ? {
-              backgroundColor: pressed ? P.ink(0.11) : P.ink(0.05),
-              borderColor: P.ink(0.12),
-            }
-          : { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill },
+        { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill },
         disabled === true && styles.disabled,
       ]}
     >
-      {icon !== undefined ? <Glyph name={icon} size={iconOnly === true ? 16 : 14} color={labelColor} /> : null}
+      {icon !== undefined ? <Glyph name={icon} size={iconOnly === true ? 16 : 14} color={P.foreground} /> : null}
       {iconOnly === true ? null : (
-        <Text style={[styles.buttonLabel, keep === true && styles.kept, { color: labelColor }]}>{label}</Text>
+        <Text style={[styles.buttonLabel, keep === true && styles.kept, { color: P.foreground }]}>{label}</Text>
       )}
       {iconOnly === true ? null : trailing}
       {hasDot === true ? (
@@ -598,6 +588,7 @@ export function WorkAnswerLine({
   pills = [],
   logos,
   logosWidth = 0,
+  leading,
   openLabel = 'Open',
   isPage = false,
   details = null,
@@ -631,6 +622,8 @@ export function WorkAnswerLine({
   /** An opened row's threads as their logos, after the item pills at the line's left, and their width. */
   logos?: ReactNode;
   logosWidth?: number;
+  /** Quiet content anchored at the left end of the action row (such as the card's age in the Work sheet). */
+  leading?: ReactNode;
   /** What a form's or page's button says: Answer while it asks something (gx-chat-core `openLabel`). */
   openLabel?: string;
   /** Whether this row opens a Live page (external-link icon) rather than a question/form popup (message-question icon). */
@@ -736,15 +729,26 @@ export function WorkAnswerLine({
         }}
       />
     ) : null;
-  // CDXC:Coordinators 2026-11-24 DECISION (ask-details-page, Layout C + "Details"):
-  // Keep answer buttons visible on the folded row and put a quiet neutral "Details" button beside
-  // them to open the full bottom sheet.
+  // Keep answer buttons visible on the folded row and put Details beside them in the same filled
+  // style and size as Reply (icon button when `iconOnly` is set).
   const detailsButton =
-    details != null ? <WorkButton key="details" keep quiet label="Details" onPress={details} /> : null;
+    details != null ? (
+      <WorkButton key="details" keep iconOnly={iconOnly} label="Details" icon={DETAILS_GLYPH} onPress={details} />
+    ) : null;
   const detailsWidth =
-    detailsButton !== null ? (measured.details ?? buttonWidth('Details', false, false, fontScale)) + 6 : 0;
+    detailsButton !== null
+      ? (measured.details ?? (iconOnly ? ICON_BUTTON : buttonWidth('Details', true, false, fontScale))) + 6
+      : 0;
   const contextWidth =
     detailsWidth + (contextButton !== null ? ICON_BUTTON + 6 : 0);
+  const hasLead = pills.length > 0 || logos != null;
+  const leadingWidth = leading != null ? (measured.leading ?? 30) + 6 : 0;
+  const leadingNode =
+    leading != null ? (
+      <View style={[styles.leading, !hasLead && styles.pushEnd]} onLayout={measure('leading')}>
+        {leading}
+      </View>
+    ) : null;
   const pillRoom = pillWidths(pills, fontScale);
   if (answers.length === 0) {
     // A form or page offers Reply after its Open (gx-chat-core `questionsReply`).
@@ -757,13 +761,17 @@ export function WorkAnswerLine({
           : replyWidthOf(replied, fontScale)) + contextWidth;
     const lead = (
       <>
-        {pills.length > 0 || logos != null ? (
-          <View style={styles.lead}>
-            <ItemPills pills={pills} fit={pillFit(pillRoom, lineRoom - alone - logosWidth)} dispatch={dispatch} />
+        {leadingNode}
+        {hasLead ? (
+          <View style={[styles.lead, styles.pushEnd]}>
+            <ItemPills
+              pills={pills}
+              fit={pillFit(pillRoom, lineRoom - alone - logosWidth - leadingWidth)}
+              dispatch={dispatch}
+            />
             {logos}
           </View>
         ) : null}
-        {divider ? <View style={styles.flex} /> : null}
       </>
     );
     if (open != null) {
@@ -787,7 +795,11 @@ export function WorkAnswerLine({
         </View>
       );
     }
-    return detailsButton !== null || replyButton !== null || contextButton !== null || pills.length > 0 || logos != null ? (
+    return detailsButton !== null ||
+      replyButton !== null ||
+      contextButton !== null ||
+      hasLead ||
+      leadingNode !== null ? (
       <View style={styles.line}>
         {lead}
         {detailsButton}
@@ -852,7 +864,7 @@ export function WorkAnswerLine({
   const chooseWidth = measured.choose ?? buttonWidth(chooseLabel, true, false, fontScale);
   const answersWidth = widths.reduce((sum, value) => sum + value, 0) + 6 * Math.max(0, widths.length - 1);
   // The item pills lead: the answers fold first, then the pills drop their ids, then they are one "+N".
-  const fits = answersWidth + replyWidth + pillRoom[0] + logosWidth <= lineRoom;
+  const fits = answersWidth + replyWidth + pillRoom[0] + logosWidth + leadingWidth <= lineRoom;
   /*
    * CDXC:Coordinators 2026-11-15 WHY:
    * User, on an Android foldable in split screen, of a docked ask whose chips broke inside their
@@ -865,7 +877,8 @@ export function WorkAnswerLine({
    */
   const fold = multiple || (!given && !fits && answers.length > 1);
   const shown = fits || !given ? answers : answers.filter((choice) => isTrue(choice, 'picked'));
-  const replyInList = fold && reply !== null && replied.length === 0 && chooseWidth + replyWidth > lineRoom;
+  const replyInList =
+    fold && reply !== null && replied.length === 0 && chooseWidth + replyWidth + leadingWidth > lineRoom;
   const replyFromList =
     replyInList && reply !== null
       ? () => {
@@ -912,16 +925,18 @@ export function WorkAnswerLine({
         </View>
       </View>
       <View style={styles.line}>
+        {leadingNode}
         {/* The pills and logos give way (clipped, then left out) before a button ever shrinks. */}
-        {pills.length > 0 || logos != null ? (
-          <View style={styles.lead}>
-            <ItemPills pills={pills} fit={pillFit(pillRoom, lineRoom - used - logosWidth)} dispatch={dispatch} />
+        {hasLead ? (
+          <View style={[styles.lead, styles.pushEnd]}>
+            <ItemPills
+              pills={pills}
+              fit={pillFit(pillRoom, lineRoom - used - logosWidth - leadingWidth)}
+              dispatch={dispatch}
+            />
             {logos}
           </View>
         ) : null}
-        {/* Opened: the item pills at the left, the answers and Reply at the right edge (user,
-            2026-11-12: "move the answer buttons to bottom right. keep work item tag bottom left"). */}
-        {divider ? <View style={styles.flex} /> : null}
         {fold ? (
           <WorkButton
             keep
@@ -1200,8 +1215,10 @@ export function WorkMenuButton({
 
 const useStyles = themedStyles((P) => ({
   column: { width: '100%', minWidth: 0, gap: 6 },
-  // One line: its buttons shrink and wrap their words rather than run past it or wrap below.
-  line: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  // One line: choices, Details and Reply align to the right; leading items stay on the left.
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 },
+  leading: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+  pushEnd: { marginRight: 'auto' },
   // An item pill (desktop `item_pill_elements`): small and round, a dot and a short id.
   pill: {
     flexShrink: 0,
