@@ -214,8 +214,12 @@ export function sessionGroupInputsOf(key: string): { projectOrder: string[]; tag
 
 /**
  * The active cards (`view.active`) in their groups, in the Session Tags order, then the unheaded rest. Only groups
- * with cards are returned. Inside each, cards follow the Unified project order (the saved order, then A to Z) and,
- * within one project, the list's own order.
+ * with cards are returned. Inside each, cards keep the list's own order (its Session order); with Group by project on
+ * they follow the Unified project order first (the saved order, then A to Z), as the computer's groups do (gx-core
+ * unified_sidebar/status_groups.rs `group_unified_by_tags`).
+ *
+ * CDXC:Sidebar 2026-12-01 WHY: with Group by project off a group draws no project headings, so clustering its cards by
+ * project only scrambled the Session order the user chose (review of Ghostex#760, point 6).
  */
 export function groupUnifiedBySessionTags<S>(
   view: UnifiedView<S>,
@@ -228,10 +232,12 @@ export function groupUnifiedBySessionTags<S>(
   const repoKeys = orderedRepoKeys(view.options.repos, input.projectOrder);
   const repoPlace = new Map(repoKeys.map((key, index) => [key, index]));
   const place = (row: UnifiedRow<S>) => repoPlace.get(row.repo.key) ?? repoKeys.length;
-  const cards = view.active
-    .map((row, index) => ({ row, index }))
-    .sort((left, right) => place(left.row) - place(right.row) || left.index - right.index)
-    .map(({ row }) => row);
+  const cards = input.groupByProject
+    ? view.active
+        .map((row, index) => ({ row, index }))
+        .sort((left, right) => place(left.row) - place(right.row) || left.index - right.index)
+        .map(({ row }) => row)
+    : view.active;
   const byEntry = new Map<string, UnifiedRow<S>[]>();
   const rest: UnifiedRow<S>[] = [];
   for (const top of cards) {

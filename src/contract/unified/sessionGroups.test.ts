@@ -553,18 +553,21 @@ test('with the Moving section on and grouping on there is no Moving section', ()
   expect(sessionIds(off.view.working)).toEqual(['w']);
 });
 
-test('inside a group, the saved project order first, then A to Z', () => {
+test('inside a group with Group by project on, the saved project order first, then A to Z', () => {
   const sessions = [
     wire('s-signal', 'p-signal', {}, 1),
     wire('s-aurora', 'p-aurora', {}, 3),
     wire('s-fieldnotes', 'p-fieldnotes', {}, 2),
   ];
-  const az = build(sessions);
+  const az = build(sessions, { groupByProject: true });
   expect(sessionIds(az.groups[0]!.rows)).toEqual(['s-aurora', 's-fieldnotes', 's-signal']);
   // The saved order names repository keys; the builder's own option for Signal gives its key.
   const signalKey = az.view.options.repos.find((option) => option.label === 'signal')?.key ?? '';
-  const ordered = build(sessions, { projectOrder: [signalKey] });
+  const ordered = build(sessions, { projectOrder: [signalKey], groupByProject: true });
   expect(sessionIds(ordered.groups[0]!.rows)).toEqual(['s-signal', 's-aurora', 's-fieldnotes']);
+  // Off, no project headings: the cards keep the list's Session order, whatever the project order says.
+  const off = build(sessions, { projectOrder: [signalKey] });
+  expect(sessionIds(off.groups[0]!.rows)).toEqual(sessionIds(off.view.active));
 });
 
 test('with Group by project on, one heading per project inside each group, with its share', () => {
