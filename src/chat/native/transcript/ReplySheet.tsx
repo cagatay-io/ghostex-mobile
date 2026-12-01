@@ -17,8 +17,18 @@
  * answer in the chat box as a pill inside the text (gx-chat-core `questions/answer_pills.rs`). A
  * recording the computer could not transcribe stays on the phone, and the chat box's microphone
  * offers it again (`voice/dictation.ts`), so a dictation is never lost.
+ *
+ * CDXC:SessionChat 2026-12-01 DECISION:
+ * User: "I want the buttons to all be in the same row ... reply in chat button to be an icon of a chat
+ * message with a plus, and for the send, it should be like the send icon that we already have ... Holding
+ * on either one should show you what it does on the phone." A question's Reply keeps one row: the
+ * microphone and photo on the left, Reply in chat box (`message-plus`) and Send answer (the chat box's
+ * `arrow-up` Send, `composer/SendControl.tsx`, in its fill and ink) as icon buttons on the right. A hold
+ * shows the button's name in a small bubble above it and does not press it; each keeps its name as its
+ * accessibility label. The words-only Reply (Add to prompt, Send reply) keeps its text buttons.
  */
 
+import * as Haptics from 'expo-haptics';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
@@ -38,6 +48,11 @@ import { Sheet } from '../composer/Sheet';
 import { themedStyles, useTranscriptTheme } from './theme';
 
 const WORKING_COLOR = '#f5a524';
+/** The sheet's square buttons and the room between its actions. */
+const ICON_SIZE = 38;
+const ACTION_GAP = 8;
+/** How long a held answer button's name stays up after the hold. */
+const HOLD_HINT_MS = 1600;
 
 export type ReplyAction = 'add' | 'send';
 
@@ -120,6 +135,24 @@ export function ReplySheet({
   const [voice, setVoice] = useState<'idle' | 'recording' | 'transcribing'>('idle');
   const [status, setStatus] = useState<{ text: string; error: boolean } | null>(null);
   const [placed, setPlaced] = useState<{ start: number; end: number } | null>(null);
+  /** The held answer button's name, shown above it for a moment (`HOLD_HINT_MS`). */
+  const [holdHint, setHoldHint] = useState<ReplyAction | null>(null);
+  const holdHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (holdHintTimer.current !== null) clearTimeout(holdHintTimer.current);
+    },
+    [],
+  );
+  const showHoldHint = (action: ReplyAction) => {
+    if (holdHintTimer.current !== null) clearTimeout(holdHintTimer.current);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setHoldHint(action);
+    holdHintTimer.current = setTimeout(() => {
+      holdHintTimer.current = null;
+      setHoldHint(null);
+    }, HOLD_HINT_MS);
+  };
   const selection = useRef({ start: 0, end: 0 });
   const textRef = useRef('');
   textRef.current = text;
@@ -140,6 +173,7 @@ export function ReplySheet({
       selection.current = { start: kept.text.length, end: kept.text.length };
       setPictures(kept.pictures);
       setStatus(null);
+      setHoldHint(null);
       setMentionPopup(null);
       dismissedMention.current = null;
       refreshedBoostsAt.current = null;
@@ -324,6 +358,39 @@ export function ReplySheet({
       <Text style={[styles.buttonText, primary ? styles.primaryText : null]}>{label}</Text>
     </Pressable>
   );
+  /**
+   * A question's answer action as an icon: Reply in chat box (`message-plus`) or Send answer (the chat
+   * box's Send). A hold shows its name above it instead of pressing it.
+   */
+  const answerButton = (label: string, action: ReplyAction) => {
+    const send = action === 'send';
+    const off = saving || voice !== 'idle';
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: off }}
+        // Not `disabled`: a dimmed button still tells its name on a hold; only the tap waits.
+        delayLongPress={400}
+        onLongPress={() => showHoldHint(action)}
+        onPress={() => {
+          if (!off && quote !== null) onReply(quote, withPictures(text, pictures), action);
+        }}
+        style={({ pressed }) => [
+          styles.icon,
+          send ? { backgroundColor: P.send.fill } : null,
+          pressed ? (send ? styles.sendPressed : styles.pressed) : null,
+          off ? styles.disabled : null,
+        ]}
+      >
+        {send ? (
+          <Glyph name="arrow-up" size={19} color={P.send.ink} strokeWidth={2.4} />
+        ) : (
+          <Glyph name="message-plus" size={19} color={P.foreground} />
+        )}
+      </Pressable>
+    );
+  };
   const iconButton = (label: string, glyph: 'microphone' | 'player-stop' | 'photo', onPress: () => void, live = false) => (
     <Pressable
       accessibilityRole="button"
@@ -488,7 +555,7 @@ export function ReplySheet({
             {voice === 'recording' ? 'Listening…' : voice === 'transcribing' ? 'Transcribing…' : status?.text}
           </Text>
         ) : null}
-        <View style={styles.footer}>
+        <View style={[styles.footer, question !== undefined ? styles.footerOneRow : null]}>
           {extras !== undefined ? (
             <View style={styles.tools}>
               {extras.machine !== null
@@ -502,14 +569,32 @@ export function ReplySheet({
               {iconButton('Add pictures', 'photo', pickPictures)}
             </View>
           ) : null}
-          <View style={styles.actions}>
-            {question !== undefined
-              ? extras !== undefined
-                ? button('Reply in chat box', 'add', false)
-                : null
-              : button('Add to prompt', 'add', false)}
-            {button(question !== undefined ? 'Send answer' : 'Send reply', 'send', true)}
-          </View>
+          {question !== undefined ? (
+            <View style={styles.actions}>
+              {extras !== undefined ? answerButton('Reply in chat box', 'add') : null}
+              {answerButton('Send answer', 'send')}
+              {holdHint !== null ? (
+                <View
+                  pointerEvents="none"
+                  style={[
+                    styles.holdHint,
+                    // Above the held button: Send answer is the last, Reply in chat box the one before it.
+                    { right: holdHint === 'add' ? ICON_SIZE + ACTION_GAP : 0 },
+                    P.light ? styles.holdHintLight : null,
+                  ]}
+                >
+                  <Text style={styles.holdHintText} numberOfLines={1}>
+                    {holdHint === 'add' ? 'Reply in chat box' : 'Send answer'}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.actions}>
+              {button('Add to prompt', 'add', false)}
+              {button('Send reply', 'send', true)}
+            </View>
+          )}
         </View>
       </View>
     </Sheet>
@@ -565,11 +650,13 @@ const useStyles = themedStyles((P) => ({
     justifyContent: 'space-between' as const,
     rowGap: 8,
   },
+  /** A question's Reply: the tools and the two answer icons always share one row. */
+  footerOneRow: { flexWrap: 'nowrap' as const },
   tools: { flexDirection: 'row' as const, gap: 8 },
-  actions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: 8, flexGrow: 1 },
+  actions: { flexDirection: 'row' as const, justifyContent: 'flex-end' as const, gap: ACTION_GAP, flexGrow: 1 },
   icon: {
-    width: 38,
-    height: 38,
+    width: ICON_SIZE,
+    height: ICON_SIZE,
     borderRadius: 10,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
@@ -584,6 +671,21 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: P.neutralFill,
   },
   pressed: { backgroundColor: P.neutralFillPressed },
+  /** The Send answer icon pressed, as the chat box's Send (`SendControl.tsx`). */
+  sendPressed: { opacity: 0.8 },
+  /** A held answer button's name, above it at its right edge (the (i) hint's bubble, `InfoHint.tsx`). */
+  holdHint: {
+    position: 'absolute' as const,
+    bottom: ICON_SIZE + 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    backgroundColor: '#1d1d1d',
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  holdHintLight: { backgroundColor: '#fefefe', borderColor: '#e5e5e5' },
+  holdHintText: { color: P.foreground, fontSize: 13, lineHeight: 18 },
   disabled: { opacity: 0.5 },
   primary: { backgroundColor: P.primaryFill },
   primaryPressed: { backgroundColor: P.primaryFillPressed },

@@ -106,6 +106,16 @@ const GLYPHS = {
     ],
   },
   'arrow-up': { paths: ['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6'] },
+  // A question's Reply in chat box (transcript/ReplySheet.tsx), Tabler `message-plus` as `cards/icons.tsx` has it.
+  'message-plus': {
+    paths: [
+      'M8 9h8',
+      'M8 13h6',
+      'M12.01 18.594l-4.01 2.406v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v5.5',
+      'M16 19h6',
+      'M19 16v6',
+    ],
+  },
   'player-stop-filled': {
     paths: ['M17 4h-10a3 3 0 0 0 -3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3 -3v-10a3 3 0 0 0 -3 -3z'],
     filled: true,
