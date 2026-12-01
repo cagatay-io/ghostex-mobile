@@ -4,9 +4,15 @@
  * and `ActionSheet`, so every dialog in the app reads the same.
  *
  * CDXC:PhoneDialogs 2026-11-28 DECISION:
- * User, picking from the dialogs page: buttons always stacked, full width (never side by side), a destructive one
- * as a red label on a soft red tint (`destructiveButtonFills`, as the desktop), the main action one step brighter
- * than the neutral fill and never the accent colour.
+ * User, picking from the dialogs page: buttons always stacked, full width (never side by side), the main action one
+ * step brighter than the neutral fill and never the accent colour.
+ *
+ * CDXC:PhoneDialogs 2026-12-01 DECISION:
+ * Issue #969: in dark mode the red Close Session button was nearly unreadable (white on near white before the dialog
+ * sheet, then a pink label on a red tint). User brief for the fix: "Buttons are never accent coloured, no coloured
+ * tints." A destructive button is the neutral fill (as Cancel) with a red label, readable on that fill at rest and
+ * pressed in every theme (`dialogDangerLabel`). Not the brighter main-action fill: no red reaches 4.5:1 on it in the
+ * dark themes, so the label washed to grey. Supersedes the soft red tint of 2026-11-28.
  */
 
 import { useMemo, type ReactNode } from 'react';
@@ -69,13 +75,8 @@ export function DialogButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        kind === 'primary' ? styles.buttonPrimary : kind === 'destructive' ? styles.buttonDestructive : null,
-        pressed &&
-          (kind === 'primary'
-            ? styles.buttonPrimaryPressed
-            : kind === 'destructive'
-              ? styles.buttonDestructivePressed
-              : styles.buttonPressed),
+        kind === 'primary' && styles.buttonPrimary,
+        pressed && (kind === 'primary' ? styles.buttonPrimaryPressed : styles.buttonPressed),
         disabled && styles.disabled,
       ]}
     >
@@ -90,7 +91,7 @@ export function DialogButtons({ children, style }: { children: ReactNode; style?
   return <View style={[styles.buttons, style]}>{children}</View>;
 }
 
-/** One choice of three or more: a row with an optional muted detail, a destructive tint, or a radio mark. */
+/** One choice of three or more: a row with an optional muted detail, a red destructive label, or a radio mark. */
 export function DialogRow({
   label,
   detail,
@@ -137,20 +138,26 @@ export function DialogRows({ children }: { children: ReactNode }) {
   );
 }
 
+/** The chat's light destructive red (`transcript/theme.ts`), deep enough to stay red on a light grey fill. */
+const LIGHT_DIALOG_DANGER = '#c53030';
+
 /**
- * The destructive label: the theme's red, made readable only on the soft red tint it sits on in a dialog. The app-wide
- * `danger` is readable on every fill (bright pressed ones too), which washes it almost white in the dark themes.
+ * The destructive label: the theme's red, made readable only on the neutral fill it sits on in a dialog (a
+ * destructive button or row, at rest and pressed). The app-wide `danger` is readable on every fill (bright pressed
+ * ones too), which washes it almost white in the dark themes.
  */
 function dialogDangerLabel(appearance: Appearance): string {
   const panel = dialogSolidFill(appearance);
-  // On a dark sheet the default red falls just short and mixing it toward the text turns it pink: the desktop's
-  // brighter danger-row red (`MENU_DANGER`) reads as red and passes as it is.
+  // The default red is too light for a grey fill on a light sheet and just short on a dark one (mixing it toward the
+  // text turns it pink): the chat's deeper light destructive red and the desktop's brighter danger-row red
+  // (`MENU_DANGER`) read as red there. A light theme's own red darkens toward black, not toward its warm grey ink,
+  // which would turn it brown.
   const hue = appearance.dangerHue ?? GhostexPalette.DANGER;
-  const designed = !appearance.light && hue === GhostexPalette.DANGER ? SidebarPalette.MENU_DANGER : hue;
-  return readableSecondaryText(designed, appearance.foreground, [
-    colorOver(appearance.dangerFill, panel),
-    colorOver(appearance.dangerFillPressed, panel),
+  const designed =
+    hue === GhostexPalette.DANGER ? (appearance.light ? LIGHT_DIALOG_DANGER : SidebarPalette.MENU_DANGER) : hue;
+  return readableSecondaryText(designed, appearance.light ? '#000000' : appearance.foreground, [
     colorOver(appearance.neutralFill, panel),
+    colorOver(appearance.neutralFillPressed, panel),
   ]);
 }
 
@@ -181,8 +188,6 @@ const createDialogStyles = (appearance: Appearance) =>
     buttonPressed: { backgroundColor: appearance.neutralFillPressed },
     buttonPrimary: { backgroundColor: appearance.primaryFill },
     buttonPrimaryPressed: { backgroundColor: appearance.primaryFillPressed },
-    buttonDestructive: { backgroundColor: appearance.dangerFill },
-    buttonDestructivePressed: { backgroundColor: appearance.dangerFillPressed },
     buttonLabel: { color: appearance.foreground, fontSize: 15, fontWeight: '600', textAlign: 'center' },
     buttonLabelDestructive: { color: dialogDangerLabel(appearance) },
     disabled: { opacity: 0.4 },
