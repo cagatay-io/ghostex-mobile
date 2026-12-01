@@ -641,7 +641,10 @@ export default function SessionRow({
    */
   const showLinkLine = showChips;
   // The merge badge takes the links badge's spot while the offer stands.
-  const linksBadge = offerCleanup ? null : linksRow.badge;
+  // CDXC:SessionLinks 2026-12-01 DECISION: User, pointing at "#975" on a coordinator row: "pls don't show the
+  // linked linear or github etc issue here for coordinators". A coordinator row draws no links badge (any
+  // tracker, "+N" too); threads and ordinary sessions keep theirs (desktop link_chips.rs `native_session_links_row`).
+  const linksBadge = offerCleanup || session.isCoordinator === true ? null : linksRow.badge;
   // An idle coordinator draws no crew badge (threads.rs `coordinator_badge`).
   const shownCoordinatorBadge = coordinatorBadge?.tone === 'idle' ? undefined : coordinatorBadge;
   const rowHeight = sessionRowHeight((branchLine !== null ? 1 : 0) + (showLinkLine ? 1 : 0));
