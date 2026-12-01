@@ -75,7 +75,10 @@ export type AntigravitySignIn = {
   readonly signInId: string;
   /** The sign-in that ended signed in a moment ago. */
   readonly signedInId: string;
-  /** Switch Google account, started on the computer. */
+  /**
+   * Switch Google account, started on the computer. It stays there from start to finish: the phone gets no page or
+   * id for it (gxserver's `hide_switch_from_phone`) and only says it is happening on the computer.
+   */
   readonly switching: boolean;
   /** gxserver's fixed sentence when it failed. */
   readonly error: string;
@@ -279,7 +282,13 @@ export async function sendAntigravityCode(
     JOB_TIMEOUT_MS,
   );
   if (answer.error === null) return { ok: true, value: null };
-  return { ok: false, unreachable: answer.error.code === 'unreachable', message: answer.error.message };
+  const failure = answer.error.code;
+  // A dropped link (a Cloud Box's too): the box keeps the code for Finish again.
+  return {
+    ok: false,
+    unreachable: failure === 'unreachable' || failure === 'cloudBoxUnavailable' || failure === 'cloudBoxAsleep',
+    message: answer.error.message,
+  };
 }
 
 /** The login is asking for the code the browser shows (Claude's "Paste code here if prompted"), as desktop reads it. */

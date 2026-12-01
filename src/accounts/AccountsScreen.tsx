@@ -227,7 +227,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
       }
       const signIn = answer.value;
       if (signIn.state === 'waiting' || signIn.state === 'checking') {
-        agyFollow.current = signIn.signInId;
+        // A computer's Switch comes without an id (it stays on the computer): nothing to follow.
+        agyFollow.current = signIn.signInId.length > 0 ? signIn.signInId : null;
         setAgy({ kind: 'signIn', signIn });
         // `agy acp --login` opens no browser: the page opens on this phone once, when its own Sign in started it.
         if (agyPressed.current && signIn.url.length > 0 && agyOpened.current !== signIn.url) {
@@ -241,7 +242,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
         return;
       }
       // Ended: signed in (the sign-in this card followed), or cancelled on the computer.
-      const signedIn = agyFollow.current !== null && signIn.signedInId === agyFollow.current;
+      const signedIn =
+        agyFollow.current !== null && agyFollow.current.length > 0 && signIn.signedInId === agyFollow.current;
       agyFollow.current = null;
       setAgy(signedIn ? { kind: 'connected' } : null);
       read(signedIn);

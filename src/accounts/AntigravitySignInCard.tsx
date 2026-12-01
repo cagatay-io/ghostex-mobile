@@ -8,6 +8,8 @@
  * docs/2026-12-01/settings-accounts-code-box/mockups/); Q232: the phone's button says Finish. With the phone's link
  * to the computer down the code is not sent another way: the box keeps it and says to reconnect and press Finish again.
  * The code stays in the box only (never stored or logged) and empties once it went in.
+ * Q326 ("Computer only"): a Switch Google account the computer runs stays there from start to finish, so for one the
+ * card only says it is happening on the computer: no page, no code box, no Cancel.
  * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/accounts/antigravity_sign_in.rs (the computer's pane),
  * src/chat/native/cards/NoticeCard.tsx (`SignInCodeBox`, the chat card's box).
  */
@@ -95,6 +97,15 @@ export function AntigravitySignInCard({
     );
   }
 
+  if (signIn.switching) {
+    return (
+      <View style={styles.card}>
+        <Text style={styles.strong}>{AccountsCopy.switchingTitle}</Text>
+        <Text style={styles.paragraph}>{AccountsCopy.antigravitySwitching(computer)}</Text>
+      </View>
+    );
+  }
+
   const checking = signIn.state === 'checking';
   const canFinish = code.trim().length > 0 && !sending;
   const finish = () => {
@@ -114,9 +125,7 @@ export function AntigravitySignInCard({
         </View>
       ) : (
         <>
-          <Text style={styles.paragraph}>
-            {signIn.switching ? AccountsCopy.antigravitySwitching(computer) : AccountsCopy.antigravityOpenAndPaste}
-          </Text>
+          <Text style={styles.paragraph}>{AccountsCopy.antigravityOpenAndPaste}</Text>
           {signIn.url.length > 0 ? (
             <>
               <Pressable
