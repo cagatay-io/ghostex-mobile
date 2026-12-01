@@ -256,7 +256,7 @@ function ThemeCard({ card, width, appearance }: { card: Card; width: number; app
     >
       <View style={[styles.picture, { height: pictureHeight, backgroundColor: card.tint ?? appearance.cardActive }]}>
         {card.picture === null && card.gradient !== null ? (
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+          <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
             <Defs>
               <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
                 <Stop offset="0%" stopColor={card.gradient[0]} />
@@ -264,7 +264,7 @@ function ThemeCard({ card, width, appearance }: { card: Card; width: number; app
                 <Stop offset="100%" stopColor={card.gradient[2]} />
               </LinearGradient>
             </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gradientId})`} />
+            <Rect x="0" y="0" width="1" height="1" fill={`url(#${gradientId})`} />
           </Svg>
         ) : null}
         {card.picture !== null ? (
