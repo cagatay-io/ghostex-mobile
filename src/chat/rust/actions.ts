@@ -143,7 +143,7 @@ export type ActionFields = {
   pageStar: { id: string; starred: boolean };
   /** The dock's Mark all read: removes every page that waits only to be looked at, as `questionRemove` does; their cards read Seen (gx-chat-core `questions/later.rs` `mark_seen`). */
   markPagesSeen: { ids: string[] };
-  /** Snooze on a form or page: For later for `hours` (1, 6 or 24), brought back by gxserver (gx-chat-core `questions/later.rs`). */
+  /** Snooze on a form or page: For later for `hours` (1, 6, 24 or 168), brought back by gxserver (gx-chat-core `questions/later.rs`). */
   snoozeQuestion: { id: string; hours: number };
   /** A form or chart of the Resources list opens in the sheet and the chat stays where it is (gx-chat-core `questions/resource_modal.rs`). */
   openResource: { id: string };
