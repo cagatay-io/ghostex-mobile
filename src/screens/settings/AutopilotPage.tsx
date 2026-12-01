@@ -254,13 +254,10 @@ const PERMISSION_LINE: Record<PermissionChoice, string> = {
  * (CDXC:Autopilot 2026-11-18 in server/src/autopilot/config.rs); one that does not still leaves a
  * read-only thread's cards for you, so its words stay true.
  */
-function permissionLine(choice: PermissionChoice, config: Config): string {
-  if (choice === 'wait') return PERMISSION_LINE.wait;
-  return `${PERMISSION_LINE[choice]} ${
-    config.readOnlyLeavePlan === undefined
-      ? "A read-only thread's cards always wait for you."
-      : 'A read-only thread stays in plan mode: its reads are approved, the rest declined.'
-  }`;
+function readOnlyLine(config: Config): string {
+  return config.readOnlyLeavePlan === undefined
+    ? "A read-only thread's cards always wait for you."
+    : 'A read-only thread stays in plan mode: its reads are approved, the rest declined.';
 }
 
 async function call(
@@ -395,19 +392,24 @@ export default function AutopilotPage() {
 }
 
 /** The sections of the page that fold, at most one open at a time. */
-type Fold = 'sessions' | 'questions' | 'permission' | 'flagged' | 'limits' | 'supervisor' | 'log';
+type Fold = 'sessions' | 'limits' | 'supervisor' | 'log';
+
+/**
+ * The rows that pick one of a few choices open the shared pick-one sheet (`ActionSheet`), one at a time.
+ *
+ * CDXC:Autopilot 2026-12-01 DECISION: user (Q343, "Use the bottom sheet for the screen's other choices too?"):
+ * "yes". "When it asks a question", "When it asks permission" and "Removals Claude flags as dangerous" open the
+ * sheet like "GitHub commands"; the two switches that sat in the permission fold are rows of their own under it.
+ * "Which sessions", "Hard limits it may cross", "Supervisor and sweep" and "Log" hold lists and switches and stay
+ * folds.
+ */
+type Sheet = 'questions' | 'permission' | 'flagged' | 'ghCommands';
 
 /** The fold a Settings search result lands in, so it opens there. */
 function foldOf(section: string, label: string | undefined): Fold | null {
   switch (section) {
     case 'settings:autopilot:switch':
       return label === 'Which sessions' ? 'sessions' : null;
-    case 'settings:autopilot:questions':
-      return 'questions';
-    case 'settings:autopilot:permission':
-      return 'permission';
-    case 'settings:autopilot:flagged':
-      return 'flagged';
     case 'settings:autopilot:limits':
       return 'limits';
     case 'settings:autopilot:advanced':
@@ -500,7 +502,12 @@ function AutopilotBody({
     if (landed !== null) setOpen(landed);
   }, [focus]);
   const toggle = (fold: Fold) => setOpen((current) => (current === fold ? null : fold));
-  const [ghSheetOpen, setGhSheetOpen] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  /** A sheet row's press: close the sheet, then save the pick when it differs. */
+  const pick = (changed: boolean, patch: Partial<Config>) => {
+    setSheet(null);
+    if (changed) set(patch);
+  };
   const minutes = Math.round(config.sweepSeconds / 60);
   const preset = presetOf(config);
   const question = questionChoice(config);
@@ -614,81 +621,72 @@ function AutopilotBody({
             <FoldRow
               title="When it asks a question"
               value={QUESTION_VALUE[question]}
-              open={open === 'questions'}
-              onPress={() => toggle('questions')}
+              open={false}
+              onPress={() => setSheet('questions')}
             />
-            {open === 'questions' ? (
-              <>
-                <SegmentedRow
-                  label="When it asks a question"
-                  options={[
-                    { value: 'wait', label: 'Wait for me' },
-                    { value: '5', label: '5 min' },
-                    { value: '10', label: '10 min' },
-                    { value: '15', label: '15 min' },
-                  ]}
-                  value={question}
-                  onChange={(next) =>
-                    set(
-                      next === 'wait'
-                        ? { answerQuestions: false }
-                        : { answerQuestions: true, answerAfterMinutes: Number(next) },
-                    )
-                  }
-                />
-                <Caption>
-                  {question === 'wait'
-                    ? 'Questions wait for you.'
-                    : `After ${question} ${pluralWord(Number(question), 'minute', 'minutes')} without your answer, it picks each question's recommended choice. A question with none goes to the supervisor.`}
-                </Caption>
-              </>
-            ) : null}
+            <ActionSheet
+              visible={sheet === 'questions'}
+              title="When it asks a question"
+              subtitle="After the time you pick without your answer, it picks each question's recommended choice. A question with none goes to the supervisor."
+              items={(['wait', '5', '10', '15'] as const).map((value) => ({
+                key: value,
+                label: QUESTION_VALUE[value],
+                ...(value === 'wait' ? { detail: 'Questions wait for you.' } : {}),
+                selected: question === value,
+                onPress: () =>
+                  pick(
+                    question !== value,
+                    value === 'wait'
+                      ? { answerQuestions: false }
+                      : { answerQuestions: true, answerAfterMinutes: Number(value) },
+                  ),
+              }))}
+              onClose={() => setSheet(null)}
+            />
           </SettingsSection>
           <SettingsSection name="settings:autopilot:permission">
             <FoldRow
               title="When it asks permission"
               value={PERMISSION_VALUE[permission]}
-              open={open === 'permission'}
-              onPress={() => toggle('permission')}
+              open={false}
+              onPress={() => setSheet('permission')}
             />
-            {open === 'permission' ? (
-              <>
-                <SegmentedRow
-                  label="When it asks permission"
-                  options={[
-                    { value: 'wait', label: 'Wait for me' },
-                    { value: 'safe', label: 'Safe steps' },
-                    { value: 'all', label: 'All but limits' },
-                  ]}
-                  value={permission}
-                  onChange={(next) =>
-                    set(
-                      next === 'wait'
-                        ? { answerApprovals: false }
-                        : { answerApprovals: true, tier: next === 'safe' ? 'decide' : 'everything' },
-                    )
-                  }
-                />
-                <Caption>{permissionLine(permission, config)}</Caption>
-                {/* Hidden while permission prompts wait for you (AGENTS.md, Q3107), and on a computer that
-                    does not send the field yet. */}
-                {permission !== 'wait' && config.readOnlyLeavePlan !== undefined ? (
-                  <ToggleRow
-                    label="Let read-only threads leave plan mode"
-                    detail="Autopilot approves a read-only helper's request to stop planning and start changing files, instead of keeping it in plan mode. Its edits and commands are then judged like any other session's."
-                    value={config.readOnlyLeavePlan}
-                    onValueChange={(on) => set({ readOnlyLeavePlan: on })}
-                  />
-                ) : null}
-                {config.useLimitResets !== undefined ? (
-                  <ToggleRow
-                    label="Use a limit reset when an account hits its limit"
-                    detail="When a session Autopilot covers waits on its Claude account's usage limit and no other account has room, Autopilot uses one of that account's limit resets: the soonest-expiring one that clears the limit, once Anthropic confirms the account is at that limit. It waits if the limit lifts on its own within 30 minutes. Each use is in the security log and the bell. Agents can't turn it on."
-                    value={config.useLimitResets}
-                    onValueChange={(on) => set({ useLimitResets: on })}
-                  />
-                ) : null}
-              </>
+            <ActionSheet
+              visible={sheet === 'permission'}
+              title="When it asks permission"
+              subtitle={readOnlyLine(config)}
+              items={(['wait', 'safe', 'all'] as const).map((value) => ({
+                key: value,
+                label: PERMISSION_VALUE[value],
+                detail: PERMISSION_LINE[value],
+                selected: permission === value,
+                onPress: () =>
+                  pick(
+                    permission !== value,
+                    value === 'wait'
+                      ? { answerApprovals: false }
+                      : { answerApprovals: true, tier: value === 'safe' ? 'decide' : 'everything' },
+                  ),
+              }))}
+              onClose={() => setSheet(null)}
+            />
+            {/* Hidden while permission prompts wait for you (AGENTS.md, Q3107), and on a computer that
+                does not send the field yet. */}
+            {permission !== 'wait' && config.readOnlyLeavePlan !== undefined ? (
+              <ToggleRow
+                label="Let read-only threads leave plan mode"
+                detail="Autopilot approves a read-only helper's request to stop planning and start changing files, instead of keeping it in plan mode. Its edits and commands are then judged like any other session's."
+                value={config.readOnlyLeavePlan}
+                onValueChange={(on) => set({ readOnlyLeavePlan: on })}
+              />
+            ) : null}
+            {config.useLimitResets !== undefined ? (
+              <ToggleRow
+                label="Use a limit reset when an account hits its limit"
+                detail="When a session Autopilot covers waits on its Claude account's usage limit and no other account has room, Autopilot uses one of that account's limit resets: the soonest-expiring one that clears the limit, once Anthropic confirms the account is at that limit. It waits if the limit lifts on its own within 30 minutes. Each use is in the security log and the bell. Agents can't turn it on."
+                value={config.useLimitResets}
+                onValueChange={(on) => set({ useLimitResets: on })}
+              />
             ) : null}
           </SettingsSection>
           {/* CDXC:Autopilot 2026-11-30 DECISION: user (Q258), "Yes, add it": the desktop's "Removals Claude flags as
@@ -699,28 +697,32 @@ function AutopilotBody({
               <FoldRow
                 title="Removals Claude flags as dangerous"
                 value={config.flaggedRemovals === 'askSupervisor' ? 'Supervisor checks' : 'Leave for me'}
-                open={open === 'flagged'}
-                onPress={() => toggle('flagged')}
+                open={false}
+                onPress={() => setSheet('flagged')}
               />
-              {open === 'flagged' ? (
-                <>
-                  <ChoiceRow
-                    label="Leave for me"
-                    selected={config.flaggedRemovals !== 'askSupervisor'}
-                    onPress={() => set({ flaggedRemovals: 'leaveForMe' })}
-                  />
-                  <ChoiceRow
-                    label="Approve dangerous commands after checking with supervisor model"
-                    selected={config.flaggedRemovals === 'askSupervisor'}
-                    onPress={() => set({ flaggedRemovals: 'askSupervisor' })}
-                  />
-                  <Caption>
-                    {config.flaggedRemovals === 'askSupervisor'
-                      ? "After a minute without your answer, the supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you."
-                      : "Commands like rm -rf . that Claude's own safety check stops always wait for you."}
-                  </Caption>
-                </>
-              ) : null}
+              <ActionSheet
+                visible={sheet === 'flagged'}
+                title="Removals Claude flags as dangerous"
+                items={[
+                  {
+                    key: 'leaveForMe',
+                    label: 'Leave for me',
+                    detail: "Commands like rm -rf . that Claude's own safety check stops always wait for you.",
+                    selected: config.flaggedRemovals !== 'askSupervisor',
+                    onPress: () => pick(config.flaggedRemovals === 'askSupervisor', { flaggedRemovals: 'leaveForMe' }),
+                  },
+                  {
+                    key: 'askSupervisor',
+                    label: 'Approve dangerous commands after checking with supervisor model',
+                    detail:
+                      "After a minute without your answer, the supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you.",
+                    selected: config.flaggedRemovals === 'askSupervisor',
+                    onPress: () =>
+                      pick(config.flaggedRemovals !== 'askSupervisor', { flaggedRemovals: 'askSupervisor' }),
+                  },
+                ]}
+                onClose={() => setSheet(null)}
+              />
             </SettingsSection>
           ) : null}
           {/* The hard limits show and count only with All but limits (Q3033). */}
@@ -759,10 +761,10 @@ function AutopilotBody({
                 title="GitHub commands"
                 value={GH_COMMANDS.find((choice) => choice.value === config.ghCommands)?.short ?? ''}
                 open={false}
-                onPress={() => setGhSheetOpen(true)}
+                onPress={() => setSheet('ghCommands')}
               />
               <ActionSheet
-                visible={ghSheetOpen}
+                visible={sheet === 'ghCommands'}
                 title="GitHub commands"
                 subtitle={GH_COMMANDS_NOTE}
                 items={GH_COMMANDS.map((choice) => ({
@@ -770,12 +772,9 @@ function AutopilotBody({
                   label: choice.label,
                   detail: choice.detail,
                   selected: config.ghCommands === choice.value,
-                  onPress: () => {
-                    setGhSheetOpen(false);
-                    if (choice.value !== config.ghCommands) set({ ghCommands: choice.value });
-                  },
+                  onPress: () => pick(choice.value !== config.ghCommands, { ghCommands: choice.value }),
                 }))}
-                onClose={() => setGhSheetOpen(false)}
+                onClose={() => setSheet(null)}
               />
             </SettingsSection>
           ) : null}
