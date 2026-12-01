@@ -6296,7 +6296,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [
               "question"
@@ -6612,7 +6612,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [
               "question"
@@ -6940,7 +6940,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [
               "question"
@@ -7270,7 +7270,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [],
             "heldOpen": false,
@@ -7600,7 +7600,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [],
             "heldOpen": true,
@@ -8272,7 +8272,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [
               "question"
