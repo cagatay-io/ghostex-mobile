@@ -598,21 +598,6 @@ function AccountsListSection({
           onReconnect={() => onReconnect(account)}
         />
       ))}
-      {signInsDenied ? null : (
-        <View style={styles.addRow}>
-          {ACCOUNT_PROVIDERS.map((provider) => (
-            <Pressable
-              key={provider}
-              accessibilityRole="button"
-              disabled={signingIn}
-              onPress={() => onAdd(provider)}
-              style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
-            >
-              <Text style={styles.neutralLabel}>{AccountsCopy.addAccount(AccountsCopy.provider[provider])}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
       {usageOnlyAccounts.length > 0 ? (
         <>
           <Text style={styles.sectionHeading} accessibilityRole="header">
@@ -629,7 +614,119 @@ function AccountsListSection({
           ))}
         </>
       ) : null}
+      <AddAccountFoot
+        signInsDenied={signInsDenied}
+        accounts={accounts}
+        computer={computer}
+        signingIn={signingIn}
+        onAdd={onAdd}
+      />
     </>
+  );
+}
+
+/** The kinds Ghostex shows only the usage of. The phone can't add them: their sign-in runs in Settings on the computer. */
+const USAGE_ONLY_PROVIDERS = ['cursor', 'antigravity', 'copilot'] as const;
+
+/**
+ * The list's foot, as on the computer: a row of logos that fills the width (Claude and Codex always, Cursor, Antigravity
+ * and Copilot until one of that kind is added) over the one Add account button.
+ *
+ * CDXC:Settings 2026-12-01 DECISION:
+ * User (Q330): "we need to show icons for accounts they didn't add at bottom of liust of accounts and have button called
+ * Add account (ppl dont kno how to add an account)", then (Q335) "i want you to show claude and codex there above + add
+ * account and i want those icons to fill the width", and for the phone (Q338): "Yes, add both". Claude and Codex start
+ * their sign-in on the computer from here, as the Add Claude account and Add Codex account buttons this replaces did.
+ * Cursor, Antigravity and Copilot sign in only in Settings on the computer, so their logos say where instead of starting
+ * anything. SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/accounts/list.rs (`render_list_add`) in Ghostex.
+ */
+function AddAccountFoot({
+  signInsDenied,
+  accounts,
+  computer,
+  signingIn,
+  onAdd,
+}: {
+  signInsDenied: boolean;
+  accounts: readonly ManagedAccount[];
+  computer: string;
+  signingIn: boolean;
+  onAdd: (provider: AccountProvider) => void;
+}) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const [picking, setPicking] = useState(false);
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const managed: readonly AccountProvider[] = signInsDenied ? [] : ACCOUNT_PROVIDERS;
+  const missing = USAGE_ONLY_PROVIDERS.filter(
+    (provider) => !accounts.some((account) => account.usageOnly && account.provider === provider),
+  );
+  const logo = (provider: string, onPress: () => void, disabled: boolean) => {
+    const iconId = usageProviderIconId(provider);
+    const Icon = AGENT_ICONS[iconId];
+    const label = usageProviderLabel(provider);
+    return (
+      <Pressable
+        key={provider}
+        accessibilityRole="button"
+        accessibilityLabel={AccountsCopy.addProvider(label)}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [styles.logo, pressed && styles.neutralPressed, disabled && styles.dim]}
+      >
+        {Icon !== undefined ? (
+          <Icon size={18} color={usageProviderIconColor(iconId, appearance.light, appearance.foreground)} />
+        ) : (
+          <Text style={styles.neutralLabel}>{label}</Text>
+        )}
+      </Pressable>
+    );
+  };
+  if (managed.length === 0 && missing.length === 0) return null;
+  return (
+    <View style={styles.foot}>
+      <View style={styles.logos}>
+        {managed.map((provider) =>
+          logo(
+            provider,
+            () => {
+              setElsewhere(null);
+              onAdd(provider);
+            },
+            signingIn,
+          ),
+        )}
+        {missing.map((provider) =>
+          logo(provider, () => setElsewhere(AccountsCopy.addOnComputer(usageProviderLabel(provider), computer)), false),
+        )}
+      </View>
+      {elsewhere !== null ? <Text style={styles.paragraph}>{elsewhere}</Text> : null}
+      {managed.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={signingIn}
+          onPress={() => setPicking(true)}
+          style={({ pressed }) => [styles.addButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
+        >
+          <Text style={styles.neutralLabel}>{AccountsCopy.addAccountButton}</Text>
+        </Pressable>
+      ) : null}
+      <ActionSheet
+        visible={picking}
+        title={AccountsCopy.addAccountTitle}
+        subtitle={AccountsCopy.addSheetSubtitle(computer)}
+        items={managed.map((provider) => ({
+          key: provider,
+          label: AccountsCopy.provider[provider],
+          onPress: () => {
+            setPicking(false);
+            setElsewhere(null);
+            onAdd(provider);
+          },
+        }))}
+        onClose={() => setPicking(false)}
+      />
+    </View>
   );
 }
 
@@ -724,6 +821,9 @@ function AccountRow({
           ) : null}
           {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
         </>
+      ) : null}
+      {account.usageOnly && account.provider === 'antigravity' ? (
+        <Text style={styles.paragraph}>{AccountsCopy.antigravityOneAccount}</Text>
       ) : null}
       {!account.disabled && !account.usageOnly && !account.needsSignIn && account.meters.length > 0 ? (
         <UsageRow columns={account.meters} resets appearance={meterAppearance} />
@@ -877,7 +977,22 @@ const createStyles = (appearance: Appearance) =>
     email: { flex: 1, minWidth: 0, color: appearance.muted, fontSize: 12 },
     action: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
     muted: { color: appearance.muted },
-    addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    foot: { gap: 8 },
+    logos: { flexDirection: 'row', gap: 6 },
+    logo: {
+      flex: 1,
+      minHeight: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.neutralFill,
+    },
+    addButton: {
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.neutralFill,
+    },
     neutralButton: {
       alignSelf: 'flex-start',
       paddingHorizontal: 12,
