@@ -984,6 +984,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'autopilot',
+    section: 'settings:autopilot:gh-commands',
+    title: 'GitHub commands',
+    description: 'Allow all, Check them with the supervisor, or Hold the risky ones.',
+    catalog: 'autopilotGhCommands',
+    keywords: ['gh', 'github', 'supervisor'],
+  },
+  {
+    page: 'autopilot',
     section: 'settings:autopilot:advanced',
     group: 'Choices',
     title: 'Supervisor',
