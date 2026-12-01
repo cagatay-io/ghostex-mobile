@@ -21,6 +21,7 @@ import {
   useMachinesStore,
   type MachineRecord,
 } from '../../machines/store';
+import ActionSheet from '../../components/common/ActionSheet';
 import { useAppearance } from '../../theme/useAppearance';
 import { AutopilotSupervisorRows, type SupervisorLabels } from './AutopilotSupervisorRows';
 import { SettingsSection } from './SectionBoundary';
@@ -113,7 +114,9 @@ const CHECKUP_CHOICES: readonly { minutes: number; label: string }[] = [
 /*
  * CDXC:Autopilot 2026-12-01 DECISION: user (Q332, the phone), "Yes, add it": the desktop's "GitHub commands" choice
  * on the phone, with the same three choices and the same words (the user's Q316, Q327 and Q328 answers are in
- * server/src/autopilot/config.rs `GhCommands`). It reads and sets the computer's own setting.
+ * server/src/autopilot/config.rs `GhCommands`). It reads and sets the computer's own setting. User (Q340), shown
+ * the choices as a fold: "show it as a bottom sheet for the dropdown choices pls (like we do in other places)", so
+ * the row opens the shared pick-one sheet (`ActionSheet`), each choice with its line under it.
  */
 const GH_COMMANDS: readonly {
   value: NonNullable<Config['ghCommands']>;
@@ -126,23 +129,27 @@ const GH_COMMANDS: readonly {
     label: 'Allow all',
     short: 'Allow all',
     detail:
-      'Autopilot approves the other gh commands: closing or editing pull requests and issues, gists, runs, workflows, secrets, repository settings, deleting. Merging, creating pull requests and comments, releases and running workflows follow the switches above.',
+      'Autopilot approves the other gh commands: closing or editing pull requests and issues, gists, runs, workflows, secrets, repository settings, deleting.',
   },
   {
     value: 'checkSupervisor',
     label: 'Check them with the supervisor',
     short: 'Supervisor checks',
     detail:
-      "After a minute without your answer, the supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you. Merging, creating pull requests and comments, releases and running workflows follow the switches above.",
+      "After a minute without your answer, the supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you.",
   },
   {
     value: 'holdRisky',
     label: 'Hold the risky ones',
     short: 'Hold the risky ones',
     detail:
-      'Autopilot declines gh commands that are hard to undo or touch access: deleting anything, creating, renaming, archiving, transferring or editing a repository, secrets and variables, SSH and GPG keys, signing out. It approves the rest. Merging, creating pull requests and comments, releases and running workflows follow the switches above.',
+      'Autopilot declines gh commands that are hard to undo or touch access: deleting anything, creating, renaming, archiving, transferring or editing a repository, secrets and variables, SSH and GPG keys, signing out. It approves the rest.',
   },
 ];
+
+/** What no choice changes, said once at the top of the sheet. */
+const GH_COMMANDS_NOTE =
+  'Merging, creating pull requests and comments, releases and running workflows follow the switches under Hard limits it may cross.';
 
 /** The hard limits, as the desktop page lists them. */
 const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
@@ -388,7 +395,7 @@ export default function AutopilotPage() {
 }
 
 /** The sections of the page that fold, at most one open at a time. */
-type Fold = 'sessions' | 'questions' | 'permission' | 'flagged' | 'limits' | 'ghCommands' | 'supervisor' | 'log';
+type Fold = 'sessions' | 'questions' | 'permission' | 'flagged' | 'limits' | 'supervisor' | 'log';
 
 /** The fold a Settings search result lands in, so it opens there. */
 function foldOf(section: string, label: string | undefined): Fold | null {
@@ -403,8 +410,6 @@ function foldOf(section: string, label: string | undefined): Fold | null {
       return 'flagged';
     case 'settings:autopilot:limits':
       return 'limits';
-    case 'settings:autopilot:gh-commands':
-      return 'ghCommands';
     case 'settings:autopilot:advanced':
       return 'supervisor';
     case 'settings:autopilot:log':
@@ -495,6 +500,7 @@ function AutopilotBody({
     if (landed !== null) setOpen(landed);
   }, [focus]);
   const toggle = (fold: Fold) => setOpen((current) => (current === fold ? null : fold));
+  const [ghSheetOpen, setGhSheetOpen] = useState(false);
   const minutes = Math.round(config.sweepSeconds / 60);
   const preset = presetOf(config);
   const question = questionChoice(config);
@@ -752,22 +758,25 @@ function AutopilotBody({
               <FoldRow
                 title="GitHub commands"
                 value={GH_COMMANDS.find((choice) => choice.value === config.ghCommands)?.short ?? ''}
-                open={open === 'ghCommands'}
-                onPress={() => toggle('ghCommands')}
+                open={false}
+                onPress={() => setGhSheetOpen(true)}
               />
-              {open === 'ghCommands' ? (
-                <>
-                  {GH_COMMANDS.map((choice) => (
-                    <ChoiceRow
-                      key={choice.value}
-                      label={choice.label}
-                      selected={config.ghCommands === choice.value}
-                      onPress={() => set({ ghCommands: choice.value })}
-                    />
-                  ))}
-                  <Caption>{GH_COMMANDS.find((choice) => choice.value === config.ghCommands)?.detail ?? ''}</Caption>
-                </>
-              ) : null}
+              <ActionSheet
+                visible={ghSheetOpen}
+                title="GitHub commands"
+                subtitle={GH_COMMANDS_NOTE}
+                items={GH_COMMANDS.map((choice) => ({
+                  key: choice.value,
+                  label: choice.label,
+                  detail: choice.detail,
+                  selected: config.ghCommands === choice.value,
+                  onPress: () => {
+                    setGhSheetOpen(false);
+                    if (choice.value !== config.ghCommands) set({ ghCommands: choice.value });
+                  },
+                }))}
+                onClose={() => setGhSheetOpen(false)}
+              />
             </SettingsSection>
           ) : null}
           <SettingsSection name="settings:autopilot:advanced">
