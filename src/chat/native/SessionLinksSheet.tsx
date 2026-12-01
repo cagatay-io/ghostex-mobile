@@ -80,8 +80,10 @@ import { themedStyles, useTranscriptTheme } from './transcript/theme';
 
 /** How long a × waits for its confirming tap. */
 const REMOVE_ARMED_FOR_MS = 3000;
-/** The `armed` key of the Suggested header's ×, which no link's key can equal. */
-const SUGGESTED_HEADER_KEY = 'group:suggested';
+/** Sections whose header carries a remove-all × (Pinned and Removed do not). */
+const CLEARABLE_SECTIONS = new Set(['open', 'loading', 'finished', 'suggested']);
+/** The `armed` key of a section header's ×, which no link's key can equal. */
+const sectionHeaderKey = (id: string) => `group:${id}`;
 /**
  * How long a removed link stays out of the list without the computer publishing its removal; past
  * it the sheet shows what the computer says again (the removal failed, and said so).
@@ -212,21 +214,25 @@ export default function SessionLinksSheet({
     armTimer.current = setTimeout(() => setArmed((current) => (current === key ? null : current)), REMOVE_ARMED_FOR_MS);
   };
   /**
-   * The Suggested header's ×: tap it, and tap it again within three seconds to remove every
-   * suggestion (the ones under "Show all" too); they go under Removed like one row's ×, and each
-   * keeps its own Restore.
+   * A section header's × (Open, Loading, Merged / Closed, Suggested): tap it, and tap it again
+   * within three seconds to remove every link in that section (including suggestions hidden under
+   * "Show all"); they go under Removed like one row's ×, and each keeps its own Restore.
    *
    * CDXC:SessionLinks 2026-11-09 DECISION:
    * User, of the desktop Links list's "Suggested 2" header: "add x button that appears here so
    * that i can click twice to remove all the suggested ones". The phone has no hover, so its × is
    * always on the header, and turns red once armed like a row's. The removals go one after the
-   * other (`removeSessionLink` per suggestion), because the computer reads and writes a session's
-   * links whole for each.
+   * other (`removeSessionLink` per link), because the computer reads and writes a session's links
+   * whole for each.
+   *
+   * CDXC:SessionLinks 2026-12-01 DECISION:
+   * User (Q5621 "no-x", Q5622 "ship", phone too): add the same always-shown two-tap × to Open,
+   * Loading and Merged / Closed; Pinned and Removed stay without one.
    */
-  const removeAllSuggested = () => {
-    const keys = published.suggested.map((suggestion) => suggestion.key);
+  const removeAllInSection = (id: string, keys: string[]) => {
     if (keys.length === 0) return;
-    if (armed === SUGGESTED_HEADER_KEY) {
+    const headerKey = sectionHeaderKey(id);
+    if (armed === headerKey) {
       setArmed(null);
       setRemoving((current) => [...current, ...keys.filter((key) => !current.includes(key))]);
       removalTimers.current.push(
@@ -247,10 +253,10 @@ export default function SessionLinksSheet({
       })();
       return;
     }
-    setArmed(SUGGESTED_HEADER_KEY);
+    setArmed(headerKey);
     if (armTimer.current !== null) clearTimeout(armTimer.current);
     armTimer.current = setTimeout(
-      () => setArmed((current) => (current === SUGGESTED_HEADER_KEY ? null : current)),
+      () => setArmed((current) => (current === headerKey ? null : current)),
       REMOVE_ARMED_FOR_MS,
     );
   };
@@ -536,12 +542,38 @@ export default function SessionLinksSheet({
         : id === 'open'
           ? !link.pinned && !link.loading && !link.finished
           : !link.pinned && !link.loading && link.finished;
+  const sectionRemoveAllButton = (id: string, title: string, keys: string[]) => {
+    const headerKey = sectionHeaderKey(id);
+    const isArmed = armed === headerKey;
+    const target = id === 'suggested' ? 'suggestions' : `${title.toLowerCase()} links`;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={isArmed ? `Tap again to remove all ${target}` : `Remove all ${target}`}
+        hitSlop={ROW_BUTTON_HIT_SLOP}
+        onPress={() => removeAllInSection(id, keys)}
+        style={({ pressed }) => [
+          styles.remove,
+          isArmed ? { backgroundColor: P.destructiveFill } : pressed && { backgroundColor: P.neutralFillPressed },
+        ]}
+      >
+        <Glyph name="x" size={14} color={isArmed ? P.error : P.muted} />
+      </Pressable>
+    );
+  };
   const section = (id: string, title: string) => {
     const items = links.items.filter((link) => inGroup(link, id));
     if (items.length === 0) return null;
+    const action = CLEARABLE_SECTIONS.has(id)
+      ? sectionRemoveAllButton(
+          id,
+          title,
+          items.map((link) => link.key),
+        )
+      : undefined;
     return (
       <View key={id}>
-        {sectionHeader(id, title, items.length)}
+        {sectionHeader(id, title, items.length, action)}
         {(isFolded(id) ? [] : items).map((link) => entryRow(link, linkedActions(link), true))}
       </View>
     );
@@ -600,20 +632,11 @@ export default function SessionLinksSheet({
               'suggested',
               'Suggested',
               links.suggested.length,
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={armed === SUGGESTED_HEADER_KEY ? 'Tap again to remove all suggestions' : 'Remove all suggestions'}
-                hitSlop={ROW_BUTTON_HIT_SLOP}
-                onPress={removeAllSuggested}
-                style={({ pressed }) => [
-                  styles.remove,
-                  armed === SUGGESTED_HEADER_KEY
-                    ? { backgroundColor: P.destructiveFill }
-                    : pressed && { backgroundColor: P.neutralFillPressed },
-                ]}
-              >
-                <Glyph name="x" size={14} color={armed === SUGGESTED_HEADER_KEY ? P.error : P.muted} />
-              </Pressable>,
+              sectionRemoveAllButton(
+                'suggested',
+                'Suggested',
+                links.suggested.map((suggestion) => suggestion.key),
+              ),
             )}
             {(isFolded('suggested') ? [] : suggestionsShown(links.suggested, allSuggested)).map((suggestion) =>
               entryRow(
