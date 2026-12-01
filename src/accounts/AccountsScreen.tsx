@@ -22,6 +22,7 @@ import { UsageRow } from '../chat/native/composer/AccountsPanel';
 import ActionSheet from '../components/common/ActionSheet';
 import { CornerDot } from '../components/sessions/StatusDotStack';
 import { AccountsCopy, UsageCopy } from '../copy';
+import { readComputerIcon, useComputerIconsStore } from '../machines/computerIcons';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -75,6 +76,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
   const reconnectId = useRef<string | null>(route.params.reconnectAccountId ?? null);
   const record = machines.find((machine) => machine.id === machineId) ?? null;
   const computer = record === null ? machineId : machineDisplayLabel(record);
+  // The computer's system, which decides whether Add account offers Antigravity (AddAccountFoot).
+  const platform = useComputerIconsStore((state) => state.facts[machineId]?.platform ?? null);
   const [reading, setReading] = useState<AccountsReading>({ kind: 'loading' });
   const [job, setJob] = useState<SignInJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
@@ -128,6 +131,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
     agyLooked.current = false;
     read(false);
     const machine = machineTargetFor(machineId);
+    if (machine !== null) void readComputerIcon(machine);
     if (machine !== null) {
       void readSignIns(machine).then((answer) => {
         if (!answer.ok) return;
@@ -362,6 +366,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
     <SafeAreaView style={{ flex: 1, backgroundColor: appearance.background }} edges={['bottom']}>
       <AccountsBody
         computer={computer}
+        platform={platform}
         canPick={machines.length > 1}
         onPick={() => setPicking(true)}
         reading={reading}
@@ -435,6 +440,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
 /** The screen's body as it draws one state: the computer switch, then the accounts or why they can't be shown. */
 export function AccountsBody({
   computer,
+  platform = null,
   canPick,
   onPick,
   reading,
@@ -454,6 +460,8 @@ export function AccountsBody({
   antigravityBusy = false,
 }: {
   computer: string;
+  /** The computer's system (`macos`, `windows`, `linux`), null while unknown. */
+  platform?: string | null;
   canPick: boolean;
   onPick: () => void;
   reading: AccountsReading;
@@ -541,6 +549,7 @@ export function AccountsBody({
           signInsDenied={signInsDenied}
           accounts={reading.accounts}
           computer={computer}
+          platform={platform}
           signingIn={signingIn}
           onReconnect={onReconnect}
           onAdd={onAdd}
@@ -568,6 +577,7 @@ function AccountsListSection({
   signInsDenied,
   accounts,
   computer,
+  platform,
   signingIn,
   onReconnect,
   onAdd,
@@ -576,6 +586,7 @@ function AccountsListSection({
   signInsDenied: boolean;
   accounts: readonly ManagedAccount[];
   computer: string;
+  platform: string | null;
   signingIn: boolean;
   onReconnect: (account: ManagedAccount) => void;
   onAdd: (provider: AccountProvider) => void;
@@ -618,6 +629,7 @@ function AccountsListSection({
         signInsDenied={signInsDenied}
         accounts={accounts}
         computer={computer}
+        platform={platform}
         signingIn={signingIn}
         onAdd={onAdd}
       />
@@ -629,8 +641,19 @@ function AccountsListSection({
 const USAGE_ONLY_PROVIDERS = ['cursor', 'antigravity', 'copilot'] as const;
 
 /**
+ * The usage-only kinds that computer's Settings › Accounts › Add account offers. Antigravity is offered only on macOS and
+ * Linux (the desktop's `offered_usage_providers`), so a Windows computer, or one whose system isn't known yet, never
+ * gets a pointer to an Antigravity row it doesn't have.
+ */
+function offeredUsageProviders(platform: string | null): readonly (typeof USAGE_ONLY_PROVIDERS)[number][] {
+  return platform === 'macos' || platform === 'linux'
+    ? USAGE_ONLY_PROVIDERS
+    : USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'antigravity');
+}
+
+/**
  * The list's foot, as on the computer: a row of logos that fills the width (Claude and Codex always, Cursor, Antigravity
- * and Copilot until one of that kind is added) over the one Add account button.
+ * on a macOS or Linux computer, and Copilot until one of that kind is added) over the one Add account button.
  *
  * CDXC:Settings 2026-12-01 DECISION:
  * User (Q330): "we need to show icons for accounts they didn't add at bottom of liust of accounts and have button called
@@ -644,12 +667,14 @@ function AddAccountFoot({
   signInsDenied,
   accounts,
   computer,
+  platform,
   signingIn,
   onAdd,
 }: {
   signInsDenied: boolean;
   accounts: readonly ManagedAccount[];
   computer: string;
+  platform: string | null;
   signingIn: boolean;
   onAdd: (provider: AccountProvider) => void;
 }) {
@@ -658,7 +683,8 @@ function AddAccountFoot({
   const [picking, setPicking] = useState(false);
   const [elsewhere, setElsewhere] = useState<string | null>(null);
   const managed: readonly AccountProvider[] = signInsDenied ? [] : ACCOUNT_PROVIDERS;
-  const missing = USAGE_ONLY_PROVIDERS.filter(
+  const offered = offeredUsageProviders(platform);
+  const missing = offered.filter(
     (provider) => !accounts.some((account) => account.usageOnly && account.provider === provider),
   );
   const logo = (provider: string, onPress: () => void, disabled: boolean) => {
@@ -714,7 +740,7 @@ function AddAccountFoot({
       <ActionSheet
         visible={picking}
         title={AccountsCopy.addAccountTitle}
-        subtitle={AccountsCopy.addSheetSubtitle(computer)}
+        subtitle={AccountsCopy.addSheetSubtitle(computer, offered.map(usageProviderLabel))}
         items={managed.map((provider) => ({
           key: provider,
           label: AccountsCopy.provider[provider],

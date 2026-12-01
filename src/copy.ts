@@ -1605,8 +1605,15 @@ export const AccountsCopy = {
   addProvider: (provider: string) => `Add ${provider} account`,
   addAccountButton: '+ Add account',
   addAccountTitle: 'Add account',
-  addSheetSubtitle: (computer: string) =>
-    `The sign-in runs on ${computer}. Cursor, Antigravity and Copilot are added in Ghostex on ${computer}.`,
+  /** `elsewhere`: the kinds that computer adds in its own Settings (no Antigravity on a Windows computer). */
+  addSheetSubtitle: (computer: string, elsewhere: readonly string[]) =>
+    elsewhere.length === 0
+      ? `The sign-in runs on ${computer}.`
+      : `The sign-in runs on ${computer}. ${
+          elsewhere.length === 1
+            ? elsewhere[0]
+            : `${elsewhere.slice(0, -1).join(', ')} and ${elsewhere[elsewhere.length - 1]}`
+        } ${elsewhere.length === 1 ? 'is' : 'are'} added in Ghostex on ${computer}.`,
   addOnComputer: (provider: string, computer: string) =>
     `Add ${provider} in Ghostex on ${computer}: Settings › Accounts › Add account.`,
   /** Under the Antigravity entry: the computer's words, with "here" said as "on that computer". */
