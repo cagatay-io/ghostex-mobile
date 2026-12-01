@@ -55,6 +55,32 @@ export type ManagedAccount = UsageAccount & {
   /** The saved login needs a new sign-in (anything but ready, except turned off), as desktop's `needs_sign_in`. */
   readonly needsSignIn: boolean;
   readonly disabled: boolean;
+  /**
+   * The computer takes this phone's Sign in for this usage-only entry (gxserver's `signInFromPhone`, the Antigravity
+   * entry since 2026-12-01). An older computer doesn't send it, and the row keeps "Sign in again in Ghostex on …".
+   */
+  readonly signInFromPhone: boolean;
+};
+
+/**
+ * The computer's one Antigravity sign-in as Settings > Accounts shows it (gxserver's `antigravitySignIn`,
+ * server/src/agent_sign_in.rs `antigravity_settings_state`): a chat's, setup's or Settings' alike.
+ */
+export type AntigravitySignIn = {
+  /** `waiting`, `checking`, `failed` or `idle`. */
+  readonly state: string;
+  /** The sign-in page (https only), once agy printed it. */
+  readonly url: string;
+  /** The sign-in a pasted code is for. */
+  readonly signInId: string;
+  /** The sign-in that ended signed in a moment ago. */
+  readonly signedInId: string;
+  /** Switch Google account, started on the computer. */
+  readonly switching: boolean;
+  /** gxserver's fixed sentence when it failed. */
+  readonly error: string;
+  /** `refused` when the code was wrong or spent. */
+  readonly codeFailure: string;
 };
 
 /** A sign-in as gxserver reports it (`setupJobs`). */
@@ -147,6 +173,7 @@ export async function readManagedAccounts(
       needsSignIn: usageOnly
         ? !disabled && status === 'loginRequired'
         : !disabled && status !== 'ready' && status !== 'loading' && status.length > 0,
+      signInFromPhone: usageOnly && provider === 'antigravity' && isTrue(row, 'signInFromPhone'),
     };
   };
   const managed = managedRows.map(toManaged);
@@ -199,6 +226,61 @@ export const cancelSignIn = (machine: MachineConnectionTarget, jobId: string) =>
   jobCall(machine, { operation: 'setupCancel', jobId });
 export const acknowledgeSignIn = (machine: MachineConnectionTarget, jobId: string) =>
   jobCall(machine, { operation: 'setupAcknowledge', jobId });
+
+function antigravitySignIn(value: unknown): AntigravitySignIn {
+  const state = obj(obj(value)?.antigravitySignIn);
+  const url = str(state, 'url');
+  return {
+    state: str(state, 'state'),
+    // Only a web page: the card's button never opens another kind of address.
+    url: url.startsWith('https://') ? url : '',
+    signInId: str(state, 'signInId'),
+    signedInId: str(state, 'signedInId'),
+    switching: isTrue(state, 'switching'),
+    error: str(state, 'error'),
+    codeFailure: str(state, 'codeFailure'),
+  };
+}
+
+async function antigravityCall(
+  machine: MachineConnectionTarget,
+  params: Record<string, unknown>,
+): Promise<AccountsAnswer<AntigravitySignIn>> {
+  const answer = await call(machine, params, JOB_TIMEOUT_MS);
+  return answer.ok ? { ok: true, value: antigravitySignIn(answer.value) } : answer;
+}
+
+/**
+ * Antigravity's Sign in on the computer, from this phone (`signInAntigravity`; gxserver lets the owner's paired phones
+ * start it since 2026-12-01, Q230). It reuses a sign-in a chat or Settings already runs there. Switch Google account
+ * stays on the computer.
+ */
+export const startAntigravitySignIn = (machine: MachineConnectionTarget, accountId: string) =>
+  antigravityCall(machine, { operation: 'signInAntigravity', id: accountId });
+export const readAntigravitySignIn = (machine: MachineConnectionTarget) =>
+  antigravityCall(machine, { operation: 'antigravitySignInStatus' });
+export const cancelAntigravitySignIn = (machine: MachineConnectionTarget) =>
+  antigravityCall(machine, { operation: 'cancelAntigravitySignIn' });
+
+/**
+ * The code the sign-in page showed, for sign-in `signInId`, over the chat link only (`agentSignInCode`, the chat
+ * card's call): with the link down it is not sent another way and the answer says to reconnect and press Finish
+ * again (src/chat/rust/transport.ts `linkOnlyButton`).
+ */
+export async function sendAntigravityCode(
+  machine: MachineConnectionTarget,
+  signInId: string,
+  code: string,
+): Promise<AccountsAnswer<null>> {
+  const answer = await sessionChatRpc(
+    machine,
+    'agentSignInCode',
+    { agentId: 'antigravity', signInId, code },
+    JOB_TIMEOUT_MS,
+  );
+  if (answer.error === null) return { ok: true, value: null };
+  return { ok: false, unreachable: answer.error.code === 'unreachable', message: answer.error.message };
+}
 
 /** The login is asking for the code the browser shows (Claude's "Paste code here if prompted"), as desktop reads it. */
 export function asksForCode(output: string): boolean {
