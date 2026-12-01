@@ -296,7 +296,7 @@ function ArtworkTile({
           },
         ]}
       >
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
           <Defs>
             <LinearGradient id={`art-${gradId}`} x1="0" y1="0" x2="1" y2="1">
               <Stop offset="0%" stopColor={artwork.previewStops[0]} />
@@ -304,7 +304,7 @@ function ArtworkTile({
               <Stop offset="100%" stopColor={artwork.previewStops[2]} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#art-${gradId})`} />
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#art-${gradId})`} />
         </Svg>
         {thumbSource !== null ? (
           <Image source={thumbSource} resizeMode="cover" style={StyleSheet.absoluteFill} />

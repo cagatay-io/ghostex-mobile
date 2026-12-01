@@ -878,7 +878,7 @@ export function WorkAnswerLine({
   const fold = multiple || (!given && !fits && answers.length > 1);
   const shown = fits || !given ? answers : answers.filter((choice) => isTrue(choice, 'picked'));
   const replyInList =
-    fold && reply !== null && replied.length === 0 && chooseWidth + replyWidth + leadingWidth > lineRoom;
+    !multiple && fold && reply !== null && replied.length === 0 && chooseWidth + replyWidth + leadingWidth > lineRoom;
   const replyFromList =
     replyInList && reply !== null
       ? () => {
