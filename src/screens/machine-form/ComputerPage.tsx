@@ -1,7 +1,7 @@
 /**
  * A computer's page (Machines > a computer, Sessions' Remote Settings): whether it is connected and how, its
- * Approvals, the devices that can reach it, then four rows (name and Sessions tab, Ghostex updates, agents and
- * tools, Advanced) that each open a short page, and Remove at the bottom. Nothing on it is saved with a button.
+ * Approvals, the devices that can reach it, then the More rows (name and Sessions tab, Ghostex updates, agents and
+ * tools, Advanced, Connect to another computer) that each open a short page, and Remove at the bottom. Nothing on it is saved with a button.
  * CDXC:RemotePairing 2026-11-10 in copy.ts (`ComputerPageCopy`) has the user's pick.
  */
 
@@ -54,7 +54,7 @@ import { machineCardStatus, machineCardTitle } from '../machines-screen/machineC
 import { EasyConnectFallbackSwitch } from './EasyConnectFallbackSwitch';
 import PairedDevicesSection from './PairedDevicesSection';
 import ServerLinksSection from './ServerLinksSection';
-import LinkComputersSection from './LinkComputersSection';
+import { linkableComputers } from './LinkComputersSection';
 import { FormSection } from './SectionBoundary';
 import { useFormStyles } from './styles';
 
@@ -140,6 +140,7 @@ function ComputerPageBody({
   const [requirePresence, setRequirePresenceShown] = useState<boolean | null>(null);
   const [requirePresenceError, setRequirePresenceError] = useState<string | null>(null);
   const name = machineCardTitle(machine);
+  const linkable = useMachinesStore((state) => linkableComputers(state.machines, machine).length);
 
   useLayoutEffect(() => {
     // No Save left in the header by a section this route showed before.
@@ -254,6 +255,17 @@ function ComputerPageBody({
       detail: easyConnect ? copy.rows.advancedEasyConnect : copy.rows.advancedTailscale,
       onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'advanced' }),
     },
+    // CDXC:RemotePairing 2026-12-01 in LinkComputersSection.tsx: the list is a page of its own, this row last.
+    ...(linkable > 0
+      ? [
+          {
+            key: 'linkComputers',
+            label: copy.rows.linkComputers,
+            detail: copy.rows.linkComputersCount(linkable),
+            onPress: () => navigation.navigate('LinkComputers', { machineId: machine.id }),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -401,10 +413,6 @@ function ComputerPageBody({
 
         <FormSection name="machine-form:server-links">
           <ServerLinksSection machine={machine} reachable={reachable} />
-        </FormSection>
-
-        <FormSection name="machine-form:link-computers">
-          <LinkComputersSection machine={machine} name={name} />
         </FormSection>
 
         <Text style={formStyles.sectionLabel}>{copy.moreLabel}</Text>

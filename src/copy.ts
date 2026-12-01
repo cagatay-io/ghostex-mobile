@@ -1244,6 +1244,9 @@ export const ComputerPageCopy = {
     advanced: 'Advanced',
     advancedEasyConnect: 'Ports, keys, test the connection, pair again',
     advancedTailscale: 'Port, SSH key, host key, test the connection',
+    /** The last More row: opens the list of this phone's other computers (`LinkComputersScreen`). */
+    linkComputers: 'Connect to another computer',
+    linkComputersCount: (count: number) => (count === 1 ? '1 other computer' : `${count} other computers`),
   },
   /** Titles of the row pages (MachineForm with a `section`). */
   sectionTitles: {
@@ -1252,6 +1255,7 @@ export const ComputerPageCopy = {
     updates: 'Ghostex updates',
     tools: 'Agents, skills and tools',
     advanced: 'Advanced',
+    linkComputers: 'Connect to another computer',
   },
   pairAgain: 'Pair again',
 } as const;
@@ -2616,6 +2620,8 @@ export const ApprovalAlertCopy = {
 /** Connect two of this phone's computers to each other (`machines/linkComputers.ts`). */
 export const LinkComputersCopy = {
   sectionLabel: 'Connect to another computer',
+  /** The list page with no other computer left on this phone (one was removed while it was open). */
+  empty: 'No other computer is on this phone.',
   idle: (computer: string, other: string) => `Let ${computer} and ${other} open each other's chats and terminals.`,
   connect: 'Connect',
   confirmTitle: (first: string, second: string) => `Connect ${first} and ${second}?`,

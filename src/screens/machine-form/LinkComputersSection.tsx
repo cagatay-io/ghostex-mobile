@@ -1,6 +1,13 @@
 /**
- * Connect to another computer, on a computer's page: one row for each other computer on this phone, with Connect,
- * behind an "are you sure?" (CDXC:RemotePairing 2026-11-14 DECISION in machines/linkComputers.ts).
+ * Connect to another computer: one row for each other computer on this phone, with Connect, behind an "are you
+ * sure?" (CDXC:RemotePairing 2026-11-14 DECISION in machines/linkComputers.ts). Shown on its own page
+ * (`LinkComputersScreen`), opened from the last More row of a computer's page.
+ *
+ * CDXC:RemotePairing 2026-12-01 DECISION:
+ * The user, on the computer page: "Please move this "Connect to another computer" to be under one of the sections
+ * below, so it's like the last one. I need to click to see the computers I can connect this machine to." The list
+ * left the computer page for a page of its own, behind a More row after Advanced; the rows and their states are
+ * unchanged. The row shows only where the section showed (another computer on this phone, not the demo computer).
  */
 
 import { useState } from 'react';
@@ -25,15 +32,27 @@ function progressLine(progress: LinkProgress | null, fallback: string): string {
   return LinkComputersCopy.adding(progress.added, progress.to);
 }
 
+/** The computers `machine` can be connected to: this phone's other shown computers, none for the demo computer. */
+export function linkableComputers(machines: readonly MachineRecord[], machine: MachineRecord): MachineRecord[] {
+  if (isDemoMachine(machine)) return [];
+  return machines.filter((other) => other.id !== machine.id && !isDemoMachine(other) && isMachineEnabled(other));
+}
+
 export default function LinkComputersSection({ machine, name }: { machine: MachineRecord; name: string }) {
   const formStyles = useFormStyles();
   const machines = useMachinesStore((state) => state.machines);
-  const others = machines.filter(
-    (other) => other.id !== machine.id && !isDemoMachine(other) && isMachineEnabled(other),
-  );
+  const others = linkableComputers(machines, machine);
   const [states, setStates] = useState<Record<string, RowState>>({});
   const [asking, setAsking] = useState<MachineRecord | null>(null);
-  if (others.length === 0 || isDemoMachine(machine)) return null;
+  if (others.length === 0) {
+    return (
+      <View style={formStyles.rowsCard}>
+        <View style={[formStyles.row, formStyles.rowFirst]}>
+          <Text style={formStyles.rowDetail}>{LinkComputersCopy.empty}</Text>
+        </View>
+      </View>
+    );
+  }
   const running = Object.values(states).some((state) => state.kind === 'running');
 
   const start = (other: MachineRecord) => {
@@ -49,7 +68,6 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
 
   return (
     <>
-      <Text style={formStyles.sectionLabel}>{LinkComputersCopy.sectionLabel}</Text>
       <View style={formStyles.rowsCard}>
         {others.map((other, index) => {
           const otherName = machineCardTitle(other);
