@@ -3,8 +3,8 @@
  * (SessionRow.tsx) and the Unified list (unified/UnifiedCard.tsx).
  *
  * threads.rs `coordinator_badge`: the crew icon and one number (sessions waiting for approval, else
- * threads waiting, else working), tinted to match: red for approval, light blue for waiting, orange
- * for working, grey while idle. The drawer draws no badge for an idle coordinator; a Unified card with
+ * threads working), tinted to match: red for approval, orange for working, grey while idle
+ * (CDXC:Coordinators 2026-12-02 Q5654). The drawer draws no badge for an idle coordinator; a Unified card with
  * threads always shows it, as information: its hat's chevron folds them (CDXC:Coordinators 2026-11-11
  * in apps/desktop/src/app/native_sidebar/threads.rs; the phone's chevron sits beside the hat, so a
  * clock in the hat's place never hides it and the count is never a toggle here).
@@ -21,11 +21,9 @@ import StatusDotStack from './StatusDotStack';
 export function crewTint(tone: CoordinatorBadge['tone']): string {
   return tone === 'approval'
     ? SidebarPalette.ROW_APPROVAL
-    : tone === 'waiting'
-      ? SidebarPalette.ROW_ATTENTION
-      : tone === 'working'
-        ? SidebarPalette.ROW_WORKING
-        : SidebarPalette.MUTED;
+    : tone === 'working'
+      ? SidebarPalette.ROW_WORKING
+      : SidebarPalette.MUTED;
 }
 
 /** The crew icon and its number (none at zero). */
