@@ -35,14 +35,16 @@ export type UnifiedPinnedLayout = {
   groupByProject: boolean;
   /** `unifiedProjectOrder`. */
   projectOrder: readonly string[];
-  /** `groupSessionsByTags`: while on, the list draws no project group. */
+  /** `groupSessionsByTags`. */
   grouping: boolean;
 };
 
 /**
- * The pinned cards drawn with a pinned Unified card (its project's group with Group by Project on, else the whole list), in
- * order, which its Move rows place it among, as the desktop's pinned drag does (native_sidebar/unified/pinned_drag.rs
- * `unified_pinned_cards`). None while Pinned order is Most recently updated or a computer can't write the order.
+ * The pinned cards drawn with a pinned Unified card (its project's group with Group by Project on and Group sessions
+ * by tags off, else the whole list), in order, which its Move rows place it among, as the desktop's pinned drag does
+ * (native_sidebar/unified/pinned_drag.rs `unified_pinned_cards`). None while Pinned order is Most recently updated or
+ * a computer can't write the order. Group sessions by tags draws Pinned as one shelf; with it on, the whole shelf is
+ * used regardless of Group by project.
  */
 export function unifiedPinnedPeersOf<S>(
   row: UnifiedRow<S>,
@@ -51,10 +53,10 @@ export function unifiedPinnedPeersOf<S>(
   summaryOf: (machineId: string) => GhostexMobileSummary | null,
 ): PinnedPeer[] {
   if (row.shelf !== 'pinned' || layout.pinnedOrder !== 'manual') return [];
-  const groups = layout.groupByProject && !layout.grouping ? groupUnifiedList(view, layout.projectOrder) : [];
-  const rows = layout.groupByProject
-    ? (groups.find((group) => group.repoKey === row.repo.key)?.pinned ?? [])
-    : view.pinned;
+  const rows =
+    layout.groupByProject && !layout.grouping
+      ? (groupUnifiedList(view, layout.projectOrder).find((group) => group.repoKey === row.repo.key)?.pinned ?? [])
+      : view.pinned;
   if (!rows.every((peer) => writesPinnedOrder(summaryOf(peer.machine)))) return [];
   return rows.map((peer) => ({
     machineId: peer.machine,
