@@ -423,7 +423,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
         subtitle={AccountsCopy.pickSubtitle}
         items={sorted.map((machine) => ({
           key: machine.id,
-          label: `${machine.id === machineId ? '✓ ' : ''}${machineDisplayLabel(machine)}`,
+          label: machineDisplayLabel(machine),
+          selected: machine.id === machineId,
           detail: probes[machine.id] ?? AccountsCopy.asking,
           onPress: () => {
             setPicking(false);

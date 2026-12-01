@@ -84,7 +84,7 @@ import { UseComputerLookRow } from './UseComputerLookRow';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
-  ChoiceRow,
+  PickerRow,
   HexColourField,
   LinkRow,
   SectionHeader,
@@ -861,24 +861,26 @@ function FineTuneSection() {
 function ContentSchemeRows({
   settingKey,
   title,
+  rowLabel,
   caption,
 }: {
   settingKey: 'sessionChatTheme' | 'terminalColorScheme';
   title: string;
+  /** The row's own name: the page has two of these, and each row must be told apart by its label. */
+  rowLabel: string;
   caption: string;
 }) {
   const value = useSettingsStore((state) => state.settings[settingKey]);
   return (
     <>
       <SectionHeader title={title} />
-      {CONTENT_COLOR_SCHEMES.map((scheme) => (
-        <ChoiceRow
-          key={scheme}
-          label={CONTENT_SCHEME_LABELS[scheme]}
-          selected={value === scheme}
-          onPress={() => patchThemeSettings({ [settingKey]: scheme })}
-        />
-      ))}
+      <PickerRow
+        label={rowLabel}
+        sheetTitle={title}
+        options={CONTENT_COLOR_SCHEMES.map((scheme) => ({ value: scheme, label: CONTENT_SCHEME_LABELS[scheme] }))}
+        value={value}
+        onChange={(scheme) => patchThemeSettings({ [settingKey]: scheme })}
+      />
       <Caption>{caption}</Caption>
     </>
   );
@@ -1088,11 +1090,13 @@ export default function ThemePage() {
         <ContentSchemeRows
           settingKey="sessionChatTheme"
           title="Chat theme"
+          rowLabel="Chat appearance"
           caption="Follow the app theme, or choose a separate appearance for chat."
         />
         <ContentSchemeRows
           settingKey="terminalColorScheme"
           title="Terminal theme"
+          rowLabel="Terminal appearance"
           caption="Follow the app theme, or choose a separate appearance for terminals."
         />
         <TerminalPaletteRows />

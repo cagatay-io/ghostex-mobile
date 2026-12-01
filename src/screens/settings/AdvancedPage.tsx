@@ -28,7 +28,7 @@ import { usePaneStore } from '../../panes/store';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
-  ChoiceRow,
+  PickerRow,
   SectionHeader,
   SettingsScreenLayout,
   SettingsSlider,
@@ -130,14 +130,13 @@ export default function AdvancedPage() {
       </SettingsSection>
       <SettingsSection name="settings:advanced:cursor">
         <SectionHeader title="Cursor" />
-        {CURSOR_STYLE_ROWS.map((row) => (
-          <ChoiceRow
-            key={row.value}
-            label={row.label}
-            selected={settings.cursorStyle === row.value}
-            onPress={() => setSetting('cursorStyle', row.value)}
-          />
-        ))}
+        <PickerRow
+          label="Style"
+          sheetTitle="Cursor style"
+          options={CURSOR_STYLE_ROWS}
+          value={settings.cursorStyle}
+          onChange={(value) => setSetting('cursorStyle', value)}
+        />
         <SettingToggle settingKey="cursorBlink" label="Blink" />
       </SettingsSection>
       <SettingsSection name="settings:advanced:scrollback">
@@ -158,14 +157,13 @@ export default function AdvancedPage() {
       </SettingsSection>
       <SettingsSection name="settings:advanced:terminal-bell">
         <SectionHeader title="Terminal bell" />
-        {BELL_ROWS.map((row) => (
-          <ChoiceRow
-            key={row.value}
-            label={row.label}
-            selected={settings.bellBehavior === row.value}
-            onPress={() => setSetting('bellBehavior', row.value)}
-          />
-        ))}
+        <PickerRow
+          label="When the bell rings"
+          sheetTitle="Terminal bell"
+          options={BELL_ROWS}
+          value={settings.bellBehavior}
+          onChange={(value) => setSetting('bellBehavior', value)}
+        />
       </SettingsSection>
       <SettingsSection name="settings:advanced:chat-transcript">
         <SectionHeader title="Chat transcript" />

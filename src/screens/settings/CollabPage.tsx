@@ -36,7 +36,7 @@ import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
   NoticeCard,
-  ChoiceRow,
+  PickerRow,
   LinkRow,
   SectionHeader,
   SegmentedRow,
@@ -211,15 +211,12 @@ export default function CollabPage() {
     <SettingsScreenLayout intro="Share a chat through a link that opens it in any browser. Share is the pill above a chat's chat box.">
       {machines.length > 1 ? (
         <SettingsSection name="settings:collab:computer">
-          <SectionHeader title="Computer" />
-          {machines.map((entry) => (
-            <ChoiceRow
-              key={entry.id}
-              label={machineDisplayLabel(entry)}
-              selected={entry.id === machine.id}
-              onPress={() => setPickedId(entry.id)}
-            />
-          ))}
+          <PickerRow
+            label="Computer"
+            options={machines.map((entry) => ({ value: entry.id, label: machineDisplayLabel(entry) }))}
+            value={machine.id}
+            onChange={setPickedId}
+          />
         </SettingsSection>
       ) : null}
       {waiting !== null ? <Caption>{`Approve on your computer or this phone: ${waiting}.`}</Caption> : null}
