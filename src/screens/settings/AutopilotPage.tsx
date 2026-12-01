@@ -29,8 +29,8 @@ import { SettingsSearchAnchor, useSettingsSearchFocus } from './search/SettingsS
 import {
   Caption,
   NoticeCard,
-  ChoiceRow,
   LinkRow,
+  PickerRow,
   SectionHeader,
   SegmentedRow,
   SettingsScreenLayout,
@@ -101,6 +101,12 @@ type View_ = {
   /** The two supervisor rows' picks; absent on a computer whose Ghostex predates any-model picks (#765). */
   supervisorLabels?: SupervisorLabels;
 };
+
+/** The two supervisor choices a computer has whose Ghostex predates the model picker. */
+const SUPERVISOR_CHOICES: readonly { value: 'opusMedium' | 'solHigh'; label: string }[] = [
+  { value: 'opusMedium', label: 'Claude Opus 5.5 · Medium' },
+  { value: 'solHigh', label: 'Codex GPT 6.1 Sol · High' },
+];
 
 /** The check-up's choices, as the desktop lists them (server/src/autopilot/config.rs, `CHECKUP_MINUTES`). */
 const CHECKUP_CHOICES: readonly { minutes: number; label: string }[] = [
@@ -354,15 +360,12 @@ export default function AutopilotPage() {
     <SettingsScreenLayout intro="Keeps your sessions going while you are away, on the computer below, until you turn it off.">
       {machines.length > 1 ? (
         <SettingsSection name="settings:autopilot:computer">
-          <SectionHeader title="Computer" />
-          {machines.map((entry) => (
-            <ChoiceRow
-              key={entry.id}
-              label={machineDisplayLabel(entry)}
-              selected={entry.id === machine.id}
-              onPress={() => setPickedId(entry.id)}
-            />
-          ))}
+          <PickerRow
+            label="Computer"
+            options={machines.map((entry) => ({ value: entry.id, label: machineDisplayLabel(entry) }))}
+            value={machine.id}
+            onChange={setPickedId}
+          />
         </SettingsSection>
       ) : null}
       {error !== null ? <NoticeCard title="Autopilot didn't go through" detail={error} /> : null}
@@ -796,32 +799,23 @@ function AutopilotBody({
                     onError={onError}
                   />
                 ) : (
-                  <>
-                    <ChoiceRow
-                      label="Claude Opus 5.5 · Medium"
-                      selected={config.supervisor === 'opusMedium'}
-                      onPress={() => set({ supervisor: 'opusMedium' })}
-                    />
-                    <ChoiceRow
-                      label="Codex GPT 6.1 Sol · High"
-                      selected={config.supervisor === 'solHigh'}
-                      onPress={() => set({ supervisor: 'solHigh' })}
-                    />
-                  </>
+                  <PickerRow
+                    label="Supervisor model"
+                    options={SUPERVISOR_CHOICES}
+                    value={config.supervisor === 'custom' ? null : config.supervisor}
+                    onChange={(value) => set({ supervisor: value })}
+                  />
                 )}
                 <Caption>The supervisor wakes only for judgment calls, on whichever of your accounts has room.</Caption>
                 {/* Only a computer that sends checkupMinutes has the check-up. */}
                 {config.checkupMinutes !== undefined ? (
                   <>
-                    <SectionHeader title="Supervisor check-up" />
-                    {CHECKUP_CHOICES.map((choice) => (
-                      <ChoiceRow
-                        key={choice.minutes}
-                        label={choice.label}
-                        selected={config.checkupMinutes === choice.minutes}
-                        onPress={() => set({ checkupMinutes: choice.minutes })}
-                      />
-                    ))}
+                    <PickerRow
+                      label="Supervisor check-up"
+                      options={CHECKUP_CHOICES.map((choice) => ({ value: choice.minutes, label: choice.label }))}
+                      value={config.checkupMinutes}
+                      onChange={(minutes) => set({ checkupMinutes: minutes })}
+                    />
                     <Caption>
                       Ghostex looks for sessions that seem stuck in ways its rules don't settle, and wakes the
                       supervisor only when it finds one.

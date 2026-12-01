@@ -92,7 +92,7 @@ import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
   NoticeCard,
-  ChoiceRow,
+  PickerRow,
   LinkRow,
   SectionHeader,
   SegmentedRow,
@@ -215,7 +215,8 @@ function ComputerPicker({
         subtitle="Dictating in a chat always uses the computer that runs that chat."
         items={machines.map((entry) => ({
           key: entry.id,
-          label: `${entry.id === machine.id ? '✓ ' : ''}${machineDisplayLabel(entry)}`,
+          label: machineDisplayLabel(entry),
+          selected: entry.id === machine.id,
           detail: engines[entry.id] ?? 'Dictate: asking…',
           onPress: () => {
             setOpen(false);
@@ -320,16 +321,14 @@ function HexBlock({ machine }: { machine: MachineRecord }) {
           onPress={install}
         />
       ) : null}
-      {hex.state === 'ready'
-        ? hex.models.map((model) => (
-            <ChoiceRow
-              key={model.id}
-              label={model.name}
-              selected={(hex.model ?? hexModel) === model.id}
-              onPress={() => void changeDictate(machine, { hexModel: model.id })}
-            />
-          ))
-        : null}
+      {hex.state === 'ready' ? (
+        <PickerRow
+          label="Hex model"
+          options={hex.models.map((model) => ({ value: model.id, label: model.name }))}
+          value={hex.model ?? hexModel}
+          onChange={(model) => void changeDictate(machine, { hexModel: model })}
+        />
+      ) : null}
       {!installing ? (
         <LinkRow
           title="Check again"
@@ -702,14 +701,16 @@ function CallModeSection({
             accessibilityState={{ disabled: locked, busy: waiting }}
             style={[local.controls, locked ? styles.rowDisabled : null]}
           >
-            {VOICE_CALL_MODES.map((choice) => (
-              <ChoiceRow
-                key={choice.mode}
-                label={choice.label}
-                selected={mode === choice.mode}
-                onPress={() => choose(choice.mode)}
-              />
-            ))}
+            <PickerRow
+              label="Call mode"
+              options={VOICE_CALL_MODES.map((choice) => ({
+                value: choice.mode,
+                label: choice.label,
+                detail: choice.detail,
+              }))}
+              value={mode}
+              onChange={choose}
+            />
             {/* CDXC:VoiceMode 2026-11-25 DECISION: User: the voice agent's language is a setting, by default the calling device's language, and the turn words are set per language. A computer that has them gets a Language row (a picker with "Same as this phone" and its languages) and, under the switch, the turn words of the language a call from this phone speaks; the switch names those words. A computer too old to have them shows the page as before. */}
             {agentLanguage !== null && callLanguage !== null ? (
               <>
@@ -739,7 +740,7 @@ function CallModeSection({
                     const selected = agentLanguage.language === item.key;
                     return {
                       ...item,
-                      label: `${selected ? '✓ ' : ''}${item.label}`,
+                      label: item.label,
                       selected,
                       onPress: () => chooseLanguage(item.key),
                     };
@@ -1023,7 +1024,7 @@ function ReadOutBlock({
                 const detail = voiceReadOutLevelDetail(opened.kind, level);
                 return {
                   key: level,
-                  label: `${selected ? '✓ ' : ''}${voiceReadOutLevelLabel(level)}`,
+                  label: voiceReadOutLevelLabel(level),
                   ...(detail !== undefined ? { detail } : {}),
                   selected,
                   onPress: () => onChoose(opened.kind, level),

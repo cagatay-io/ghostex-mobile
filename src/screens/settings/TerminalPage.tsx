@@ -11,7 +11,7 @@ import { patchThemeSettings } from '../../settingsSync/settingsSync';
 import { useTerminalStore } from '../../terminal/sessions';
 import {
   Caption,
-  ChoiceRow,
+  PickerRow,
   HexColourField,
   SectionHeader,
   SettingsScreenLayout,
@@ -84,20 +84,19 @@ function BackgroundSection() {
   return (
     <>
       <SectionHeader title="Terminal background" />
-      {TERMINAL_BACKGROUND_ROWS.map((row) => (
-        <ChoiceRow
-          key={row.value}
-          label={row.label}
-          selected={mode === row.value}
-          onPress={() =>
-            patchThemeSettings(
-              row.value === 'custom' && colour === ''
-                ? { terminalBackgroundMode: row.value, workspaceBackgroundColor: TERMINAL_BACKGROUND_STARTING_COLOR }
-                : { terminalBackgroundMode: row.value },
-            )
-          }
-        />
-      ))}
+      <PickerRow
+        label="Background"
+        sheetTitle="Terminal background"
+        options={TERMINAL_BACKGROUND_ROWS}
+        value={mode}
+        onChange={(value) =>
+          patchThemeSettings(
+            value === 'custom' && colour === ''
+              ? { terminalBackgroundMode: value, workspaceBackgroundColor: TERMINAL_BACKGROUND_STARTING_COLOR }
+              : { terminalBackgroundMode: value },
+          )
+        }
+      />
       <Caption>
         Only changes the terminal. Black / white is pure black in dark mode and pure white in light mode.
       </Caption>

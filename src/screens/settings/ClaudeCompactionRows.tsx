@@ -383,7 +383,8 @@ function OwnSizeRow({
         title={label}
         items={options.map((option) => ({
           key: option.value,
-          label: `${option.value === value ? '✓ ' : ''}${option.label}`,
+          label: option.label,
+          selected: option.value === value,
           onPress: () => {
             setOpen(false);
             if (option.value !== value) onChange(option.value);
@@ -430,7 +431,8 @@ function ComputerRow({
         title="Change settings on"
         items={machines.map((entry) => ({
           key: entry.id,
-          label: `${entry.id === machine.id ? '✓ ' : ''}${machineDisplayLabel(entry)}`,
+          label: machineDisplayLabel(entry),
+          selected: entry.id === machine.id,
           onPress: () => {
             setOpen(false);
             onPick(entry.id);
