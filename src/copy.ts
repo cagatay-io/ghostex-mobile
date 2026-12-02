@@ -1605,7 +1605,7 @@ export const AccountsCopy = {
   addProvider: (provider: string) => `Add ${provider} account`,
   addAccountButton: '+ Add account',
   addAccountTitle: 'Add account',
-  /** `elsewhere`: the kinds that computer adds in its own Settings (no Antigravity on a Windows computer). */
+  /** `elsewhere`: the kinds that computer adds in its own Settings (Antigravity only where it offers it). */
   addSheetSubtitle: (computer: string, elsewhere: readonly string[]) =>
     elsewhere.length === 0
       ? `The sign-in runs on ${computer}.`

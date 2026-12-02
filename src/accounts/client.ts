@@ -115,13 +115,27 @@ async function call(machine: MachineConnectionTarget, params: Record<string, unk
   return { ok: true as const, value: answer.result };
 }
 
+/** What the computer's `list` answers: its accounts, and what its own Add account offers of the usage-only kinds. */
+export type ManagedAccounts = {
+  readonly accounts: ManagedAccount[];
+  /**
+   * The usage-only kinds the computer's Settings › Accounts › Add account offers (gxserver's `usageProvidersOffered`,
+   * server/src/accounts/usage_only/mod.rs `offered_here`), or null from a computer too old to say.
+   */
+  readonly usageProvidersOffered: readonly string[] | null;
+};
+
 /** The computer's saved accounts (managed Claude/Codex and usage-only accounts) with their meters, turned-off ones last per group. */
 export async function readManagedAccounts(
   machine: MachineConnectionTarget,
   refresh: boolean,
-): Promise<AccountsAnswer<ManagedAccount[]>> {
+): Promise<AccountsAnswer<ManagedAccounts>> {
   const answer = await call(machine, { operation: 'list', ...(refresh ? { refresh: true } : {}) }, LIST_TIMEOUT_MS);
   if (!answer.ok) return answer;
+  const offered = obj(answer.value)?.usageProvidersOffered;
+  const usageProvidersOffered = Array.isArray(offered)
+    ? offered.filter((provider): provider is string => typeof provider === 'string')
+    : null;
   const managedRows = arr(obj(answer.value)?.accounts).filter(
     (row) => isManagedProvider(str(row, 'provider')) && isTrue(row, 'registered'),
   );
@@ -183,12 +197,15 @@ export async function readManagedAccounts(
   const usageOnlyAccounts = usageRows.map(toManaged);
   return {
     ok: true,
-    value: [
-      ...managed.filter((a) => !a.disabled),
-      ...managed.filter((a) => a.disabled),
-      ...usageOnlyAccounts.filter((a) => !a.disabled),
-      ...usageOnlyAccounts.filter((a) => a.disabled),
-    ],
+    value: {
+      accounts: [
+        ...managed.filter((a) => !a.disabled),
+        ...managed.filter((a) => a.disabled),
+        ...usageOnlyAccounts.filter((a) => !a.disabled),
+        ...usageOnlyAccounts.filter((a) => a.disabled),
+      ],
+      usageProvidersOffered,
+    },
   };
 }
 

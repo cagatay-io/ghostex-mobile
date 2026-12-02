@@ -64,7 +64,12 @@ export type AccountsReading =
   | { kind: 'loading' }
   | { kind: 'unreachable' }
   | { kind: 'failed'; message: string }
-  | { kind: 'accounts'; accounts: readonly ManagedAccount[] };
+  | {
+      kind: 'accounts';
+      accounts: readonly ManagedAccount[];
+      /** What the computer's Add account offers of the usage-only kinds, null from an older computer (AddAccountFoot). */
+      usageProvidersOffered?: readonly string[] | null;
+    };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Accounts'>;
 
@@ -112,7 +117,13 @@ export default function AccountsScreen({ navigation, route }: Props) {
       }
       void readManagedAccounts(machine, refresh).then((answer) => {
         if (mine !== ticket.current) return;
-        if (answer.ok) setReading({ kind: 'accounts', accounts: answer.value });
+        if (answer.ok) {
+          setReading({
+            kind: 'accounts',
+            accounts: answer.value.accounts,
+            usageProvidersOffered: answer.value.usageProvidersOffered,
+          });
+        }
         else setReading(answer.unreachable ? { kind: 'unreachable' } : { kind: 'failed', message: answer.message });
       });
     },
@@ -350,7 +361,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
         if (!live) return;
         setProbes((known) => ({
           ...known,
-          [machine.id]: answer.ok ? AccountsCopy.reachable(answer.value.length) : AccountsCopy.cantReachShort,
+          [machine.id]: answer.ok ? AccountsCopy.reachable(answer.value.accounts.length) : AccountsCopy.cantReachShort,
         }));
       });
     }
@@ -551,6 +562,7 @@ export function AccountsBody({
           accounts={reading.accounts}
           computer={computer}
           platform={platform}
+          usageProvidersOffered={reading.usageProvidersOffered ?? null}
           signingIn={signingIn}
           onReconnect={onReconnect}
           onAdd={onAdd}
@@ -579,6 +591,7 @@ function AccountsListSection({
   accounts,
   computer,
   platform,
+  usageProvidersOffered,
   signingIn,
   onReconnect,
   onAdd,
@@ -588,6 +601,7 @@ function AccountsListSection({
   accounts: readonly ManagedAccount[];
   computer: string;
   platform: string | null;
+  usageProvidersOffered: readonly string[] | null;
   signingIn: boolean;
   onReconnect: (account: ManagedAccount) => void;
   onAdd: (provider: AccountProvider) => void;
@@ -631,6 +645,7 @@ function AccountsListSection({
         accounts={accounts}
         computer={computer}
         platform={platform}
+        usageProvidersOffered={usageProvidersOffered}
         signingIn={signingIn}
         onAdd={onAdd}
       />
@@ -642,11 +657,23 @@ function AccountsListSection({
 const USAGE_ONLY_PROVIDERS = ['cursor', 'antigravity', 'copilot'] as const;
 
 /**
- * The usage-only kinds that computer's Settings › Accounts › Add account offers. Antigravity is offered only on macOS and
- * Linux (the desktop's `offered_usage_providers`), so a Windows computer, or one whose system isn't known yet, never
- * gets a pointer to an Antigravity row it doesn't have.
+ * The usage-only kinds that computer's Settings › Accounts › Add account offers, so the phone never points at a row the
+ * computer doesn't have.
+ *
+ * CDXC:AgentProviders 2026-12-02 DECISION:
+ * User (Q248, "Yes, for new enough computers"): Antigravity's logo and pointer show for a Windows computer too, but only
+ * when that computer offers Antigravity in Add account. A computer that says what it offers (gxserver's
+ * `usageProvidersOffered`) is taken at its word; an older one keeps the earlier rule, Antigravity on macOS and Linux only
+ * (a Windows computer, or one whose system isn't known yet, gets no Antigravity pointer).
+ * SEE-ALSO: server/src/accounts/usage_only/mod.rs (`offered_here`) in Ghostex.
  */
-function offeredUsageProviders(platform: string | null): readonly (typeof USAGE_ONLY_PROVIDERS)[number][] {
+function offeredUsageProviders(
+  platform: string | null,
+  usageProvidersOffered: readonly string[] | null,
+): readonly (typeof USAGE_ONLY_PROVIDERS)[number][] {
+  if (usageProvidersOffered !== null) {
+    return USAGE_ONLY_PROVIDERS.filter((provider) => usageProvidersOffered.includes(provider));
+  }
   return platform === 'macos' || platform === 'linux'
     ? USAGE_ONLY_PROVIDERS
     : USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'antigravity');
@@ -654,7 +681,7 @@ function offeredUsageProviders(platform: string | null): readonly (typeof USAGE_
 
 /**
  * The list's foot, as on the computer: a row of logos that fills the width (Claude and Codex always, Cursor, Antigravity
- * on a macOS or Linux computer, and Copilot until one of that kind is added) over the one Add account button.
+ * where that computer offers it, and Copilot until one of that kind is added) over the one Add account button.
  *
  * CDXC:Settings 2026-12-01 DECISION:
  * User (Q330): "we need to show icons for accounts they didn't add at bottom of liust of accounts and have button called
@@ -669,6 +696,7 @@ function AddAccountFoot({
   accounts,
   computer,
   platform,
+  usageProvidersOffered,
   signingIn,
   onAdd,
 }: {
@@ -676,6 +704,7 @@ function AddAccountFoot({
   accounts: readonly ManagedAccount[];
   computer: string;
   platform: string | null;
+  usageProvidersOffered: readonly string[] | null;
   signingIn: boolean;
   onAdd: (provider: AccountProvider) => void;
 }) {
@@ -684,7 +713,7 @@ function AddAccountFoot({
   const [picking, setPicking] = useState(false);
   const [elsewhere, setElsewhere] = useState<string | null>(null);
   const managed: readonly AccountProvider[] = signInsDenied ? [] : ACCOUNT_PROVIDERS;
-  const offered = offeredUsageProviders(platform);
+  const offered = offeredUsageProviders(platform, usageProvidersOffered);
   const missing = offered.filter(
     (provider) => !accounts.some((account) => account.usageOnly && account.provider === provider),
   );
