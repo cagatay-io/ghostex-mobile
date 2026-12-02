@@ -18,6 +18,7 @@
  * packages/gx-core/src/sidebar_view/tags.rs (the default tag list).
  */
 
+import { coordinatorMergedWorktrees } from '../../chat/native/sessionLinks';
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
 import { gitHostTerms, resolveGitHostProvider } from '../../contract/gitProvider';
 import { SNOOZE_PRESETS, type SnoozePreset } from '../../contract/unified/snooze';
@@ -1133,11 +1134,24 @@ export function sessionMenuPlaces(input: SessionMenuInput, layout: SessionMenuLa
          */
         const linkCount = session.links?.items.length ?? 0;
         const suggestedCount = session.links?.suggested.length ?? 0;
-        if (linkCount === 0 && suggestedCount === 0 && (session.links?.removed.length ?? 0) === 0) return [];
+        const removedCount = session.links?.removed.length ?? 0;
+        const merged = coordinatorMergedWorktrees(session, threads);
+        const mergedCount = merged.items.length;
+        if (linkCount === 0 && suggestedCount === 0 && removedCount === 0 && mergedCount === 0 && merged.autoCleaned === 0) {
+          return [];
+        }
+        const suffix =
+          linkCount > 0
+            ? String(linkCount)
+            : mergedCount > 0
+              ? `${mergedCount} merged`
+              : suggestedCount > 0
+                ? `${suggestedCount} suggested`
+                : String(linkCount);
         return [
           {
             ...layoutRow(layout, 'links', { type: 'sessionLinks', sessionId: id }),
-            suffix: linkCount === 0 && suggestedCount > 0 ? `${suggestedCount} suggested` : String(linkCount),
+            suffix,
           },
         ];
       }

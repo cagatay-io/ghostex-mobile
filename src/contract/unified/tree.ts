@@ -429,7 +429,7 @@ export function drawnLines<S>(card: UnifiedRow<S>): UnifiedTreeLine<S>[] {
   layOutTree(card, TREE_ROOT, threadsOf, (step) => {
     if (step.kind === 'row' && step.node !== card) {
       lines.push({ kind: 'thread', row: step.node, nesting: nestingAt(step.node, step.spot) });
-    } else if (step.kind === 'done' && step.node.crew !== null && (step.node.crew.olderRow || crewHasBanner(step.node.crew))) {
+    } else if (step.kind === 'done' && step.node.crew !== null && step.node.crew.olderRow) {
       lines.push({ kind: 'older', coordinator: step.node, nesting: nestingAt(step.node, step.spot) });
     }
   });
