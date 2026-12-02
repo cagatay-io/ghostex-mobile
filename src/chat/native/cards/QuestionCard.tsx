@@ -125,7 +125,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
             submitBehavior="submit"
             returnKeyType="send"
             onSubmitEditing={() => dispatch({ type: 'questionNext' })}
-            placeholder="Or write your own answer…"
+            placeholder="Or type your own answer"
             placeholderTextColor={P.placeholder}
           />
         </View>
