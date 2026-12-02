@@ -12,6 +12,7 @@ const ACCENTS: Record<string, string> = {
   browser: '#82b7ff',
   claude: '#d97757',
   codebuddy: '#72d6ff',
+  'command-code': '#22d3ee',
   'cursor-cli': '#edecec',
   empryo: '#1fa31d',
   'factory-droid': '#ff7a1a',

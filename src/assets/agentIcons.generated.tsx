@@ -2,7 +2,7 @@
 // retired Android app's ic_ghostex_agent_*.xml drawables; that folder is gone, so the script can no
 // longer run. Add a new agent's icon here by porting its desktop packages/core-ui/assets/<id>.svg
 // (the way codebuddy, kiro, muse, omp, openclaude, qoder, rovo-dev, zcode, freebuff, empryo, dsh,
-// claude-cloud, fx and acp were added), tinted with the `color` prop unless the icon keeps its own colours.
+// claude-cloud, command-code, fx and acp were added), tinted with the `color` prop unless the icon keeps its own colours.
 import * as React from 'react';
 import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
@@ -265,6 +265,14 @@ function IconDsh({ size, color }: AgentIconProps) {
   );
 }
 
+function IconCommandCode({ size, color }: AgentIconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 0 0 0-6z" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 export const AGENT_ICONS: Record<string, (props: AgentIconProps) => React.JSX.Element> = {
   'acp': IconAcp,
   'amp-cli': IconAmpCli,
@@ -273,6 +281,7 @@ export const AGENT_ICONS: Record<string, (props: AgentIconProps) => React.JSX.El
   'claude': IconClaude,
   'claude-cloud': IconClaudeCloud,
   'codebuddy': IconCodebuddy,
+  'command-code': IconCommandCode,
   'codex': IconCodex,
   'copilot': IconCopilot,
   'cursor-cli': IconCursorCli,

@@ -318,6 +318,10 @@ function transcriptAgent(candidates: readonly string[]): string | null {
       case 'fx':
       case 'acp':
         return 'acp';
+      case 'command-code':
+      case 'commandcode':
+      case 'command code':
+        return 'command-code';
       default:
         if (isLocalAcpAgentLabel(candidate.trim().toLowerCase())) return 'acp';
         break;
