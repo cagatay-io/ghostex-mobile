@@ -1069,7 +1069,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:experience:preset',
     title: 'Experience',
     anchor: null,
-    description: 'How many buttons and details this phone shows: Chill, Regular or Advanced.',
+    description: 'Pick how much the chat box, chat and sidebar show.',
     catalog: 'experiencePreset',
     options: ['Chill', 'Regular', 'Advanced', 'Custom'],
   },
