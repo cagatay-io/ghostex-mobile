@@ -293,44 +293,8 @@ export type SessionKindLabelItem = {
 };
 
 /**
- * A coordinator's merged-worktrees banner (src/components/sessions/CleanupBanner.tsx): its threads' merged-PR offers,
- * answered all at once, and the ones cleaned up by themselves (coordinatorTree.ts `RowNesting.cleanupOffers`).
- */
-export type CleanupBannerModel = {
-  /** The coordinator, whose computer answers for all its threads (`ghostex issues cleanup-threads`). */
-  coordinator: GhostexSession;
-  /** The computer the coordinator runs on: in the one list of every computer, its own (drawerModel.ts `withOrigins`). */
-  machineId: string;
-  offers: number;
-  autoCleaned: number;
-  autoCleanedUndo: number;
-  /** Of the offers, the ones the pass kept, and every reason why. */
-  kept: number;
-  keptReasons: string[];
-};
-
-/** The banner a coordinator's nesting asks for, or undefined when it says nothing. */
-export function cleanupBannerOf(
-  nesting: Pick<RowNesting, 'cleanupOffers' | 'autoCleaned' | 'autoCleanedUndo' | 'autoKept' | 'autoKeptReasons'>,
-  coordinator: GhostexSession,
-  machineId: string,
-): CleanupBannerModel | undefined {
-  if (nesting.cleanupOffers === 0 && nesting.autoCleaned === 0) return undefined;
-  return {
-    coordinator,
-    machineId,
-    offers: nesting.cleanupOffers,
-    autoCleaned: nesting.autoCleaned,
-    autoCleanedUndo: nesting.autoCleanedUndo,
-    kept: nesting.autoKept,
-    keptReasons: nesting.autoKeptReasons,
-  };
-}
-
-/**
- * What follows an expanded coordinator's threads: its merged-worktrees banner, then the quiet row that lists its older
- * ones (or tucks them away again); coordinatorTree.ts decides which threads are older. A coordinator with a banner
- * and no older threads draws only the banner (`label` null), as the desktop's threads.rs `render_older_threads_row`.
+ * What follows an expanded coordinator's threads: the quiet row that lists its older ones (or tucks
+ * them away again); coordinatorTree.ts decides which threads are older.
  */
 export type CoordinatorOlderItem = {
   type: 'COORDINATOR_OLDER';
@@ -343,9 +307,8 @@ export type CoordinatorOlderItem = {
   depth: number;
   /** The tree lines that run past the row, toward the coordinator's next sibling or an ancestor's. */
   passingLines: number;
-  /** The older-threads row's words; null when the coordinator has no older threads, only a banner. */
-  label: string | null;
-  banner?: CleanupBannerModel;
+  /** The older-threads row's words. */
+  label: string;
   collectionColor?: string;
   /** The coordinator's session group, so a row of a user-made group stays among that group's indented rows. */
   groupId: string;
@@ -934,7 +897,7 @@ export type DrawerBuildInput = {
   expandedCoordinatorOlderKeys?: ReadonlySet<string>;
 };
 
-/** Puts each expanded coordinator's banner and "N older threads" row after the last row of its tree. */
+/** Puts each expanded coordinator's "N older threads" row after the last row of its tree. */
 function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
   const result: DrawerItem[] = [];
   const open: CoordinatorOlderItem[] = [];
@@ -946,8 +909,7 @@ function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
     result.push(item);
     const nesting = item.type === 'SESSION' ? item.nesting : undefined;
     if (item.type !== 'SESSION' || nesting === undefined || nesting.collapsed) continue;
-    const banner = cleanupBannerOf(nesting, item.session, item.machineId);
-    if (nesting.olderThreads === 0 && banner === undefined) continue;
+    if (nesting.olderThreads === 0) continue;
     open.push({
       type: 'COORDINATOR_OLDER',
       key: `older:${item.projectKey}:${item.session.sessionId}`,
@@ -956,11 +918,7 @@ function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
       coordinatorKey: coordinatorRowKey(item.session),
       depth: nesting.depth,
       passingLines: nesting.passingLinesBelow,
-      label:
-        nesting.olderThreads === 0
-          ? null
-          : SessionCopy.olderThreadsRow(nesting.olderThreads, nesting.finishedThreads, nesting.olderShown),
-      banner,
+      label: SessionCopy.olderThreadsRow(nesting.olderThreads, nesting.finishedThreads, nesting.olderShown),
       collectionColor: item.collectionColor,
       groupId: item.groupId,
       inSessionGroup: item.inSessionGroup,

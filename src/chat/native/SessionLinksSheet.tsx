@@ -53,13 +53,18 @@ import * as Haptics from 'expo-haptics';
 
 import {
   addSessionLinkCommand,
+  answerWorkCleanupCommand,
+  answerWorkCleanupThreadsCommand,
   pinSessionLinkCommand,
   refreshSessionLinksCommand,
   removeSessionLinkCommand,
   restoreSessionLinkCommand,
+  type WorkCleanupThreadsAnswer,
 } from '../../commands/ghostexCli';
 import { ChipGlyph } from '../../components/sessions/WorkChips';
-import type { GhostexSession, GhostexSessionLink } from '../../contract/mobileSummary';
+import type { GhostexSession, GhostexSessionLink, GhostexSessionLinks } from '../../contract/mobileSummary';
+import { SessionCopy } from '../../copy';
+import { useInventoryStore } from '../../inventory/store';
 import type { MachineRecord } from '../../machines/store';
 import { runSessionCommand } from '../../sessions/sessionCommands';
 import { useSettingsStore } from '../../settings/store';
@@ -67,6 +72,8 @@ import { SidebarPalette } from '../../theme/palette';
 import { Glyph } from './composer/icons';
 import { Sheet } from './composer/Sheet';
 import {
+  coordinatorMergedWorktrees,
+  mergedWorktreeDetailLine,
   sessionLinkCardLines,
   sessionLinkDetailLine,
   sessionLinkLook,
@@ -75,6 +82,7 @@ import {
   SUGGESTED_SHOWN_FIRST,
   suggestedOpensUnfolded,
   suggestionsShown,
+  type CoordinatorMergedWorktree,
 } from './sessionLinks';
 import { themedStyles, useTranscriptTheme } from './transcript/theme';
 
@@ -185,7 +193,11 @@ export default function SessionLinksSheet({
       onError: () => {},
     });
   }, [visible, machine, session.sessionId, session.projectId]);
-  const published = session.links;
+  const machineSessions = useInventoryStore((state) => state.inventoriesByMachineId[machine.id]?.summary?.sessions);
+  const merged = coordinatorMergedWorktrees(session, machineSessions ?? []);
+  const hasMerged = merged.items.length > 0 || merged.autoCleaned > 0;
+  const emptyLinks: GhostexSessionLinks = { items: [], suggested: [], removed: [] };
+  const published = session.links ?? (hasMerged ? emptyLinks : undefined);
   if (published === undefined) return null;
   const links = sessionLinksWithoutRemoved(published, removing);
 
@@ -329,13 +341,29 @@ export default function SessionLinksSheet({
       </Pressable>
     );
   };
+  const answerCleanupThreads = (answer: WorkCleanupThreadsAnswer) => {
+    if (answer === 'cleanUp') setStatus(SessionCopy.cleaningUp);
+    void runSessionCommand(
+      machine,
+      answerWorkCleanupThreadsCommand(session.sessionId, session.projectId, answer),
+      { onError: (message: string) => setStatus(message) },
+    );
+  };
+  const answerCleanupWorktree = (item: CoordinatorMergedWorktree, answer: 'cleanUp' | 'keep') => {
+    if (answer === 'cleanUp') setStatus(SessionCopy.cleaningUp);
+    void runSessionCommand(machine, answerWorkCleanupCommand(item.sessionId, item.projectId, answer), {
+      onError: (message: string) => setStatus(message),
+    });
+  };
   // What Open and Pinned list as not finished, as on the desktop (CDXC:SessionLinks 2026-11-08 in
   // apps/desktop/src/app/native_sidebar/links_list.rs): one still loading waits under Loading.
   const openCount = links.items.filter((link) => !link.finished && !link.loading).length;
   const failingCount = links.items.filter((link) => link.checks === 'failing').length;
+  const mergedCount = merged.items.length;
   const summary = [
     `${openCount} open`,
     failingCount > 0 ? plural(failingCount, 'failing check', 'failing checks') : '',
+    mergedCount > 0 ? `${mergedCount} merged` : '',
   ]
     .filter((part) => part.length > 0)
     .join(' · ');
@@ -625,6 +653,121 @@ export default function SessionLinksSheet({
         {section('pinned', 'Pinned')}
         {section('open', 'Open')}
         {section('loading', 'Loading')}
+        {hasMerged ? (
+          <View>
+            {sectionHeader(
+              'mergedWorktrees',
+              'Merged worktrees',
+              mergedCount,
+              mergedCount > 0 ? (
+                <View style={styles.sectionActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clean up"
+                    accessibilityHint={SessionCopy.cleanUpAllHint(mergedCount)}
+                    hitSlop={4}
+                    onPress={() => answerCleanupThreads('cleanUp')}
+                    style={({ pressed }) => [
+                      styles.mergedActionButton,
+                      pressed && { backgroundColor: P.neutralFillPressed },
+                    ]}
+                  >
+                    <Text style={styles.mergedActionText}>Clean up</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Keep"
+                    accessibilityHint={SessionCopy.keepWorktreesHint}
+                    hitSlop={4}
+                    onPress={() => answerCleanupThreads('keep')}
+                    style={({ pressed }) => [
+                      styles.mergedGhostButton,
+                      pressed && { backgroundColor: P.neutralFillPressed },
+                    ]}
+                  >
+                    <Text style={styles.mergedGhostText}>Keep</Text>
+                  </Pressable>
+                </View>
+              ) : undefined,
+            )}
+            {!isFolded('mergedWorktrees')
+              ? merged.items.map((item) => (
+                  <View key={`${item.projectId}:${item.sessionId}`} style={styles.row}>
+                    <View style={styles.rowGlyph}>
+                      <ChipGlyph glyph="merged" color={P.muted} size={15} />
+                    </View>
+                    <View style={styles.rowText}>
+                      <Text style={styles.rowLabel} numberOfLines={1}>
+                        {item.branch}
+                      </Text>
+                      <Text style={styles.rowDetail} numberOfLines={1}>
+                        {mergedWorktreeDetailLine(item)}
+                      </Text>
+                    </View>
+                    <View style={styles.rowActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Clean up ${item.branch}`}
+                        hitSlop={ROW_BUTTON_HIT_SLOP}
+                        onPress={() => answerCleanupWorktree(item, 'cleanUp')}
+                        style={({ pressed }) => [
+                          styles.worktreeIconButton,
+                          pressed && { backgroundColor: P.neutralFillPressed },
+                        ]}
+                      >
+                        <ChipGlyph glyph="cleanUp" color={P.foreground} size={13} />
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Keep ${item.branch}`}
+                        hitSlop={ROW_BUTTON_HIT_SLOP}
+                        onPress={() => answerCleanupWorktree(item, 'keep')}
+                        style={({ pressed }) => [
+                          styles.worktreeIconButton,
+                          pressed && { backgroundColor: P.neutralFillPressed },
+                        ]}
+                      >
+                        <Glyph name="x" size={13} color={P.muted} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))
+              : null}
+            {!isFolded('mergedWorktrees') && merged.autoCleaned > 0 ? (
+              <View style={styles.autoCleanedRow}>
+                <Text style={styles.rowDetail} numberOfLines={1}>
+                  {SessionCopy.cleanedUpWorktrees(merged.autoCleaned)}
+                </Text>
+                <View style={styles.sectionActions}>
+                  {merged.autoCleanedUndo > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={SessionCopy.undoCleanup}
+                      accessibilityHint={SessionCopy.undoCleanupHint}
+                      hitSlop={4}
+                      onPress={() => answerCleanupThreads('undo')}
+                      style={({ pressed }) => [
+                        styles.mergedActionButton,
+                        pressed && { backgroundColor: P.neutralFillPressed },
+                      ]}
+                    >
+                      <Text style={styles.mergedActionText}>{SessionCopy.undoCleanup}</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={SessionCopy.dismissCleanupHint}
+                    hitSlop={ROW_BUTTON_HIT_SLOP}
+                    onPress={() => answerCleanupThreads('dismiss')}
+                    style={({ pressed }) => [styles.remove, pressed && { backgroundColor: P.neutralFillPressed }]}
+                  >
+                    <Glyph name="x" size={14} color={P.muted} />
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {section('finished', 'Merged / Closed')}
         {links.suggested.length > 0 ? (
           <View>
@@ -734,7 +877,43 @@ const useStyles = themedStyles((P) => ({
   linkButton: { paddingHorizontal: 12, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   linkButtonText: { color: P.foreground, fontSize: 13 },
   status: { color: P.muted, fontSize: 12.5, marginTop: 10 },
-  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sectionActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mergedActionButton: {
+    paddingHorizontal: 8,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: P.menuBorder,
+    backgroundColor: P.neutralFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mergedActionText: { color: P.foreground, fontSize: 12, fontWeight: '500' },
+  mergedGhostButton: {
+    paddingHorizontal: 6,
+    height: 24,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mergedGhostText: { color: P.muted, fontSize: 12, fontWeight: '500' },
+  worktreeIconButton: {
+    width: 26,
+    height: 24,
+    borderRadius: 6,
+    backgroundColor: P.neutralFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  autoCleanedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
   addButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 28, borderRadius: 7 },
   addField: { marginTop: 6, marginBottom: 4 },
   addInput: {

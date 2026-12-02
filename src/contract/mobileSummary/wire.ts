@@ -128,8 +128,8 @@ export type MobileSummaryWireSession = {
     app?: string;
     message?: string;
   };
-  /** Branch of the session's cwd; Copy Branch reads it (`GxserverPresentationSessionGitStatus`). */
-  gitStatus?: { branch?: string | null };
+  /** Branch and diff counts of the session's cwd (`GxserverPresentationSessionGitStatus`). */
+  gitStatus?: { branch?: string | null; additions?: number | null; deletions?: number | null };
   /** What a work-mode session is linked to (`GxserverPresentationSessionWork`); absent outside work mode. */
   work?: unknown;
   /** A Claude cloud session's record (`PresentationClaudeCloud`); absent for every other session. */

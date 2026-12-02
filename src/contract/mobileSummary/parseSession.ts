@@ -260,6 +260,10 @@ export function parseSession(value: unknown): GhostexSession | null {
     isPinned: boolValue(value, 'isPinned', false) || value.isChief === true,
     isParked: boolValue(value, 'isParked', false),
     gitBranch: isObject(value.gitStatus) ? trimmedValue(value.gitStatus, 'branch') : '',
+    gitDirty:
+      isObject(value.gitStatus) &&
+      ((typeof value.gitStatus.additions === 'number' && value.gitStatus.additions > 0) ||
+        (typeof value.gitStatus.deletions === 'number' && value.gitStatus.deletions > 0)),
     work: parseSessionWork(value.work) ?? undefined,
     claudeCloud: parseClaudeCloud(value.claudeCloud),
     links: parseSessionLinks(value.links),

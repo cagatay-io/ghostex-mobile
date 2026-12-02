@@ -100,6 +100,8 @@ export type GhostexSession = {
   isParked?: boolean;
   /** The git probe's branch for the session's cwd ('' when none); Copy Branch falls back to it. */
   gitBranch?: string;
+  /** True when the git probe reports uncommitted additions or deletions in the session's cwd. */
+  gitDirty?: boolean;
   /** Present only for a session of a project with work mode on. */
   work?: GhostexSessionWork;
   /** Present only for a Claude cloud session (claudeCloud.ts). */
