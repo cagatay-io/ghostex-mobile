@@ -121,6 +121,8 @@ export function ModelMenuSheet({
   const scrollUntil = useRef(0);
   /** Set when the Legacy models list is opened, so its toggle and models scroll into view once drawn. */
   const scrollToLegacy = useRef(false);
+  const dispatchRef = useRef(dispatch);
+  dispatchRef.current = dispatch;
 
   useEffect(() => {
     if (!visible) return;
@@ -132,8 +134,8 @@ export function ModelMenuSheet({
     setQuery('');
     setModeOpen(false);
     scrollUntil.current = Date.now() + SCROLL_WINDOW_MS;
-    dispatch({ type: 'modelMenuView', tab: null, query: '' });
-  }, [visible, dispatch]);
+    dispatchRef.current({ type: 'modelMenuView', tab: null, query: '' });
+  }, [visible]);
 
   const tab = str(menu, 'tab');
   useEffect(() => {
