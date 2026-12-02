@@ -93,9 +93,9 @@ function letter(index: number): string {
 /** The form's own notes box's hint; desktop (question_form.rs) says the same. */
 const NOTES_PLACEHOLDER = 'Anything else? (optional)';
 
-function placeholder(question: JsonRecord | null, draft: JsonRecord | null): string {
+function placeholder(question: JsonRecord | null, hasPick: boolean): string {
   if (question?.text === true) return str(question, 'placeholder') || 'Your answer (optional)';
-  return draft?.otherPicked === true ? 'What would you prefer instead? (optional)' : 'Note (optional)';
+  return hasPick ? 'Add a note (optional)' : 'Or type your own answer';
 }
 
 /** The form, outlined for a moment when the Previous question pill or a Q-tag link lands on it. */
@@ -187,7 +187,6 @@ export function QuestionFormCard({ id, source }: { id: string; source: string })
         draft={obj(drafts[index])}
         core={core}
         rev={revOf(index)}
-        otherLabel={str(form, 'otherLabel')}
         enabled={enabled}
         answered={phase === 'answered'}
       />
@@ -681,7 +680,6 @@ function FormQuestion({
   draft,
   core,
   rev,
-  otherLabel,
   enabled,
   answered,
 }: {
@@ -692,7 +690,6 @@ function FormQuestion({
   /** The core that holds the question's box, and how many dictations it holds in the document (the form's `core` and `dictated`). */
   core: string;
   rev: number;
-  otherLabel: string;
   enabled: boolean;
   answered: boolean;
 }) {
@@ -793,18 +790,6 @@ function FormQuestion({
             />
           ))
         : null}
-      {!isText ? (
-        <AskOption
-          keyLabel={letter(choices.length)}
-          label={otherLabel}
-          picked={draft?.otherPicked === true}
-          multiple={multiple}
-          other
-          enabled={enabled}
-          answered={answered}
-          onPress={() => pick(choices.length)}
-        />
-      ) : null}
       {enabled ? (
         <FormBox
           formId={formId}
@@ -821,7 +806,7 @@ function FormQuestion({
             <TextInput
               multiline
               value={text}
-              placeholder={placeholder(question, draft)}
+              placeholder={placeholder(question, picked.size > 0)}
               placeholderTextColor={theme.placeholder}
               onFocus={() => {
                 reveal();
@@ -847,7 +832,11 @@ function FormQuestion({
         </FormBox>
       ) : written.trim().length > 0 ? (
         <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
-          {isText ? written : `Note: ${written}`}
+          {isText ? written : picked.size === 0 ? `Other: ${written}` : `Note: ${written}`}
+        </Text>
+      ) : draft?.otherPicked === true ? (
+        <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
+          Other
         </Text>
       ) : skipped ? (
         <Text style={[styles.detail, { color: theme.muted }]}>Skipped</Text>
