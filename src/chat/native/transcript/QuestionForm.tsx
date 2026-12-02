@@ -93,9 +93,9 @@ function letter(index: number): string {
 /** The form's own notes box's hint; desktop (question_form.rs) says the same. */
 const NOTES_PLACEHOLDER = 'Anything else? (optional)';
 
-function placeholder(question: JsonRecord | null): string {
+function placeholder(question: JsonRecord | null, hasPick: boolean): string {
   if (question?.text === true) return str(question, 'placeholder') || 'Your answer (optional)';
-  return 'Or type your own answer';
+  return hasPick ? 'Add a note (optional)' : 'Or type your own answer';
 }
 
 /** The form, outlined for a moment when the Previous question pill or a Q-tag link lands on it. */
@@ -806,7 +806,7 @@ function FormQuestion({
             <TextInput
               multiline
               value={text}
-              placeholder={placeholder(question)}
+              placeholder={placeholder(question, picked.size > 0)}
               placeholderTextColor={theme.placeholder}
               onFocus={() => {
                 reveal();

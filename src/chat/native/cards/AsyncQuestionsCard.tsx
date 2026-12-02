@@ -93,7 +93,13 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
             submitBehavior="submit"
             returnKeyType="send"
             onSubmitEditing={() => dispatch({ type: 'asyncQuestionSend' })}
-            placeholder={options.length > 0 ? 'Or type your own answer' : 'Write your answer…'}
+            placeholder={
+              options.length > 0
+                ? state.selected.length > 0
+                  ? 'Add a note (optional)'
+                  : 'Or type your own answer'
+                : 'Write your answer…'
+            }
             placeholderTextColor={P.placeholder}
           />
           {state.error.length > 0 ? <ErrorLine message={state.error} /> : null}
