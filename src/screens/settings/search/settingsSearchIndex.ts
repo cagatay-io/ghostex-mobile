@@ -105,18 +105,19 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'theme',
     section: 'settings:theme:appearance',
-    title: 'Appearance',
-    description: 'System follows your phone’s light or dark mode.',
+    title: 'Ghostex uses',
+    description: 'Dark, Light, or Auto, which follows your phone’s light or dark mode.',
     catalog: 'sidebarTheme',
-    options: ['System', 'Dark', 'Light'],
-    keywords: ['dark mode', 'light mode', 'interface'],
+    options: ['Dark', 'Light', 'Auto'],
+    keywords: ['appearance', 'dark mode', 'light mode', 'system', 'interface', 'dark setup', 'light setup'],
   },
   {
     page: 'theme',
     section: 'settings:theme:colours',
     group: 'Colours',
     title: 'Dark mode colour',
-    description: 'The colour of the app in dark mode.',
+    description: 'The colour of the app in dark mode (the Dark setup).',
+    anchor: header('Colours'),
     catalog: 'darkThemePreset',
   },
   {
@@ -124,7 +125,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:colours',
     group: 'Colours',
     title: 'Light mode colour',
-    description: 'The colour of the app in light mode.',
+    description: 'The colour of the app in light mode (the Light setup).',
+    anchor: header('Colours'),
     catalog: 'lightThemePreset',
   },
   {
@@ -178,7 +180,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'theme',
     section: 'settings:theme:reset',
     title: 'Reset to default',
-    description: 'Restores default colours, artwork settings, and fine-tune overrides on this phone.',
+    description: 'Restores the shown setup’s default colours, artwork settings, and fine-tune overrides on this phone.',
     keywords: ['reset theme', 'default theme'],
   },
   {
@@ -202,6 +204,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:chat-terminal',
     group: 'Terminal palettes',
     title: 'Terminal palette in dark mode',
+    anchor: header('Terminal palettes'),
     catalog: 'terminalGhosttyTheme',
   },
   {
@@ -209,6 +212,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:chat-terminal',
     group: 'Terminal palettes',
     title: 'Terminal palette in light mode',
+    anchor: header('Terminal palettes'),
     catalog: 'terminalGhosttyLightTheme',
   },
   {
