@@ -22,6 +22,9 @@
  * (patches/expo-camera@58.0.10.patch, analyzers/ZxingQrAnalyzer.kt) then links ZXing core and reads
  * QR codes with it. Set here rather than with expo-camera's `barcodeScannerEnabled` option, which also
  * writes the Podfile property and drops a pod from the iPhone app; iOS keeps Apple's scanner as is.
+ * Expo links expo-camera as a prebuilt AAR from its bundled Maven repo, whose POM brings ML Kit back and
+ * which holds no patch, so package.json's `expo.autolinking.android.buildFromSource` builds it from the
+ * patched source; neither the property nor the patch does anything without that.
  *
  * The keep rules for the libraries our own module links (sshj, BouncyCastle,
  * the gomobile bridge) are consumer rules of that module
