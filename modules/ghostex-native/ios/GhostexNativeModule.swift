@@ -1133,6 +1133,11 @@ public class GhostexNativeModule: Module {
             }
         }.runOnQueue(.main)
 
+        // Share into Ghostex (GhostexShareInbox.swift): what the share extension left in the App Group.
+        AsyncFunction("takeSharedItems") { () -> [[String: String]] in
+            GhostexShareInbox.take()
+        }
+
         // MARK: File upload
 
         AsyncFunction("uploadFile") { (machineId: String, localPath: String, remotePath: String) async throws in
