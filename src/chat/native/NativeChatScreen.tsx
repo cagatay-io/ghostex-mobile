@@ -60,6 +60,8 @@ import { useGbotOfChat } from '../../voice/gbotCall';
 import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
+import { offersSwitchToTerminalBased } from '../../settings/experience';
+import { useSettingsStore } from '../../settings/store';
 import GbotSettingsHost from '../../screens/sessions-screen/GbotSettingsHost';
 import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettingsSheet';
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
@@ -509,6 +511,8 @@ export default function NativeChatScreen({
   const openSwitchToTerminal = useCallback(
     (fromSheet: boolean) => {
       if (switchingHostMode) return;
+      // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
+      if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
       if (fromSheet && Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), HANDOFF_OPEN_DELAY_MS);
       else setSwitchToTerminalAsked(true);
     },
