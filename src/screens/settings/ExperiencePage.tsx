@@ -9,7 +9,11 @@ import {
 } from '../../settings/experience';
 import { useSettingsStore } from '../../settings/store';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
+import { Caption, PickerRow, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
+import { LANGUAGES } from '../../i18n';
+
+/** Each language in its own name, never translated. */
+const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, name }) => ({ value: code, label: name }));
 
 const OPTIONS = EXPERIENCE_PRESETS.map(({ value, label }) => ({ value, label }));
 
@@ -34,6 +38,20 @@ export default function ExperiencePage() {
 
   return (
     <SettingsScreenLayout>
+      {/*
+        CDXC:Languages 2026-12-03 DECISION: the user picked "A Language row in Settings" (Q5830, "settings only"): the
+        first row of Settings › Experience, as on the computer, with no prompt offering a language; English until one is
+        picked (Q5831). Each language is listed in its own name.
+      */}
+      <SettingsSection name="settings:experience:language">
+        <PickerRow
+          label="Language"
+          subtitle="The language of Ghostex's own menus and settings. Chats and what agents write stay as they are."
+          value={settings.language}
+          options={LANGUAGE_OPTIONS}
+          onChange={(next) => setSetting('language', next)}
+        />
+      </SettingsSection>
       <SettingsSection name="settings:experience:preset">
         <SectionHeader title="Experience" />
         <SegmentedRow

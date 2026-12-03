@@ -4,7 +4,8 @@
  */
 
 /** Machines list (docs/2026-09-03/mobile-setup/mobile-07-machines.html). */
-export const MachinesCopy = {
+import { localized } from '../i18n';
+export const MachinesCopy = localized({
   title: 'Machines',
   badge: {
     connected: 'Connected',
@@ -55,14 +56,14 @@ export const MachinesCopy = {
       button: 'Type details',
     },
   },
-} as const;
+} as const);
 
 /**
  * Per-OS "turn on SSH access" instructions, mirroring `SSH_INSTRUCTIONS` in
  * docs/2026-09-03/mobile-setup/shared.js. "Remote Login" appears only inside
  * the macOS path, because that is the name of the switch the user has to find.
  */
-export const SshAccessCopy = {
+export const SshAccessCopy = localized({
   routeTitle: 'SSH access',
   osLabels: { macos: 'macOS', windows: 'Windows', linux: 'Linux' },
   done: 'Done',
@@ -94,10 +95,10 @@ export const SshAccessCopy = {
       note: 'Or let Ghostex do it: on the computer, Settings → Remote → Turn on SSH access. It asks for sudo once.',
     },
   },
-} as const;
+} as const);
 
 /** The manual Tailscale form (docs/2026-09-03/mobile-setup/mobile-04-tailscale.html). */
-export const TailscaleFormCopy = {
+export const TailscaleFormCopy = localized({
   navTitle: 'Tailscale',
   eyebrow: 'Connect your computer',
   title: 'Connect over Tailscale',
@@ -197,7 +198,7 @@ export const TailscaleFormCopy = {
       `Reached ${name}. SSH as ${user} works, but Ghostex is not installed for this user.`,
   },
   connect: 'Connect',
-} as const;
+} as const);
 
 /**
  * Use SSH details (Add a computer's quiet link beside "Other ways to connect"): the computer's address, username and
@@ -209,7 +210,7 @@ export const TailscaleFormCopy = {
  * host, SSH username, SSH password, "Enter a machine name and SSH host first.", the Tailscale code hint), from
  * apps/desktop/src/app/window/settings_modal/tabs/remote/machines.rs and model.rs in the Ghostex repo.
  */
-export const SshDetailsFormCopy = {
+export const SshDetailsFormCopy = localized({
   navTitle: 'SSH details',
   title: 'Use SSH details',
   lede: 'Enter the other computer’s address and the username and password you sign in with there.',
@@ -230,7 +231,7 @@ export const SshDetailsFormCopy = {
     tailscaleCode: 'That is a Tailscale code. Use SSH details with its Tailscale name or IP instead.',
     easyConnectCode: 'That is an Easy Connect code. Use Paste a code instead.',
   },
-} as const;
+} as const);
 
 /**
  * A computer's page (Machines > a computer): its state and Approvals on top, the devices that can reach it next,
@@ -240,7 +241,7 @@ export const SshDetailsFormCopy = {
  * The user picked the suggested computer page on the pairing page (Q2191): "State, approvals and devices first;
  * the rest behind rows. Nothing to save." Only the row pages that edit something (name, Advanced) have Save.
  */
-export const ComputerPageCopy = {
+export const ComputerPageCopy = localized({
   status: {
     connected: 'Connected',
     failed: "Can't reach it",
@@ -303,10 +304,10 @@ export const ComputerPageCopy = {
     linkComputers: 'Connect to another computer',
   },
   pairAgain: 'Pair again',
-} as const;
+} as const);
 
 /** Edit machine (docs/2026-09-03/mobile-setup/mobile-08-edit-machine.html). */
-export const EditMachineCopy = {
+export const EditMachineCopy = localized({
   save: 'Save',
   cancel: 'Cancel',
   connectionLabel: 'Connection',
@@ -413,10 +414,10 @@ export const EditMachineCopy = {
       `${name} is removed from this phone, along with its saved password and pairing key. ${asksComputer ? `If ${name} can be reached, it also stops sending push notifications. Nothing else changes on the computer.` : 'Nothing changes on the computer.'}`,
     confirm: 'Remove',
   },
-} as const;
+} as const);
 
 /** Can't reach (docs/2026-09-03/mobile-setup/mobile-09-cant-reach.html). */
-export const CantReachCopy = {
+export const CantReachCopy = localized({
   eyebrow: 'Connection failed',
   title: (name: string) => `Can't reach ${name}`,
   lastReached: (recency: string) => `Last reached ${recency}.`,
@@ -509,4 +510,4 @@ export const CantReachCopy = {
   copyDiagnostics: 'Copy diagnostics and share them in Discord.',
   diagnosticsCopied: 'Diagnostics copied.',
   retry: 'Retry',
-} as const;
+} as const);

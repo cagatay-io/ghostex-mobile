@@ -14,6 +14,7 @@ import { keepingCrashReports, setKeepingCrashReports } from '../feedback/crashRe
 import type { AttentionAlertsFor } from '../notifications/attentionAlerts';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { sanitizeLanguage, setLanguage, type LanguageCode } from '../i18n';
 
 import type { CursorStyle } from '../../modules/ghostex-native/src/GhostexNative.types';
 import {
@@ -246,6 +247,8 @@ export type GhostexSettings = ThemeColourSettings & {
   chatComposerModePicker: boolean;
   chatComposerTerminalButton: boolean;
   chatComposerContextRing: boolean;
+  /** The language of the app's own words (src/i18n); English until one is picked in Settings › Experience. */
+  language: LanguageCode;
   /**
    * This phone's own Quiet View, set by Settings › Experience's Chat row; `null` (the default) draws each chat with
    * its computer's (gx-chat-core `quiet_view.rs`).
@@ -440,6 +443,7 @@ export function defaultSettings(): GhostexSettings {
     chatComposerModePicker: true,
     chatComposerTerminalButton: true,
     chatComposerContextRing: true,
+    language: 'en',
     chatQuietView: null,
     sessionsShowProjectIcons: true,
     sessionsShowAgentIcons: true,
@@ -821,6 +825,7 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     chatComposerModePicker: bool('chatComposerModePicker', defaults.chatComposerModePicker),
     chatComposerTerminalButton: bool('chatComposerTerminalButton', defaults.chatComposerTerminalButton),
     chatComposerContextRing: bool('chatComposerContextRing', defaults.chatComposerContextRing),
+    language: sanitizeLanguage(record.language),
     chatQuietView: sanitizePhoneQuietView(record.chatQuietView),
     sessionsShowProjectIcons: bool('sessionsShowProjectIcons', defaults.sessionsShowProjectIcons),
     sessionsShowAgentIcons: bool('sessionsShowAgentIcons', defaults.sessionsShowAgentIcons),
@@ -904,6 +909,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     } catch {
       // Corrupt persisted settings fall back to defaults.
     }
+    setLanguage(settings.language);
     set({ hydrated: true, settings, crashReportsKept: keepingCrashReports() });
   },
 
@@ -913,6 +919,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
 
   patchSettings: (patch) => {
     const settings = { ...get().settings, ...patch };
+    // The new language first, so every screen this change redraws reads its words in it.
+    setLanguage(settings.language);
     set({ settings });
     void (async () => {
       try {

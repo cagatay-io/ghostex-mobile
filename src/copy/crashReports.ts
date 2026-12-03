@@ -4,7 +4,8 @@
  * size limit; the same rules apply (no em dashes, the card rule for notices).
  */
 
-export const CrashReportsSettingsCopy = {
+import { localized } from '../i18n';
+export const CrashReportsSettingsCopy = localized({
   /** Settings › Connection › Troubleshooting, under Logs, and the page's title. */
   title: 'Crash reports',
   rowDescription: 'Saved when Ghostex closed unexpectedly. Copy, share or delete them.',
@@ -51,7 +52,7 @@ export const CrashReportsSettingsCopy = {
   },
   /** Settings search: other words the rows are found by. */
   searchWords: ['crash', 'crashes', 'crash log', 'closed unexpectedly'],
-} as const;
+} as const);
 
 /** "3 reports on this phone are", and for one report "1 report on this phone is". */
 function reportsAre(count: number): string {
