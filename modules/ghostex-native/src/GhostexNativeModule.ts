@@ -246,6 +246,9 @@ declare class GhostexNativeModule extends NativeModule<GhostexNativeEvents> {
    */
   shareFile(fileUri: string): Promise<void>;
 
+  /** Play a short native alert sound (terminal bell beep or attention alert). */
+  playAlertSound(kind: TerminalAlertSoundKind): Promise<void>;
+
   /**
    * Share into Ghostex: what another app shared with Ghostex and nothing has taken yet, oldest first, and it is gone
    * from the waiting place after this. Android reads the share sheet's intent (the launch one, or the one
@@ -253,9 +256,6 @@ declare class GhostexNativeModule extends NativeModule<GhostexNativeEvents> {
    * the App Group and moves its files into the cache. Empty when nothing waits.
    */
   takeSharedItems(): Promise<SharedItemRecord[]>;
-
-  /** Play a short native alert sound (terminal bell beep or attention alert). */
-  playAlertSound(kind: TerminalAlertSoundKind): Promise<void>;
 
   /**
    * Make the attached view first responder and show the soft keyboard. Resolves true when the terminal holds
