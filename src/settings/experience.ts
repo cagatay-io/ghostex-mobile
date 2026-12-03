@@ -158,6 +158,20 @@ export function experiencePatch(preset: ExperiencePreset): AreaSettings {
   return Object.assign({}, ...EXPERIENCE_AREAS.map((area) => area.presets[preset]));
 }
 
+/**
+ * Whether a Native chat offers Switch to Terminal-based: not while the whole of Experience is on Regular.
+ *
+ * CDXC:Experience 2026-12-03 DECISION:
+ * User: "when user picks "Regular" experience please don't show this [Switch to Terminal-based] just show switching
+ * from terminal based to native, not other way around". The computer's rule (packages/settings-catalog/src/
+ * experience.rs `offers_switch_to_terminal_based`) on this phone's own Experience: on Regular the chat core drops a
+ * Native chat's Switch to Terminal-based row and its cards' Terminal view buttons, and the chat screen ignores a
+ * request that still asks (NativeChatScreen.tsx). Switch to Native stays; Chill and Advanced keep both.
+ */
+export function offersSwitchToTerminalBased(settings: GhostexSettings): boolean {
+  return overallPreset(settings) !== 'regular';
+}
+
 /** The chat core's `composerRow` switches (gx-chat-core `composer/row.rs`); the phone has no Maximize. */
 export function composerRowSettings(settings: GhostexSettings) {
   return {
@@ -165,5 +179,6 @@ export function composerRowSettings(settings: GhostexSettings) {
     terminalButton: settings.chatComposerTerminalButton,
     contextRing: settings.chatComposerContextRing,
     maximize: true,
+    switchToTerminalBased: offersSwitchToTerminalBased(settings),
   };
 }
