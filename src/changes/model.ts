@@ -12,7 +12,53 @@
  * SEE-ALSO: apps/desktop/src/app/native_changes/model.rs, apps/desktop/src/app/native_changes/tokens.rs
  */
 
-export type ChangesScope = 'main' | 'uncommitted';
+/**
+ * `branch` compares with `ChangesCompare.branch` and `commit` shows `ChangesCompare.commit` alone
+ * (gxserver `ChangesScope::Branch` and `Commit`).
+ *
+ * CDXC:Changes 2026-12-03 DECISION:
+ * User (28 Nov chat features page, Q5407 "Diff against a chosen branch or one commit", Build now;
+ * 3 Dec Q5914 "In the scope menu", Q5915 "Same on the phone now"). The scope menu adds Against a
+ * branch and One commit, each opening a filterable list, as the desktop's
+ * (apps/desktop/src/app/native_changes/render.rs).
+ */
+export type ChangesScope = 'main' | 'uncommitted' | 'branch' | 'commit';
+
+/** One commit the One commit list offers (`changesRefs`). */
+export type ChangesRefCommit = { sha: string; short: string; subject: string; author: string; date: string };
+
+/** What Against a branch and One commit pick from (gxserver `changesRefs`). */
+export type ChangesRefs = {
+  branches: { name: string; remote: boolean }[];
+  commits: ChangesRefCommit[];
+};
+
+/** The branch or commit a `branch` or `commit` scope reads. */
+export type ChangesCompare = { branch: string | null; commit: ChangesRefCommit | null };
+
+export function changesRefsFrom(answer: unknown): ChangesRefs {
+  const record = typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {};
+  const objects = (value: unknown): Record<string, unknown>[] =>
+    Array.isArray(value)
+      ? value.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+      : [];
+  const text = (item: Record<string, unknown>, key: string): string =>
+    typeof item[key] === 'string' ? (item[key] as string) : '';
+  return {
+    branches: objects(record.branches)
+      .map((item) => ({ name: text(item, 'name'), remote: item.remote === true }))
+      .filter((branch) => branch.name.length > 0),
+    commits: objects(record.commits)
+      .map((item) => ({
+        sha: text(item, 'sha'),
+        short: text(item, 'short'),
+        subject: text(item, 'subject'),
+        author: text(item, 'author'),
+        date: text(item, 'date'),
+      }))
+      .filter((commit) => commit.sha.length > 0),
+  };
+}
 export type FileStatus = 'added' | 'deleted' | 'modified';
 export type LineKind = 'context' | 'added' | 'removed';
 

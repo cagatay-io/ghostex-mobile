@@ -13,6 +13,12 @@
  * session's project.
  *
  * CDXC:Changes 2026-10-27 DECISION: User: "i don't like "Uncommited" and "Against main" being shown as 2 buttons, should just be a toggle button on the right side that toggles these 2 states and should be clearer name". They picked the dropdown-style button (Q650 "dropdown") named "Whole branch & Uncommitted only" (Q651), and the phone gets the same as the desktop (Q652 "same").
+ *
+ * CDXC:Changes 2026-12-03 DECISION:
+ * User (3 Dec Q5914 "In the scope menu", Q5915 "Same on the phone now"). The scope menu adds Against
+ * a branch and One commit; each opens a page of the menu with a filter and the branches or this
+ * branch's commits (gxserver `changesRefs`), as on the desktop. The button then reads "vs <branch>"
+ * or the commit's short hash. One commit shows the commit alone, so the commit bar is hidden there.
  * SEE-ALSO: apps/desktop/src/app/native_changes/view.rs, src/changes/model.ts
  */
 
@@ -20,14 +26,24 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Glyph } from '../chat/native/transcript/icons';
 import { MONO_FONT, themedStyles, useTranscriptTheme, type TranscriptTheme } from '../chat/native/transcript/theme';
 import { sessionChatRpc } from '../chat/rust/transport';
-import { ChangesUnsupportedError, readChanges } from '../changes/client';
+import { ChangesUnsupportedError, readChanges, readChangesRefs } from '../changes/client';
 import {
   buildRows,
   fileName,
@@ -41,7 +57,10 @@ import {
   withoutTestFiles,
   type ChangedFile,
   type ChangesAnswer,
+  type ChangesCompare,
   type ChangesData,
+  type ChangesRefCommit,
+  type ChangesRefs,
   type ChangesRow,
   type ChangesScope,
   type FileStatus,
@@ -275,39 +294,93 @@ function HiddenTestsLine({ count, onShow }: { count: number; onShow: () => void 
   );
 }
 
-const SCOPES: ChangesScope[] = ['main', 'uncommitted'];
-const scopeLabel = (scope: ChangesScope) => (scope === 'main' ? ChangesCopy.scopeMain : ChangesCopy.scopeUncommitted);
+const SCOPES: ChangesScope[] = ['main', 'uncommitted', 'branch', 'commit'];
+const scopeLabel = (scope: ChangesScope) =>
+  scope === 'main'
+    ? ChangesCopy.scopeMain
+    : scope === 'uncommitted'
+      ? ChangesCopy.scopeUncommitted
+      : scope === 'branch'
+        ? ChangesCopy.scopeBranch
+        : ChangesCopy.scopeCommit;
+const scopeDetail = (scope: ChangesScope, base: string) =>
+  scope === 'main'
+    ? ChangesCopy.scopeMainDetail(base)
+    : scope === 'uncommitted'
+      ? ChangesCopy.scopeUncommittedDetail
+      : scope === 'branch'
+        ? ChangesCopy.scopeBranchDetail
+        : ChangesCopy.scopeCommitDetail;
+/** The button's words: the scope's name, or "vs <branch>" and the commit's short hash once picked. */
+const scopeButtonLabel = (scope: ChangesScope, compare: ChangesCompare) =>
+  scope === 'branch' && compare.branch !== null
+    ? ChangesCopy.scopeAgainst(compare.branch)
+    : scope === 'commit' && compare.commit !== null
+      ? compare.commit.short
+      : scopeLabel(scope);
+/** Which cached answer a scope's read is (`answerCache`): a branch's and a commit's are their own. */
+const compareKey = (scope: ChangesScope, compare: ChangesCompare) =>
+  scope === 'branch' ? `branch:${compare.branch ?? ''}` : scope === 'commit' ? `commit:${compare.commit?.sha ?? ''}` : scope;
+
+function BackChevron({ color }: { color: string }) {
+  return (
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+      <Path d="M15 6l-6 6l6 6" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
 
 /** The scope's dropdown button at the right of the toolbar (the desktop's scope button). */
-function ScopeButton({ scope, open, onPress }: { scope: ChangesScope; open: boolean; onPress: () => void }) {
+function ScopeButton({
+  scope,
+  label,
+  open,
+  onPress,
+}: {
+  scope: ChangesScope;
+  label: string;
+  open: boolean;
+  onPress: () => void;
+}) {
   const styles = useStyles();
   const theme = useTranscriptTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${ChangesCopy.scopeMenu}: ${scopeLabel(scope)}`}
+      accessibilityLabel={`${ChangesCopy.scopeMenu}: ${label}`}
       accessibilityState={{ expanded: open }}
       onPress={onPress}
       style={({ pressed }) => [styles.scopeButton, (open || pressed) && { backgroundColor: theme.selectedFill }]}
     >
-      {scope === 'main' ? (
-        <GitBranchGlyph size={15} color={theme.muted} />
-      ) : (
+      {scope === 'uncommitted' ? (
         <PencilGlyph size={15} color={theme.muted} />
+      ) : (
+        <GitBranchGlyph size={15} color={theme.muted} />
       )}
-      <Text style={styles.scopeButtonText}>{scopeLabel(scope)}</Text>
+      <Text style={styles.scopeButtonText} numberOfLines={1}>
+        {label}
+      </Text>
       <Glyph name="chevron-down" size={13} color={theme.muted} />
     </Pressable>
   );
 }
 
-/** The scope button's menu: both scopes with a line on what each shows, the current one ticked. */
+/**
+ * The scope button's menu: every scope with a line on what it shows, the current one ticked.
+ * Against a branch and One commit open a page of the menu listing what to pick, with a filter.
+ */
 function ScopeMenu({
   scope,
   base,
   top,
   controlInset,
+  compare,
+  refs,
+  refsError,
+  onLoadRefs,
   onPick,
+  onPickBranch,
+  onPickCommit,
   onClose,
 }: {
   scope: ChangesScope;
@@ -315,11 +388,117 @@ function ScopeMenu({
   top: number;
   /** In a pane: under its button, off a book fold. */
   controlInset: PaneBarInset | undefined;
+  compare: ChangesCompare;
+  /** The branches and commits to pick from; null until read. */
+  refs: ChangesRefs | null;
+  refsError: string | null;
+  onLoadRefs: () => void;
   onPick: (scope: ChangesScope) => void;
+  onPickBranch: (branch: string) => void;
+  onPickCommit: (commit: ChangesRefCommit) => void;
   onClose: () => void;
 }) {
   const styles = useStyles();
   const theme = useTranscriptTheme();
+  const [page, setPage] = useState<'scopes' | 'branches' | 'commits'>('scopes');
+  const [filter, setFilter] = useState('');
+  const openPage = (next: 'branches' | 'commits') => {
+    setFilter('');
+    setPage(next);
+    onLoadRefs();
+  };
+  if (page !== 'scopes') {
+    const needle = filter.trim().toLowerCase();
+    const branches = page === 'branches' ? (refs?.branches ?? []).filter((branch) => branch.name.toLowerCase().includes(needle)) : [];
+    const commits =
+      page === 'commits'
+        ? (refs?.commits ?? []).filter(
+            (commit) =>
+              commit.subject.toLowerCase().includes(needle) ||
+              commit.short.toLowerCase().includes(needle) ||
+              commit.author.toLowerCase().includes(needle),
+          )
+        : [];
+    const nothing = refs !== null && branches.length === 0 && commits.length === 0;
+    return (
+      <>
+        <Pressable accessibilityLabel={ChangesCopy.scopeMenu} onPress={onClose} style={StyleSheet.absoluteFill} />
+        <View
+          style={[
+            styles.scopeMenu,
+            { top },
+            controlInset !== undefined && { right: styles.scopeMenu.right + controlInset.right },
+          ]}
+          accessibilityRole="menu"
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={ChangesCopy.scopeBack}
+            onPress={() => setPage('scopes')}
+            style={({ pressed }) => [styles.scopeBack, pressed && { backgroundColor: theme.controlPressed }]}
+          >
+            <BackChevron color={theme.muted} />
+            <Text style={styles.scopeItemTitle}>{page === 'branches' ? ChangesCopy.pickBranch : ChangesCopy.pickCommit}</Text>
+          </Pressable>
+          <TextInput
+            autoCapitalize="none"
+            autoCorrect={false}
+            placeholder={page === 'branches' ? ChangesCopy.filterBranches : ChangesCopy.filterCommits}
+            placeholderTextColor={theme.muted}
+            value={filter}
+            onChangeText={setFilter}
+            style={styles.scopeFilter}
+          />
+          <ScrollView style={styles.scopeList} keyboardShouldPersistTaps="handled">
+            {refsError !== null ? <Text style={styles.scopeListNote}>{refsError}</Text> : null}
+            {refs === null && refsError === null ? <Text style={styles.scopeListNote}>{ChangesCopy.refsLoading}</Text> : null}
+            {nothing ? <Text style={styles.scopeListNote}>{ChangesCopy.refsNoMatch}</Text> : null}
+            {branches.map((branch) => {
+              const selected = scope === 'branch' && compare.branch === branch.name;
+              return (
+                <Pressable
+                  key={branch.name}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected }}
+                  onPress={() => onPickBranch(branch.name)}
+                  style={({ pressed }) => [
+                    styles.scopeRefRow,
+                    (selected || pressed) && { backgroundColor: pressed ? theme.controlPressed : theme.selectedFill },
+                  ]}
+                >
+                  <Text style={styles.scopeRefTitle} numberOfLines={1}>
+                    {branch.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {commits.map((commit) => {
+              const selected = scope === 'commit' && compare.commit?.sha === commit.sha;
+              return (
+                <Pressable
+                  key={commit.sha}
+                  accessibilityRole="menuitem"
+                  accessibilityState={{ selected }}
+                  onPress={() => onPickCommit(commit)}
+                  style={({ pressed }) => [
+                    styles.scopeRefRow,
+                    (selected || pressed) && { backgroundColor: pressed ? theme.controlPressed : theme.selectedFill },
+                  ]}
+                >
+                  <Text style={styles.scopeRefTitle} numberOfLines={1}>
+                    {commit.subject}
+                  </Text>
+                  <Text style={styles.scopeItemDetail} numberOfLines={1}>
+                    {[commit.short, commit.author].filter((part) => part.length > 0).join(' · ')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </>
+    );
+  }
   return (
     <>
       <Pressable accessibilityLabel={ChangesCopy.scopeMenu} onPress={onClose} style={StyleSheet.absoluteFill} />
@@ -338,7 +517,7 @@ function ScopeMenu({
               key={value}
               accessibilityRole="menuitem"
               accessibilityState={{ selected }}
-              onPress={() => onPick(value)}
+              onPress={() => (value === 'branch' ? openPage('branches') : value === 'commit' ? openPage('commits') : onPick(value))}
               style={({ pressed }) => [
                 styles.scopeItem,
                 (selected || pressed) && { backgroundColor: pressed ? theme.controlPressed : theme.selectedFill },
@@ -359,10 +538,13 @@ function ScopeMenu({
               </View>
               <View style={styles.scopeItemText}>
                 <Text style={styles.scopeItemTitle}>{scopeLabel(value)}</Text>
-                <Text style={styles.scopeItemDetail}>
-                  {value === 'main' ? ChangesCopy.scopeMainDetail(base) : ChangesCopy.scopeUncommittedDetail}
-                </Text>
+                <Text style={styles.scopeItemDetail}>{scopeDetail(value, base)}</Text>
               </View>
+              {value === 'branch' || value === 'commit' ? (
+                <View style={styles.scopeCheck}>
+                  <Glyph name="chevron-right" size={13} color={theme.muted} />
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -543,6 +725,10 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
   const machineRef = useRef(machine);
   machineRef.current = machine;
   const [scope, setScope] = useState<ChangesScope>('main');
+  const [compare, setCompare] = useState<ChangesCompare>({ branch: null, commit: null });
+  /** What Against a branch and One commit list, read when either page first opens. */
+  const [refs, setRefs] = useState<ChangesRefs | null>(null);
+  const [refsError, setRefsError] = useState<string | null>(null);
   const savedHideTests = useInventoryStore(
     (state) => state.inventoriesByMachineId[machineId]?.summary?.changesHideTestFiles === true,
   );
@@ -551,7 +737,7 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
   useEffect(() => setHideTests(savedHideTests), [savedHideTests]);
   const [scopeOpen, setScopeOpen] = useState(false);
   const [toolbarBottom, setToolbarBottom] = useState(50);
-  const cacheKey = `${machineId}\u0000${projectId}\u0000${scope}`;
+  const cacheKey = `${machineId}\u0000${projectId}\u0000${compareKey(scope, compare)}`;
   const [answer, setAnswer] = useState<ChangesAnswer | null>(() => answerCache.get(cacheKey) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -576,7 +762,7 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
     const current = generation.current;
     setLoading(true);
     setError(null);
-    readChanges(target, projectId, scope)
+    readChanges(target, projectId, scope, compare)
       .then((next) => {
         if (current !== generation.current) return;
         answerCache.set(cacheKey, next);
@@ -595,7 +781,7 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
       .finally(() => {
         if (current === generation.current) setLoading(false);
       });
-  }, [cacheKey, projectId, scope]);
+  }, [cacheKey, projectId, scope, compare]);
 
   useEffect(() => {
     refresh();
@@ -612,14 +798,32 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
   );
 
   const changeScope = useCallback(
-    (next: ChangesScope) => {
-      if (next === scope) return;
-      setAnswer(answerCache.get(`${machineId}\u0000${projectId}\u0000${next}`) ?? null);
+    (next: ChangesScope, nextCompare: ChangesCompare = compare) => {
+      if (next === scope && compareKey(next, nextCompare) === compareKey(scope, compare)) return;
+      setAnswer(answerCache.get(`${machineId}\u0000${projectId}\u0000${compareKey(next, nextCompare)}`) ?? null);
       setError(null);
+      setCompare(nextCompare);
       setScope(next);
     },
-    [machineId, projectId, scope],
+    [machineId, projectId, scope, compare],
   );
+  /** Reads the branches and commits to pick from, once per opening of the screen (again after a failure). */
+  const loadRefs = useCallback(() => {
+    const target = machineRef.current;
+    if (target === undefined || refs !== null) return;
+    setRefsError(null);
+    readChangesRefs(target, projectId)
+      .then(setRefs)
+      .catch((failure: unknown) =>
+        setRefsError(
+          failure instanceof ChangesUnsupportedError
+            ? ChangesCopy.oldCli
+            : failure instanceof Error
+              ? failure.message
+              : String(failure),
+        ),
+      );
+  }, [projectId, refs]);
 
   const allData: ChangesData | null = answer?.kind === 'repo' ? answer.data : null;
   const data = useMemo(
@@ -862,9 +1066,13 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
       return (
         <View style={styles.centered}>
           <Text style={styles.emptyTitle}>
-            {scope === 'uncommitted' || answer.data.onDefaultBranch
-              ? ChangesCopy.noUncommitted
-              : ChangesCopy.noChangesAgainstBase}
+            {scope === 'commit'
+              ? ChangesCopy.emptyCommit
+              : scope === 'branch' && compare.branch !== null
+                ? ChangesCopy.noChangesAgainstBranch(compare.branch)
+                : scope === 'uncommitted' || answer.data.onDefaultBranch
+                  ? ChangesCopy.noUncommitted
+                  : ChangesCopy.noChangesAgainstBase}
           </Text>
         </View>
       );
@@ -893,7 +1101,12 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
         {allData?.testPaths != null ? (
           <TestFilesButton hidden={hideTests} onPress={() => setHideTests((hidden) => !hidden)} />
         ) : null}
-        <ScopeButton scope={scope} open={scopeOpen} onPress={() => setScopeOpen((open) => !open)} />
+        <ScopeButton
+          scope={scope}
+          label={scopeButtonLabel(scope, compare)}
+          open={scopeOpen}
+          onPress={() => setScopeOpen((open) => !open)}
+        />
       </View>
       {error !== null ? (
         <View
@@ -937,7 +1150,7 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
         maxToRenderPerBatch={40}
         windowSize={15}
       />
-      {allData !== null && allData.repos.length > 0 && error === null ? (
+      {allData !== null && allData.repos.length > 0 && error === null && scope !== 'commit' ? (
         <RepoCommitBar data={allData} commit={commitRepos} bottomInset={bottomInset} />
       ) : null}
       {scopeOpen ? (
@@ -946,9 +1159,21 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
           base={data?.baseLabel ?? 'main'}
           top={toolbarBottom}
           controlInset={controlInset}
+          compare={compare}
+          refs={refs}
+          refsError={refsError}
+          onLoadRefs={loadRefs}
           onPick={(next) => {
             setScopeOpen(false);
             changeScope(next);
+          }}
+          onPickBranch={(branch) => {
+            setScopeOpen(false);
+            changeScope('branch', { ...compare, branch });
+          }}
+          onPickCommit={(commit) => {
+            setScopeOpen(false);
+            changeScope('commit', { ...compare, commit });
           }}
           onClose={() => setScopeOpen(false)}
         />
@@ -1073,6 +1298,30 @@ const useStyles = themedStyles((t) => ({
   scopeItemText: { flex: 1, minWidth: 0, gap: 2 },
   scopeItemTitle: { color: t.menuForeground, fontSize: 14, fontWeight: '500' },
   scopeItemDetail: { color: t.muted, fontSize: 12.5, lineHeight: 17 },
+  // Against a branch's and One commit's page: a back row, the filter and the list.
+  scopeBack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  scopeFilter: {
+    height: 34,
+    marginHorizontal: 6,
+    marginBottom: 4,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: t.controlBorder,
+    color: t.foreground,
+    fontSize: 14,
+  },
+  scopeList: { maxHeight: 320 },
+  scopeListNote: { color: t.muted, fontSize: 13, paddingHorizontal: 10, paddingVertical: 8 },
+  scopeRefRow: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8, gap: 2 },
+  scopeRefTitle: { color: t.menuForeground, fontSize: 14 },
   listHeading: {
     flexDirection: 'row',
     alignItems: 'center',
