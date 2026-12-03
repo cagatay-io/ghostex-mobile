@@ -14,25 +14,55 @@
  * saved it on before, unless the user turned it on with the switch. Settings › Voice turns it on as the PR made it.
  * WHY: The first build saved the whole setting, `enabled: true` included, on any change (volume, piece), so a saved
  * `true` alone does not say the user chose it; only a save from the switch itself marks `enabledByUser`.
+ *
+ * CDXC:VoiceMode 2026-12-03 DECISION: User (Q5945, "Do it"): only Calm Loop is built into the app; the other five
+ * pieces download the first time one plays in a call or is previewed, so the app is 3.26 MB smaller. Each comes from
+ * the phone's own update server by its SHA-256 (`<server>/v1/assets/<sha256>`, the same files the over-the-air
+ * updates use), into the app's document folder, and plays only once its size and SHA-256 match `music/downloads.json`.
+ * While a piece downloads, or the phone is offline, a call plays Calm Loop and switches to the piece once it is here;
+ * a failure is quiet (Calm Loop plays) and the next play tries again. Settings › Voice's preview waits for the
+ * download, saying how far it is on the piece's row, and never plays another piece in its place.
+ * WHY: The hashes ship inside the signed JavaScript bundle (expo-updates code signing, certs/certificate.pem), so a
+ * file that matches them is the one this release meant, whoever served it. `music/downloads.json` is one list for
+ * the app and the release tooling: ota-export.sh copies the files it names into the export and ota-publish.mjs
+ * uploads them (HEAD first) before it posts any manifest, so an update never reaches phones before its music does.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Asset } from 'expo-asset';
+import Constants from 'expo-constants';
+import { Directory, File, Paths } from 'expo-file-system';
 import { create } from 'zustand';
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { logAppEvent } from '../app/appLog';
+import MUSIC_DOWNLOADS from './music/downloads.json';
 
 export type WaitingMusicPieceId =
   'ambientRelaxingLoop' | 'heavenlyLoop' | 'slowStride' | 'calmLoop' | 'bossaTown' | 'coffeeHouseBump';
+
+/** A piece that is not built into the app: its file on the update server, found by its SHA-256. */
+export type WaitingMusicDownload = {
+  /** Its name in `music/` (and, with the first 8 of its SHA-256, on this phone). */
+  readonly file: string;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+};
 
 export type WaitingMusicPiece = {
   readonly id: WaitingMusicPieceId;
   readonly title: string;
   readonly author: string;
-  /** Metro's asset id of the bundled `.m4a`. */
-  readonly asset: number;
+  /** Metro's asset id of the bundled `.m4a` (Calm Loop), or the piece to download the first time it plays. */
+  readonly source: { readonly bundled: number } | { readonly download: WaitingMusicDownload };
 };
+
+/** `music/downloads.json`'s entry for `file`; the list and the pieces below are written together. */
+function download(file: string): { download: WaitingMusicDownload } {
+  const entry = (MUSIC_DOWNLOADS as readonly WaitingMusicDownload[]).find((candidate) => candidate.file === file);
+  if (entry === undefined) throw new Error(`music/downloads.json has no ${file}`);
+  return { download: entry };
+}
 
 /** The pieces, in Settings › Voice's order. */
 export const WAITING_MUSIC_PIECES: readonly WaitingMusicPiece[] = [
@@ -40,24 +70,22 @@ export const WAITING_MUSIC_PIECES: readonly WaitingMusicPiece[] = [
     id: 'ambientRelaxingLoop',
     title: 'Ambient Relaxing Loop',
     author: 'isaiah658',
-    asset: require('./music/ambient-relaxing-loop.m4a') as number,
+    source: download('ambient-relaxing-loop.m4a'),
   },
+  { id: 'heavenlyLoop', title: 'Heavenly Loop', author: 'isaiah658', source: download('heavenly-loop.m4a') },
+  { id: 'slowStride', title: 'Slow Stride', author: 'isaiah658', source: download('slow-stride.m4a') },
   {
-    id: 'heavenlyLoop',
-    title: 'Heavenly Loop',
-    author: 'isaiah658',
-    asset: require('./music/heavenly-loop.m4a') as number,
+    id: 'calmLoop',
+    title: 'Calm Loop',
+    author: 'wipics',
+    source: { bundled: require('./music/calm-loop.m4a') as number },
   },
-  { id: 'slowStride', title: 'Slow Stride', author: 'isaiah658', asset: require('./music/slow-stride.m4a') as number },
-  { id: 'calmLoop', title: 'Calm Loop', author: 'wipics', asset: require('./music/calm-loop.m4a') as number },
-  { id: 'bossaTown', title: 'Bossa Town', author: 'KarateStudios', asset: require('./music/bossa-town.m4a') as number },
-  {
-    id: 'coffeeHouseBump',
-    title: 'Coffee House Bump',
-    author: 'OatCog',
-    asset: require('./music/coffee-house-bump.m4a') as number,
-  },
+  { id: 'bossaTown', title: 'Bossa Town', author: 'KarateStudios', source: download('bossa-town.m4a') },
+  { id: 'coffeeHouseBump', title: 'Coffee House Bump', author: 'OatCog', source: download('coffee-house-bump.m4a') },
 ];
+
+/** The piece built into the app, played while another downloads or cannot. */
+const BUILT_IN_PIECE: WaitingMusicPieceId = 'calmLoop';
 
 export type WaitingMusicSettings = {
   enabled: boolean;
@@ -114,12 +142,18 @@ type WaitingMusicState = {
   loaded: boolean;
   /** The piece Settings › Voice previews now. */
   previewing: WaitingMusicPieceId | null;
+  /** Pieces downloading now (how far, 0 to 1), or whose last download failed; absent once one is here. */
+  downloads: Partial<Record<WaitingMusicPieceId, WaitingMusicDownloadState>>;
 };
+
+/** How a piece's download goes, for its row in Settings › Voice. */
+export type WaitingMusicDownloadState = { kind: 'downloading'; fraction: number } | { kind: 'failed' };
 
 export const useWaitingMusicStore = create<WaitingMusicState>(() => ({
   settings: WAITING_MUSIC_DEFAULTS,
   loaded: false,
   previewing: null,
+  downloads: {},
 }));
 
 let loading: Promise<WaitingMusicSettings> | null = null;
@@ -136,18 +170,21 @@ export function loadWaitingMusic(): Promise<WaitingMusicSettings> {
   return loading;
 }
 
+function pieceById(id: WaitingMusicPieceId): WaitingMusicPiece {
+  return WAITING_MUSIC_PIECES.find((candidate) => candidate.id === id) ?? WAITING_MUSIC_PIECES[0]!;
+}
+
 /**
- * The piece's file on this phone (expo-asset's copy), or null when this build or update has none.
+ * A built-in piece's file on this phone (expo-asset's copy), or null when this build or update has none.
  *
  * CDXC:VoiceMode 2026-11-26 WHY: expo-asset leaves the URI empty when it finds no local copy, and `downloadAsync()`
  * then answers `file:///`, a folder (CDXC:SessionChat 2026-11-02 in ChatCoreWebView.tsx), so both are taken as no file.
  */
-async function pieceFile(id: WaitingMusicPieceId): Promise<string | null> {
-  const piece = WAITING_MUSIC_PIECES.find((candidate) => candidate.id === id) ?? WAITING_MUSIC_PIECES[0];
+async function bundledFile(piece: WaitingMusicPiece, asset: number): Promise<string | null> {
   try {
-    const asset = Asset.fromModule(piece.asset);
-    if (asset.localUri == null && asset.uri === '') return null;
-    const downloaded = await asset.downloadAsync();
+    const found = Asset.fromModule(asset);
+    if (found.localUri == null && found.uri === '') return null;
+    const downloaded = await found.downloadAsync();
     const uri = downloaded.localUri ?? '';
     return uri === '' || uri.endsWith('/') ? null : uri;
   } catch (error) {
@@ -156,6 +193,112 @@ async function pieceFile(id: WaitingMusicPieceId): Promise<string | null> {
     );
     return null;
   }
+}
+
+/**
+ * The update server the pieces download from: the one this build's over-the-air updates come from
+ * (app.config.js, `GHOSTEX_OTA_SERVER` for a test build), else ota.ghostex.dev (development builds have none).
+ */
+function musicServer(): string {
+  const manifestUrl = Constants.expoConfig?.updates?.url;
+  const match = manifestUrl === undefined ? null : /^(.*)\/v1\/manifest\/[^/]+$/u.exec(manifestUrl);
+  return match?.[1] ?? 'https://ota.ghostex.dev';
+}
+
+function musicFolder(): Directory {
+  return new Directory(Paths.document, 'waiting-music');
+}
+
+/** Where a downloaded piece is kept: its name with the first 8 of its SHA-256, so a changed file is a new one. */
+function downloadedFile(item: WaitingMusicDownload): File {
+  return new File(musicFolder(), item.file.replace(/\.m4a$/u, `-${item.sha256.slice(0, 8)}.m4a`));
+}
+
+/** A downloaded piece's file when it is on this phone (only checked files get its name), else null. */
+function downloadedUri(item: WaitingMusicDownload): string | null {
+  try {
+    const file = downloadedFile(item);
+    return file.exists && file.size === item.sizeBytes ? file.uri : null;
+  } catch {
+    return null;
+  }
+}
+
+function setDownloadState(id: WaitingMusicPieceId, state: WaitingMusicDownloadState | undefined): void {
+  const downloads = { ...useWaitingMusicStore.getState().downloads };
+  if (state === undefined) delete downloads[id];
+  else downloads[id] = state;
+  useWaitingMusicStore.setState({ downloads });
+}
+
+/** Downloads running now, one per piece, whoever asked (a call, a preview, a pick in Settings). */
+const downloading = new Map<WaitingMusicPieceId, Promise<string | null>>();
+
+/**
+ * Downloads `piece` into the app's document folder and answers its file, or null when it failed (offline, the server,
+ * a size or SHA-256 that does not match). Never throws; a failure is logged, and the next play tries again.
+ */
+function downloadPiece(piece: WaitingMusicPiece, item: WaitingMusicDownload): Promise<string | null> {
+  const running = downloading.get(piece.id);
+  if (running !== undefined) return running;
+  const task = (async (): Promise<string | null> => {
+    const partial = new File(musicFolder(), `${item.file}.part`);
+    setDownloadState(piece.id, { kind: 'downloading', fraction: 0 });
+    try {
+      const folder = musicFolder();
+      if (!folder.exists) folder.create({ idempotent: true, intermediates: true });
+      if (partial.exists) partial.delete();
+      const file = await File.downloadFileAsync(`${musicServer()}/v1/assets/${item.sha256}`, partial, {
+        idempotent: true,
+        onProgress: ({ bytesWritten }) =>
+          setDownloadState(piece.id, {
+            kind: 'downloading',
+            fraction: Math.min(1, Math.max(0, bytesWritten / item.sizeBytes)),
+          }),
+      });
+      if (file.size !== item.sizeBytes) throw new Error(`it has ${file.size ?? 0} bytes, not ${item.sizeBytes}`);
+      const digest = (await file.digest('SHA-256')).toLowerCase();
+      if (digest !== item.sha256) throw new Error(`its SHA-256 is ${digest}, not ${item.sha256}`);
+      const destination = downloadedFile(item);
+      if (destination.exists) destination.delete();
+      file.moveSync(destination);
+      setDownloadState(piece.id, undefined);
+      logAppEvent(`Voice agent: downloaded the waiting music ${piece.title}`);
+      return destination.uri;
+    } catch (error) {
+      try {
+        if (partial.exists) partial.delete();
+      } catch {
+        // Left for the next download, which replaces it.
+      }
+      setDownloadState(piece.id, { kind: 'failed' });
+      logAppEvent(
+        `Voice agent: the waiting music ${piece.title} could not download (${error instanceof Error ? error.message : String(error)})`,
+      );
+      return null;
+    } finally {
+      downloading.delete(piece.id);
+    }
+  })();
+  downloading.set(piece.id, task);
+  return task;
+}
+
+/**
+ * The file `id` plays now: its own when built in or already downloaded; else Calm Loop's, with `download` the
+ * download of its own that started (the caller hands the piece over once that answers a file).
+ */
+async function playableFile(
+  id: WaitingMusicPieceId,
+): Promise<{ path: string | null; download: Promise<string | null> | null }> {
+  const piece = pieceById(id);
+  if ('bundled' in piece.source) return { path: await bundledFile(piece, piece.source.bundled), download: null };
+  const here = downloadedUri(piece.source.download);
+  if (here !== null) return { path: here, download: null };
+  const download = downloadPiece(piece, piece.source.download);
+  const builtIn = pieceById(BUILT_IN_PIECE);
+  const path = 'bundled' in builtIn.source ? await bundledFile(builtIn, builtIn.source.bundled) : null;
+  return { path, download };
 }
 
 /**
@@ -187,14 +330,27 @@ function runningCall(): string | null {
  */
 async function sendWaitingMusic(settings: WaitingMusicSettings, sent: number, session: string | null): Promise<void> {
   if (!waitingMusicSupported()) return;
-  const path = settings.enabled ? await pieceFile(settings.piece) : null;
-  if (sent !== generation || (session !== null && runningCall() !== session)) return;
+  const { path, download } = settings.enabled ? await playableFile(settings.piece) : { path: null, download: null };
+  const stale = (): boolean => sent !== generation || (session !== null && runningCall() !== session);
+  if (stale()) return;
   await GhostexNative.voiceSetWaitingMusic?.(
     settings.enabled && path !== null,
     settings.volumePercent / 100,
     path,
     session,
   );
+  // Calm Loop went over while the piece downloads: the piece follows once it is here, unless a newer change came or
+  // the call ended meanwhile (that one is handed what it needs itself).
+  void download
+    ?.then(async (file) => {
+      if (file === null || stale()) return;
+      await GhostexNative.voiceSetWaitingMusic?.(true, settings.volumePercent / 100, file, session);
+    })
+    .catch((error: unknown) =>
+      logAppEvent(
+        `Voice agent: the downloaded waiting music could not reach the call (${error instanceof Error ? error.message : String(error)})`,
+      ),
+    );
 }
 
 /**
@@ -269,7 +425,12 @@ export async function previewWaitingMusic(id: WaitingMusicPieceId): Promise<void
   stopWaitingMusicPreview();
   const run = previewRun;
   useWaitingMusicStore.setState({ previewing: id });
-  const path = await pieceFile(id);
+  // A piece not on this phone downloads first (its row says how far); the preview never plays another in its place.
+  const piece = pieceById(id);
+  const path =
+    'bundled' in piece.source
+      ? await bundledFile(piece, piece.source.bundled)
+      : (downloadedUri(piece.source.download) ?? (await downloadPiece(piece, piece.source.download)));
   // Stopped (Stop, or the page was left) or replaced while the file was looked up.
   if (run !== previewRun) return;
   if (path === null) {
