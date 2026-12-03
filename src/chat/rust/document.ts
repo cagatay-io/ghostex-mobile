@@ -1356,7 +1356,13 @@ export type SentHistoryItem = {
    * answers' envelope; `open` is the action that opens the page or shows the form. Absent from older cores and on a
    * message of words alone.
    */
-  answered?: { id: string; label: string; open: Json }[];
+  answered?: {
+    id: string;
+    /** `page` (a Live page) or `form` (a question form in the chat); absent from older cores, which read as a page. */
+    kind?: 'page' | 'form';
+    label: string;
+    open: Json;
+  }[];
   /** The words, links read as their labels, cut long; without the answers, so empty for a message that only answered. */
   preview: string;
   /** `{label, title}`: "14:03" and the full date. */

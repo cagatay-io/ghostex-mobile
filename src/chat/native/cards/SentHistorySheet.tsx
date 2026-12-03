@@ -13,8 +13,10 @@
  * back in the chat box (the pencil, since the back arrow is Rewind's), then Rewind to here and Fork
  * from here, the same actions a message's own menu runs (`MessageActions.tsx`).
  *
- * A message that answered a Live page or a form shows `Answered “<title>” page` instead of the answers' envelope, and a
- * tap opens that page (or shows the form) rather than putting anything in the chat box (CDXC:SessionChat 2026-12-03
+ * A message that answered a Live page or a form shows `Answered “<title>” page` instead of the answers' envelope, beside
+ * the mark the Inbox shows for that kind (a page's plain page, a form's tick list: `WorkCards.tsx`), and a card's own
+ * words get a gray chat bubble (CDXC:SessionChat 2026-12-03 DECISION, Q368, in the core's `composer/sent_history.rs`).
+ * A tap opens that page (or shows the form) rather than putting anything in the chat box (CDXC:SessionChat 2026-12-03
  * DECISION in the core's `composer/sent_history.rs`). On iOS that waits for the sheet to go, as the Resources list's
  * rows do (`ChatPills.tsx` `openModal`): a sheet presented while this one slides away is dropped.
  *
@@ -322,16 +324,21 @@ function SentCard({
             onLongPress={onLongPress}
             style={styles.answered}
           >
-            <Glyph name="list-check" size={13} color={answeredColor(P.light)} />
+            <Glyph name={line.kind === 'form' ? 'list-check' : 'file'} size={13} color={answeredColor(P.light)} />
             <Text style={styles.answeredLabel} numberOfLines={1}>
               {line.label}
             </Text>
           </Pressable>
         ))}
         {item.preview.length > 0 ? (
-          <Text style={styles.preview} numberOfLines={3}>
-            {item.preview}
-          </Text>
+          <View style={styles.words}>
+            <View style={styles.wordsGlyph}>
+              <Glyph name="message-circle" size={13} color={P.muted} />
+            </View>
+            <Text style={styles.wordsText} numberOfLines={3}>
+              {item.preview}
+            </Text>
+          </View>
         ) : null}
         {images.length > 0 || item.files.length > 0 ? (
           <View style={styles.attachments}>
@@ -428,7 +435,9 @@ const useStyles = themedStyles((P) => ({
   cardHeld: { borderColor: P.ink(0.2) },
   cardBody: { gap: 4, paddingHorizontal: 10, paddingVertical: 8 },
   time: { color: P.muted, fontSize: 11 },
-  preview: { color: P.foreground, fontSize: 13.5, lineHeight: 19 },
+  words: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  wordsGlyph: { height: 19, justifyContent: 'center' },
+  wordsText: { flex: 1, minWidth: 0, color: P.foreground, fontSize: 13.5, lineHeight: 19 },
   answered: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   answeredLabel: { flexShrink: 1, color: P.foreground, fontSize: 13.5, lineHeight: 19 },
   attachments: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingTop: 2 },
