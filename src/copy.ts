@@ -9,14 +9,15 @@
  * User decision: Ghostex-owned user-facing copy in the desktop, web, and mobile apps uses no em dashes; use punctuation that preserves the sentence's natural reading instead.
  */
 
+import { localized } from './i18n';
 import { gitHostTerms, type GitHostProvider } from './contract/gitProvider';
 import { plural } from './plural';
 
 /** The first screen, shown while no computer is saved: the app's name over the connect steps. */
-export const WelcomeCopy = {
+export const WelcomeCopy = localized({
   headline: 'Ghostex',
   subheadline: 'Your agents, from your pocket.',
-} as const;
+} as const);
 
 /**
  * The connect steps, the first screen's and Add a computer's: what to do on each device, in the words the
@@ -30,7 +31,7 @@ export const WelcomeCopy = {
  * sheet behind "Other ways to connect". The demo stays a small link on the first screen only, where App Review
  * finds it.
  */
-export const ConnectStartCopy = {
+export const ConnectStartCopy = localized({
   /** The title of the Add a computer screen (the sessions screen's + and its menu). */
   addTitle: 'Add a computer',
   steps: [
@@ -66,7 +67,7 @@ export const ConnectStartCopy = {
     paste: { title: 'Paste a code', detail: "When the camera can't scan it." },
     tailscale: { title: 'Use Tailscale', detail: "Type the computer's address and password." },
   },
-} as const;
+} as const);
 
 /**
  * Scan the code: one scanner for both code kinds, laid out as two steps with the camera as step 2.
@@ -78,7 +79,7 @@ export const ConnectStartCopy = {
  * still "Open the scanner" tile in the camera's place, until an in-app camera that can focus close up has been
  * tried on a real iPhone. The light is offered only where the in-app camera runs.
  */
-export const ScanCopy = {
+export const ScanCopy = localized({
   title: 'Scan the code',
   steps: {
     computer: { title: '1. On your computer', detail: 'Open the Ghostex menu and click Connect a Phone.' },
@@ -144,14 +145,14 @@ export const ScanCopy = {
     keyHint: 'Prefer an SSH key? Skip the password and set one up later under Edit machine → Advanced.',
     emptyPassword: 'Enter the password for this user on the computer.',
   },
-} as const;
+} as const);
 
 /**
  * After a code is scanned: the screen that waits for Approve on the computer, and the screen a failed pairing
  * stays on until the person acts. Each failure names what really happened, in the computer's own words for the
  * way back ("Connect a Phone").
  */
-export const PairingCopy = {
+export const PairingCopy = localized({
   checkTitle: 'Check your computer',
   checkLede: (computer: string) => `${computer} shows three words. If they are the same as these, click Approve there.`,
   waiting: 'Waiting for Approve on the computer…',
@@ -222,9 +223,9 @@ export const PairingCopy = {
   connectedSessions: (total: number, working: number) =>
     `${total} ${total === 1 ? 'session' : 'sessions'}${working > 0 ? `, ${working} working` : ''}`,
   dismiss: 'Dismiss',
-} as const;
+} as const);
 
-export const SessionCopy = {
+export const SessionCopy = localized({
   /** Row/menu title fallback when a session has no display title. */
   fallbackTitle: 'Ghostex Session',
   /** A worktree session's branch, as its badge reads to a screen reader (the Project list's row, a Session Wall tile). */
@@ -312,14 +313,14 @@ export const SessionCopy = {
   sessionsKindLabel: 'Sessions',
   unknownRecency: 'Unknown',
   attachCommandCopied: 'Attach command copied',
-} as const;
+} as const);
 
 /**
  * The session wall: the Sessions list's list/tiles switch on the unfolded iPhone Duo and its tiles (the session wall
  * design's words). A badge says in a word what the row's dot says by colour; waiting for approval, which
  * the design predates, takes the agents pane's words.
  */
-export const WallCopy = {
+export const WallCopy = localized({
   showList: 'Show as list',
   showTiles: 'Show as tiles',
   badge: {
@@ -340,13 +341,13 @@ export const WallCopy = {
     [title, status, worktree === undefined ? null : SessionCopy.inWorktree(worktree)]
       .filter((part) => part !== null)
       .join(', '),
-} as const;
+} as const);
 
 /**
  * Group sessions by tags: the Unified list's group headers, the switch in Sort & Filter and Settings, and the Session
  * Tags settings' status entries and reordering (the approved status-groups design's words).
  */
-export const SessionGroupsCopy = {
+export const SessionGroupsCopy = localized({
   switchLabel: 'Group sessions by tags',
   switchDetail: 'Group Unified by the Session Tags order. Change the order in Session Tags.',
   /** The switch's Settings search result while the Project sidebar is chosen, which does not show the switch. */
@@ -383,13 +384,13 @@ export const SessionGroupsCopy = {
     done: 'Done',
     moved: (name: string, position: number) => `${name} moved to position ${position}.`,
   },
-} as const;
+} as const);
 
 /**
  * The folded triage: the waiting sessions above the Sessions list on the iPhone Duo's outer display (the triage
  * design's words). Allow and Deny are the chat's approval card's labels.
  */
-export const TriageCopy = {
+export const TriageCopy = localized({
   /** The section for VoiceOver. */
   section: 'Waiting for you',
   heading: (count: number) => `Waiting for you · ${count}`,
@@ -422,10 +423,10 @@ export const TriageCopy = {
   answered: (label: string) => `Answered “${label}”`,
   sessionLine: (title: string, project: string) => (project.length > 0 ? `${title} · ${project}` : title),
   notSent: 'Not sent',
-} as const;
+} as const);
 
 /** Settings › Short Replies: the replies the folded triage offers on a waiting session. */
-export const ShortRepliesCopy = {
+export const ShortRepliesCopy = localized({
   pageTitle: 'Short Replies',
   pageDescription: 'Quick answers for waiting agents when folded.',
   intro: 'Shown on a waiting session when the phone is folded. A tap sends the text to that session.',
@@ -433,10 +434,10 @@ export const ShortRepliesCopy = {
   remove: (text: string) => `Remove “${text}”`,
   add: 'Add Reply',
   footer: 'Replies appear on the cards in this order. Empty entries are not kept.',
-} as const;
+} as const);
 
 /** The floating context menu (`ContextMenu.tsx`). */
-export const ContextMenuCopy = {
+export const ContextMenuCopy = localized({
   /** The dimmed screen around the menu, as VoiceOver names it: a tap on it closes the menu. */
   close: 'Close menu',
   /**
@@ -444,10 +445,10 @@ export const ContextMenuCopy = {
    * that it had gone in time: the work was dropped, not started (SessionsScreen.tsx `SESSION_MENU_DISMISS_LIMIT_MS`).
    */
   notStarted: "Didn't start, try again",
-} as const;
+} as const);
 
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
-export const SessionSearchCopy = {
+export const SessionSearchCopy = localized({
   buttonLabel: 'Search sessions',
   placeholder: 'Search sessions...',
   close: 'Close search',
@@ -461,10 +462,10 @@ export const SessionSearchCopy = {
   restoring: 'Restoring...',
   restoreFailed: (reason: string) => `Could not restore this session. ${reason}`,
   notRestorable: 'This session can no longer be restored.',
-} as const;
+} as const);
 
 /** Find Prompts (the GUI for `gx f`) and the prompt screen it opens. */
-export const FindPromptsCopy = {
+export const FindPromptsCopy = localized({
   title: 'Find Prompts',
   promptTitle: 'Prompt',
   placeholder: 'Search every prompt you have sent',
@@ -495,10 +496,10 @@ export const FindPromptsCopy = {
   resumeFailed: 'Could not resume.',
   forkFailed: 'Could not fork.',
   gone: 'This prompt is no longer in the results. Go back and search again.',
-} as const;
+} as const);
 
 /** STATE_CARD copy + status lines, sessions-drawer.md §5. */
-export const StateCardCopy = {
+export const StateCardCopy = localized({
   noMachines: {
     title: 'Add your computer',
     body: 'Add the computer that runs Ghostex and its sessions.',
@@ -525,22 +526,22 @@ export const StateCardCopy = {
     title: 'Nothing active right now',
     body: 'A project shows here while an agent works or waits in it, and for 8 hours after you last used it.',
   },
-} as const;
+} as const);
 
 /** The names of the path an Easy Connect link is on (`easyConnectRouteName` in machines/easyConnectPathModel.ts). */
-export const RouteNameCopy = {
+export const RouteNameCopy = localized({
   privateRelay: 'Private Relay',
   globalRelay: 'Global Relay',
   direct: 'Direct',
   sameNetwork: 'Same network',
-} as const;
+} as const);
 
 /**
  * Fall back to Easy Connect: the dialog the phone shows the first time it connects to a Tailscale or SSH computer that
  * can offer Easy Connect (src/components/security/EasyConnectFallbackAsk.tsx), and the switch on the computer's page
  * (CDXC:RemotePairing 2026-11-13 in src/machines/easyConnectRoute.ts). Neither answer is preselected.
  */
-export const EasyConnectFallbackCopy = {
+export const EasyConnectFallbackCopy = localized({
   askTitle: 'Fall back to Easy Connect?',
   /** `via` is how this phone reaches the computer otherwise: "Tailscale", or "SSH" for a plain SSH pairing. */
   askBody: (computer: string, via: string) =>
@@ -557,10 +558,10 @@ export const EasyConnectFallbackCopy = {
   computerOff: (computer: string) =>
     `Easy Connect is off on ${computer}. Turn it on in Ghostex Settings › Remote there.`,
   askAgain: 'Ask again',
-} as const;
+} as const);
 
 /** The Connections sheet (src/components/sessions/ConnectionsSheet.tsx) and the Sessions screen's computer icons. */
-export const ConnectionsCopy = {
+export const ConnectionsCopy = localized({
   title: 'Connections',
   summary: (counts: { failed: number; slow: number; fine: number }) =>
     [
@@ -600,19 +601,19 @@ export const ConnectionsCopy = {
   computers: 'Computers',
   noComputers: 'No computers yet.',
   troubleshooting: 'Troubleshooting',
-} as const;
+} as const);
 
 /** The Logs sheet (src/components/common/LogsSheet.tsx). */
-export const LogsCopy = {
+export const LogsCopy = localized({
   export: 'Export',
   exporting: 'Exporting…',
   exportFailed: "Couldn't export",
   subtitleNewest: (shown: number, total: number) =>
     `The newest ${shown} of ${plural(total, 'event', 'events')} on this phone. Copy, Export and Send take them all.`,
-} as const;
+} as const);
 
 /** Logs › Send to developer (src/components/common/SendLogsReview.tsx, src/feedback/logReport.ts). */
-export const SendLogsCopy = {
+export const SendLogsCopy = localized({
   button: 'Send to developer',
   title: 'Send these logs?',
   lede: 'They go to the Ghostex developer as a bug report. Check what is in them first; nothing is sent until you press Send.',
@@ -639,10 +640,10 @@ export const SendLogsCopy = {
   sentDetail: 'Thanks. The developer reads every report.',
   openIssue: 'Open issue',
   done: 'Done',
-} as const;
+} as const);
 
 /** Failure summarization copy map, sessions-drawer.md §5. */
-export const FailureCopy = {
+export const FailureCopy = localized({
   hostKey:
     "SSH host key verification failed. Reset this phone's saved host key under Edit machine → Advanced → Host key, or confirm you are connecting to the right computer.",
   permissionDeniedWithPassword:
@@ -687,10 +688,10 @@ export const FailureCopy = {
   emptyOutput: 'Could not connect to the machine.',
   noJson: 'Ghostex CLI did not return JSON.',
   incompleteJson: 'Ghostex CLI returned incomplete JSON.',
-} as const;
+} as const);
 
 /** Machine list/editor copy, sessions-drawer.md §4. */
-export const MachineCopy = {
+export const MachineCopy = localized({
   emptyCard: {
     title: 'No computers yet',
     body: 'Add the computer that runs Ghostex and its sessions.',
@@ -726,10 +727,10 @@ export const MachineCopy = {
     switchHint: 'Tap this card to switch to this machine.',
     selectedSuffix: ' · Selected',
   },
-} as const;
+} as const);
 
 /** Attach/creation progress copy, sessions-drawer.md §§5,6. */
-export const ProgressCopy = {
+export const ProgressCopy = localized({
   preparingAttach: (alias: string) => `Preparing SSH attach for ${alias}...`,
   attached: (alias: string, label: string) => `Attached to ${alias} on ${label}...`,
   creatingTerminal: (project: string) => `Creating a terminal in ${project}…`,
@@ -739,14 +740,14 @@ export const ProgressCopy = {
   openedInBrowser: (name: string) => `Opened ${name} in the browser.`,
   restoringProject: (title: string) => `Restoring ${title}...`,
   restoredProject: (title: string) => `Restored ${title}.`,
-} as const;
+} as const);
 
 /**
  * The Sessions header's New session button (screens/sessions-screen/new-session-button.tsx): its
  * project sheet and what it says when it cannot start, as card wording (a short title, then what
  * happened and what to do).
  */
-export const NewSessionCopy = {
+export const NewSessionCopy = localized({
   button: 'New session',
   offlineTitle: 'Computer not connected',
   offline: (computer: string) => `${computer} isn't connected. Reconnect it, then try again.`,
@@ -761,24 +762,24 @@ export const NewSessionCopy = {
   loadingOne: (computer: string) => `${computer} is still loading. Try again in a moment.`,
   unopenedTitle: "Couldn't open it",
   unopened: "The computer didn't say what it started. Look for it in the list.",
-} as const;
+} as const);
 
 /** The project header's Actions… list and the hint shown when an action cannot start. */
-export const ActionCopy = {
+export const ActionCopy = localized({
   /** Section names of the desktop's Actions settings. */
   projectHeading: 'Project Actions',
   globalHeading: 'Global Actions',
   startFailedTitle: (name: string) => `Couldn't start ${name}`,
   /** A Global Action tapped after the computer's latest summary stopped offering them. */
   globalActionsUnavailable: (computer: string) => `Global Actions are no longer available on ${computer}.`,
-} as const;
+} as const);
 
 /**
  * Add Project flow copy,
  * adapted to Ghostex mobile: the machine is chosen by the entry-point context
  * menu, and there is no in-app source-control settings screen to deep-link to.
  */
-export const AddProjectCopy = {
+export const AddProjectCopy = localized({
   githubSignInNextStep: 'Signed out of GitHub here. Sign in on the next step to list your repositories.',
   sourceTitle: 'Add Project',
   localTitle: 'Local folder',
@@ -868,26 +869,26 @@ export const AddProjectCopy = {
   githubSignInFailed: 'GitHub sign-in did not finish.',
   githubSignInUnanswered: "The computer didn't answer the sign-in request.",
   githubSignInTryAgain: 'Try again',
-} as const;
+} as const);
 
 /** Rename prompt copy, sessions-drawer.md §2. */
-export const RenameCopy = {
+export const RenameCopy = localized({
   title: 'Rename session',
   body: 'This updates the session title in Ghostex on the connected computer.',
   inputHint: 'Session title',
   emptyTitleError: 'Enter a session title.',
-} as const;
+} as const);
 
 /**
  * Session note prompt copy. The body says "conversation", not "session",
  * because that is literally what the note is attached to: it survives closing
  * the session and resuming the same agent thread later.
  */
-export const SessionNoteCopy = {
+export const SessionNoteCopy = localized({
   title: 'Session note',
   body: 'Attached to this agent conversation, so it comes back when you resume it. Clear the text to remove the note.',
   inputHint: "What's next in this thread…",
-} as const;
+} as const);
 
 /**
  * Web preview copy: forwarding a port the computer is listening on and browsing
@@ -895,7 +896,7 @@ export const SessionNoteCopy = {
  * so every string here names `localhost:<port>` on the computer and never the
  * phone-side forwarded port or the machine id.
  */
-export const WebPreviewCopy = {
+export const WebPreviewCopy = localized({
   menuLabel: 'Web Preview',
   pickerTitle: 'Web Preview',
   previewTitle: 'Web Preview',
@@ -947,13 +948,13 @@ export const WebPreviewCopy = {
   desktopSiteLabel: 'Desktop site',
   openInBrowserLabel: 'Open in browser',
   openInBrowserFailed: 'No app on this phone could open that address.',
-} as const;
+} as const);
 
 /**
  * Sessions machine strip (docs/2026-09-03/mobile-setup/mobile-06-sessions.html):
  * the cloud glyph's states, its long-press menu, and the failed-machine card.
  */
-export const StripCopy = {
+export const StripCopy = localized({
   connection: {
     busy: 'Connecting',
     connected: 'Connected',
@@ -975,7 +976,7 @@ export const StripCopy = {
     allMachines: 'All machines',
     addProject: 'Add Project',
   },
-} as const;
+} as const);
 
 /**
  * The Sessions screen's one line about a computer that is not connected, in the status row above the
@@ -983,7 +984,7 @@ export const StripCopy = {
  * a phone; a tap opens the full reason with Retry. The wording follows gx-core's `machine_state_copy`
  * (packages/gx-core/src/sidebar_view/machine_connection.rs), with the computer named.
  */
-export const MachineNoticeCopy = {
+export const MachineNoticeCopy = localized({
   connecting: (name: string) => `Connecting to ${name}…`,
   cannotReach: (name: string) => `Can't reach ${name}`,
   cannotSignIn: (name: string) => `Can't sign in to ${name}`,
@@ -1000,7 +1001,7 @@ export const MachineNoticeCopy = {
   daysAgo: (days: number) => `${days} d ago`,
   /** The line's hint while a failure shows: a tap opens or closes the details. */
   detailsHint: "Shows every computer's connection",
-} as const;
+} as const);
 
 /**
  * Files: the project's Markdown and HTML documents, listed from the computer and opened in a
@@ -1012,7 +1013,7 @@ export const MachineNoticeCopy = {
  * Docs. "Docs folders" and "Docs directory" are the computer's setting names, so they stay.
  */
 /** The read-only Changes screen (a project's diff against main or HEAD, like the desktop Changes tab). */
-export const ChangesCopy = {
+export const ChangesCopy = localized({
   menuLabel: 'Changes',
   title: 'Changes',
   scopeMain: 'Whole branch',
@@ -1053,10 +1054,10 @@ export const ChangesCopy = {
   committed: 'Committed',
   tryAgain: 'Try again',
   close: 'Close',
-};
+});
 
 /** The Beads screens: a project's beads as the desktop Beads view's Tree shows them, and one bead full screen. */
-export const BeadsCopy = {
+export const BeadsCopy = localized({
   menuLabel: 'Beads',
   title: 'Beads',
   search: 'Search beads',
@@ -1162,14 +1163,14 @@ export const BeadsCopy = {
     dismiss: 'Couldn’t dismiss the decision',
     show: 'Couldn’t read this bead',
   },
-};
+});
 
 /**
  * Files: the project file browser (`DocsScreen`) and its shared document viewer (`DocViewerScreen`). The browser's labels
  * and status lines are the desktop files list's where the phone has the same thing
  * (apps/desktop/src/app/native_docs/files_list.rs, type_filter.rs, actions.rs).
  */
-export const DocsCopy = {
+export const DocsCopy = localized({
   menuLabel: 'Files',
   listTitle: 'Files',
   searchPlaceholder: 'Search files',
@@ -1265,7 +1266,7 @@ export const DocsCopy = {
   openingPdf: 'Downloading the PDF from the computer…',
   noPdfApp: (path: string) =>
     `No app on this phone opens PDFs. Install a PDF viewer, or open it on the computer: ${path}`,
-} as const;
+} as const);
 
 /**
  * Send Bug / Feedback (src/feedback/FeedbackScreen.tsx): the phone's form of the computer's
@@ -1276,7 +1277,7 @@ export const DocsCopy = {
  * The ☰ menu's Links: the phone's own saved links (src/links/), worded like the desktop's sidebar ⋯ menu and its
  * Add link dialog (apps/desktop/src/app/window/custom_link_modal.rs in the Ghostex main repo).
  */
-export const LinksCopy = {
+export const LinksCopy = localized({
   menuLabel: 'Links',
   title: 'Links',
   empty: 'No links yet. Add a page you open often, such as a local dashboard.',
@@ -1315,9 +1316,9 @@ export const LinksCopy = {
   addButton: 'Add',
   saveButton: 'Save',
   cancelButton: 'Cancel',
-} as const;
+} as const);
 
-export const FeedbackCopy = {
+export const FeedbackCopy = localized({
   title: 'Send Bug / Feedback',
   menuLabel: 'Send Bug / Feedback',
   intro:
@@ -1369,46 +1370,46 @@ export const FeedbackCopy = {
   removeCrash: 'Remove',
   showCrash: 'Show Report',
   hideCrash: 'Hide Report',
-} as const;
+} as const);
 
 /** The one-time notice on a TestFlight install: 11.8.0 is the last TestFlight build (src/updates/testFlightNotice.ts). */
-export const TestFlightNoticeCopy = {
+export const TestFlightNoticeCopy = localized({
   title: 'Switch to the App Store version',
   body: 'This is the last TestFlight build. New versions of Ghostex come only on the App Store now, so please switch. Install it from the App Store without deleting this app first, and your computers and sessions stay as they are.',
   open: 'Open the App Store',
   later: 'Later',
-} as const;
+} as const);
 
 /** The next-launch offer to send the crash report the last run left behind. */
-export const CrashReportCopy = {
+export const CrashReportCopy = localized({
   title: 'Ghostex closed unexpectedly',
   body: (when: string | null) =>
     `${when === null ? '' : `It closed on ${when}. `}A crash report is saved on this phone; sending it helps us fix the cause. You review it first, and personal details are removed.`,
   send: 'Send Report',
   dismiss: 'Dismiss',
-} as const;
+} as const);
 
 /**
  * Header buttons shared by the system header, the screens' own headers and the iPhone Duo's chrome
  * (status band and side bar).
  */
-export const DuoChromeCopy = {
+export const DuoChromeCopy = localized({
   back: 'Back',
   /** A screen's "…", and the side bar's own one holding the buttons it has no room for. */
   more: 'More options',
-} as const;
+} as const);
 
 /** The terminal screen's header buttons, on top, in the status band or in the side bar. */
-export const TerminalHeaderCopy = {
+export const TerminalHeaderCopy = localized({
   chatView: 'Chat view',
   terminalView: 'Terminal view',
-} as const;
+} as const);
 
 /**
  * Panes on the unfolded iPhone Duo: the header's Panes button, the panes' title bars, divider and chooser, and the
  * pane types (the panes design's labels and descriptions).
  */
-export const PanesCopy = {
+export const PanesCopy = localized({
   addPane: 'Panes: add a pane',
   closeSecondPane: 'Panes: close the second pane',
   /** While the chooser (titled "New pane") is on screen the Panes button closes it, the other pane staying. */
@@ -1477,14 +1478,14 @@ export const PanesCopy = {
     backgroundWork: 'Background work',
     idle: 'Idle',
   },
-} as const;
+} as const);
 
 /**
  * The usage of a computer's saved accounts (Claude, Codex, and usage-only accounts such as Cursor and
  * Copilot), in a usage pane and full screen: the chat Accounts panel's head, meters and sentences
  * (`AccountsPanel.tsx`), and the computer it is for.
  */
-export const UsageCopy = {
+export const UsageCopy = localized({
   title: (computer: string) => `Usage · ${computer}`,
   head: 'Accounts & limits',
   refresh: 'Refresh accounts and usage',
@@ -1529,10 +1530,10 @@ export const UsageCopy = {
   provider: { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot' },
   /** A Home Screen widget bar: the provider's or, with several accounts of one provider, the account's name. */
   widgetBar: (owner: string, window: string) => `${owner} ${window}`,
-} as const;
+} as const);
 
 /** The CLIProxyAPI status screen (src/accounts/CliProxyStatusScreen.tsx). */
-export const CliProxyCopy = {
+export const CliProxyCopy = localized({
   title: 'CLIProxyAPI',
   unknownComputer: 'this computer',
   computerLabel: (computer: string) => `CLIProxyAPI on ${computer}`,
@@ -1577,10 +1578,10 @@ export const CliProxyCopy = {
   error: 'Error',
   clearCooldown: 'Clear cooldown',
   clearingCooldown: 'Clearing…',
-} as const;
+} as const);
 
 /** The Accounts screen: one computer's saved accounts and sign-ins (src/accounts/). */
-export const AccountsCopy = {
+export const AccountsCopy = localized({
   title: 'Accounts',
   computerLabel: (computer: string) => `Accounts on ${computer}`,
   computerDescription: 'Logins stay on each computer. Sign-ins here run there.',
@@ -1650,10 +1651,10 @@ export const AccountsCopy = {
   finish: 'Finish',
   codeDidntWork: "That code didn't work",
   didntFinish: "Sign-in didn't finish",
-} as const;
+} as const);
 
 /** What Ghostex reads, at the top of Accounts (src/accounts/AgentReadsSection.tsx); the desktop's words. */
-export const AgentReadsCopy = {
+export const AgentReadsCopy = localized({
   heading: 'What Ghostex reads',
   signInsTitle: 'Claude and Codex sign-ins',
   askLine:
@@ -1672,10 +1673,10 @@ export const AgentReadsCopy = {
     'Search by Prompt, Import Sessions, session search and the Last 30 days chart also use the chats you had outside Ghostex. Off: only chats started in Ghostex.',
   cantReach: "Couldn't reach the computer.",
   saveFailed: (error: string) => `Couldn't save it: ${error}`,
-} as const;
+} as const);
 
 /** Titles of the Settings screens that are not pages of their own (the pages' are in screens/settings/pages.ts). */
-export const SettingsCopy = {
+export const SettingsCopy = localized({
   title: 'Settings',
   extraKeysTitle: 'Extra Keys',
   agentHotkeysTitle: 'Agent Hotkeys',
@@ -1685,23 +1686,23 @@ export const SettingsCopy = {
   /** Settings > Keyboard > Agent hotkeys. */
   agentHotkeysIntro:
     "Configure the exact terminal shortcuts shown on the command pad's Agent layer for each agent. These keys never type slash commands.",
-} as const;
+} as const);
 
 /**
  * The rows at the end of the Settings list asking for a GitHub star and, on a later day than the star,
  * for a post on X. Both open the phone's own browser, where the reader is signed in.
  */
-export const StarRequestCopy = {
+export const StarRequestCopy = localized({
   starTitle: 'Star Ghostex on GitHub',
   starDescription: 'Ghostex is free and open source. A star helps more people find it.',
   postTitle: 'Post about Ghostex on X',
   postDescription: 'Thanks for the star! Tell people what you like about it.',
   /** What the X compose box starts with; the reader finishes the sentence. Same words as the desktop's card. */
   postText: "I've been using Ghostex, a free, open source workspace for coding agents. What I like about it:",
-} as const;
+} as const);
 
 /** The search at the top of the Settings list, worded as the desktop's Settings search. */
-export const SettingsSearchCopy = {
+export const SettingsSearchCopy = localized({
   placeholder: 'Search settings',
   clear: 'Clear search',
   noMatches: 'No settings match',
@@ -1709,13 +1710,13 @@ export const SettingsSearchCopy = {
   count: (count: number) => (count === 1 ? '1 result' : `${count} results`),
   /** A result's spoken name: the setting and where it is. */
   resultLabel: (title: string, breadcrumb: string) => `${title}, in ${breadcrumb}`,
-} as const;
+} as const);
 
 /**
  * The Befehlspad (command pad) in the terminal, its Keys and Agent layers and the text editor, and its rows in
  * Settings > Keyboard (wording of the designs).
  */
-export const CommandPadCopy = {
+export const CommandPadCopy = localized({
   toggle: 'Command pad',
   /** The toggle's accessibility actions that move the pad; a held toggle drags it. */
   moveLeft: 'Move to the left side',
@@ -1819,14 +1820,14 @@ export const CommandPadCopy = {
   resetTitle: 'Reset Pad Keys?',
   resetBody: 'This puts the default nine keys back.',
   cancel: 'Cancel',
-} as const;
+} as const);
 
 /**
  * Agent notifications and the attention list (the notifications design and the state inbox): the
  * four event wordings, the list, the bell and Settings > Notifications. Text level: event and session
  * only, never anything the agent wrote.
  */
-export const NotificationsCopy = {
+export const NotificationsCopy = localized({
   /** The line under "agent · project" in a notification. */
   event: {
     finished: 'Finished',
@@ -1988,13 +1989,13 @@ export const NotificationsCopy = {
     hideProjectNamesCaption:
       'Omits folder and project names from Apple/Expo push alerts and Lock Screen Live Activities. Turning this on shows only the agent or session name.',
   },
-} as const;
+} as const);
 
 /**
  * Settings › Notifications, the choice for each kind of notice (CDXC:Notifications 2026-11-11 in
  * src/notifications/settings.ts): Sound, Silent or Off.
  */
-export const NotificationChoicesCopy = {
+export const NotificationChoicesCopy = localized({
   sectionKinds: 'What notifies you',
   choiceSound: 'Sound',
   choiceSilent: 'Silent',
@@ -2020,14 +2021,14 @@ export const NotificationChoicesCopy = {
   testFailed: 'iOS did not take the test notification. Check iOS Settings › Apps › Ghostex › Notifications.',
   testTitle: 'Ghostex',
   testBody: 'Test notification',
-} as const;
+} as const);
 
 /**
  * Settings › Live Activity (approved mockup). The activity's own words (working,
  * waiting, has a question, finished, "+N more", "Updated <time>") are drawn by the widget extension
  * (modules/ghostex-live-activity/ios/Extension); the preview here repeats them.
  */
-export const LiveActivityCopy = {
+export const LiveActivityCopy = localized({
   /** The page's row on the Settings home and its title (`src/screens/settings/pages.ts`). */
   pageTitle: 'Live Activity',
   pageDescription: 'Agents on the Lock Screen and in the Dynamic Island.',
@@ -2083,10 +2084,10 @@ export const LiveActivityCopy = {
     },
     { agent: 'omp', icon: 'omp', session: 'Sidebar search', project: 'Ghostex', state: 'finished', time: '18m' },
   ],
-} as const;
+} as const);
 
 /** Settings › Licences: the third-party notices bundled with the app (THIRD_PARTY_NOTICES.md). */
-export const LicencesCopy = {
+export const LicencesCopy = localized({
   pageTitle: 'Licences',
   pageDescription: 'Open-source software in this app.',
   searchPlaceholder: 'Search licences',
@@ -2099,7 +2100,7 @@ export const LicencesCopy = {
   missingEntry: 'This component is not in the licence notices of this version.',
   entryLine: (version: string, licence: string | undefined) =>
     licence === undefined ? version : `${version} · ${licence}`,
-} as const;
+} as const);
 
 /**
  * Approvals (GitHub #495): what an agent asked a computer to do that only its owner may allow,
@@ -2119,7 +2120,7 @@ with the same words, and Approve is the step; reading works meanwhile and replyi
 wait. Several computers share one compact card. The computer's notice carries the same title
 (apps/desktop/src/app/owner_security/ui.rs `approval_title`).
 */
-export const SshPairingCopy = {
+export const SshPairingCopy = localized({
   theComputer: 'the computer',
   approveTitle: (computer: string) => `Approve this phone on ${computer}`,
   approveTitleMany: (count: number) => `Approve this phone on ${plural(count, 'computer', 'computers')}`,
@@ -2153,9 +2154,9 @@ export const SshPairingCopy = {
   rowDetail: (computer: string) =>
     `Not approved on ${computer} yet. Replying, Stop and typing wait for approval there.`,
   rowShow: 'Show',
-} as const;
+} as const);
 
-export const ApprovalsCopy = {
+export const ApprovalsCopy = localized({
   title: (computer: string) => `Approvals on ${computer}`,
   open: 'Approvals',
   empty: 'Nothing is waiting for your approval.',
@@ -2171,19 +2172,19 @@ export const ApprovalsCopy = {
   /** The computer's "Require … to approve" switch (its Settings > Security), on a computer that approves plainly. */
   requirePresence: (ios: boolean) => (ios ? 'Require Face ID to approve' : 'Require your fingerprint to approve'),
   requirePresenceFailed: 'Could not change it',
-} as const;
+} as const);
 
 /** The live card for a computer's approval request (`components/security/ApprovalAlerts.tsx`). */
-export const ApprovalAlertCopy = {
+export const ApprovalAlertCopy = localized({
   title: (computer: string) => `${computer} asks for your approval`,
   aComputer: 'A computer',
   more: (count: number) => (count === 1 ? 'One more is waiting.' : `${count} more are waiting.`),
   hide: 'Hide',
   open: 'Open',
-} as const;
+} as const);
 
 /** Connect two of this phone's computers to each other (`machines/linkComputers.ts`). */
-export const LinkComputersCopy = {
+export const LinkComputersCopy = localized({
   sectionLabel: 'Connect to another computer',
   /** The list page with no other computer left on this phone (one was removed while it was open). */
   empty: 'No other computer is on this phone.',
@@ -2197,10 +2198,10 @@ export const LinkComputersCopy = {
   approving: (added: string, to: string) => `Approving ${to} on ${added}…`,
   adding: (added: string, to: string) => `${to} is adding ${added}…`,
   done: 'Connected both ways.',
-};
+});
 
 /** Automations screen (GitHub #708): viewing, pausing/resuming and running scheduled automations. */
-export const AutomationsCopy = {
+export const AutomationsCopy = localized({
   title: 'Automations',
   menuLabel: 'Automations',
   refresh: 'Refresh automations',
@@ -2276,4 +2277,4 @@ export const AutomationsCopy = {
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › Automations',
   settingsSearchDescription: 'See, pause, resume and run each computer’s scheduled automations, runs and triage.',
-} as const;
+} as const);

@@ -1075,6 +1075,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Experience
   {
     page: 'experience',
+    section: 'settings:experience:language',
+    title: 'Language',
+    description: "The language of Ghostex's own menus and settings.",
+    catalog: 'language',
+    options: ['English', 'Bahasa Indonesia', 'Русский', '简体中文', '日本語', 'Français', 'Deutsch', 'Português (Brasil)', 'Español', 'Polski', 'Türkçe'],
+  },
+  {
+    page: 'experience',
     section: 'settings:experience:preset',
     title: 'Experience',
     anchor: null,

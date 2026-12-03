@@ -31,6 +31,7 @@ import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { normalizeHexColor } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { useAppearanceHeader } from './useAppearanceHeader';
+import { t } from '../../i18n';
 import { SettingsSearchAnchor, SettingsSearchAnchorsProvider, useSettingsSearchLanding } from './search/SettingsSearchAnchor';
 
 export type BooleanSettingKey = {
@@ -324,7 +325,7 @@ export function SettingsScreenLayout({ intro, children }: { intro?: string; chil
         keyboardShouldPersistTaps="handled"
       >
         <SettingsSearchAnchorsProvider anchors={landing.anchors}>
-          {shownIntro !== undefined ? <Text style={styles.intro}>{shownIntro}</Text> : null}
+          {shownIntro !== undefined ? <Text style={styles.intro}>{t(shownIntro)}</Text> : null}
           {children}
         </SettingsSearchAnchorsProvider>
       </SettingsPageScrollView>
@@ -336,14 +337,14 @@ export function SectionHeader({ title }: { title: string }) {
   const styles = useSettingsStyles();
   return (
     <SettingsSearchAnchor kind="header" label={title}>
-      <Text style={styles.sectionHeader}>{title}</Text>
+      <Text style={styles.sectionHeader}>{t(title)}</Text>
     </SettingsSearchAnchor>
   );
 }
 
 export function Caption({ children }: { children: ReactNode }) {
   const styles = useSettingsStyles();
-  return <Text style={styles.caption}>{children}</Text>;
+  return <Text style={styles.caption}>{typeof children === 'string' ? t(children) : children}</Text>;
 }
 
 export type NoticeAction = { label: string; onPress: () => void };
@@ -380,10 +381,10 @@ export function NoticeCard({
           <Glyph name={tone === 'error' ? 'alert-circle' : 'info-circle'} size={20} color={iconColor} />
         </View>
         <View style={noticeStyles.text}>
-          <Text style={styles.linkTitle}>{title}</Text>
+          <Text style={styles.linkTitle}>{t(title)}</Text>
           {detail !== undefined && detail.length > 0 ? (
             <Text selectable style={[styles.linkDescription, noticeStyles.detail]}>
-              {detail}
+              {t(detail)}
             </Text>
           ) : null}
         </View>
@@ -394,14 +395,14 @@ export function NoticeCard({
             <Pressable
               key={action.label}
               accessibilityRole="button"
-              accessibilityLabel={action.label}
+              accessibilityLabel={t(action.label)}
               style={({ pressed }) => [
                 noticeStyles.button,
                 { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
               ]}
               onPress={action.onPress}
             >
-              <Text style={styles.cardLabel}>{action.label}</Text>
+              <Text style={styles.cardLabel}>{t(action.label)}</Text>
             </Pressable>
           ))}
         </View>
@@ -460,11 +461,11 @@ export function ToggleRow({
       >
         {icon}
         {detail === undefined ? (
-          <Text style={styles.rowLabel}>{label}</Text>
+          <Text style={styles.rowLabel}>{t(label)}</Text>
         ) : (
           <View style={styles.rowText}>
-            <Text style={styles.cardLabel}>{label}</Text>
-            <Text style={styles.linkDescription}>{detail}</Text>
+            <Text style={styles.cardLabel}>{t(label)}</Text>
+            <Text style={styles.linkDescription}>{t(detail)}</Text>
           </View>
         )}
         <Switch
@@ -502,7 +503,7 @@ export function SegmentedRow<Value extends string>({
               key={option.value}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={option.label}
+              accessibilityLabel={t(option.label)}
               onPress={() => {
                 if (!on) onChange(option.value);
               }}
@@ -514,7 +515,7 @@ export function SegmentedRow<Value extends string>({
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
               >
-                {option.label}
+                {t(option.label)}
               </Text>
             </Pressable>
           );
@@ -548,7 +549,7 @@ export function BoolChoiceRow({
   return (
     <SettingsSearchAnchor label={label}>
       <View style={styles.card}>
-        <Text style={styles.cardLabel}>{label}</Text>
+        <Text style={styles.cardLabel}>{t(label)}</Text>
         <SegmentedRow
           label={label}
           options={options}
@@ -589,7 +590,7 @@ export function ChoiceRow({ label, selected, onPress }: { label: string; selecte
   return (
     <SettingsSearchAnchor label={label}>
       <Pressable accessibilityRole="radio" accessibilityState={{ selected }} style={styles.row} onPress={onPress}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
           {selected && <View style={styles.radioInner} />}
         </View>
@@ -627,17 +628,17 @@ export function PickerRow<Value extends string | number>({
 }) {
   const styles = useSettingsStyles();
   const [open, setOpen] = useState(false);
-  const current = options.find((option) => option.value === value)?.label ?? '';
+  const current = t(options.find((option) => option.value === value)?.label ?? '');
   return (
     <SettingsSearchAnchor label={label}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${current}`}
+        accessibilityLabel={`${t(label)}: ${current}`}
         accessibilityHint="Opens the choices"
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
         onPress={() => setOpen(true)}
       >
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <Text style={[styles.value, pickerStyles.value]} numberOfLines={1}>
           {current}
         </Text>
@@ -645,12 +646,12 @@ export function PickerRow<Value extends string | number>({
       </Pressable>
       <ActionSheet
         visible={open}
-        title={sheetTitle ?? label}
-        {...(subtitle !== undefined ? { subtitle } : {})}
+        title={t(sheetTitle ?? label)}
+        {...(subtitle !== undefined ? { subtitle: t(subtitle) } : {})}
         items={options.map((option) => ({
           key: String(option.value),
-          label: option.label,
-          ...(option.detail !== undefined ? { detail: option.detail } : {}),
+          label: t(option.label),
+          ...(option.detail !== undefined ? { detail: t(option.detail) } : {}),
           selected: option.value === value,
           onPress: () => {
             setOpen(false);
@@ -688,7 +689,7 @@ export function StepperRow({
   return (
     <SettingsSearchAnchor label={label}>
       <View style={[styles.row, disabled && styles.rowDisabled]}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <View style={styles.stepper}>
           <Pressable
             accessibilityRole="button"
@@ -746,9 +747,11 @@ export function LinkRow({
         onPress={onPress}
       >
         <View style={styles.linkText}>
-          <Text style={description !== undefined ? styles.linkTitle : styles.cardLabel}>{title}</Text>
+          <Text style={description !== undefined ? styles.linkTitle : styles.cardLabel}>{t(title)}</Text>
           {description !== undefined ? (
-            <Text style={[styles.linkDescription, descriptionAccent && styles.linkDescriptionAccent]}>{description}</Text>
+            <Text style={[styles.linkDescription, descriptionAccent && styles.linkDescriptionAccent]}>
+              {t(description)}
+            </Text>
           ) : null}
         </View>
         <Text style={styles.chevron}>›</Text>
@@ -763,7 +766,7 @@ export function ValueRow({ label, value }: { label: string; value: string }) {
   return (
     <SettingsSearchAnchor label={label}>
       <View style={styles.row}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <Text style={styles.value}>{value}</Text>
       </View>
     </SettingsSearchAnchor>
@@ -808,7 +811,7 @@ export function HexColourField({
           importantForAccessibility="no-hide-descendants"
           style={[styles.hexSwatch, value === '' ? null : { backgroundColor: value }]}
         />
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <TextInput
           accessibilityLabel={`${label}, hex colour`}
           autoCapitalize="characters"
