@@ -135,13 +135,20 @@ final class GhostexShareViewController: UIViewController {
     }
 
     /// Opens Ghostex on its chat picker. An extension has no `UIApplication.shared`; the application is found up the
-    /// responder chain, as share extensions that open their app do.
+    /// responder chain, as share extensions that open their app do. Xcode builds an extension with the
+    /// extension-only API check (APPLICATION_EXTENSION_API_ONLY), which refuses `UIApplication.open` at compile time,
+    /// so the call goes through the Objective-C runtime. When it does nothing, the share still waits in the App Group
+    /// and shows the next time Ghostex comes to the front.
     private func openApp() {
         guard let url = URL(string: "ghostex://share") else { return }
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
         var responder: UIResponder? = self
         while let current = responder {
-            if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
+            if current is UIApplication,
+               let method = class_getInstanceMethod(type(of: current), selector) {
+                typealias Open = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, UnsafeRawPointer?) -> Void
+                let open = unsafeBitCast(method_getImplementation(method), to: Open.self)
+                open(current, selector, url as NSURL, NSDictionary(), nil)
                 return
             }
             responder = current.next

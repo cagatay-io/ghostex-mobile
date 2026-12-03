@@ -12,8 +12,8 @@
 //   `GHOSTEX_APP_GROUP` (plugins/withWidgets.js sets it on the app and names it `GhostexAppGroup` in its Info.plist);
 // - the app embeds the `.appex` (PlugIns) and depends on the target.
 //
-// `APPLICATION_EXTENSION_API_ONLY` is NO for this target: opening the app from the extension goes through
-// `UIApplication.open`, which the extension-only API check refuses although it works from a share extension.
+// `APPLICATION_EXTENSION_API_ONLY` is YES, as Xcode requires of an extension; the extension opens the app through the
+// Objective-C runtime (`openApp` in GhostexShareViewController.swift).
 //
 // CDXC:SessionChat 2026-12-03 SEE-ALSO: the user's pick (a chat picker) is on src/share/shareInbox.ts.
 //
@@ -231,7 +231,7 @@ function withExtensionTarget(config) {
         SWIFT_VERSION: '5.0',
         TARGETED_DEVICE_FAMILY: '"1,2"',
         SDKROOT: 'iphoneos',
-        APPLICATION_EXTENSION_API_ONLY: 'NO',
+        APPLICATION_EXTENSION_API_ONLY: 'YES',
         CLANG_ENABLE_MODULES: 'YES',
         CODE_SIGN_STYLE: 'Automatic',
         SKIP_INSTALL: 'YES',
