@@ -16,11 +16,13 @@
  * reads them; sshj and the replaced "BC" provider never ask for Picnic.
  *
  * CDXC:RemotePairing 2026-12-03 DECISION: User (Q5948, "Do it"): Android's Scan the code reads QR
- * codes with ZXing instead of ML Kit, about 3 MB smaller (libbarhopper_v3.so and ML Kit's barcode
- * models). `expo.camera.barcode-scanner-enabled=false` makes expo-camera's ML Kit, Play services code
- * scanner and CameraX ML Kit libraries compile-only, and our expo-camera patch
- * (patches/expo-camera@58.0.10.patch, analyzers/ZxingQrAnalyzer.kt) then links ZXing core and reads
- * QR codes with it. Set here rather than with expo-camera's `barcodeScannerEnabled` option, which also
+ * codes with zxing-cpp instead of ML Kit, about 2.3 MB smaller (libbarhopper_v3.so and ML Kit's barcode
+ * models out, libzxingcpp_android.so in). `expo.camera.barcode-scanner-enabled=false` makes expo-camera's
+ * ML Kit, Play services code scanner and CameraX ML Kit libraries compile-only, and our expo-camera patch
+ * (patches/expo-camera@58.0.10.patch, analyzers/ZxingQrAnalyzer.kt) then links zxing-cpp and reads
+ * QR codes with it. zxing-cpp rather than ZXing's Java core (0.7 MB smaller still): the Java reader
+ * missed small codes ML Kit reads (the emulator's camera; 40 of 73 camera-like test frames against
+ * zxing-cpp's 53), and the user asked that it scan at least as well as before. Set here rather than with expo-camera's `barcodeScannerEnabled` option, which also
  * writes the Podfile property and drops a pod from the iPhone app; iOS keeps Apple's scanner as is.
  * Expo links expo-camera as a prebuilt AAR from its bundled Maven repo, whose POM brings ML Kit back and
  * which holds no patch, so package.json's `expo.autolinking.android.buildFromSource` builds it from the
