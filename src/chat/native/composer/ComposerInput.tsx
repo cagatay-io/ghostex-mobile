@@ -376,7 +376,13 @@ export const ComposerInput = forwardRef<
     // A paste past the long-paste limit (no keyboard types 32 KB in one edit): the host swaps it for a file.
     if (onLongPaste !== undefined && result.text.draft.length - before.draft.length > LONG_PASTE_BYTES / 4) {
       const run = insertedRun(before.draft, result.text.draft);
-      if (run !== null && isLongPaste(run.inserted)) onLongPaste(run.inserted, before.draft, run.start, run.end);
+      if (run !== null && isLongPaste(run.inserted)) {
+        const draftBefore = before.draft;
+        // After this edit has rendered: a replace made inside the text field's own change event is dropped by the
+        // field, which then keeps showing the pasted text although the draft holds the file's reference (seen on
+        // Android, a system Paste of 40 KB).
+        setTimeout(() => onLongPaste(run.inserted, draftBefore, run.start, run.end), 0);
+      }
     }
   };
 
