@@ -30,12 +30,28 @@ class GhostexTerminalSessionClient(
     module.onTerminalFinished(entry)
   }
 
+  /**
+   * CDXC:Clipboard 2026-12-03 WHY: Select All now takes the whole terminal history (up to 20,000 rows), and Android
+   * hands a clip to the system clipboard in one Binder transaction of about 1 MB at most; a bigger one makes
+   * `setPrimaryClip` throw, which crashed the app from the selection bar's Copy. The copy failure now shows a short
+   * notice instead, in the same AlertDialog this file already uses for the unsafe-paste question.
+   */
   override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
     if (text.isNullOrEmpty()) return
     val clipboard = module.safeContext
       ?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
       ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("Ghostex terminal", text))
+    try {
+      clipboard.setPrimaryClip(ClipData.newPlainText("Ghostex terminal", text))
+    } catch (error: RuntimeException) {
+      Log.w(LOG_TAG, "Terminal copy of ${text.length} characters failed", error)
+      val activity = module.appContext.currentActivity ?: return
+      AlertDialog.Builder(activity)
+        .setTitle("Too much text to copy")
+        .setMessage("Select less, then copy again.")
+        .setPositiveButton("OK", null)
+        .show()
+    }
   }
 
   override fun onPasteTextFromClipboard(session: TerminalSession?) {
