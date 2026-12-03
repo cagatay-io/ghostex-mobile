@@ -15,6 +15,8 @@ export type ActionSheetItem = {
   detail?: string;
   destructive?: boolean;
   disabled?: boolean;
+  /** The quiet "Recommended" after the label. */
+  recommended?: boolean;
   /** Set on every row of a sheet that picks one choice: the row is a radio button, on when true. */
   selected?: boolean;
   onPress: () => void;
@@ -41,6 +43,7 @@ export default function ActionSheet({ visible, title, subtitle, items, onClose }
             {...(item.detail !== undefined ? { detail: item.detail } : {})}
             destructive={item.destructive === true}
             disabled={item.disabled === true}
+            recommended={item.recommended === true}
             {...(item.selected !== undefined ? { selected: item.selected } : {})}
             onPress={item.onPress}
           />

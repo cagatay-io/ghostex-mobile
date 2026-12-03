@@ -7,17 +7,12 @@
  *
  * CDXC:SessionChat 2026-10-08 DECISION: User asked for voice input in the chat box, to the left of the Terminal View button, on the desktop and the phone (GPUI Kit's speech input, #3333, on the desktop). Pressing the microphone starts listening and pressing it again stops; recognized text is typed into the draft and never sent by itself.
  * CDXC:SessionChat 2026-10-08 SEE-ALSO: `apps/desktop/src/app/native_chat/dictation.rs` is the desktop's control.
- * CDXC:VoiceMode 2026-10-20 DECISION: User: "use grok bot's api for the dictation mic button" and "the one in the chat box just pastes whatever i say into the chat box". Dictate uses xAI speech-to-text through gxserver with the key kept on the computer, instead of the platform recognizer; the platform recognizer code below is kept but unused (user: "keep but mark the old code as unused").
+ * CDXC:VoiceMode 2026-10-20 DECISION: User: "use grok bot's api for the dictation mic button" and "the one in the chat box just pastes whatever i say into the chat box". Dictate uses xAI speech-to-text through gxserver with the key kept on the computer, instead of the platform recognizer; the platform recognizer code was kept but unused (user: "keep but mark the old code as unused").
+ * CDXC:Dictate 2026-12-03 DECISION: User (Q5444, Q5832 "sheet"): the platform recognizer is back as Settings › Voice › Dictate on this phone, off until the user turns it on (`voice/phoneDictation.ts` has the decision); while it is on, the microphone dictates on the phone. With it off, a computer that can't transcribe and has no Hex or Superwhisper gets the dictation choices sheet from the microphone (`PhoneDictationSheet.tsx`) in place of the Dictate card. Supersedes the unused `useSystemDictation` this file kept since 2026-10-20; the recognizer now lives in `voice/phoneDictation.ts`.
  * CDXC:VoiceMode 2026-11-05 DECISION: Each computer picks Dictate's engine (Local, OpenAI or xAI; Settings › Voice). The phone names what will transcribe wherever it shows Dictate, and on a missing local model offers its download and transcribes the kept recording once it is ready (the recording is never lost).
  * CDXC:VoiceMode 2026-10-20 SEE-ALSO: recording first and transcribing second, the Transcribing ✕, keeping cancelled recordings and Transcribe previous are the user's decision in the computer's `apps/desktop/src/app/voice_agent/dictation.rs`; the phone opens Transcribe previous on a long press (CDXC:SessionChat 2026-10-12 DECISION: actions open on a long press on the phone).
  */
 
-import { requireOptionalNativeModule } from 'expo';
-import type {
-  ExpoSpeechRecognitionErrorEvent,
-  ExpoSpeechRecognitionOptions,
-  ExpoSpeechRecognitionResultEvent,
-} from 'expo-speech-recognition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Share } from 'react-native';
 
@@ -42,25 +37,20 @@ import {
   type Kept,
   type Transcription,
 } from '../../../voice/dictation';
-import type { DictateEngine } from '../../../voice/dictateModel';
-import { readDictateEngine } from '../../../voice/dictateSettings';
+import { mightOfferDictationChoices, offersDictationChoices, type DictateEngine } from '../../../voice/dictateModel';
+import { readDictateEngine, readDictateOverview } from '../../../voice/dictateSettings';
+import {
+  loadPhoneDictation,
+  phoneRecognizerAvailable,
+  setPhoneDictation,
+  startPhoneRecognition,
+  usePhoneDictationStore,
+  type PhoneRecognition,
+} from '../../../voice/phoneDictation';
 import type { DictationTargets } from './dictationTarget';
 import type { UserAction } from '../../rust/actions';
 import { chatMachineLink } from '../../rust/machine-link';
 import { setReadAloudDictating } from '../../../voice/readAloud';
-
-type Subscription = { remove(): void };
-type SpeechNative = {
-  isRecognitionAvailable(): boolean;
-  requestPermissionsAsync(): Promise<{ granted: boolean }>;
-  start(options: ExpoSpeechRecognitionOptions): void;
-  stop(): void;
-  addListener(event: 'start' | 'end', listener: () => void): Subscription;
-  addListener(event: 'result', listener: (event: ExpoSpeechRecognitionResultEvent) => void): Subscription;
-  addListener(event: 'error', listener: (event: ExpoSpeechRecognitionErrorEvent) => void): Subscription;
-};
-
-const speech = requireOptionalNativeModule<SpeechNative>('ExpoSpeechRecognition');
 
 /**
  * The switch for the Dictate control.
@@ -165,7 +155,17 @@ export function useDictation(
   chat: DictationChat,
 ) {
   const { dispatch, targets } = chat;
-  const [available, setAvailable] = useState(() => DICTATION_ENABLED && dictationSupported(machine));
+  /** "Dictate on this phone" (Settings › Voice): the phone's recognizer types the words, not the computer. */
+  const onPhone = usePhoneDictationStore((state) => state.enabled);
+  const [available, setAvailable] = useState(
+    () =>
+      DICTATION_ENABLED &&
+      (dictationSupported(machine) || (usePhoneDictationStore.getState().enabled && phoneRecognizerAvailable())),
+  );
+  /** The dictation choices sheet is open (the computer has no Hex or Superwhisper). */
+  const [choices, setChoices] = useState(false);
+  /** The phone's recognition while it listens (Dictate on this phone). */
+  const phoneRun = useRef<PhoneRecognition | null>(null);
   const [phase, setPhase] = useState<DictationPhase>('idle');
   const [failure, setFailure] = useState<{ kept: Kept; message: string; code: string | null } | null>(null);
   /** A recording on this phone still waiting for its words, offered while nothing else runs. */
@@ -223,16 +223,21 @@ export function useDictation(
   }, [available, refreshEngine]);
 
   useEffect(() => {
+    void loadPhoneDictation();
+  }, []);
+
+  useEffect(() => {
     if (!DICTATION_ENABLED || machine === null) {
       setAvailable(false);
       return undefined;
     }
     const link = chatMachineLink(machine);
-    const refresh = () => setAvailable(dictationSupported(machine));
+    // The phone's own recognizer needs no computer that dictates.
+    const refresh = () => setAvailable(dictationSupported(machine) || (onPhone && phoneRecognizerAvailable()));
     refresh();
     void link.route().then(refresh, refresh);
     return link.onRouteChange(refresh);
-  }, [machine]);
+  }, [machine, onPhone]);
 
   // A recording left from before (the chat closed, the app restarted, a send that never went) is offered while the row is free.
   useEffect(() => {
@@ -277,7 +282,11 @@ export function useDictation(
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (phaseRef.current === 'recording' || phaseRef.current === 'starting') void stopRecording(false);
+      // The phone's recognizer keeps no recording to offer again: it stops with the chat box.
+      if (phoneRun.current !== null) {
+        phoneRun.current.cancel();
+        phoneRun.current = null;
+      } else if (phaseRef.current === 'recording' || phaseRef.current === 'starting') void stopRecording(false);
     };
   }, []);
 
@@ -418,10 +427,68 @@ export function useDictation(
     [machine],
   );
 
+  /** What the phone's recognizer heard: typed into the draft, or a Dictate card for why not. */
+  const settlePhone = useCallback(
+    (current: { cancelled: boolean }, result: { text: string } | { error: string }) => {
+      phoneRun.current = null;
+      if (current.cancelled || !mounted.current) return;
+      if ('error' in result) {
+        setNotice({ code: 'micUnavailable', message: result.error });
+        setPhase('notice');
+      } else if (result.text.trim().length === 0) {
+        setNotice({ code: 'nothingHeard', message: 'No words were heard.' });
+        setPhase('notice');
+      } else {
+        setPhase('idle');
+        insert(result.text, '');
+      }
+    },
+    [insert],
+  );
+
+  /** Dictate on this phone: the phone's recognizer listens until Stop (or until it stops by itself). */
+  const startOnPhone = useCallback(
+    async (current: { cancelled: boolean }) => {
+      let endedEarly: { text: string } | { error: string } | null = null;
+      let listening = false;
+      const started = await startPhoneRecognition((result) => {
+        if (listening) settlePhone(current, result);
+        else endedEarly = result;
+      });
+      if ('error' in started) {
+        if (run.current !== current || current.cancelled) return;
+        setNotice({ code: 'micUnavailable', message: started.error });
+        setPhase('notice');
+        return;
+      }
+      if (run.current !== current || current.cancelled) {
+        started.cancel();
+        return;
+      }
+      if (endedEarly !== null) {
+        settlePhone(current, endedEarly);
+        return;
+      }
+      listening = true;
+      phoneRun.current = started;
+      const began = Date.now();
+      setStartedAt(began);
+      setNow(began);
+      setPhase('recording');
+    },
+    [settlePhone],
+  );
+
   const stop = useCallback(async () => {
     // Shown at once, so a second tap while the file closes does not stop it twice.
     setPhase('transcribing');
     setLiveRecording(null);
+    const phone = phoneRun.current;
+    if (phone !== null) {
+      const current = run.current;
+      settlePhone(current, await phone.stop());
+      return;
+    }
     let recording = await stopRecording(false);
     // The recorder had already stopped (a microphone that went away, a reload): its file is still here.
     if (recording === null && recordingId.current !== null) recording = await localRecording(recordingId.current);
@@ -431,7 +498,26 @@ export function useDictation(
       return;
     }
     await transcribeKept({ kind: 'local', recording });
-  }, [transcribeKept]);
+  }, [transcribeKept, settlePhone]);
+
+  /**
+   * The computer can't transcribe and has no Hex or Superwhisper: the dictation choices sheet opens instead of the
+   * Dictate card (true). Asks the computer where Hex and Superwhisper stand when the engine's answer alone can't say.
+   */
+  const offerChoices = useCallback(
+    async (answer: DictateEngine, current: { cancelled: boolean }): Promise<boolean> => {
+      if (machine === null || !mightOfferDictationChoices(answer)) return false;
+      const overview = (await within(readDictateOverview(machine), ENGINE_CHECK_MS)) ?? null;
+      // Another press or ✕ took over meanwhile: nothing more to show for this one.
+      if (run.current !== current || current.cancelled) return true;
+      if (!offersDictationChoices(answer, overview)) return false;
+      dispatch({ type: 'dictationAnchor', clear: true });
+      setPhase('idle');
+      if (mounted.current) setChoices(true);
+      return true;
+    },
+    [machine, dispatch],
+  );
 
   const start = useCallback(async () => {
     if (machine === null) return;
@@ -454,7 +540,12 @@ export function useDictation(
     setWaiting(null);
     setUnavailable(null);
     setNotice(null);
+    setChoices(false);
     setPhase('starting');
+    if (usePhoneDictationStore.getState().enabled) {
+      await startOnPhone(current);
+      return;
+    }
     // What transcribes may have changed on the computer since the chat opened; the press also lets
     // it open a closed Hex while the user speaks.
     const check = refreshEngine(true);
@@ -464,7 +555,9 @@ export function useDictation(
       const fresh = await within(check, ENGINE_CHECK_MS);
       if (run.current !== current) return;
       if (fresh === undefined || (fresh !== null && !fresh.ready)) {
-        setUnavailable(fresh ?? known);
+        const answer = fresh ?? known;
+        if (await offerChoices(answer, current)) return;
+        setUnavailable(answer);
         setPhase('unavailable');
         return;
       }
@@ -511,6 +604,7 @@ export function useDictation(
       if (!mounted.current) return;
       if (recording === null || Date.now() - began < DISCARD_UNREADY_MS) {
         if (recording !== null) await dismissKeptLocal(recording);
+        if (await offerChoices(fresh, current)) return;
         setUnavailable(fresh);
         setPhase('unavailable');
         return;
@@ -524,7 +618,7 @@ export function useDictation(
       });
       setPhase('failed');
     });
-  }, [machine, stop, refreshEngine, targets, dismissKeptLocal, dispatch]);
+  }, [machine, stop, refreshEngine, targets, dismissKeptLocal, dispatch, startOnPhone, offerChoices]);
 
   /** The microphone button: start, or stop and transcribe. */
   const toggle = useCallback(async () => {
@@ -546,6 +640,13 @@ export function useDictation(
     setUnavailable(null);
     setNotice(null);
     setLiveRecording(null);
+    // The phone's recognizer keeps nothing to set aside: it stops and its words are dropped.
+    const phone = phoneRun.current;
+    if (phone !== null) {
+      phoneRun.current = null;
+      phone.cancel();
+      return;
+    }
     if (machine === null) return;
     if (was === 'recording') {
       const recording = await stopRecording(true);
@@ -600,9 +701,24 @@ export function useDictation(
   /** What Transcribe previous would take, asked fresh (for the long-press menu). */
   const previous = useCallback(async () => (machine === null ? null : latestUntranscribed(machine)), [machine]);
 
+  /** The sheet's Use this phone: Dictate on this phone goes on (Settings › Voice) and the microphone listens at once. */
+  const dictateOnPhone = useCallback(async () => {
+    setChoices(false);
+    await setPhoneDictation(true);
+    await start();
+  }, [start]);
+
+  const closeChoices = useCallback(() => setChoices(false), []);
+
   const shownPhase: DictationPhase = phase === 'idle' && waiting !== null ? 'waiting' : phase;
   return {
     available,
+    /** Dictate on this phone is on: the phone's recognizer types the words. */
+    onPhone,
+    /** The dictation choices sheet is open. */
+    choices,
+    closeChoices,
+    dictateOnPhone,
     phase: shownPhase,
     listening: phase === 'recording' || phase === 'starting',
     failure: failureText,
@@ -616,7 +732,7 @@ export function useDictation(
     /** What will transcribe ("Hex, Parakeet v3"), or null when the computer doesn't say. */
     engine,
     /** False when the computer said its engine can't transcribe yet: the microphone shows greyed. */
-    ready: engine === null || engine.ready,
+    ready: onPhone || engine === null || engine.ready,
     /** The answer that kept the microphone from recording, while the unavailable card shows. */
     unavailable: phase === 'unavailable' ? unavailable : null,
     notice: phase === 'notice' ? notice : null,
@@ -631,77 +747,4 @@ export function useDictation(
     transcribePrevious,
     previous,
   };
-}
-
-/**
- * UNUSED since 2026-10-20 (CDXC:VoiceMode DECISION above): the platform speech recognizer
- * (`expo-speech-recognition`) the Dictate control used before Grok dictation. Kept, not wired.
- */
-const SYSTEM_DICTATION_ENABLED = false;
-
-function recognitionAvailable(): boolean {
-  if (!SYSTEM_DICTATION_ENABLED) return false;
-  try {
-    return speech?.isRecognitionAvailable() ?? false;
-  } catch {
-    return false;
-  }
-}
-
-/** The device's language for the recognizer, or the recognizer's own default. */
-function deviceLanguage(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().locale || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * UNUSED since 2026-10-20: the platform recognizer's Dictate. `onPhrase` receives each recognized
- * phrase; `onError` a short message for a failure the reader should know about (no microphone
- * permission, no recognizer for the language).
- */
-export function useSystemDictation(onPhrase: (text: string) => void, onError: (message: string) => void) {
-  const [available] = useState(recognitionAvailable);
-  const [listening, setListening] = useState(false);
-  const phrase = useRef(onPhrase);
-  const failure = useRef(onError);
-  phrase.current = onPhrase;
-  failure.current = onError;
-
-  useEffect(() => {
-    if (speech === null || !available) return;
-    const subscriptions = [
-      speech.addListener('start', () => setListening(true)),
-      speech.addListener('end', () => setListening(false)),
-      speech.addListener('result', (event) => {
-        const text = event.results[0]?.transcript?.trim();
-        if (event.isFinal && text) phrase.current(text);
-      }),
-      speech.addListener('error', (event) => {
-        setListening(false);
-        // Stopping, or a pause with nothing said, is not a failure the reader needs to hear about.
-        if (event.error === 'aborted' || event.error === 'no-speech' || event.error === 'speech-timeout') return;
-        failure.current(event.message || 'Dictation stopped.');
-      }),
-    ];
-    return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, [available]);
-
-  const toggle = useCallback(async () => {
-    if (speech === null) return;
-    if (listening) {
-      speech.stop();
-      return;
-    }
-    const permission = await speech.requestPermissionsAsync();
-    if (!permission.granted) {
-      failure.current('Ghostex needs microphone and speech recognition access to dictate.');
-      return;
-    }
-    speech.start({ lang: deviceLanguage(), interimResults: false, continuous: true, addsPunctuation: true });
-  }, [listening]);
-
-  return { available, listening, toggle };
 }
