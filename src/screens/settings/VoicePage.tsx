@@ -88,6 +88,13 @@ import {
   WAITING_MUSIC_VOLUME_MIN,
   type WaitingMusicPiece,
 } from '../../voice/waitingMusic';
+import {
+  loadPhoneDictation,
+  phoneRecognizerAvailable,
+  phoneRecognizesOffline,
+  setPhoneDictation,
+  usePhoneDictationStore,
+} from '../../voice/phoneDictation';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -236,6 +243,7 @@ function DictateSection({ machine }: { machine: MachineRecord }) {
   const overview = useDictateStore((state) => state.overview);
   const status = useDictateStore((state) => state.status);
   const problem = useDictateStore((state) => state.problem);
+  const onPhone = usePhoneDictationStore((state) => state.enabled);
   const name = computerName(machine);
 
   if (overview === null) {
@@ -271,7 +279,7 @@ function DictateSection({ machine }: { machine: MachineRecord }) {
       />
       <Caption>{engineCaption(overview, name)}</Caption>
       {settings.engine === 'hex' ? <HexBlock machine={machine} /> : null}
-      <Caption>{phoneDictationNote(name)}</Caption>
+      <Caption>{phoneDictationNote(name, onPhone)}</Caption>
       {/* Superwhisper dictates in the language set in Superwhisper on the computer. */}
       {settings.engine === 'superwhisper' ? null : (
         <LinkRow
@@ -1140,9 +1148,20 @@ function MusicPieceRow({
   );
 }
 
-/** The microphone, a setting of the phone itself. */
+/**
+ * The phone's own settings: Dictate on this phone (`voice/phoneDictation.ts`) and the microphone.
+ *
+ * CDXC:Dictate 2026-12-03 DECISION: User (Q5444): "Build same one they have but not enabled unless user enables it";
+ * the page the user answered (Q5832) put it here: a "Dictate on this phone" switch, off by default, in Settings › Voice
+ * › This phone, saying it is faster but less accurate than the computer.
+ */
 function PhoneSection() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  const onPhone = usePhoneDictationStore((state) => state.enabled);
+  useEffect(() => {
+    void loadPhoneDictation();
+  }, []);
+  const recognizer = phoneRecognizerAvailable();
 
   // Android says whether it is allowed without asking; an iPhone would ask, so it is not read there.
   useEffect(() => {
@@ -1155,14 +1174,24 @@ function PhoneSection() {
   return (
     <SettingsSection name="settings:voice:phone">
       <SectionHeader title="This phone" />
+      {recognizer || onPhone ? (
+        <ToggleRow
+          label="Dictate on this phone"
+          detail={`Faster but less accurate than Hex or Superwhisper on your computer.${phoneRecognizesOffline() ? ' Works offline.' : ''}`}
+          value={onPhone}
+          onValueChange={(enabled) => void setPhoneDictation(enabled)}
+        />
+      ) : null}
       <LinkRow
         title="Microphone"
         description={`${state}The ${phone}'s microphone, or a headset while one is connected.`}
         onPress={() => void Linking.openSettings().catch(() => undefined)}
       />
       <Caption>
-        The phone records and the chat's computer transcribes. Ghostex asks for the microphone the first time you
-        dictate; allow or block it in the phone's settings.
+        {onPhone
+          ? 'This phone turns what you dictate into text. '
+          : "The phone records and the chat's computer transcribes. "}
+        Ghostex asks for the microphone the first time you dictate; allow or block it in the phone's settings.
       </Caption>
     </SettingsSection>
   );
