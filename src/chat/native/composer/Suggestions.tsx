@@ -1,12 +1,15 @@
 /**
  * The `@` files, `/` (or `$`) skills, `+` sessions and `/` commands popup above the composer
  * (`suggestions/render.rs`). A row's `section` is the heading of a new section that starts at it
- * (the `/` list's skills, custom commands and the agent's built-in commands).
+ * (the `/` list's skills, custom commands and the agent's built-in commands, the `*` list's tabs).
+ * A `+` row with a `serverId` ends with that computer's icon, named by `computer` for screen readers
+ * and, on a long press, in place of the row's detail (CDXC:SessionChat 2026-12-03 in gx-chat-core
+ * `session_mentions.rs` `session_choices`: the core sets it only while the list spans computers).
  * Trigger detection, filtering, the rows and their order all come from the core's `suggestions`;
  * this draws them and reports a pick (`suggestionPick`) or a retry (`suggestionRetry`).
  */
 
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { UserAction } from '../../rust/actions';
@@ -17,6 +20,8 @@ import { AgentMark } from '../cards/agentMark';
 import { CoordinatorGlyph } from '../../../components/sessions/icons';
 import { sidebarInk } from '../../../components/sessions/rows';
 import { SidebarPalette } from '../../../theme/palette';
+import { ComputerIconGlyph } from '../../../components/sessions/ComputerIconGlyph';
+import { useServerComputerDrawing } from '../transcript/mentionedSession';
 
 /** A working session's state in the `+` list: the working amber of the chat's pills. */
 const WORKING_COLOR = '#f5a524';
@@ -33,6 +38,13 @@ export function Suggestions({ data, dispatch }: { data: unknown; dispatch: (acti
   const selected = num(popup, 'selected') ?? -1;
   const status = str(popup, 'status');
   const heading = str(popup, 'heading');
+  // The `+` row whose computer's name a long press shows in place of its detail, for a moment.
+  const [peek, setPeek] = useState<{ index: number; label: string } | null>(null);
+  useEffect(() => {
+    if (peek === null) return;
+    const timer = setTimeout(() => setPeek(null), 2500);
+    return () => clearTimeout(timer);
+  }, [peek]);
   return (
     <View style={styles.popup} accessibilityRole="menu" accessibilityLabel={heading}>
       <ScrollView keyboardShouldPersistTaps="always" style={styles.scroll} contentContainerStyle={styles.content}>
@@ -53,52 +65,75 @@ export function Suggestions({ data, dispatch }: { data: unknown; dispatch: (acti
             ) : null}
           </View>
         ) : null}
-        {rows.map((row, index) => (
-          <Fragment key={`${index}:${str(row, 'label')}`}>
-            {str(row, 'section').length > 0 ? (
-              <Text style={styles.heading} accessibilityRole="header">
-                {str(row, 'section').toUpperCase()}
-              </Text>
-            ) : null}
-            <Pressable
-              accessibilityRole="menuitem"
-              accessibilityState={{ selected: index === selected }}
-              onPress={() => dispatch({ type: 'suggestionPick', index })}
-              style={({ pressed }) => [styles.row, index === selected || pressed ? styles.rowSelected : null]}
-            >
-              {files ? <Glyph name="file" size={16} color={P.muted} strokeWidth={1.6} /> : null}
-              {/* A Boost (the `*` list) leads with the sparkles in the Boosts' gold (cards/Boosts.tsx). */}
-              {str(popup, 'kind') === 'boost' ? <Glyph name="sparkles" size={16} color={P.link.boost} strokeWidth={1.6} /> : null}
-              {sessions ? (
-                isTrue(row, 'coordinator') ? (
-                  /* A main coordinator's crown is gold (the core's `mainCoordinator`; CDXC:Coordinators 2026-11-12 in gx-chat-core session_mentions.rs). */
-                  <CoordinatorGlyph
-                    size={16}
-                    color={
-                      isTrue(row, 'mainCoordinator')
-                        ? sidebarInk(P.light).mainCrown
-                        : P.light
-                          ? '#000000'
-                          : SidebarPalette.ROW_COORDINATOR_CROWN
-                    }
-                  />
-                ) : (
-                  <AgentMark icon={str(row, 'agentIcon') || null} size={16} />
-                )
+        {rows.map((row, index) => {
+          const serverId = sessions ? str(row, 'serverId') : '';
+          const computer = str(row, 'computer');
+          const peeking = peek !== null && peek.index === index && peek.label === str(row, 'label');
+          return (
+            <Fragment key={`${index}:${str(row, 'label')}`}>
+              {str(row, 'section').length > 0 ? (
+                <Text style={styles.heading} accessibilityRole="header">
+                  {str(row, 'section').toUpperCase()}
+                </Text>
               ) : null}
-              <Text style={[styles.label, sessions ? styles.sessionLabel : null]} numberOfLines={1}>
-                {str(row, 'label')}
-              </Text>
-              <Text
-                style={[styles.detail, sessions && isTrue(row, 'working') ? { color: WORKING_COLOR } : null]}
-                numberOfLines={1}
+              <Pressable
+                accessibilityRole="menuitem"
+                accessibilityState={{ selected: index === selected }}
+                {...(serverId.length > 0 && computer.length > 0
+                  ? {
+                      accessibilityHint: `On ${computer}`,
+                      onLongPress: () => setPeek({ index, label: str(row, 'label') }),
+                    }
+                  : {})}
+                onPress={() => dispatch({ type: 'suggestionPick', index })}
+                style={({ pressed }) => [styles.row, index === selected || pressed ? styles.rowSelected : null]}
               >
-                {str(row, 'detail')}
-              </Text>
-            </Pressable>
-          </Fragment>
-        ))}
+                {files ? <Glyph name="file" size={16} color={P.muted} strokeWidth={1.6} /> : null}
+                {/* A Boost (the `*` list) leads with the sparkles in the Boosts' gold (cards/Boosts.tsx). */}
+                {str(popup, 'kind') === 'boost' ? <Glyph name="sparkles" size={16} color={P.link.boost} strokeWidth={1.6} /> : null}
+                {sessions ? (
+                  isTrue(row, 'coordinator') ? (
+                    /* A main coordinator's crown is gold (the core's `mainCoordinator`; CDXC:Coordinators 2026-11-12 in gx-chat-core session_mentions.rs). */
+                    <CoordinatorGlyph
+                      size={16}
+                      color={
+                        isTrue(row, 'mainCoordinator')
+                          ? sidebarInk(P.light).mainCrown
+                          : P.light
+                            ? '#000000'
+                            : SidebarPalette.ROW_COORDINATOR_CROWN
+                      }
+                    />
+                  ) : (
+                    <AgentMark icon={str(row, 'agentIcon') || null} size={16} />
+                  )
+                ) : null}
+                <Text style={[styles.label, sessions ? styles.sessionLabel : null]} numberOfLines={1}>
+                  {str(row, 'label')}
+                </Text>
+                <Text
+                  style={[styles.detail, sessions && isTrue(row, 'working') ? { color: WORKING_COLOR } : null]}
+                  numberOfLines={1}
+                >
+                  {peeking ? computer : str(row, 'detail')}
+                </Text>
+                {serverId.length > 0 ? <RowComputer serverId={serverId} name={computer} /> : null}
+              </Pressable>
+            </Fragment>
+          );
+        })}
       </ScrollView>
+    </View>
+  );
+}
+
+/** A `+` row's computer: that computer's own icon, the plain computer while it is unknown. */
+function RowComputer({ serverId, name }: { serverId: string; name: string }) {
+  const P = useTranscriptTheme();
+  const drawing = useServerComputerDrawing(serverId);
+  return (
+    <View accessible={name.length > 0} accessibilityLabel={name} style={{ flexShrink: 0 }}>
+      <ComputerIconGlyph drawing={drawing} size={16} color={P.muted} />
     </View>
   );
 }
