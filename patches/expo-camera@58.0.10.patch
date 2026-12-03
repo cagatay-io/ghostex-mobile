@@ -11,6 +11,34 @@ index bedc34da95a5dc0a6b818af1acc3861d335dfdc2..aa6cb7aa57ed90b7cb635219155f64c2
  
    def documentScannerDependencyConfiguration = isDocumentScannerEnabled ? "implementation" : "compileOnly"
    add(documentScannerDependencyConfiguration, "com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
+diff --git a/android/src/main/java/expo/modules/camera/CameraViewModule.kt b/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+index 62a1808a102174538f45599dc7e246d60e28d453..d2342dd8f2add71e623859b4e9dc56ca3d297e7c 100644
+--- a/android/src/main/java/expo/modules/camera/CameraViewModule.kt
++++ b/android/src/main/java/expo/modules/camera/CameraViewModule.kt
+@@ -400,21 +400,15 @@ class CameraViewModule : Module() {
+         }
+       }
+ 
++      // Ghostex patch (Q5948): without ML Kit the view scans QR codes with ZXing (ExpoCameraView.createImageAnalyzer;
++      // build.gradle links ZXing exactly then), so scanning is not turned off when ML Kit is missing.
+       Prop("barcodeScannerSettings") { view, settings: BarcodeSettings? ->
+-        if (!CameraUtils.isMLKitBarcodeScannerAvailable()) {
+-          appContext.jsLogger?.warn("Barcode scanning has been disabled")
+-          return@Prop
+-        }
+         settings?.let {
+           view.setBarcodeScannerSettings(it)
+         }
+       }
+ 
+       Prop("barcodeScannerEnabled") { view, enabled: Boolean? ->
+-        if (!CameraUtils.isMLKitBarcodeScannerAvailable()) {
+-          view.setShouldScanBarcodes(false)
+-          return@Prop
+-        }
+         enabled?.let {
+           view.setShouldScanBarcodes(enabled)
+         }
 diff --git a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
 index a676d64e853b96fc838ea27165cf265929df91a1..cdfb2cff329f2dfee9730671b26ae57a1fb84016 100644
 --- a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
