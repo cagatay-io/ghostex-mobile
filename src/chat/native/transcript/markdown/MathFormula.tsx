@@ -154,7 +154,13 @@ export const MathBlock = memo(function MathBlock({
         <Text numberOfLines={1} style={[styles.headerText, { color: theme.muted }]}>
           Formula
         </Text>
-        <Pressable hitSlop={6} style={styles.action} onPress={copy} accessibilityRole="button" accessibilityLabel="Copy LaTeX">
+        <Pressable
+          hitSlop={6}
+          style={styles.action}
+          onPress={copy}
+          accessibilityRole="button"
+          accessibilityLabel="Copy LaTeX"
+        >
           <Glyph name={copied ? 'check' : 'copy'} size={14} color={theme.muted} />
         </Pressable>
       </View>

@@ -114,7 +114,12 @@ export function TablePicture({
   });
 
   return (
-    <View style={styles.offscreen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View
+      style={styles.offscreen}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <Svg ref={svg} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         <Rect x={0} y={0} width={width} height={height} rx={10} fill={theme.background} />
         {rules}
