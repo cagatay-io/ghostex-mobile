@@ -17,17 +17,11 @@ import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { readAloudVoices, useReadAloudOnAnywhere } from '../../voice/readAloud';
 import { AgentSessionModeRows } from './AgentSessionModeRows';
 import { ClaudeCompactionRows } from './ClaudeCompactionRows';
+// Text size's stepper, imported apart from the other controls.
+import { StepperRow } from './SettingsControls';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
-import {
-  Caption,
-  LinkRow,
-  PickerRow,
-  SectionHeader,
-  SettingsScreenLayout,
-  SettingToggle,
-  StepperRow,
-} from './SettingsControls';
+import { Caption, LinkRow, PickerRow, SectionHeader, SettingsScreenLayout, SettingToggle } from './SettingsControls';
 
 /** Same option order as the desktop app's Default Agent View control. */
 const PREFERRED_AGENT_INTERFACE_ROWS: { value: PreferredAgentInterface; label: string }[] = [
