@@ -147,6 +147,7 @@ function ApiErrorRow({ message }: { message: ProjectedMessage }) {
 function useMessageMenu(
   message: ProjectedMessage,
   actions: MessageMenuAction[] = [],
+  ownPrompt = false,
 ): ((selectedWords?: string) => void) | undefined {
   const selection = messageMenuSelection(message);
   return selection !== null
@@ -155,6 +156,7 @@ function useMessageMenu(
           selection,
           actions,
           message: true,
+          ownPrompt,
           ...(selectedWords !== undefined ? { selectedWords } : {}),
         })
     : undefined;
@@ -174,7 +176,8 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
   const collapsed = typeof message.collapsedText === 'string' ? message.collapsedText : '';
   const [open, toggle] = useDisclosure(disclosures, `prompt:${message.id}`);
   const shortened = collapsed.length > 0 && !open;
-  const openMenu = useMessageMenu(message, useUserMenuActions(message));
+  // The user's own words keep Save as Boost; a reply's do not (CDXC:Boosts 2026-12-03).
+  const openMenu = useMessageMenu(message, useUserMenuActions(message), true);
   // A slash command reads as one, in the chat's monospace (core `is_slash_command_line`).
   const prose = message.slashCommand === true ? (
     <Text
