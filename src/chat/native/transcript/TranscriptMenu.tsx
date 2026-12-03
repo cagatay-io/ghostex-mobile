@@ -82,7 +82,12 @@ export function TranscriptMenuSheet({
     const answer =
       request.href === null && selection.length === 0
         ? []
-        : arr(query('transcriptMenu', [{ href: request.href, selection, questionActive: active }]));
+        : arr(
+            query('transcriptMenu', [
+              // Only the user's own prompt offers Save as Boost (CDXC:Boosts 2026-12-03 in the core).
+              { href: request.href, selection, questionActive: active, agentText: !request.ownPrompt },
+            ]),
+          );
     const served = answer
       .map((row) => obj(row))
       .filter((row): row is MenuRow => {

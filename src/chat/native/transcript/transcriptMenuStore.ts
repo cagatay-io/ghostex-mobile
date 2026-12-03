@@ -27,6 +27,11 @@ export type MenuRequest = {
   mention: MentionTarget | null;
   /** A prompt or a reply was held: its menu shows the selection rows or its own rows, never both (`TranscriptMenu.tsx`). */
   message: boolean;
+  /**
+   * One of the user's own prompts was held. Everything else is the agent's text, which offers no
+   * Save as Boost (CDXC:Boosts 2026-12-03 in gx-chat-core `composer/transcript_menu.rs`).
+   */
+  ownPrompt: boolean;
 };
 
 export const useTranscriptMenuStore = create<{
@@ -47,6 +52,7 @@ export function openTranscriptMenu(request: {
   selectedWords?: string;
   mention?: MentionTarget;
   message?: boolean;
+  ownPrompt?: boolean;
 }): void {
   const href = request.href !== undefined && request.href.length > 0 ? request.href : null;
   const selection = (request.selection ?? '').trim();
@@ -61,6 +67,7 @@ export function openTranscriptMenu(request: {
       selectedWords: words.length > 0 ? words : null,
       mention,
       message: request.message === true,
+      ownPrompt: request.ownPrompt === true,
     },
   });
 }
