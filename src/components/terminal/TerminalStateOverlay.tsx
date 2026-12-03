@@ -2,7 +2,9 @@
  * Connection-state overlays over the terminal area (terminal-screen.md §1):
  * opening → spinner + "Connecting...", failed → triangle + "Connection
  * Failed" + error caption + Retry, closed → "Disconnected" + Reconnect.
- * Returns null while the tab is open. It uses the terminal's background and readable ink. In the iPhone Duo's
+ * Returns null while the tab is open, except while its terminal is still catching up after being shown
+ * (`catchingUp`, `useTerminalCatchUpStore` in zmxDisplay.ts): then it keeps the terminal covered, with the spinner only,
+ * so the history streaming in is not seen scrolling past (ghostex-mobile #149). It uses the terminal's background and readable ink. In the iPhone Duo's
  * laptop pose its content stands above the fold (`contentBottom`), so Retry and Reconnect stay clear of it.
  *
  * CDXC:Mobile 2026-11-29 DECISION:
@@ -34,6 +36,8 @@ export type TerminalStateOverlayProps = {
   contentBottom?: number;
   /** A sideways swipe anywhere on this screen goes to the previous or next tab (`TabSwipe.tsx`); null: no swipe. */
   swipe?: TabSwipe | null;
+  /** The open terminal is still catching up after being shown: covered until it shows at the bottom. */
+  catchingUp?: boolean;
 };
 
 export default function TerminalStateOverlay({
@@ -44,9 +48,10 @@ export default function TerminalStateOverlay({
   onResetConnection,
   contentBottom = 0,
   swipe = null,
+  catchingUp = false,
 }: TerminalStateOverlayProps) {
   const { chrome } = useTerminalColours();
-  if (tab.state === 'open') return null;
+  if (tab.state === 'open' && !catchingUp) return null;
   const fills = neutralButtonFills(chrome.light);
   const muted = { color: chrome.muted };
   const ink = { color: chrome.foreground };
@@ -63,6 +68,7 @@ export default function TerminalStateOverlay({
               <Text style={[styles.secondaryText, muted]}>Connecting...</Text>
             </View>
           )}
+          {tab.state === 'open' && <ActivityIndicator size="small" color={chrome.muted} />}
           {tab.state === 'failed' && (
             <View style={styles.stack}>
               <WarningTriangleIcon size={40} color={GhostexPalette.DANGER} />

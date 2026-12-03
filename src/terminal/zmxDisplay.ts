@@ -11,12 +11,15 @@
  */
 
 import { AppState, type AppStateStatus } from 'react-native';
+import { create } from 'zustand';
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import type { TerminalGrid } from '../../modules/ghostex-native/src';
 import { ATTACH_VIEWPORT_REFRESH_DELAY_MS, useTerminalStore } from './sessions';
 import { chatMachineLink } from '../chat/rust/machine-link';
+import { isDemoMachineId } from '../demo/identity';
 import { useMachinesStore } from '../machines/store';
+import { useSettingsStore } from '../settings/store';
 
 /** Width a hidden client rests at, matching zmx's resting width. */
 export const ZMX_HIDDEN_COLUMNS = 200;
@@ -99,6 +102,87 @@ function desiredState(sessionKey: string): DisplayState | null {
   return mountedChatSessionKey === sessionKey ? 'chat' : 'parked';
 }
 
+/**
+ * CDXC:Zmx 2026-12-03 WHY:
+ * Showing a session's terminal (from its Chat View, another tab or a fresh attach) streams a lot of output into it: an
+ * attach replays the whole scrollback, and the visible transition below resizes the 200-column hidden grid to the
+ * phone's, which repaints the screen and makes agent TUIs reprint their conversation. The view drew every chunk as it
+ * arrived, so a long session scrolled visibly through its history before it settled (ghostex-mobile #149). The one
+ * terminal the screen shows stays covered until it has caught up: its visible announcement went out and
+ * `CATCH_UP_QUIET_MS` passed, then it scrolls to the bottom (with Auto scroll) and shows. JavaScript gets no output
+ * events, so the quiet period is a fixed wait, and `CATCH_UP_MAX_MS` bounds the cover where no announcement comes.
+ */
+const CATCH_UP_QUIET_MS = 1000;
+const CATCH_UP_MAX_MS = 6000;
+
+/** The session key of the shown terminal while it is still catching up (the screen keeps it covered), or null. */
+export const useTerminalCatchUpStore = create<{ catchingUp: string | null }>(() => ({ catchingUp: null }));
+
+/** The single terminal the screen shows and covers while it catches up (`coverTerminalUntilCaughtUp`). */
+let coveredSessionKey: string | null = null;
+let catchUpQuietTimer: ReturnType<typeof setTimeout> | undefined;
+let catchUpMaxTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearCatchUpTimers(): void {
+  if (catchUpQuietTimer !== undefined) clearTimeout(catchUpQuietTimer);
+  if (catchUpMaxTimer !== undefined) clearTimeout(catchUpMaxTimer);
+  catchUpQuietTimer = undefined;
+  catchUpMaxTimer = undefined;
+}
+
+function stopCatchUp(): void {
+  clearCatchUpTimers();
+  if (useTerminalCatchUpStore.getState().catchingUp !== null) useTerminalCatchUpStore.setState({ catchingUp: null });
+}
+
+/** Covers `sessionKey`'s terminal until it has caught up; Ghostex session terminals only (not shells or the demo). */
+function startCatchUp(sessionKey: string): void {
+  clearCatchUpTimers();
+  const tab = useTerminalStore.getState().tabs.find((entry) => entry.sessionKey === sessionKey);
+  if (tab === undefined || tab.kind !== 'attach' || isDemoMachineId(tab.machineId)) {
+    stopCatchUp();
+    return;
+  }
+  useTerminalCatchUpStore.setState({ catchingUp: sessionKey });
+  catchUpMaxTimer = setTimeout(() => void finishCatchUp(sessionKey), CATCH_UP_MAX_MS);
+}
+
+/** The visible announcement went out: show the terminal once the output it set off has had time to arrive. */
+function catchUpAfterQuiet(sessionKey: string): void {
+  if (useTerminalCatchUpStore.getState().catchingUp !== sessionKey) return;
+  if (catchUpQuietTimer !== undefined) clearTimeout(catchUpQuietTimer);
+  catchUpQuietTimer = setTimeout(() => void finishCatchUp(sessionKey), CATCH_UP_QUIET_MS);
+}
+
+async function finishCatchUp(sessionKey: string): Promise<void> {
+  if (useTerminalCatchUpStore.getState().catchingUp !== sessionKey) return;
+  clearCatchUpTimers();
+  // Scrolled to the bottom while still covered, so it shows there.
+  if (useSettingsStore.getState().settings.autoScroll) {
+    await GhostexNative.scrollToBottom(sessionKey).catch(() => undefined);
+  }
+  if (useTerminalCatchUpStore.getState().catchingUp === sessionKey) {
+    useTerminalCatchUpStore.setState({ catchingUp: null });
+  }
+}
+
+/**
+ * Called by the Terminal screen with the one terminal it shows on its own (null with two panes, where a pane keeps the
+ * place its reader scrolled it to, or with no terminal shown). Showing a different one covers it until it caught up.
+ */
+export function coverTerminalUntilCaughtUp(sessionKey: string | null): void {
+  if (coveredSessionKey === sessionKey) return;
+  coveredSessionKey = sessionKey;
+  if (sessionKey === null) {
+    stopCatchUp();
+    return;
+  }
+  startCatchUp(sessionKey);
+  // Shown without a display change (it was visible already): the transition says so. Not ready yet: the attach's
+  // readiness runs it (`noteAttachOpened`).
+  if (ready.has(sessionKey)) enqueue(sessionKey, () => transition(sessionKey));
+}
+
 function enqueue(sessionKey: string, work: () => Promise<void>): void {
   const previous = queues.get(sessionKey) ?? Promise.resolve();
   const next = previous.then(work).catch(() => {
@@ -111,11 +195,15 @@ function enqueue(sessionKey: string, work: () => Promise<void>): void {
 
 async function announceVisible(sessionKey: string, grid: TerminalGrid): Promise<void> {
   const last = announced.get(sessionKey);
-  if (last?.state === 'visible' && last.cols === grid.cols && last.rows === grid.rows) return;
+  if (last?.state === 'visible' && last.cols === grid.cols && last.rows === grid.rows) {
+    catchUpAfterQuiet(sessionKey);
+    return;
+  }
   const opened = generation.get(sessionKey);
   await GhostexNative.sendRawInput(sessionKey, visibleSequence(grid, pauses(sessionKey)));
   if (generation.get(sessionKey) !== opened) return;
   announced.set(sessionKey, { state: 'visible', cols: grid.cols, rows: grid.rows });
+  catchUpAfterQuiet(sessionKey);
 }
 
 async function transition(sessionKey: string): Promise<void> {
@@ -141,7 +229,11 @@ async function transition(sessionKey: string): Promise<void> {
     announced.set(sessionKey, { state: desired, cols: grid.cols, rows: grid.rows });
     return;
   }
-  if (last?.state === 'visible' && pin === undefined) return;
+  if (last?.state === 'visible' && pin === undefined) {
+    // Already visible (a pane that was on screen): nothing new streams in.
+    catchUpAfterQuiet(sessionKey);
+    return;
+  }
   await GhostexNative.setTerminalGrid(sessionKey, 0, 0);
   if (stale()) return;
   pinned.delete(sessionKey);
@@ -197,6 +289,8 @@ export function sessionOnScreen(machineId: string, sessionId: string): boolean {
 export function noteAttachOpened(sessionKey: string): void {
   forgetAttach(sessionKey);
   generation.set(sessionKey, (generation.get(sessionKey) ?? 0) + 1);
+  // A (re)attach of the shown terminal replays its scrollback: cover it again until it has caught up.
+  if (coveredSessionKey === sessionKey) startCatchUp(sessionKey);
   const timer = setTimeout(() => {
     readyTimers.delete(sessionKey);
     ready.add(sessionKey);
