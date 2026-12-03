@@ -1,0 +1,181 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index bedc34da95a5dc0a6b818af1acc3861d335dfdc2..aa6cb7aa57ed90b7cb635219155f64c28ff3882f 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -46,6 +46,8 @@ dependencies {
+   add(barcodeDependencyConfiguration, "com.google.android.gms:play-services-code-scanner:16.1.0")
+   add(barcodeDependencyConfiguration, "com.google.mlkit:barcode-scanning:17.3.0")
+   add(barcodeDependencyConfiguration, "androidx.camera:camera-mlkit-vision:${camerax_version}")
++  // Ghostex patch (Q5948): with ML Kit's scanner off, ZXing reads QR codes (analyzers/ZxingQrAnalyzer.kt).
++  add(isBarcodeScannerEnabled ? "compileOnly" : "implementation", "com.google.zxing:core:3.5.4")
+ 
+   def documentScannerDependencyConfiguration = isDocumentScannerEnabled ? "implementation" : "compileOnly"
+   add(documentScannerDependencyConfiguration, "com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
+diff --git a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+index a676d64e853b96fc838ea27165cf265929df91a1..cdfb2cff329f2dfee9730671b26ae57a1fb84016 100644
+--- a/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
++++ b/android/src/main/java/expo/modules/camera/ExpoCameraView.kt
+@@ -49,6 +49,7 @@ import androidx.camera.view.PreviewView
+ import androidx.core.app.ActivityCompat
+ import androidx.core.content.ContextCompat
+ import expo.modules.camera.analyzers.BarcodeAnalyzer
++import expo.modules.camera.analyzers.ZxingQrAnalyzer
+ import expo.modules.camera.analyzers.toByteArray
+ import expo.modules.camera.common.BarcodeScannedEvent
+ import expo.modules.camera.common.CameraMountErrorEvent
+@@ -561,17 +562,31 @@ class ExpoCameraView(
+     this.cameraProvider = cameraProvider
+   }
+ 
+-  private fun createImageAnalyzer(): ImageAnalysis =
+-    ImageAnalysis.Builder()
++  private fun createImageAnalyzer(): ImageAnalysis {
++    // Ghostex patch (Q5948): without ML Kit, ZXing reads QR codes from 1080p frames, plenty for a code on a
++    // screen and quick enough to decode every frame on one thread. build.gradle links ZXing exactly when it
++    // leaves ML Kit out.
++    val zxing = shouldScanBarcodes && !CameraUtils.isMLKitBarcodeScannerAvailable()
++    val resolutionStrategy = if (zxing) {
++      ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
++    } else {
++      ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY
++    }
++    return ImageAnalysis.Builder()
+       .setResolutionSelector(
+         ResolutionSelector.Builder()
+-          .setResolutionStrategy(ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY)
++          .setResolutionStrategy(resolutionStrategy)
+           .build()
+       )
+       .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+       .build()
+       .also { analyzer ->
+-        if (shouldScanBarcodes && CameraUtils.isMLKitBarcodeScannerAvailable()) {
++        if (zxing) {
++          analyzer.setAnalyzer(
++            ZxingQrAnalyzer.decodeExecutor,
++            ZxingQrAnalyzer(ContextCompat.getMainExecutor(context)) { onBarcodeScanned(it) }
++          )
++        } else if (shouldScanBarcodes && CameraUtils.isMLKitBarcodeScannerAvailable()) {
+           try {
+             barcodeAnalyzer = BarcodeAnalyzer(barcodeFormats) {
+               onBarcodeScanned(it)
+@@ -583,6 +598,7 @@ class ExpoCameraView(
+           }
+         }
+       }
++  }
+ 
+   private fun releaseBarcodeAnalyzer() {
+     imageAnalysisUseCase?.clearAnalyzer()
+diff --git a/android/src/main/java/expo/modules/camera/analyzers/ZxingQrAnalyzer.kt b/android/src/main/java/expo/modules/camera/analyzers/ZxingQrAnalyzer.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..2179e095148ddddd9415bc486cbad31057d5dc65
+--- /dev/null
++++ b/android/src/main/java/expo/modules/camera/analyzers/ZxingQrAnalyzer.kt
+@@ -0,0 +1,106 @@
++package expo.modules.camera.analyzers
++
++import android.os.Bundle
++import androidx.camera.core.ImageAnalysis
++import androidx.camera.core.ImageProxy
++import com.google.zxing.BinaryBitmap
++import com.google.zxing.DecodeHintType
++import com.google.zxing.LuminanceSource
++import com.google.zxing.PlanarYUVLuminanceSource
++import com.google.zxing.ReaderException
++import com.google.zxing.common.GlobalHistogramBinarizer
++import com.google.zxing.common.HybridBinarizer
++import com.google.zxing.qrcode.QRCodeReader
++import expo.modules.camera.utils.BarCodeScannerResult
++import java.util.concurrent.Executor
++import java.util.concurrent.ExecutorService
++import java.util.concurrent.Executors
++
++/**
++ * Ghostex patch (maddada/ghostex-mobile, Q5948): reads QR codes with ZXing (Apache-2.0) when ML Kit's
++ * barcode scanner is left out of the build (`expo.camera.barcode-scanner-enabled=false`), so the app
++ * scans without ML Kit's 3 MB of native code and models. Only QR codes; the frame's luminance plane is
++ * read as is (a QR code reads in any rotation), on its own thread, and the result goes to `resultExecutor`.
++ */
++class ZxingQrAnalyzer(
++  private val resultExecutor: Executor,
++  val onComplete: (BarCodeScannerResult) -> Unit
++) : ImageAnalysis.Analyzer {
++  private val reader = QRCodeReader()
++  private val hints = mapOf(
++    DecodeHintType.TRY_HARDER to true,
++    DecodeHintType.CHARACTER_SET to "UTF-8"
++  )
++
++  override fun analyze(imageProxy: ImageProxy) {
++    try {
++      val plane = imageProxy.planes[0]
++      val buffer = plane.buffer
++      buffer.rewind()
++      val bytes = ByteArray(buffer.remaining())
++      buffer.get(bytes)
++      val width = imageProxy.width
++      val height = imageProxy.height
++      // rowStride may be wider than the image: ZXing reads the image's columns out of each row.
++      val source = PlanarYUVLuminanceSource(bytes, plane.rowStride, height, 0, 0, width, height, false)
++      val result = decode(source) ?: return
++      val rotation = imageProxy.imageInfo.rotationDegrees
++      val rotated = rotation == 90 || rotation == 270
++      // The points ML Kit gives, in the upright frame: here ZXing's finder and alignment patterns.
++      val points = result.resultPoints.orEmpty().filterNotNull().flatMap { point ->
++        val x = point.x.toInt()
++        val y = point.y.toInt()
++        when (rotation) {
++          90 -> listOf(height - y, x)
++          180 -> listOf(width - x, height - y)
++          270 -> listOf(y, width - x)
++          else -> listOf(x, y)
++        }
++      }.toMutableList()
++      val text = result.text
++      val scanned = BarCodeScannerResult(
++        QR_CODE_FORMAT,
++        text,
++        text,
++        Bundle(),
++        points,
++        if (rotated) width else height,
++        if (rotated) height else width
++      )
++      resultExecutor.execute { onComplete(scanned) }
++    } catch (_: RuntimeException) {
++      // A frame ZXing cannot read (or one already closed): the next frame tries again.
++    } finally {
++      imageProxy.close()
++    }
++  }
++
++  /**
++   * The QR code in `source`, or null. The binarizer that suits screens first, then the same on the inverted
++   * frame (light modules on a dark background, as a dark theme may draw a code), then the global one.
++   */
++  private fun decode(source: LuminanceSource) =
++    sequenceOf<() -> BinaryBitmap>(
++      { BinaryBitmap(HybridBinarizer(source)) },
++      { BinaryBitmap(HybridBinarizer(source.invert())) },
++      { BinaryBitmap(GlobalHistogramBinarizer(source)) }
++    ).firstNotNullOfOrNull { bitmap ->
++      try {
++        reader.decode(bitmap(), hints)
++      } catch (_: ReaderException) {
++        null
++      } finally {
++        reader.reset()
++      }
++    }
++
++  companion object {
++    /** ML Kit's `Barcode.FORMAT_QR_CODE`, which `BarcodeType.mapFormatToString` turns into "qr". */
++    private const val QR_CODE_FORMAT = 256
++
++    /** One thread for every camera's QR decoding, off the main thread (a decode takes tens of milliseconds). */
++    val decodeExecutor: ExecutorService by lazy {
++      Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "expo-camera-zxing").apply { isDaemon = true } }
++    }
++  }
++}

@@ -15,9 +15,17 @@
  * tables (lowmcL1/L3/L5.bin.properties, 1.2 MB in the APK). Only a Picnic signature
  * reads them; sshj and the replaced "BC" provider never ask for Picnic.
  *
+ * CDXC:RemotePairing 2026-12-03 DECISION: User (Q5948, "Do it"): Android's Scan the code reads QR
+ * codes with ZXing instead of ML Kit, about 3 MB smaller (libbarhopper_v3.so and ML Kit's barcode
+ * models). `expo.camera.barcode-scanner-enabled=false` makes expo-camera's ML Kit, Play services code
+ * scanner and CameraX ML Kit libraries compile-only, and our expo-camera patch
+ * (patches/expo-camera@58.0.10.patch, analyzers/ZxingQrAnalyzer.kt) then links ZXing core and reads
+ * QR codes with it. Set here rather than with expo-camera's `barcodeScannerEnabled` option, which also
+ * writes the Podfile property and drops a pod from the iPhone app; iOS keeps Apple's scanner as is.
+ *
  * The keep rules for the libraries our own module links (sshj, BouncyCastle,
  * the gomobile bridge) are consumer rules of that module
- * (modules/ghostex-native/android/proguard-rules.pro). React Native, Expo modules, ML Kit and Play
+ * (modules/ghostex-native/android/proguard-rules.pro). React Native, Expo modules and Play
  * services ship their own consumer rules; this plugin adds only the app-level
  * rules for libraries whose rules are not wired as consumer files.
  */
@@ -30,19 +38,14 @@ const RELEASE_GRADLE_PROPERTIES = {
   'android.enableShrinkResourcesInReleaseBuilds': 'false',
   'expo.useLegacyPackaging': 'true',
   'android.packagingOptions.excludes': '/org/bouncycastle/pqc/crypto/picnic/**',
+  'expo.camera.barcode-scanner-enabled': 'false',
 };
 
 /**
- * CDXC:RemotePairing 2026-11-02 WHY:
- * Issue #394: the Android Scan code camera never read a QR in release builds ("not scanning",
- * while the phone's own camera read the same QR). Since R8 was turned on (10-15), ML Kit's
- * registrars (BarcodeRegistrar, VisionCommonRegistrar, CommonComponentRegistrar) shipped
- * without their no-argument constructors: the rule ML Kit pulls in through firebase-components
- * 16.1.0 keeps the classes but not the constructors, and R8 full mode drops them. ML Kit then
- * cannot build a barcode scanner, expo-camera never attaches its analyzer, and onBarcodeScanned
- * never fires, with no error on screen (expo/expo#52274, fixed in expo-camera by #52377 with this
- * same rule). Debug builds were unaffected. Keep it until the app resolves an expo-camera or
- * firebase-components (19.0.0+) that ships the rule.
+ * CDXC:RemotePairing 2026-12-03 WHY: The ML Kit registrar rule added for issue #394 (2026-11-02:
+ * `-keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }`)
+ * is gone with ML Kit (Q5948). Firebase Cloud Messaging, the one Firebase user left, resolves
+ * firebase-components 19.0.0, which ships that same rule as a consumer rule.
  */
 const RULES_BEGIN = '# BEGIN plugins/withAndroidReleaseSize.js';
 const RULES_END = '# END plugins/withAndroidReleaseSize.js';
@@ -51,9 +54,6 @@ const APP_RULES = `${RULES_BEGIN}
 # rules (same lines as node_modules/react-native-worklets/android/proguard-rules.pro).
 -keep class com.swmansion.worklets.** { *; }
 -keep class com.facebook.react.fabric.** { *; }
-# ML Kit builds its component registrars (barcode, vision, common) by reflection through
-# their no-argument constructors; see CDXC:RemotePairing above APP_RULES.
--keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }
 ${RULES_END}
 `;
 
