@@ -67,6 +67,7 @@ import { useArmedActions } from './armedActions';
 import { NativeChatCards, NativeChatOverlays, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
 import { ErrorLine } from './cards/ErrorLine';
 import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
+import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
 import { ChatPlacementProvider, type ChatPlacement } from './chatPlacement';
 import { PillMenuSheet } from './cards/ChatPills';
 import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
@@ -828,6 +829,8 @@ export default function NativeChatScreen({
   // folds the dock to its bar.
   const keyboardUp = useKeyboardTop() !== null;
   const [composerFocused, setComposerFocused] = useState(false);
+  // A tap on the suggested prompt brings the keyboard up over the words it put in the chat box.
+  const [promptFocusRequests, setPromptFocusRequests] = useState(0);
   const dockCap =
     composerFrame.height < 0 || composerFrame.transcriptTop < 0
       ? undefined
@@ -927,6 +930,18 @@ export default function NativeChatScreen({
                 onHostAction={hostAction}
                 gapBelow={belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
               />
+              {/* Claude's guess at the next message, above the Inbox dock and the chat box
+                (`SuggestedPromptPill.tsx`). */}
+              {composerShown ? (
+                <SuggestedPromptPill
+                  document={document}
+                  dispatch={chat.dispatch}
+                  machine={machine}
+                  gapBelow={suggestedPromptGapBelow(dockShown)}
+                  onAccepted={() => setPromptFocusRequests((count) => count + 1)}
+                  onToast={(message, error) => show(message, error)}
+                />
+              ) : null}
               {/* The dock: what needs the reader, under any error banners and over the working card
                 (`WorkCards.tsx`).
 
@@ -980,7 +995,7 @@ export default function NativeChatScreen({
                     hostActions={composerHostActions}
                     openAccountsRequestId={accountsRequestId}
                     openModelRequestId={modelRequestId}
-                    focusRequestId={focusRequestId}
+                    focusRequestId={focusRequestId + promptFocusRequests}
                     onFocusChange={setComposerFocused}
                     voiceCallTitle={title}
                     voiceCallGbotName={chatGbot?.name}

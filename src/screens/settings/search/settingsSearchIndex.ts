@@ -505,6 +505,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'chat',
     section: 'settings:chat:claude-code',
+    group: 'Claude Code',
+    title: 'Suggested prompts',
+    description: "Claude's guess at your next message, as a pill above the chat box after each reply.",
+    catalog: 'claudePromptSuggestions',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
     group: 'Other agents',
     title: 'Compact idle Antigravity chats',
     description: 'Ghostex compacts a long Antigravity chat that has been idle for 25 minutes.',
