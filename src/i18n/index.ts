@@ -116,6 +116,29 @@ export function t(english: string | undefined): string | undefined {
 const proxies = new WeakMap<object, object>();
 
 /**
+ * A sentence-building function written in a copy object: an arrow function or a method, which have no `prototype`.
+ * A class or a constructor has one, and is never wrapped (a wrapper would call it without `new`).
+ *
+ * CDXC:Languages 2026-12-03 WHY: the 12.9.0 release check found the app closing at launch on Android with "Class
+ * constructor invoked without new". `ConnectStartCopy.steps.map(...)` went through the proxy: `map` (an array method,
+ * not a copy function) was wrapped, the React elements it returned were proxied, every element's `type` read back as
+ * a wrapper, and React called react-native-svg's `Svg` class (the steps' icons) without `new`. Only a copy object's
+ * own functions are wrapped, and only plain copy objects and arrays are proxied.
+ */
+function isCopyFunction(value: Function): boolean {
+  return !Object.prototype.hasOwnProperty.call(value, 'prototype');
+}
+
+/** A plain object or array as written in a copy file: never a React element, a class instance or another built-in. */
+function isCopyObject(value: unknown): value is object {
+  if (value === null || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return true;
+  if ('$$typeof' in value) return false;
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
  * A copy object (`src/copy.ts`) whose strings read in the current language whenever a screen reads them. Functions
  * that build a sentence return it translated when the whole sentence has a translation.
  *
@@ -135,18 +158,21 @@ export function localized<T extends object>(value: T): T {
       if (own !== undefined && !own.configurable && own.writable !== true) return field;
       if (typeof field === 'string') return t(field);
       if (typeof field === 'function') {
+        // An inherited method (an array's `map`, `filter`, ...) runs on the proxy itself, so the items it reads are
+        // translated and what it returns (a screen's React elements, say) is never proxied.
+        if (own === undefined || !isCopyFunction(field)) return field;
         let wrapped = functions.get(key);
         if (wrapped === undefined) {
           wrapped = (...args: unknown[]) => {
             const result: unknown = (field as (...a: unknown[]) => unknown).apply(target, args);
             if (typeof result === 'string') return t(result);
-            return result !== null && typeof result === 'object' ? localized(result) : result;
+            return isCopyObject(result) ? localized(result) : result;
           };
           functions.set(key, wrapped);
         }
         return wrapped;
       }
-      if (field !== null && typeof field === 'object') return localized(field);
+      if (isCopyObject(field)) return localized(field);
       return field;
     },
   });
