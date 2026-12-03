@@ -71,7 +71,8 @@ import {
 import { ACCOUNT_SESSION_PREFIX, isAccountRow, isSessionlessRow, type FeedRow, type FeedSnapshot } from './feedContract';
 import { NOTIFICATION_STREAM_CAPABILITY, openFeedStream } from './feedStream';
 import { noteSwitchRequestFrame } from './switchRequestStore';
-import { noteApprovalFrame } from '../security/approvalAlerts';
+import { catchUpApprovalAlerts, noteApprovalFrame } from '../security/approvalAlerts';
+import { listApprovals } from '../security/approvals';
 import { redialAfterServerStop } from '../app/autoReconnect';
 import { installAskAfterPairing } from './askAfterPairing';
 import { runFirstAsk, type PermissionState } from './firstAsk';
@@ -600,14 +601,36 @@ function ensureStream(machineId: string): void {
           source.setStreamed(machineId, false);
         },
         () => redialAfterServerStop(machineId),
-        () => logAppEvent(`gxserver: ${machineId} says it started`),
+        () => {
+          logAppEvent(`gxserver: ${machineId} says it started`);
+          catchUpApprovals(machineId);
+        },
         (frame) => noteApprovalFrame(machineId, frame),
         (frame) => noteSwitchRequestFrame(machineId, frame),
       );
       streams.set(machineId, close);
       source.setStreamed(machineId, true);
+      catchUpApprovals(machineId);
     })
     .catch(reservation);
+}
+
+/**
+ * The requests waiting on `machineId` as its live channel opens, as cards (CDXC:Security 2026-12-03 in
+ * `security/approvalAlerts.ts`): only frames sent while the channel is open reach the phone, so one made while it was
+ * away would otherwise show only on that computer's Approvals page. Kept only while that channel still stands.
+ */
+function catchUpApprovals(machineId: string): void {
+  const machine = machineById(machineId);
+  if (machine === undefined) return;
+  const askedAtMs = Date.now();
+  listApprovals(machine)
+    .then((pending) => {
+      if (streams.has(machineId)) catchUpApprovalAlerts(machineId, pending, askedAtMs);
+    })
+    .catch((error: unknown) => {
+      logAppEvent(`Approvals: ${machineId}'s waiting requests not read (${failureCategory(error)})`);
+    });
 }
 
 function closeStreams(): void {
