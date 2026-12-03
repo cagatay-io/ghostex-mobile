@@ -34,6 +34,7 @@ import { GhostexPalette, mixHexColors, SidebarPalette } from '../../theme/palett
 import { isLightBackground, readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { measureInWindow as measurePress } from '../common/measureInWindow';
+import StatusDotStack from './StatusDotStack';
 import { useSettingsStore } from '../../settings/store';
 import type { MenuAnchor } from './ContextMenu';
 import {
@@ -221,7 +222,7 @@ export function ds(value: number): number {
 
 /**
  * CDXC:SessionStatus 2026-10-20 DECISION:
- * User: "make all the dots same size (pink one needs to be bigger a bit)". Every status dot is this size, the desktop's `STATUS_DOT_SIZE` (native_sidebar/status.rs): working, attention, question, background work and failed, on session rows, section headings and the overlapping tab stack. The project header's count badges (a 6dp legend dot beside a number) are not status dots.
+ * User: "make all the dots same size (pink one needs to be bigger a bit)". Every status dot is this size, the desktop's `STATUS_DOT_SIZE` (native_sidebar/status.rs): working, attention, question, background work and failed, on session rows, section headings and the overlapping tab stack.
  */
 export const STATUS_DOT_SIZE = 8;
 
@@ -401,18 +402,22 @@ export type HeaderStatusCounts = {
   awakeCount: number;
 };
 
-function ProjectStatusBadge({ count, dotColor }: { count: number; dotColor: string | null }) {
-  const ink = statusInkStyles(useSidebarInk());
-  return (
-    <View style={statusStyles.badge}>
-      {dotColor !== null ? <View style={[statusStyles.badgeDot, { backgroundColor: dotColor }]} /> : null}
-      <Text style={[statusStyles.count, ink.count]}>{count}</Text>
-    </View>
-  );
-}
-
 /**
- * apps/desktop/src/app/native_sidebar/project_status.rs `project_status`, collapsed branch.
+ * apps/desktop/src/app/native_sidebar/project_status.rs `project_status`, collapsed branch: the
+ * overlapping status dots of a folded coordinator (`StatusDotStack`, status.rs
+ * `folded_status_indicator`), with no counts. Machine, project, user-made group and Quick headers and
+ * the section labels all draw it; nothing at all while no session has a dot. `active` is a header
+ * holding the open session: its selected fill is then what the dots' 1dp ring matches.
+ *
+ * CDXC:SessionStatus 2026-12-03 DECISION:
+ * User, of a collapsed project header's "dot 1 dot 1 dot 1": "pls make the dots on the right here look
+ * like they do here [a coordinator row]. no need to show numbers etc", then (Q5953) "Yes, match the
+ * phone". A collapsed header draws the coordinator's overlapping stack, as the desktop does since
+ * Ghostex#1104: the same 8dp dots overlapping by half, the 1dp ring in the surface behind them, the
+ * most urgent in front (`statusStackColors`), blue hidden while something works and grey only while
+ * nothing works. The awake count with no dot is gone with the numbers. This supersedes the 2026-09-25
+ * dot-and-number badges of the decision below for these headers; collection headers keep their
+ * coloured numbers (collections.rs).
  *
  * CDXC:SessionStatus 2026-09-25 DECISION:
  * User: "Please make the indicators for sessions status in the RN session list match gpui one exactly". A collapsed header shows the desktop header's status in its order and sizes: project, user-made group and Quick headers use project_status.rs (a 6dp dot and the number in the sidebar text color: orange working, blue attention, pink question, grey background work when nothing works, then a dotless awake count when nothing works or waits); collection headers use collections.rs (the numbers alone, in those colors); in-project section headings use sections.rs (8dp dots: orange, blue, grey, pink question, a hollow ring when the selected session is inside, then the section's count at the right edge). The orange is the desktop's one working color. This supersedes the phone's haloed #F8AD07 and #95D7F6 count pills and the named group's "(count)".
@@ -423,25 +428,32 @@ export function ProjectStatusCounts({
   questionCount,
   approvalCount,
   backgroundWorkCount,
-  awakeCount,
-}: HeaderStatusCounts) {
-  if (workingCount === 0 && attentionCount === 0 && questionCount === 0 && approvalCount === 0 && awakeCount === 0) {
+  active = false,
+}: HeaderStatusCounts & { active?: boolean }) {
+  const appearance = useAppearance();
+  const ink = useSidebarInk();
+  if (
+    workingCount === 0 &&
+    attentionCount === 0 &&
+    questionCount === 0 &&
+    approvalCount === 0 &&
+    backgroundWorkCount === 0
+  ) {
     return null;
   }
+  // The surface the rows sit on (SessionsScreen.tsx `neutralExpandedGroupSurface`), or the selected
+  // fill over it, as a session row's own stacks take it (SessionRow.tsx `activeBackground`).
+  const surface = expandedGroupBackground(appearance.background);
   return (
     <View style={statusStyles.projectCluster}>
-      {workingCount > 0 ? <ProjectStatusBadge count={workingCount} dotColor={SidebarPalette.ROW_WORKING} /> : null}
-      {attentionCount > 0 ? (
-        <ProjectStatusBadge count={attentionCount} dotColor={SidebarPalette.ROW_ATTENTION} />
-      ) : null}
-      {questionCount > 0 ? <ProjectStatusBadge count={questionCount} dotColor={SidebarPalette.ROW_QUESTION} /> : null}
-      {approvalCount > 0 ? <ProjectStatusBadge count={approvalCount} dotColor={SidebarPalette.ROW_APPROVAL} /> : null}
-      {workingCount === 0 && backgroundWorkCount > 0 ? (
-        <ProjectStatusBadge count={backgroundWorkCount} dotColor={SidebarPalette.ROW_BACKGROUND_WORK} />
-      ) : null}
-      {workingCount === 0 && attentionCount === 0 && questionCount === 0 && approvalCount === 0 && awakeCount > 0 ? (
-        <ProjectStatusBadge count={awakeCount} dotColor={null} />
-      ) : null}
+      <StatusDotStack
+        workingCount={workingCount}
+        attentionCount={attentionCount}
+        questionCount={questionCount}
+        approvalCount={approvalCount}
+        backgroundWorkCount={backgroundWorkCount}
+        ringColor={active ? selectedFill(surface, ink) : surface}
+      />
     </View>
   );
 }
@@ -482,26 +494,18 @@ function CollectionStatusCounts({
 }
 
 const statusStyles = StyleSheet.create({
+  /* status.rs `folded_status_indicator`: the status dot's 19x16 slot, grown to fit a longer stack. */
   projectCluster: {
-    flexDirection: 'row',
+    minWidth: ds(19),
+    height: ds(16),
     alignItems: 'center',
-    gap: ds(7),
+    justifyContent: 'center',
     marginStart: 'auto',
   },
   collectionCluster: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: ds(5),
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ds(3),
-  },
-  badgeDot: {
-    width: ds(6),
-    height: ds(6),
-    borderRadius: 999,
   },
   count: {
     fontSize: ds(10),
@@ -510,13 +514,6 @@ const statusStyles = StyleSheet.create({
     lineHeight: ds(12),
   },
 });
-
-/** The header counts' number in the sidebar text color. */
-const statusInkStyles = inkStyleSheets((ink) =>
-  StyleSheet.create({
-    count: { color: ink.text },
-  }),
-);
 
 // ---------------------------------------------------------------------------
 // Header buttons (desktop project_header.rs actions, times DRAWER_SCALE): 22×22
@@ -1196,6 +1193,7 @@ export function ProjectHeaderRow({
           approvalCount={approvalCount}
           backgroundWorkCount={backgroundWorkCount}
           awakeCount={awakeCount}
+          active={containsActive}
         />
       ) : (
         <View style={buttonStyles.actions}>
@@ -1340,6 +1338,7 @@ export function GroupHeaderRow({
           approvalCount={status.approvalCount}
           backgroundWorkCount={status.backgroundWorkCount}
           awakeCount={status.awakeCount}
+          active={containsActive}
         />
       ) : (
         <View style={buttonStyles.actions}>
