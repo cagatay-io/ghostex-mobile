@@ -551,12 +551,16 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
         ) : null}
         <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
           <View style={styles.heading}>
-            <Text numberOfLines={1} style={styles.title}>
-              {title.length > 0 ? title : 'Live page'}
-            </Text>
-            <Text numberOfLines={1} style={[styles.detail, armed && { color: P.foreground }]}>
-              {armed ? 'Press back again to close' : 'Live page'}
-            </Text>
+            {title.length > 0 ? (
+              <Text numberOfLines={1} style={styles.title}>
+                {title}
+              </Text>
+            ) : null}
+            {armed ? (
+              <Text numberOfLines={1} style={styles.detail}>
+                Press back again to close
+              </Text>
+            ) : null}
           </View>
           {changed || refreshing ? (
             <Pressable
@@ -715,9 +719,9 @@ const useStyles = themedStyles((P) => ({
     borderBottomWidth: 1,
     borderBottomColor: P.border,
   },
-  heading: { flex: 1, minWidth: 0 },
-  title: { color: P.foreground, fontSize: 14, fontWeight: '600' },
-  detail: { color: P.muted, fontSize: 12 },
+  heading: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  title: { color: P.foreground, fontSize: 14, fontWeight: '600', includeFontPadding: false },
+  detail: { color: P.foreground, fontSize: 12, includeFontPadding: false },
   refresh: {
     flexDirection: 'row',
     alignItems: 'center',

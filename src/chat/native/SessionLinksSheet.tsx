@@ -53,13 +53,18 @@ import * as Haptics from 'expo-haptics';
 
 import {
   addSessionLinkCommand,
+  answerWorkCleanupCommand,
+  answerWorkCleanupThreadsCommand,
   pinSessionLinkCommand,
   refreshSessionLinksCommand,
   removeSessionLinkCommand,
   restoreSessionLinkCommand,
+  type WorkCleanupThreadsAnswer,
 } from '../../commands/ghostexCli';
 import { ChipGlyph } from '../../components/sessions/WorkChips';
-import type { GhostexSession, GhostexSessionLink } from '../../contract/mobileSummary';
+import type { GhostexSession, GhostexSessionLink, GhostexSessionLinks } from '../../contract/mobileSummary';
+import { SessionCopy } from '../../copy';
+import { useInventoryStore } from '../../inventory/store';
 import type { MachineRecord } from '../../machines/store';
 import { runSessionCommand } from '../../sessions/sessionCommands';
 import { useSettingsStore } from '../../settings/store';
@@ -67,6 +72,8 @@ import { SidebarPalette } from '../../theme/palette';
 import { Glyph } from './composer/icons';
 import { Sheet } from './composer/Sheet';
 import {
+  coordinatorMergedWorktrees,
+  mergedWorktreeDetailLine,
   sessionLinkCardLines,
   sessionLinkDetailLine,
   sessionLinkLook,
@@ -75,13 +82,16 @@ import {
   SUGGESTED_SHOWN_FIRST,
   suggestedOpensUnfolded,
   suggestionsShown,
+  type CoordinatorMergedWorktree,
 } from './sessionLinks';
 import { themedStyles, useTranscriptTheme } from './transcript/theme';
 
 /** How long a × waits for its confirming tap. */
 const REMOVE_ARMED_FOR_MS = 3000;
-/** The `armed` key of the Suggested header's ×, which no link's key can equal. */
-const SUGGESTED_HEADER_KEY = 'group:suggested';
+/** Sections whose header carries a remove-all × (Pinned and Removed do not). */
+const CLEARABLE_SECTIONS = new Set(['open', 'loading', 'finished', 'suggested']);
+/** The `armed` key of a section header's ×, which no link's key can equal. */
+const sectionHeaderKey = (id: string) => `group:${id}`;
 /**
  * How long a removed link stays out of the list without the computer publishing its removal; past
  * it the sheet shows what the computer says again (the removal failed, and said so).
@@ -183,7 +193,11 @@ export default function SessionLinksSheet({
       onError: () => {},
     });
   }, [visible, machine, session.sessionId, session.projectId]);
-  const published = session.links;
+  const machineSessions = useInventoryStore((state) => state.inventoriesByMachineId[machine.id]?.summary?.sessions);
+  const merged = coordinatorMergedWorktrees(session, machineSessions ?? []);
+  const hasMerged = merged.items.length > 0 || merged.autoCleaned > 0;
+  const emptyLinks: GhostexSessionLinks = { items: [], suggested: [], removed: [] };
+  const published = session.links ?? (hasMerged ? emptyLinks : undefined);
   if (published === undefined) return null;
   const links = sessionLinksWithoutRemoved(published, removing);
 
@@ -212,21 +226,25 @@ export default function SessionLinksSheet({
     armTimer.current = setTimeout(() => setArmed((current) => (current === key ? null : current)), REMOVE_ARMED_FOR_MS);
   };
   /**
-   * The Suggested header's ×: tap it, and tap it again within three seconds to remove every
-   * suggestion (the ones under "Show all" too); they go under Removed like one row's ×, and each
-   * keeps its own Restore.
+   * A section header's × (Open, Loading, Merged / Closed, Suggested): tap it, and tap it again
+   * within three seconds to remove every link in that section (including suggestions hidden under
+   * "Show all"); they go under Removed like one row's ×, and each keeps its own Restore.
    *
    * CDXC:SessionLinks 2026-11-09 DECISION:
    * User, of the desktop Links list's "Suggested 2" header: "add x button that appears here so
    * that i can click twice to remove all the suggested ones". The phone has no hover, so its × is
    * always on the header, and turns red once armed like a row's. The removals go one after the
-   * other (`removeSessionLink` per suggestion), because the computer reads and writes a session's
-   * links whole for each.
+   * other (`removeSessionLink` per link), because the computer reads and writes a session's links
+   * whole for each.
+   *
+   * CDXC:SessionLinks 2026-12-01 DECISION:
+   * User (Q5621 "no-x", Q5622 "ship", phone too): add the same always-shown two-tap × to Open,
+   * Loading and Merged / Closed; Pinned and Removed stay without one.
    */
-  const removeAllSuggested = () => {
-    const keys = published.suggested.map((suggestion) => suggestion.key);
+  const removeAllInSection = (id: string, keys: string[]) => {
     if (keys.length === 0) return;
-    if (armed === SUGGESTED_HEADER_KEY) {
+    const headerKey = sectionHeaderKey(id);
+    if (armed === headerKey) {
       setArmed(null);
       setRemoving((current) => [...current, ...keys.filter((key) => !current.includes(key))]);
       removalTimers.current.push(
@@ -247,10 +265,10 @@ export default function SessionLinksSheet({
       })();
       return;
     }
-    setArmed(SUGGESTED_HEADER_KEY);
+    setArmed(headerKey);
     if (armTimer.current !== null) clearTimeout(armTimer.current);
     armTimer.current = setTimeout(
-      () => setArmed((current) => (current === SUGGESTED_HEADER_KEY ? null : current)),
+      () => setArmed((current) => (current === headerKey ? null : current)),
       REMOVE_ARMED_FOR_MS,
     );
   };
@@ -323,13 +341,29 @@ export default function SessionLinksSheet({
       </Pressable>
     );
   };
+  const answerCleanupThreads = (answer: WorkCleanupThreadsAnswer) => {
+    if (answer === 'cleanUp') setStatus(SessionCopy.cleaningUp);
+    void runSessionCommand(
+      machine,
+      answerWorkCleanupThreadsCommand(session.sessionId, session.projectId, answer),
+      { onError: (message: string) => setStatus(message) },
+    );
+  };
+  const answerCleanupWorktree = (item: CoordinatorMergedWorktree, answer: 'cleanUp' | 'keep') => {
+    if (answer === 'cleanUp') setStatus(SessionCopy.cleaningUp);
+    void runSessionCommand(machine, answerWorkCleanupCommand(item.sessionId, item.projectId, answer), {
+      onError: (message: string) => setStatus(message),
+    });
+  };
   // What Open and Pinned list as not finished, as on the desktop (CDXC:SessionLinks 2026-11-08 in
   // apps/desktop/src/app/native_sidebar/links_list.rs): one still loading waits under Loading.
   const openCount = links.items.filter((link) => !link.finished && !link.loading).length;
   const failingCount = links.items.filter((link) => link.checks === 'failing').length;
+  const mergedCount = merged.items.length;
   const summary = [
     `${openCount} open`,
     failingCount > 0 ? plural(failingCount, 'failing check', 'failing checks') : '',
+    mergedCount > 0 ? `${mergedCount} merged` : '',
   ]
     .filter((part) => part.length > 0)
     .join(' · ');
@@ -536,12 +570,38 @@ export default function SessionLinksSheet({
         : id === 'open'
           ? !link.pinned && !link.loading && !link.finished
           : !link.pinned && !link.loading && link.finished;
+  const sectionRemoveAllButton = (id: string, title: string, keys: string[]) => {
+    const headerKey = sectionHeaderKey(id);
+    const isArmed = armed === headerKey;
+    const target = id === 'suggested' ? 'suggestions' : `${title.toLowerCase()} links`;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={isArmed ? `Tap again to remove all ${target}` : `Remove all ${target}`}
+        hitSlop={ROW_BUTTON_HIT_SLOP}
+        onPress={() => removeAllInSection(id, keys)}
+        style={({ pressed }) => [
+          styles.remove,
+          isArmed ? { backgroundColor: P.destructiveFill } : pressed && { backgroundColor: P.neutralFillPressed },
+        ]}
+      >
+        <Glyph name="x" size={14} color={isArmed ? P.error : P.muted} />
+      </Pressable>
+    );
+  };
   const section = (id: string, title: string) => {
     const items = links.items.filter((link) => inGroup(link, id));
     if (items.length === 0) return null;
+    const action = CLEARABLE_SECTIONS.has(id)
+      ? sectionRemoveAllButton(
+          id,
+          title,
+          items.map((link) => link.key),
+        )
+      : undefined;
     return (
       <View key={id}>
-        {sectionHeader(id, title, items.length)}
+        {sectionHeader(id, title, items.length, action)}
         {(isFolded(id) ? [] : items).map((link) => entryRow(link, linkedActions(link), true))}
       </View>
     );
@@ -593,6 +653,121 @@ export default function SessionLinksSheet({
         {section('pinned', 'Pinned')}
         {section('open', 'Open')}
         {section('loading', 'Loading')}
+        {hasMerged ? (
+          <View>
+            {sectionHeader(
+              'mergedWorktrees',
+              'Merged worktrees',
+              mergedCount,
+              mergedCount > 0 ? (
+                <View style={styles.sectionActions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clean up"
+                    accessibilityHint={SessionCopy.cleanUpAllHint(mergedCount)}
+                    hitSlop={4}
+                    onPress={() => answerCleanupThreads('cleanUp')}
+                    style={({ pressed }) => [
+                      styles.mergedActionButton,
+                      pressed && { backgroundColor: P.neutralFillPressed },
+                    ]}
+                  >
+                    <Text style={styles.mergedActionText}>Clean up</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Keep"
+                    accessibilityHint={SessionCopy.keepWorktreesHint}
+                    hitSlop={4}
+                    onPress={() => answerCleanupThreads('keep')}
+                    style={({ pressed }) => [
+                      styles.mergedGhostButton,
+                      pressed && { backgroundColor: P.neutralFillPressed },
+                    ]}
+                  >
+                    <Text style={styles.mergedGhostText}>Keep</Text>
+                  </Pressable>
+                </View>
+              ) : undefined,
+            )}
+            {!isFolded('mergedWorktrees')
+              ? merged.items.map((item) => (
+                  <View key={`${item.projectId}:${item.sessionId}`} style={styles.row}>
+                    <View style={styles.rowGlyph}>
+                      <ChipGlyph glyph="merged" color={P.muted} size={15} />
+                    </View>
+                    <View style={styles.rowText}>
+                      <Text style={styles.rowLabel} numberOfLines={1}>
+                        {item.branch}
+                      </Text>
+                      <Text style={styles.rowDetail} numberOfLines={1}>
+                        {mergedWorktreeDetailLine(item)}
+                      </Text>
+                    </View>
+                    <View style={styles.rowActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Clean up ${item.branch}`}
+                        hitSlop={ROW_BUTTON_HIT_SLOP}
+                        onPress={() => answerCleanupWorktree(item, 'cleanUp')}
+                        style={({ pressed }) => [
+                          styles.worktreeIconButton,
+                          pressed && { backgroundColor: P.neutralFillPressed },
+                        ]}
+                      >
+                        <ChipGlyph glyph="cleanUp" color={P.foreground} size={13} />
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Keep ${item.branch}`}
+                        hitSlop={ROW_BUTTON_HIT_SLOP}
+                        onPress={() => answerCleanupWorktree(item, 'keep')}
+                        style={({ pressed }) => [
+                          styles.worktreeIconButton,
+                          pressed && { backgroundColor: P.neutralFillPressed },
+                        ]}
+                      >
+                        <Glyph name="x" size={13} color={P.muted} />
+                      </Pressable>
+                    </View>
+                  </View>
+                ))
+              : null}
+            {!isFolded('mergedWorktrees') && merged.autoCleaned > 0 ? (
+              <View style={styles.autoCleanedRow}>
+                <Text style={styles.rowDetail} numberOfLines={1}>
+                  {SessionCopy.cleanedUpWorktrees(merged.autoCleaned)}
+                </Text>
+                <View style={styles.sectionActions}>
+                  {merged.autoCleanedUndo > 0 ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={SessionCopy.undoCleanup}
+                      accessibilityHint={SessionCopy.undoCleanupHint}
+                      hitSlop={4}
+                      onPress={() => answerCleanupThreads('undo')}
+                      style={({ pressed }) => [
+                        styles.mergedActionButton,
+                        pressed && { backgroundColor: P.neutralFillPressed },
+                      ]}
+                    >
+                      <Text style={styles.mergedActionText}>{SessionCopy.undoCleanup}</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={SessionCopy.dismissCleanupHint}
+                    hitSlop={ROW_BUTTON_HIT_SLOP}
+                    onPress={() => answerCleanupThreads('dismiss')}
+                    style={({ pressed }) => [styles.remove, pressed && { backgroundColor: P.neutralFillPressed }]}
+                  >
+                    <Glyph name="x" size={14} color={P.muted} />
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {section('finished', 'Merged / Closed')}
         {links.suggested.length > 0 ? (
           <View>
@@ -600,20 +775,11 @@ export default function SessionLinksSheet({
               'suggested',
               'Suggested',
               links.suggested.length,
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={armed === SUGGESTED_HEADER_KEY ? 'Tap again to remove all suggestions' : 'Remove all suggestions'}
-                hitSlop={ROW_BUTTON_HIT_SLOP}
-                onPress={removeAllSuggested}
-                style={({ pressed }) => [
-                  styles.remove,
-                  armed === SUGGESTED_HEADER_KEY
-                    ? { backgroundColor: P.destructiveFill }
-                    : pressed && { backgroundColor: P.neutralFillPressed },
-                ]}
-              >
-                <Glyph name="x" size={14} color={armed === SUGGESTED_HEADER_KEY ? P.error : P.muted} />
-              </Pressable>,
+              sectionRemoveAllButton(
+                'suggested',
+                'Suggested',
+                links.suggested.map((suggestion) => suggestion.key),
+              ),
             )}
             {(isFolded('suggested') ? [] : suggestionsShown(links.suggested, allSuggested)).map((suggestion) =>
               entryRow(
@@ -711,7 +877,43 @@ const useStyles = themedStyles((P) => ({
   linkButton: { paddingHorizontal: 12, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   linkButtonText: { color: P.foreground, fontSize: 13 },
   status: { color: P.muted, fontSize: 12.5, marginTop: 10 },
-  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sectionActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  mergedActionButton: {
+    paddingHorizontal: 8,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: P.menuBorder,
+    backgroundColor: P.neutralFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mergedActionText: { color: P.foreground, fontSize: 12, fontWeight: '500' },
+  mergedGhostButton: {
+    paddingHorizontal: 6,
+    height: 24,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mergedGhostText: { color: P.muted, fontSize: 12, fontWeight: '500' },
+  worktreeIconButton: {
+    width: 26,
+    height: 24,
+    borderRadius: 6,
+    backgroundColor: P.neutralFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  autoCleanedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
   addButton: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 28, borderRadius: 7 },
   addField: { marginTop: 6, marginBottom: 4 },
   addInput: {

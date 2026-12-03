@@ -470,7 +470,8 @@ function ComputerRow({
         onClose={() => setOpen(false)}
         items={machines.map((entry) => ({
           key: entry.id,
-          label: `${entry.id === machine.id ? '✓ ' : ''}${machineDisplayLabel(entry)}`,
+          label: machineDisplayLabel(entry),
+          selected: entry.id === machine.id,
           onPress: () => {
             setOpen(false);
             onPick(entry.id);

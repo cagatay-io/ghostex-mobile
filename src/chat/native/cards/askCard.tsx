@@ -205,7 +205,6 @@ export function AskOption({
   multiple,
   keyLabel,
   recommended,
-  other,
   enabled,
   answered,
   onPress,
@@ -219,8 +218,6 @@ export function AskOption({
   multiple: boolean;
   keyLabel?: string;
   recommended?: boolean;
-  /** "Other / none of these": its label stays muted until it is picked. */
-  other?: boolean;
   enabled: boolean;
   /** The question was answered and sent: a pick reads green, like the answers card. */
   answered?: boolean;
@@ -263,7 +260,7 @@ export function AskOption({
       </View>
       <View style={styles.optionBody}>
         <View style={styles.optionLine}>
-          <Text style={[styles.optionLabel, { color: other === true && !picked ? P.cardMuted : P.foreground }]}>
+          <Text style={[styles.optionLabel, { color: P.foreground }]}>
             {label}
           </Text>
           {recommended === true ? <RecommendedMark /> : null}

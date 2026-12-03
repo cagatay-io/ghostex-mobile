@@ -3,13 +3,14 @@
  *
  * Order matches desktop Settings > Themes (commits 8ac98a01d, 5ce4a5f7d, 67eb86437):
  * 1. Compact live mini-chat preview (with dimmed still artwork backdrop behind the card)
- * 2. Copy from a computer (one-time copy with live swatch preview over chatMachineLink + SSH fallback)
+ * 2. Use <computer>'s look: one tap copies the selected computer's colours (UseComputerLookRow); Other computer…
+ *    opens the Copy sheet (live swatch preview over chatMachineLink + SSH fallback)
  * 3. Appearance mode (System / Dark / Light)
  * 4. Themes strip (Default, Moonwater, Polar with blue accents, remaining Art themes & still-art looks)
  * 5. Artwork strip (None + 32 on-demand artworks) + Show artwork toggle + Dimming slider
  * 6. Dark and Light subtle OKLCH colour swatches + uncapped Custom hex + Colourfulness
  * 7. Fine-tune accents & fills (all 18 desktop themeRoles, uncapped)
- * 8. Named presets, Chat theme, Terminal theme, Terminal palettes, Import Ghostty theme, and Reset to default
+ * 8. Chat theme, Terminal theme, Terminal palettes, Import Ghostty theme, and Reset to default
  *
  * Window transparency stays desktop-only.
  */
@@ -20,13 +21,13 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Glyph } from '../../chat/native/cards/icons';
 import { useTranscriptTheme } from '../../chat/native/transcript/theme';
 import { useTwoColumns } from '../../components/common/verticalBar/VerticalBarArea';
 import type { RootStackParamList } from '../../navigation/types';
-import { defaultSettings, useSettingsStore, type GhostexSettings } from '../../settings/store';
+import { useSettingsStore, type GhostexSettings } from '../../settings/store';
 import { isAppearanceSyncActive } from '../../settingsSync/appearanceSync';
 import { patchThemeSettings } from '../../settingsSync/settingsSync';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
@@ -40,13 +41,6 @@ import {
 } from '../../theme/artworks';
 import { GhosttyImportError, importGhosttyTheme } from '../../theme/importGhostty';
 import { colorWithOpacity, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
-import {
-  THEME_PRESET_FAMILIES,
-  THEME_PRESETS,
-  themePresetMatches,
-  themePresetPatch,
-  type ThemePreset,
-} from '../../theme/presets';
 import { ScreenArtBackdrop } from '../../theme/ScreenArtBackdrop';
 import {
   areaColourfulnessPatch,
@@ -58,8 +52,6 @@ import {
   colourfulnessStepForPoints,
   colourfulnessStepIndex,
   CONTENT_COLOR_SCHEMES,
-  resolveThemeAreas,
-  sidebarAppearanceFor,
   themeColourPatch,
   themeColoursPaired,
   themeSquares,
@@ -74,8 +66,6 @@ import {
   QUICK_ACCENT_SWATCHES,
   resetThemeToDefaultPatch,
   themeLookMatches,
-  themeLookPatch,
-  type ThemeLook,
 } from '../../theme/themeLooks';
 import {
   countThemeRoleOverrides,
@@ -83,17 +73,18 @@ import {
   resolveRoleOverBase,
   rolesForAppearance,
   setThemeRole,
-  STAGE1_PRESET_TINTS,
   THEME_ROLES,
   type ThemeRoleDefinition,
   type ThemeRoleId,
 } from '../../theme/themeRoles';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { CopyComputerThemeSheet } from './CopyComputerThemeSheet';
+import { ThemeLibrarySection } from './ThemeLibrary';
+import { UseComputerLookRow } from './UseComputerLookRow';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
-  ChoiceRow,
+  PickerRow,
   HexColourField,
   LinkRow,
   SectionHeader,
@@ -107,7 +98,7 @@ import {
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { showAlert } from '../../components/common/dialog/alert';
 
-/** Which appearance had a colour or preset picked on purpose since the page opened (`pickedOnPurpose`). */
+/** Which appearance had a colour picked on purpose since the page opened (`pickedOnPurpose`). */
 type Picked = { dark: boolean; light: boolean };
 
 /** Appearance mode choices in desktop/mockup order: System, Dark, Light. */
@@ -143,60 +134,13 @@ const EXTRA_ROLES: readonly ThemeRoleDefinition[] = THEME_ROLES.filter(
   (role) => role.id !== 'accent' && !PRIMARY_ROLE_IDS.includes(role.id),
 );
 
-/** Each named preset preview using Stage 1 subtle tint overrides where present. */
-const PRESET_PREVIEWS: ReadonlyMap<string, { sidebar: string; work: string; ink: string }> = new Map(
-  THEME_PRESETS.map((preset) => {
-    const stage1 = STAGE1_PRESET_TINTS[preset.id];
-    const patch = {
-      ...preset.patches.lightPickedOnPurpose,
-      ...(stage1 !== undefined
-        ? preset.mode === 'dark'
-          ? { customSidebarTitlebarBackgroundTintColor: stage1.tintColor }
-          : { customSidebarTitlebarLightBackgroundTintColor: stage1.tintColor }
-        : {}),
-    };
-    const areas = resolveThemeAreas({ ...defaultSettings(), ...patch }, preset.mode === 'light');
-    return [
-      preset.id,
-      { sidebar: areas.sidebar, work: areas.workArea, ink: sidebarAppearanceFor(areas.workArea).foreground },
-    ];
-  }),
-);
-
 function activeThemeBadge(settings: GhostexSettings, light: boolean): string {
   const matchedLook = ALL_THEME_LOOKS.find((look) => themeLookMatches(settings, look));
   if (matchedLook !== undefined) return matchedLook.badge;
-  const matchedPreset = THEME_PRESETS.find((preset) => themePresetMatches(settings, preset));
-  if (matchedPreset !== undefined) return `${matchedPreset.label} · Preset`;
   const preset = light ? settings.lightThemePreset : settings.darkThemePreset;
   if (preset === 'custom') return 'Custom · Uncapped';
   const sq = themeSquares(light).find((entry) => entry.id === preset);
   return `${sq?.label ?? 'Graphite'} · Subtle`;
-}
-
-function ModeGlyph({ dark, size, color }: { dark: boolean; size: number; color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      {dark ? (
-        <Path
-          d="M 15 3.5 A 8.5 8.5 0 1 0 20.5 15 A 7 7 0 0 1 15 3.5 Z"
-          stroke={color}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-      ) : (
-        <>
-          <Circle cx={12} cy={12} r={4} stroke={color} strokeWidth={2} />
-          <Path
-            d="M 12 2.5 v 2 M 12 19.5 v 2 M 2.5 12 h 2 M 19.5 12 h 2 M 5.3 5.3 l 1.4 1.4 M 17.3 17.3 l 1.4 1.4 M 5.3 18.7 l 1.4 -1.4 M 17.3 6.7 l 1.4 -1.4"
-            stroke={color}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </>
-      )}
-    </Svg>
-  );
 }
 
 /** Compact live mini-chat preview at the top of Settings > Themes, showing the still artwork backdrop behind it. */
@@ -269,117 +213,6 @@ function LiveMiniChatPreview() {
         </View>
       </View>
     </View>
-  );
-}
-
-/** One tile in the Themes gallery strip (Default, Moonwater, Polar, and the rest in desktop order). */
-function LookTile({
-  look,
-  selected,
-  appearance,
-  onPress,
-}: {
-  look: ThemeLook;
-  selected: boolean;
-  appearance: Appearance;
-  onPress: () => void;
-}) {
-  const gradId = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
-  const thumbBorder = selected ? appearance.accent : colorWithOpacity(appearance.foreground, 14);
-  const thumbSource = look.artId !== null ? artworkThumbSource(look.artId) : null;
-  const artMeta = look.artId !== null ? artworkById(look.artId) : undefined;
-  const fallbackGradient = look.preview.gradient ?? artMeta?.previewStops;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${look.name} theme`}
-      accessibilityState={{ selected }}
-      style={styles.lookTile}
-      onPress={onPress}
-    >
-      <View
-        style={[
-          styles.lookThumb,
-          {
-            borderColor: thumbBorder,
-            borderWidth: selected ? 2 : 1.5,
-            backgroundColor: look.preview.work,
-          },
-        ]}
-      >
-        {fallbackGradient !== undefined ? (
-          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-            <Defs>
-              <LinearGradient id={`look-${gradId}`} x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0%" stopColor={fallbackGradient[0]} />
-                <Stop offset="55%" stopColor={fallbackGradient[1]} />
-                <Stop offset="100%" stopColor={fallbackGradient[2]} />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#look-${gradId})`} />
-          </Svg>
-        ) : (
-          <View style={styles.lookDefaultSplit}>
-            <View style={[styles.lookDefaultSide, { backgroundColor: look.preview.sidebar }]} />
-            <View style={[styles.lookDefaultMain, { backgroundColor: look.preview.work }]} />
-          </View>
-        )}
-        {thumbSource !== null ? (
-          <Image source={thumbSource} resizeMode="cover" style={StyleSheet.absoluteFill} />
-        ) : null}
-        <View style={[styles.lookAccentDot, { backgroundColor: look.preview.accent }]} />
-      </View>
-      <Text
-        numberOfLines={1}
-        style={[
-          styles.lookName,
-          {
-            color: selected ? appearance.foreground : appearance.muted,
-            fontWeight: selected ? '600' : '400',
-          },
-        ]}
-      >
-        {look.label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** Themes gallery strip: Default, Moonwater, Polar, and the remaining Art themes & still-art looks. */
-function ThemesGallerySection({ onPicked }: { onPicked: (dark: boolean) => void }) {
-  const settings = useSettingsStore((state) => state.settings);
-  const settingsStyles = useSettingsStyles();
-  const appearance = useAppearance();
-
-  return (
-    <SettingsSearchAnchor label="Themes">
-      <View style={settingsStyles.card}>
-        <View style={styles.colourHeader}>
-          <Text style={settingsStyles.cardLabel}>Themes</Text>
-          <Text style={[styles.readout, { color: appearance.muted }]}>Art themes</Text>
-        </View>
-        <ScrollView
-          horizontal
-          accessibilityLabel="Built-in themes"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.lookStrip}
-        >
-          {ALL_THEME_LOOKS.map((look) => (
-            <LookTile
-              key={look.id}
-              look={look}
-              selected={themeLookMatches(settings, look)}
-              appearance={appearance}
-              onPress={() => {
-                patchThemeSettings(themeLookPatch(look, settings.themeRoles));
-                if (look.kind !== 'default') onPicked(true);
-              }}
-            />
-          ))}
-        </ScrollView>
-      </View>
-    </SettingsSearchAnchor>
   );
 }
 
@@ -463,7 +296,7 @@ function ArtworkTile({
           },
         ]}
       >
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
           <Defs>
             <LinearGradient id={`art-${gradId}`} x1="0" y1="0" x2="1" y2="1">
               <Stop offset="0%" stopColor={artwork.previewStops[0]} />
@@ -471,7 +304,7 @@ function ArtworkTile({
               <Stop offset="100%" stopColor={artwork.previewStops[2]} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#art-${gradId})`} />
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#art-${gradId})`} />
         </Svg>
         {thumbSource !== null ? (
           <Image source={thumbSource} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -587,101 +420,6 @@ function ArtworkPickerSection() {
           onValueChange={(next) => patchThemeSettings({ windowArtDim: next })}
         />
       ) : null}
-    </>
-  );
-}
-
-function PresetCard({
-  preset,
-  selected,
-  appearance,
-  onPress,
-}: {
-  preset: ThemePreset;
-  selected: boolean;
-  appearance: Appearance;
-  onPress: () => void;
-}) {
-  const preview = PRESET_PREVIEWS.get(preset.id)!;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${preset.name}, ${preset.mode} preset`}
-      accessibilityState={{ selected }}
-      style={styles.presetCard}
-      onPress={onPress}
-    >
-      <View>
-        <View style={[styles.presetArt, { borderColor: colorWithOpacity(appearance.foreground, 10) }]}>
-          <View style={[styles.presetSidebar, { backgroundColor: preview.sidebar }]} />
-          <View
-            style={[
-              styles.presetWork,
-              { backgroundColor: preview.work, borderLeftColor: colorWithOpacity(preview.ink, 8) },
-            ]}
-          >
-            <View style={[styles.presetLine, { width: '80%', backgroundColor: colorWithOpacity(preview.ink, 80) }]} />
-            <View style={[styles.presetLine, { width: '55%', backgroundColor: colorWithOpacity(preview.ink, 45) }]} />
-            <View style={styles.presetDots}>
-              {preset.swatch.map((colour, index) => (
-                <View key={index} style={[styles.presetDot, { backgroundColor: colour }]} />
-              ))}
-            </View>
-          </View>
-        </View>
-        {selected ? (
-          <View style={[styles.presetRing, { borderColor: colorWithOpacity(appearance.foreground, 85) }]} />
-        ) : null}
-      </View>
-      <View style={styles.presetName}>
-        <ModeGlyph dark={preset.mode === 'dark'} size={11} color={appearance.mutedGlyph} />
-        <Text
-          numberOfLines={2}
-          style={[
-            styles.presetLabel,
-            selected ? { color: appearance.foreground, fontWeight: '500' } : { color: appearance.muted },
-          ]}
-        >
-          {preset.label}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function PresetsSection({ picked, onPicked }: { picked: Picked; onPicked: (dark: boolean) => void }) {
-  const settings = useSettingsStore((state) => state.settings);
-  const appearance = useAppearance();
-
-  return (
-    <>
-      <SectionHeader title="Presets" />
-      <ScrollView
-        horizontal
-        accessibilityLabel="Presets"
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.families}
-      >
-        {THEME_PRESET_FAMILIES.map(({ family, presets }) => (
-          <View key={family} style={styles.family}>
-            <Text style={[styles.familyName, { color: appearance.muted }]}>{family.toUpperCase()}</Text>
-            <View style={styles.familyCards}>
-              {presets.map((preset) => (
-                <PresetCard
-                  key={preset.id}
-                  preset={preset}
-                  selected={themePresetMatches(settings, preset)}
-                  appearance={appearance}
-                  onPress={() => {
-                    patchThemeSettings(themePresetPatch(preset.id, picked.light, settings.themeRoles)!);
-                    onPicked(preset.mode === 'dark');
-                  }}
-                />
-              ))}
-            </View>
-          </View>
-        ))}
-      </ScrollView>
     </>
   );
 }
@@ -1123,24 +861,26 @@ function FineTuneSection() {
 function ContentSchemeRows({
   settingKey,
   title,
+  rowLabel,
   caption,
 }: {
   settingKey: 'sessionChatTheme' | 'terminalColorScheme';
   title: string;
+  /** The row's own name: the page has two of these, and each row must be told apart by its label. */
+  rowLabel: string;
   caption: string;
 }) {
   const value = useSettingsStore((state) => state.settings[settingKey]);
   return (
     <>
       <SectionHeader title={title} />
-      {CONTENT_COLOR_SCHEMES.map((scheme) => (
-        <ChoiceRow
-          key={scheme}
-          label={CONTENT_SCHEME_LABELS[scheme]}
-          selected={value === scheme}
-          onPress={() => patchThemeSettings({ [settingKey]: scheme })}
-        />
-      ))}
+      <PickerRow
+        label={rowLabel}
+        sheetTitle={title}
+        options={CONTENT_COLOR_SCHEMES.map((scheme) => ({ value: scheme, label: CONTENT_SCHEME_LABELS[scheme] }))}
+        value={value}
+        onChange={(scheme) => patchThemeSettings({ [settingKey]: scheme })}
+      />
       <Caption>{caption}</Caption>
     </>
   );
@@ -1286,7 +1026,6 @@ export default function ThemePage() {
 
   const [picked, setPicked] = useState<Picked>({ dark: false, light: false });
   const [copySheetOpen, setCopySheetOpen] = useState(false);
-  const [copiedNote, setCopiedNote] = useState<string | null>(null);
 
   const onPicked = (dark: boolean): void =>
     setPicked((current) => (dark ? { ...current, dark: true } : { ...current, light: true }));
@@ -1294,7 +1033,6 @@ export default function ThemePage() {
   const clearLocalThemeState = useMemo(
     () => () => {
       setPicked({ dark: false, light: false });
-      setCopiedNote(null);
     },
     [],
   );
@@ -1321,30 +1059,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:copy-computer">
-        <SettingsSearchAnchor label="Copy from a computer">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Copy from a computer"
-            onPress={() => setCopySheetOpen(true)}
-            style={({ pressed }) => [settingsStyles.row, pressed && settingsStyles.rowPressed]}
-          >
-            <View
-              style={[
-                styles.copyIconBox,
-                { backgroundColor: appearance.cardActive, borderColor: appearance.border },
-              ]}
-            >
-              <Glyph name="device-desktop" size={17} color={appearance.foreground} />
-            </View>
-            <View style={settingsStyles.linkText}>
-              <Text style={settingsStyles.linkTitle}>Copy from a computer…</Text>
-              <Text style={settingsStyles.linkDescription}>
-                {copiedNote ?? 'Pick a paired computer and preview its look.'}
-              </Text>
-            </View>
-            <Text style={settingsStyles.chevron}>›</Text>
-          </Pressable>
-        </SettingsSearchAnchor>
+        <UseComputerLookRow onPickOther={() => setCopySheetOpen(true)} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:appearance">
@@ -1352,7 +1067,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:gallery">
-        <ThemesGallerySection onPicked={onPicked} />
+        <ThemeLibrarySection onPicked={onPicked} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:artwork">
@@ -1371,19 +1086,17 @@ export default function ThemePage() {
         <FineTuneSection />
       </SettingsSection>
 
-      <SettingsSection name="settings:theme:presets">
-        <PresetsSection picked={picked} onPicked={onPicked} />
-      </SettingsSection>
-
       <SettingsSection name="settings:theme:chat-terminal">
         <ContentSchemeRows
           settingKey="sessionChatTheme"
           title="Chat theme"
+          rowLabel="Chat appearance"
           caption="Follow the app theme, or choose a separate appearance for chat."
         />
         <ContentSchemeRows
           settingKey="terminalColorScheme"
           title="Terminal theme"
+          rowLabel="Terminal appearance"
           caption="Follow the app theme, or choose a separate appearance for terminals."
         />
         <TerminalPaletteRows />
@@ -1409,7 +1122,6 @@ export default function ThemePage() {
       <CopyComputerThemeSheet
         visible={copySheetOpen}
         onClose={() => setCopySheetOpen(false)}
-        onCopied={(machineName, themeName) => setCopiedNote(`Last copied ${themeName} from ${machineName}.`)}
       />
     </SettingsScreenLayout>
   );
@@ -1500,14 +1212,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 14,
   },
-  copyIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: GhostexStrokeWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   lookStrip: {
     gap: 10,
     paddingVertical: 2,
@@ -1531,18 +1235,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '500',
   },
-  lookDefaultSplit: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  lookDefaultSide: {
-    width: '34%',
-    height: '100%',
-  },
-  lookDefaultMain: {
-    flex: 1,
-    height: '100%',
-  },
   lookAccentDot: {
     position: 'absolute',
     right: 5,
@@ -1554,77 +1246,6 @@ const styles = StyleSheet.create({
   lookName: {
     fontSize: 11,
     lineHeight: 14,
-  },
-  families: {
-    gap: 20,
-    paddingHorizontal: 4,
-    paddingVertical: 6,
-  },
-  family: {
-    gap: 8,
-  },
-  familyName: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: '600',
-  },
-  familyCards: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  presetCard: {
-    width: 84,
-    gap: 5,
-  },
-  presetArt: {
-    height: 52,
-    flexDirection: 'row',
-    borderRadius: 8,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  presetSidebar: {
-    width: 22,
-  },
-  presetWork: {
-    flex: 1,
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingTop: 7,
-    borderLeftWidth: 1,
-  },
-  presetLine: {
-    height: 3,
-    borderRadius: 2,
-  },
-  presetDots: {
-    flexDirection: 'row',
-    gap: 3,
-    marginTop: 4,
-  },
-  presetDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-  },
-  presetRing: {
-    position: 'absolute',
-    top: -3.5,
-    left: -3.5,
-    right: -3.5,
-    bottom: -3.5,
-    borderRadius: 10.5,
-    borderWidth: 1.5,
-  },
-  presetName: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 3,
-  },
-  presetLabel: {
-    flex: 1,
-    fontSize: 11,
-    lineHeight: 13,
   },
   colourHeader: {
     flexDirection: 'row',

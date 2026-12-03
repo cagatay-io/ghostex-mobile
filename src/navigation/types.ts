@@ -1,7 +1,7 @@
 import type { AddProjectSourceId } from '../addProject/client';
 import type { ContextSession } from '../files/sessionContext';
 import type { SettingsPageId } from '../screens/settings/pages';
-import type { SettingsSearchFocus } from '../screens/settings/search/SettingsSearchAnchor';
+import type { SettingsSearchFocus } from '../screens/settings/search/settingsSearchFocus';
 
 /**
  * Add/edit machine form params. `tailcatToken` prefills the Easy Connect
@@ -173,6 +173,8 @@ export type RootStackParamList = {
   CliProxyStatus: { machineId?: string } | undefined;
   /** Approvals (GitHub #495): the requests waiting on a computer for its owner, approved with Face ID / fingerprint. */
   Approvals: { machineId: string };
+  /** Connect to another computer: the computer page's last More row, a Connect for each other computer on this phone. */
+  LinkComputers: { machineId: string };
   ExtraKeysEditor: undefined;
   AgentHotkeysEditor: undefined;
   /** Settings > Keyboard > Pad keys: what the Befehlspad's nine positions do. */

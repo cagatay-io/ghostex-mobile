@@ -20,8 +20,8 @@ import { SettingsSection } from './SectionBoundary';
 import {
   BoolChoiceRow,
   Caption,
-  ChoiceRow,
   LinkRow,
+  PickerRow,
   SectionHeader,
   SettingsScreenLayout,
   SettingToggle,
@@ -56,14 +56,13 @@ export default function ChatPage() {
       {preferredAgentInterface === 'terminal' ? (
         <SettingsSection name="settings:chat:default-agent-view">
           <SectionHeader title="Default agent view" />
-          {PREFERRED_AGENT_INTERFACE_ROWS.map((row) => (
-            <ChoiceRow
-              key={row.value}
-              label={row.label}
-              selected={preferredAgentInterface === row.value}
-              onPress={() => setSetting('preferredAgentInterface', row.value)}
-            />
-          ))}
+          <PickerRow
+            label="View"
+            sheetTitle="Default agent view"
+            options={PREFERRED_AGENT_INTERFACE_ROWS}
+            value={preferredAgentInterface}
+            onChange={(value) => setSetting('preferredAgentInterface', value)}
+          />
           <Caption>
             Native Chat is now the default for new chats. Switch to Chat above at any time; your saved Terminal choice
             stays active until you switch.
@@ -104,14 +103,13 @@ export default function ChatPage() {
       </SettingsSection>
       <SettingsSection name="settings:chat:marked-sections">
         <SectionHeader title="Marked sections" />
-        {MARKED_HANDOVERS_STYLE_ROWS.map((row) => (
-          <ChoiceRow
-            key={row.value}
-            label={row.label}
-            selected={markedHandoversStyle === row.value}
-            onPress={() => setSetting('markedHandoversStyle', row.value)}
-          />
-        ))}
+        <PickerRow
+          label="Style"
+          sheetTitle="Marked sections"
+          options={MARKED_HANDOVERS_STYLE_ROWS}
+          value={markedHandoversStyle}
+          onChange={(value) => setSetting('markedHandoversStyle', value)}
+        />
         {markedHandoversStyle !== 'plain' ? (
           <SettingToggle settingKey="markedHandoversEmoji" label="Show marker emojis" />
         ) : null}
@@ -175,14 +173,13 @@ function ReadAloudRows() {
         description={voice === '' ? "Phone's default voice" : (voiceName ?? voice)}
         onPress={() => navigation.navigate('SettingsPage', { page: 'readAloudVoice' })}
       />
-      {READ_ALOUD_RATES.map((value) => (
-        <ChoiceRow
-          key={value}
-          label={`Speed ${value}x`}
-          selected={rate === value}
-          onPress={() => setSetting('readAloudRate', value)}
-        />
-      ))}
+      <PickerRow
+        label="Speed"
+        sheetTitle="Read-aloud speed"
+        options={READ_ALOUD_RATES.map((value) => ({ value, label: `${value}x` }))}
+        value={rate}
+        onChange={(value) => setSetting('readAloudRate', value)}
+      />
       <Caption>
         The voice and speed this phone reads agents' replies with, from Read aloud on a reply or Auto-read in a chat's ⋯
         menu.

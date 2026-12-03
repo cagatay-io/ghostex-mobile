@@ -17,7 +17,7 @@ import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import type { WorktreeTray as Tray } from '../../rust/document';
 import { CloudBoxCardView } from './BoxPicker';
 import { Glyph, type GlyphName } from './icons';
-import type { MenuRow, MenuSearch } from './MenuSheet';
+import { menuRows, type MenuRow, type MenuSearch } from './MenuSheet';
 import { NARROW_WIDTH, trayLayout, type PartSize } from './trayLayout';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 
@@ -42,23 +42,6 @@ type Part = {
   full: string;
   onPress: (() => void) | null;
 };
-
-/**
- * The core's menu rows with their `glyph` turned into the `iconPath` the menu sheet draws, and a
- * heading before each new `section` (This folder's branch list: Recent, Local, Remote).
- */
-function menuRows(rows: { [key: string]: unknown }[] | null | undefined): MenuRow[] {
-  const drawn: MenuRow[] = [];
-  let section: string | null = null;
-  for (const row of rows ?? []) {
-    if (typeof row.section === 'string' && row.section.length > 0 && row.section !== section) {
-      section = row.section;
-      drawn.push({ heading: true, label: section });
-    }
-    drawn.push(typeof row.glyph === 'string' ? { ...row, iconPath: `titlebar/${row.glyph}.svg` } : row);
-  }
-  return drawn;
-}
 
 /** The search the detail part's list gets: branches and worktrees can run long. */
 function detailSearch(detail: NonNullable<Tray['detail']>): MenuSearch | null {

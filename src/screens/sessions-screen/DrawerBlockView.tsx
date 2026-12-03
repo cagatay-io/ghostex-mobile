@@ -16,8 +16,6 @@ import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import StateCard from '../../components/common/StateCard';
-import type { WorkCleanupThreadsAnswer } from '../../commands/ghostexCli';
-import CleanupBanner from '../../components/sessions/CleanupBanner';
 import type { MenuAnchor } from '../../components/sessions/ContextMenu';
 import type { DrawerBlock, ProjectCardBlock } from '../../components/sessions/drawerModel';
 import { projectFoldSections } from '../../components/sessions/projectFold';
@@ -44,7 +42,6 @@ import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/Sessio
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
 import type {
-  CleanupBannerModel,
   CollectionHeaderItem,
   DrawerItem,
   GroupHeaderItem,
@@ -73,9 +70,6 @@ export type DrawerBlockActions = {
   toggleSessionKind: (machineId: string, item: SessionKindLabelItem) => void;
   toggleCoordinator: (machineId: string, item: SessionItem) => void;
   toggleCoordinatorOlder: (machineId: string, coordinatorKey: string) => void;
-  toggleMachineFold: (machineId: string, foldKey: string) => void;
-  /** A coordinator's merged-worktrees banner was answered (CleanupBanner.tsx), on `banner.machineId`. */
-  answerCleanupThreads: (banner: CleanupBannerModel, answer: WorkCleanupThreadsAnswer) => void;
   openSession: (machineId: string, item: SessionItem) => void;
   sessionMenu: (machineId: string, item: SessionItem, anchor: MenuAnchor) => void;
   projectMenu: (machineId: string, header: ProjectHeaderItem) => void;
@@ -166,13 +160,12 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   const sessionRow = (item: SessionItem, tag?: string, treeAnchor?: number): ReactElement => {
     const rowMachineId = item.machineId;
     const key = sessionKey(rowMachineId, item.session.sessionId);
-    const foldContainsActive = item.machineFold?.role === 'lead' && item.machineFold.containsActive;
     return (
       <SessionRow
         key={item.key}
         session={item.session}
         capabilities={item.capabilities}
-        active={selectedSessionKey === key || item.nesting?.containsActive === true || foldContainsActive}
+        active={selectedSessionKey === key || item.nesting?.containsActive === true}
         expandedGroupSurface={props.rowSurface}
         sidebarBackground={props.appearance.background}
         sidebarForeground={props.appearance.foreground}
@@ -184,7 +177,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
         worktree={item.worktree}
         onToggleThreads={() => actions.toggleCoordinator(machineId, item)}
         machineFold={item.machineFold}
-        onToggleMachineFold={(foldKey) => actions.toggleMachineFold(machineId, foldKey)}
         workActions={actions.workChipActions(rowMachineId, item)}
         sessionLinksDisplay={linksDisplay}
         dimSleeping={dimSleeping}
@@ -216,8 +208,10 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
               accessibilityLabel="New Chat in No project"
               style={({ pressed }) => [styles.homeNewChatRow, pressed ? homeNewChatStyles.pressed : null]}
               onPress={() => {
-                if (primary !== null) actions.launchPrimary(machineId, header, primary);
-                else actions.agentMenu(machineId, header);
+                // The header's computer (`acting`): the list's own, as the one No project starts there (Q313).
+                const [onMachine, onHeader] = acting(header);
+                if (primary !== null) actions.launchPrimary(onMachine, onHeader, primary);
+                else actions.agentMenu(onMachine, onHeader);
               }}
             >
               <View style={styles.homeNewChatIcon}>
@@ -245,31 +239,16 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
             onMenu={child.section === 'parked' ? () => actions.parkedMenu(machineId, child) : undefined}
           />
         );
-      case 'COORDINATOR_OLDER': {
-        // The coordinator's merged-worktrees banner, then its older-threads row (desktop threads.rs `render_older_threads_row`).
-        const banner = child.banner;
-        const label = child.label;
+      case 'COORDINATOR_OLDER':
         return (
-          <View key={child.key}>
-            {banner !== undefined ? (
-              <CleanupBanner
-                banner={banner}
-                threadDepth={child.depth + 1}
-                passingLines={child.passingLines}
-                onAnswer={(answer) => actions.answerCleanupThreads(banner, answer)}
-              />
-            ) : null}
-            {label !== null ? (
-              <SessionListToggleRow
-                label={label}
-                threadDepth={child.depth + 1}
-                passingLines={child.passingLines}
-                onPress={() => actions.toggleCoordinatorOlder(machineId, child.coordinatorKey)}
-              />
-            ) : null}
-          </View>
+          <SessionListToggleRow
+            key={child.key}
+            label={child.label}
+            threadDepth={child.depth + 1}
+            passingLines={child.passingLines}
+            onPress={() => actions.toggleCoordinatorOlder(machineId, child.coordinatorKey)}
+          />
         );
-      }
       default:
         return null;
     }

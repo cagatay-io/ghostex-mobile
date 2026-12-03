@@ -111,6 +111,9 @@ const KNOWN_GLYPHS = new Set<string>([
   'circle-half',
   'adjustments-horizontal',
   'arrows-diagonal-minimize',
+  // A quote pill's Go to message and Expand text (core `composer/quote_pills.rs`).
+  'corner-down-right',
+  'arrows-diagonal',
   'wand',
   'puzzle',
   'terminal',
@@ -123,7 +126,48 @@ function isGlyph(name: string): name is GlyphName {
   return KNOWN_GLYPHS.has(name);
 }
 
-type Page = { title?: string; rows: MenuRow[] };
+type Page = { id?: string; title?: string; rows: MenuRow[] };
+type SubmenuStep = { id: string; label: string };
+
+/** Finds the submenu row matching `step` in `rows` (or inside a `tiles` row), by `id` then `label`. */
+function findSubmenu(rows: readonly MenuRow[], step: SubmenuStep): Page | null {
+  const candidates: MenuRow[] = [];
+  for (const row of rows) {
+    if (Array.isArray(row.children)) {
+      candidates.push(row);
+    } else if (Array.isArray(row.tiles)) {
+      for (const tile of rowsOf(row.tiles)) {
+        if (Array.isArray(tile.children)) candidates.push(tile);
+      }
+    }
+  }
+  const found =
+    (step.id.length > 0 ? candidates.find((row) => str(row, 'id') === step.id) : undefined) ??
+    candidates.find((row) => str(row, 'label') === step.label);
+  if (found === undefined) return null;
+  return { id: str(found, 'id'), title: str(found, 'label') || step.label, rows: found.children as MenuRow[] };
+}
+
+/**
+ * Walks `path` from the root `rows`, stopping at the deepest submenu that still exists so live
+ * `rows` updates keep an open submenu in place instead of jumping back to the main menu.
+ */
+function resolveSubmenuPath(
+  rows: readonly MenuRow[],
+  path: readonly SubmenuStep[],
+): { opened: SubmenuStep[]; current: Page | null } {
+  let currentRows: readonly MenuRow[] = rows;
+  const opened: SubmenuStep[] = [];
+  let current: Page | null = null;
+  for (const step of path) {
+    const next = findSubmenu(currentRows, step);
+    if (next === null) break;
+    opened.push(step);
+    current = next;
+    currentRows = next.rows;
+  }
+  return { opened, current };
+}
 
 /**
  * A search over a sheet's rows (the bar's branch and worktree lists): a field above them that keeps
@@ -162,6 +206,24 @@ export function searchRows(rows: MenuRow[], query: string, create: MenuSearch['c
   return kept;
 }
 
+/**
+ * The core's menu rows with their `glyph` turned into the `iconPath` the menu sheet draws, and a
+ * heading before each new `section` (a folder's branch list: Recent, Local, Remote). The new chat's bar
+ * (`WorktreeTray.tsx`) and the where pill's branch list (`cards/WherePill.tsx`) both draw them.
+ */
+export function menuRows(rows: { [key: string]: unknown }[] | null | undefined): MenuRow[] {
+  const drawn: MenuRow[] = [];
+  let section: string | null = null;
+  for (const row of rows ?? []) {
+    if (typeof row.section === 'string' && row.section.length > 0 && row.section !== section) {
+      section = row.section;
+      drawn.push({ heading: true, label: section });
+    }
+    drawn.push(typeof row.glyph === 'string' ? { ...row, iconPath: `titlebar/${row.glyph}.svg` } : row);
+  }
+  return drawn;
+}
+
 export type MenuSheetProps = {
   /** Null closes the sheet. */
   rows: MenuRow[] | null;
@@ -180,18 +242,28 @@ export type MenuSheetProps = {
 export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed, search }: MenuSheetProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const [stack, setStack] = useState<Page[]>([]);
+  const [path, setPath] = useState<SubmenuStep[]>([]);
   const [query, setQuery] = useState('');
+  const open = rows !== null;
   useEffect(() => {
-    setStack([]);
-    setQuery('');
-  }, [rows]);
+    if (!open) {
+      setPath([]);
+      setQuery('');
+    }
+  }, [open]);
+  const { opened, current } = useMemo(
+    () => (rows !== null ? resolveSubmenuPath(rows, path) : { opened: [], current: null }),
+    [rows, path],
+  );
+  // Drop steps whose submenu left `rows`, so it cannot silently re-open if a later render brings it back.
+  useEffect(() => {
+    if (rows !== null && opened.length < path.length) setPath(opened);
+  }, [rows, opened, path.length]);
   const searched = useMemo(
     () => (rows !== null && search ? searchRows(rows, query, search.create ?? null) : rows),
     [rows, query, search],
   );
-  const page: Page | null =
-    stack.length > 0 ? stack[stack.length - 1]! : searched !== null ? { title, rows: searched } : null;
+  const page: Page | null = rows === null ? null : current !== null ? current : { title, rows: searched ?? [] };
   const rootIsPanel =
     page !== null &&
     page.rows.length === 1 &&
@@ -208,15 +280,15 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
       onClose={onClose}
       {...(onDismissed !== undefined ? { onDismissed } : {})}
       {...(page?.title !== undefined ? { title: page.title } : {})}
-      {...(stack.length > 0 ? { onBack: () => setStack(stack.slice(0, -1)) } : {})}
+      {...(opened.length > 0 ? { onBack: () => setPath(opened.slice(0, -1)) } : {})}
     >
       {page !== null ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={rootIsPanel ? styles.panelContent : styles.content}
         >
-          {stack.length === 0 ? header : null}
-          {stack.length === 0 && search ? (
+          {opened.length === 0 ? header : null}
+          {opened.length === 0 && search ? (
             <TextInput
               accessibilityLabel={search.placeholder}
               placeholder={search.placeholder}
@@ -228,13 +300,15 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
               style={styles.search}
             />
           ) : null}
-          {stack.length === 0 && search && page.rows.length === 0 ? <Text style={styles.empty}>No matches</Text> : null}
+          {opened.length === 0 && search && page.rows.length === 0 ? (
+            <Text style={styles.empty}>No matches</Text>
+          ) : null}
           {page.rows.map((row, index) => (
             <MenuRowView
               key={`${index}:${str(row, 'id') || str(row, 'label')}`}
               row={row}
               onRun={run}
-              onOpen={(child) => setStack([...stack, child])}
+              onOpen={(child) => setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }])}
             />
           ))}
         </ScrollView>
@@ -299,7 +373,7 @@ export function MenuRowView({
       {...(info.length > 0 ? { accessibilityHint: info.replace(/\n/gu, ' ') } : {})}
       disabled={disabled}
       onPress={() => {
-        if (children !== null) onOpen({ title: label, rows: children });
+        if (children !== null) onOpen({ id: str(row, 'id'), title: label, rows: children });
         else if (command !== null) onRun(command, isTrue(row, 'keepOpen'));
       }}
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null, disabled ? styles.rowDisabled : null]}
@@ -397,7 +471,7 @@ function MenuTilesView({
             accessibilityLabel={label}
             disabled={disabled}
             onPress={() => {
-              if (children !== null) onOpen({ title: label, rows: children });
+              if (children !== null) onOpen({ id: str(tile, 'id'), title: label, rows: children });
               else if (command !== null) onRun(command, isTrue(tile, 'keepOpen'));
             }}
             style={({ pressed }) => [

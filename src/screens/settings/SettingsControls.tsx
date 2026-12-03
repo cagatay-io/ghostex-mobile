@@ -18,7 +18,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Glyph } from '../../chat/native/cards/icons';
-import { SwitchRow } from '../../components/common/SwitchRow';
+import ActionSheet from '../../components/common/ActionSheet';
+import { SwitchRow, type SwitchRowAccessibility } from '../../components/common/SwitchRow';
 import SteppedSlider from '../../components/common/SteppedSlider';
 import { FoldListFrame } from '../../components/common/foldGap';
 import KeyboardAwareScrollView from '../../components/common/keyboard/KeyboardAwareScrollView';
@@ -429,12 +430,20 @@ export function ToggleRow({
   detail,
   value,
   onValueChange,
+  icon,
+  accessibilityActions,
+  onAccessibilityAction,
 }: {
   label: string;
   /** A muted second line under the label. */
   detail?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  /** A symbol before the label (a Session Tags status entry's). */
+  icon?: ReactNode;
+  /** VoiceOver's actions on the row besides its switch (a Session Tags entry's Move Up and Move Down). */
+  accessibilityActions?: SwitchRowAccessibility['accessibilityActions'];
+  onAccessibilityAction?: SwitchRowAccessibility['onAccessibilityAction'];
 }) {
   const styles = useSettingsStyles();
   const appearance = useAppearance();
@@ -446,7 +455,10 @@ export function ToggleRow({
         label={label}
         style={styles.row}
         pressedStyle={styles.rowPressed}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
       >
+        {icon}
         {detail === undefined ? (
           <Text style={styles.rowLabel}>{label}</Text>
         ) : (
@@ -585,6 +597,77 @@ export function ChoiceRow({ label, selected, onPress }: { label: string; selecte
     </SettingsSearchAnchor>
   );
 }
+
+/**
+ * A setting that is one of a few choices: the row shows the current one, and a tap opens the shared pick-one sheet
+ * (`ActionSheet`) with a radio row per choice.
+ *
+ * CDXC:Settings 2026-12-01 DECISION: user (Q345, after Settings › Autopilot's choices moved to bottom sheets): "for
+ * all dropdowns the same pls". Every list of choices that sat open on a page as radio rows under a header is one
+ * row that opens this sheet, and the older sheets that marked the choice with a tick in its label mark it with the
+ * sheet's radio. Segmented controls, the screens that are a list to pick from, and picture grids and swatches are
+ * no dropdowns and stay as they are.
+ */
+export function PickerRow<Value extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  sheetTitle,
+  subtitle,
+}: {
+  label: string;
+  /** The current choice; `null` (or a value no option has) shows none. */
+  value: Value | null;
+  options: readonly { value: Value; label: string; detail?: string }[];
+  onChange: (value: Value) => void;
+  /** The sheet's title where the row's label alone reads poorly there (a row called "Style"). */
+  sheetTitle?: string;
+  subtitle?: string;
+}) {
+  const styles = useSettingsStyles();
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value)?.label ?? '';
+  return (
+    <SettingsSearchAnchor label={label}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${current}`}
+        accessibilityHint="Opens the choices"
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        onPress={() => setOpen(true)}
+      >
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={[styles.value, pickerStyles.value]} numberOfLines={1}>
+          {current}
+        </Text>
+        <Text style={[styles.chevron, pickerStyles.chevron]}>›</Text>
+      </Pressable>
+      <ActionSheet
+        visible={open}
+        title={sheetTitle ?? label}
+        {...(subtitle !== undefined ? { subtitle } : {})}
+        items={options.map((option) => ({
+          key: String(option.value),
+          label: option.label,
+          ...(option.detail !== undefined ? { detail: option.detail } : {}),
+          selected: option.value === value,
+          onPress: () => {
+            setOpen(false);
+            if (option.value !== value) onChange(option.value);
+          },
+        }))}
+        onClose={() => setOpen(false)}
+      />
+    </SettingsSearchAnchor>
+  );
+}
+
+const pickerStyles = StyleSheet.create({
+  /** The choice may be long (a computer's name): it gives way to the label, never the other way round. */
+  value: { flexShrink: 1 },
+  chevron: { transform: [{ rotate: '90deg' }] },
+});
 
 export function StepperRow({
   label,

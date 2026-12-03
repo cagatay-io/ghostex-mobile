@@ -155,7 +155,8 @@ export default function CliProxyStatusScreen({ navigation, route }: Props) {
         subtitle={CliProxyCopy.pickSubtitle}
         items={machines.map((machine) => ({
           key: machine.id,
-          label: `${machine.id === machineId ? '✓ ' : ''}${machineDisplayLabel(machine)}`,
+          label: machineDisplayLabel(machine),
+          selected: machine.id === machineId,
           detail: probes[machine.id] ?? CliProxyCopy.asking,
           onPress: () => {
             setPicking(false);

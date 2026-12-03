@@ -31,6 +31,7 @@ import { SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
 import type { TablerIconComponent } from '../../../assets/tablerIcons.generated';
 import { TagGlyph } from '../../../components/sessions/icons';
+import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { customSessionTagIcon, sessionTagIcon } from '../../../contract/sessionTags';
 import { arr, asJson, isTrue, num, obj, str } from './json';
 import { usePageCountRefresh } from './pageCounts';
@@ -67,11 +68,18 @@ const GROUP_COLOR: Record<string, string | null> = {
   done: '#2fa865',
 };
 
-/** A chip's words: what the link is, then its label ("PR #414", "Issue #12", "GHX-142"). */
-function chipLabel(kind: string, label: string): string {
+/** A chip's words: what the link is, then its label ("PR #414", "MR !414", "Issue #12", "GHX-142"). */
+function chipLabel(kind: string, label: string, provider?: unknown, url?: string): string {
   switch (kind) {
-    case 'pr':
-      return `PR ${label}`;
+    case 'pr': {
+      const terms = gitHostTerms(
+        resolveGitHostProvider({
+          provider: label.startsWith('!') ? 'gitlab' : provider,
+          prUrl: url,
+        }),
+      );
+      return `${terms.short} ${label}`;
+    }
     case 'issue':
       return `Issue ${label}`;
     default:
@@ -925,6 +933,21 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                 const line = pills.length > 0 ? str(row, 'openLine') : str(row, 'detail') || note;
                 // Opened, the chip line takes its own taps (`TextArea`); closed, a tap on it opens the card.
                 const ChipArea = expanded ? TextArea : View;
+                const rowAge = str(row, 'age');
+                // Folded Ping cards with choices align their action buttons to the right and anchor
+                // their age on the left so the row stays balanced without crowding the title.
+                const inlineAnswerLine =
+                  !expanded &&
+                  relayed === null &&
+                  !isThreadWait &&
+                  answers.length > 0 &&
+                  description.length > 0 &&
+                  // A short description keeps the answers on the card (gx-chat-core
+                  // `details_fields`); a computer too old to say so keeps Details.
+                  (obj(obj(row)?.dock)?.details === undefined || isTrue(obj(obj(row)?.dock), 'details')) &&
+                  toggle !== null;
+                const closedAnswerLine =
+                  !expanded && relayed === null && !isThreadWait && answers.length > 0 && !inlineAnswerLine;
                 return (
                   <Pressable
                     key={key}
@@ -1052,6 +1075,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                           expanded && styles.chipLineOpen,
                         ]}
                       >
+                        {closedAnswerLine && rowAge.length > 0 ? <Text style={styles.age}>{rowAge}</Text> : null}
                         <View style={[styles.chips, expanded && styles.chipsOpen]}>
                           {relayed !== null ? (
                             <BoardRelayButtons card={relayed} dispatch={chat.dispatch} />
@@ -1072,14 +1096,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                 </Text>
                               </Pressable>
                             ) : null
-                          ) : answers.length > 0 && expanded ? null : answers.length > 0 &&
-                            description.length > 0 &&
-                            // A short description keeps the answers on the card (gx-chat-core
-                            // `details_fields`); a computer too old to say so keeps Details.
-                            (obj(obj(row)?.dock)?.details === undefined || isTrue(obj(obj(row)?.dock), 'details')) &&
-                            toggle !== null ? (
-                            // Layout C (CDXC:Coordinators 2026-11-24): keep answers visible on the
-                            // closed card with a quiet "Details" button beside them to expand.
+                          ) : inlineAnswerLine ? (
                             <View style={styles.flex}>
                               <WorkAnswerLine
                                 answers={answerRecords}
@@ -1092,6 +1109,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                 scope={scope}
                                 dispatch={chat.dispatch as never}
                                 iconOnly
+                                leading={rowAge.length > 0 ? <Text style={styles.age}>{rowAge}</Text> : undefined}
                                 details={() => {
                                   setMenuFor(null);
                                   chat.dispatch(asJson(toggle) as unknown as UserAction);
@@ -1101,7 +1119,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                 before={(kind) => (kind === 'reply' ? onDone() : undefined)}
                               />
                             </View>
-                          ) : answers.length > 0 ? (
+                          ) : closedAnswerLine ? (
                             <>
                               {/* A Work panel ask names the work it belongs to before its answers (gx-chat-core work_panel.rs). */}
                               <ClosedAnswers
@@ -1165,7 +1183,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                     numberOfLines={1}
                                     ellipsizeMode="tail"
                                   >
-                                    {chipLabel(tagKind, str(tag, 'label'))}
+                                    {chipLabel(tagKind, str(tag, 'label'), str(tag, 'provider'), str(open, 'url'))}
                                   </Text>
                                 </Pressable>
                               );
@@ -1177,7 +1195,9 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                             </View>
                           ) : null}
                         </View>
-                        {expanded ? null : <Text style={styles.age}>{str(row, 'age')}</Text>}
+                        {expanded || inlineAnswerLine || closedAnswerLine ? null : (
+                          <Text style={styles.age}>{rowAge}</Text>
+                        )}
                       </ChipArea>
                     )}
                     {relayed !== null ? (
@@ -1479,7 +1499,7 @@ const useStyles = themedStyles((P) => ({
   // Choices and an unsent Reply hold their words' width: the work's name, then Reply, give way first.
   answerKept: { flexShrink: 0 },
   // A closed card's answers line: it fills the chips' row, so its width is the answers' room.
-  closedLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  closedLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
   // Unseen and out of the flow: wide enough that every segment lays out at its whole width.
   measure: { position: 'absolute', left: 0, top: 0, width: 10000, opacity: 0, alignItems: 'flex-start' },
   measureItem: { flexDirection: 'row' },
@@ -1557,7 +1577,7 @@ const useStyles = themedStyles((P) => ({
     height: 6,
     borderRadius: 3,
   },
-  lead: { flexShrink: 1, minWidth: 40, fontSize: 12.5, color: P.cardMuted },
+  lead: { flexShrink: 1, minWidth: 40, marginRight: 'auto', fontSize: 12.5, color: P.cardMuted },
   tagText: {
     flexShrink: 1,
     color: P.cardMuted,

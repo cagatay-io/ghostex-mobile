@@ -11,17 +11,25 @@
  * Kept free of React Native components: the lists below are plain data.
  */
 
-import { AutomationsCopy, CommandPadCopy, LiveActivityCopy, NotificationChoicesCopy, NotificationsCopy } from '../../../copy';
+import {
+  AutomationsCopy,
+  CommandPadCopy,
+  LiveActivityCopy,
+  NotificationChoicesCopy,
+  NotificationsCopy,
+  SessionGroupsCopy,
+} from '../../../copy';
 import { CrashReportsSettingsCopy } from '../../../copy/crashReports';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../../feedback/crashReports';
 import { LIVE_ACTIVITY_PUSH_SUPPORTED } from '../../../notifications/liveActivityPushStore';
 import { NOTIFICATIONS_SUPPORTED } from '../../../notifications/notificationCentre';
 import { ANALYTICS_PURPOSE_COPY, ANALYTICS_TOGGLE_TITLE } from '../../../copy/privacy';
+import type { SidebarOrganization } from '../../../settingsSync/sidebarOrganization';
 import { WAITING_MUSIC_PIECES } from '../../../voice/waitingMusic';
 import { SETTINGS_PAGES, type SettingsPageId } from '../pages';
 import { DESKTOP_SETTINGS_WORDS } from './desktopSettingsWords.generated';
 import { anyMatches, SearchPattern, searchTrim } from './fuzzyMatch';
-import type { SettingsSearchFocus, SettingsSearchTarget } from './SettingsSearchAnchor';
+import type { SettingsSearchFocus, SettingsSearchTarget } from './settingsSearchFocus';
 
 export type SettingsSearchEntry = {
   readonly page: SettingsPageId;
@@ -42,6 +50,11 @@ export type SettingsSearchEntry = {
   readonly keywords?: readonly string[];
   /** The row's choices, found like its title. */
   readonly options?: readonly string[];
+  /**
+   * A row the page shows only with the Unified sidebar. While the Project sidebar is chosen, the result says
+   * `projectDescription` and the page lands on `standIn`, where the sidebar is chosen, then on the row once it shows.
+   */
+  readonly unifiedOnly?: { readonly projectDescription: string; readonly standIn: SettingsSearchTarget };
 };
 
 const header = (label: string): SettingsSearchTarget => ({ kind: 'header', label });
@@ -64,9 +77,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'theme',
     section: 'settings:theme:copy-computer',
-    title: 'Copy from a computer',
-    description: 'Pick a paired computer, preview its swatches, and copy its theme once to this phone.',
-    keywords: ['interface', 'sync theme', 'copy theme', 'pc theme', 'mac theme'],
+    title: "Use a computer's look",
+    description: "One tap copies your computer's colours to this phone; fonts and text size stay. Other computer… picks another.",
+    keywords: ['interface', 'sync theme', 'copy theme', 'pc theme', 'mac theme', 'copy from a computer', 'match computer', 'same colours'],
   },
   {
     page: 'theme',
@@ -88,14 +101,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Show artwork behind screens',
     description: 'Shows the active still artwork dimmed behind the sessions list and chat on this phone.',
     keywords: ['backdrop', 'art', 'wallpaper', 'header', 'show dimmed artwork'],
-  },
-  {
-    page: 'theme',
-    section: 'settings:theme:presets',
-    title: 'Presets',
-    anchor: header('Presets'),
-    description: 'Sets the colours below together. You can change each of them afterwards.',
-    keywords: ['theme presets', 'themes', 'interface'],
   },
   {
     page: 'theme',
@@ -258,6 +263,16 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:sessions-list:sidebar',
     group: 'Layout',
     formerGroup: 'Sidebar',
+    title: 'Group sessions by tags',
+    description: 'Group Unified by the Session Tags order. Change the order in Session Tags.',
+    catalog: 'groupSessionsByTags',
+    unifiedOnly: { projectDescription: SessionGroupsCopy.searchInProjectSidebar, standIn: row('Sidebar') },
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:sidebar',
+    group: 'Layout',
+    formerGroup: 'Sidebar',
     title: 'Moving section',
     description: 'Sessions that are working fold into a Moving section at the bottom until they need you.',
     catalog: 'unifiedWorkingSection',
@@ -356,7 +371,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:sessions-list:session-tags',
     title: 'Session Tags',
     anchor: header('Session Tags'),
-    description: 'The tags the Tag As menu and the tag filter offer.',
+    description: 'The tags the Tag As menu and the tag filter offer, and the order Group sessions by tags follows.',
     catalog: 'sidebarSessionTagListItems',
   },
 
@@ -459,11 +474,19 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'chat',
     section: 'settings:chat:claude-code',
-    group: 'Claude Code',
+    group: 'Every agent',
     title: 'Compact chats above',
     description:
-      'The size at which Claude Code compacts an idle chat, and Ghostex offers to compact before sending or before carrying a session on.',
+      'The size at which a chat counts as long, for every agent: idle chats are compacted, and Ghostex offers to compact before sending or before carrying a session on.',
     catalog: 'claudeIdleCompactAbove',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Claude Code',
+    title: 'Compact Claude Code chats above',
+    description: "Claude Code's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'claudeCodeIdleCompactAbove',
   },
   {
     page: 'chat',
@@ -489,6 +512,54 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Use a 1-hour prompt cache',
     description: "Ask for Claude's 1-hour prompt cache on an API key, Bedrock, Vertex or Foundry.",
     catalog: 'claudeOneHourPromptCache',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact idle Antigravity chats',
+    description: 'Ghostex compacts a long Antigravity chat that has been idle for 25 minutes.',
+    catalog: 'antigravityIdleCompaction',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact Antigravity chats above',
+    description: "Antigravity's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'antigravityIdleCompactAbove',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact idle OpenCode chats',
+    description: 'Ghostex compacts a long OpenCode chat that has been idle for 25 minutes.',
+    catalog: 'opencodeIdleCompaction',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact OpenCode chats above',
+    description: "OpenCode's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'opencodeIdleCompactAbove',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact idle Grok Build chats',
+    description: 'Ghostex compacts a long Grok Build chat that has been idle for 25 minutes.',
+    catalog: 'grokIdleCompaction',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Other agents',
+    title: 'Compact Grok Build chats above',
+    description: "Grok Build's own size for compacting an idle chat; Inherit follows Compact chats above.",
+    catalog: 'grokIdleCompactAbove',
   },
 
   // Voice
@@ -543,6 +614,62 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Turn words',
     description: 'The words that end your turn, per language.',
     catalog: 'voiceAgentTurnWords',
+  },
+  // Shown only for a computer whose voice agent has read-out settings; on an older one the result lands on the top of
+  // the Voice agent section.
+  {
+    page: 'voice',
+    section: 'settings:voice:call-mode',
+    group: 'Read-out',
+    title: 'Questions and options',
+    description: 'How much of a question and its options the voice agent reads out.',
+    catalog: 'voiceAgentReadQuestions',
+    options: ['Whole', 'Summarize', 'Omit'],
+  },
+  {
+    page: 'voice',
+    section: 'settings:voice:call-mode',
+    group: 'Read-out',
+    title: 'Diffs',
+    description: 'Summarize or leave out what an approval would change.',
+    catalog: 'voiceAgentReadDiffs',
+    options: ['Summarize', 'Omit'],
+  },
+  {
+    page: 'voice',
+    section: 'settings:voice:call-mode',
+    group: 'Read-out',
+    title: 'Commands',
+    description: "Summarize or leave out an approval's command.",
+    catalog: 'voiceAgentReadCommands',
+    options: ['Summarize', 'Omit'],
+  },
+  {
+    page: 'voice',
+    section: 'settings:voice:call-mode',
+    group: 'Read-out',
+    title: 'Code',
+    description: 'Summarize code or only say there is some.',
+    catalog: 'voiceAgentReadCode',
+    options: ['Summarize', 'Omit'],
+  },
+  {
+    page: 'voice',
+    section: 'settings:voice:call-mode',
+    group: 'Read-out',
+    title: 'File paths',
+    description: 'Summarize file paths or leave them out.',
+    catalog: 'voiceAgentReadPaths',
+    options: ['Summarize', 'Omit'],
+  },
+  {
+    page: 'voice',
+    section: 'settings:voice:call-mode',
+    group: 'Read-out',
+    title: 'Long answers',
+    description: 'Retell long messages or only say they are long.',
+    catalog: 'voiceAgentReadLongAnswers',
+    options: ['Summarize', 'Omit'],
   },
   {
     page: 'voice',
@@ -833,7 +960,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'autopilot',
     section: 'settings:autopilot:switch',
-    group: 'Mode',
+    group: 'Choices',
     formerGroup: 'Autopilot',
     title: 'Which sessions',
     description: 'Every session, projects you pick, or sessions you pick, and what is left out.',
@@ -855,33 +982,46 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'autopilot',
+    section: 'settings:autopilot:flagged',
+    title: 'Removals Claude flags as dangerous',
+    description: 'Leave for me, or Approve dangerous commands after checking with supervisor model.',
+    catalog: 'autopilotFlaggedRemovals',
+  },
+  {
+    page: 'autopilot',
     section: 'settings:autopilot:limits',
     title: 'Hard limits it may cross',
-    anchor: header('Hard limits it may cross'),
     catalog: 'autopilotHardLimits',
   },
   {
     page: 'autopilot',
+    section: 'settings:autopilot:gh-commands',
+    title: 'GitHub commands',
+    description: 'Allow all, Check them with the supervisor, or Hold the risky ones.',
+    catalog: 'autopilotGhCommands',
+    keywords: ['gh', 'github', 'supervisor'],
+  },
+  {
+    page: 'autopilot',
     section: 'settings:autopilot:advanced',
-    group: 'Advanced',
+    group: 'Choices',
     title: 'Supervisor',
-    anchor: header('Advanced'),
+    anchor: row('Supervisor and sweep'),
     description: 'The model that wakes for judgment calls.',
     catalog: 'autopilotSupervisor',
   },
   {
     page: 'autopilot',
     section: 'settings:autopilot:advanced',
-    group: 'Advanced',
+    group: 'Choices',
     title: 'Look at every session every',
-    anchor: header('Advanced'),
+    anchor: row('Supervisor and sweep'),
     catalog: 'autopilotSweep',
   },
   {
     page: 'autopilot',
     section: 'settings:autopilot:log',
     title: 'Log',
-    anchor: header('Log'),
     description: 'What Autopilot did, newest first.',
     catalog: 'autopilotLog',
   },
@@ -940,7 +1080,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:experience:preset',
     title: 'Experience',
     anchor: null,
-    description: 'How many buttons and details this phone shows: Chill, Regular or Advanced.',
+    description: 'Pick how much the chat box, chat and sidebar show.',
     catalog: 'experiencePreset',
     options: ['Chill', 'Regular', 'Advanced', 'Custom'],
   },
@@ -1237,9 +1377,14 @@ const PAGE_SEARCH_ALIASES: Partial<Record<SettingsPageId, readonly string[]>> = 
 
 /**
  * The Settings pages and rows `query` finds, best first, among `pages` (the pages this phone lists, in its order:
- * another page's rows are left out). A blank query finds nothing.
+ * another page's rows are left out). A blank query finds nothing. `sidebarView` is the sidebar chosen in Sidebar &
+ * Sessions, which decides where a Unified-only row's result leads.
  */
-export function searchSettings(query: string, pages: readonly SettingsPageId[]): SettingsSearchResult[] {
+export function searchSettings(
+  query: string,
+  pages: readonly SettingsPageId[],
+  sidebarView: SidebarOrganization['sidebarView'],
+): SettingsSearchResult[] {
   const trimmed = searchTrim(query);
   if (trimmed === '') return [];
   const pattern = new SearchPattern(trimmed);
@@ -1266,14 +1411,19 @@ export function searchSettings(query: string, pages: readonly SettingsPageId[]):
     const desktop = entry.catalog === undefined ? undefined : DESKTOP_SETTINGS_WORDS[entry.catalog];
     const trail = pageTrail(entry.page);
     const group = entry.group;
+    const elsewhere = sidebarView === 'project' ? entry.unifiedOnly : undefined;
+    const target = entry.anchor === undefined ? row(entry.title) : entry.anchor;
     ranked.push({
       result: {
         key: `row:${index}`,
         title: entry.title,
         breadcrumb: group === undefined || group === entry.title ? trail : `${trail} › ${group}`,
-        description: entry.description ?? desktop?.subtitle ?? '',
+        description: elsewhere?.projectDescription ?? entry.description ?? desktop?.subtitle ?? '',
         page: entry.page,
-        focus: { section: entry.section, target: entry.anchor === undefined ? row(entry.title) : entry.anchor },
+        focus:
+          elsewhere === undefined
+            ? { section: entry.section, target }
+            : { section: entry.section, target, standIn: elsewhere.standIn },
       },
       rank: score,
       order: pageOrder * 1000 + index,

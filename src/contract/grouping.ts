@@ -220,28 +220,15 @@ export type GroupHeaderItem = {
   collectionColor?: string;
 };
 
-export type MachineFoldInfo =
-  | {
-      role: 'lead';
-      key: string;
-      count: number;
-      expanded: boolean;
-      containsActive: boolean;
-    }
-  | {
-      role: 'child';
-      machineLabel: string;
-      machineId: string;
-    }
-  /**
-   * A computer's own Ghostex AI row (Chief of Staff): named by its computer with the computer's icon, one row per
-   * computer, never folded (CDXC:Chief 2026-11-27 in components/sessions/drawerModel.ts `foldHomeMachineRows`).
-   */
-  | {
-      role: 'machine';
-      machineLabel: string;
-      machineId: string;
-    };
+/**
+ * A computer's own Ghostex AI or Autopilot supervisor row: named by its computer with the computer's icon, one row per
+ * computer, never folded (CDXC:Chief 2026-11-29 in components/sessions/drawerModel.ts `nameHomeMachineRows`).
+ */
+export type MachineFoldInfo = {
+  role: 'machine';
+  machineLabel: string;
+  machineId: string;
+};
 
 export type SessionItem = {
   type: 'SESSION';
@@ -276,7 +263,7 @@ export type SessionItem = {
   listCoordinatorKey?: string;
   /** An Autopilot supervisor row lifted into Main Hub's Autopilot section. */
   isAutopilotSupervisor?: boolean;
-  /** Ghostex AI's per-computer rows: Ask Ghostex AI by its computer, the Autopilot supervisors' fold. */
+  /** Ghostex AI's per-computer rows: Ask Ghostex AI and the Autopilot supervisor, each named by its computer. */
   machineFold?: MachineFoldInfo;
 };
 
@@ -306,44 +293,8 @@ export type SessionKindLabelItem = {
 };
 
 /**
- * A coordinator's merged-worktrees banner (src/components/sessions/CleanupBanner.tsx): its threads' merged-PR offers,
- * answered all at once, and the ones cleaned up by themselves (coordinatorTree.ts `RowNesting.cleanupOffers`).
- */
-export type CleanupBannerModel = {
-  /** The coordinator, whose computer answers for all its threads (`ghostex issues cleanup-threads`). */
-  coordinator: GhostexSession;
-  /** The computer the coordinator runs on: in the one list of every computer, its own (drawerModel.ts `withOrigins`). */
-  machineId: string;
-  offers: number;
-  autoCleaned: number;
-  autoCleanedUndo: number;
-  /** Of the offers, the ones the pass kept, and every reason why. */
-  kept: number;
-  keptReasons: string[];
-};
-
-/** The banner a coordinator's nesting asks for, or undefined when it says nothing. */
-export function cleanupBannerOf(
-  nesting: Pick<RowNesting, 'cleanupOffers' | 'autoCleaned' | 'autoCleanedUndo' | 'autoKept' | 'autoKeptReasons'>,
-  coordinator: GhostexSession,
-  machineId: string,
-): CleanupBannerModel | undefined {
-  if (nesting.cleanupOffers === 0 && nesting.autoCleaned === 0) return undefined;
-  return {
-    coordinator,
-    machineId,
-    offers: nesting.cleanupOffers,
-    autoCleaned: nesting.autoCleaned,
-    autoCleanedUndo: nesting.autoCleanedUndo,
-    kept: nesting.autoKept,
-    keptReasons: nesting.autoKeptReasons,
-  };
-}
-
-/**
- * What follows an expanded coordinator's threads: its merged-worktrees banner, then the quiet row that lists its older
- * ones (or tucks them away again); coordinatorTree.ts decides which threads are older. A coordinator with a banner
- * and no older threads draws only the banner (`label` null), as the desktop's threads.rs `render_older_threads_row`.
+ * What follows an expanded coordinator's threads: the quiet row that lists its older ones (or tucks
+ * them away again); coordinatorTree.ts decides which threads are older.
  */
 export type CoordinatorOlderItem = {
   type: 'COORDINATOR_OLDER';
@@ -356,9 +307,8 @@ export type CoordinatorOlderItem = {
   depth: number;
   /** The tree lines that run past the row, toward the coordinator's next sibling or an ancestor's. */
   passingLines: number;
-  /** The older-threads row's words; null when the coordinator has no older threads, only a banner. */
-  label: string | null;
-  banner?: CleanupBannerModel;
+  /** The older-threads row's words. */
+  label: string;
   collectionColor?: string;
   /** The coordinator's session group, so a row of a user-made group stays among that group's indented rows. */
   groupId: string;
@@ -947,7 +897,7 @@ export type DrawerBuildInput = {
   expandedCoordinatorOlderKeys?: ReadonlySet<string>;
 };
 
-/** Puts each expanded coordinator's banner and "N older threads" row after the last row of its tree. */
+/** Puts each expanded coordinator's "N older threads" row after the last row of its tree. */
 function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
   const result: DrawerItem[] = [];
   const open: CoordinatorOlderItem[] = [];
@@ -959,8 +909,7 @@ function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
     result.push(item);
     const nesting = item.type === 'SESSION' ? item.nesting : undefined;
     if (item.type !== 'SESSION' || nesting === undefined || nesting.collapsed) continue;
-    const banner = cleanupBannerOf(nesting, item.session, item.machineId);
-    if (nesting.olderThreads === 0 && banner === undefined) continue;
+    if (nesting.olderThreads === 0) continue;
     open.push({
       type: 'COORDINATOR_OLDER',
       key: `older:${item.projectKey}:${item.session.sessionId}`,
@@ -969,11 +918,7 @@ function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
       coordinatorKey: coordinatorRowKey(item.session),
       depth: nesting.depth,
       passingLines: nesting.passingLinesBelow,
-      label:
-        nesting.olderThreads === 0
-          ? null
-          : SessionCopy.olderThreadsRow(nesting.olderThreads, nesting.finishedThreads, nesting.olderShown),
-      banner,
+      label: SessionCopy.olderThreadsRow(nesting.olderThreads, nesting.finishedThreads, nesting.olderShown),
       collectionColor: item.collectionColor,
       groupId: item.groupId,
       inSessionGroup: item.inSessionGroup,
@@ -1060,7 +1005,8 @@ function mergeRepositoryCopyBuckets(
 }
 
 /**
- * CDXC:Coordinators 2026-11-16 SEE-ALSO: the WHY in packages/gx-core/src/sidebar_view/thread_fold.rs. In the Project list a coordinator's thread that lives in another project of this computer (linked with `ghostex coordinator link`, or started with `--project-id`/`--path`) moves into the bucket that holds its coordinator, so it is nested under it instead of listed as a plain row in its own project; the session still runs and acts in its own project. Chief of Staff's sessions stay in their projects. The Unified list nests across projects itself. Returns the moved threads' row keys.
+ * CDXC:Coordinators 2026-11-16 SEE-ALSO: the WHY in packages/gx-core/src/sidebar_view/thread_fold.rs. In the Project list a coordinator's thread that lives in another project of this computer (linked with `ghostex coordinator link`, or started with `--project-id`/`--path`) moves into the bucket that holds its coordinator, so it is nested under it instead of listed as a plain row in its own project; the session still runs and acts in its own project. The Unified list nests across projects itself. Returns the moved threads' row keys.
+ * CDXC:Coordinators 2026-12-01 SEE-ALSO: the user's decision in packages/gx-core/src/sidebar_view/thread_fold.rs ("we need to show worker threads under their coordinator, not show this thread under No project"). Ghostex AI's chat on each computer (`isChief`, listed in the home bucket) folds its threads like any coordinator, a thread in its own project too, since that chat is drawn in the home bucket and not in its project's. This runs on the summary `mergeComputers` built (contract/mergedComputers.ts), so another computer's threads fold under that computer's row, as the desktop folds after its computer merge.
  * CDXC:Coordinators 2026-11-25 SEE-ALSO: the user's decision in server/src/coordinators/thread_shelves.rs ("they always appear below it"): a thread in a worktree project listed on its own moves under its coordinator too (one in a worktree the worktree fold already put in its coordinator's bucket stays there), and `withMovedThreads` puts a thread in its coordinator's session group.
  */
 function foldCrossProjectThreads(
@@ -1073,7 +1019,7 @@ function foldCrossProjectThreads(
   const bucketOfCoordinator = new Map<string, string>();
   for (const [bucketKey, bucket] of sessionsByProjectKey) {
     for (const session of bucket) {
-      if (session.isCoordinator && !session.isChief) bucketOfCoordinator.set(coordinatorRowKey(session), bucketKey);
+      if (session.isCoordinator) bucketOfCoordinator.set(coordinatorRowKey(session), bucketKey);
     }
   }
   if (bucketOfCoordinator.size === 0) return moved;
@@ -1083,7 +1029,6 @@ function foldCrossProjectThreads(
       const parentProjectId = session.coordinatorProjectId ?? '';
       const parentSessionId = session.coordinatorSessionId ?? '';
       if (parentProjectId.length === 0 || parentSessionId.length === 0) continue;
-      if (session.projectId === parentProjectId) continue;
       const target = bucketOfCoordinator.get(
         coordinatorRowKey({ projectId: parentProjectId, sessionId: parentSessionId }),
       );

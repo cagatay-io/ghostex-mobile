@@ -138,7 +138,9 @@ import {
   lifecycleSessionAction,
   NONE,
   parkSessionAction,
+  markUnreadSessionAction,
   pinSessionAction,
+  pinnedOrderAction,
   reloadSessionAction,
   sessionTitle,
   tagSessionAction,
@@ -160,6 +162,7 @@ import {
 } from './CoordinatorDetailsSheet';
 import { parseWorkLinkCandidates, type WorkLinkCandidates } from './work-link-picker';
 import { sidebarMenuView } from './sidebar-menu-view';
+import { pinnedMovesOf, planPinnedMove, writesPinnedOrder, type PinnedPeer } from './pinned-move';
 import { useSessionMenuLayout } from '../../session-menu/layout';
 import {
   COORDINATOR_UPDATED_NOTICE,
@@ -170,6 +173,7 @@ import {
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
+  bringBackFork as bringBackForkWith,
   unlinkLead as unlinkLeadWith,
   type SessionMenuFeedback,
 } from './session-menu-actions';
@@ -260,6 +264,12 @@ export type SessionsScreenMenusDeps = {
   ) => Promise<void>;
   sessionsForProject: (target: MachineRecord, header: ProjectHeaderItem) => GhostexSession[];
   setOverlay: (overlay: Overlay) => void;
+  /**
+   * Closes the long-press session menu, then runs `work` once the menu has gone (iOS; at once on Android), for a row
+   * whose work presents a modal of its own; dropped with a notice if the menu does not report that it has gone in
+   * time (SessionsScreen.tsx `afterSessionMenu`).
+   */
+  closeSessionMenuThen: (work: () => void) => void;
   setTransientStatus: (message: string | null, options?: { title?: string }) => void;
   /** The Unified list's Snooze (a wake time) and Unsnooze (`null`), through gxserver. */
   snoozeSession?: (target: MachineRecord, session: GhostexSession, wakeAt: Date | null) => Promise<void>;
@@ -287,6 +297,7 @@ export function useSessionsScreenMenus({
   runSessionCommand,
   sessionsForProject,
   setOverlay,
+  closeSessionMenuThen,
   setTransientStatus,
   snoozeSession,
   workChipActions,
@@ -427,6 +438,69 @@ export function useSessionsScreenMenus({
     return [];
   };
 
+  /**
+   * The pinned rows drawn with a pinned row, in order, which its Move rows place it among (./pinned-move.ts): the
+   * Unified card's own (`pinnedPeers`), or in the Project list the pinned rows of its group in its project, as the
+   * desktop's Pinned drag renumbers them. None while Pinned order is Most recently updated or the computer can't
+   * write the order.
+   */
+  const pinnedPeersFor = (ctx: SessionContext): readonly PinnedPeer[] => {
+    if (ctx.unified === true) return ctx.pinnedPeers ?? [];
+    const summary = summaryFor(ctx.machine.id);
+    if (!ctx.item.session.isPinned || summary?.pinnedSessionOrder === 'recent' || !writesPinnedOrder(summary)) return [];
+    const peer = (session: GhostexSession): PinnedPeer => ({
+      machineId: ctx.machine.id,
+      sessionId: session.sessionId,
+      sidebarOrder: session.sidebarOrder,
+    });
+    for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
+      const block = entries[blockIndex];
+      if (block.machineId !== ctx.machine.id) continue;
+      if (block.kind === 'row') {
+        if (block.item.key !== ctx.item.key) continue;
+        // The run of session rows this one is drawn in.
+        const inRun = (index: number): boolean => {
+          const other = entries[index];
+          return (
+            other !== undefined &&
+            other.kind === 'row' &&
+            other.machineId === ctx.machine.id &&
+            (other.item.type === 'SESSION' ||
+              other.item.type === 'SESSION_KIND_LABEL' ||
+              other.item.type === 'COORDINATOR_OLDER')
+          );
+        };
+        let first = blockIndex;
+        while (inRun(first - 1)) first--;
+        let last = blockIndex;
+        while (inRun(last + 1)) last++;
+        return entries.slice(first, last + 1).flatMap((other) =>
+          other.kind === 'row' && other.item.type === 'SESSION' && other.item.session.isPinned
+            ? [peer(other.item.session)]
+            : [],
+        );
+      }
+      const cards = block.kind === 'project' ? [block.card] : block.projects;
+      for (const card of cards) {
+        if (!card.children.some((child) => child.key === ctx.item.key)) continue;
+        const segments: { session: GhostexSession; segment: string | null; pressed: boolean }[] = [];
+        let segment: string | null = null;
+        for (const child of card.children) {
+          if (child.type === 'GROUP_HEADER') segment = child.groupId;
+          else if (child.type === 'SESSION_KIND_LABEL') segment = null;
+          else if (child.type === 'SESSION') {
+            segments.push({ session: child.session, segment, pressed: child.key === ctx.item.key });
+          }
+        }
+        const pressedSegment = segments.find((entry) => entry.pressed)?.segment ?? null;
+        return segments
+          .filter((entry) => entry.segment === pressedSegment && entry.session.isPinned)
+          .map((entry) => peer(entry.session));
+      }
+    }
+    return [];
+  };
+
   /** One session-scoped message as the CLI action that performs it. */
   const sessionMessageAction = (machine: MachineRecord, message: SidebarMenuMessage): BulkSessionAction => {
     switch (message.type) {
@@ -434,6 +508,8 @@ export function useSessionsScreenMenus({
         return lifecycleSessionAction(menuSession(machine, message.sessionId), message.sleeping);
       case 'setSessionPinned':
         return pinSessionAction(menuSession(machine, message.sessionId), message.pinned);
+      case 'markSessionUnread':
+        return markUnreadSessionAction(menuSession(machine, message.sessionId));
       case 'setSessionParked':
         return parkSessionAction(menuSession(machine, message.sessionId), message.parked);
       case 'setSessionTag':
@@ -643,6 +719,9 @@ export function useSessionsScreenMenus({
           ProgressCopy.creatingTerminal(requireSession().item.projectTitle),
         );
         return;
+      case 'bringBackFork':
+        void bringBackForkWith(machine, requireSession().item.session, menuFeedback);
+        return;
       case 'exportSessionTranscript':
         void exportTranscript(requireSession());
         return;
@@ -784,6 +863,25 @@ export function useSessionsScreenMenus({
           workChipActions(machine, ctx.item.session)?.answerCleanup(menuCommand.answer);
           return;
         }
+        case 'movePinned': {
+          const ctx = scope.session;
+          if (ctx === undefined) throw new Error('Moving needs a session.');
+          const writes = planPinnedMove(pinnedPeersFor(ctx), machine.id, menuCommand.sessionId, menuCommand.move);
+          setOverlay(NONE);
+          // Each row's place is written on its own computer, as the desktop's pinned drag does.
+          const computers = useMachinesStore.getState().machines;
+          for (const machineId of new Set(writes.map((write) => write.machineId))) {
+            const target = computers.find((entry) => entry.id === machineId);
+            if (target === undefined) continue;
+            void runBulkSessionActions(
+              target,
+              writes
+                .filter((write) => write.machineId === machineId)
+                .map((write) => pinnedOrderAction(write.sessionId, write.sidebarOrder)),
+            );
+          }
+          return;
+        }
         case 'moveToProject': {
           const ctx = scope.session;
           if (ctx === undefined) throw new Error('Move to project needs a chat.');
@@ -866,8 +964,7 @@ export function useSessionsScreenMenus({
             return;
           }
           if (menuCommand.action === 'makeMain') {
-            setOverlay(NONE);
-            void makeMainCoordinator(machine, ctx.item.session);
+            closeSessionMenuThen(() => void makeMainCoordinator(machine, ctx.item.session));
             return;
           }
           if (menuCommand.action === 'unlinkLead' || menuCommand.action === 'stopLeading') {
@@ -942,6 +1039,7 @@ export function useSessionsScreenMenus({
         snooze: true,
         tagListItems: summaryFor(ctx.machine.id)?.sessionTagListItems,
         parking: summaryFor(ctx.machine.id)?.enableSessionParking !== false,
+        pinnedMoves: pinnedMovesOf(pinnedPeersFor(ctx), ctx.machine.id, ctx.item.session.sessionId),
         actionsIcon:
           actionsEntry === null ? undefined : actionsEntry.action.actionType === 'browser' ? 'world' : 'player-play',
       },

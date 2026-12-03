@@ -10,20 +10,22 @@
  * The session wall (`wall`, the iPhone Duo's inner display with tiles chosen): each run of cards and shelf rows is
  * drawn as rows of tiles (`screens/wall/`) in the list's order, its group and shelf headers keeping their place; a
  * tile's badge is its card's status, a tap and a long press do what the card's do.
+ *
+ * With Group sessions by tags on (contract/unified/sessionGroups.ts) the cards stand in status and tag groups across
+ * every project, each under a header of the same stream (between the wall's runs of tiles too), with Drafts and Pinned
+ * above them and Snoozed and Parked below, and no Moving section; Group by project then puts project headings inside
+ * the groups. The view itself is built as before, so the reveal, the clocks, the icons and the triage read every
+ * session whatever group it stands in.
  */
 
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type FlatListProps, type ViewInstance } from 'react-native';
 
 import {
-  cleanupBannerOf,
   projectHeaderOf,
   projectKeyForSession,
-  type CleanupBannerModel,
   type SessionItem,
 } from '../../contract/grouping';
-import type { WorkCleanupThreadsAnswer } from '../../commands/ghostexCli';
-import CleanupBanner from '../../components/sessions/CleanupBanner';
 import {
   NO_SUMMARY_CAPABILITIES,
   type GhostexMobileSummary,
@@ -42,6 +44,13 @@ import {
 import { unifiedProjectChoices, type UnifiedProjectChoice } from '../../contract/unified/choices';
 import { toggleUnifiedFilter, unifiedFilterLabel, unifiedFilterMenu } from '../../contract/unified/filterMenu';
 import { unifiedListOf, unifiedMachineInput, type UnifiedComputer } from '../../contract/unified/fromSummary';
+import {
+  groupedUnifiedSettings,
+  groupUnifiedBySessionTags,
+  sessionGroupInputsKey,
+  sessionGroupInputsOf,
+  type SessionGroupHeader as GroupHeader,
+} from '../../contract/unified/sessionGroups';
 import { useSidebarOrganization } from '../../settingsSync/sidebarOrganization';
 import { useOpenUnifiedDraftsOnArrival } from '../../components/sessions/useDraftArrivals';
 import { groupUnifiedList, moveUnifiedProject, unifiedGroupCount, type UnifiedGroup } from '../../contract/unified/grouping';
@@ -64,6 +73,7 @@ import {
   UnifiedShelfHeader,
   UnifiedSlimRow,
 } from '../../components/sessions/unified/UnifiedCard';
+import { SessionGroupHeader, SessionGroupProjectHeading } from '../../components/sessions/unified/groupHeaders';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { CoordinatorFold } from '../../components/sessions/CoordinatorFold';
@@ -71,7 +81,7 @@ import { showsFoldedStatus, UnifiedCrewCount, UnifiedFoldedStatus } from '../../
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
 import { SessionCopy } from '../../copy';
 import { staysUnderCoordinator, type RowNesting } from '../../contract/coordinatorTree';
-import { ancestorsOf, crewHasBanner, drawnLines, rowsInTree } from '../../contract/unified/tree';
+import { ancestorsOf, drawnLines, rowsInTree } from '../../contract/unified/tree';
 import type { MachineInventory } from '../../inventory/store';
 import { agentMenuNotice, type NewSessionNotice } from './new-session-button';
 import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
@@ -84,6 +94,7 @@ import { UnifiedSessionTile } from '../wall/SessionTile';
 import WallTileRow from '../wall/WallTileRow';
 import { lifecycleSessionAction, parkSessionAction, type BulkSessionAction, type Overlay } from './session-actions';
 import { shelfOpen, useUnifiedListStore } from './unified-list-store';
+import { writesPinnedOrder, type PinnedPeer } from './pinned-move';
 
 export { shelfOpen, useUnifiedListStore };
 
@@ -123,6 +134,9 @@ export function makeSnoozeSession(deps: {
 
 type UnifiedListItem =
   | { kind: 'group'; key: string; repoKey: string; label: string; count: number; open: boolean; urgent: UnifiedStatus | null }
+  /** Group sessions by tags: a group's header, and a project's heading inside a group (neither folds). */
+  | { kind: 'statusGroup'; key: string; header: GroupHeader }
+  | { kind: 'groupProject'; key: string; repoKey: string; label: string; count: number }
   | { kind: 'shelf'; key: string; shelf: UnifiedShelf; repoKey: string | null; count: number; open: boolean }
   | { kind: 'card'; key: string; row: UnifiedRow<GhostexSession>; inGroup?: boolean }
   | { kind: 'slim'; key: string; shelf: UnifiedShelf; row: UnifiedRow<GhostexSession> }
@@ -131,16 +145,12 @@ type UnifiedListItem =
    * item, so a card draws only itself. `anchor` is set on the first one, whose tree line rises to the card's hat.
    */
   | { kind: 'thread'; key: string; row: UnifiedRow<GhostexSession>; nesting: RowNesting; anchor?: number }
-  /**
-   * A coordinator's end-of-threads line: its merged-worktrees banner and its older-threads row (`label` null when it
-   * has only the banner).
-   */
+  /** A coordinator's older-threads row. */
   | {
       kind: 'older';
       key: string;
       coordinatorKey: string;
-      label: string | null;
-      banner?: CleanupBannerModel;
+      label: string;
       nesting: RowNesting;
     }
   | { kind: 'gap'; key: string }
@@ -177,8 +187,6 @@ export type UnifiedListDeps = {
   notify: (notice: NewSessionNotice) => void;
   /** What a thread row's chips do (its links line, a merged PR's Clean up / Keep), as the Project list wires them. */
   workChipActions: (target: MachineRecord | null, session: GhostexSession) => WorkChipActions | undefined;
-  /** A coordinator's merged-worktrees banner was answered, on its computer (CleanupBanner.tsx). */
-  answerCleanupThreads: (target: MachineRecord, coordinator: GhostexSession, answer: WorkCleanupThreadsAnswer) => void;
   /** The session wall: tiles this many side by side, drawn in `appearance`; absent or null, the list's cards. */
   wall?: { columns: number; appearance: SidebarAppearance } | null;
 };
@@ -233,25 +241,30 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     openAddProject,
     notify,
     workChipActions,
-    answerCleanupThreads,
     wall = null,
   } = deps;
   const selectedSummary = selectedMachine === null ? null : (inventoriesByMachineId[selectedMachine.id]?.summary ?? null);
   // The synced Sidebar organization, laid over each computer's summary (settingsSync/sidebarOrganization.ts).
   const organization = useSidebarOrganization(selectedSummary);
   const on = organization.sidebarView === 'unified';
+  const grouping = organization.groupSessionsByTags;
   const unifiedSettings = useMemo(
-    () => ({
-      workingSection: organization.unifiedWorkingSection,
-      parking: organization.enableSessionParking,
-      pinnedOrder: organization.pinnedSessionOrder,
-      sessionOrder: organization.unifiedSessionOrder,
-    }),
+    () =>
+      groupedUnifiedSettings(
+        {
+          workingSection: organization.unifiedWorkingSection,
+          parking: organization.enableSessionParking,
+          pinnedOrder: organization.pinnedSessionOrder,
+          sessionOrder: organization.unifiedSessionOrder,
+        },
+        grouping,
+      ),
     [
       organization.unifiedWorkingSection,
       organization.enableSessionParking,
       organization.pinnedSessionOrder,
       organization.unifiedSessionOrder,
+      grouping,
     ],
   );
   const ink = useSidebarInk();
@@ -400,9 +413,15 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     }
     activation.current = { key: selectedSessionKey, ancestors: chain };
     const shelf = card.shelf;
-    const inGroup = layout.groupByProject && shelf !== 'drafts';
+    // With the status groups the project headings neither fold nor hold shelves, and Pinned has a fold of its own.
+    const inGroup = layout.groupByProject && !grouping && shelf !== 'drafts';
     const repoKey = inGroup ? card.repo.key : null;
-    const foldsShelf = shelf === 'working' || shelf === 'snoozed' || shelf === 'parked' || shelf === 'drafts';
+    const foldsShelf =
+      shelf === 'working' ||
+      shelf === 'snoozed' ||
+      shelf === 'parked' ||
+      shelf === 'drafts' ||
+      (grouping && shelf === 'pinned');
     useUnifiedListStore.getState().revealThread({
       ancestors,
       shelfKey:
@@ -416,11 +435,22 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   useOpenUnifiedDraftsOnArrival(view.drafts, on);
   const layout = { groupByProject: organization.unifiedGroupByProject, projectOrder: organization.unifiedProjectOrder };
   const groups = useMemo(
-    (): UnifiedGroup<GhostexSession>[] => (layout.groupByProject ? groupUnifiedList(view, layout.projectOrder) : []),
+    (): UnifiedGroup<GhostexSession>[] =>
+      layout.groupByProject && !grouping ? groupUnifiedList(view, layout.projectOrder) : [],
     // `projectOrder` is a new array per summary read, so its content is the dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view, layout.groupByProject, layout.projectOrder.join('\n')],
+    [view, layout.groupByProject, grouping, layout.projectOrder.join('\n')],
   );
+  const catalog = selectedSummary?.customSessionTags;
+  // `projectOrder` and the tag list are new arrays per summary read; their content, in one lossless key, is what the
+  // groups depend on.
+  const inputsKey = sessionGroupInputsKey(layout.projectOrder, organization.sidebarSessionTagListItems);
+  const groupByProject = layout.groupByProject;
+  const sessionGroups = useMemo(() => {
+    if (!grouping) return [];
+    const { projectOrder, tagList } = sessionGroupInputsOf(inputsKey);
+    return groupUnifiedBySessionTags(view, { tagList, catalog: catalog ?? null, projectOrder, groupByProject });
+  }, [view, grouping, catalog, groupByProject, inputsKey]);
   const choices = useMemo((): UnifiedProjectChoice[] => {
     if (!on) return [];
     return unifiedProjectChoices(
@@ -482,18 +512,13 @@ export function useUnifiedList(deps: UnifiedListDeps) {
             line.nesting.cleanupInBanner,
           );
         } else {
-          if (line.coordinator.crew !== null) {
+          if (line.coordinator.crew !== null && line.coordinator.crew.olderRow) {
             const crew = line.coordinator.crew;
-            const label = crew.olderRow ? SessionCopy.olderThreadsRow(crew.older, crew.finished, crew.olderShown) : null;
-            const banner = crewHasBanner(crew)
-              ? cleanupBannerOf(line.nesting, line.coordinator.session.source!, line.coordinator.machine)
-              : undefined;
             list.push({
               kind: 'older',
               key: `older:${crew.key}`,
               coordinatorKey: crew.key,
-              label,
-              banner,
+              label: SessionCopy.olderThreadsRow(crew.older, crew.finished, crew.olderShown),
               nesting: line.nesting,
             });
           }
@@ -517,7 +542,43 @@ export function useUnifiedList(deps: UnifiedListDeps) {
         pushCard(shelf === 'working' ? { kind: 'card', key: row.id, row, inGroup: repoKey !== null } : { kind: 'slim', key: row.id, shelf, row });
       }
     };
-    if (layout.groupByProject) {
+    if (grouping) {
+      // Drafts and Pinned above the groups, Snoozed and Parked below, whatever Group by project says.
+      if (view.pinned.length > 0) {
+        const open = shelfOpen('pinned', toggledShelves);
+        list.push({
+          kind: 'shelf',
+          key: 'shelf:pinned',
+          shelf: 'pinned',
+          repoKey: null,
+          count: view.pinned.length,
+          open,
+        });
+        if (open) for (const row of view.pinned) pushCard({ kind: 'card', key: row.id, row });
+      }
+      for (const group of sessionGroups) {
+        if (group.header !== null)
+          list.push({ kind: 'statusGroup', key: `status-group:${group.key}`, header: group.header });
+        else list.push({ kind: 'gap', key: 'gap:ungrouped' });
+        if (group.projects === null) {
+          for (const row of group.rows) pushCard({ kind: 'card', key: row.id, row });
+          continue;
+        }
+        for (const project of group.projects) {
+          list.push({
+            kind: 'groupProject',
+            key: `group-project:${group.key}|${project.repoKey}`,
+            repoKey: project.repoKey,
+            label: project.label,
+            count: project.rows.length,
+          });
+          for (const row of project.rows) pushCard({ kind: 'card', key: row.id, row, inGroup: true });
+        }
+      }
+      const shelves = (['snoozed', 'parked'] as const).filter((shelf) => view[shelf].length > 0);
+      if (shelves.length > 0) list.push({ kind: 'gap', key: 'gap:shelves' });
+      for (const shelf of shelves) pushShelf(shelf, view[shelf], null);
+    } else if (layout.groupByProject) {
       for (const group of groups) {
         const open = !foldedGroups.includes(group.repoKey);
         const urgent = mostUrgent([...group.pinned, ...group.active, ...group.working, ...group.snoozed, ...group.parked]);
@@ -552,7 +613,19 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       });
     }
     return list;
-  }, [view, toggledShelves, computers, groups, foldedGroups, layout.groupByProject, machines, inventoriesByMachineId, workChipActions]);
+  }, [
+    view,
+    toggledShelves,
+    computers,
+    groups,
+    sessionGroups,
+    grouping,
+    foldedGroups,
+    layout.groupByProject,
+    machines,
+    inventoriesByMachineId,
+    workChipActions,
+  ]);
 
   // The session wall: each run of cards and shelf rows as rows of tiles; every other item keeps its place.
   const wallColumns = wall?.columns ?? null;
@@ -590,6 +663,24 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     machines.find((machine) => machine.id === machineId) ?? null;
   const summaryOf = (machineId: string) => inventoriesByMachineId[machineId]?.summary ?? null;
 
+  /**
+   * The pinned cards drawn with a pinned card (its project's group with Group by Project on, else the whole list), in
+   * order, which its Move rows place it among, as the desktop's pinned drag does (native_sidebar/unified/pinned_drag.rs
+   * `unified_pinned_cards`). None while Pinned order is Most recently updated or a computer can't write the order.
+   */
+  const pinnedPeersOf = (row: UnifiedRow<GhostexSession>): PinnedPeer[] => {
+    if (row.shelf !== 'pinned' || unifiedSettings.pinnedOrder !== 'manual') return [];
+    const rows = layout.groupByProject
+      ? (groups.find((group) => group.repoKey === row.repo.key)?.pinned ?? [])
+      : view.pinned;
+    if (!rows.every((peer) => writesPinnedOrder(summaryOf(peer.machine)))) return [];
+    return rows.map((peer) => ({
+      machineId: peer.machine,
+      sessionId: peer.session.source!.sessionId,
+      sidebarOrder: peer.session.sidebarOrder ?? null,
+    }));
+  };
+
   const openMenu = (row: UnifiedRow<GhostexSession>): void => {
     const target = machineById(row.machine);
     if (target === null) return;
@@ -597,7 +688,12 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     const sessionOptions = (): void =>
       setOverlay({
         kind: 'sessionMenu',
-        ctx: { machine: target, item: sessionItemOf(target.id, session, summaryOf(target.id)), unified: true },
+        ctx: {
+          machine: target,
+          item: sessionItemOf(target.id, session, summaryOf(target.id)),
+          unified: true,
+          pinnedPeers: pinnedPeersOf(row),
+        },
         menuPath: [],
       });
     // Ask Ghostex AI's row opens its own menu first (New Chat, Earlier Chats, Change Agent), as in Project View.
@@ -652,6 +748,17 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     if (item.kind === 'shelf') {
       const shelfKey = item.repoKey === null ? item.shelf : `${item.repoKey}|${item.shelf}`;
       return <UnifiedShelfHeader shelf={item.shelf} count={item.count} open={item.open} onToggle={() => toggleShelf(shelfKey)} />;
+    }
+    if (item.kind === 'statusGroup') return <SessionGroupHeader header={item.header} catalog={catalog} />;
+    if (item.kind === 'groupProject') {
+      return (
+        <SessionGroupProjectHeading
+          label={item.label}
+          icon={repoIcons.get(item.repoKey) ?? null}
+          count={item.count}
+          onNew={() => openGroupNewSession(item.repoKey)}
+        />
+      );
     }
     if (item.kind === 'group') {
       return (
@@ -709,28 +816,14 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       );
     }
     if (item.kind === 'older') {
-      const { banner, label } = item;
       return (
         <View style={styles.threadInset}>
-          {banner !== undefined ? (
-            <CleanupBanner
-              banner={banner}
-              threadDepth={item.nesting.depth + 1}
-              passingLines={item.nesting.passingLinesBelow}
-              onAnswer={(answer) => {
-                const bannerTarget = machineById(banner.machineId);
-                if (bannerTarget !== null) answerCleanupThreads(bannerTarget, banner.coordinator, answer);
-              }}
-            />
-          ) : null}
-          {label !== null ? (
-            <SessionListToggleRow
-              label={label}
-              threadDepth={item.nesting.depth + 1}
-              passingLines={item.nesting.passingLinesBelow}
-              onPress={() => toggleOlderThreads(item.coordinatorKey)}
-            />
-          ) : null}
+          <SessionListToggleRow
+            label={item.label}
+            threadDepth={item.nesting.depth + 1}
+            passingLines={item.nesting.passingLinesBelow}
+            onPress={() => toggleOlderThreads(item.coordinatorKey)}
+          />
         </View>
       );
     }

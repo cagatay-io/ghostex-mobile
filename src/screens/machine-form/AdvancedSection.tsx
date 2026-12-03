@@ -15,7 +15,7 @@ import Collapsible from '../../components/common/Collapsible';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
-import { TailscaleFormCopy } from '../../copy';
+import { TailscaleFormCopy } from '../../copy/machines';
 import type { MachineTransport } from '../../machines/store';
 
 import { useFormStyles } from './styles';

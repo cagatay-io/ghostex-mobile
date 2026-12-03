@@ -93,7 +93,9 @@ const WorkflowCard = memo(function WorkflowCard({ id, card }: { id: string; card
       <View style={styles.phases}>
         {arr(card.phases).map((phase, index) => {
           const value = obj(phase);
-          return value === null ? null : <Phase key={str(value, 'key') || index} phase={value} />;
+          return value === null ? null : (
+            <Phase key={str(value, 'key') || index} phase={value} helpers={card.helpers === true} />
+          );
         })}
       </View>
       <Script id={id} card={card} />
@@ -101,7 +103,7 @@ const WorkflowCard = memo(function WorkflowCard({ id, card }: { id: string; card
   );
 });
 
-function Phase({ phase }: { phase: JsonRecord }) {
+function Phase({ phase, helpers }: { phase: JsonRecord; helpers: boolean }) {
   const { theme } = useTranscriptEnv();
   const title = str(phase, 'title');
   const detail = str(phase, 'detail');
@@ -119,13 +121,16 @@ function Phase({ phase }: { phase: JsonRecord }) {
       ) : null}
       {arr(phase.agents).map((agent, index) => {
         const value = obj(agent);
-        return value === null ? null : <AgentRow key={str(value, 'key') || index} agent={value} />;
+        return value === null ? null : (
+          <AgentRow key={str(value, 'key') || index} agent={value} helpers={helpers} />
+        );
       })}
     </View>
   );
 }
 
-function AgentRow({ agent }: { agent: JsonRecord }) {
+/** One agent's row. `helpers`: an Antigravity helpers card (the core's `helpers`), whose rows wear Antigravity's logo. */
+function AgentRow({ agent, helpers }: { agent: JsonRecord; helpers: boolean }) {
   const { theme, dispatch } = useTranscriptEnv();
   const label = str(agent, 'label');
   const preview = str(agent, 'preview');
@@ -133,9 +138,9 @@ function AgentRow({ agent }: { agent: JsonRecord }) {
   const open = subagentOpenAction({
     selector: agent.selector,
     name: label,
-    agentType: 'workflow-subagent',
-    // The viewer's subtitle: which of the run's agents this is.
-    task: label,
+    agentType: helpers ? 'helper' : 'workflow-subagent',
+    // The viewer's subtitle: which of the run's agents this is; a helper's is its task.
+    task: helpers && preview.length > 0 ? preview : label,
     model: agent.model,
   });
   return (
@@ -147,7 +152,7 @@ function AgentRow({ agent }: { agent: JsonRecord }) {
       style={({ pressed }) => [styles.agent, pressed && singleLinePressed(theme)]}
     >
       <SingleLineTileBox>
-        <AgentMark icon="claude" size={SINGLE_LINE_CARD.tile.glyphSize} />
+        <AgentMark icon={helpers ? 'antigravity-cli' : 'claude'} size={SINGLE_LINE_CARD.tile.glyphSize} />
         <SingleLineBadge fill={badgeFill(str(agent, 'status'), theme)}>
           {str(agent, 'status') === 'done' ? (
             <Glyph name="check" size={SINGLE_LINE_CARD.badge.glyphSize} color="#ffffff" strokeWidth={3} />

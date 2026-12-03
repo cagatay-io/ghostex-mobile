@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
@@ -32,6 +32,7 @@ import {
 } from './primitives';
 import { Glyph } from './icons';
 import { DetailsToggle } from './DetailsToggle';
+import { ApprovalSpansText, hasShortApprovalDisplay } from './ApprovalText';
 import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
 import { PanelBlocks } from './PanelBlocks';
 import { PermissionDetails } from './PermissionDetails';
@@ -183,9 +184,26 @@ export function NoticeCard({
   }
   if (!collapsed && !panel && approval === null && typeof notice.detail === 'string') {
     body.push(
-      <Text key="detail" style={cardText.prose}>
-        {notice.detail}
-      </Text>,
+      <ApprovalSpansText
+        key="detail"
+        display={notice.detailDisplay}
+        fallback={notice.detail}
+        style={cardText.prose}
+      />,
+    );
+  }
+  // CDXC:AgentProviders 2026-12-01 DECISION in packages/gx-chat-core/src/questions/sign_in.rs (Q216, "On the
+  // phone"): the owner's phone opens the sign-in page itself and pastes the code its last page shows into this box.
+  // An older gxserver or core sends no `signInCode`, and the card stays as it was.
+  const signInCode = obj(notice.signInCode);
+  if (!collapsed && signInCode !== null) {
+    body.push(
+      <SignInCodeBox
+        key={`sign-in-code:${str(signInCode, 'signInId')}`}
+        box={signInCode}
+        link={str(notice, 'signInLink')}
+        dispatch={dispatch}
+      />,
     );
   }
   // CDXC:AgentProviders 2026-11-14 DECISION in server/src/carry_on_compaction.rs (GitHub #608, Q3238): a card
@@ -240,12 +258,17 @@ export function NoticeCard({
       </View>,
     );
   }
-  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core).
-  if (collapsed && typeof notice.collapsedDetail === 'string') {
+  // The command a collapsed approval card is asking to run (`collapsedDetail` in the chat core), drawn open on a card
+  // that never folds (`collapsedDetailAlways`: a Hermes approval answers with buttons, not choices; notice.rs).
+  if ((collapsed || notice.collapsedDetailAlways === true) && typeof notice.collapsedDetail === 'string') {
     body.push(
-      <Text key="collapsed-detail" style={styles.monoText}>
-        {notice.collapsedDetail}
-      </Text>,
+      <CollapsedDetailBlock
+        key="collapsed-detail"
+        display={notice.collapsedDetailDisplay}
+        fallback={notice.collapsedDetail}
+        textStyle={styles.monoText}
+        toggleStyle={styles.numberHint}
+      />,
     );
   }
   // The terminal's own words (`details`) and what a failed start printed (`errorLines`), behind Details (notice.rs).
@@ -451,6 +474,23 @@ export function NoticeCard({
       }
       continue;
     }
+    // A button that opens a page in the browser ("Verify account" on Antigravity's verify card,
+    // server/src/session_chat_antigravity_turn_error.rs), on this phone.
+    if (str(action, 'kind') === 'openLink') {
+      const url = str(action, 'url');
+      if (url.length > 0) {
+        actions.push(
+          <ToneButton
+            key={`action:${str(action, 'id')}`}
+            kind={actions.length === 0 ? 'primary' : 'secondary'}
+            icon="external-link"
+            label={str(action, 'label')}
+            onPress={() => void Linking.openURL(url).catch(() => undefined)}
+          />,
+        );
+      }
+      continue;
+    }
     // The every-account-full card's "Sign in …" (gx-chat-core questions/account_wait.rs):
     // opens the computer's Accounts screen on that account's sign-in, as AccountsPanel's Reconnect does.
     if (str(action, 'kind') === 'accountSignIn') {
@@ -554,7 +594,16 @@ export function NoticeCard({
           ? str(approval, 'title')
           : (panel && str(obj(dialog?.presentation), 'title')) || str(notice, 'title')
       }
+      // The spans belong to the title that is drawn: a panel's own title is not the notice's.
+      titleDisplay={
+        approval !== null
+          ? approval.titleDisplay
+          : panel && str(obj(dialog?.presentation), 'title').length > 0
+            ? undefined
+            : notice.titleDisplay
+      }
       detail={approval !== null ? str(approval, 'source') : undefined}
+      detailDisplay={approval !== null ? approval.sourceDisplay : undefined}
       trailing={
         foldable ? (
           <FoldChevron open={!collapsed} size={14} color={look.P.muted} />
@@ -564,7 +613,10 @@ export function NoticeCard({
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
-          : numbered
+          : // "Waiting…" while the agent signs in (gx-chat-core questions/sign_in.rs).
+            str(notice, 'signInNote').length > 0
+            ? [<PendingAnswerNote key="sign-in-wait" words={str(notice, 'signInNote')} />]
+            : numbered
             ? [
                 <Text key="number-hint" style={styles.numberHint}>
                   Tap a row to pick it
@@ -576,6 +628,105 @@ export function NoticeCard({
       accessibilityLabel={collapsed ? 'Show all options' : 'Show less'}
       onPressHeader={foldable ? () => setExpandedKey(collapsed ? key : null) : undefined}
     />
+  );
+}
+
+/**
+ * The sign-in card's Open sign-in page and code box (`signInLink`, `signInCode`). The code stays in this
+ * component until Finish sends it once, for the sign-in the box belongs to (`signInId`); it is never saved, and a
+ * new sign-in (`key`) starts an empty box. Only a web page (https) opens.
+ */
+function SignInCodeBox({
+  box,
+  link,
+  dispatch,
+}: {
+  box: Record<string, unknown>;
+  link: string;
+  dispatch: RustChat['dispatch'];
+}) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const [code, setCode] = useState('');
+  const sending = isTrue(box, 'sending');
+  const error = str(box, 'error');
+  const page = link.startsWith('https://') ? link : '';
+  const finish = () => {
+    const value = code.trim();
+    if (value.length === 0 || sending) return;
+    dispatch({ type: 'signInCode', agentId: str(box, 'agentId'), signInId: str(box, 'signInId'), code: value });
+    setCode('');
+  };
+  return (
+    <View style={styles.signInCode}>
+      {page.length > 0 ? (
+        <View style={styles.actionMenuButton}>
+          <ToneButton
+            kind="secondary"
+            icon="external-link"
+            label="Open sign-in page"
+            onPress={() => void Linking.openURL(page).catch(() => undefined)}
+          />
+        </View>
+      ) : null}
+      <View style={styles.signInCodeRow}>
+        <TextInput
+          style={[styles.dialogInput, styles.signInCodeInput]}
+          value={code}
+          onChangeText={setCode}
+          editable={!sending}
+          maxLength={8192}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          importantForAutofill="no"
+          spellCheck={false}
+          submitBehavior="submit"
+          returnKeyType="done"
+          onSubmitEditing={finish}
+          placeholder={str(box, 'placeholder')}
+          placeholderTextColor={P.placeholder}
+          accessibilityLabel={str(box, 'placeholder')}
+        />
+        <ToneButton
+          kind="primary"
+          label={str(box, 'button')}
+          disabled={sending || code.trim().length === 0}
+          onPress={finish}
+        />
+      </View>
+      {error.length > 0 ? (
+        <Text accessibilityRole="alert" style={styles.signInCodeError}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Monospace approval text with optional start+end expand toggle (`collapsedDetailDisplay` / `dialog.bodyDisplay`). */
+function CollapsedDetailBlock({
+  display,
+  fallback,
+  textStyle,
+  toggleStyle,
+}: {
+  display: unknown;
+  fallback: string;
+  textStyle: object;
+  toggleStyle: object;
+}) {
+  const [open, setOpen] = useState(false);
+  const shortened = hasShortApprovalDisplay(display);
+  return (
+    <View style={{ gap: 4 }}>
+      <ApprovalSpansText display={display} fallback={fallback} expanded={open} style={textStyle} selectable />
+      {shortened ? (
+        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setOpen((was) => !was)}>
+          <Text style={toggleStyle}>{open ? 'Show less' : 'Show full command'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -676,7 +827,12 @@ function terminalDialogParts(
     body.push(
       <View key="dialog-body" style={[wellStyle, styles.dialogBody]}>
         <ScrollView nestedScrollEnabled>
-          <Text style={styles.monoText}>{str(dialog, 'body')}</Text>
+          <CollapsedDetailBlock
+            display={dialog.bodyDisplay}
+            fallback={str(dialog, 'body')}
+            textStyle={styles.monoText}
+            toggleStyle={styles.numberHint}
+          />
         </ScrollView>
       </View>,
     );
@@ -964,6 +1120,23 @@ const useStyles = themedStyles((P) => ({
   dialogInputMultiline: {
     minHeight: 60,
     maxHeight: 140,
+  },
+  signInCode: {
+    gap: 8,
+  },
+  signInCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  signInCodeInput: {
+    flex: 1,
+    minWidth: 0,
+  },
+  signInCodeError: {
+    color: P.error,
+    fontSize: 13,
+    lineHeight: 18,
   },
   keyInput: {
     color: P.foreground,

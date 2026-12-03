@@ -8,7 +8,7 @@
  * (server/src/session_links/) through the mobile summary's `links`.
  */
 
-import type { GhostexSessionLink, GhostexSessionLinks } from '../../contract/mobileSummary';
+import type { GhostexSession, GhostexSessionLink, GhostexSessionLinks } from '../../contract/mobileSummary';
 import type { WorkChipGlyph } from '../../components/sessions/workChipModel';
 import { SidebarPalette } from '../../theme/palette';
 
@@ -438,4 +438,88 @@ export function linkChipsThatFit(
     if (chips + pill <= available) return shown;
   }
   return 0;
+}
+
+/** One merged worktree belonging to a coordinator's thread, shown in the Links sheet (Q5672 Option B). */
+export type CoordinatorMergedWorktree = {
+  sessionId: string;
+  projectId: string;
+  branch: string;
+  prNumber: number | null;
+  keptReason: string | null;
+};
+
+/** A coordinator's merged worktrees waiting for Clean up / Keep, plus any auto-cleaned count for Undo. */
+export type CoordinatorMergedWorktrees = {
+  items: CoordinatorMergedWorktree[];
+  autoCleaned: number;
+  autoCleanedUndo: number;
+};
+
+const KEPT_REASON_WORDS: Record<string, string> = {
+  uncommitted: 'uncommitted changes',
+  ignored: 'ignored files',
+  hidden: 'hidden changes',
+  unmerged: 'unmerged commits',
+};
+
+/** Second line of a merged worktree row in the Links sheet: "#PR merged · Safe to remove" or "#PR merged · Kept: <reason>". */
+export function mergedWorktreeDetailLine(item: CoordinatorMergedWorktree): string {
+  const status =
+    item.keptReason !== null
+      ? `Kept: ${KEPT_REASON_WORDS[item.keptReason] ?? 'other reasons'}`
+      : 'Safe to remove';
+  return item.prNumber !== null ? `#${item.prNumber} merged · ${status}` : status;
+}
+
+/**
+ * A coordinator's merged worktrees on its computer, following the same rules as the desktop's
+ * `PresentationStore::coordinator_merged_worktrees` (`offerCleanup && offerCleanupAll`).
+ */
+export function coordinatorMergedWorktrees(
+  coordinator: GhostexSession,
+  machineSessions: readonly GhostexSession[],
+): CoordinatorMergedWorktrees {
+  const items: CoordinatorMergedWorktree[] = [];
+  let autoCleaned = 0;
+  let autoCleanedUndo = 0;
+  for (const session of machineSessions) {
+    if (session.sessionId === coordinator.sessionId && session.projectId === coordinator.projectId) continue;
+    if (
+      session.coordinatorProjectId !== coordinator.projectId ||
+      session.coordinatorSessionId !== coordinator.sessionId
+    ) {
+      continue;
+    }
+    const work = session.work;
+    if (work === undefined) continue;
+    if (work.offerCleanup && work.offerCleanupAll) {
+      const branch =
+        work.branch.trim() ||
+        (session.gitBranch ?? '').trim() ||
+        session.displayTitle.trim() ||
+        session.title.trim() ||
+        session.sessionId;
+      const keptReason = work.autoKept ?? (session.gitDirty === true ? 'uncommitted' : null);
+      items.push({
+        sessionId: session.sessionId,
+        projectId: session.projectId,
+        branch,
+        prNumber: work.pullRequestNumber,
+        keptReason,
+      });
+    }
+    if (work.autoCleaned !== null) {
+      autoCleaned += 1;
+      if (work.autoCleaned) autoCleanedUndo += 1;
+    }
+  }
+  items.sort((left, right) => {
+    const leftPr = left.prNumber ?? -1;
+    const rightPr = right.prNumber ?? -1;
+    if (leftPr !== rightPr) return rightPr - leftPr;
+    const branchCmp = left.branch.localeCompare(right.branch);
+    return branchCmp !== 0 ? branchCmp : left.sessionId.localeCompare(right.sessionId);
+  });
+  return { items, autoCleaned, autoCleanedUndo };
 }

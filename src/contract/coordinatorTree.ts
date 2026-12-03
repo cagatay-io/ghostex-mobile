@@ -193,15 +193,13 @@ function addFoldedStatus(
     session.backgroundWorkDetectedAt.length > 0 && session.activity !== 'working' && session.activity !== 'attention';
 }
 
-export type CoordinatorBadgeTone = 'idle' | 'working' | 'waiting' | 'approval';
+export type CoordinatorBadgeTone = 'idle' | 'working' | 'approval';
 
 /**
  * The coordinator row's badge: the crew icon and one number: the sessions under it (at any depth)
- * waiting for approval, else the threads waiting on the user, else the threads working, else the
- * threads it lists by default (working, waiting or active in the last two hours). The tint follows
- * the number: red for approval, light blue for waiting, orange for working, neutral otherwise
- * (gx-core `coordinator_badge`, the user's 2026-10-27 decision there: "Light blue (waiting), then
- * orange (working)" under the red).
+ * waiting for approval, else the threads working, else the threads it lists by default (working,
+ * waiting or active in the last two hours). The tint follows the number: red for approval, orange
+ * for working, neutral otherwise (gx-core `coordinator_badge`, CDXC:Coordinators 2026-12-02 Q5654).
  */
 export type CoordinatorBadge = { count: number; tone: CoordinatorBadgeTone };
 
@@ -302,22 +300,17 @@ function offerInBanner(thread: GhostexSession, coordinator: GhostexSession): boo
 }
 
 /**
- * The state a thread counts as on its coordinator's crew badge (gx-core threads.rs `tallied_state`). A session
- * linked to a lead has no coordinator thread state, so its own activity stands in: working while it works, waiting
- * while it waits on an approval or question (matching coordinator `"waiting"`, never an unread finished turn).
+ * Whether a thread counts as working on its coordinator's crew badge (gx-core threads.rs `counts_as_working`). A
+ * session linked to a lead has no coordinator thread state, so its own activity stands in.
  */
-function talliedState(session: GhostexSession, capabilities: GhostexSummaryCapabilities): string | undefined {
+function countsAsWorking(session: GhostexSession): boolean {
   const state = session.coordinatorThreadState ?? undefined;
   const leadLinked =
     !((session.coordinatorProjectId ?? '').length > 0 && (session.coordinatorSessionId ?? '').length > 0) &&
     (session.leadProjectId ?? '').length > 0 &&
     (session.leadSessionId ?? '').length > 0;
-  if ((state !== undefined && state.length > 0) || !leadLinked) return state;
-  if (session.activity === 'working') return 'working';
-  const waiting =
-    session.awaitingApproval ||
-    hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer);
-  return waiting ? 'waiting' : undefined;
+  if ((state !== undefined && state.length > 0) || !leadLinked) return state === 'working';
+  return session.activity === 'working';
 }
 
 /**
@@ -348,10 +341,10 @@ export function coordinatorBadges(
   nowMs: number = Date.now(),
 ): Map<string, CoordinatorBadge> {
   const seen = new Set<string>();
-  type Tally = { total: number; waiting: number; working: number; approval: number };
+  type Tally = { total: number; working: number; approval: number };
   const tallies = new Map<string, Tally>();
   const tallyOf = (key: string): Tally => {
-    const tally = tallies.get(key) ?? { total: 0, waiting: 0, working: 0, approval: 0 };
+    const tally = tallies.get(key) ?? { total: 0, working: 0, approval: 0 };
     tallies.set(key, tally);
     return tally;
   };
@@ -367,9 +360,7 @@ export function coordinatorBadges(
     if (session.coordinatorThreadState !== 'done' && session.awaitingApproval) approvals.push(parent);
     const tally = tallyOf(parent);
     if (isRecentThread(session, nowMs, capabilities)) tally.total += 1;
-    const state = talliedState(session, capabilities);
-    if (state === 'waiting') tally.waiting += 1;
-    if (state === 'working') tally.working += 1;
+    if (countsAsWorking(session)) tally.working += 1;
   }
   // A session waiting for approval counts on every orchestrator above it (gx-core `tally_threads`); the walk stops at
   // a loop or past any real depth.
@@ -387,11 +378,9 @@ export function coordinatorBadges(
       key,
       tally.approval > 0
         ? { count: tally.approval, tone: 'approval' }
-        : tally.waiting > 0
-          ? { count: tally.waiting, tone: 'waiting' }
-          : tally.working > 0
-            ? { count: tally.working, tone: 'working' }
-            : { count: tally.total, tone: 'idle' },
+        : tally.working > 0
+          ? { count: tally.working, tone: 'working' }
+          : { count: tally.total, tone: 'idle' },
     );
   }
   return badges;

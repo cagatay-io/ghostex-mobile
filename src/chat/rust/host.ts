@@ -27,6 +27,7 @@ import {
 
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { uploadSessionChatLocalFile } from '../session-chat-helpers';
+import type { UploadOrigin } from '../../components/terminal/uploads';
 import type { UserAction } from './actions';
 import { useSettingsStore } from '../../settings/store';
 import { readComposerBoot } from './boot';
@@ -63,7 +64,7 @@ import { isDemoMachine } from '../../demo/identity';
 import { chatMachineLink, TOOL_OUTPUT_CUT_CAPABILITY } from './machine-link';
 import { findUploadTokens } from './uploadTokens';
 import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscribeSessionComputer } from './computer';
-import { coreUnavailableMessage } from './wasm-core/pageLoad';
+import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
 import { AttachmentCarrier } from './carryAttachments';
 import { SessionChatStream, sessionChatRpc, type RpcAnswer } from './transport';
 import { markSessionOpen } from '../../terminal/openTiming';
@@ -674,6 +675,15 @@ export class RustChatHost {
     return null;
   }
 
+  /**
+   * Whether `query(name, args)` answers for good now: the core answered (a failed ask is kept as a null answer), or
+   * no core runs to answer. False only while a running core still owes the answer.
+   */
+  queryAnswered(name: ChatCoreQuery, args: readonly unknown[]): boolean {
+    if (this.core === null) return true;
+    return this.queryCache.has(`${name}\u0000${JSON.stringify(args)}`);
+  }
+
   /** The same helpers, answered once the core has (an action that needs the answer to proceed). */
   async queryAsync(name: ChatCoreQuery, args: readonly unknown[]): Promise<unknown> {
     const core = this.core;
@@ -775,7 +785,9 @@ export class RustChatHost {
     for (let attempt = 0; attempt < UPLOAD_ATTEMPTS; attempt += 1) {
       if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_DELAY_MS));
       try {
-        const paths = await this.uploadLocalFiles([file]);
+        // Each failed attempt is one app log entry; one that is tried again says so (`uploadSessionChatLocalFile`).
+        const retry = attempt + 1 < UPLOAD_ATTEMPTS ? 'retried' : attempt > 0 ? 'retry' : undefined;
+        const paths = await this.uploadLocalFiles([file], { origin: 'chat box', ...(retry ? { retry } : {}) });
         if (token === undefined) {
           this.composer.uploadFinished(id, paths.length > 0);
           this.dispatch({ type: 'attachmentsFinished', id, paths });
@@ -936,9 +948,13 @@ export class RustChatHost {
     // CDXC:SessionChat 2026-11-02 WHY: issue #393. The chat named no reason, so a page that could
     // never load looked like any slow start; the bridge's reason (the WebView's error, the path it
     // tried) now shows in the chat itself.
+    // A page the app could not copy into its documents folder (wasm-core/pageFile.ts) asks for an
+    // app restart instead.
     this.fail(
-      code === 'unavailable'
-        ? coreUnavailableMessage(error instanceof ChatCoreError ? error.message : null)
+      code === 'unavailable' || code === PAGE_COPY_FAILED_CODE
+        ? coreUnavailableMessage(error instanceof ChatCoreError ? error.message : null, {
+            restartApp: code === PAGE_COPY_FAILED_CODE,
+          })
         : CORE_FAILURE_MESSAGE,
     );
   }
@@ -1442,12 +1458,21 @@ export class RustChatHost {
     );
   }
 
-  private async uploadLocalFiles(files: readonly { uri: string; name?: string }[]): Promise<string[]> {
+  private async uploadLocalFiles(
+    files: readonly { uri: string; name?: string }[],
+    log: { origin: UploadOrigin; retry?: 'retried' | 'retry' } = { origin: 'chat' },
+  ): Promise<string[]> {
     const uploaded: string[] = [];
     for (const file of files) {
       const name = file.name ?? fileName(file.uri);
       uploaded.push(
-        await uploadSessionChatLocalFile(this.target.machine, file.uri, name, isImagePath(name) ? 'image' : 'file'),
+        await uploadSessionChatLocalFile(
+          this.target.machine,
+          file.uri,
+          name,
+          isImagePath(name) ? 'image' : 'file',
+          log,
+        ),
       );
     }
     this.carrier.noteOnSessionComputer(uploaded);

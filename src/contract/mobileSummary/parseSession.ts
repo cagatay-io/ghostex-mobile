@@ -4,6 +4,7 @@
  */
 
 import { parseClaudeCloud } from '../claudeCloud';
+import { normalizeGitHostProvider } from '../gitProvider';
 import { programStatusFailed, programStatusLine } from '../programStatus';
 import { boolValue, firstNonEmpty, isObject, parseRemoteThreads, trimmedValue, type JsonObject } from './json';
 import type {
@@ -135,10 +136,13 @@ function parseSessionWork(value: unknown): GhostexSessionWork | null {
   );
   const pullRequest = isObject(value.pullRequest) ? value.pullRequest : null;
   const pullRequestNumber = pullRequest === null ? undefined : pullRequest.number;
+  const pullRequestProvider =
+    normalizeGitHostProvider(pullRequest?.provider) ?? normalizeGitHostProvider(value.gitProvider);
   return {
     branch: trimmedValue(value, 'branch'),
     pullRequestUrl: pullRequest === null ? '' : trimmedValue(pullRequest, 'url'),
     pullRequestNumber: typeof pullRequestNumber === 'number' ? pullRequestNumber : null,
+    pullRequestProvider,
     pullRequestState: pullRequest === null ? '' : trimmedValue(pullRequest, 'state'),
     pullRequestChecks: pullRequest === null ? '' : trimmedValue(pullRequest, 'checks'),
     linearIssues,
@@ -231,6 +235,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     kind: trimmedValue(value, 'kind'),
     surface: trimmedValue(value, 'surface'),
     createdAt: trimmedValue(value, 'createdAt'),
+    forkedFromSessionId: trimmedValue(value, 'forkedFromSessionId') || undefined,
     isDraft: value.isDraft === true ? true : undefined,
     agentbox: parseAgentbox(value.agentbox),
     cloudBox: parseCloudBox(value.cloudBox),
@@ -255,6 +260,10 @@ export function parseSession(value: unknown): GhostexSession | null {
     isPinned: boolValue(value, 'isPinned', false) || value.isChief === true,
     isParked: boolValue(value, 'isParked', false),
     gitBranch: isObject(value.gitStatus) ? trimmedValue(value.gitStatus, 'branch') : '',
+    gitDirty:
+      isObject(value.gitStatus) &&
+      ((typeof value.gitStatus.additions === 'number' && value.gitStatus.additions > 0) ||
+        (typeof value.gitStatus.deletions === 'number' && value.gitStatus.deletions > 0)),
     work: parseSessionWork(value.work) ?? undefined,
     claudeCloud: parseClaudeCloud(value.claudeCloud),
     links: parseSessionLinks(value.links),

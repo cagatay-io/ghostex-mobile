@@ -43,7 +43,7 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
   updates: { title: 'Updates', description: 'The app, the update it runs, and what is waiting.' },
   experience: {
     title: 'Experience',
-    description: 'How many buttons and details this phone shows: Chill, Regular or Advanced.',
+    description: 'Pick how much the chat box, chat and sidebar show.',
   },
   theme: { title: 'Themes', description: 'Looks, subtle colours, fine-tune roles, and copying from a computer.' },
   sessionsList: {

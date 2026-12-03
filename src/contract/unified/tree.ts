@@ -144,9 +144,8 @@ function addFolded(status: FoldedStatus, session: UnifiedSessionInput): void {
 }
 
 /** gx-core `RowNesting::coordinator_badge`. */
-function badgeOf(tally: { total: number; waiting: number; working: number; approval: number }): CoordinatorBadge {
+function badgeOf(tally: { total: number; working: number; approval: number }): CoordinatorBadge {
   if (tally.approval > 0) return { count: tally.approval, tone: 'approval' };
-  if (tally.waiting > 0) return { count: tally.waiting, tone: 'waiting' };
   if (tally.working > 0) return { count: tally.working, tone: 'working' };
   return { count: tally.total, tone: 'idle' };
 }
@@ -282,7 +281,7 @@ export function nestUnifiedRows<S>(
     // the row itself leaves its fold alone (gx-core tree.rs `lay_out`).
     const forced = !narrowed && query && !unfolded && matchBelow;
     const open = narrowed ? matchBelow : unfolded || forced;
-    const tally = { total: 0, waiting: 0, working: 0, approval: 0 };
+    const tally = { total: 0, working: 0, approval: 0 };
     const banner = {
       finished: 0,
       cleanupOffers: 0,
@@ -309,7 +308,6 @@ export function nestUnifiedRows<S>(
         if (work.autoCleaned) banner.autoCleanedUndo += 1;
       }
       tally.total += 1;
-      if (child.session.threadState === 'waiting') tally.waiting += 1;
       if (child.session.threadState === 'working') tally.working += 1;
       const listedChild = child.shown;
       child.shown = narrowed || forced
@@ -431,7 +429,7 @@ export function drawnLines<S>(card: UnifiedRow<S>): UnifiedTreeLine<S>[] {
   layOutTree(card, TREE_ROOT, threadsOf, (step) => {
     if (step.kind === 'row' && step.node !== card) {
       lines.push({ kind: 'thread', row: step.node, nesting: nestingAt(step.node, step.spot) });
-    } else if (step.kind === 'done' && step.node.crew !== null && (step.node.crew.olderRow || crewHasBanner(step.node.crew))) {
+    } else if (step.kind === 'done' && step.node.crew !== null && step.node.crew.olderRow) {
       lines.push({ kind: 'older', coordinator: step.node, nesting: nestingAt(step.node, step.spot) });
     }
   });

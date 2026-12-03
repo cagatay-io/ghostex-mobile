@@ -89,6 +89,7 @@ import UsageScreen from './src/screens/UsageScreen';
 import AccountsScreen from './src/accounts/AccountsScreen';
 import CliProxyStatusScreen from './src/accounts/CliProxyStatusScreen';
 import ApprovalsScreen from './src/screens/ApprovalsScreen';
+import LinkComputersScreen from './src/screens/LinkComputersScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
@@ -108,18 +109,16 @@ import {
   DocsCopy,
   FeedbackCopy,
   FindPromptsCopy,
+  LinkComputersCopy,
   MachineCopy,
-  MachinesCopy,
   NotificationsCopy,
   AccountsCopy,
   PanesCopy,
   ScanCopy,
   SettingsCopy,
-  SshAccessCopy,
-  TailscaleFormCopy,
-  SshDetailsFormCopy,
   WebPreviewCopy,
 } from './src/copy';
+import { MachinesCopy, SshAccessCopy, TailscaleFormCopy, SshDetailsFormCopy } from './src/copy/machines';
 import { isSettingsRoute } from './src/screens/settings/columnRules';
 import { useAppearance } from './src/theme/useAppearance';
 import { useTerminalColours } from './src/theme/useTerminalColours';
@@ -363,6 +362,11 @@ export default function App() {
                   <Stack.Screen name="Accounts" component={AccountsScreen} options={{ title: AccountsCopy.title }} />
                   <Stack.Screen name="CliProxyStatus" component={CliProxyStatusScreen} options={{ title: 'CLIProxyAPI' }} />
                   <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: ApprovalsCopy.open }} />
+                  <Stack.Screen
+                    name="LinkComputers"
+                    component={LinkComputersScreen}
+                    options={{ title: LinkComputersCopy.sectionLabel }}
+                  />
                   <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: SettingsCopy.title }} />
                   <Stack.Screen
                     name="SettingsPage"

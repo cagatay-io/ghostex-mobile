@@ -55,6 +55,35 @@ export type ManagedAccount = UsageAccount & {
   /** The saved login needs a new sign-in (anything but ready, except turned off), as desktop's `needs_sign_in`. */
   readonly needsSignIn: boolean;
   readonly disabled: boolean;
+  /**
+   * The computer takes this phone's Sign in for this usage-only entry (gxserver's `signInFromPhone`, the Antigravity
+   * entry since 2026-12-01). An older computer doesn't send it, and the row keeps "Sign in again in Ghostex on …".
+   */
+  readonly signInFromPhone: boolean;
+};
+
+/**
+ * The computer's one Antigravity sign-in as Settings > Accounts shows it (gxserver's `antigravitySignIn`,
+ * server/src/agent_sign_in.rs `antigravity_settings_state`): a chat's, setup's or Settings' alike.
+ */
+export type AntigravitySignIn = {
+  /** `waiting`, `checking`, `failed` or `idle`. */
+  readonly state: string;
+  /** The sign-in page (https only), once agy printed it. */
+  readonly url: string;
+  /** The sign-in a pasted code is for. */
+  readonly signInId: string;
+  /** The sign-in that ended signed in a moment ago. */
+  readonly signedInId: string;
+  /**
+   * Switch Google account, started on the computer. It stays there from start to finish: the phone gets no page or
+   * id for it (gxserver's `hide_switch_from_phone`) and only says it is happening on the computer.
+   */
+  readonly switching: boolean;
+  /** gxserver's fixed sentence when it failed. */
+  readonly error: string;
+  /** `refused` when the code was wrong or spent. */
+  readonly codeFailure: string;
 };
 
 /** A sign-in as gxserver reports it (`setupJobs`). */
@@ -86,17 +115,31 @@ async function call(machine: MachineConnectionTarget, params: Record<string, unk
   return { ok: true as const, value: answer.result };
 }
 
+/** What the computer's `list` answers: its accounts, and what its own Add account offers of the usage-only kinds. */
+export type ManagedAccounts = {
+  readonly accounts: ManagedAccount[];
+  /**
+   * The usage-only kinds the computer's Settings › Accounts › Add account offers (gxserver's `usageProvidersOffered`,
+   * server/src/accounts/usage_only/mod.rs `offered_here`), or null from a computer too old to say.
+   */
+  readonly usageProvidersOffered: readonly string[] | null;
+};
+
 /** The computer's saved accounts (managed Claude/Codex and usage-only accounts) with their meters, turned-off ones last per group. */
 export async function readManagedAccounts(
   machine: MachineConnectionTarget,
   refresh: boolean,
-): Promise<AccountsAnswer<ManagedAccount[]>> {
+): Promise<AccountsAnswer<ManagedAccounts>> {
   const answer = await call(machine, { operation: 'list', ...(refresh ? { refresh: true } : {}) }, LIST_TIMEOUT_MS);
   if (!answer.ok) return answer;
+  const offered = obj(answer.value)?.usageProvidersOffered;
+  const usageProvidersOffered = Array.isArray(offered)
+    ? offered.filter((provider): provider is string => typeof provider === 'string')
+    : null;
   const managedRows = arr(obj(answer.value)?.accounts).filter(
     (row) => isManagedProvider(str(row, 'provider')) && isTrue(row, 'registered'),
   );
-  // Usage-only accounts (Cursor, Copilot, etc.) arrive under `usageAccounts`; older computers omit it.
+  // Usage-only accounts (Antigravity, Cursor, Copilot, etc.) arrive under `usageAccounts`; older computers omit it.
   const normalizedUsage = withUsageAccounts({ accounts: [], usageAccounts: arr(obj(answer.value)?.usageAccounts) });
   const usageRows = arr(obj(normalizedUsage)?.accounts).filter((row) => isTrue(row, 'registered'));
   const rows = [...managedRows, ...usageRows];
@@ -147,18 +190,22 @@ export async function readManagedAccounts(
       needsSignIn: usageOnly
         ? !disabled && status === 'loginRequired'
         : !disabled && status !== 'ready' && status !== 'loading' && status.length > 0,
+      signInFromPhone: usageOnly && provider === 'antigravity' && isTrue(row, 'signInFromPhone'),
     };
   };
   const managed = managedRows.map(toManaged);
   const usageOnlyAccounts = usageRows.map(toManaged);
   return {
     ok: true,
-    value: [
-      ...managed.filter((a) => !a.disabled),
-      ...managed.filter((a) => a.disabled),
-      ...usageOnlyAccounts.filter((a) => !a.disabled),
-      ...usageOnlyAccounts.filter((a) => a.disabled),
-    ],
+    value: {
+      accounts: [
+        ...managed.filter((a) => !a.disabled),
+        ...managed.filter((a) => a.disabled),
+        ...usageOnlyAccounts.filter((a) => !a.disabled),
+        ...usageOnlyAccounts.filter((a) => a.disabled),
+      ],
+      usageProvidersOffered,
+    },
   };
 }
 
@@ -199,6 +246,67 @@ export const cancelSignIn = (machine: MachineConnectionTarget, jobId: string) =>
   jobCall(machine, { operation: 'setupCancel', jobId });
 export const acknowledgeSignIn = (machine: MachineConnectionTarget, jobId: string) =>
   jobCall(machine, { operation: 'setupAcknowledge', jobId });
+
+function antigravitySignIn(value: unknown): AntigravitySignIn {
+  const state = obj(obj(value)?.antigravitySignIn);
+  const url = str(state, 'url');
+  return {
+    state: str(state, 'state'),
+    // Only a web page: the card's button never opens another kind of address.
+    url: url.startsWith('https://') ? url : '',
+    signInId: str(state, 'signInId'),
+    signedInId: str(state, 'signedInId'),
+    switching: isTrue(state, 'switching'),
+    error: str(state, 'error'),
+    codeFailure: str(state, 'codeFailure'),
+  };
+}
+
+async function antigravityCall(
+  machine: MachineConnectionTarget,
+  params: Record<string, unknown>,
+): Promise<AccountsAnswer<AntigravitySignIn>> {
+  const answer = await call(machine, params, JOB_TIMEOUT_MS);
+  return answer.ok ? { ok: true, value: antigravitySignIn(answer.value) } : answer;
+}
+
+/**
+ * Antigravity's Sign in on the computer, from this phone (`signInAntigravity`; gxserver lets the owner's paired phones
+ * start it since 2026-12-01, Q230). It reuses a sign-in a chat or Settings already runs there. Switch Google account
+ * stays on the computer.
+ */
+export const startAntigravitySignIn = (machine: MachineConnectionTarget, accountId: string) =>
+  antigravityCall(machine, { operation: 'signInAntigravity', id: accountId });
+export const readAntigravitySignIn = (machine: MachineConnectionTarget) =>
+  antigravityCall(machine, { operation: 'antigravitySignInStatus' });
+export const cancelAntigravitySignIn = (machine: MachineConnectionTarget) =>
+  antigravityCall(machine, { operation: 'cancelAntigravitySignIn' });
+
+/**
+ * The code the sign-in page showed, for sign-in `signInId`, over the chat link only (`agentSignInCode`, the chat
+ * card's call): with the link down it is not sent another way and the answer says to reconnect and press Finish
+ * again (src/chat/rust/transport.ts `linkOnlyButton`).
+ */
+export async function sendAntigravityCode(
+  machine: MachineConnectionTarget,
+  signInId: string,
+  code: string,
+): Promise<AccountsAnswer<null>> {
+  const answer = await sessionChatRpc(
+    machine,
+    'agentSignInCode',
+    { agentId: 'antigravity', signInId, code },
+    JOB_TIMEOUT_MS,
+  );
+  if (answer.error === null) return { ok: true, value: null };
+  const failure = answer.error.code;
+  // A dropped link (a Cloud Box's too): the box keeps the code for Finish again.
+  return {
+    ok: false,
+    unreachable: failure === 'unreachable' || failure === 'cloudBoxUnavailable' || failure === 'cloudBoxAsleep',
+    message: answer.error.message,
+  };
+}
 
 /** The login is asking for the code the browser shows (Claude's "Paste code here if prompted"), as desktop reads it. */
 export function asksForCode(output: string): boolean {

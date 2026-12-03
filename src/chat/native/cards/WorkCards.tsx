@@ -35,6 +35,7 @@ import { attachSessionKey } from '../../../terminal/sessions';
 import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
+import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import {
   ASKS_GROUP_NAME,
   ASKS_GROUP_PLURAL,
@@ -1400,7 +1401,14 @@ function DockRow({
           <View style={styles.dockMain}>
             <View style={styles.dockTitleRow}>
               <View style={styles.dockTitleFlex}>
-                {direct && count.length > 0 ? (
+                {hasApprovalSpans(row.titleDisplay) ? (
+                  <ApprovalSpansText
+                    display={row.titleDisplay}
+                    fallback={str(row, 'title')}
+                    numberOfLines={opened ? undefined : 2}
+                    style={[styles.dockTitle, { color: titleColor }]}
+                  />
+                ) : direct && count.length > 0 ? (
                   <Text
                     numberOfLines={1}
                     style={[styles.dockTitle, { color: titleColor }]}
@@ -1476,9 +1484,11 @@ function DockRow({
                 Inbox preview line: Inbox rows show only their title line (full detail text stays
                 reachable through Details / tapping the row). */}
             {noteText.length > 0 ? (
-              <Text style={[styles.dockNote, str(note, 'tone') === 'warning' && { color: P.light ? '#b45309' : '#f5a524' }]}>
-                {noteText}
-              </Text>
+              <ApprovalSpansText
+                display={note?.display}
+                fallback={noteText}
+                style={[styles.dockNote, str(note, 'tone') === 'warning' && { color: P.light ? '#b45309' : '#f5a524' }]}
+              />
             ) : null}
             {error.length > 0 ? <Text style={styles.dockError}>{error}</Text> : null}
           </View>
@@ -1857,35 +1867,66 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
     return () => clearTimeout(timer);
   }, [copied]);
   const command = str(row, 'command');
-  if (command.trim().length === 0) return null;
-  const more = typeof row.commandMore === 'number' ? row.commandMore : 0;
+  const path = str(row, 'path');
+  const hasCommand = command.trim().length > 0;
+  const hasPath = path.trim().length > 0;
+  if (!hasCommand && !hasPath) return null;
+  const display = row.commandDisplay;
+  const hasDisplay = hasApprovalSpans(display);
+  const more = hasDisplay ? omittedApprovalChars(display) : typeof row.commandMore === 'number' ? row.commandMore : 0;
   const shown = more === 0 || open ? command : str(row, 'commandPreview');
   const cut = str(row, 'commandCut');
   // A Collab message's words are drawn in the chat's own type and copied as a message.
   const plain = isTrue(row, 'commandPlain');
   // Cut whole lines say so with "…" (a line cut short already ends with one).
-  const ellipsis = more > 0 && !open && !shown.trimEnd().endsWith('…');
+  const ellipsis = !hasDisplay && more > 0 && !open && !shown.trimEnd().endsWith('…');
   return (
     <View style={styles.approvalCommandLine}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${plain ? 'Copy message' : 'Copy command'} ${command}`}
-        onPress={() => {
-          void Clipboard.setStringAsync(command);
-          setCopied(true);
-        }}
-        style={({ pressed }) => [styles.approvalCommand, pressed && { backgroundColor: P.ink(0.1) }]}
-      >
-        <Text style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}>
-          {shown}
-          {ellipsis ? '\n…' : ''}
-        </Text>
-        {copied ? <Text style={styles.approvalCommandMeta}>Copied</Text> : null}
-      </Pressable>
-      {more > 0 ? (
+      {hasPath ? (
+        <ApprovalSpansText
+          display={row.pathDisplay}
+          fallback={path}
+          style={[styles.commandChipText, { color: P.cardMuted }]}
+        />
+      ) : null}
+      {hasCommand ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${plain ? 'Copy message' : 'Copy command'} ${command}`}
+          onPress={() => {
+            void Clipboard.setStringAsync(command);
+            setCopied(true);
+          }}
+          style={({ pressed }) => [styles.approvalCommand, pressed && { backgroundColor: P.ink(0.1) }]}
+        >
+          {hasDisplay ? (
+            <ApprovalSpansText
+              display={display}
+              fallback={command}
+              expanded={open}
+              style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}
+            />
+          ) : (
+            <Text style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}>
+              {shown}
+              {ellipsis ? '\n…' : ''}
+            </Text>
+          )}
+          {copied ? <Text style={styles.approvalCommandMeta}>Copied</Text> : null}
+        </Pressable>
+      ) : null}
+      {hasCommand && more > 0 ? (
         <Pressable accessibilityRole="button" hitSlop={WORK_BUTTON_SLOP} onPress={() => setOpen((was) => !was)}>
           <Text style={styles.approvalCommandMeta}>
-            {open ? 'Show fewer' : more === 1 ? 'Show 1 more line' : `Show ${more} more lines`}
+            {open
+              ? hasDisplay
+                ? 'Show less'
+                : 'Show fewer'
+              : hasDisplay
+                ? 'Show full command'
+                : more === 1
+                  ? 'Show 1 more line'
+                  : `Show ${more} more lines`}
           </Text>
         </Pressable>
       ) : null}
@@ -2056,7 +2097,7 @@ function ItemLine({ row, chips, dispatch }: { row: JsonRecord; chips: JsonRecord
 }
 
 /**
- * Snooze (1 hour, 6 hours or 24 hours, opened from a quiet "Snooze") and Cancel, on a docked ask,
+ * Snooze (1 hour, 6 hours, 24 hours or 1 week, opened from a quiet "Snooze") and Cancel, on a docked ask,
  * form or page (gx-chat-core `snooze_choices`; desktop `snooze_cancel_row`). Null when neither.
  */
 function SnoozeCancelRow({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) {

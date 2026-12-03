@@ -128,18 +128,25 @@ export const EXPORT_LIMITS = [
 const ENTRY_SEPARATOR = '\n\u0000\n';
 
 /**
+ * One "YYYY-MM-DD HH:MM:SS message" line per entry as it may leave the phone, for Export and for Copy alike: each
+ * entry's copy scrubbed when it was logged (so a computer renamed or removed since is still replaced), scrubbed again
+ * with today's names. The build part goes in after the scrub: an update id has the shape of a key.
+ */
+export function scrubbedLogLines(
+  entries: readonly AppLogEntry[],
+  machines: readonly Pick<MachineRecord, 'id'>[] = useMachinesStore.getState().machines,
+): string[] {
+  const texts = scrubLogText(entries.map(logEntryScrubbedText).join(ENTRY_SEPARATOR), machines).split(ENTRY_SEPARATOR);
+  return entries.map((entry, index) => `${formatLogDateTime(entry.at)} ${texts[index] ?? ''}${logEntryBuild(entry)}`);
+}
+
+/**
  * The exported text: the header, one "YYYY-MM-DD HH:MM:SS message" line per entry, then what logs can't tell. The
  * build lines (the header's and each `App: started`'s) go in after the scrub: an update id has the shape of a key.
  */
 export function exportedLogText(entries: readonly AppLogEntry[], context: ExportContext, now = Date.now()): string {
   const header = scrubLogText(exportHeader(context, now).join('\n'), context.machines).split('\n');
-  // Each entry's copy scrubbed when it was logged, scrubbed again with today's names.
-  const texts = scrubLogText(entries.map(logEntryScrubbedText).join(ENTRY_SEPARATOR), context.machines).split(
-    ENTRY_SEPARATOR,
-  );
-  const lines = entries.map(
-    (entry, index) => `${formatLogDateTime(entry.at)} ${texts[index] ?? ''}${logEntryBuild(entry)}`,
-  );
+  const lines = scrubbedLogLines(entries, context.machines);
   const [title, ...rest] = header;
   return `${[title, `App: ${appBuildLine()}`, ...rest, '', ...lines, '', EXPORT_LIMITS].join('\n')}\n`;
 }

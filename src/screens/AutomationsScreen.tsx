@@ -919,7 +919,8 @@ export default function AutomationsScreen({ navigation, route }: Props) {
         subtitle={AutomationsCopy.pickComputerSubtitle}
         items={machines.map((machine) => ({
           key: machine.id,
-          label: `${machine.id === machineId ? '✓ ' : ''}${machineDisplayLabel(machine)}`,
+          label: machineDisplayLabel(machine),
+          selected: machine.id === machineId,
           onPress: () => {
             setPicking(null);
             if (machine.id !== machineId) {
@@ -938,7 +939,8 @@ export default function AutomationsScreen({ navigation, route }: Props) {
         items={[
           {
             key: '__all__',
-            label: `${scope.kind === 'all' ? '✓ ' : ''}${AutomationsCopy.allProjects}`,
+            label: AutomationsCopy.allProjects,
+            selected: scope.kind === 'all',
             detail:
               scope.kind === 'all'
                 ? AutomationsCopy.automationCount(currentState.automations.length)
@@ -953,7 +955,8 @@ export default function AutomationsScreen({ navigation, route }: Props) {
             const count = automationCountByProject.get(project.projectId);
             return {
               key: project.projectId,
-              label: `${selected ? '✓ ' : ''}${project.label}`,
+              label: project.label,
+              selected,
               detail: count !== undefined ? AutomationsCopy.automationCount(count) : project.path || undefined,
               onPress: () => {
                 setPicking(null);

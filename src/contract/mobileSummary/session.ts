@@ -57,6 +57,7 @@ export type GhostexSession = {
   kind: string;
   surface: string;
   createdAt: string;
+  forkedFromSessionId?: string;
   isDraft?: true;
   /**
    * The agentbox box the session's agent runs in (`PresentationAgentbox`). `pending` is a draft
@@ -99,6 +100,8 @@ export type GhostexSession = {
   isParked?: boolean;
   /** The git probe's branch for the session's cwd ('' when none); Copy Branch falls back to it. */
   gitBranch?: string;
+  /** True when the git probe reports uncommitted additions or deletions in the session's cwd. */
+  gitDirty?: boolean;
   /** Present only for a session of a project with work mode on. */
   work?: GhostexSessionWork;
   /** Present only for a Claude cloud session (claudeCloud.ts). */
@@ -335,6 +338,12 @@ export type GhostexMobileSummary = {
    * `run-action --scope global`. Without it no Global Action is shown or run.
    */
   globalQuickActionsSupported: boolean;
+  /**
+   * `capabilities.pinnedSidebarOrder === true`: the answering `ghostex` writes a pinned session's place with
+   * `pin-session --sidebar-order`, so the long-press menu offers Move to Top, Move Up, Move Down and Move to Bottom on
+   * pinned sessions (screens/sessions-screen/pinned-move.ts). Absent on older computers.
+   */
+  pinnedSidebarOrderSupported?: boolean;
   workspaceGroups: GhostexWorkspaceGroups | null;
   /** Ordered colored project collections; empty when the overlay is absent. */
   projectCollections: GhostexProjectCollection[];
@@ -403,6 +412,11 @@ export type GhostexMobileSummary = {
   unifiedWorkingSection?: boolean;
   /** Group by Project in the Unified sidebar. */
   unifiedGroupByProject?: boolean;
+  /**
+   * Group sessions by tags in the Unified sidebar: status groups in the Session Tags order. The computer sends it
+   * only while on; absent means off, as from a computer without the switch.
+   */
+  groupSessionsByTags?: boolean;
   /** Repository keys in the order the user arranged the project groups. */
   unifiedProjectOrder?: string[];
   /** The Unified sidebar's own hover strip, which the phone's swipe buttons follow. */
