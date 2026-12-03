@@ -1232,6 +1232,18 @@ function useChatViewRequests(
             show('Copied', false);
             return;
           case 'toast':
+            if (request.action !== undefined) {
+              counter.current += 1;
+              setToast({
+                id: counter.current,
+                message: request.message,
+                error: request.level === 'error',
+                ...(request.title !== undefined ? { title: request.title } : {}),
+                action: request.action,
+                ...(request.durationMs !== undefined ? { durationMs: request.durationMs } : {}),
+              });
+              return;
+            }
             show(request.message, request.level === 'error', request.title);
             return;
           case 'open':

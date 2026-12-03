@@ -1470,6 +1470,10 @@ export function NativeComposer({
                             }}
                             onCaret={setCaret}
                             onHoldQuote={holdQuote}
+                            onLongPaste={(pasted, before, start, end) => {
+                              if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
+                              chat.attachLongPaste(pasted, before, start, end);
+                            }}
                             onImages={(event) => {
                               if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
                               receiveImages(event);

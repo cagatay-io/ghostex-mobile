@@ -42,7 +42,15 @@ export type ChatViewRequest =
   /** Show a toast. `level` is `error` or anything else for success/info. `title` is set for the
    * send-blocked toast (the core's `sendBlockedToast` answer: title "can't send", `message` the
    * reason). */
-  | { kind: 'toast'; level: string; message: string; title?: string }
+  | {
+      kind: 'toast';
+      level: string;
+      message: string;
+      title?: string;
+      /** A button at the toast's end (the long paste's Keep inline), and how long such a toast stays. */
+      action?: { label: string; onPress: () => void };
+      durationMs?: number;
+    }
   /** Open a URL, or a machine file at an optional position. */
   | {
       kind: 'open';
