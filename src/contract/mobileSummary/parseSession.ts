@@ -89,6 +89,9 @@ function parseSessionLink(item: unknown): GhostexSessionLink | null {
     pinned: item.pinned === true,
     loading: item.loading === true,
     branch: trimmedValue(item, 'branch'),
+    base: trimmedValue(item, 'base'),
+    conflicts: item.conflicts === true,
+    watched: item.watched === true,
   };
 }
 

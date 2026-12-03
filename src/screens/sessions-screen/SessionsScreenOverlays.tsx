@@ -421,6 +421,8 @@ export function SessionsScreenOverlays({
             setOverlay(NONE);
             navigation.navigate('WebPreview', { machineId, url });
           }}
+          // Fix and Resolve put a task in this session's chat box: open the chat to show it.
+          onTaskStaged={() => void attach(overlay.ctx.machine, overlay.ctx.item.session)}
         />
       ) : null}
       {overlay.kind === 'delayedSend' ? (
