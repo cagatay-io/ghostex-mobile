@@ -2,7 +2,8 @@
 // Lists the English words the phone's translated screens draw, for src/i18n/locales/*.json.
 //
 // CDXC:Languages 2026-12-03 WHY:
-// The English text is each translation's key (src/i18n/index.ts), so the list is every plain string
+// The English text names each translation (its short id, src/i18n/stringId.ts, is made from it, and
+// scripts/build-language-files.mjs builds the downloaded files), so the list is every plain string
 // literal in the translated code: the shared copy (src/copy.ts, src/copy/) and Settings. Templates
 // with `${`, lower-case identifiers and log lines are left out.
 //

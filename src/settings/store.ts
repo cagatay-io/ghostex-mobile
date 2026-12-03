@@ -14,7 +14,7 @@ import { keepingCrashReports, setKeepingCrashReports } from '../feedback/crashRe
 import type { AttentionAlertsFor } from '../notifications/attentionAlerts';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { sanitizeLanguage, setLanguage, type LanguageCode } from '../i18n';
+import { onLanguageFileLoaded, sanitizeLanguage, setLanguage, type LanguageCode } from '../i18n';
 
 import type { CursorStyle } from '../../modules/ghostex-native/src/GhostexNative.types';
 import {
@@ -944,3 +944,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     }
   },
 }));
+
+// The picked language's file arrived after the switch (src/i18n/languageFile.ts): every screen that redraws on a
+// settings change redraws in it, as on the pick itself.
+onLanguageFileLoaded(() => useSettingsStore.setState((state) => ({ settings: { ...state.settings } })));

@@ -9,8 +9,17 @@ import {
 } from '../../settings/experience';
 import { useSettingsStore } from '../../settings/store';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, PickerRow, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
-import { LANGUAGES } from '../../i18n';
+import {
+  Caption,
+  NoticeCard,
+  PickerRow,
+  SectionHeader,
+  SegmentedRow,
+  SettingsScreenLayout,
+  ToggleRow,
+} from './SettingsControls';
+import { LANGUAGES, loadLanguageFile, t } from '../../i18n';
+import { useLanguageFileStatus, type LanguageFileStatus } from '../../i18n/languageFile';
 
 /** Each language in its own name, never translated. */
 const LANGUAGE_OPTIONS = LANGUAGES.map(({ code, name }) => ({ value: code, label: name }));
@@ -51,6 +60,7 @@ export default function ExperiencePage() {
           options={LANGUAGE_OPTIONS}
           onChange={(next) => setSetting('language', next)}
         />
+        <LanguageFileStatusLine language={settings.language} />
       </SettingsSection>
       <SettingsSection name="settings:experience:preset">
         <SectionHeader title="Experience" />
@@ -129,5 +139,43 @@ export default function ExperiencePage() {
         />
       </SettingsSection>
     </SettingsScreenLayout>
+  );
+}
+
+function languageName(code: string): string {
+  return LANGUAGES.find((language) => language.code === code)?.name ?? code;
+}
+
+function sizeLabel(bytes: number): string {
+  return bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.ceil(bytes / 1000))} KB`;
+}
+
+/**
+ * Under the Language row while the picked language's file downloads, or after it failed (src/i18n/languageFile.ts).
+ *
+ * CDXC:Languages 2026-12-03 DECISION: the user picked "Language row while downloading: status line", and the phone
+ * follows the computer: "Downloading Deutsch (220 KB)…", then on failure "Couldn't download Deutsch, so Ghostex stays
+ * in English." with Try again. The failure is a NoticeCard, the one way a phone Settings page shows an error
+ * (CDXC:Settings 2026-11-19 in SettingsControls.tsx).
+ */
+function LanguageFileStatusLine({ language }: { language: string }) {
+  const status: LanguageFileStatus = useLanguageFileStatus();
+  if (status.phase === 'idle' || status.code !== language) return null;
+  const name = languageName(status.code);
+  if (status.phase === 'downloading') {
+    return (
+      <Caption>
+        {t('Downloading {language} ({size})…')
+          .replace('{language}', name)
+          .replace('{size}', sizeLabel(status.sizeBytes))}
+      </Caption>
+    );
+  }
+  return (
+    <NoticeCard
+      title={t("Couldn't download {language}, so Ghostex stays in English.").replace('{language}', name)}
+      detail={status.error}
+      actions={[{ label: 'Try again', onPress: loadLanguageFile }]}
+    />
   );
 }
