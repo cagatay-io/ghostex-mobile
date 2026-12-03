@@ -40,9 +40,19 @@
  * Rows another place already shows are not listed (context used and tokens, account, repository, folder, branch,
  * worktree, lines changed, pull request, model, thinking, session title). The ⋯ › More › Context window row and its
  * sheet went (`menus.ts`); a computer too old to send Session details keeps them.
+ *
+ * CDXC:SessionDetails 2026-12-03 DECISION:
+ * User: "pls make mobile session details sheet show same as desktop does (it has 2 tabs now which is wrong)", then
+ * (GitHub #1047, Q5732 "as drawn" on the "Fast mode sign and the phone's Session details" page) the sheet drawn like the
+ * desktop panel: no tabs, the core's two `areas` one under the other in one scroll, Overview (the cards above) then
+ * Limits (the cards of the second tab above, then Customize session details), each folding from its header in the
+ * desktop's light header style. The phone has no hover, so an area's chevron always shows. The folds are the core's
+ * (`sessionDetailsSection` with the area's fold id), remembered on the phone for the whole app like the desktop's
+ * (`sessionDetailsCollapsed` in `rust/storage.ts`). Supersedes the two tabs of the 2026-11-12 decision above; the
+ * ring still opens the sheet scrolled to the Context card.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   Animated,
   LayoutAnimation,
@@ -74,11 +84,13 @@ import { Spinner } from './primitives';
 export const SESSION_DETAILS_TITLE = 'Session details';
 
 /**
- * The two tabs' names, for a core too old to send its own (`sessionDetails.tabs`, whose names the core keeps for every
- * app in `TABS`, gx-chat-core `extras/session_details/document.rs`).
+ * The two areas, for a core too old to send `sessionDetails.areas` (their names live in `TABS`, gx-chat-core
+ * `extras/session_details/document.rs`). Without the core's fold action such an area cannot fold.
  */
-export const SESSION_DETAILS_TABS = { overview: 'Overview', usage: 'Limits' } as const;
-type DetailsTab = keyof typeof SESSION_DETAILS_TABS;
+const FALLBACK_AREAS: readonly JsonRecord[] = [
+  { id: 'overview', title: 'Overview' },
+  { id: 'usage', title: 'Limits' },
+];
 
 /** Where the sheet scrolls to as it opens: the ring's Context card, or the top. */
 export type SessionDetailsFocus = 'context' | null;
@@ -191,10 +203,10 @@ export function SessionDetailsSheet({
   chat: RustChat;
   document: ChatDocument | null;
   visible: boolean;
-  /** Where it scrolls as it opens; it always opens on the first tab. */
+  /** Where it scrolls as it opens. */
   focus?: SessionDetailsFocus;
   onClose: () => void;
-  /** The second tab's Choose details: the context meter's editor (which rows show, which pin the status line). */
+  /** The Limits area's Customize session details: the context meter's editor (which rows show, which pin the status line). */
   onChooseDetails?: () => void;
   /** iOS: the sheet finished going away (`Sheet`). */
   onDismissed?: () => void;
@@ -202,28 +214,45 @@ export function SessionDetailsSheet({
   const styles = useStyles();
   const details = sessionDetailsOf(document);
   const shown = visible && details !== null;
-  const [tab, setTab] = useState<DetailsTab>('overview');
   const scroll = useRef<ScrollViewInstance>(null);
-  /** The Context card's top in the first tab's list, once laid out. */
-  const contextTop = useRef<number | null>(null);
+  /**
+   * Where the Context card sits, once laid out: the Overview area's top in the list, its cards' top under its header,
+   * and the card's top among them.
+   */
+  const place = useRef<{ area: number | null; body: number | null; card: number | null }>({
+    area: null,
+    body: null,
+    card: null,
+  });
   /** The sheet opened to the Context card, which scrolls there once it has been laid out. */
   const scrollToContext = useRef(false);
+  // The core's two areas, as the desktop draws them: Overview (the session's cards), then Limits (the meter's details).
+  const coreAreas = arr(details?.areas);
+  const areas = coreAreas.length > 0 ? coreAreas : FALLBACK_AREAS;
+  // A folded Overview hides the Context card, so the sheet then opens at the top.
+  const overviewOpen = !areas.some((area) => str(area, 'id') === 'overview' && isTrue(area, 'collapsed'));
+  const contextTop = (): number | null => {
+    if (!overviewOpen) return null;
+    const { area, body, card } = place.current;
+    return area === null || body === null || card === null ? null : area + body + card;
+  };
+  const laidOut = (part: 'area' | 'body' | 'card', y: number) => {
+    place.current[part] = y;
+    const top = contextTop();
+    if (!scrollToContext.current || top === null) return;
+    scrollToContext.current = false;
+    scroll.current?.scrollTo({ y: top, animated: false });
+  };
   useEffect(() => {
     if (!shown) return;
-    setTab('overview');
+    const top = contextTop();
     if (focus !== 'context') {
       scroll.current?.scrollTo({ y: 0, animated: false });
       return;
     }
-    if (contextTop.current === null) scrollToContext.current = true;
-    else scroll.current?.scrollTo({ y: contextTop.current, animated: false });
+    if (top === null) scrollToContext.current = true;
+    else scroll.current?.scrollTo({ y: top, animated: false });
   }, [shown, focus]);
-  const contextLaidOut = (y: number) => {
-    contextTop.current = y;
-    if (!scrollToContext.current) return;
-    scrollToContext.current = false;
-    scroll.current?.scrollTo({ y, animated: false });
-  };
   const told = useRef(false);
   useEffect(() => {
     if (told.current === shown) return;
@@ -242,9 +271,6 @@ export function SessionDetailsSheet({
     send(chat, action);
   };
   const error = str(details, 'error');
-  // The core's tab names, by place: the first is the session and its Context card, the second the meter's details.
-  const tabNames = arr(details?.tabs).map((entry) => str(entry, 'label'));
-  const tabName = (key: DetailsTab, index: number): string => tabNames[index] || SESSION_DETAILS_TABS[key];
   const compact = () => {
     onClose();
     send(chat, { type: 'contextCompact' });
@@ -257,41 +283,71 @@ export function SessionDetailsSheet({
       maxHeight="85%"
       {...(onDismissed !== undefined ? { onDismissed } : {})}
     >
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {(Object.keys(SESSION_DETAILS_TABS) as DetailsTab[]).map((key, index) => (
-          <Pressable
-            key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === key }}
-            onPress={() => setTab(key)}
-            style={[styles.tab, tab === key ? styles.tabOn : null]}
-          >
-            <Text style={[styles.tabText, tab === key ? styles.tabTextOn : null]} numberOfLines={1}>
-              {tabName(key, index)}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
       <ScrollView ref={scroll} style={styles.scroll} contentContainerStyle={styles.cards}>
         {error.length > 0 ? <Text style={styles.error}>{error}</Text> : null}
-        {/* The first tab stays mounted under the second, so its scroll and its Context card's place are kept. */}
-        <View style={[styles.cards, styles.tabPage, tab === 'overview' ? null : styles.hidden]}>
-          {arr(details?.sections).map((section, index) => (
+        {areas.map((area, index) => {
+          const id = str(area, 'id');
+          const overview = id !== 'usage';
+          return (
             <View
-              key={str(section, 'id') || String(index)}
-              onLayout={
-                str(section, 'id') === 'context'
-                  ? (event: LayoutChangeEvent) => contextLaidOut(event.nativeEvent.layout.y)
-                  : undefined
-              }
+              key={id || String(index)}
+              onLayout={overview ? (event: LayoutChangeEvent) => laidOut('area', event.nativeEvent.layout.y) : undefined}
             >
-              <SectionCard chat={chat} section={section} details={details} act={act} onCompact={compact} />
+              <AreaHeader chat={chat} area={area} />
+              {isTrue(area, 'collapsed') ? null : overview ? (
+                <View
+                  style={[styles.cards, styles.areaBody]}
+                  onLayout={(event: LayoutChangeEvent) => laidOut('body', event.nativeEvent.layout.y)}
+                >
+                  {arr(details?.sections).map((section, sectionIndex) => (
+                    <View
+                      key={str(section, 'id') || String(sectionIndex)}
+                      onLayout={
+                        str(section, 'id') === 'context'
+                          ? (event: LayoutChangeEvent) => laidOut('card', event.nativeEvent.layout.y)
+                          : undefined
+                      }
+                    >
+                      <SectionCard chat={chat} section={section} details={details} act={act} onCompact={compact} />
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <UsageArea usage={obj(details?.usage)} onChooseDetails={onChooseDetails} />
+              )}
             </View>
-          ))}
-        </View>
-        {tab === 'usage' ? <UsageTab usage={obj(details?.usage)} onChooseDetails={onChooseDetails} /> : null}
+          );
+        })}
       </ScrollView>
     </Sheet>
+  );
+}
+
+/**
+ * An area's header (Overview, Limits): its name in the desktop's light header style (`session_details_area_header`),
+ * then its chevron, which the phone always shows since it has no hover. A tap folds the area through the core.
+ */
+function AreaHeader({ chat, area }: { chat: RustChat; area: unknown }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const collapsed = isTrue(area, 'collapsed');
+  const toggle = obj(area)?.toggle;
+  const foldable = obj(toggle) !== null;
+  useEaseOnChange(collapsed);
+  return (
+    <Pressable
+      disabled={!foldable}
+      accessibilityRole={foldable ? 'button' : 'header'}
+      accessibilityLabel={str(area, 'title')}
+      {...(foldable ? { accessibilityState: { expanded: !collapsed } } : {})}
+      onPress={() => send(chat, toggle)}
+      style={({ pressed }) => [styles.areaHeader, pressed ? styles.rowPressed : null]}
+    >
+      <Text style={styles.areaTitle} numberOfLines={1}>
+        {str(area, 'title')}
+      </Text>
+      {foldable ? <FoldChevron open={!collapsed} size={14} color={P.cardMuted} /> : null}
+    </Pressable>
   );
 }
 
@@ -396,14 +452,14 @@ function SectionBody({
   }
 }
 
-/** The second tab: the core's cards of the context meter's details (`sessionDetails.usage`), then Choose details. */
-function UsageTab({ usage, onChooseDetails }: { usage: JsonRecord | null; onChooseDetails?: () => void }) {
+/** The Limits area: the core's cards of the context meter's details (`sessionDetails.usage`), then Customize session details. */
+function UsageArea({ usage, onChooseDetails }: { usage: JsonRecord | null; onChooseDetails?: () => void }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const cards = arr(usage?.cards);
   const choose = obj(usage?.chooseDetails);
   return (
-    <View style={[styles.cards, styles.tabPage]}>
+    <View style={[styles.cards, styles.areaBody]}>
       {cards.length === 0 && str(usage, 'empty').length > 0 ? (
         <Text style={styles.empty}>{str(usage, 'empty')}</Text>
       ) : null}
@@ -992,22 +1048,21 @@ const ROW_HEIGHT = 30;
 
 const useStyles = themedStyles((P) => ({
   scroll: { flexGrow: 0 },
-  tabs: {
+  /** An area's header (desktop `session_details_area_header`: 13px light, the foreground at 42%), sized for a finger. */
+  areaHeader: {
     flexDirection: 'row',
-    gap: 2,
-    marginHorizontal: 12,
-    marginBottom: 10,
-    padding: 2,
-    borderRadius: 9,
-    backgroundColor: P.ink(0.06),
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    minHeight: 32,
+    paddingLeft: 5,
+    paddingRight: 6,
+    marginBottom: 2,
+    borderRadius: 6,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 30, borderRadius: 7 },
-  tabOn: { backgroundColor: P.ink(0.12) },
-  tabText: { color: P.cardMuted, fontSize: 13 },
-  tabTextOn: { color: P.foreground, fontWeight: '600' },
-  /** A tab's cards inside the list: the list's own padding is already around them. */
-  tabPage: { paddingHorizontal: 0, paddingBottom: 0 },
-  hidden: { display: 'none' },
+  areaTitle: { color: P.ink(0.42), fontSize: 14, fontWeight: '300' },
+  /** An area's cards inside the list: the list's own padding is already around them. */
+  areaBody: { paddingHorizontal: 0, paddingBottom: 0 },
   choose: { paddingHorizontal: 4 },
   cards: { paddingHorizontal: 12, paddingBottom: 8, gap: 10 },
   error: { color: P.error, fontSize: PROSE_SIZE, paddingHorizontal: 4 },

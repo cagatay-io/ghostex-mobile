@@ -65,6 +65,13 @@ const STORES: readonly CatalogStore[] = [
   { id: 'viewSync', prefix: 'ghostex.sessionChat.viewSync.', collection: true, backend: disk() },
   { id: 'tasksCollapsed', prefix: 'ghostex.chat.agentTasks.collapsed', collection: false, backend: LOCAL },
   { id: 'threadsCollapsed', prefix: 'ghostex.chat.coordinatorThreads.collapsed', collection: false, backend: LOCAL },
+  // Session details' folded cards and areas (Overview, Limits), one app-wide preference (GitHub #1047).
+  {
+    id: 'sessionDetailsCollapsed',
+    prefix: 'ghostex.chat.sessionDetails.collapsed',
+    collection: false,
+    backend: LOCAL,
+  },
   { id: 'claudeContext', prefix: 'ghostex.chat.context-details.v1', collection: false, backend: LOCAL },
   { id: 'codexContext', prefix: 'ghostex.chat.context-details.codex.v1', collection: false, backend: LOCAL },
   { id: 'cursorContext', prefix: 'ghostex.chat.context-details.cursor.v1', collection: false, backend: LOCAL },
