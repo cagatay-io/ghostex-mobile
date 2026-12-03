@@ -13,6 +13,11 @@
  * back in the chat box (the pencil, since the back arrow is Rewind's), then Rewind to here and Fork
  * from here, the same actions a message's own menu runs (`MessageActions.tsx`).
  *
+ * A message that answered a Live page or a form shows `Answered “<title>” page` instead of the answers' envelope, and a
+ * tap opens that page (or shows the form) rather than putting anything in the chat box (CDXC:SessionChat 2026-12-03
+ * DECISION in the core's `composer/sent_history.rs`). On iOS that waits for the sheet to go, as the Resources list's
+ * rows do (`ChatPills.tsx` `openModal`): a sheet presented while this one slides away is dropped.
+ *
  * CDXC:SessionChat 2026-11-26 WHY: the user found History slow to open (the core's decision on it is
  * in `composer/sent_history.rs`). The cards are an inverted list, so only the newest ones on screen
  * are built when the sheet opens, older pages land above them without moving the ones in view, and
@@ -20,8 +25,8 @@
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, FlatList, Image, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import type { UserAction } from '../../rust/actions';
 import type { ChatDocument, SentHistoryItem, SentHistoryState } from '../../rust/document';
@@ -36,6 +41,7 @@ import {
   type ChatImageSource,
 } from '../transcript/context';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { answeredColor } from './askCard';
 import { Glyph } from './icons';
 import { openChatImageViewer, type ChatImage } from './overlayStore';
 import { ChatButton } from './primitives';
@@ -75,6 +81,8 @@ export function SentHistorySheet({ chat, document }: { chat: RustChat; document:
   const [query, setQuery] = useState(history?.query ?? '');
   const [held, setHeld] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  /** An answered page or form to open once the sheet has gone (iOS). */
+  const openAfterDismiss = useRef<UserAction | null>(null);
   const open = history?.open === true;
   // Newest first, for the inverted list, which draws the first at the bottom.
   const newestFirst = useMemo(() => [...(history?.items ?? [])].reverse(), [history?.items]);
@@ -87,9 +95,21 @@ export function SentHistorySheet({ chat, document }: { chat: RustChat; document:
   }, [open]);
   if (history === undefined) return null;
   const close = () => dispatch({ type: 'sentHistoryClose' });
+  const onDismissed = () => {
+    const action = openAfterDismiss.current;
+    openAfterDismiss.current = null;
+    if (action !== null) dispatch(action);
+  };
+  /** Opens the page (or shows the form) a card's message answered. */
+  const openAnswered = (action: UserAction) => {
+    setHeld(null);
+    if (Platform.OS === 'ios') openAfterDismiss.current = action;
+    else dispatch(action);
+    close();
+  };
   if (!open)
     return (
-      <Sheet visible={false} onClose={close} title="History">
+      <Sheet visible={false} onClose={close} onDismissed={onDismissed} title="History">
         {null}
       </Sheet>
     );
@@ -115,10 +135,16 @@ export function SentHistorySheet({ chat, document }: { chat: RustChat; document:
             item={item}
             held={held === item.id}
             onPress={() => {
+              const answered = item.answered?.[0];
+              if (answered !== undefined) {
+                openAnswered(answered.open as UserAction);
+                return;
+              }
               setHeld(null);
               close();
               dispatch({ type: 'appendToDraft', text: item.draft, draft: chat.state?.composer.text ?? '' });
             }}
+            onOpenAnswered={(action) => openAnswered(action)}
             onLongPress={() => setHeld(held === item.id ? null : item.id)}
           >
             <View style={styles.actions}>
@@ -157,11 +183,13 @@ export function SentHistorySheet({ chat, document }: { chat: RustChat; document:
                   }
                 />
               ) : null}
-              <ChatButton
-                label="Put back in the chat box"
-                icon="pencil"
-                onPress={() => run(item, () => dispatch({ type: 'appendToDraft', text: item.draft, draft: chat.state?.composer.text ?? '' }))}
-              />
+              {item.draft.length > 0 ? (
+                <ChatButton
+                  label="Put back in the chat box"
+                  icon="pencil"
+                  onPress={() => run(item, () => dispatch({ type: 'appendToDraft', text: item.draft, draft: chat.state?.composer.text ?? '' }))}
+                />
+              ) : null}
               {canRewind ? (
                 <ChatButton
                   label="Rewind to here"
@@ -202,7 +230,7 @@ export function SentHistorySheet({ chat, document }: { chat: RustChat; document:
     );
   }
   return (
-    <Sheet visible onClose={close} title="History" subtitle={caption}>
+    <Sheet visible onClose={close} onDismissed={onDismissed} title="History" subtitle={caption}>
       <View style={styles.sheetBody}>
         <View style={styles.search}>
           <ComposerGlyph name="search" size={14} color={P.muted} />
@@ -253,23 +281,28 @@ function SentCard({
   item,
   held,
   onPress,
+  onOpenAnswered,
   onLongPress,
   children,
 }: {
   item: SentHistoryItem;
   held: boolean;
   onPress: () => void;
+  onOpenAnswered: (action: UserAction) => void;
   onLongPress: () => void;
   children: ReactNode;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const images = (item.images ?? []) as ChatImageSource[];
+  const answered = item.answered ?? [];
   return (
     <View style={[styles.card, held && styles.cardHeld]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Put in the chat box: ${item.preview}`}
+        accessibilityLabel={
+          answered.length > 0 ? `Open: ${answered[0]?.label ?? ''}` : `Put in the chat box: ${item.preview}`
+        }
         accessibilityHint="Hold for its actions"
         onPress={onPress}
         onLongPress={onLongPress}
@@ -280,6 +313,21 @@ function SentCard({
             {item.time.label}
           </Text>
         ) : null}
+        {answered.map((line, index) => (
+          <Pressable
+            key={`${line.id}:${index}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Open: ${line.label}`}
+            onPress={() => onOpenAnswered(line.open as UserAction)}
+            onLongPress={onLongPress}
+            style={styles.answered}
+          >
+            <Glyph name="list-check" size={13} color={answeredColor(P.light)} />
+            <Text style={styles.answeredLabel} numberOfLines={1}>
+              {line.label}
+            </Text>
+          </Pressable>
+        ))}
         {item.preview.length > 0 ? (
           <Text style={styles.preview} numberOfLines={3}>
             {item.preview}
@@ -381,6 +429,8 @@ const useStyles = themedStyles((P) => ({
   cardBody: { gap: 4, paddingHorizontal: 10, paddingVertical: 8 },
   time: { color: P.muted, fontSize: 11 },
   preview: { color: P.foreground, fontSize: 13.5, lineHeight: 19 },
+  answered: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  answeredLabel: { flexShrink: 1, color: P.foreground, fontSize: 13.5, lineHeight: 19 },
   attachments: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingTop: 2 },
   thumb: { width: 36, height: 36, borderRadius: 6, borderWidth: 1, borderColor: P.border },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
