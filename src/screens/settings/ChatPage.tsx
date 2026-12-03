@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 
 import type { RootStackParamList } from '../../navigation/types';
 import {
+  CHAT_TEXT_SCALE_MAX,
+  CHAT_TEXT_SCALE_MIN,
+  CHAT_TEXT_SCALE_STEP,
+  normalizeChatTextScale,
   READ_ALOUD_RATES,
   useSettingsStore,
   type MarkedHandoversStyle,
@@ -15,7 +19,15 @@ import { AgentSessionModeRows } from './AgentSessionModeRows';
 import { ClaudeCompactionRows } from './ClaudeCompactionRows';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, LinkRow, PickerRow, SectionHeader, SettingsScreenLayout, SettingToggle } from './SettingsControls';
+import {
+  Caption,
+  LinkRow,
+  PickerRow,
+  SectionHeader,
+  SettingsScreenLayout,
+  SettingToggle,
+  StepperRow,
+} from './SettingsControls';
 
 /** Same option order as the desktop app's Default Agent View control. */
 const PREFERRED_AGENT_INTERFACE_ROWS: { value: PreferredAgentInterface; label: string }[] = [
@@ -31,6 +43,28 @@ const MARKED_HANDOVERS_STYLE_ROWS: { value: MarkedHandoversStyle; label: string 
   { value: 'plain', label: 'Plain text' },
 ];
 
+/**
+ * Text size: how big the chat's messages and code are on this phone, in steps of 10% from 80% to 150%, like the
+ * terminal's font size row (the user's decision is on `chat/native/transcript/chatText.ts`).
+ */
+function TextSizeSection() {
+  const scale = useSettingsStore((state) => state.settings.chatTextScale);
+  const setSetting = useSettingsStore((state) => state.setSetting);
+  return (
+    <SettingsSection name="settings:chat:text">
+      <SectionHeader title="Text" />
+      <StepperRow
+        label="Text size"
+        value={`${scale}%`}
+        canDecrease={scale > CHAT_TEXT_SCALE_MIN}
+        canIncrease={scale < CHAT_TEXT_SCALE_MAX}
+        onStep={(delta) => setSetting('chatTextScale', normalizeChatTextScale(scale + delta * CHAT_TEXT_SCALE_STEP))}
+      />
+      <Caption>How big the chat's messages and code are on this phone. The phone's own text size applies on top.</Caption>
+    </SettingsSection>
+  );
+}
+
 export default function ChatPage() {
   const preferredAgentInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
@@ -38,6 +72,7 @@ export default function ChatPage() {
 
   return (
     <SettingsScreenLayout>
+      <TextSizeSection />
       {/* CDXC:SessionChat 2026-11-24 DECISION:
           Native Chat is the default for all new users and terminal-based chat is never offered to new installs or
           users already on Chat. Keep this section visible only while an existing user's saved preference is still

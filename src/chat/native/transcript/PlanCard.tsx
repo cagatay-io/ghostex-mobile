@@ -6,7 +6,7 @@
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { Json } from '../../rust/document';
 import { Glyph } from '../cards/icons';
@@ -26,6 +26,7 @@ import {
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import { openTranscriptMenu } from './transcriptMenuStore';
+import { chatTextSheet } from './chatText';
 
 /** Every plan card in `plans`, stacked. */
 export function PlanCards({ plans }: { plans: Json | undefined }) {
@@ -102,7 +103,7 @@ function PlanCard({ plan }: { plan: JsonRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   stack: { gap: 8 },
   header: {
     flexDirection: 'row',

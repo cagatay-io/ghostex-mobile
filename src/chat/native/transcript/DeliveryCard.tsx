@@ -9,7 +9,7 @@
  * SEE-ALSO: apps/desktop/src/app/native_chat/delivery_card.rs (the desktop's card).
  */
 
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { UserAction } from '../../rust/actions';
 import { CardMoreMenu } from '../cards/CardMoreMenu';
@@ -19,6 +19,7 @@ import { Glyph as CardGlyph } from '../cards/icons';
 import type { MenuRow } from '../composer/MenuSheet';
 import { useTranscriptEnv } from './context';
 import { arr, obj, str, type JsonRecord } from './json';
+import { chatTextSheet } from './chatText';
 
 /** The icons a card's buttons and menu rows name, as the menu's icon files. */
 const MENU_ICONS: Record<string, string> = {
@@ -89,7 +90,7 @@ export function DeliveryCard({ card, end = true }: { card: JsonRecord; end?: boo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   card: {
     width: '88%',
     maxWidth: 380,

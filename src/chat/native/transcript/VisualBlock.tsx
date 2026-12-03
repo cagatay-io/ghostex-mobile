@@ -10,7 +10,7 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { Pressable, Text, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SvgXml } from 'react-native-svg';
 
@@ -21,6 +21,7 @@ import { chartId } from './chartId';
 import { QuestionFlashFrame } from './OpenQuestions';
 import { arr, num, obj, str, type JsonRecord } from './json';
 import { MONO_FONT, PROSE_SIZE, type TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 const PADDING = 12;
 /** `packages/gx-chat-core/visual/chart-motion.json`: how long a chart takes to draw in. */
@@ -274,7 +275,7 @@ export function VisualBlock({ source }: { source: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   card: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   header: {
     minHeight: 32,

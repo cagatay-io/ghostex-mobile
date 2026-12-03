@@ -17,6 +17,7 @@ import { QuestionFlashFrame } from '../OpenQuestions';
 import { useQuestionFormState } from '../QuestionForm';
 import { openQuestionReply, useQuestionReplyOwner } from '../QuestionReply';
 import { replyDraftScopeOf, SESSION_REPLY_ROW, useReplyDraft } from '../../cards/replyDrafts';
+import { chatTextSheet } from '../chatText';
 
 /** The reader's own answer as the status quotes it: its first line, at most 48 characters. */
 function short(text: string): string {
@@ -239,7 +240,7 @@ export function InlineAnswers({ mark }: { mark: JsonRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   pillWrap: { position: 'relative', flexShrink: 1 },
   stackedPillWrap: { width: '100%' },

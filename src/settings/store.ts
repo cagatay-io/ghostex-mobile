@@ -146,6 +146,11 @@ export type GhostexSettings = ThemeColourSettings & {
   commandPadPosition: CommandPadPositions;
   /** Terminal font size in pt (iOS) / sp (Android). Range 4-32. */
   fontSize: number;
+  /**
+   * The chat's text size, in percent of its own sizes: 80 to 150 in steps of 10 (Settings › Chat › Text size,
+   * `chat/native/transcript/chatText.ts`, where the user's decision is). This phone's own, never synced.
+   */
+  chatTextScale: number;
   /** Scrollback rows for newly created terminal buffers. */
   scrollbackRows: number;
   cursorStyle: CursorStyle;
@@ -332,6 +337,17 @@ export type GhostexSettings = ThemeColourSettings & {
 
 export const TERMINAL_FONT_SIZE_MIN = 4;
 export const TERMINAL_FONT_SIZE_MAX = 32;
+/** The chat's text size range and step, in percent (`chatTextScale`). */
+export const CHAT_TEXT_SCALE_MIN = 80;
+export const CHAT_TEXT_SCALE_MAX = 150;
+export const CHAT_TEXT_SCALE_STEP = 10;
+
+/** A saved chat text size on the range's steps; anything else is the chat's own size. */
+export function normalizeChatTextScale(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 100;
+  const stepped = Math.round(value / CHAT_TEXT_SCALE_STEP) * CHAT_TEXT_SCALE_STEP;
+  return Math.min(CHAT_TEXT_SCALE_MAX, Math.max(CHAT_TEXT_SCALE_MIN, stepped));
+}
 
 export const SCROLLBACK_ROWS_MIN = 500;
 export const SCROLLBACK_ROWS_MAX = 20_000;
@@ -394,6 +410,7 @@ export function defaultSettings(): GhostexSettings {
     commandPadKeys: [...DEFAULT_COMMAND_PAD_KEYS],
     commandPadPosition: {},
     fontSize: defaultFontSize(),
+    chatTextScale: 100,
     scrollbackRows: 2_000,
     cursorStyle: 'bar',
     cursorBlink: true,
@@ -798,6 +815,7 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     commandPadKeys: sanitizeCommandPadKeys(record.commandPadKeys) ?? defaults.commandPadKeys,
     commandPadPosition: sanitizeCommandPadPosition(record.commandPadPosition),
     fontSize,
+    chatTextScale: normalizeChatTextScale(record.chatTextScale),
     scrollbackRows,
     cursorStyle,
     cursorBlink: bool('cursorBlink', defaults.cursorBlink),

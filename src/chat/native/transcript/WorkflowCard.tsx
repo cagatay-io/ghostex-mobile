@@ -32,6 +32,7 @@ import {
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import type { TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** The script block's header and one code line, for the collapsed clip (desktop `SCRIPT_HEADER`). */
 const SCRIPT_HEADER = 40;
@@ -203,7 +204,7 @@ function Script({ id, card }: { id: string; card: JsonRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   cards: { gap: 8 },
   card: { overflow: 'hidden' },
   header: {

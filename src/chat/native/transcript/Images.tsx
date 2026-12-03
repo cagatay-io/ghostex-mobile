@@ -6,7 +6,7 @@
  */
 
 import { memo, useId, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 
 import { NestedHorizontalScroll } from '../../../components/common/HorizontalSwipe';
 
@@ -20,6 +20,7 @@ import { arr, obj, str } from './json';
 import { OWNS_HOLD } from './messageSelection';
 import { openTranscriptMenu } from './transcriptMenuStore';
 import { HorizontalFade } from './verticalFade';
+import { chatTextSheet } from './chatText';
 
 /** A picture's file on the computer (`copyPath`, or the path it is read from); none for a web address or pasted bytes. */
 function imageFilePath(image: ChatImageSource): string {
@@ -473,7 +474,7 @@ function ImageTile({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   loadingText: { flexShrink: 1 },
   thumbnail: {
