@@ -2156,6 +2156,30 @@ export const SshPairingCopy = localized({
   rowShow: 'Show',
 } as const);
 
+/** Import from computer (src/screens/ImportChatsScreen.tsx): the computer's Import Chats, run from the phone. */
+export const ImportChatsCopy = localized({
+  menuLabel: 'Import from computer',
+  title: 'Import from computer',
+  chatsOn: (computer: string) => `Chats on ${computer}`,
+  chats: (count: number) => (count === 1 ? '1 chat' : `${count} chats`),
+  defaults: 'From the last 30 days, in folders that still exist. Chats already in Ghostex are left out.',
+  importButton: (count: number) => (count === 1 ? 'Import 1 chat' : `Import ${count} chats`),
+  cloudNote: "Claude desktop cloud sessions live only on Anthropic's servers, so only local Code sessions are listed.",
+  looking: 'Looking for chats...',
+  nothingNew: 'No new chats from the last 30 days to import.',
+  importing: (done: number, total: number) => `Importing ${done} of ${total}...`,
+  keepsGoing: (computer: string) => `You can leave this screen; the import keeps going on ${computer}.`,
+  done: (count: number) => `Done: ${count} imported`,
+  readOnly: (count: number) => `${count} read-only`,
+  failed: (count: number) => (count === 1 ? "1 couldn't be imported" : `${count} couldn't be imported`),
+  doneBody: "They're in your sessions list, under their projects.",
+  showSessions: 'Show sessions',
+  tooOldTitle: (computer: string) => `Update Ghostex on ${computer}`,
+  tooOldBody: "This computer's Ghostex is too old to import chats. Update it, then try again.",
+  off: "Read chats from outside Ghostex is off (Settings > Accounts), so Ghostex doesn't read Claude Code, the Claude desktop app or T3 Code. Turn it on to import their chats.",
+  tryAgain: 'Try again',
+} as const);
+
 export const ApprovalsCopy = localized({
   title: (computer: string) => `Approvals on ${computer}`,
   open: 'Approvals',

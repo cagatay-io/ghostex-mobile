@@ -1,0 +1,294 @@
+/**
+ * Import from computer (the ☰ menu's row): the computer's chats in Claude Code, the Claude desktop
+ * app and T3 Code, counted with Import Chats' defaults, an Import button, then the import's progress
+ * and its end. The import runs on the computer (src/importChats/client.ts), so leaving this screen
+ * does not stop it; opening the screen again while it runs shows its progress.
+ *
+ * CDXC:ChatImport 2026-12-04 DECISION: the user picked "phone screen" (Q6016) on the phone import page,
+ * drawn as four states: Ready, Importing, Done, and "Update Ghostex on <computer>" for a computer whose
+ * Ghostex has no Import Chats.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AGENT_ICONS } from '../assets/agentIcons.generated';
+import { agentAccent } from '../chat/native/composer/agentColors';
+import { SetupButton } from '../components/onboarding/SetupPrimitives';
+import { CircleCheckGlyph, InfoGlyph } from '../components/sessions/icons';
+import { ImportChatsCopy } from '../copy';
+import {
+  ImportTooOldError,
+  readImportProgress,
+  scanImportableChats,
+  startChatImport,
+  type ImportProgress,
+  type ImportScan,
+} from '../importChats/client';
+import { machineDisplayLabel, useMachinesStore } from '../machines/store';
+import type { RootStackParamList } from '../navigation/types';
+import { useAppearance, type Appearance } from '../theme/useAppearance';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'ImportChats'>;
+
+const POLL_MS = 700;
+
+type Stage =
+  | { kind: 'looking' }
+  | { kind: 'ready'; scan: ImportScan }
+  | { kind: 'importing'; jobId: number; progress: ImportProgress | null }
+  | { kind: 'done'; progress: ImportProgress }
+  | { kind: 'tooOld' }
+  | { kind: 'error'; message: string };
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+export default function ImportChatsScreen({ navigation, route }: Props) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const { machineId } = route.params;
+  const machine = useMachinesStore((state) => state.machines.find((record) => record.id === machineId) ?? null);
+  const computer = machine === null ? machineId : machineDisplayLabel(machine);
+  const [stage, setStage] = useState<Stage>({ kind: 'looking' });
+  const [starting, setStarting] = useState(false);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+
+  const fail = useCallback((error: unknown) => {
+    if (!mounted.current) return;
+    setStage(error instanceof ImportTooOldError ? { kind: 'tooOld' } : { kind: 'error', message: messageOf(error) });
+  }, []);
+
+  const look = useCallback(async () => {
+    if (machine === null) return;
+    setStage({ kind: 'looking' });
+    try {
+      const scan = await scanImportableChats(machine);
+      if (!mounted.current) return;
+      // An import already running there (started here earlier, or on the computer): follow it.
+      setStage(
+        scan.progress.state === 'running'
+          ? { kind: 'importing', jobId: scan.progress.jobId, progress: scan.progress }
+          : { kind: 'ready', scan },
+      );
+    } catch (error) {
+      fail(error);
+    }
+  }, [machine, fail]);
+
+  useEffect(() => {
+    void look();
+  }, [look]);
+
+  // Follows the running import until it ends.
+  const importingJob = stage.kind === 'importing' ? stage.jobId : null;
+  useEffect(() => {
+    if (importingJob === null || machine === null) return;
+    let stopped = false;
+    const timer = setInterval(() => {
+      void readImportProgress(machine)
+        .then((progress) => {
+          if (stopped || !mounted.current || progress.jobId < importingJob) return;
+          setStage(
+            progress.state === 'running'
+              ? { kind: 'importing', jobId: importingJob, progress }
+              : { kind: 'done', progress },
+          );
+        })
+        .catch(() => undefined);
+    }, POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [importingJob, machine]);
+
+  const start = async (scan: ImportScan) => {
+    if (machine === null) return;
+    setStarting(true);
+    try {
+      const started = await startChatImport(machine, scan.progress.jobId);
+      if (!mounted.current) return;
+      setStage({ kind: 'importing', jobId: started.jobId, progress: null });
+      void started.failure.then(async (error) => {
+        // Over SSH the command also fails when some chats could not be imported: its end shows them.
+        const progress = await readImportProgress(machine).catch(() => null);
+        if (!mounted.current) return;
+        if (progress !== null && progress.jobId >= started.jobId && progress.state !== 'running') {
+          setStage({ kind: 'done', progress });
+        } else {
+          fail(error);
+        }
+      });
+    } catch (error) {
+      fail(error);
+    } finally {
+      if (mounted.current) setStarting(false);
+    }
+  };
+
+  const body = (() => {
+    switch (stage.kind) {
+      case 'looking':
+        return (
+          <View style={styles.center}>
+            <Text style={styles.sub}>{ImportChatsCopy.looking}</Text>
+          </View>
+        );
+      case 'ready': {
+        const { scan } = stage;
+        if (!scan.allowed) {
+          return (
+            <View style={styles.center}>
+              <Text style={styles.sub}>{ImportChatsCopy.off}</Text>
+            </View>
+          );
+        }
+        const sources = scan.sources.filter((source) => source.detected);
+        return (
+          <>
+            <Text style={styles.sub}>{ImportChatsCopy.chatsOn(computer)}</Text>
+            {sources.length > 0 ? (
+              <View style={styles.card}>
+                {sources.map((source, index) => (
+                  <View key={source.id} style={[styles.source, index > 0 ? styles.sourceLine : null]}>
+                    <SourceLogo id={source.id} appearance={appearance} />
+                    <Text style={styles.sourceName} numberOfLines={1}>
+                      {source.name}
+                    </Text>
+                    <Text style={styles.count}>{ImportChatsCopy.chats(source.new)}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Text style={styles.sub}>{scan.chats > 0 ? ImportChatsCopy.defaults : ImportChatsCopy.nothingNew}</Text>
+            {scan.chats > 0 ? (
+              <SetupButton
+                variant="primary"
+                label={ImportChatsCopy.importButton(scan.chats)}
+                busy={starting}
+                onPress={() => void start(scan)}
+              />
+            ) : null}
+            <Text style={styles.sub}>{ImportChatsCopy.cloudNote}</Text>
+          </>
+        );
+      }
+      case 'importing': {
+        const done = stage.progress?.done ?? 0;
+        const total = stage.progress?.total ?? 0;
+        return (
+          <View style={styles.center}>
+            <Text style={styles.big}>{ImportChatsCopy.importing(done, total)}</Text>
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${total > 0 ? Math.round((done / total) * 100) : 0}%` }]} />
+            </View>
+            <Text style={styles.sub}>{ImportChatsCopy.keepsGoing(computer)}</Text>
+          </View>
+        );
+      }
+      case 'done': {
+        const { progress } = stage;
+        const extra = [
+          progress.readOnly > 0 ? ImportChatsCopy.readOnly(progress.readOnly) : null,
+          progress.failed > 0 ? ImportChatsCopy.failed(progress.failed) : null,
+        ].filter((line): line is string => line !== null);
+        return (
+          <View style={styles.center}>
+            <View style={styles.bigRow}>
+              <CircleCheckGlyph size={18} color={appearance.foreground} />
+              <Text style={styles.big}>{ImportChatsCopy.done(progress.imported)}</Text>
+            </View>
+            {extra.length > 0 ? <Text style={styles.sub}>{extra.join(' · ')}</Text> : null}
+            <Text style={styles.sub}>{ImportChatsCopy.doneBody}</Text>
+            <SetupButton label={ImportChatsCopy.showSessions} onPress={() => navigation.goBack()} />
+          </View>
+        );
+      }
+      case 'tooOld':
+        return (
+          <View style={styles.center}>
+            <View style={styles.bigRow}>
+              <InfoGlyph size={18} color={appearance.foreground} />
+              <Text style={styles.big}>{ImportChatsCopy.tooOldTitle(computer)}</Text>
+            </View>
+            <Text style={styles.sub}>{ImportChatsCopy.tooOldBody}</Text>
+          </View>
+        );
+      case 'error':
+        return (
+          <View style={styles.center}>
+            <Text style={styles.sub}>{stage.message}</Text>
+            <SetupButton label={ImportChatsCopy.tryAgain} onPress={() => void look()} />
+          </View>
+        );
+    }
+  })();
+
+  return (
+    <SafeAreaView style={styles.page} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.content}>{body}</ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** The app's logo at the row's size: Claude's mark in its colour, T3 Code's letters on an outlined tile. */
+function SourceLogo({ id, appearance }: { id: string; appearance: Appearance }) {
+  if (id === 't3Code') {
+    return (
+      <View style={[logoStyles.tile, { borderColor: appearance.border }]}>
+        <Svg width={12} height={12} viewBox="0 0 128 128">
+          <Path d={T3_CODE_PATH} fill={appearance.foreground} />
+        </Svg>
+      </View>
+    );
+  }
+  const Claude = AGENT_ICONS.claude;
+  return Claude === undefined ? <View style={logoStyles.tile} /> : <Claude size={18} color={agentAccent('claude', appearance.light)} />;
+}
+
+/** apps/desktop/assets/modals/import-chats/t3-code.svg in the Ghostex repo. */
+const T3_CODE_PATH =
+  'M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z';
+
+const logoStyles = StyleSheet.create({
+  tile: {
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
+const createStyles = (appearance: Appearance) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: appearance.background },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24, gap: 12 },
+    center: { flex: 1, justifyContent: 'center', gap: 12 },
+    sub: { fontSize: 13, lineHeight: 18, color: appearance.muted },
+    card: {
+      borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: appearance.border,
+      backgroundColor: appearance.card,
+    },
+    source: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12 },
+    sourceLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: appearance.border },
+    sourceName: { flex: 1, minWidth: 0, fontSize: 15, color: appearance.foreground },
+    count: { fontSize: 14, color: appearance.muted },
+    big: { flexShrink: 1, fontSize: 17, fontWeight: '600', color: appearance.foreground },
+    bigRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    track: { height: 4, borderRadius: 2, backgroundColor: appearance.neutralFill, overflow: 'hidden' },
+    fill: { height: '100%', borderRadius: 2, backgroundColor: appearance.foreground, opacity: 0.62 },
+  });

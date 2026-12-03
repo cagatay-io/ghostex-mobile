@@ -1,0 +1,145 @@
+/**
+ * Import from computer: the computer's own Import Chats (gxserver `/api/scanImportableChats`,
+ * `/api/startChatImport`, `/api/readChatImportProgress`), run from the phone with the import's defaults
+ * (last 30 days, folders that still exist, new chats only): the phone sends no filters, so it brings in
+ * exactly what the computer's Import Chats would with its defaults.
+ *
+ * Over the computer's warm link first; a computer reached only over SSH runs the same import through
+ * `ghostex import-chats` there. A computer whose Ghostex has no Import Chats answers `notFound` (the link)
+ * or an unknown command (SSH), which the screen shows as "update Ghostex on the computer".
+ *
+ * CDXC:ChatImport 2026-12-04 DECISION: the user picked "phone screen" for Import from computer (Q6016): the
+ * phone shows the computer's counts per app, Import, progress and done, and the import runs on the computer.
+ * SEE-ALSO: server/src/server/chat_import_http.rs in the Ghostex repo.
+ */
+
+import { chatMachineLink } from '../chat/rust/machine-link';
+import { runGhostexCli } from '../components/sessions/cli';
+import type { MachineConnectionTarget } from '../machines/credentials';
+
+const READ_TIMEOUT_MS = 45_000;
+/** `ghostex import-chats run` waits on the computer until the import is done. */
+const RUN_TIMEOUT_MS = 30 * 60_000;
+
+export type ImportSource = { id: string; name: string; detected: boolean; new: number };
+
+export type ImportProgress = {
+  jobId: number;
+  state: 'idle' | 'running' | 'done' | 'failed';
+  total: number;
+  done: number;
+  imported: number;
+  readOnly: number;
+  failed: number;
+};
+
+export type ImportScan = {
+  allowed: boolean;
+  sources: ImportSource[];
+  /** The chats an import with the defaults brings in. */
+  chats: number;
+  progress: ImportProgress;
+};
+
+/** The computer's Ghostex has no Import Chats yet. */
+export class ImportTooOldError extends Error {}
+
+const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+
+function readProgress(raw: unknown): ImportProgress {
+  const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const state = value.state;
+  return {
+    jobId: num(value.jobId),
+    state: state === 'running' || state === 'done' || state === 'failed' ? state : 'idle',
+    total: num(value.total),
+    done: num(value.done),
+    imported: num(value.imported),
+    readOnly: num(value.readOnly),
+    failed: num(value.failed),
+  };
+}
+
+function readScan(raw: unknown): ImportScan {
+  const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const sources = Array.isArray(value.sources) ? value.sources : [];
+  return {
+    allowed: value.allowed !== false,
+    sources: sources.flatMap((source): ImportSource[] => {
+      if (typeof source !== 'object' || source === null) return [];
+      const entry = source as Record<string, unknown>;
+      if (typeof entry.id !== 'string') return [];
+      return [
+        {
+          id: entry.id,
+          name: typeof entry.name === 'string' ? entry.name : entry.id,
+          detected: entry.detected === true,
+          new: num(entry.new),
+        },
+      ];
+    }),
+    chats: num(value.chats),
+    progress: readProgress(value.progress),
+  };
+}
+
+/** One call over the warm link: its result, or `null` when the computer has no warm link (SSH only). */
+async function overLink(machine: MachineConnectionTarget, method: string, timeoutMs: number): Promise<unknown> {
+  const link = chatMachineLink(machine);
+  if ((await link.route()) !== 'socket') return null;
+  const sent = await link.request(method, {}, timeoutMs);
+  if (sent.kind !== 'answered') return null;
+  if (sent.answer.error !== null) {
+    if (sent.answer.error.code === 'notFound') throw new ImportTooOldError();
+    throw new Error(sent.answer.error.message);
+  }
+  return sent.answer.result ?? {};
+}
+
+/** `ghostex import-chats <action> --json` over SSH. */
+async function overSsh(machine: MachineConnectionTarget, action: string, timeoutMs: number): Promise<unknown> {
+  try {
+    const reply = await runGhostexCli(machine, `ghostex import-chats ${action} --json`, { timeoutMs });
+    return reply.json ?? {};
+  } catch (error) {
+    const raw = (error as { raw?: string }).raw ?? (error instanceof Error ? error.message : String(error));
+    if (/Unknown command: import-chats/u.test(raw)) throw new ImportTooOldError();
+    throw error;
+  }
+}
+
+export async function scanImportableChats(machine: MachineConnectionTarget): Promise<ImportScan> {
+  const answer = await overLink(machine, 'scanImportableChats', READ_TIMEOUT_MS);
+  return readScan(answer ?? (await overSsh(machine, 'scan', READ_TIMEOUT_MS)));
+}
+
+export async function readImportProgress(machine: MachineConnectionTarget): Promise<ImportProgress> {
+  const answer = await overLink(machine, 'readChatImportProgress', READ_TIMEOUT_MS);
+  return readProgress(answer ?? (await overSsh(machine, 'progress', READ_TIMEOUT_MS)));
+}
+
+export type StartedImport = {
+  /** The import's job: progress with this job id (or a later one) is this import's. */
+  jobId: number;
+  /** Over SSH, settles with the error when `ghostex import-chats run` fails; never settles over the link. */
+  failure: Promise<Error>;
+};
+
+/**
+ * Starts the import with the defaults. Over the link it returns at once (follow it with
+ * `readImportProgress`); over SSH `ghostex import-chats run` waits until it is done, so it is left
+ * running while the screen reads the progress. `lastJobId`: the job the scan's progress named.
+ */
+export async function startChatImport(machine: MachineConnectionTarget, lastJobId: number): Promise<StartedImport> {
+  const never = new Promise<Error>(() => undefined);
+  const answer = await overLink(machine, 'startChatImport', READ_TIMEOUT_MS);
+  if (answer !== null) {
+    const jobId = num((answer as Record<string, unknown>).jobId);
+    return { jobId: jobId > 0 ? jobId : lastJobId + 1, failure: never };
+  }
+  const failure = overSsh(machine, 'run', RUN_TIMEOUT_MS).then(
+    () => never,
+    (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+  );
+  return { jobId: lastJobId + 1, failure };
+}

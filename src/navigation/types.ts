@@ -173,6 +173,8 @@ export type RootStackParamList = {
   CliProxyStatus: { machineId?: string } | undefined;
   /** Approvals (GitHub #495): the requests waiting on a computer for its owner, approved with Face ID / fingerprint. */
   Approvals: { machineId: string };
+  /** Import from computer: that computer's Import Chats, run from the phone (src/screens/ImportChatsScreen.tsx). */
+  ImportChats: { machineId: string };
   /** Connect to another computer: the computer page's last More row, a Connect for each other computer on this phone. */
   LinkComputers: { machineId: string };
   ExtraKeysEditor: undefined;
