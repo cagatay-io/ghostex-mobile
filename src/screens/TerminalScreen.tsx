@@ -129,7 +129,7 @@ import { acknowledgeSessionAttention } from '../terminal/attention';
 import { useTerminalStore, type TerminalTab } from '../terminal/sessions';
 import { toggleSessionView, useSavedChatView } from '../terminal/terminalHold';
 import { setChatGridSessionKey } from '../terminal/chatGridClaim';
-import { setMountedSessionKeys } from '../terminal/zmxDisplay';
+import { coverTerminalUntilCaughtUp, setMountedSessionKeys, useTerminalCatchUpStore } from '../terminal/zmxDisplay';
 import { colorWithOpacity, GhostexPalette } from '../theme/palette';
 import { useStatusBarStyle } from '../theme/statusBar';
 import { terminalChrome } from '../theme/terminalColours';
@@ -505,6 +505,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
   }, [readAloudKey, readAloudTitle]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => () => {
+      coverTerminalUntilCaughtUp(null);
       setMountedSessionKeys(null, null);
       setChatGridSessionKey(null);
       setReadAloudOnScreen(null);
@@ -677,10 +678,16 @@ export default function TerminalScreen({ navigation, route }: Props) {
   // session's chat), the chat view its own; none while another screen is on top.
   const mountedPaneSessionKey =
     twoPanes !== null && isFocused && panes.paneSessionKey !== paneChatKey ? panes.paneSessionKey : null;
+  // The terminal shown on its own stays covered after it is shown until it has caught up (zmxDisplay.ts).
+  const coveredTerminalSessionKey = twoPanes === null ? mountedTerminalSessionKey : null;
+  const terminalCatchingUp = useTerminalCatchUpStore(
+    (state) => state.catchingUp !== null && state.catchingUp === coveredTerminalSessionKey,
+  );
   useEffect(() => {
+    coverTerminalUntilCaughtUp(coveredTerminalSessionKey);
     setMountedSessionKeys(mountedTerminalSessionKey, mountedChatSessionKey, mountedPaneSessionKey);
     setChatGridSessionKey(mountedChatSessionKey);
-  }, [mountedTerminalSessionKey, mountedChatSessionKey, mountedPaneSessionKey]);
+  }, [coveredTerminalSessionKey, mountedTerminalSessionKey, mountedChatSessionKey, mountedPaneSessionKey]);
   // The pad's room: the terminal area within the window's safe area across (in landscape the area runs under the
   // screen's rounded corners and the camera), and the header above it where the open pad needs that (`padReach`).
   // In the laptop pose only the part above the fold.
@@ -1721,6 +1728,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             onRetry={() => void reopenTab(activeTab)}
             onReconnect={() => void reopenTab(activeTab)}
             onResetConnection={() => void useInventoryStore.getState().retryMachine(activeTab.machineId)}
+            catchingUp={terminalCatchingUp}
             // Laptop pose: Retry and Reconnect above the fold, never on it; "Connecting..." clear of the not-sent sign.
             contentBottom={Math.max(foldAboveAreaBottom, notSentHeight > 0 ? notSentBottom + notSentHeight + 12 : 0)}
             swipe={chatTabSwipe}
