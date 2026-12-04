@@ -257,7 +257,7 @@ export default function CostView({
                     if (first !== undefined) setSheet({ model: first.model, agent: first.agent, editing: true });
                   }}
                 >
-                  <Text style={styles.note}>
+                  <Text style={[styles.note, styles.flush]}>
                     {UsageCopy.unpricedNote(share(unpriced, sumTokens(view.total)), tokens(sumTokens(view.total)))}{' '}
                     <Text style={styles.link}>{UsageCopy.setPrices}</Text>
                   </Text>
@@ -629,6 +629,8 @@ const createStyles = (appearance: Appearance) =>
     big: { color: appearance.foreground, fontSize: 32, fontWeight: '700' },
     sub: { color: appearance.muted, fontSize: 13 },
     note: { color: appearance.muted, fontSize: 12, lineHeight: 17, paddingHorizontal: 4 },
+    /** Inside the total block, which is already inset. */
+    flush: { paddingHorizontal: 0 },
     link: { color: appearance.foreground, textDecorationLine: 'underline' },
     card: { gap: 8, padding: 12, borderRadius: GhostexRadii.section, backgroundColor: appearance.card },
     cardHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
