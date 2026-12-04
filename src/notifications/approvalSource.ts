@@ -12,9 +12,10 @@
  *   permission prompt on its screen (`terminalNotice` of kind `permissionPrompt` with rows) where it stands in for that
  *   card: the chat core hides the hook's card while a screen card with rows owns the agent's input (gx-chat-core
  *   `questions/gates.rs`, `question_card_visible`), so the screen card is the one the chat shows. Such an approval
- *   has a request only while the hook's approval with its `toolUseId` stands beside the screen card and the screen
- *   card's Yes row and No row are each exactly one row whose answer is the screen choice naming that notice; Approve
- *   and Deny then answer those rows (`answerTransport.ts`). Any other notice has no request here.
+ *   has a request only while the hook's approval with its `toolUseId` stands beside the screen card, the command the
+ *   screen card draws is the hook approval's command (line breaks and spaces aside, neither cut by gxserver), and the
+ *   screen card's Yes row and No row are each exactly one row whose answer is the screen choice naming that notice;
+ *   Approve and Deny then answer those rows (`answerTransport.ts`). Any other notice has no request here.
  * - Answerable with exact buttons only where the computer's gxserver refuses an answer that names a card no longer
  *   shown, on Allow and on Deny (`gxserverBindsNamedAnswers`). The command is the text the app's card shows (the
  *   prompt's `summary`), carried only for an answerable request; nothing else of the card travels.
@@ -24,12 +25,14 @@
  * CDXC:Notifications 2026-12-04 WHY: Claude Code's screen card hides the hook's card, so without it here its approvals
  * would show "Needs you" without Approve or Deny. The widget and Live Activity buttons send what the shown screen card
  * would send (`terminalChoice` with `noticeDetectedAt`); when the choice is no longer on the screen, the answer fails
- * instead of typing a key.
+ * instead of typing a key. The buttons stand on the screen card only while its command matches the hook approval's
+ * command, line breaks and spaces not counting, checked when the buttons are shown and when the answer is sent;
+ * otherwise "Needs you" without buttons.
  *
  * Kept free of React Native so the rules are testable under `bun test`; `approvals.ts` wires it to the stores.
  */
 
-import { arr, num, obj, str } from '../chat/native/cards/json';
+import { arr, num, obj, str, type JsonRecord } from '../chat/native/cards/json';
 import type { ChatDocument } from '../chat/rust/document';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import {
@@ -120,8 +123,36 @@ function screenRows(document: ApprovalDocument): ScreenRows | null {
 }
 
 /**
+ * Whether the screen card asks the hook approval's command: the command the chat core draws on it (`approval.code`,
+ * Claude Code's panel as gxserver read it, `permissionRequest.content`) is the hook's `summary`, line breaks and spaces
+ * aside, and gxserver cut neither.
+ *
+ * CDXC:Notifications 2026-12-04 WHY:
+ * The buttons show the hook approval's command, but a tap answers the screen card shown when it is sent, and Claude
+ * Code's screen prompt names no tool call. A hook card can stand on after its call is gone (gxserver
+ * `session_chat_approval_call.rs`), so beside the next call's prompt the widget would show one command while Approve
+ * allowed another. Line breaks and spaces do not count because Claude wraps a long command across the panel's rows,
+ * also inside a word, and gxserver keeps each row as a line once it has taken off Claude's `│` gutter
+ * (`session_chat_claude_permission.rs`). A command gxserver cut (`summaryCutAt` on the hook's approval, `codeCut` on
+ * the screen card) gets no buttons rather than a comparison of what is left: the hook's summary keeps 2,000 characters
+ * at each end, the panel its first 54 and last 26 lines, so the two leave out different parts; two commands alike at
+ * both ends but not in the middle would pass, the case gxserver's own cut guards against
+ * (`session_chat_approval_cut.rs`), and a cut text could read exactly as another command that writes the count line
+ * itself. Only commands over 4,000 characters or 80 lines are cut; their row says "Needs you", answered in the app or
+ * on the computer.
+ */
+function screenAsksHookCommand(document: ApprovalDocument, prompt: JsonRecord | null): boolean {
+  const approval = obj(obj(document.terminalNotice)?.approval);
+  const cut = num(prompt, 'summaryCutAt') !== null || str(approval, 'codeCut').length > 0;
+  const screenCommand = str(approval, 'code').replace(/\s+/gu, '');
+  return !cut && screenCommand.length > 0 && screenCommand === str(prompt, 'summary').replace(/\s+/gu, '');
+}
+
+/**
  * The hook's approval as the chat shows it (not restoring an answer), with the id of the call that asked: on its own
- * card, or on Claude Code's screen card that hides it (`screenRows`); null for anything else.
+ * card, or on Claude Code's screen card that hides it while asking the same command (`screenRows`,
+ * `screenAsksHookCommand`); null for anything else. The transport reads it again when it sends, so both checks hold
+ * then too.
  */
 export function shownApproval(document: ApprovalDocument | null): ShownApproval | null {
   if (document === null) return null;
@@ -133,7 +164,7 @@ export function shownApproval(document: ApprovalDocument | null): ShownApproval 
   const hook = { requestId, tool: str(prompt, 'tool'), command: str(prompt, 'summary') };
   if (card.visible === true) return { ...hook, busy: card.busy, screen: null };
   const screen = screenRows(document);
-  if (screen === null) return null;
+  if (screen === null || !screenAsksHookCommand(document, prompt)) return null;
   // Held as the screen card itself is held (the chat's notice card): while an answer to it is on its way.
   return { ...hook, busy: card.busy || document.approvalPending?.card === 'notice', screen };
 }

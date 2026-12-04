@@ -7,7 +7,8 @@
  *   no longer shows (`gxserverBindsNamedAnswers`).
  * - The chat must show exactly the tapped request: the hook's approval with the tapped `toolUseId`, not sending an
  *   answer of its own, with its command text, on its own card or on Claude Code's screen card that stands in for it
- *   (`shownApproval`). Any other card, also one that replaced it between the tap and now, is left unanswered.
+ *   while asking that same command (`shownApproval`), read again at the moment of sending. Any other card, also one
+ *   that replaced it between the tap and now, is left unanswered.
  * - The answer is the one the shown card sends. The hook's card names itself (`toolUseId`, tool and command), on
  *   Approve and on Deny, so gxserver refuses it when the session asks something else by the time it arrives. The
  *   screen card picks its Yes or No row (`terminalChoice`, `choiceIndex`) and names its notice (`noticeDetectedAt`),
