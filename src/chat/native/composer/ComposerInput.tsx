@@ -36,6 +36,7 @@ import {
 
 import GhostexImageIntakeView from '../../../../modules/ghostex-native/src/GhostexImageIntakeView';
 import type { ComposerModelState } from '../../rust/composer';
+import { insertedRun, isLongPaste, LONG_PASTE_BYTES } from '../../rust/longPaste';
 import { uploadTokenOfPath, type UploadTokenState } from '../../rust/uploadTokens';
 import type { RustChat } from '../../rust/useRustChat';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -140,6 +141,11 @@ export const ComposerInput = forwardRef<
     onImages: (event: { nativeEvent: unknown }) => void;
     /** A quote pill was held (its words selected by a long press): its menu opens. */
     onHoldQuote?: (reference: ComposerReference) => void;
+    /**
+     * One edit put in text past the long-paste limit (`longPaste.ts`): `text` replaced `[start, end)` of `before`,
+     * the draft before it. The host takes it out again and attaches it as a file.
+     */
+    onLongPaste?: (text: string, before: string, start: number, end: number) => void;
   }
 >(function ComposerInput(
   {
@@ -157,6 +163,7 @@ export const ComposerInput = forwardRef<
     onCaret,
     onImages,
     onHoldQuote,
+    onLongPaste,
   },
   ref,
 ) {
@@ -366,6 +373,17 @@ export const ComposerInput = forwardRef<
     onTextChange(result.text.draft);
     input.edited(result.text.draft, caretInDraft);
     onCaret(result.draftCaret);
+    // A paste past the long-paste limit (no keyboard types 32 KB in one edit): the host swaps it for a file.
+    if (onLongPaste !== undefined && result.text.draft.length - before.draft.length > LONG_PASTE_BYTES / 4) {
+      const run = insertedRun(before.draft, result.text.draft);
+      if (run !== null && isLongPaste(run.inserted)) {
+        const draftBefore = before.draft;
+        // After this edit has rendered: a replace made inside the text field's own change event is dropped by the
+        // field, which then keeps showing the pasted text although the draft holds the file's reference (seen on
+        // Android, a system Paste of 40 KB).
+        setTimeout(() => onLongPaste(run.inserted, draftBefore, run.start, run.end), 0);
+      }
+    }
   };
 
   const onSelectionChange = (event: TextInputSelectionChangeEvent): void => {

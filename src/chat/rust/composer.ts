@@ -144,6 +144,11 @@ export class ComposerModel {
 
   /** A hash of the key-looking text the user last confirmed with a second Send, so a Retry of it goes at once. */
   private secretConfirmed: number | null = null;
+  /**
+   * References (`](path)`) to long pastes whose text looks like a key (`longPaste.ts`): the chat box holds only the
+   * file's reference, so Send's key warning looks for these too, as desktop's does (`secret_send_warning.rs`).
+   */
+  private secretReferences: string[] = [];
 
   /** When the Ask-on-Enter compact prompt opened, to ignore a rapid double-tap on Send. */
   private compactPromptOpenedAt: number | null = null;
@@ -308,7 +313,8 @@ export class ComposerModel {
     }
     // Text that looks like a key waits for a second Send of the same, unedited text (`secretLike.ts`). A second Send
     // within half a second is the same tap (a double tap), and a Retry of text already confirmed does not ask again.
-    if (looksLikeSecret(sent) && textHash(sent) !== this.secretConfirmed) {
+    this.secretReferences = this.secretReferences.filter((path) => this.state.text.includes(`](${path})`));
+    if ((looksLikeSecret(sent) || this.secretReferences.length > 0) && textHash(sent) !== this.secretConfirmed) {
       const held = this.state.secretHeld;
       const warned = held !== null && held.draftId === this.state.draftId && held.revision === this.state.revision;
       if (!warned || held === null) {
@@ -435,6 +441,11 @@ export class ComposerModel {
     // The box takes the keyboard after a pick, as it did when the reference landed.
     this.hooks.onFocusRequested();
     return uploads.map((upload) => upload.token);
+  }
+
+  /** A long paste that looks like a key went in as the file at `path` (its stand-in's, then the landed one). */
+  noteSecretReference(path: string): void {
+    if (!this.secretReferences.includes(path)) this.secretReferences.push(path);
   }
 
   /** A failed upload goes up again (Send): its stand-in shows it on its way. */
