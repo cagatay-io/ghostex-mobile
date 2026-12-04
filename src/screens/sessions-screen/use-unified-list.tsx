@@ -163,15 +163,8 @@ type TileItem = Extract<UnifiedListItem, { kind: 'card' | 'slim' | 'thread' }>;
 
 /** The most urgent status among rows and every thread under them, which a folded project header shows (desktop groups.rs `most_urgent`). */
 function mostUrgent(rows: UnifiedRow<GhostexSession>[]): UnifiedStatus | null {
-  // A worker counts only its red dot while it waits on the user alone (gx-core `counted_unified_status`,
-  // coordinatorTree.ts `isWorker`).
-  const counted = (inTree: UnifiedRow<GhostexSession>): UnifiedStatus | null => {
-    const session = inTree.session;
-    if (!staysUnderCoordinator(session) || session.isBrowser) return inTree.status;
-    if (session.needsUserOnly !== true) return null;
-    return session.awaitingApproval ? 'Approval' : 'Failed';
-  };
-  const statuses = new Set(rows.flatMap((row) => rowsInTree(row).map(counted)));
+  // A worker's status is already only its red dot (build.ts `unifiedRowStatus`).
+  const statuses = new Set(rows.flatMap((row) => rowsInTree(row).map((inTree) => inTree.status)));
   return (['Approval', 'Question', 'Failed', 'Done', 'Working'] as const).find((status) => statuses.has(status)) ?? null;
 }
 
