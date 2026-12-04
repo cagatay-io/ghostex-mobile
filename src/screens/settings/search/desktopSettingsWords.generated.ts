@@ -217,6 +217,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "claudePromptSuggestions": {
+    "title": "Suggested prompts",
+    "subtitle": "After each reply in a Native chat, Claude guesses your next message: the empty chat box shows it as faint text (Tab puts it in the box), and the phone shows it as a pill above the chat box. Ghostex turns them on or off for its Claude chats, whatever Claude Code's own setting says. Turning it off hides them right away; turning it on applies to Claude sessions started or resumed after you change it.",
+    "options": [],
+    "keywords": []
+  },
   "collabEnabled": {
     "title": "Ghostex Collab",
     "subtitle": "Collab is installed on this computer (Settings > Extensions installs it, with Touch ID or your system's equivalent; this page shows only once it is). Share is in each chat's header, and each share asks for your approval. Uninstall ends every share at once and removes Collab from this computer; it never asks.",
@@ -795,14 +801,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "sidebarTheme": {
-    "title": "Appearance",
-    "subtitle": "Follow the system appearance by default, or choose Light or Dark.",
+    "title": "Ghostex uses",
+    "subtitle": "Dark shows the Dark setup, Light the Light setup, and Auto follows your computer's light or dark mode.",
     "options": [
       "Dark",
       "dark-2",
       "Light",
       "plain-light",
-      "System",
+      "Auto",
       "system"
     ],
     "keywords": []
