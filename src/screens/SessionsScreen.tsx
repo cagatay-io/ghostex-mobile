@@ -1914,7 +1914,9 @@ export default function SessionsScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Usage', { machineId: machine.id })}
           >
             <GaugeGlyph size={20} color={sidebarAppearance.foreground} />
-            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>{PanesCopy.usageType}</Text>
+            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]} numberOfLines={1}>
+              {PanesCopy.usageType}
+            </Text>
           </Pressable>
         ) : null}
         <Pressable
