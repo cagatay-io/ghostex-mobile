@@ -15,6 +15,8 @@ import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { COMMAND_ICONS } from '../assets/tablerIcons.generated';
 import ActionSheet from '../components/common/ActionSheet';
 import SegmentedStrip from '../components/common/SegmentedStrip';
+import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
+import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { UsageCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -40,7 +42,7 @@ import {
   type ComputerAnswer,
   type CostView as CostViewModel,
   type ModelRow,
-  type Price,
+  type PriceEntry,
   type UsageAgent,
   type UsageComputer,
   type UsageMetric,
@@ -60,12 +62,20 @@ type Breakdown = 'model' | 'day' | 'computer';
 export default function CostView({
   metric,
   horizontalInset,
+  barEdges,
 }: {
   metric: UsageMetric;
   horizontalInset: { left: number; right: number };
+  /** Full screen: the list scrolls under the side bar to the window's edges, as Limits does. */
+  barEdges: boolean;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const padding = useMemo(
+    () => ({ paddingLeft: PADDING + horizontalInset.left, paddingRight: PADDING + horizontalInset.right }),
+    [horizontalInset.left, horizontalInset.right],
+  );
+  const edges = useScrollToBarEdges(padding, barEdges ? null : NO_BAR_INSETS);
   const machines = useMachinesStore((state) => state.machines);
   const paired = useMemo(() => machines.filter((machine) => machine.disabled !== true), [machines]);
   // The computers asked, as a key that only changes when one is paired, removed or turned off (a connection's
@@ -93,7 +103,10 @@ export default function CostView({
       );
       for (const id of ids) {
         const target = machineTargetFor(id);
-        if (target === null) continue;
+        if (target === null) {
+          setAnswers((current) => ({ ...current, [id]: { kind: 'failed', message: UsageCopy.noConnection } }));
+          continue;
+        }
         const once = (fresh: boolean) => {
           readCostSummary(target, period, fresh).then(
             (state) => {
@@ -144,7 +157,7 @@ export default function CostView({
     sheet === null ? null : (view.models.find((row) => row.model === sheet.model && row.agent === sheet.agent) ?? null);
 
   const savePrice = useCallback(
-    async (name: string, price: Price | null) => {
+    async (name: string, price: PriceEntry | null) => {
       // Every computer that answered prices the model the same way, as the computer's prices editor does.
       const targets = computers
         .filter((computer) => computer.state.kind === 'ready')
@@ -178,11 +191,8 @@ export default function CostView({
   return (
     <>
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.content,
-          { paddingLeft: PADDING + horizontalInset.left, paddingRight: PADDING + horizontalInset.right },
-        ]}
+        style={[styles.scroll, edges.scroll]}
+        contentContainerStyle={[styles.content, padding, edges.content]}
         onScrollBeginDrag={() => setSlot(null)}
         onTouchStart={() => {
           // A touch anywhere but the chart puts its readout away.
@@ -374,6 +384,7 @@ export default function CostView({
       <ModelSheet
         model={model}
         metric={metric}
+        hourly={view.hourly}
         totalCost={sumCost(view.total)}
         ownPrice={model === null ? null : (view.ownPrices[model.model.toLowerCase()] ?? null)}
         listPrice={model === null ? null : (view.listPrices[model.model] ?? null)}

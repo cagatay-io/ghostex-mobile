@@ -1538,6 +1538,10 @@ export const UsageCopy = localized({
     `${agent} · ${part} of cost · ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`,
   costPerDay: 'Cost per day',
   tokensPerDay: 'Tokens per day',
+  costPerHour: 'Cost per hour',
+  tokensPerHour: 'Tokens per hour',
+  /** Why a computer the phone cannot reach right now did not answer (inside `computerFailed`). */
+  noConnection: 'this phone cannot reach it right now',
   pricedList: 'Priced at the public API list',
   pricedOwn: 'Priced at your own price',
   setPrice: 'Set price',

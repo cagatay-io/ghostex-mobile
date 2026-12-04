@@ -24,15 +24,23 @@ import {
   tokens,
   type ModelRow,
   type Price,
+  type PriceEntry,
   type UsageMetric,
 } from './costSummary';
 import TypeBar from './TypeBar';
 
 const FIELDS: readonly (keyof Price)[] = ['input', 'output', 'cacheRead', 'cacheWrite'];
 
+/** A price field's text: the price rounded to 4 decimals, as the computer's prices editor fills it. */
+function fieldText(price: Price | null, key: keyof Price): string {
+  const value = price?.[key];
+  return typeof value === 'number' && Number.isFinite(value) ? String(Math.round(value * 10_000) / 10_000) : '';
+}
+
 export default function ModelSheet({
   model,
   metric,
+  hourly,
   totalCost,
   ownPrice,
   listPrice,
@@ -42,13 +50,15 @@ export default function ModelSheet({
 }: {
   model: ModelRow | null;
   metric: UsageMetric;
+  /** Today: the bars are hours. */
+  hourly: boolean;
   totalCost: number;
   ownPrice: Price | null;
   listPrice: Price | null;
   /** Opened from "Set prices": the price fields show at once. */
   startEditing: boolean;
   /** Sets (or with null removes) the own price; rejects with the computer's sentence. */
-  onSave: (model: string, price: Price | null) => Promise<void>;
+  onSave: (model: string, price: PriceEntry | null) => Promise<void>;
   onClose: () => void;
 }) {
   const appearance = useAppearance();
@@ -64,24 +74,32 @@ export default function ModelSheet({
   const [saving, setSaving] = useState(false);
   const name = model?.model ?? '';
 
-  useEffect(() => {
+  // Each time the price fields open they start from the model's price as it is now (the user's own, else the list
+  // price), so a Save or Use the list price shows at the next open.
+  const openEditor = () => {
     const start = ownPrice ?? listPrice;
     setFields({
-      input: start === null ? '' : String(start.input),
-      output: start === null ? '' : String(start.output),
-      cacheRead: start === null ? '' : String(start.cacheRead),
-      cacheWrite: start === null ? '' : String(start.cacheWrite),
+      input: fieldText(start, 'input'),
+      output: fieldText(start, 'output'),
+      cacheRead: fieldText(start, 'cacheRead'),
+      cacheWrite: fieldText(start, 'cacheWrite'),
     });
-    setEditing(startEditing);
     setError(null);
+    setEditing(true);
+  };
+
+  useEffect(() => {
     setSaving(false);
-    // A new model (or a fresh open) starts from its own or list price.
+    setError(null);
+    if (startEditing) openEditor();
+    else setEditing(false);
+    // A new model (or a fresh open) starts closed, or open when it came from Set prices.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, startEditing]);
 
   const save = (remove: boolean) => {
     if (model === null) return;
-    let price: Price | null = null;
+    let price: PriceEntry | null = null;
     if (!remove) {
       const parsed: Partial<Price> = {};
       for (const key of FIELDS) {
@@ -98,12 +116,10 @@ export default function ModelSheet({
         setError(UsageCopy.priceInputOutput);
         return;
       }
-      price = {
-        input: parsed.input,
-        output: parsed.output,
-        cacheRead: parsed.cacheRead ?? 0,
-        cacheWrite: parsed.cacheWrite ?? 0,
-      };
+      // A blank cache price is left out, as the computer's prices editor does: the computer then uses the input price.
+      price = { input: parsed.input, output: parsed.output };
+      if (parsed.cacheRead !== undefined) price.cacheRead = parsed.cacheRead;
+      if (parsed.cacheWrite !== undefined) price.cacheWrite = parsed.cacheWrite;
     }
     setSaving(true);
     setError(null);
@@ -147,10 +163,18 @@ export default function ModelSheet({
             <Tile label={UsageCopy.tile.perMillion} value={money(perMillion)} styles={styles} />
             <Tile label={UsageCopy.tile.cacheHit} value={`${Math.round(cacheHit(sum) * 100)}%`} styles={styles} />
           </View>
-          <Text style={styles.section}>{metric === 'tokens' ? UsageCopy.tokensPerDay : UsageCopy.costPerDay}</Text>
+          <Text style={styles.section}>
+            {metric === 'tokens'
+              ? hourly
+                ? UsageCopy.tokensPerHour
+                : UsageCopy.tokensPerDay
+              : hourly
+                ? UsageCopy.costPerHour
+                : UsageCopy.costPerDay}
+          </Text>
           <View style={styles.bars}>
             {bars.map((value, i) => (
-              <View key={i} style={[styles.bar, { height: `${Math.max(2, (value / barMax) * 100)}%` }]} />
+              <View key={i} style={[styles.bar, { height: `${(value / barMax) * 100}%` }]} />
             ))}
           </View>
           <Text style={styles.section}>{UsageCopy.costByType}</Text>
@@ -203,7 +227,7 @@ export default function ModelSheet({
               <Text style={styles.meta}>{priceSource}</Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setEditing(true)}
+                onPress={openEditor}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
                 <Text style={styles.buttonLabel}>{UsageCopy.setPrice}</Text>

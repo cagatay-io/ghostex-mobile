@@ -186,7 +186,11 @@ export default function UsageView({
     return (
       <FoldListFrame fold={inPane ? null : laptopFold}>
         {strip}
-        <CostView metric={tab === 'tokens' ? 'tokens' : 'cost'} horizontalInset={{ left: inset.left, right: inset.right }} />
+        <CostView
+          metric={tab === 'tokens' ? 'tokens' : 'cost'}
+          horizontalInset={{ left: inset.left, right: inset.right }}
+          barEdges={!inPane}
+        />
       </FoldListFrame>
     );
   }

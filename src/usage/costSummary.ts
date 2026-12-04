@@ -91,6 +91,9 @@ export type TypeKey = 'cacheRead' | 'output' | 'cacheWrite' | 'input';
 /** Prices per million tokens, as gxserver writes them. */
 export type Price = { input: number; output: number; cacheRead: number; cacheWrite: number };
 
+/** A price as the user typed it: a blank cache price is left out, and the computer then uses the input price. */
+export type PriceEntry = Pick<Price, 'input' | 'output'> & Partial<Pick<Price, 'cacheRead' | 'cacheWrite'>>;
+
 /** One computer's answer, as the view keeps it. */
 export type ComputerAnswer =
   | { kind: 'loading' }
@@ -137,7 +140,8 @@ export async function readCostSummary(
     return { kind: 'failed', message: answer.error.message };
   }
   const result = answer.result;
-  if (typeof result !== 'object' || result === null || !('totals' in result)) return { kind: 'outdated' };
+  const totals = typeof result === 'object' && result !== null ? (result as { totals?: unknown }).totals : undefined;
+  if (typeof totals !== 'object' || totals === null || Array.isArray(totals)) return { kind: 'outdated' };
   return { kind: 'ready', answer: result as SummaryAnswer };
 }
 
@@ -150,7 +154,11 @@ export function stillReading(state: ComputerAnswer): boolean {
  * Sets (or with `price` null, removes) the user's own price for `model` on one computer. Only the user may: the
  * computer lets a paired phone do it (`user_only_gate` in server/src/server/accounts_http.rs).
  */
-export async function setOwnPrice(machine: MachineConnectionTarget, model: string, price: Price | null): Promise<void> {
+export async function setOwnPrice(
+  machine: MachineConnectionTarget,
+  model: string,
+  price: PriceEntry | null,
+): Promise<void> {
   const answer = await sessionChatRpc(
     machine,
     'agentAccounts',
