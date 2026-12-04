@@ -1154,10 +1154,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'updates',
-    section: 'settings:updates:ota',
+    section: 'settings:updates:check',
     title: 'Over-the-air update',
     anchor: null,
-    description: 'The update the app runs, and the one waiting for a restart.',
+    description: 'The Ghostex version the app runs, and the update waiting for a restart.',
   },
   {
     page: 'updates',
@@ -1165,6 +1165,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Check for updates',
     description: 'Looks for a new app and a new over-the-air update.',
     catalog: 'updatesCheckNow',
+  },
+  {
+    page: 'updates',
+    section: 'settings:updates:releases',
+    title: 'Release notes on GitHub',
+    description: 'What changed in each version of Ghostex, on GitHub.',
+    keywords: ['changelog', 'releases', "what's new"],
   },
 
   // Advanced
