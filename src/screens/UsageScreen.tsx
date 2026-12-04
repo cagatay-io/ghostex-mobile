@@ -1,7 +1,8 @@
 /**
- * Usage full screen: a usage pane's content when the Duo folds while it is the active pane
- * (`src/panes/openFullScreen.ts`). The same body as the pane (`UsageView`), titled just Usage like the pane (the
- * computer chip and the Limits heading name the computers); Back returns to the session.
+ * Usage full screen: the Sessions bottom bar's Usage button (for the chosen computer), or a usage pane's content when
+ * the Duo folds while it is the active pane (`src/panes/openFullScreen.ts`). The same body as the pane (`UsageView`),
+ * titled just Usage like the pane (the computer chip and the Limits heading name the computers); Back returns to
+ * where it was opened from.
  */
 
 import { useMemo, useLayoutEffect } from 'react';
