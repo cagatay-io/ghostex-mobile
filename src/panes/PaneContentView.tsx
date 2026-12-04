@@ -135,6 +135,7 @@ export default function PaneContentView({
           key={content.origin}
           machineId={machineOfSessionKey(content.origin)}
           placement={{ kind: 'pane', controlInset: frame.controlInset }}
+          paneKey={`usage:${content.origin}`}
         />
       );
     case 'chooser':

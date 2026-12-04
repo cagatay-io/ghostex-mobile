@@ -162,7 +162,8 @@ export type RootStackParamList = {
    * Usage: the usage meters of a computer's Claude and Codex accounts, full screen (a usage pane's content when the
    * Duo folds).
    */
-  Usage: { machineId: string };
+  /** `paneKey`: the usage pane it was opened from, whose tab it keeps. */
+  Usage: { machineId: string; paneKey?: string };
   /**
    * Accounts: a computer's saved Claude and Codex accounts and their sign-ins, with a computer switch at the top
    * (src/accounts/). `reconnectAccountId`: the account whose sign-in starts once the accounts are read (the chat

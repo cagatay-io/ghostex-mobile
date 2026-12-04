@@ -22,7 +22,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Usage'>;
 export default function UsageScreen({ navigation, route }: Props) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const { machineId } = route.params;
+  const { machineId, paneKey } = route.params;
   const record = useMachinesStore((state) => state.machines.find((machine) => machine.id === machineId) ?? null);
   const computer = record === null ? machineId : machineDisplayLabel(record);
 
@@ -32,7 +32,12 @@ export default function UsageScreen({ navigation, route }: Props) {
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
-      <UsageView key={machineId} machineId={machineId} placement={{ kind: 'screen' }} />
+      <UsageView
+        key={machineId}
+        machineId={machineId}
+        placement={{ kind: 'screen' }}
+        paneKey={paneKey ?? `usage:screen:${machineId}`}
+      />
     </SafeAreaView>
   );
 }

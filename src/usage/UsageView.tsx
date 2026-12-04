@@ -12,6 +12,10 @@
  * and says why above it. Open means mounted: in a pane while the terminal screen shows the panes (also under a screen
  * opened over it), full screen while the Usage screen is open.
  *
+ * A strip at the top switches Limits (all of the above), Cost and Tokens (`CostView`: the computer's Usage dashboard,
+ * every paired computer added together). Each pane remembers its last tab (`usageTabStore.ts`); a new one opens on
+ * Limits. The accounts are read only while Limits shows.
+ *
  * In a pane its rows keep off a book fold (`controlInset`) and it reaches no side bar; full screen it reaches under
  * the side bar and, half folded like a laptop, ends above the fold with the lower half empty (`FoldListFrame`,
  * `foldGap.tsx`), as the Settings pages and the app's other scroll view pages do.
@@ -41,7 +45,11 @@ import type { PaneBarInset } from '../panes/geometry';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { GhostexRadii } from '../theme/palette';
 
+import SegmentedStrip from '../components/common/SegmentedStrip';
+
 import { readAccountUsage, readAccountUsageNow, setSignInIgnored } from './client';
+import CostView from './CostView';
+import { useUsageTab, type UsageTab } from './usageTabStore';
 import {
   usageProviderIconColor,
   usageProviderIconId,
@@ -66,13 +74,26 @@ type Reading = {
   readonly busy: boolean;
 };
 
-export default function UsageView({ machineId, placement }: { machineId: string; placement: UsagePlacement }) {
+const TABS: readonly UsageTab[] = ['limits', 'cost', 'tokens'];
+
+export default function UsageView({
+  machineId,
+  placement,
+  paneKey,
+}: {
+  machineId: string;
+  placement: UsagePlacement;
+  /** The pane this view is in (`usage:<origin>`), whose last tab it opens on; full screen keeps its pane's. */
+  paneKey: string;
+}) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const record = useMachinesStore((state) => state.machines.find((machine) => machine.id === machineId) ?? null);
   const computer = record === null ? machineId : machineDisplayLabel(record);
   const known = record !== null;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [tab, setTab] = useUsageTab(paneKey);
+  const limits = tab === 'limits';
   const [reading, setReading] = useState<Reading>({ accounts: null, error: null, busy: known });
   // Only a read of this view's current computer may change what is shown; none after the view is gone.
   const latest = useRef(0);
@@ -132,6 +153,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   );
 
   useEffect(() => {
+    if (!limits) return undefined;
     read(false);
     const timer = setInterval(() => read(false), READ_EVERY_MS);
     return () => {
@@ -140,7 +162,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
       latest.current += 1;
       answerOut.current = false;
     };
-  }, [read]);
+  }, [read, limits]);
 
   const inPane = placement.kind === 'pane';
   const laptopFold = useLaptopFold();
@@ -149,8 +171,29 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   const error = known ? reading.error : unreachableMessage(record === null ? 'the computer' : machineName(record));
   const { accounts, busy } = reading;
 
+  const strip = (
+    <View style={[styles.tabs, { paddingLeft: inset.left, paddingRight: inset.right }]}>
+      <SegmentedStrip
+        items={TABS.map((key) => ({ key, label: UsageCopy.tabs[key] }))}
+        selected={tab}
+        onSelect={setTab}
+        accessibilityLabel={UsageCopy.tabsLabel}
+      />
+    </View>
+  );
+
+  if (!limits) {
+    return (
+      <FoldListFrame fold={inPane ? null : laptopFold}>
+        {strip}
+        <CostView metric={tab === 'tokens' ? 'tokens' : 'cost'} horizontalInset={{ left: inset.left, right: inset.right }} />
+      </FoldListFrame>
+    );
+  }
+
   return (
     <FoldListFrame fold={inPane ? null : laptopFold}>
+      {strip}
       <ScrollView
         style={[styles.scroll, edges.scroll]}
         contentContainerStyle={[
@@ -393,6 +436,7 @@ function AccountSection({
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     scroll: { flex: 1, backgroundColor: appearance.background },
+    tabs: { paddingTop: 8, paddingBottom: 4, backgroundColor: appearance.background },
     content: { padding: PADDING, gap: 12, paddingBottom: 28 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingLeft: 4 },
     headTitle: { color: appearance.foreground, fontSize: 16, fontWeight: '600' },
