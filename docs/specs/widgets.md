@@ -35,18 +35,27 @@ Code: `src/notifications/widgetSnapshot.ts`,
   it (iOS gives an App Intent about 30 s), else nothing is sent. The JavaScript side
   (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver; it takes the
   session's chat, waits up to 6 s for its approval card and sends only if that card is still the tapped request
-  (`toolUseId`), naming it (`toolUseId`, tool and command) on Approve and on Deny. The tap counts as sent only on
-  gxserver's successful reply to that call within 12 s; a refusal, no reply or no chat is "not sent", and a hidden
-  card proves nothing.
+  (`toolUseId`), read again at the moment of sending. On the hook's approval card it names that card (`toolUseId`,
+  tool and command) on Approve and on Deny; on Claude Code's screen card that stands in for it (below) it sends what
+  that card sends for its Yes or No row (`terminalChoice` with the row's `choiceIndex` and the notice's
+  `noticeDetectedAt`), which gxserver applies only while that prompt still shows and refuses otherwise, typing
+  nothing. The tap counts as sent only on gxserver's successful reply to that call within 12 s; a refusal, no reply
+  or no chat is "not sent", and a hidden card proves nothing.
 - The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
   row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
   the folded triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
   lets the chat go once the session no longer waits for an approval or its computer is gone. The request id is the
-  approval's `toolUseId` (the tool call that asked); a card without one, and a permission notice read off the terminal,
-  carry no request. A request is answerable only while the card shows (not restoring an answer, not sending one), has
-  command text, and the computer's gxserver is 12.6.0 or later (its `GET /api/health` version), the first that refuses
-  an answer naming a card that is no longer shown, on Approve and on Deny; an older or unknown gxserver gets no
-  buttons. The command is carried only for an answerable request.
+  approval's `toolUseId` (the tool call that asked); a card without one carries no request. Claude Code's own
+  permission prompt on its screen (a notice of kind `permissionPrompt` with rows), which the chat shows instead of
+  the hook's card, carries the hook approval's request only while the hook's approval with its `toolUseId` stands
+  beside it, the command the screen card draws is the hook approval's command (line breaks and spaces aside, cut by
+  gxserver on neither side), and its Yes row (exactly "Yes") and its No row (beginning with "No") are each exactly
+  one row; every other permission notice read off the terminal carries no request, and its session stays a "Needs
+  you" row. A request is answerable only while the card shows (not restoring an answer, not sending one), has command
+  text (on Claude Code's screen card also the hook approval's tool), and the computer's gxserver is 12.6.0 or later
+  (its `GET /api/health` version), the first that refuses an answer naming a card that is no longer shown, on Approve
+  and on Deny; an older or unknown gxserver gets no buttons. The command is the hook approval's text, carried only
+  for an answerable request.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
   name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
   on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's name; the mark tells the
