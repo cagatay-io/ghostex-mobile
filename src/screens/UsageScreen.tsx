@@ -22,10 +22,11 @@ export default function UsageScreen({ navigation, route }: Props) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const { machineId, paneKey } = route.params;
+  const title = PanesCopy.usageType;
 
   useLayoutEffect(() => {
-    navigation.setOptions({ title: PanesCopy.usageType });
-  }, [navigation]);
+    navigation.setOptions({ title });
+  }, [navigation, title]);
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>

@@ -1,9 +1,9 @@
 /**
- * The usage of a computer's Claude and Codex accounts, in a usage pane and full screen: the chat
- * Accounts panel's head ("Accounts & limits" and Refresh) and, per saved account, its logo, name and email over its
- * meters, three to a line as the panel draws them (`usageLines`): the window's name and percent over a thin bar and
- * "↻" with the time to its reset. A login without usage says "Usage is unavailable for this login." instead of bars
- * (no bar at 0 %); what the computer says about reading it stands above (the panel's `usageError`).
+ * The usage of a computer's Claude and Codex accounts, in a usage pane and full screen: the chat Accounts panel's head
+ * ("Accounts & limits on <computer>" and Refresh) and, per saved account, its logo, name and email over its meters,
+ * three to a line as the panel draws them (`usageLines`): the window's name and percent over a thin bar and "↻" with
+ * the time to its reset. A login without usage says "Usage is unavailable for this login." instead of bars (no bar at
+ * 0 %); what the computer says about reading it stands above (the panel's `usageError`).
  *
  * The usage is read when the view opens, again every 30 seconds while it stays open (the chat's accounts poll; the
  * computer answers from its last reading while that is under two minutes old) and on Refresh, which asks for a fresh
@@ -443,7 +443,8 @@ const createStyles = (appearance: Appearance) =>
     tabs: { paddingTop: 8, paddingBottom: 4, backgroundColor: appearance.background },
     content: { padding: PADDING, gap: 12, paddingBottom: 28 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingLeft: 4 },
-    headTitle: { color: appearance.foreground, fontSize: 16, fontWeight: '600' },
+    // Takes the room the Refresh button leaves, so a long computer name wraps instead of pushing Refresh off-screen.
+    headTitle: { flex: 1, minWidth: 0, color: appearance.foreground, fontSize: 16, fontWeight: '600' },
     refresh: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     pressed: { backgroundColor: appearance.cardActive },
     dim: { opacity: 0.45 },
