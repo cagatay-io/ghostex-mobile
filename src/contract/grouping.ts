@@ -565,6 +565,10 @@ export function compareForSidebarOrder(
 ): number {
   const kindDelta = sessionKindRank(left) - sessionKindRank(right);
   if (kindDelta !== 0) return kindDelta;
+  // gx-core `order_kind` (sidebar_view/ordering.rs): a snoozed row goes to Snoozed ahead of every other section
+  // (a snoozed parked row too), and Snoozed is drawn last, after Parked.
+  const snoozedDelta = Number(isSnoozedSession(left, nowMs)) - Number(isSnoozedSession(right, nowMs));
+  if (snoozedDelta !== 0) return snoozedDelta;
   const leftParked = parking && left.isParked === true;
   const rightParked = parking && right.isParked === true;
   const parkedDelta = Number(leftParked) - Number(rightParked);
