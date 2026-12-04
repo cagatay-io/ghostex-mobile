@@ -247,6 +247,10 @@ export type GhostexSession = {
    */
   blockedSince?: string;
   blockedReason?: string;
+  /** Who handles the blocked red dot instead of the user (`coordinator`, the memory guard); absent while it alerts the user, and from an older computer. */
+  blockedAlertedBy?: string;
+  /** Who heals the stuck red dot instead of the user (`coordinator`, Autopilot); absent while it is the user's, and from an older computer. */
+  stuckHandledBy?: string;
   /** RFC3339 timestamp when an active usage quota resets (Antigravity CLI or Autopilot pool wait); absent otherwise. */
   quotaResetsAt?: string;
   /** Active quota wait state: `blocked` (red dot + amber countdown) or `waiting` (calm amber clock + countdown). */

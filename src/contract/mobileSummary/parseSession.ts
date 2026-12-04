@@ -320,6 +320,8 @@ export function parseSession(value: unknown): GhostexSession | null {
       quotaWaitState === 'blocked',
     blockedSince: trimmedValue(value, 'blockedSince') || undefined,
     blockedReason: trimmedValue(value, 'blockedSince') ? trimmedValue(value, 'blockedReason') || undefined : undefined,
+    blockedAlertedBy: trimmedValue(value, 'blockedAlertedBy') || undefined,
+    stuckHandledBy: trimmedValue(value, 'stuckHandledBy') || undefined,
     quotaResetsAt,
     quotaWaitState,
     snoozedUntil: trimmedValue(value, 'snoozedUntil'),

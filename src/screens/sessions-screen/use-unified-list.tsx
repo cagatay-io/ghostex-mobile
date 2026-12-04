@@ -163,6 +163,7 @@ type TileItem = Extract<UnifiedListItem, { kind: 'card' | 'slim' | 'thread' }>;
 
 /** The most urgent status among rows and every thread under them, which a folded project header shows (desktop groups.rs `most_urgent`). */
 function mostUrgent(rows: UnifiedRow<GhostexSession>[]): UnifiedStatus | null {
+  // A worker's status is already only its red dot (build.ts `unifiedRowStatus`).
   const statuses = new Set(rows.flatMap((row) => rowsInTree(row).map((inTree) => inTree.status)));
   return (['Approval', 'Question', 'Failed', 'Done', 'Working'] as const).find((status) => statuses.has(status)) ?? null;
 }
