@@ -57,8 +57,7 @@ export type CheckForUpdatesResult = {
   overTheAir: OverTheAirCheckOutcome;
   app:
     | { kind: 'off' }
-    /** `overTheAir`: the newest release, newer than this app, which arrives over the air instead of as a new app. */
-    | { kind: 'none'; overTheAir: string | null }
+    | { kind: 'none' }
     | { kind: 'newApp'; version: string }
     | { kind: 'publishing'; version: string }
     | { kind: 'error'; message: string };
@@ -187,7 +186,7 @@ export const useAppUpdateStore = create<AppUpdateState>()((set, get) => ({
           ? { kind: 'newApp', version: check.newApp.version }
           : check.phase === 'publishing'
             ? { kind: 'publishing', version: check.version }
-            : { kind: 'none', overTheAir: check.phase === 'checked' ? check.overTheAir : null };
+            : { kind: 'none' };
     set({ manualCheck: { running: false, result: { at: Date.now(), overTheAir, app } } });
   },
 

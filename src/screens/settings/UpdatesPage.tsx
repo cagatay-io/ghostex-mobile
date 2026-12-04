@@ -56,12 +56,18 @@ import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 export const RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 
 const UpdatesCopy = {
-  current: (version: string) => `Ghostex ${version}`,
+  current: (version: string) => (version === '' ? 'Ghostex' : `Ghostex ${version}`),
   readyTitle: (version: string | null) =>
     version === null ? 'A newer update is ready' : `Ghostex ${version} is ready`,
-  readyDetail: (current: string) => `Downloaded over the air. You're on ${current} until you restart.`,
+  readyDetail: (current: string) =>
+    current === ''
+      ? 'Downloaded over the air. It runs when you restart.'
+      : `Downloaded over the air. You're on ${current} until you restart.`,
   newAppTitle: (version: string) => `Ghostex ${version} needs a new app`,
-  newAppDetail: (current: string) => `Its changes can't arrive over the air. You're on ${current}.`,
+  newAppDetail: (current: string) =>
+    current === ''
+      ? "Its changes can't arrive over the air."
+      : `Its changes can't arrive over the air. You're on ${current}.`,
   newest: 'The newest version.',
   cameOverTheAir: "It came over the air, so there's no app to reinstall.",
   rollback: 'The app goes back to its built-in code at the next start.',
@@ -179,30 +185,42 @@ function lastCheckedAt(check: UpdateCheckState): number | null {
 }
 
 /**
- * The top card's lines under the version when nothing waits: what the last check found and when. Failures are the
- * notice cards below and a still-publishing app is its own card, so neither is repeated here.
+ * The top card's lines under the version when nothing waits: what the latest checks found and when. Each side has one
+ * source: the newer app is the store's live `check`, whichever ran it (Check for updates, Retry on its notice, or the
+ * automatic check), and the update server is the last Check for updates (`result`, the only thing that asks it).
+ * "The newest version" needs both: a fresh `check` without errors and a Check for updates whose server answer was
+ * fine. Failures are the notice cards below and a still-publishing app is its own card, so neither is repeated here.
  */
 function statusLines(
   result: CheckForUpdatesResult | null,
   check: UpdateCheckState,
   current: string,
   view: OverTheAirView,
+  appChecks: boolean,
 ): string[] {
   if (view.downloading !== undefined) return [UpdatesCopy.downloading(view.downloading)];
-  if (result === null) {
-    const at = lastCheckedAt(check);
-    return at === null ? [] : [UpdatesCopy.checked(formatRelativeTime(at))];
-  }
-  const checked = UpdatesCopy.checked(formatRelativeTime(result.at));
+  const times = [lastCheckedAt(check), result?.at ?? null].filter((at): at is number => at !== null);
+  if (times.length === 0) return [];
+  const checked = UpdatesCopy.checked(formatRelativeTime(Math.max(...times)));
+  if (result === null) return [checked];
   if (result.overTheAir.kind === 'rollback') return [`${UpdatesCopy.rollback} ${checked}`];
-  const unsure = result.overTheAir.kind === 'error' || result.app.kind === 'error' || result.app.kind === 'publishing';
-  if (unsure) return [checked];
+  if (result.overTheAir.kind === 'error' || (appChecks && check.phase !== 'checked')) return [checked];
   const lines = [`${UpdatesCopy.newest} ${checked}`];
-  if (result.app.kind === 'none' && result.app.overTheAir !== null && !newerVersion(result.app.overTheAir, current)) {
+  if (check.phase === 'checked' && check.overTheAir !== null && !newerVersion(check.overTheAir, current)) {
     lines.push(UpdatesCopy.cameOverTheAir);
   }
   return lines;
 }
+
+/** No details yet: Check for updates just downloaded an update and expo-updates hasn't marked it pending. */
+const JUST_DOWNLOADED: UpdateDetails = {
+  id: null,
+  createdAt: null,
+  version: null,
+  mainSha: null,
+  phoneSha: null,
+  whatsNew: [],
+};
 
 function Card({ children, style }: { children: ReactNode; style?: object }) {
   const settings = useSettingsStyles();
@@ -400,12 +418,14 @@ function StatusSection({ view }: { view: OverTheAirView }) {
   const current = currentVersion(view);
   const newApp = checksForNewApp(source) ? availableUpdate(check) : null;
   const canCheck = OTA_ENABLED || checksForNewApp(source);
+  // A downloaded update counts as ready at once, so "The newest version" never flashes before expo-updates flips it.
+  const ready = view.ready ?? (manual.result?.overTheAir.kind === 'downloaded' ? JUST_DOWNLOADED : null);
 
   let card: ReactNode;
-  if (view.ready !== null) {
+  if (ready !== null) {
     card = (
-      <StatusCardFrame title={UpdatesCopy.readyTitle(view.ready.version)} lines={[UpdatesCopy.readyDetail(current)]}>
-        <WhatsNew lines={view.ready.whatsNew} />
+      <StatusCardFrame title={UpdatesCopy.readyTitle(ready.version)} lines={[UpdatesCopy.readyDetail(current)]}>
+        <WhatsNew lines={ready.whatsNew} />
         <SetupButton
           variant="primary"
           label={UpdatesCopy.restartButton}
@@ -421,7 +441,9 @@ function StatusSection({ view }: { view: OverTheAirView }) {
       </StatusCardFrame>
     );
   } else {
-    const lines = manual.running ? [UpdatesCopy.checking] : statusLines(manual.result, check, current, view);
+    const lines = manual.running
+      ? [UpdatesCopy.checking]
+      : statusLines(manual.result, check, current, view, checksForNewApp(source));
     card = (
       <StatusCardFrame title={UpdatesCopy.current(current)} lines={lines}>
         {canCheck ? <CheckButton /> : null}
@@ -455,17 +477,16 @@ function ReleaseNotesRow() {
 function DetailsSection({ view }: { view: OverTheAirView }) {
   const source = useAppUpdateStore((state) => state.source);
   const buildNumber = Application.nativeBuildVersion;
-  const version = Application.nativeApplicationVersion ?? '';
+  const appBuild = [Application.nativeApplicationVersion, buildNumber === null ? null : `(${buildNumber})`]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' ');
   const running = view.running;
   const commits = running === null ? null : commitsText(running.details);
   return (
     <>
       <SectionHeader title={UpdatesCopy.detailsHeader} />
       <Card>
-        <Line
-          label={UpdatesCopy.appBuildLabel}
-          value={buildNumber === null ? version : `${version} (${buildNumber})`}
-        />
+        {appBuild !== '' ? <Line label={UpdatesCopy.appBuildLabel} value={appBuild} /> : null}
         <Line label={UpdatesCopy.sourceLabel} value={InstallSourceCopy[source]} />
         {running === null ? null : running.builtIn ? (
           <Line label={UpdatesCopy.updateLabel} value={UpdatesCopy.builtIn} hint={UpdatesCopy.builtInHint} />
