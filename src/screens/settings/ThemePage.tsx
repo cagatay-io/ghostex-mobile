@@ -42,6 +42,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { useSettingsStore, type GhostexSettings } from '../../settings/store';
 import { isAppearanceSyncActive } from '../../settingsSync/appearanceSync';
 import { patchThemeSettings } from '../../settingsSync/settingsSync';
+import { appearanceOffByPrimary } from '../../settingsSync/primary';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import {
   artworkById,
@@ -109,6 +110,7 @@ import {
   useSettingsStyles,
   ValueRow,
 } from './SettingsControls';
+import { FromPrimaryLine } from './FromPrimaryLine';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { showAlert } from '../../components/common/dialog/alert';
 
@@ -448,8 +450,10 @@ function ArtworkPickerSection({ light }: { light: boolean }) {
 function AppearanceRow() {
   const sidebarTheme = useSettingsStore((state) => state.settings.sidebarTheme);
   const carrying = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
-  const syncing = useSyncedEntriesStore((state) =>
-    isAppearanceSyncActive(state.categoriesByMachine, state.values),
+  const syncing = useSyncedEntriesStore(
+    (state) =>
+      isAppearanceSyncActive(state.categoriesByMachine, state.values) &&
+      !appearanceOffByPrimary(state.values, state.hlcs),
   );
   const settingsStyles = useSettingsStyles();
   const appearance = useAppearance();
@@ -1152,25 +1156,30 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:gallery">
+        <FromPrimaryLine category="appearance" />
         <ThemeLibrarySection light={setupLight} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:artwork">
+        <FromPrimaryLine category="appearance" />
         <ArtworkPickerSection light={setupLight} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:colours">
         <SectionHeader title="Colours" />
+        <FromPrimaryLine category="appearance" />
         <ColourRow dark={!setupLight} />
         <ColourfulnessRows key={setupLight ? 'light' : 'dark'} light={setupLight} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:fine-tune">
         <SectionHeader title="Fine-tune" />
+        <FromPrimaryLine category="appearance" />
         <FineTuneSection key={setupLight ? 'light' : 'dark'} light={setupLight} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:chat-terminal">
+        <FromPrimaryLine category="appearance" />
         <ContentSchemeRows
           settingKey="sessionChatTheme"
           title="Chat theme"
