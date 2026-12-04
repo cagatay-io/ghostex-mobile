@@ -14,7 +14,7 @@
  * its words).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-link';
@@ -41,7 +41,6 @@ import {
   ToggleRow,
   useSettingsStyles,
 } from './SettingsControls';
-import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 const CALL_TIMEOUT_MS = 15_000;
 /** The agent and model of a Thread models pick, as the desktop joins them. */
@@ -165,11 +164,31 @@ export default function CoordinatorsPage() {
   const [view, setView] = useState<View_ | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outdated, setOutdated] = useState(false);
+  /** Bumped when the picked computer changes: an answer from an earlier one is dropped. */
+  const generation = useRef(0);
+  /** Changes not yet answered; a read that lands meanwhile keeps the page as it is (as the desktop's `saving`). */
+  const saving = useRef(0);
+  /** Bumped when a change starts: a read that started before it is older than the change and is dropped. */
+  const changes = useRef(0);
+  /** The computer has no coordinator settings yet: the 15-second read stops asking it. */
+  const outdatedRef = useRef(false);
 
   const send = useCallback(
     async (method: string, params: Record<string, unknown>) => {
       if (machine === null) return;
-      const answer = await call<View_>(machine, method, params);
+      const current = generation.current;
+      const isRead = method === 'readCoordinatorSettings';
+      const startedAfter = changes.current;
+      if (!isRead) {
+        saving.current += 1;
+        changes.current += 1;
+      }
+      const answer = await call<View_>(machine, method, params).finally(() => {
+        if (!isRead) saving.current -= 1;
+      });
+      if (current !== generation.current) return;
+      if (isRead && (saving.current > 0 || startedAfter !== changes.current)) return;
+      outdatedRef.current = answer.outdated;
       if (answer.result !== null) {
         setView(answer.result);
         setError(null);
@@ -178,19 +197,25 @@ export default function CoordinatorsPage() {
       }
       setOutdated(answer.outdated);
       setError(answer.error);
-      // A refused change: show what the computer has.
-      if (method !== 'readCoordinatorSettings')
-        void call<View_>(machine, 'readCoordinatorSettings', {}).then((read) => read.result && setView(read.result));
+      // A refused change: show what the computer has, keeping the error on screen.
+      if (!isRead)
+        void call<View_>(machine, 'readCoordinatorSettings', {}).then((read) => {
+          if (current === generation.current && saving.current === 0 && read.result !== null) setView(read.result);
+        });
     },
     [machine],
   );
 
   useEffect(() => {
+    generation.current += 1;
+    outdatedRef.current = false;
     setView(null);
     setError(null);
     setOutdated(false);
     void send('readCoordinatorSettings', {});
-    const timer = setInterval(() => void send('readCoordinatorSettings', {}), 15_000);
+    const timer = setInterval(() => {
+      if (!outdatedRef.current) void send('readCoordinatorSettings', {});
+    }, 15_000);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [machine?.id]);
@@ -235,9 +260,11 @@ export default function CoordinatorsPage() {
         ) : null
       ) : (
         <CoordinatorsBody
+          key={machine.id}
           machine={machine}
           view={view}
           set={(change) => void send('setCoordinatorSettings', change)}
+          reread={() => void send('readCoordinatorSettings', {})}
           onError={setError}
         />
       )}
@@ -249,11 +276,14 @@ function CoordinatorsBody({
   machine,
   view,
   set,
+  reread,
   onError,
 }: {
   machine: MachineRecord;
   view: View_;
   set: (change: Record<string, unknown>) => void;
+  /** Reads the setup again: saving overrides changes which coordinators are behind. */
+  reread: () => void;
   onError: (message: string) => void;
 }) {
   const styles = useSettingsStyles();
@@ -280,9 +310,13 @@ function CoordinatorsBody({
   const [told, setTold] = useState<string[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
     void call<typeof playbook>(machine, 'readCoordinatorPlaybook', {}).then((answer) => {
-      if (answer.result !== null) setPlaybook(answer.result);
+      if (!cancelled && answer.result !== null) setPlaybook(answer.result);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [machine]);
 
   // A coordinator that caught up, or whose rules changed again, gets its button back.
@@ -304,6 +338,7 @@ function CoordinatorsBody({
       setPlaybook(answer.result);
       setEditing(false);
       setEditError(null);
+      reread();
     } else {
       setEditError(answer.error);
     }
@@ -354,28 +389,27 @@ function CoordinatorsBody({
       </SettingsSection>
       <SettingsSection name="settings:coordinators:low-usage">
         <SectionHeader title="When usage runs low" />
-        <SettingsSearchAnchor label="When an agent runs low">
-          <View style={styles.card}>
-            <Text style={styles.cardLabel}>When an agent runs low</Text>
-            <SegmentedRow
-              label="When an agent runs low"
-              options={[
-                { value: 'switch', label: 'Switch agent' },
-                { value: 'ask', label: 'Ask me' },
-                { value: 'stay', label: 'Wait for reset' },
-              ]}
-              value={choice}
-              onChange={(next) => set({ lowUsage: next })}
-            />
-            <Text style={styles.linkDescription}>
-              {choice === 'switch'
-                ? 'Once every account of an agent has little room left, new threads start on the agent you pick below.'
-                : choice === 'stay'
-                  ? 'New threads stay on the same agent and wait for its usage to reset.'
-                  : 'The coordinator asks you once before it starts new threads on another agent.'}
-            </Text>
-          </View>
-        </SettingsSearchAnchor>
+        {/* The segmented control anchors the Settings search result itself. */}
+        <View style={styles.card}>
+          <Text style={styles.cardLabel}>When an agent runs low</Text>
+          <SegmentedRow
+            label="When an agent runs low"
+            options={[
+              { value: 'switch', label: 'Switch agent' },
+              { value: 'ask', label: 'Ask me' },
+              { value: 'stay', label: 'Wait for reset' },
+            ]}
+            value={choice}
+            onChange={(next) => set({ lowUsage: next })}
+          />
+          <Text style={styles.linkDescription}>
+            {choice === 'switch'
+              ? 'Once every account of an agent has little room left, new threads start on the agent you pick below.'
+              : choice === 'stay'
+                ? 'New threads stay on the same agent and wait for its usage to reset.'
+                : 'The coordinator asks you once before it starts new threads on another agent.'}
+          </Text>
+        </View>
         {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): Switch to matters only while Switch agent is
             picked, so it is hidden otherwise. */}
         {choice === 'switch' ? (
