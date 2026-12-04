@@ -612,8 +612,9 @@ export function compareForSidebarOrder(
   }
   // CDXC:Sidebar 2026-12-05 SEE-ALSO: the DECISION in packages/gx-core/src/sidebar_view/ordering.rs `order_kind`:
   // only Recent activity keeps the 10-minute New bucket and the activity order; Alphabetical goes by title A to Z,
-  // Created newest first, and Manual by the dragged `sidebarOrder` with a session that has none first.
-  if (sessionOrder !== 'recent') {
+  // Created newest first, and Manual by the dragged `sidebarOrder` with a session that has none first. Snoozed
+  // sessions keep their own order, as Pinned, Drafts, Autopilot and Parked do above.
+  if (sessionOrder !== 'recent' && !isSnoozedSession(left, nowMs) && !isSnoozedSession(right, nowMs)) {
     const created = parseTimestamp(right.createdAt) - parseTimestamp(left.createdAt);
     const id = compareCodePoints(left.sessionId, right.sessionId);
     if (sessionOrder === 'alphabetical') {
