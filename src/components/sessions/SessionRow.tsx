@@ -29,7 +29,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
-import type { CoordinatorBadge, FoldedStatus, RowNesting } from '../../contract/coordinatorTree';
+import { isWorker, type CoordinatorBadge, type FoldedStatus, type RowNesting } from '../../contract/coordinatorTree';
 import type { MachineFoldInfo } from '../../contract/grouping';
 import {
   agentIconTint,
@@ -549,16 +549,21 @@ export default function SessionRow({
   const nowMs = useRowLabelClock(session);
   const flashOpacity = useCompletionFlash(session);
   const renameShake = useRenameShake(session);
+  // A worker's row draws no status dot: its coordinator's row shows what needs the user (coordinatorTree.ts
+  // `isWorker`, CDXC:Coordinators 2026-12-04 in gx-core view.rs `SessionRow::is_worker`).
+  const hidesStatus = isWorker(session);
   // The red approval dot wins over every other status (sessionStatus.ts `isAwaitingApproval`).
-  const approval = isAwaitingApproval(session);
-  // A coordinator's team dots: folded, the threads the fold hides; unfolded, its whole team (coordinatorTree.ts `teamStatus`).
-  const foldedStatus = shownFoldedStatus(session, nesting?.foldedStatus ?? nesting?.teamStatus);
+  const approval = !hidesStatus && isAwaitingApproval(session);
+  // What a row with threads draws in place of its own dot (coordinatorTree.ts `teamStatus`).
+  const foldedStatus = hidesStatus ? undefined : shownFoldedStatus(session, nesting?.foldedStatus ?? nesting?.teamStatus);
   const question =
+    !hidesStatus &&
     hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer) &&
     foldedStatus === undefined &&
     !approval;
-  const quotaBadge = !question && foldedStatus === undefined && !approval ? quotaCountdownBadge(session, nowMs) : null;
-  const indicator = question || foldedStatus !== undefined ? null : rowActivityIndicator(session);
+  const quotaBadge =
+    !hidesStatus && !question && foldedStatus === undefined && !approval ? quotaCountdownBadge(session, nowMs) : null;
+  const indicator = hidesStatus || question || foldedStatus !== undefined ? null : rowActivityIndicator(session);
   // Settings › Experience's Sessions list (src/settings/experience.ts): without last-active times a row keeps only
   // its countdowns (Delayed Send, Close After Done); without agent icons the leading slot keeps only its marks.
   const showLastActive = useSettingsStore((state) => state.settings.sessionsShowLastActive);

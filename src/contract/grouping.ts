@@ -11,6 +11,8 @@ import {
   coordinatorBadges,
   crewBadgeOf,
   coordinatorRowKey,
+  isWorker,
+  needsUserOnly,
   nestCoordinatorThreads,
   staysUnderCoordinator,
   type CoordinatorBadge,
@@ -721,6 +723,15 @@ export function countTileStatus(
 ): TileStatusCounts {
   const counts = { ...NO_TILE_STATUS };
   for (const session of sessions) {
+    // A worker counts only its red dot while it waits on the user alone (gx-core `SessionRow::counted_tile_status`,
+    // CDXC:Coordinators 2026-12-04 in coordinatorTree.ts `isWorker`).
+    if (isWorker(session)) {
+      if (needsUserOnly(session)) {
+        if (session.awaitingApproval) counts.approvalCount++;
+        else counts.failedCount++;
+      }
+      continue;
+    }
     const failed =
       (session.blockedSince ?? '').length > 0 ||
       session.quotaWaitState === 'blocked' ||
@@ -800,13 +811,21 @@ export function countSessions(
   };
   for (const session of sessions) {
     const status = displayStatus(session);
-    const question = hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer);
-    if (session.activity === 'working') counts.workingCount++;
-    // A session waiting for approval counts in red only (gx-core `SessionRow::needs_you`).
-    if (session.awaitingApproval) counts.approvalCount++;
-    else if (session.activity === 'attention' || question) counts.attentionCount++;
-    if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
-    if (question && !session.awaitingApproval) counts.questionCount++;
+    if (isWorker(session)) {
+      // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
+      if (needsUserOnly(session)) counts.approvalCount++;
+    } else {
+      const question = hasQuestion(
+        session.pendingQuestionCount,
+        capabilities.awaitingAnswer && session.awaitingAnswer,
+      );
+      if (session.activity === 'working') counts.workingCount++;
+      // A session waiting for approval counts in red only (gx-core `SessionRow::needs_you`).
+      if (session.awaitingApproval) counts.approvalCount++;
+      else if (session.activity === 'attention' || question) counts.attentionCount++;
+      if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
+      if (question && !session.awaitingApproval) counts.questionCount++;
+    }
     if (status === 'sleep' || status === 'sleeping') counts.sleepingCount++;
     if (isAwakeSession(session)) counts.awakeCount++;
   }
@@ -846,6 +865,11 @@ export function countSectionSessions(
     sessionIds: sessions.map((session) => session.sessionId),
   };
   for (const session of sessions) {
+    // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
+    if (isWorker(session)) {
+      if (needsUserOnly(session)) counts.approvalCount++;
+      continue;
+    }
     if (session.activity === 'working') counts.workingCount++;
     if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
     // gx-core `SessionRow::needs_you`: red, else pink, else blue, each row in one count.

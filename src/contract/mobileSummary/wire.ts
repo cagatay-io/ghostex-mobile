@@ -148,6 +148,10 @@ export type MobileSummaryWireSession = {
   blockedSince?: string;
   /** Why it is blocked, in the user's words; absent while it is not blocked. */
   blockedReason?: string;
+  /** Who handles the blocked red dot instead of the user (`coordinator`, the memory guard); absent while it alerts the user. */
+  blockedAlertedBy?: string;
+  /** Who heals the stuck red dot instead of the user (`coordinator`, Autopilot); absent while it is the user's. */
+  stuckHandledBy?: string;
   /** When an active usage quota resets (RFC3339, e.g. Antigravity CLI or Autopilot pool wait); absent otherwise. */
   quotaResetsAt?: string | number | null;
   /** Active quota wait state (`blocked` or `waiting`); absent otherwise. */

@@ -82,6 +82,8 @@ export type UnifiedSessionInput = {
   isCoordinator?: boolean;
   /** Working with no output for long enough to count as stuck. */
   stuck?: boolean;
+  /** Waits on something only the user can fix (coordinatorTree.ts `needsUserOnly`): a worker's coordinator draws it as its red dot. */
+  needsUserOnly?: boolean;
   /** Active quota wait state (`blocked` or `waiting`); absent otherwise. */
   quotaWaitState?: 'blocked' | 'waiting';
   /** RFC3339 timestamp when an active quota limit resets; absent otherwise. */
