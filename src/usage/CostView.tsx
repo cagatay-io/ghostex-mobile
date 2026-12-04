@@ -238,9 +238,11 @@ export default function CostView({
             style={({ pressed }) => [styles.pick, pressed && styles.pressed]}
           >
             <Text style={styles.pickLabel} numberOfLines={1}>
-              {USAGE_AGENTS.filter((agent) => agents.has(agent))
-                .map((agent) => UsageCopy.agent[agent])
-                .join(', ')}
+              {agents.size === USAGE_AGENTS.length
+                ? UsageCopy.allAgents
+                : USAGE_AGENTS.filter((agent) => agents.has(agent))
+                    .map((agent) => UsageCopy.agent[agent])
+                    .join(', ')}
             </Text>
             <Text style={styles.chevron}>▾</Text>
           </Pressable>
@@ -422,7 +424,7 @@ export default function CostView({
         title={UsageCopy.agentsHead}
         onClose={() => setPicker(null)}
         items={[
-          { key: 'both', agents: USAGE_AGENTS, label: UsageCopy.bothAgents },
+          { key: 'all', agents: USAGE_AGENTS, label: UsageCopy.allAgents },
           ...USAGE_AGENTS.map((agent) => ({ key: agent, agents: [agent], label: UsageCopy.agent[agent] })),
         ].map((choice) => ({
           key: choice.key,
