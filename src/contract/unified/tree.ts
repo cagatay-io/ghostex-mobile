@@ -341,7 +341,8 @@ export function nestUnifiedRows<S>(
       stack.push(...next.threads);
     }
     if (linked) addFolded(teamStatus, row.session);
-    teamStatus.approval ||= workersNeedYou;
+    // No red dot while the crew badge is red: it says a worker waits for approval already (Q477).
+    teamStatus.approval ||= workersNeedYou && tally.approval === 0;
     if (!open) Object.assign(foldedStatus, teamStatus);
     row.crew = {
       key,
