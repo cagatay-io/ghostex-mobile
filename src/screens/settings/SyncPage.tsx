@@ -1,4 +1,5 @@
 import { useMachinesStore } from '../../machines/store';
+import { usePrimaryComputer, usePrimaryFollowedLabels } from '../../settingsSync/primary';
 import { useSettingsSyncStore } from '../../settingsSync/settingsSync';
 import { Caption, SectionHeader, SettingsScreenLayout, SettingToggle, ValueRow } from './SettingsControls';
 
@@ -13,6 +14,8 @@ function ago(at: number): string {
 export default function SyncPage() {
   const machines = useMachinesStore((state) => state.machines);
   const { lastSyncAt, refused } = useSettingsSyncStore();
+  const primary = usePrimaryComputer();
+  const followed = usePrimaryFollowedLabels();
   const computers = machines.filter(
     (machine) => lastSyncAt[machine.id] !== undefined || refused[machine.id] !== undefined,
   );
@@ -24,6 +27,18 @@ export default function SyncPage() {
         and passes changes on to each computer it connects to, so two computers that never connect to each other still
         match. Sign-ins and secrets never sync.
       </Caption>
+      {primary !== null ? (
+        <>
+          <SectionHeader title="Primary computer" />
+          <ValueRow label="Use settings from" value={primary.name} />
+          <Caption>
+            {followed.length > 0
+              ? `This phone uses ${primary.name}'s settings for ${followed.join(' and ')}.`
+              : `This phone uses ${primary.name}'s settings.`}{' '}
+            Change the primary on any computer in Settings › Sync.
+          </Caption>
+        </>
+      ) : null}
       {computers.length > 0 ? <SectionHeader title="Your computers" /> : null}
       {computers.map((machine) => (
         <ValueRow

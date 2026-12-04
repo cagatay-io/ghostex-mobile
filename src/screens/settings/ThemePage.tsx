@@ -109,6 +109,7 @@ import {
   useSettingsStyles,
   ValueRow,
 } from './SettingsControls';
+import { FromPrimaryLine } from './FromPrimaryLine';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { showAlert } from '../../components/common/dialog/alert';
 
@@ -1152,6 +1153,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:gallery">
+        <FromPrimaryLine category="appearance" />
         <ThemeLibrarySection light={setupLight} />
       </SettingsSection>
 
@@ -1161,6 +1163,7 @@ export default function ThemePage() {
 
       <SettingsSection name="settings:theme:colours">
         <SectionHeader title="Colours" />
+        <FromPrimaryLine category="appearance" />
         <ColourRow dark={!setupLight} />
         <ColourfulnessRows key={setupLight ? 'light' : 'dark'} light={setupLight} />
       </SettingsSection>
@@ -1171,6 +1174,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:chat-terminal">
+        <FromPrimaryLine category="appearance" />
         <ContentSchemeRows
           settingKey="sessionChatTheme"
           title="Chat theme"
