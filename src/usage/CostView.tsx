@@ -319,7 +319,7 @@ export default function CostView({
                       meta={
                         sum === undefined
                           ? ''
-                          : `${share(sumValue(sum, metric), total)} · ${UsageCopy.tokenCount(tokens(sumTokens(sum)))}`
+                          : `${share(sumValue(sum, metric), total)} · ${metric === 'tokens' ? money(sumCost(sum)) : UsageCopy.tokenCount(tokens(sumTokens(sum)))}`
                       }
                       value={
                         computer.state.kind === 'outdated'
