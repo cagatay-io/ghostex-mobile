@@ -964,6 +964,77 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     keywords: ['sync settings'],
   },
 
+  // Coordinators
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:models',
+    group: 'Thread models',
+    title: 'Large and complex work',
+    description: 'The agent, model and effort a coordinator starts a thread on for large work.',
+    catalog: 'coordinatorWork-large',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:models',
+    group: 'Thread models',
+    title: 'Hard, focused work',
+    description: 'The agent, model and effort a coordinator starts a thread on for hard, focused work.',
+    catalog: 'coordinatorWork-focused',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:models',
+    group: 'Thread models',
+    title: 'Simple work',
+    description: 'The agent, model and effort a coordinator starts a thread on for simple work.',
+    catalog: 'coordinatorWork-simple',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:low-usage',
+    group: 'When usage runs low',
+    title: 'When an agent runs low',
+    description: 'Switch agent, Ask me, or Wait for reset.',
+    catalog: 'coordinatorLowUsage',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:low-usage',
+    group: 'When usage runs low',
+    title: 'Keep every account under',
+    description: 'A new thread never starts on an account that has used this much of its weekly limit.',
+    catalog: 'coordinatorWeeklyCap',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:computers',
+    title: 'Where threads run',
+    description: 'Computers a coordinator may start threads on.',
+    catalog: 'coordinatorComputers',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:playbook',
+    group: 'Playbook',
+    title: 'View playbook',
+    description: "How your coordinators work: Ghostex's playbook, then your overrides.",
+    catalog: 'orchestratorPlaybook',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:playbook',
+    group: 'Playbook',
+    title: 'Edit overrides',
+    description: 'Your own rules, which coordinators follow over the playbook.',
+    keywords: ['playbook', 'overrides', 'instructions'],
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:yours',
+    title: 'Your coordinators',
+    description: 'Whether each coordinator read its newest rules, and telling it to re-read them.',
+    catalog: 'coordinatorRules',
+  },
   // Autopilot
   {
     page: 'autopilot',
@@ -1406,6 +1477,7 @@ function rank(
 const PAGE_SEARCH_ALIASES: Partial<Record<SettingsPageId, readonly string[]>> = {
   theme: ['Interface', 'Appearance'],
   privacy: ['Analytics', 'Telemetry', 'Anonymous', 'Do Not Track'],
+  coordinators: ['Orchestrators', 'Playbook', 'Threads'],
 };
 
 /**

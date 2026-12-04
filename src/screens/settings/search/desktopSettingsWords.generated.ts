@@ -334,6 +334,48 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "coordinatorComputers": {
+    "title": "Computers threads may run on",
+    "subtitle": "This computer and every connected computer whose agents are shared, each with a switch.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorLowUsage": {
+    "title": "When an agent runs low",
+    "subtitle": "Switch agent, Ask me or Wait for reset: what new threads do once every account of the agent they use has little room left.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorRules": {
+    "title": "Your coordinators",
+    "subtitle": "Each coordinator with its project and whether it follows the newest rules. Tell it to re-read sends one that is behind a message to read them again.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWeeklyCap": {
+    "title": "Keep every account under",
+    "subtitle": "No cap, or a share of the weekly limit no new thread starts above (85% of weekly and the like). Also ghostex coordinator setup weekly-cap.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-focused": {
+    "title": "Hard, focused work",
+    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-large": {
+    "title": "Large and complex work",
+    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Also ghostex coordinator start-thread --work large.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-simple": {
+    "title": "Simple work",
+    "subtitle": "The agent, model and effort for simple work. Also ghostex coordinator start-thread --work simple.",
+    "options": [],
+    "keywords": []
+  },
   "customSidebarTitlebarBackgroundTintColor": {
     "title": "Custom dark mode tint",
     "subtitle": "The custom dark mode colour, chosen in the colour picker the + square opens.",
@@ -646,6 +688,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "opencodeIdleCompaction": {
     "title": "Compact idle OpenCode chats",
     "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
+    "options": [],
+    "keywords": []
+  },
+  "orchestratorPlaybook": {
+    "title": "Coordinator playbook",
+    "subtitle": "How your coordinators work: Ghostex's playbook, then your overrides, which they follow over it.",
     "options": [],
     "keywords": []
   },

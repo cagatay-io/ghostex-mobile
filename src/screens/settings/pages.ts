@@ -28,6 +28,7 @@ export type SettingsPageId =
   | 'liveActivity'
   | 'connection'
   | 'sync'
+  | 'coordinators'
   | 'autopilot'
   | 'collab'
   | 'advanced'
@@ -65,6 +66,10 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       : 'Your computers, their routes, reconnecting, memory and logs.',
   },
   sync: { title: 'Sync', description: 'Carrying Spaces and settings between your computers.' },
+  coordinators: {
+    title: 'Coordinators',
+    description: 'What threads start on, when usage runs low, the playbook and your coordinators.',
+  },
   autopilot: { title: 'Autopilot', description: 'Keep sessions going while you are away, and what it did.' },
   collab: { title: 'Collab', description: 'An extension: share a chat through a link that opens it in a browser.' },
   advanced: { title: 'Advanced', description: 'Older settings most people never change.' },
@@ -99,6 +104,7 @@ export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
   ...(LIVE_ACTIVITY_SUPPORTED ? (['liveActivity'] as const) : []),
   'connection',
   'sync',
+  'coordinators',
   'autopilot',
   'collab',
   'advanced',
