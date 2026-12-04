@@ -32,6 +32,7 @@ import {
   type MachineRecord,
 } from '../../machines/store';
 import { useAppearance } from '../../theme/useAppearance';
+import { openAddComputer } from './openAddComputer';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -192,7 +193,12 @@ export default function CollabPage() {
   if (machine === null)
     return (
       <SettingsScreenLayout>
-        <Caption>Connect a computer first: Ghostex Collab shares chats from your computer.</Caption>
+        <NoticeCard
+          icon="device-desktop"
+          title="No computer yet"
+          detail="Ghostex Collab shares chats from your computer. Add one to set it up."
+          action={{ label: 'Add a computer', onPress: openAddComputer }}
+        />
       </SettingsScreenLayout>
     );
 
@@ -220,14 +226,19 @@ export default function CollabPage() {
         </SettingsSection>
       ) : null}
       {waiting !== null ? <Caption>{`Approve on your computer or this phone: ${waiting}.`}</Caption> : null}
-      {error !== null ? <NoticeCard title="Collab didn't go through" detail={error} /> : null}
+      {error !== null ? (
+        <NoticeCard
+          tone="error"
+          title="Collab didn't go through"
+          detail={error}
+          action={view === null ? { label: 'Try again', onPress: () => void send({ op: 'read' }) } : null}
+        />
+      ) : null}
       {view?.guestPage?.message ? <Caption>{view.guestPage.message}</Caption> : null}
       {view === null ? (
         error === null ? (
           <Caption>Reading Ghostex Collab…</Caption>
-        ) : (
-          <LinkRow title="Try again" onPress={() => void send({ op: 'read' })} />
-        )
+        ) : null
       ) : view.installed === false || view.config === undefined ? (
         <SettingsSection name="settings:collab:install">
           <SectionHeader title="Install" />

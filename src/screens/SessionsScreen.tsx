@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
+import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
   agentSpaceOfProject,
@@ -822,6 +823,7 @@ export default function SessionsScreen({ navigation }: Props) {
     runBulkSessionActions,
     snoozeSession,
     openAddProject,
+    openNewSession: () => openNewSessionSheet(),
     notify: (notice) => setTransientStatus(notice.message, { title: notice.title }),
     workChipActions,
     wall: tileColumns === null ? null : { columns: tileColumns, appearance: sidebarAppearance },
@@ -1342,11 +1344,18 @@ export default function SessionsScreen({ navigation }: Props) {
           }),
         true,
       ),
-    stateCard: (machineId, item) =>
-      // The tag filter's empty card clears the filter; every other one opens the computer's recovery menu.
-      tagFilters.length > 0 && item.variant === 'empty'
-        ? useTagFilterStore.getState().clear()
-        : setOverlay({ kind: 'recovery', machine: machineById(machineId) }),
+    stateCard: (machineId, item) => {
+      // The card's main button: the tag filter's empty card clears the filter, an empty list starts a session,
+      // no computer adds one, and a connection that needs attention opens the computer's recovery menu.
+      if (tagFilters.length > 0 && item.variant === 'empty') useTagFilterStore.getState().clear();
+      else if (item.variant === 'empty') openNewSessionSheet();
+      else if (item.variant === 'noMachines') navigation.navigate('ConnectChoose');
+      else setOverlay({ kind: 'recovery', machine: machineById(machineId) });
+    },
+    stateCardRetry: (machineId) => {
+      const target = machineById(machineId);
+      if (target !== null) void refreshMachine(target);
+    },
     workChipActions: (machineId, item) => workChipActions(machineById(machineId), item.session),
     toggleGbotsHeading: (machineId, headingKey) => collapse.toggleSessionKind(machineId, headingKey),
     toggleGbot: (machineId, bot) => collapse.toggleProject(machineId, bot.projectKey),
@@ -1450,6 +1459,8 @@ export default function SessionsScreen({ navigation }: Props) {
   useEffect(() => {
     openNewSessionRef.current = openNewSessionSheet;
   });
+  // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
+  useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;

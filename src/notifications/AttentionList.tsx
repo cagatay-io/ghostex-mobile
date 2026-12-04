@@ -50,9 +50,10 @@ import {
 } from 'react-native';
 
 import { accountsDeepLink } from '../app/deepLinkHandler';
-import { openDeepLink } from '../app/deepLinks';
+import { navigationRef, openDeepLink } from '../app/deepLinks';
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import BottomSheet from '../components/common/BottomSheet';
+import { NoticeCard } from '../components/common/NoticeCard';
 import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../components/sessions/ContextMenu';
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
@@ -65,8 +66,10 @@ import { agentIconTint, resolveAgentIconId } from '../contract/mobileSummary';
 import { NotificationsCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { useSessionComputerIcon } from '../machines/computerIcons';
+import { UpdateComputerCard } from '../machines/UpdateComputerCard';
 import { enabledMachines, machineDisplayLabel, machineNameById, useMachinesStore } from '../machines/store';
 import type { PaneBarInset } from '../panes/geometry';
+import { reconnectMachine } from '../remote/connection';
 import type { ClosedSession } from '../sessions/sessionSearch';
 import { useSettingsStore } from '../settings/store';
 import {
@@ -102,7 +105,7 @@ import {
   restoreEndedSession,
   useAttentionFeedStore,
 } from './feedStore';
-import { CloudOffGlyph, feedKindGlyph, PanelGlyph, type PanelGlyphName } from './icons';
+import { feedKindGlyph, PanelGlyph, type PanelGlyphName } from './icons';
 import { useFeedPanel } from './useFeedPanel';
 
 /** What opening a row's session asks for. */
@@ -151,6 +154,8 @@ export function useAttentionInbox(): {
   notices: Notice[];
   loading: boolean;
   unreachable: string | null;
+  /** The computers that cannot be read now, for Try again. */
+  unreachableIds: string[];
 } {
   const feeds = useAttentionFeedStore((state) => state.feeds);
   const closed = useAttentionFeedStore((state) => state.closed);
@@ -179,7 +184,7 @@ export function useAttentionInbox(): {
       failing !== undefined && legacyIds.length + unreachableIds.length === enabled.length
         ? machineDisplayLabel(failing)
         : null;
-    return { inbox, notices, loading: loadingIds.length > 0, unreachable };
+    return { inbox, notices, loading: loadingIds.length > 0, unreachable, unreachableIds };
   }, [feeds, closed, machines, inventories, settingsLoaded, removedKeys]);
 }
 
@@ -428,26 +433,6 @@ const Row = memo(function Row({
   );
 });
 
-function EmptyState({
-  icon,
-  title,
-  text,
-  appearance,
-}: {
-  icon: ReactNode;
-  title: string;
-  text: string;
-  appearance: Appearance;
-}) {
-  return (
-    <View style={styles.empty}>
-      {icon}
-      <Text style={[styles.emptyTitle, { color: appearance.foreground }]}>{title}</Text>
-      <Text style={[styles.emptyText, { color: appearance.muted }]}>{text}</Text>
-    </View>
-  );
-}
-
 /** Clear all's icon: the desktop panel's (`NOTIFICATION_PANEL_CLEAR_ICON` in `titlebar_notifications_panel.rs`). */
 const CLEAR_ALL_GLYPH: PanelGlyphName = 'listX';
 
@@ -639,7 +624,9 @@ export default function AttentionList({
   const edges = useScrollToBarEdges(styles.content, pane === undefined ? null : NO_BAR_INSETS);
   const laptopFold = useLaptopFold();
   const panel = useFeedPanel();
-  const { inbox, notices, loading, unreachable } = useAttentionInbox();
+  const { inbox, notices, loading, unreachable, unreachableIds } = useAttentionInbox();
+  const feeds = useAttentionFeedStore((state) => state.feeds);
+  const machines = useMachinesStore((state) => state.machines);
   const closed = useAttentionFeedStore((state) => state.closed);
   const questions = useMemo(() => questionKeys(inbox), [inbox]);
   const [now, setNow] = useState(() => Date.now());
@@ -711,6 +698,29 @@ export default function AttentionList({
   const pull = useCallback(() => {
     setPulling(true);
     void refreshAttentionFeeds().finally(() => setPulling(false));
+  }, []);
+
+  /** Reconnects these computers (the same reset a computer's Retry runs), then reads every list again. */
+  const reconnect = useCallback(
+    (ids: readonly string[]) => {
+      setPulling(true);
+      const targets = machines.filter((machine) => ids.includes(machine.id));
+      void Promise.allSettled(targets.map((machine) => reconnectMachine(machine)))
+        .then(() => refreshAttentionFeeds())
+        .finally(() => setPulling(false));
+    },
+    [machines],
+  );
+  // The offline computers whose held-back rows the offline card is about.
+  const offlineIds = useMemo(
+    () =>
+      enabledMachines({ machines })
+        .filter((machine) => feeds[machine.id]?.status !== 'ready' && (feeds[machine.id]?.rows.length ?? 0) > 0)
+        .map((machine) => machine.id),
+    [feeds, machines],
+  );
+  const openNotificationSettings = useCallback(() => {
+    if (navigationRef.isReady()) navigationRef.navigate('SettingsPage', { page: 'notifications' });
   }, []);
 
   const onlineMachines = useMemo(
@@ -849,15 +859,21 @@ export default function AttentionList({
   const header = (
     <>
       {notices.map((notice) => (
-        <View key={notice.key} accessibilityRole="alert" style={[styles.notice, { backgroundColor: appearance.card }]}>
-          <CloudOffGlyph size={16} color={appearance.mutedGlyph} />
-          <Text style={[styles.noticeText, { color: appearance.muted }]}>{notice.text}</Text>
+        <View key={notice.key} style={styles.noticeCard}>
+          <UpdateComputerCard
+            machineId={notice.key}
+            detail={NotificationsCopy.tooOldDetail(machineNameById(notice.key))}
+          />
         </View>
       ))}
       {panel.offlineNotice !== null ? (
-        <Text style={[styles.offline, { color: colorWithOpacity(appearance.foreground, 50) }]}>
-          {panel.offlineNotice}
-        </Text>
+        <NoticeCard
+          icon="wifi-off"
+          title={offlineIds.length > 1 ? NotificationsCopy.feed.offlineManyTitle : NotificationsCopy.feed.offlineOneTitle}
+          detail={panel.offlineNotice}
+          action={{ label: NotificationsCopy.feed.reconnect, onPress: () => reconnect(offlineIds), busy: pulling }}
+          style={styles.noticeCard}
+        />
       ) : null}
       {failed ? (
         <Text accessibilityRole="alert" style={[styles.failed, { color: failedInk }]}>
@@ -868,20 +884,22 @@ export default function AttentionList({
   );
   const empty =
     nothing && unreachable !== null ? (
-      <EmptyState
-        icon={<CloudOffGlyph size={32} color={appearance.mutedGlyph} />}
+      <NoticeCard
+        icon="wifi-off"
         title={NotificationsCopy.cantLoadTitle}
-        text={NotificationsCopy.cantLoadText(unreachable)}
-        appearance={appearance}
+        detail={NotificationsCopy.cantLoadText(unreachable)}
+        action={{ label: NotificationsCopy.tryAgain, onPress: () => reconnect(unreachableIds), busy: pulling }}
+        style={styles.noticeCard}
       />
     ) : nothing && loading ? (
       <Text style={[styles.loading, { color: appearance.muted }]}>{NotificationsCopy.loading}</Text>
     ) : (
-      <EmptyState
-        icon={<PanelGlyph name="bell" size={32} color={colorWithOpacity(appearance.foreground, 35)} />}
+      <NoticeCard
+        icon="bell"
         title={NotificationsCopy.feed.emptyTitle}
-        text={NotificationsCopy.feed.emptyText}
-        appearance={appearance}
+        detail={NotificationsCopy.feed.emptyText}
+        action={{ label: NotificationsCopy.feed.notificationSettings, onPress: openNotificationSettings }}
+        style={styles.noticeCard}
       />
     );
 
@@ -1047,20 +1065,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  empty: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 24 },
-  emptyTitle: { marginTop: 4, fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  emptyText: { fontSize: 13, textAlign: 'center' },
   loading: { marginTop: 24, fontSize: 13, textAlign: 'center' },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: GhostexRadii.card,
-    marginBottom: 8,
-  },
-  noticeText: { flex: 1, fontSize: 13 },
-  offline: { fontSize: 12.5, paddingHorizontal: 4, marginBottom: 8 },
+  noticeCard: { marginBottom: 8 },
   failed: { fontSize: 13, paddingHorizontal: 4, marginBottom: 8 },
   sheet: { gap: 10, paddingHorizontal: 4 },
   sheetTitle: { fontSize: 17, fontWeight: '600', textAlign: 'center' },

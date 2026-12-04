@@ -50,7 +50,9 @@ import {
 import { colorWithOpacity, GhostexRadii } from '../../theme/palette';
 import { ALL_THEME_LOOKS, themeLookMatches, themeLookPatch, type ThemeLook } from '../../theme/themeLooks';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { useSettingsStyles } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { openAddComputer } from './openAddComputer';
+import { NoticeCard, useSettingsStyles } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 type Tab = 'builtIn' | 'community';
@@ -102,7 +104,7 @@ type Card = {
 type CommunityState =
   | { readonly kind: 'noComputer' }
   | { readonly kind: 'loading' }
-  | { readonly kind: 'list'; readonly computer: string; readonly list: CommunityList };
+  | { readonly kind: 'list'; readonly computer: string; readonly machineId: string; readonly list: CommunityList };
 
 function isMachineOnline(inventory: { summary: unknown; lastError: string | null } | undefined): boolean {
   return inventory !== undefined && inventory.summary !== null && inventory.lastError === null;
@@ -140,7 +142,7 @@ function useCommunityThemes(active: boolean): { state: CommunityState; retry: ()
     const computer = machineDisplayLabel(target);
     void fetchCommunityThemes(target, true).then(async (list) => {
       if (cancelled) return;
-      setState({ kind: 'list', computer, list });
+      setState({ kind: 'list', computer, machineId: target.id, list });
       if (list.kind !== 'ready') return;
       // Cards the list sent without a picture ask for it one by one, a few at a time.
       const missing = list.themes.filter((theme) => theme.picture === null).map((theme) => theme.id);
@@ -342,7 +344,14 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
 
   let body: React.ReactNode;
   if (tab === 'community' && state.kind === 'noComputer') {
-    body = note('Connect a computer to see community themes.');
+    body = (
+      <NoticeCard
+        icon="device-desktop"
+        title="No computer connected"
+        detail="Community themes come from a connected computer. Add one, or connect one you added."
+        action={{ label: 'Add a computer', onPress: openAddComputer }}
+      />
+    );
   } else if (tab === 'community' && state.kind === 'loading') {
     body = (
       <View style={styles.note}>
@@ -351,7 +360,12 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
       </View>
     );
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'tooOld') {
-    body = note(`Update Ghostex on ${state.computer} to see community themes.`);
+    body = (
+      <UpdateComputerCard
+        machineId={state.machineId}
+        detail={`Ghostex on ${state.computer} is too old to list community themes.`}
+      />
+    );
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'failed') {
     body = note(`Community themes didn’t load. ${state.list.message}`, { label: 'Try again', onPress: retry });
   } else if (tab === 'community' && communityThemes.length === 0 && yourTheme === null) {

@@ -18,6 +18,7 @@ import {
   FolderGlyph,
   GitBranchGlyph,
 } from '../components/sessions/icons';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { AddProjectCopy } from '../copy';
 import { useAppearance } from '../theme/useAppearance';
 import type { AddProjectBrowseEntry } from './client';
@@ -31,7 +32,6 @@ import {
   ListRow,
   ListSection,
   MetadataBadge,
-  MutedText,
   PendingRow,
   SectionHeaderRow,
 } from './primitives';
@@ -72,26 +72,34 @@ export default function FolderBrowser({
   headerAction,
   headerContent,
   onChangePath,
+  onNewFolder,
   path,
 }: {
   browse: DirectoryBrowseState;
   headerAction?: ReactNode;
   headerContent?: ReactNode;
   onChangePath: (next: string) => void;
+  /** Opens the New folder box: the empty folder card's button, in place of `headerAction` while it shows. */
+  onNewFolder?: () => void;
   path: string;
 }): ReactElement {
   const appearance = useAppearance();
   const isDriveList = browse.result?.isDriveList === true;
   const showUpRow = !isDriveList && canNavigateUp(path);
   const rows = browse.entries;
+  const empty = !browse.firstLoad && rows.length === 0 && (!showUpRow || !browse.pending);
+  const emptyNewFolder = empty ? onNewFolder : undefined;
 
   return (
     <View style={{ gap: 10 }}>
-      <SectionHeaderRow title={AddProjectCopy.browseSection} action={headerAction} />
+      <SectionHeaderRow
+        title={AddProjectCopy.browseSection}
+        action={emptyNewFolder !== undefined ? undefined : headerAction}
+      />
       {headerContent ?? null}
       {browse.firstLoad ? (
         <PendingRow label={AddProjectCopy.browseSection} />
-      ) : (
+      ) : rows.length === 0 && !showUpRow ? null : (
         <ListSection>
           {showUpRow ? (
             <ListRow
@@ -136,12 +144,21 @@ export default function FolderBrowser({
               />
             );
           })}
-          {rows.length === 0 && !showUpRow ? (
-            <ListRow first disabled title={AddProjectCopy.browseEmpty} onPress={() => undefined} />
-          ) : null}
         </ListSection>
       )}
-      {rows.length === 0 && showUpRow && !browse.pending ? <MutedText>{AddProjectCopy.browseEmpty}</MutedText> : null}
+      {empty ? (
+        <NoticeCard
+          testID="add-project-browse-empty"
+          icon="folder"
+          title={AddProjectCopy.browseEmpty}
+          detail={
+            emptyNewFolder !== undefined ? AddProjectCopy.browseEmptyNewFolder : AddProjectCopy.browseEmptyNoNewFolder
+          }
+          action={
+            emptyNewFolder !== undefined ? { label: AddProjectCopy.newFolderButton, onPress: emptyNewFolder } : null
+          }
+        />
+      ) : null}
     </View>
   );
 }

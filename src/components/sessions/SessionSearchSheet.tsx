@@ -37,6 +37,7 @@ import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { agentIconTint, resolveAgentArtId, visibleSessions, type GhostexSession } from '../../contract/mobileSummary';
 import { resolveSessionTag } from '../../contract/sessionTags';
 import { SessionSearchCopy } from '../../copy';
+import { NoticeCard } from '../common/NoticeCard';
 import { useInventoryStore } from '../../inventory/store';
 import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
 import { searchClosedSessions } from '../../sessions/closedSessions';
@@ -142,6 +143,8 @@ export default function SessionSearchSheet({
   const [chatMatchesByMachine, setChatMatchesByMachine] = useState<Record<string, ChatMatch[]>>({});
   const [closedLoading, setClosedLoading] = useState(false);
   const [closedFailures, setClosedFailures] = useState<string[]>([]);
+  /** Bumped by the failed card's Try again, to read the closed sessions again. */
+  const [closedAttempt, setClosedAttempt] = useState(0);
   const [restoringKey, setRestoringKey] = useState<string | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const closedGeneration = useRef(0);
@@ -208,7 +211,7 @@ export default function SessionSearchSheet({
     return () => clearTimeout(timer);
     // `reporting` changes on every inventory poll; refetch only when the computers, scope or query change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, query, reportingIds, historyProjectId]);
+  }, [visible, query, reportingIds, historyProjectId, closedAttempt]);
 
   const sources = useMemo((): SessionSearchSource[] => {
     // The phone lists one computer at a time, so a result names its computer once there are several.
@@ -374,14 +377,17 @@ export default function SessionSearchSheet({
     );
   };
 
-  const footer =
-    closedLoading || closedFailures.length > 0 ? (
-      <Text style={styles.footer}>
-        {closedLoading
-          ? SessionSearchCopy.loadingClosed
-          : SessionSearchCopy.closedUnavailable(closedFailures.join(', '))}
-      </Text>
-    ) : undefined;
+  const footer = closedLoading ? (
+    <Text style={styles.footer}>{SessionSearchCopy.loadingClosed}</Text>
+  ) : closedFailures.length > 0 ? (
+    <NoticeCard
+      tone="error"
+      style={styles.notice}
+      title={SessionSearchCopy.closedFailedTitle}
+      detail={SessionSearchCopy.closedUnavailable(closedFailures.join(', '))}
+      action={{ label: 'Try again', onPress: () => setClosedAttempt((attempt) => attempt + 1) }}
+    />
+  ) : undefined;
 
   return (
     <Modal
@@ -479,14 +485,31 @@ export default function SessionSearchSheet({
             style={styles.list}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
-              closedLoading ? undefined : (
-                <Text style={styles.empty}>
-                  {query.trim().length > 0
-                    ? SessionSearchCopy.noMatches
-                    : projectHistory !== null
+              closedLoading ? undefined : query.trim().length > 0 ? (
+                <NoticeCard
+                  icon="search"
+                  style={styles.notice}
+                  title={SessionSearchCopy.noMatchesTitle}
+                  detail={SessionSearchCopy.noMatches}
+                  action={{
+                    label: 'Clear the search',
+                    onPress: () => {
+                      setQuery('');
+                      inputRef.current?.focus();
+                    },
+                  }}
+                />
+              ) : (
+                <NoticeCard
+                  icon="inbox"
+                  style={styles.notice}
+                  title={projectHistory !== null ? SessionSearchCopy.noClosedTitle : SessionSearchCopy.noSessionsTitle}
+                  detail={
+                    projectHistory !== null
                       ? `No closed sessions in ${projectHistory.title} yet.`
-                      : SessionSearchCopy.noSessions}
-                </Text>
+                      : SessionSearchCopy.noSessions
+                  }
+                />
               )
             }
             ListFooterComponent={footer}
@@ -657,10 +680,8 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 10,
   },
-  empty: {
-    color: appearance.muted,
-    fontSize: 13,
-    textAlign: 'center',
-    paddingVertical: 24,
+  notice: {
+    marginHorizontal: 12,
+    marginVertical: 12,
   },
 });
