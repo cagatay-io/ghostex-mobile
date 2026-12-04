@@ -33,6 +33,7 @@ import {
 import { openTranscriptMenu } from './transcriptMenuStore';
 import { FoldChevron } from './foldChevron';
 import { Shimmer } from './ToolCard';
+import { chatTextSheet } from './chatText';
 
 /** The tool row's horizontal padding, icon tile size, and described label opacity (`ToolRows.tsx`). */
 const ROW_PAD_X = 8;
@@ -633,7 +634,7 @@ export function FileChangeDiff({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   fold: { gap: 4, minWidth: 0 },
   foldEntry: { gap: 4, minWidth: 0 },
   foldTrigger: {

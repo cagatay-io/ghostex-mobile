@@ -11,7 +11,8 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { Animated, StyleSheet, View, type ViewInstance } from 'react-native';
+import { Animated, View, type ViewInstance } from 'react-native';
+import { chatTextSheet } from './chatText';
 
 /** `questionTone`, `pillGap`, `questionFlashMs` and `questionJumpMargin` in `scroll-bottom.json`. */
 export const QUESTION_PILL = {
@@ -150,6 +151,6 @@ export function QuestionFlashFrame({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   ring: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: 18, borderWidth: 2 },
 });

@@ -11,13 +11,14 @@
  */
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
 import { useTranscriptEnv } from './context';
 import { Glyph } from './icons';
 import { FOOTER_DIM } from './messageSpacing';
 import { successTone, type QuietMark } from './quietWork';
 import { FoldChevron } from './foldChevron';
+import { chatTextSheet } from './chatText';
 
 /** The work of one `grouped-work` row, waiting for the reply whose time row shows its button. */
 export type HiddenWork = {
@@ -79,7 +80,7 @@ export function WorkButton({ work, height }: { work: HiddenWork; height: number 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   button: {
     flexDirection: 'row',
     alignItems: 'center',

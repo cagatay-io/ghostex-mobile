@@ -378,6 +378,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Chat
   {
     page: 'chat',
+    section: 'settings:chat:text',
+    group: 'Text',
+    title: 'Text size',
+    description: "How big the chat's messages and code are on this phone. The phone's own text size applies on top.",
+    keywords: ['font size', 'zoom', 'bigger text', 'smaller text', 'chat font', 'larger'],
+  },
+  {
+    page: 'chat',
     section: 'settings:chat:default-agent-view',
     title: 'Default agent view',
     anchor: header('Default agent view'),

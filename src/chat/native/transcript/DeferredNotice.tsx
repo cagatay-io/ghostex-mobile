@@ -4,10 +4,11 @@
  * section's `startId` (`quietWorkRows.tsx`).
  */
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useTranscriptEnv } from './context';
 import { PROSE_SIZE } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** `id` is the turn (or section) the read is keyed by; `deferred` the descriptor it reads again on Retry. */
 export function DeferredNotice({ id, deferred, error }: { id: string; deferred: unknown; error: string }) {
@@ -31,7 +32,7 @@ export function DeferredNotice({ id, deferred, error }: { id: string; deferred: 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   deferred: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   deferredText: { fontSize: PROSE_SIZE, flexShrink: 1 },
   retry: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
