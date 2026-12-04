@@ -554,6 +554,12 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
       root.unifiedSessionOrder === 'alphabetical' || root.unifiedSessionOrder === 'created'
         ? root.unifiedSessionOrder
         : 'recent',
+    projectSessionOrder:
+      root.projectSessionOrder === 'alphabetical' ||
+      root.projectSessionOrder === 'created' ||
+      root.projectSessionOrder === 'manual'
+        ? root.projectSessionOrder
+        : 'recent',
     capabilities: parseCapabilities(root.capabilities),
   };
 }

@@ -35,6 +35,8 @@ import {
   visibleSessions,
 } from './mobileSummary';
 import { folderInRepository, mergeRepoIdentities, projectRepoKey, repoIdentity } from './unified/repo';
+import { compareCodePoints } from './unified/build';
+import type { ProjectSessionOrder } from './mobileSummary/session';
 
 // ---------------------------------------------------------------------------
 // Item types.
@@ -558,6 +560,8 @@ export function compareForSidebarOrder(
   parking: boolean = true,
   /** Autopilot supervisor project ids, ordered in their Autopilot section right after Pinned. */
   autopilotIds?: ReadonlySet<string>,
+  /** The computer's Session order (`projectSessionOrder`) for the unpinned rows. */
+  sessionOrder: ProjectSessionOrder = 'recent',
 ): number {
   const kindDelta = sessionKindRank(left) - sessionKindRank(right);
   if (kindDelta !== 0) return kindDelta;
@@ -605,6 +609,18 @@ export function compareForSidebarOrder(
       return pinnedCameBackMs(right) - pinnedCameBackMs(left) || left.sessionId.localeCompare(right.sessionId);
     }
     return (left.sidebarOrder ?? Number.MAX_SAFE_INTEGER) - (right.sidebarOrder ?? Number.MAX_SAFE_INTEGER);
+  }
+  // CDXC:Sidebar 2026-12-05 SEE-ALSO: the DECISION in packages/gx-core/src/sidebar_view/ordering.rs `order_kind`:
+  // only Recent activity keeps the 10-minute New bucket and the activity order; Alphabetical goes by title A to Z,
+  // Created newest first, and Manual by the dragged `sidebarOrder` with a session that has none first.
+  if (sessionOrder !== 'recent') {
+    const created = parseTimestamp(right.createdAt) - parseTimestamp(left.createdAt);
+    const id = compareCodePoints(left.sessionId, right.sessionId);
+    if (sessionOrder === 'alphabetical') {
+      return compareCodePoints(left.displayTitle.toLowerCase(), right.displayTitle.toLowerCase()) || id;
+    }
+    if (sessionOrder === 'created') return created || id;
+    return (left.sidebarOrder ?? 0) - (right.sidebarOrder ?? 0) || created || id;
   }
   const leftNew = sessionKindRank(left) !== 0 && isNewSidebarSession(left, nowMs);
   const rightNew = sessionKindRank(right) !== 0 && isNewSidebarSession(right, nowMs);
@@ -1225,6 +1241,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
           summary.pinnedSessionOrder ?? 'manual',
           summary.enableSessionParking !== false,
           autopilotIds,
+          summary.projectSessionOrder ?? 'recent',
         ),
       ),
     );
