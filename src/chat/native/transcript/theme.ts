@@ -12,15 +12,7 @@
  */
 
 import { useMemo } from 'react';
-import {
-  Appearance,
-  type ImageStyle,
-  Platform,
-  StyleSheet,
-  type TextStyle,
-  useColorScheme,
-  type ViewStyle,
-} from 'react-native';
+import { type ImageStyle, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore, type GhostexSettings } from '../../../settings/store';
@@ -35,6 +27,7 @@ import {
   type SidebarThemeSetting,
   type ThemeColourSettings,
 } from '../../../theme/sidebarAppearance';
+import { systemIsLightNow, useSystemIsLight } from '../../../theme/setupPreview';
 import { resolveRoleCss, resolveRoleOverBase, rolesForAppearance } from '../../../theme/themeRoles';
 import { themeColourSettings } from '../../../theme/useAppearance';
 
@@ -589,11 +582,7 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
 
 /** Whether the chat draws light now, outside React (the page links opened from the chat follow it). */
 export function chatIsLightNow(): boolean {
-  return contentIsLight(
-    useSettingsStore.getState().settings,
-    'sessionChatTheme',
-    Appearance.getColorScheme() === 'light',
-  );
+  return contentIsLight(useSettingsStore.getState().settings, 'sessionChatTheme', systemIsLightNow());
 }
 
 /** The current chat theme, read outside React hooks (for safe fallbacks outside a transcript provider). */
@@ -604,7 +593,7 @@ export function currentTranscriptTheme(): TranscriptTheme {
 /** The chat theme for the current settings: Chat theme (Follow app, System, Light, Dark) over the app's colours. */
 export function useTranscriptTheme(): TranscriptTheme {
   const settings = useSettingsStore(useShallow(({ settings }) => chatThemeSettings(settings)));
-  const light = contentIsLight(settings, 'sessionChatTheme', useColorScheme() === 'light');
+  const light = contentIsLight(settings, 'sessionChatTheme', useSystemIsLight());
   return useMemo(() => transcriptThemeFor(settings, light), [settings, light]);
 }
 

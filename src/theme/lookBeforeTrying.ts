@@ -19,15 +19,18 @@ import { create } from 'zustand';
 import type { GhostexSettings } from '../settings/store';
 import { patchThemeSettings } from '../settingsSync/settingsSync';
 import { ALL_THEME_LOOKS, resetThemeToDefaultPatch } from './themeLooks';
+import { PHONE_SETUP_SPLIT_KEYS } from './setups';
 
 const STORAGE_KEY = 'ghostex.themeBeforeTrying.v1';
 
 type Kept = Partial<Record<keyof GhostexSettings, unknown>>;
 
-/** Every setting a built-in or community theme can set on the phone. */
+/**
+ * Every setting a built-in or community theme can set on the phone. Which appearance Ghostex uses (`sidebarTheme`) is
+ * not one: a theme never changes it (CDXC:Theming 2026-12-03 in ./setups.ts), so it is neither kept nor put back.
+ */
 const THEME_KEYS: readonly (keyof GhostexSettings)[] = Array.from(
   new Set<keyof GhostexSettings>([
-    'sidebarTheme',
     'darkThemePreset',
     'lightThemePreset',
     'customSidebarTitlebarBackgroundTintColor',
@@ -47,10 +50,19 @@ const THEME_KEYS: readonly (keyof GhostexSettings)[] = Array.from(
     'workspaceBackgroundColor',
     'terminalGhosttyTheme',
     'terminalGhosttyLightTheme',
+    // The Light setup's twins (./setups.ts): a light theme sets them.
+    ...PHONE_SETUP_SPLIT_KEYS.map(([, twin]) => twin),
     ...ALL_THEME_LOOKS.flatMap((look) => Object.keys(look.patch) as (keyof GhostexSettings)[]),
-    ...(Object.keys(resetThemeToDefaultPatch()) as (keyof GhostexSettings)[]),
+    ...(Object.keys(resetThemeToDefaultPatch(false, {})) as (keyof GhostexSettings)[]),
+    ...(Object.keys(resetThemeToDefaultPatch(true, {})) as (keyof GhostexSettings)[]),
   ]),
-);
+).filter((key) => key !== 'sidebarTheme');
+
+/** A kept look without the appearance an older build kept with it. */
+function lookOnly(kept: Kept): Kept {
+  const { sidebarTheme: _appearance, ...look } = kept;
+  return look;
+}
 
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -58,7 +70,7 @@ function same(a: unknown, b: unknown): boolean {
 
 /** Whether `kept` is the look on screen. */
 function isCurrent(kept: Kept, settings: GhostexSettings): boolean {
-  return Object.entries(kept).every(([key, value]) => same(value, settings[key as keyof GhostexSettings]));
+  return Object.entries(lookOnly(kept)).every(([key, value]) => same(value, settings[key as keyof GhostexSettings]));
 }
 
 type LookBeforeTryingState = {
@@ -116,7 +128,7 @@ export function keepLookBeforeTrying(settings: GhostexSettings): void {
 export function backToLookBeforeTrying(): void {
   const { kept } = useStore.getState();
   if (kept === null) return;
-  patchThemeSettings(kept as Partial<GhostexSettings>);
+  patchThemeSettings(lookOnly(kept) as Partial<GhostexSettings>);
   store(null);
 }
 
