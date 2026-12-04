@@ -36,6 +36,7 @@ import {
   type SidebarOrganization,
   type SidebarOrganizationKey,
 } from './sidebarOrganization';
+import { appearanceOffByPrimary } from './primary';
 import { useSyncedEntriesStore } from './syncedEntries';
 
 const STORAGE_KEY = 'settingsSync.v1';
@@ -72,6 +73,15 @@ export const useSettingsSyncStore = create<{
 function applySyncedAppearance(state: Stored): boolean {
   if (!useSettingsStore.getState().hydrated) return false;
   if (!useSettingsStore.getState().settings.settingsSyncThroughPhone) return false;
+  const values: Record<string, unknown> = {};
+  const hlcs: Record<string, string> = {};
+  for (const entry of Object.values(state.entries)) {
+    if (entry.value === undefined || entry.value === null) continue;
+    values[entry.key] = entry.value;
+    hlcs[entry.key] = entry.hlc;
+  }
+  // The primary computer has Appearance off: held Appearance entries from before stay unapplied.
+  if (appearanceOffByPrimary(values, hlcs)) return false;
   const { patch, nextAppliedHlcs, changed } = extractSyncedAppearancePatch(
     state.entries,
     state.appliedAppearanceHlcs,
@@ -87,12 +97,14 @@ function applySyncedAppearance(state: Stored): boolean {
 function publishEntries(state: Stored): void {
   const values: Record<string, unknown> = {};
   const origins: Record<string, string> = {};
+  const hlcs: Record<string, string> = {};
   for (const entry of Object.values(state.entries)) {
     if (entry.value === undefined || entry.value === null) continue;
     values[entry.key] = entry.value;
     origins[entry.key] = entry.origin;
+    hlcs[entry.key] = entry.hlc;
   }
-  useSyncedEntriesStore.setState({ loaded: true, values, origins, categoriesByMachine: { ...state.categories } });
+  useSyncedEntriesStore.setState({ loaded: true, values, origins, hlcs, categoriesByMachine: { ...state.categories } });
 }
 
 let stored: Stored | null = null;
@@ -341,8 +353,8 @@ export function setSidebarSetting<K extends SidebarOrganizationKey>(key: K, valu
 export function patchThemeSettings(patch: Partial<GhostexSettings>): void {
   useSettingsStore.getState().patchSettings(patch);
   if (!useSettingsStore.getState().settings.settingsSyncThroughPhone) return;
-  const { categoriesByMachine, values } = useSyncedEntriesStore.getState();
-  if (!isAppearanceSyncActive(categoriesByMachine, values)) return;
+  const { categoriesByMachine, values, hlcs } = useSyncedEntriesStore.getState();
+  if (!isAppearanceSyncActive(categoriesByMachine, values) || appearanceOffByPrimary(values, hlcs)) return;
   const updates = pickAppearanceSyncUpdates(patch);
   if (updates.length > 0) {
     void editSyncedEntries(updates, true);

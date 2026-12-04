@@ -42,6 +42,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { useSettingsStore, type GhostexSettings } from '../../settings/store';
 import { isAppearanceSyncActive } from '../../settingsSync/appearanceSync';
 import { patchThemeSettings } from '../../settingsSync/settingsSync';
+import { appearanceOffByPrimary } from '../../settingsSync/primary';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import {
   artworkById,
@@ -449,8 +450,10 @@ function ArtworkPickerSection({ light }: { light: boolean }) {
 function AppearanceRow() {
   const sidebarTheme = useSettingsStore((state) => state.settings.sidebarTheme);
   const carrying = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
-  const syncing = useSyncedEntriesStore((state) =>
-    isAppearanceSyncActive(state.categoriesByMachine, state.values),
+  const syncing = useSyncedEntriesStore(
+    (state) =>
+      isAppearanceSyncActive(state.categoriesByMachine, state.values) &&
+      !appearanceOffByPrimary(state.values, state.hlcs),
   );
   const settingsStyles = useSettingsStyles();
   const appearance = useAppearance();
@@ -1158,6 +1161,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:artwork">
+        <FromPrimaryLine category="appearance" />
         <ArtworkPickerSection light={setupLight} />
       </SettingsSection>
 
@@ -1170,6 +1174,7 @@ export default function ThemePage() {
 
       <SettingsSection name="settings:theme:fine-tune">
         <SectionHeader title="Fine-tune" />
+        <FromPrimaryLine category="appearance" />
         <FineTuneSection key={setupLight ? 'light' : 'dark'} light={setupLight} />
       </SettingsSection>
 

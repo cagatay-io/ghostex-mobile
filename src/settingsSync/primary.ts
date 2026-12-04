@@ -43,11 +43,37 @@ export function primaryOf(values: Record<string, unknown>): PrimaryComputer | nu
   return { serverId, name };
 }
 
-/** Whether a category follows the primary: its shared Settings › Sync switch, else that switch's default. */
-export function categoryFollowsPrimary(values: Record<string, unknown>, category: PhoneSyncCategory): boolean {
-  const { switchKey, defaultOn } = PHONE_CATEGORIES[category];
-  const shared = values[`primary/setting/${switchKey}`];
-  return typeof shared === 'boolean' ? shared : defaultOn;
+/**
+ * The primary computer's Settings › Sync switch for a category, or null while it hasn't written one since it was
+ * picked (it is offline, or no primary is set). A switch written before the pick (a previous primary's) never counts:
+ * the primary writes every switch again when it takes over (gx-core primary.rs `shared_switch_is_current`).
+ */
+export function primarySwitch(
+  values: Record<string, unknown>,
+  hlcs: Record<string, string>,
+  category: PhoneSyncCategory,
+): boolean | null {
+  if (primaryOf(values) === null) return null;
+  const key = `primary/setting/${PHONE_CATEGORIES[category].switchKey}`;
+  const shared = values[key];
+  const pickedAt = hlcs[PRIMARY_KEY];
+  const writtenAt = hlcs[key];
+  if (typeof shared !== 'boolean' || pickedAt === undefined || writtenAt === undefined) return null;
+  return writtenAt > pickedAt ? shared : null;
+}
+
+/** Whether a category follows the primary: its switch there, else (not written yet) that switch's default. */
+export function categoryFollowsPrimary(
+  values: Record<string, unknown>,
+  hlcs: Record<string, string>,
+  category: PhoneSyncCategory,
+): boolean {
+  return primarySwitch(values, hlcs, category) ?? PHONE_CATEGORIES[category].defaultOn;
+}
+
+/** The primary computer has Appearance off: this phone takes no Appearance from sync, whatever entries it holds. */
+export function appearanceOffByPrimary(values: Record<string, unknown>, hlcs: Record<string, string>): boolean {
+  return primarySwitch(values, hlcs, 'appearance') === false;
 }
 
 /** The primary computer, while this phone carries settings and one is set. */
@@ -60,15 +86,17 @@ export function usePrimaryComputer(): PrimaryComputer | null {
 /** "From Atlas" for the settings of `category` while they follow the primary computer Atlas. */
 export function usePrimaryLine(category: PhoneSyncCategory): string | null {
   const values = useSyncedEntriesStore((state) => state.values);
+  const hlcs = useSyncedEntriesStore((state) => state.hlcs);
   const primary = usePrimaryComputer();
-  if (primary === null || !categoryFollowsPrimary(values, category)) return null;
+  if (primary === null || !categoryFollowsPrimary(values, hlcs, category)) return null;
   return `From ${primary.name}`;
 }
 
 /** The phone's categories that follow the primary, by their Settings › Sync names. */
 export function usePrimaryFollowedLabels(): string[] {
   const values = useSyncedEntriesStore((state) => state.values);
+  const hlcs = useSyncedEntriesStore((state) => state.hlcs);
   return (Object.keys(PHONE_CATEGORIES) as PhoneSyncCategory[])
-    .filter((category) => categoryFollowsPrimary(values, category))
+    .filter((category) => categoryFollowsPrimary(values, hlcs, category))
     .map((category) => PHONE_CATEGORIES[category].label);
 }
