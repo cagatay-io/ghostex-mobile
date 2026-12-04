@@ -77,6 +77,7 @@ import {
   workMenuRows,
 } from './workItemParts';
 import { STACK_GAP } from './NativeChatCards';
+import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { animateNextFold } from '../transcript/foldMotion';
@@ -361,6 +362,8 @@ export function WorkDock({
   const [all, setAll] = useState(false);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
+  // The history list or one read-only answer of the Recent drawer (RecentAnswers.tsx).
+  const [recentView, setRecentView] = useState<RecentView>(null);
   const [swipeSnoozeRow, setSwipeSnoozeRow] = useState<JsonRecord | null>(null);
   const env = useMemo<TranscriptEnv>(
     () => ({
@@ -424,6 +427,9 @@ export function WorkDock({
   }, [dockSessionKey, sheetKey, rows, pendingDetailsTick]);
   const snoozed = dockSnoozed(document);
   const recent = dockRecent(document);
+  // The rows the drawer shows before "See all answers" (gx-chat-core extras/recent_answers.rs).
+  const recentShownValue = obj(document?.workDock)?.recentShown;
+  const recentShown = typeof recentShownValue === 'number' ? recentShownValue : recent.length;
   const clearInbox = obj(dock?.clearInbox);
   const [headMenu, setHeadMenu] = useState(false);
   const board = obj(boardValue);
@@ -641,8 +647,9 @@ export function WorkDock({
                     <FoldChevron open={recentOpen} half size={12} color={P.cardMuted} />
                   </Pressable>
                 ) : null}
-                {recentOpen
-                  ? recent.map((row, idx) => {
+                {recentOpen ? (
+                  <>
+                    {recent.slice(0, recentShown).map((row, idx) => {
                       const rowKey = str(row, 'key');
                       // Recent clears itself; its rows have nothing to archive (Q4915).
                       if (str(row, 'kind') === 'finished') {
@@ -652,47 +659,17 @@ export function WorkDock({
                           </View>
                         );
                       }
-                      const showInChat = obj(row.showInChat);
-                      const outcome = str(row, 'outcome').trim();
-                      const showOutcome =
-                        outcome.length > 0 &&
-                        outcome.toLowerCase() !== 'answered' &&
-                        outcome.toLowerCase() !== 'handled' &&
-                        outcome.toLowerCase() !== 'done';
-                      const age = str(row, 'age');
-                      const rowStatus = str(row, 'status');
-                      const iconName =
-                        rowStatus === 'approved'
-                          ? 'shield-check'
-                          : rowStatus === 'denied' || rowStatus === 'dropped'
-                            ? 'shield-x'
-                            : 'message-circle-check';
-                      const iconColor =
-                        rowStatus === 'denied' || rowStatus === 'dropped' ? STATUS_COLOR.blocked : '#2fa865';
                       return (
-                        <Pressable
-                          key={`${rowKey}:${idx}`}
-                          disabled={showInChat === null}
-                          onPress={() => (showInChat !== null ? dispatch(showInChat as never) : undefined)}
-                          style={({ pressed }) => [
-                            styles.dockAnsweredRow,
-                            pressed && showInChat !== null && { backgroundColor: P.ink(0.04) },
-                          ]}
-                        >
-                          <Glyph name={iconName} size={13} color={iconColor} />
-                          <Text style={styles.dockAnsweredTitle} numberOfLines={1}>
-                            {str(row, 'title')}
-                          </Text>
-                          {showOutcome ? (
-                            <Text style={styles.dockAnsweredOutcome} numberOfLines={1}>
-                              {outcome}
-                            </Text>
-                          ) : null}
-                          {age.length > 0 ? <Text style={styles.foldTime}>{age}</Text> : null}
-                        </Pressable>
+                        <View key={`${rowKey}:${idx}`} style={styles.dockSnoozedRow}>
+                          <RecentRow row={row} onPress={() => pressRecentRow(row, chat, setRecentView, false)} />
+                        </View>
                       );
-                    })
-                  : null}
+                    })}
+                    {recent.length > recentShown ? (
+                      <RecentAllRow more={recent.length - recentShown} onPress={() => setRecentView({ mode: 'history' })} />
+                    ) : null}
+                  </>
+                ) : null}
               </ScrollView>
             )}
           </View>
@@ -715,6 +692,7 @@ export function WorkDock({
             </ScrollView>
           ) : null}
         </Sheet>
+        <RecentSheet view={recentView} recent={recent} chat={chat} show={setRecentView} />
         <Sheet
           visible={swipeSnoozeRow !== null && swipeSnoozeChoices.length > 0}
           onClose={() => setSwipeSnoozeRow(null)}
@@ -2695,26 +2673,6 @@ const useStyles = themedStyles((P) => ({
   swipeActionText: { fontSize: PROSE_SIZE - 1, fontWeight: '600' },
   swipeSpacer: { flex: 1 },
   swipeForeground: { backgroundColor: P.cardPanel, borderRadius: 8 },
-  dockAnsweredRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    opacity: 0.72,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  dockAnsweredTitle: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE - 0.5, color: P.cardMuted },
-  dockAnsweredOutcome: {
-    flexShrink: 0,
-    maxWidth: 130,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 5,
-    backgroundColor: P.ink(0.05),
-    fontSize: PROSE_SIZE - 2,
-    color: P.muted,
-  },
   snoozeSheetList: { gap: 4, paddingVertical: 4 },
   snoozeSheetRow: {
     flexDirection: 'row',
