@@ -26,6 +26,9 @@ import type {
 /** How the Unified list orders its cards (`unifiedSessionOrder`). */
 export type UnifiedSessionOrder = 'recent' | 'alphabetical' | 'created';
 
+/** How the Project list orders each project's Working and Sessions rows (`projectSessionOrder`). */
+export type ProjectSessionOrder = 'recent' | 'alphabetical' | 'created' | 'manual';
+
 export type GhostexSession = {
   /** Display-only compact badge; derived from first 4 chars of sessionId when omitted. */
   alias: string;
@@ -465,6 +468,13 @@ export type GhostexMobileSummary = {
    * back, `alphabetical` by title, `created` newest first. Recent unless the computer sends another.
    */
   unifiedSessionOrder?: UnifiedSessionOrder;
+  /**
+   * The computer's Project sidebar Session order (CDXC:Sidebar 2026-12-05 in
+   * packages/gx-core/src/sidebar_view/ordering.rs): `recent` by activity, `alphabetical` by title, `created` newest
+   * first, `manual` by the dragged `sidebarOrder`. Recent unless the computer sends another (an older computer
+   * sends none).
+   */
+  projectSessionOrder?: ProjectSessionOrder;
   /**
    * Group working sessions (`groupWorkingSessions`): the Project list puts each project's working sessions in a
    * Working section. Only Sidebar organization sync carries it (settingsSync/sidebarOrganization.ts); off when absent.
