@@ -149,7 +149,10 @@ export function RecentSheet({
             ? '1 answer'
             : `${recent.length} answers`
           : age.length > 0
-            ? `${age} ago`
+            ? // The core's age is "now", "5m", "2h", "yesterday" or "3d": only a duration takes "ago".
+              /^\d/.test(age)
+              ? `${age} ago`
+              : age
             : undefined
       }
       onBack={view?.mode === 'answer' && view.back ? () => show({ mode: 'history' }) : undefined}
