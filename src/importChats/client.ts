@@ -121,6 +121,8 @@ export async function readImportProgress(machine: MachineConnectionTarget): Prom
 export type StartedImport = {
   /** The import's job: progress with this job id (or a later one) is this import's. */
   jobId: number;
+  /** How many chats it brings in. */
+  total: number;
   /** Over SSH, settles with the error when `ghostex import-chats run` fails; never settles over the link. */
   failure: Promise<Error>;
 };
@@ -128,18 +130,24 @@ export type StartedImport = {
 /**
  * Starts the import with the defaults. Over the link it returns at once (follow it with
  * `readImportProgress`); over SSH `ghostex import-chats run` waits until it is done, so it is left
- * running while the screen reads the progress. `lastJobId`: the job the scan's progress named.
+ * running while the screen reads the progress. `scan`: the counts the screen showed.
  */
-export async function startChatImport(machine: MachineConnectionTarget, lastJobId: number): Promise<StartedImport> {
+export async function startChatImport(machine: MachineConnectionTarget, scan: ImportScan): Promise<StartedImport> {
+  const lastJobId = scan.progress.jobId;
   const never = new Promise<Error>(() => undefined);
   const answer = await overLink(machine, 'startChatImport', READ_TIMEOUT_MS);
   if (answer !== null) {
-    const jobId = num((answer as Record<string, unknown>).jobId);
-    return { jobId: jobId > 0 ? jobId : lastJobId + 1, failure: never };
+    const started = answer as Record<string, unknown>;
+    const jobId = num(started.jobId);
+    return {
+      jobId: jobId > 0 ? jobId : lastJobId + 1,
+      total: typeof started.total === 'number' ? started.total : scan.chats,
+      failure: never,
+    };
   }
   const failure = overSsh(machine, 'run', RUN_TIMEOUT_MS).then(
     () => never,
     (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
   );
-  return { jobId: lastJobId + 1, failure };
+  return { jobId: lastJobId + 1, total: scan.chats, failure };
 }

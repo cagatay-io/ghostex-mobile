@@ -40,7 +40,7 @@ const POLL_MS = 700;
 type Stage =
   | { kind: 'looking' }
   | { kind: 'ready'; scan: ImportScan }
-  | { kind: 'importing'; jobId: number; progress: ImportProgress | null }
+  | { kind: 'importing'; jobId: number; total: number; progress: ImportProgress | null }
   | { kind: 'done'; progress: ImportProgress }
   | { kind: 'tooOld' }
   | { kind: 'error'; message: string };
@@ -77,7 +77,7 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       // An import already running there (started here earlier, or on the computer): follow it.
       setStage(
         scan.progress.state === 'running'
-          ? { kind: 'importing', jobId: scan.progress.jobId, progress: scan.progress }
+          ? { kind: 'importing', jobId: scan.progress.jobId, total: scan.progress.total, progress: scan.progress }
           : { kind: 'ready', scan },
       );
     } catch (error) {
@@ -91,6 +91,7 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
 
   // Follows the running import until it ends.
   const importingJob = stage.kind === 'importing' ? stage.jobId : null;
+  const importingTotal = stage.kind === 'importing' ? stage.total : 0;
   useEffect(() => {
     if (importingJob === null || machine === null) return;
     let stopped = false;
@@ -100,7 +101,7 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
           if (stopped || !mounted.current || progress.jobId < importingJob) return;
           setStage(
             progress.state === 'running'
-              ? { kind: 'importing', jobId: importingJob, progress }
+              ? { kind: 'importing', jobId: importingJob, total: importingTotal, progress }
               : { kind: 'done', progress },
           );
         })
@@ -110,15 +111,15 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       stopped = true;
       clearInterval(timer);
     };
-  }, [importingJob, machine]);
+  }, [importingJob, importingTotal, machine]);
 
   const start = async (scan: ImportScan) => {
     if (machine === null) return;
     setStarting(true);
     try {
-      const started = await startChatImport(machine, scan.progress.jobId);
+      const started = await startChatImport(machine, scan);
       if (!mounted.current) return;
-      setStage({ kind: 'importing', jobId: started.jobId, progress: null });
+      setStage({ kind: 'importing', jobId: started.jobId, total: started.total, progress: null });
       void started.failure.then(async (error) => {
         // Over SSH the command also fails when some chats could not be imported: its end shows them.
         const progress = await readImportProgress(machine).catch(() => null);
@@ -185,7 +186,8 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       }
       case 'importing': {
         const done = stage.progress?.done ?? 0;
-        const total = stage.progress?.total ?? 0;
+        // Until the first progress read, the import's own count.
+        const total = stage.progress?.total ?? stage.total;
         return (
           <View style={styles.center}>
             <Text style={styles.big}>{ImportChatsCopy.importing(done, total)}</Text>
