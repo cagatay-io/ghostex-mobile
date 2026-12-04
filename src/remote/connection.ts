@@ -58,10 +58,12 @@ export function cancelConnectionAttempt(machineId: string): void {
   revisions.set(machineId, (revisions.get(machineId) ?? 0) + 1);
   attempts.delete(machineId);
   forgetRemoteEnvironment(machineId);
+  unansweredChecks.delete(machineId);
 }
 
 /** Ends a computer's connection and its Easy Connect tunnel; never throws. */
 async function dropConnection(machineId: string): Promise<void> {
+  unansweredChecks.delete(machineId);
   endConnectionBudget(machineId);
   await GhostexNative.disconnect(machineId).catch(() => undefined);
   await GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
@@ -222,7 +224,10 @@ export function ensureConnected(
       assertCurrent();
       if (!options.verify) return;
       const startedAt = Date.now();
-      const probe = judgeUnanswered(machine.id, await probeConnection(machine.id, startedAt));
+      const checked = await probeConnection(machine.id, startedAt);
+      // A late check of an attempt that was replaced meanwhile says nothing about the current connection.
+      assertCurrent();
+      const probe = judgeUnanswered(machine.id, checked);
       logAppEvent(`Connection: ${machine.id} check ${probe} in ${Date.now() - startedAt}ms`);
       // Busy or out of channels is a working connection: replacing it would only end what runs on it
       // (CDXC:RemoteMachines 2026-11-13 in src/remote/channelBudget.ts).
@@ -319,7 +324,9 @@ export function ensureConnected(
 /** Checks in a row that got no answer (`busy`, `unknown`) over at least this long count as a stalled connection. */
 const UNANSWERED_CHECKS_TO_STALL = 3;
 const UNANSWERED_SPAN_MS = 60_000;
-const unansweredChecks = new Map<string, { checks: number; since: number }>();
+/** A check this long after the run's last one starts a new run: checks far apart say nothing about one stall. */
+const UNANSWERED_GAP_MS = 90_000;
+const unansweredChecks = new Map<string, { checks: number; since: number; last: number }>();
 
 /**
  * `outcome`, or `stalled` when it ends a run of checks that got no answer for a minute.
@@ -328,8 +335,9 @@ const unansweredChecks = new Map<string, { checks: number; since: number }>();
  * `busy` and `unknown` keep the connection, which is right for one check: another check holds the probe lane, or a
  * transfer is under way. But the lane is given back only when its native echo ends, so an echo that never ends made
  * every later check `busy` and kept a dead connection until the app was force-quit (issue #1163). Three such checks
- * over a minute with no transfer running are treated as the stall they are; an answer, or any other outcome, starts
- * the count again.
+ * over a minute, each within `UNANSWERED_GAP_MS` of the one before, with no transfer running, are treated as the
+ * stall they are; an answer, any other outcome, a long gap, or the connection being called off or ended starts the
+ * count again.
  */
 function judgeUnanswered(machineId: string, outcome: ProbeOutcome): ProbeOutcome {
   if (outcome !== 'busy' && outcome !== 'unknown') {
@@ -338,8 +346,11 @@ function judgeUnanswered(machineId: string, outcome: ProbeOutcome): ProbeOutcome
   }
   if (linkTransferring(machineId)) return outcome;
   const now = Date.now();
-  const run = unansweredChecks.get(machineId) ?? { checks: 0, since: now };
+  const earlier = unansweredChecks.get(machineId);
+  const run =
+    earlier !== undefined && now - earlier.last <= UNANSWERED_GAP_MS ? earlier : { checks: 0, since: now, last: now };
   run.checks += 1;
+  run.last = now;
   unansweredChecks.set(machineId, run);
   if (run.checks < UNANSWERED_CHECKS_TO_STALL || now - run.since < UNANSWERED_SPAN_MS) return outcome;
   unansweredChecks.delete(machineId);
@@ -362,22 +373,45 @@ const ATTEMPT_DEADLINE_MS = 150_000;
  * Every chat request, picture upload, retry and return to the app joins the computer's one attempt
  * (`ensureConnected`), and only a Reset replaced it. A native call that never answered (a connect, a disconnect or
  * an `isConnected` with no deadline of its own) left that attempt pending for good: "Reconnecting…" stayed, pictures
- * spun, and only a force-quit started over (issue #1163). Past the deadline the attempt is called off as a Retry would
- * (`cancelConnectionAttempt`), its connection and tunnel are ended, and the next caller dials again.
+ * spun, and only a force-quit started over (issue #1163). Past the deadline the attempt is called off: its revision
+ * moves on, so nothing it still does is kept, and its connection and tunnel are ended. The teardown is one more native
+ * change (`changeConnection`), and each of its native calls is skipped once a newer attempt began, so it cannot end a
+ * newer attempt's connection or tunnel. Until it has ended (or `CHANGE_WAIT_MS` passed) the attempt stays the
+ * computer's attempt, so a caller that asks meanwhile waits for it, and only then do its callers get `E_TIMEOUT` and
+ * the next caller dials again.
  */
 function withAttemptDeadline(machineId: string, revision: number, dialing: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
+      const timedOut = Object.assign(new Error(`${machineNameById(machineId)} did not connect in time.`), {
+        code: 'E_TIMEOUT',
+      });
       // A newer attempt already replaced this one: only the callers still waiting on it are let go.
-      if (revisions.get(machineId) === revision) {
-        logAppEvent(
-          `Connection: ${machineId} attempt not finished after ${ATTEMPT_DEADLINE_MS / 1000} s (app ${whereTheAppIs()}); called off so the next try dials again`,
-        );
-        cancelConnectionAttempt(machineId);
-        void dropConnection(machineId);
+      if (revisions.get(machineId) !== revision) {
+        reject(timedOut);
+        return;
       }
-      reject(Object.assign(new Error(`${machineNameById(machineId)} did not connect in time.`), { code: 'E_TIMEOUT' }));
+      logAppEvent(
+        `Connection: ${machineId} attempt not finished after ${ATTEMPT_DEADLINE_MS / 1000} s (app ${whereTheAppIs()}); called off so the next try dials again`,
+      );
+      const teardownRevision = revision + 1;
+      revisions.set(machineId, teardownRevision);
+      forgetRemoteEnvironment(machineId);
+      unansweredChecks.delete(machineId);
+      const ours = (): boolean => revisions.get(machineId) === teardownRevision;
+      const teardown = changeConnection(
+        machineId,
+        () => {
+          if (!ours()) throw new Error('A newer connection attempt began before the teardown.');
+        },
+        async () => {
+          endConnectionBudget(machineId);
+          await GhostexNative.disconnect(machineId).catch(() => undefined);
+          if (ours()) await GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
+        },
+      ).catch(() => undefined);
+      void settledWithin(teardown, CHANGE_WAIT_MS).then(() => reject(timedOut));
     }, ATTEMPT_DEADLINE_MS);
   });
   return Promise.race([dialing, late]).finally(() => clearTimeout(timer));
