@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useColorScheme } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore, type GhostexSettings } from '../settings/store';
@@ -16,6 +15,7 @@ import {
   type SidebarAppearance,
   type ThemeColourSettings,
 } from './sidebarAppearance';
+import { useSystemIsLight } from './setupPreview';
 import { resolveRoleCss, resolveRoleOverBase, rolesForAppearance } from './themeRoles';
 
 /**
@@ -74,6 +74,8 @@ export function resolveAppearance(settings: ThemeColourSettings, light: boolean)
     settings.customSidebarTitlebarLightBackgroundLightnessPercent,
     settings.themeSidebarContrast,
     settings.themeWorkAreaContrast,
+    settings.themeSidebarContrastLight,
+    settings.themeWorkAreaContrastLight,
     activeRoles,
   ]);
   if (lastResolved !== null && lastResolved.key === key) return lastResolved.appearance;
@@ -171,6 +173,8 @@ export function themeColourSettings(settings: GhostexSettings): ThemeColourSetti
     customSidebarTitlebarLightBackgroundLightnessPercent: settings.customSidebarTitlebarLightBackgroundLightnessPercent,
     themeSidebarContrast: settings.themeSidebarContrast,
     themeWorkAreaContrast: settings.themeWorkAreaContrast,
+    themeSidebarContrastLight: settings.themeSidebarContrastLight,
+    themeWorkAreaContrastLight: settings.themeWorkAreaContrastLight,
     themeRoles: settings.themeRoles,
   };
 }
@@ -187,10 +191,10 @@ export function useAppearance(): Appearance {
 }
 
 /**
- * Whether the saved appearance is light (System follows the device): `useAppearance().light` without resolving the
+ * Whether the saved appearance is light (System follows the device, or the Themes page's preview, ./setupPreview.ts): `useAppearance().light` without resolving the
  * colours, for the many Sessions list rows that only pick their ink by it (rows.tsx `useSidebarInk`).
  */
 export function useAppearanceIsLight(): boolean {
   const sidebarTheme = useSettingsStore((state) => state.settings.sidebarTheme);
-  return appearanceIsLight(sidebarTheme, useColorScheme() === 'light');
+  return appearanceIsLight(sidebarTheme, useSystemIsLight());
 }

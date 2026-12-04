@@ -1591,6 +1591,20 @@ export const UsageCopy = localized({
     `${name} ${value}${resetIn.length > 0 ? `, resets in ${resetIn}` : ''}`,
   /** The countdown under a meter's bar. */
   resetIn: (resetIn: string) => `↻ ${resetIn}`,
+  /** Beside a Limits card's big number: what is left of the account's closest limit, and that limit's name. */
+  leftOf: (limit: string) => `left · ${limit}`,
+  /** A Limits card's other limits: the percent left. */
+  otherLeft: (value: string) => `${value} left`,
+  /** Under the big number's bar. */
+  resetsIn: (resetIn: string) => (resetIn === 'due' ? 'resets now' : `resets in ${resetIn}`),
+  /** A limit for VoiceOver: its name, what is left and when it resets. */
+  limitLeft: (limit: string, value: string, resetIn: string | null) =>
+    `${limit}: ${value} left${resetIn === null ? '' : resetIn === 'due' ? ', resets now' : `, resets in ${resetIn}`}`,
+  /** An account whose limits could not be read, above its Try again. */
+  couldNotRead: 'Could not read its limits.',
+  tryAgain: 'Try again',
+  /** Try again while it reads. */
+  reading: 'Reading…',
   /**
    * The account's banked limit resets (gxserver's `resetCredits`): Claude's from Anthropic's reset grants, Codex's from
    * its reset credits. A reset gives back a used-up limit at once; desktop's usage popup uses one.

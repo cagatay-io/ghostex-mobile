@@ -35,13 +35,17 @@ export type TerminalColourSettings = Pick<
   | 'customSidebarTitlebarLightBackgroundLightnessPercent'
   | 'themeSidebarContrast'
   | 'themeWorkAreaContrast'
+  | 'themeSidebarContrastLight'
+  | 'themeWorkAreaContrastLight'
   | 'sidebarTheme'
   | 'terminalColorScheme'
   | 'terminalGhosttyTheme'
   | 'terminalGhosttyLightTheme'
   | 'importedTerminalPalettes'
   | 'terminalBackgroundMode'
+  | 'terminalBackgroundModeLight'
   | 'workspaceBackgroundColor'
+  | 'workspaceBackgroundColorLight'
 >;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -56,12 +60,13 @@ function customBackground(value: string): string | null {
 
 /**
  * The colour behind a terminal of appearance `light` (`grid_background_rgb`): pure black or white, the theme's work
- * area, or the Custom colour in both appearances; Custom without a colour follows the theme.
+ * area, or the Custom colour, each the `light` setup's own (./setups.ts); Custom without a colour follows the theme.
  */
 export function terminalBackground(settings: TerminalColourSettings, light: boolean): string {
-  if (settings.terminalBackgroundMode === 'pure') return light ? '#ffffff' : '#000000';
-  if (settings.terminalBackgroundMode === 'custom') {
-    const custom = customBackground(settings.workspaceBackgroundColor);
+  const mode = light ? settings.terminalBackgroundModeLight : settings.terminalBackgroundMode;
+  if (mode === 'pure') return light ? '#ffffff' : '#000000';
+  if (mode === 'custom') {
+    const custom = customBackground(light ? settings.workspaceBackgroundColorLight : settings.workspaceBackgroundColor);
     if (custom !== null) return custom;
   }
   return resolveThemeAreas(settings, light).workArea;
