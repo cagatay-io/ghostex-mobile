@@ -208,7 +208,7 @@ export default function UsageView({
       >
         <View style={styles.head}>
           <Text style={styles.headTitle} accessibilityRole="header">
-            {UsageCopy.head}
+            {UsageCopy.head(computer)}
           </Text>
           <Pressable
             accessibilityRole="button"

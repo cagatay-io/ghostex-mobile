@@ -1486,7 +1486,6 @@ export const PanesCopy = localized({
  * (`AccountsPanel.tsx`), and the computer it is for.
  */
 export const UsageCopy = localized({
-  title: (computer: string) => `Usage · ${computer}`,
   /** The strip at the top of Usage: today's limits, then the computer's Cost and Tokens. */
   tabs: { limits: 'Limits', cost: 'Cost', tokens: 'Tokens' },
   tabsLabel: 'Usage view',
@@ -1558,7 +1557,8 @@ export const UsageCopy = localized({
   computerFailed: (computer: string, error: string) =>
     `${computer} did not answer (${error.trim().replace(/\.$/, '')}). Its usage is not counted.`,
   partialComputer: (computer: string) => `Some of ${computer}'s records could not be read. Totals may be incomplete.`,
-  head: 'Accounts & limits',
+  /** Limits has no computer chip, so its heading names the computer once (the title is just Usage). */
+  head: (computer: string) => `Accounts & limits on ${computer}`,
   refresh: 'Refresh accounts and usage',
   /** One account's Refresh now: reads that account's usage again on the computer. */
   refreshAccount: (name: string) => `Refresh ${name}'s usage now`,
