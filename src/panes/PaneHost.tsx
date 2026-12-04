@@ -42,9 +42,8 @@ import type { WindowRect } from '../../modules/ghostex-native/src/GhostexNative.
 import { measureInWindow } from '../components/common/measureInWindow';
 import ContextMenu from '../components/sessions/ContextMenu';
 import { ChatBubbleIcon, ChevronDownIcon, CloseIcon, GripIcon } from '../components/terminal/icons';
-import { PanesCopy, SessionCopy, UsageCopy } from '../copy';
+import { PanesCopy, SessionCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
-import { machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useTerminalStore } from '../terminal/sessions';
 import { GhostexRadii } from '../theme/palette';
 import { remoteDisplayAddress } from '../webPreview/urls';
@@ -63,7 +62,7 @@ import {
 import type { PaneArrangement } from './layout';
 import { usePaneProject } from './paneProject';
 import { AVAILABLE_PANE_TYPES } from './paneTypes';
-import { machineOfSessionKey, type PaneContent } from './resolve';
+import { type PaneContent } from './resolve';
 import { usePaneStore } from './store';
 import type { SettablePaneType } from './usePaneHost';
 
@@ -164,11 +163,6 @@ function usePaneTitle(content: PaneContent): string {
         )?.displayTitle ?? ''),
   );
   const project = usePaneProject(content.kind === 'files' || content.kind === 'git' ? content.origin : '');
-  const usageMachine = useMachinesStore((state) =>
-    content.kind === 'usage'
-      ? (state.machines.find((machine) => machine.id === machineOfSessionKey(content.origin)) ?? null)
-      : null,
-  );
   const page = usePaneStore((state) => (content.kind === 'browser' ? (state.browserPage?.page ?? null) : null));
   switch (content.kind) {
     case 'chooser':
@@ -184,7 +178,9 @@ function usePaneTitle(content: PaneContent): string {
     case 'attention':
       return PanesCopy.attentionType;
     case 'usage':
-      return usageMachine === null ? PanesCopy.usageType : UsageCopy.title(machineDisplayLabel(usageMachine));
+      // Just "Usage": Cost and Tokens name their computers in the computer chip, Limits in its heading, so the title
+      // never names one computer while the chip says All computers.
+      return PanesCopy.usageType;
     case 'files':
     case 'git':
       return project.kind === 'project' && project.project.projectName.length > 0

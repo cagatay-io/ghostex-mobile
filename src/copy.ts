@@ -1435,7 +1435,7 @@ export const PanesCopy = localized({
   agentsType: 'Agents',
   agentsTypeDescription: 'All sessions with their status',
   usageType: 'Usage',
-  usageTypeDescription: 'Claude and Codex limits',
+  usageTypeDescription: 'Claude and Codex limits, cost and tokens',
   attentionType: 'Attention',
   attentionTypeDescription: 'Notifications from your agents',
   /** The agents pane's summary over its sessions (the panes design's chips). */
@@ -1486,8 +1486,79 @@ export const PanesCopy = localized({
  * (`AccountsPanel.tsx`), and the computer it is for.
  */
 export const UsageCopy = localized({
-  title: (computer: string) => `Usage · ${computer}`,
-  head: 'Accounts & limits',
+  /** The strip at the top of Usage: today's limits, then the computer's Cost and Tokens. */
+  tabs: { limits: 'Limits', cost: 'Cost', tokens: 'Tokens' },
+  tabsLabel: 'Usage view',
+  period: { 1: 'Today', 7: '7 days', 30: '30 days', 90: '90 days' },
+  periodLabel: 'Period',
+  refreshCost: 'Read the usage again',
+  loadingCost: 'Reading usage…',
+  allComputers: 'All computers',
+  bothAgents: 'Claude and Codex',
+  agent: { claude: 'Claude', codex: 'Codex' },
+  agentsHead: 'Agents',
+  computersHead: 'Computers',
+  sessions: (count: number) => `${count} ${count === 1 ? 'session' : 'sessions'}`,
+  /** Under the total, as the computer's Usage writes it. */
+  totalLine: (sessions: number, cost: boolean) =>
+    `${sessions} ${sessions === 1 ? 'session' : 'sessions'}${cost ? ' · at API prices' : ''}`,
+  unpricedNote: (part: string, all: string) => `${part} of ${all} tokens have no known price.`,
+  setPrices: 'Set prices',
+  tokenCount: (count: string) => `${count} tokens`,
+  chartTitle: (metric: 'cost' | 'tokens', hourly: boolean) =>
+    metric === 'tokens'
+      ? hourly
+        ? 'Hourly processed tokens'
+        : 'Daily processed tokens'
+      : hourly
+        ? 'Hourly cost'
+        : 'Daily cost',
+  chartLabel: 'Chart. Press and drag to read a day.',
+  tile: {
+    processedTokens: 'Processed tokens',
+    cacheSavings: 'Cache savings',
+    cachedInput: 'Cached input',
+    uncachedInput: 'Uncached input',
+    output: 'Output',
+    sessions: 'Sessions',
+    cost: 'Cost',
+    tokens: 'Tokens',
+    perMillion: 'Per 1M tokens',
+    cacheHit: 'Cache hit',
+  },
+  costByType: 'Cost by type',
+  tokensByType: 'Tokens by type',
+  type: { cacheRead: 'Cache read', output: 'Output', cacheWrite: 'Cache write', input: 'Input' },
+  breakdown: { model: 'Model', day: 'Day', hour: 'Hour', computer: 'Computer' },
+  breakdownLabel: 'Breakdown',
+  unpriced: 'Unpriced',
+  noKnownPrice: 'No known price',
+  modelMeta: (agent: string, part: string, sessions: number) =>
+    `${agent} · ${part} of cost · ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`,
+  costPerDay: 'Cost per day',
+  tokensPerDay: 'Tokens per day',
+  costPerHour: 'Cost per hour',
+  tokensPerHour: 'Tokens per hour',
+  /** Why a computer the phone cannot reach right now did not answer (inside `computerFailed`). */
+  noConnection: 'this phone cannot reach it right now',
+  pricedList: 'Priced at the public API list',
+  pricedOwn: 'Priced at your own price',
+  setPrice: 'Set price',
+  pricePerMillion: 'Price per 1M tokens',
+  savePrice: 'Save',
+  saving: 'Saving…',
+  useListPrice: 'Use the list price',
+  priceNumbers: 'Prices are numbers, such as 3 or 0.30.',
+  priceInputOutput: 'Enter the input and output prices.',
+  readingComputer: (computer: string) => `Reading ${computer}'s usage…`,
+  updateComputer: (computer: string) => `Update Ghostex on ${computer} to count its usage.`,
+  /** An outdated computer's row in Computers, as the computer's Usage writes it. */
+  updateRequired: 'Update required',
+  computerFailed: (computer: string, error: string) =>
+    `${computer} did not answer (${error.trim().replace(/\.$/, '')}). Its usage is not counted.`,
+  partialComputer: (computer: string) => `Some of ${computer}'s records could not be read. Totals may be incomplete.`,
+  /** Limits has no computer chip, so its heading names the computer once (the title is just Usage). */
+  head: (computer: string) => `Accounts & limits on ${computer}`,
   refresh: 'Refresh accounts and usage',
   /** One account's Refresh now: reads that account's usage again on the computer. */
   refreshAccount: (name: string) => `Refresh ${name}'s usage now`,
