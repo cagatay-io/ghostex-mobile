@@ -355,7 +355,7 @@ export function WorkDock({
   /**
    * CDXC:Coordinators 2026-12-04 DECISION: User, of the Needs you dock: "pls animate
    * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a page
-   * bundle, a row's sources) eases with the chat's fold motion (`foldMotion.ts`) and its chevron
+   * bundle, a row's sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
    * turns (`FoldChevron`), as the desktop's dock does (`native_chat/work_cards.rs` `dock_fold`).
    */
   const [all, setAll] = useState(false);
@@ -1775,7 +1775,10 @@ function CommandStrip({
             <Pressable
               accessibilityRole="button"
               hitSlop={WORK_BUTTON_SLOP}
-              onPress={() => setOutputOpen((was) => !was)}
+              onPress={() => {
+                animateNextFold();
+                setOutputOpen((was) => !was);
+              }}
               style={({ pressed }) => [styles.cmdQuietBtn, pressed && { backgroundColor: P.ink(0.08) }]}
             >
               <Text style={styles.cmdQuietBtnText}>
@@ -1932,7 +1935,14 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
         </Pressable>
       ) : null}
       {hasCommand && more > 0 ? (
-        <Pressable accessibilityRole="button" hitSlop={WORK_BUTTON_SLOP} onPress={() => setOpen((was) => !was)}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={WORK_BUTTON_SLOP}
+          onPress={() => {
+            animateNextFold();
+            setOpen((was) => !was);
+          }}
+        >
           <Text style={styles.approvalCommandMeta}>
             {open
               ? hasDisplay
