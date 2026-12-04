@@ -40,7 +40,12 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { logAppEvent } from '../app/appLog';
-import { accountsDeepLink, parseAccountsLink, sessionDeepLink } from '../app/deepLinkHandler';
+import {
+  accountsDeepLink,
+  notificationsSettingsDeepLink,
+  parseAccountsLink,
+  sessionDeepLink,
+} from '../app/deepLinkHandler';
 import { openDeepLink, personNavigations, setSessionOpenedMarker, tapOpens } from '../app/deepLinks';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { hasQuestion } from '../contract/mobileSummary';
@@ -85,6 +90,7 @@ import { redialAfterServerStop } from '../app/autoReconnect';
 import { installAskAfterPairing } from './askAfterPairing';
 import { runFirstAsk, type PermissionState } from './firstAsk';
 import {
+  ensureProvidesAppNotificationSettings,
   expoNotificationCentre,
   expoPermission,
   installNotificationCentre,
@@ -1094,7 +1100,9 @@ export function removeEndedRow(machineId: string, sessionId: string): void {
 export async function refreshNotificationPermission(): Promise<void> {
   if (!NOTIFICATIONS_SUPPORTED) return;
   try {
-    useAttentionFeedStore.setState({ permission: await expoPermission.current() });
+    const permission = await expoPermission.current();
+    useAttentionFeedStore.setState({ permission });
+    if (permission === 'granted') void ensureProvidesAppNotificationSettings();
   } catch {
     // The page keeps the last known state.
   }
@@ -1235,7 +1243,7 @@ let installed = false;
 export function initAttentionNotifications(): void {
   if (installed) return;
   installed = true;
-  installNotificationCentre(openTapped, takeForegroundPush);
+  installNotificationCentre(openTapped, takeForegroundPush, () => openDeepLink(notificationsSettingsDeepLink()));
   // A tapped Android persistent notification row opens its session as the bell's row does.
   setSessionOpenedMarker(markSessionOpened);
   // What was announced before this launch, so a late copy of it stays silent (`eventIdentity.ts`, rule 4).
