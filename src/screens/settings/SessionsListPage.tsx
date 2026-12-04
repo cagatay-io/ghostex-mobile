@@ -1,10 +1,14 @@
 import { SessionGroupsCopy } from '../../copy';
 import { useInventoryStore } from '../../inventory/store';
-import { useMachinesStore } from '../../machines/store';
+import { machineNameById, useMachinesStore } from '../../machines/store';
 import { useSettingsStore } from '../../settings/store';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
-import { useSidebarOrganization, type SidebarOrganization } from '../../settingsSync/sidebarOrganization';
+import {
+  takesProjectSessionOrder,
+  useSidebarOrganization,
+  type SidebarOrganization,
+} from '../../settingsSync/sidebarOrganization';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { SettingsSection } from './SectionBoundary';
 import { BoolChoiceRow, Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
@@ -27,16 +31,23 @@ const SESSION_ORDER_OPTIONS: { value: SidebarOrganization['unifiedSessionOrder']
   { value: 'created', label: 'Created' },
 ];
 
+const PROJECT_SESSION_ORDER_OPTIONS: { value: SidebarOrganization['projectSessionOrder']; label: string }[] = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'alphabetical', label: 'A to Z' },
+  { value: 'created', label: 'Created' },
+  { value: 'manual', label: 'Manual' },
+];
+
 /**
  * Settings › Sidebar & Sessions: the desktop's Sidebar organization settings, under the desktop's names and in its
  * sections (packages/settings-catalog general/sidebar.rs, layout.rs), synced with the computers
  * (settingsSync/sidebarOrganization.ts). How the list looks stays the phone's own (Theme, Advanced).
  */
 export default function SessionsListPage() {
-  const selectedSummary = useInventoryStore((state) => {
-    const machineId = useMachinesStore.getState().selectedMachineId;
-    return machineId === null ? null : (state.inventoriesByMachineId[machineId]?.serverSummary ?? null);
-  });
+  const selectedMachineId = useMachinesStore((state) => state.selectedMachineId);
+  const selectedSummary = useInventoryStore((state) =>
+    selectedMachineId === null ? null : (state.inventoriesByMachineId[selectedMachineId]?.serverSummary ?? null),
+  );
   const organization = useSidebarOrganization(selectedSummary);
   const syncing = useSyncedEntriesStore((state) =>
     Object.values(state.categoriesByMachine).some((categories) => categories.includes('spaces')),
@@ -124,6 +135,27 @@ export default function SessionsListPage() {
               'Hide projects without sessions',
               'A Show all projects row at the end brings them back.',
             )}
+            {/* CDXC:Sidebar 2026-12-05 DECISION (settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`):
+                the same four orders as the computer, synced with it; a computer with an older Ghostex gets one line
+                saying to update it instead. */}
+            {takesProjectSessionOrder(selectedSummary) ? (
+              <>
+                <SegmentedRow
+                  label="Session order"
+                  options={PROJECT_SESSION_ORDER_OPTIONS}
+                  value={organization.projectSessionOrder}
+                  onChange={(next) => setSidebarSetting('projectSessionOrder', next)}
+                />
+                <Caption>
+                  Session order: recent activity, alphabetical by title, newest first, or the order you dragged them
+                  into on a computer. A to Z, Created and Manual keep a session in place when it works or finishes.
+                </Caption>
+              </>
+            ) : selectedMachineId !== null && selectedSummary !== null ? (
+              <Caption>
+                Session order: update Ghostex on {machineNameById(selectedMachineId)} to change it from this phone.
+              </Caption>
+            ) : null}
             <BoolChoiceRow
               label="Worktree sessions"
               choices={[

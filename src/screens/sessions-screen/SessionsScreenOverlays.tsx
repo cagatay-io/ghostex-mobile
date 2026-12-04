@@ -55,6 +55,7 @@ import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
 import { renameInitialTitle, runSessionCommand as runSessionCommandOnMachine } from '../../sessions/sessionCommands';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
+import { takesProjectSessionOrder } from '../../settingsSync/sidebarOrganization';
 import type { Appearance } from '../../theme/useAppearance';
 import { closeConfirmCopy } from './close-confirm';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
@@ -188,6 +189,26 @@ function sortFilterItems(
         onPress: () => setSidebarSetting('sidebarHideProjectsWithoutSessions', !hideProjects),
       },
     );
+    // The Project sidebar's Session order, as the desktop's Sort & Filter lists it; none for a computer with an
+    // older Ghostex (CDXC:Sidebar 2026-12-05 in settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`).
+    if (takesProjectSessionOrder(summary)) {
+      const projectOrder = summary?.projectSessionOrder ?? 'recent';
+      items.push({ kind: 'heading', key: 'project-session-order-heading', label: 'Session order' });
+      for (const [value, label] of [
+        ['recent', 'Recent activity'],
+        ['alphabetical', 'Alphabetical'],
+        ['created', 'Created'],
+        ['manual', 'Manual'],
+      ] as const) {
+        items.push({
+          kind: 'item',
+          key: `project-session-order-${value}`,
+          label,
+          selected: projectOrder === value,
+          onPress: () => setSidebarSetting('projectSessionOrder', value),
+        });
+      }
+    }
   }
   items.push(
     { kind: 'heading', key: 'pinned-heading', label: 'Pinned order' },

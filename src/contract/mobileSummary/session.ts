@@ -315,12 +315,19 @@ export type GhostexSummaryCapabilities = {
   awaitingAnswer: boolean;
   /** A session's `attention` carries `notificationId`, the feed row written for it, once that row exists. */
   attentionNotificationId: boolean;
+  /**
+   * The computer orders its Project sidebar by `projectSessionOrder` and takes a change of it through Sidebar
+   * organization sync (CDXC:Sidebar 2026-12-05 in server/src/presentation/snapshot.rs). Without it the phone hides
+   * its Session order choice for that computer and keeps recent activity.
+   */
+  projectSessionOrder: boolean;
 };
 
 /** The capabilities of a computer whose summary the phone does not hold (yet): it announces nothing. */
 export const NO_SUMMARY_CAPABILITIES: GhostexSummaryCapabilities = {
   awaitingAnswer: false,
   attentionNotificationId: false,
+  projectSessionOrder: false,
 };
 
 /** An open question card or a counted question; callers gate the card field by the computer's capability. */
