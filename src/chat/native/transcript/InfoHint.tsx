@@ -9,6 +9,7 @@ import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type Sty
 import { useLaptopFold } from '../../../components/common/verticalBar/laptopFold';
 import { Glyph } from './icons';
 import { useTranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 const HINT_WIDTH = 236;
 
@@ -87,7 +88,7 @@ export function InfoHint({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   info: { alignSelf: 'flex-start', width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
   bubble: {
     position: 'absolute',

@@ -718,13 +718,17 @@ export function StepperRow({
   );
 }
 
-/** A row that opens another screen; `description` is the one-line summary under the title. */
+/**
+ * A row that opens another screen; `description` is the one-line summary under the title. `external` rows open a
+ * web page in the browser instead and end in an arrow out of the app rather than the chevron.
+ */
 export function LinkRow({
   title,
   description,
   descriptionAccent = false,
   selected,
   accessibilityLabel,
+  external = false,
   onPress,
 }: {
   title: string;
@@ -734,13 +738,15 @@ export function LinkRow({
   selected?: boolean;
   /** What VoiceOver says instead of the title, where the title alone reads poorly (a crash report's time). */
   accessibilityLabel?: string;
+  external?: boolean;
   onPress: () => void;
 }) {
   const styles = useSettingsStyles();
+  const appearance = useAppearance();
   return (
     <SettingsSearchAnchor label={title}>
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={external ? 'link' : 'button'}
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={description}
         // Only a list beside its page (two columns) has a selected row; a plain list reports no selection.
@@ -756,7 +762,11 @@ export function LinkRow({
             </Text>
           ) : null}
         </View>
-        <Text style={styles.chevron}>›</Text>
+        {external ? (
+          <Glyph name="arrow-up-right" size={18} color={appearance.mutedGlyph} />
+        ) : (
+          <Text style={styles.chevron}>›</Text>
+        )}
       </Pressable>
     </SettingsSearchAnchor>
   );

@@ -48,6 +48,7 @@ import {
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE } from './theme';
 import { userBandFill } from './userMessageLook';
 import { FoldChevron } from './foldChevron';
+import { chatTextSheet } from './chatText';
 
 /** Each row carries its own padding (the 2026-10-11 work look), so the gap between rows is small. */
 const ROW_GAP = 2;
@@ -791,7 +792,7 @@ function errorWash(error: string): string {
   return `${error}0f`;
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { gap: ROW_GAP, minWidth: 0 },
   // The rows' own 8pt inset plus 4 puts their words 12pt in, the "Message to" card's padding; a
   // single row in it is that card's 44pt.

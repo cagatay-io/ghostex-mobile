@@ -46,6 +46,7 @@ import { ToolBody, ToolDescription } from './ToolBody';
 import { SearchResults } from './SearchResults';
 import { FoldChevron } from './foldChevron';
 import { useChatShown } from '../chatShown';
+import { chatTextSheet } from './chatText';
 
 /** How long a row takes to grow in and the header's words to settle (desktop `ENTER`). */
 const ENTER_MS = 320;
@@ -543,7 +544,7 @@ function CardToolDetail({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   // The one-line cards' border and header height ("Message to …", "Worked for 12s"), so a folded
   // tool card beside one of them is the same 44pt (desktop `tool_card.rs`, CDXC:SessionChat 2026-11-08).
   card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', minWidth: 0 },

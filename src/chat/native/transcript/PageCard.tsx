@@ -15,7 +15,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Image, Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { useMachinesStore } from '../../../machines/store';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
@@ -45,6 +45,7 @@ import {
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import { VerticalFade } from './verticalFade';
+import { chatTextSheet } from './chatText';
 
 /** `packages/gx-chat-core/visual/page-card.json`. */
 const VISUAL = {
@@ -390,7 +391,7 @@ function PageCardBody({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   card: { borderWidth: 1, borderRadius: VISUAL.radius, overflow: 'hidden' },
   bar: {
     flexDirection: 'row',

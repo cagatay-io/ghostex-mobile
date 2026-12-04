@@ -15,12 +15,13 @@
  */
 
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { useSettingsStore, type MarkedHandoversStyle } from '../../../../settings/store';
 import { useTranscriptFlags } from '../context';
 import { PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from '../theme';
 import type { SectionMeta } from './parse';
+import { chatTextSheet } from '../chatText';
 
 /**
  * CDXC:MarkedHandovers 2026-11-06 DECISION:
@@ -199,7 +200,7 @@ export function MarkedSection({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   prose: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE },
   label: { fontWeight: '600' },
   rule: { borderLeftWidth: 3, paddingLeft: 12 },

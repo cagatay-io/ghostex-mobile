@@ -66,7 +66,15 @@ import { useTagFilterStore } from '../components/sessions/tagFilterStore';
 import { enabledVisibleTagFilters, UNTAGGED_TAG_FILTER } from '../contract/sessionTagList';
 import { SESSION_TAG_SECTIONS } from '../contract/sessionTags';
 import { drawerStatusLine } from '../components/sessions/drawerStatusLine';
-import { ListGlyph, MachinesGlyph, MenuGlyph, SearchGlyph, TilesGlyph, WorldGlyph } from '../components/sessions/icons';
+import {
+  GaugeGlyph,
+  ListGlyph,
+  MachinesGlyph,
+  MenuGlyph,
+  SearchGlyph,
+  TilesGlyph,
+  WorldGlyph,
+} from '../components/sessions/icons';
 import { EditGlyph } from '../components/sessions/unified/glyphs';
 import { bellLabel, BellWithCount, useNeedsYouCount } from '../notifications/NotificationsBell';
 import { VoiceButton } from '../voice/VoiceButton';
@@ -120,6 +128,7 @@ import {
   ContextMenuCopy,
   DuoChromeCopy,
   NewSessionCopy,
+  PanesCopy,
   ProgressCopy,
   SessionSearchCopy,
   StripCopy,
@@ -1889,6 +1898,23 @@ export default function SessionsScreen({ navigation }: Props) {
           >
             <WorldGlyph size={20} color={sidebarAppearance.foreground} />
             <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Web</Text>
+          </Pressable>
+        ) : null}
+        {/*
+          CDXC:AgentProviders 2026-12-04 DECISION: phones get a Usage button in the bottom bar, between Web and
+          Machines (the user picked option A of the "Way into Usage" mockups, Q396). It opens the computer's Usage full
+          screen, on Limits until another tab is picked. It needs a chosen computer, and the demo computer has no
+          accounts to read.
+        */}
+        {machine !== null && !isDemoMachine(machine) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={PanesCopy.usageType}
+            style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+            onPress={() => navigation.navigate('Usage', { machineId: machine.id })}
+          >
+            <GaugeGlyph size={20} color={sidebarAppearance.foreground} />
+            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>{PanesCopy.usageType}</Text>
           </Pressable>
         ) : null}
         <Pressable

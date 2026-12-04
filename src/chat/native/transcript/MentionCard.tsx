@@ -12,6 +12,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SidebarPalette } from '../../../theme/palette';
 import { mentionMeta, useMentionedSession, type MentionState, type MentionTarget } from './mentionedSession';
 import { useTranscriptTheme, type TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** The sidebar's working colour, as the Workers list uses it (`AgentPanels.tsx` `THREAD_WORKING`). */
 const WORKING = '#c68a06';
@@ -63,7 +64,7 @@ export function MentionCard({ target, homeMachineId }: { target: MentionTarget; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   card: {
     gap: 4,
     paddingHorizontal: 12,

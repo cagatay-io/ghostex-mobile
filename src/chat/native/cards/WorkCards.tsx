@@ -352,6 +352,12 @@ export function WorkDock({
     if (!inView) replyAfterDismiss.current = null;
   }, [inView]);
   useDropWaitingReply(replyAfterDismiss);
+  /**
+   * CDXC:Coordinators 2026-12-04 DECISION: User, of the Needs you dock: "pls animate
+   * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a page
+   * bundle, a row's sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
+   * turns (`FoldChevron`), as the desktop's dock does (`native_chat/work_cards.rs` `dock_fold`).
+   */
   const [all, setAll] = useState(false);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
@@ -575,7 +581,10 @@ export function WorkDock({
                       accessibilityRole="button"
                       accessibilityState={{ expanded: all }}
                       hitSlop={8}
-                      onPress={() => setAll((was) => !was)}
+                      onPress={() => {
+                        animateNextFold();
+                        setAll((was) => !was);
+                      }}
                     >
                       <Text style={styles.dockMore}>
                         {all ? 'Show fewer' : dockMoreLabel(rows.slice(limit))}
@@ -589,7 +598,10 @@ export function WorkDock({
                     accessibilityLabel={`Snoozed, ${snoozed.length}`}
                     accessibilityState={{ expanded: snoozedOpen }}
                     style={styles.dockSnoozed}
-                    onPress={() => setSnoozedOpen((was) => !was)}
+                    onPress={() => {
+                      animateNextFold();
+                      setSnoozedOpen((was) => !was);
+                    }}
                   >
                     <Glyph name="moon" size={13} color={P.cardMuted} />
                     <View style={styles.dockSnoozedMain}>
@@ -598,9 +610,7 @@ export function WorkDock({
                       </Text>
                       <CountBadge count={snoozed.length} light={P.light} />
                     </View>
-                    <View style={snoozedOpen ? styles.dockSnoozedChevronOpen : null}>
-                      <Glyph name="chevron-down" size={12} color={P.cardMuted} />
-                    </View>
+                    <FoldChevron open={snoozedOpen} half size={12} color={P.cardMuted} />
                   </Pressable>
                 ) : null}
                 {snoozedOpen
@@ -616,7 +626,10 @@ export function WorkDock({
                     accessibilityLabel={`Recent, ${recent.length}`}
                     accessibilityState={{ expanded: recentOpen }}
                     style={styles.dockSnoozed}
-                    onPress={() => setRecentOpen((was) => !was)}
+                    onPress={() => {
+                      animateNextFold();
+                      setRecentOpen((was) => !was);
+                    }}
                   >
                     <StatusMarker status="finished" size={13} />
                     <View style={styles.dockSnoozedMain}>
@@ -625,9 +638,7 @@ export function WorkDock({
                       </Text>
                       <CountBadge count={recent.length} light={P.light} />
                     </View>
-                    <View style={recentOpen ? styles.dockSnoozedChevronOpen : null}>
-                      <Glyph name="chevron-down" size={12} color={P.cardMuted} />
-                    </View>
+                    <FoldChevron open={recentOpen} half size={12} color={P.cardMuted} />
                   </Pressable>
                 ) : null}
                 {recentOpen
@@ -953,7 +964,12 @@ function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const body = useBodyColor();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  // The pages open and shut with the chat's fold motion (`foldMotion.ts`).
+  const toggle = () => {
+    animateNextFold();
+    setOpenState((was) => !was);
+  };
   const unread = isTrue(row, 'unread');
   const pages = arr(row.bundlePages)
     .map(obj)
@@ -963,7 +979,7 @@ function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((was) => !was)}
+        onPress={toggle}
         style={({ pressed }) => [styles.dockPress, pressed && { backgroundColor: P.ink(0.04) }]}
       >
         <View style={styles.dockRow}>
@@ -982,7 +998,7 @@ function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
             <Pressable
               accessibilityRole="button"
               hitSlop={6}
-              onPress={() => setOpen((was) => !was)}
+              onPress={toggle}
               style={({ pressed }) => [styles.bundleButton, pressed && { backgroundColor: P.ink(0.09) }]}
             >
               <Text style={styles.bundleButtonText}>{open ? 'Collapse' : 'Expand'}</Text>
@@ -1169,7 +1185,8 @@ function DockHeader({
       ) : null}
       {collapsible ? (
         <View style={styles.dockHeadButton}>
-          <Glyph name={open ? 'chevron-down' : 'chevron-up'} size={14} color={P.muted} />
+          {/* Down while open, up while shut, turning with the dock's fold. */}
+          <FoldChevron open={!open} half size={14} color={P.muted} />
         </View>
       ) : null}
     </Pressable>
@@ -1463,6 +1480,7 @@ function DockRow({
                   hitSlop={6}
                   onPress={(event) => {
                     event.stopPropagation?.();
+                    animateNextFold();
                     setDupesOpen((was) => !was);
                   }}
                   style={({ pressed }) => [
@@ -1471,9 +1489,7 @@ function DockRow({
                   ]}
                 >
                   <Text style={styles.sourcesChipText}>{`${sourcesCount} sources`}</Text>
-                  <View style={dupesOpen ? styles.dockSnoozedChevronOpen : null}>
-                    <Glyph name="chevron-down" size={10} color={P.muted} />
-                  </View>
+                  <FoldChevron open={dupesOpen} half size={10} color={P.muted} />
                 </Pressable>
               ) : null}
             </View>
@@ -1759,7 +1775,10 @@ function CommandStrip({
             <Pressable
               accessibilityRole="button"
               hitSlop={WORK_BUTTON_SLOP}
-              onPress={() => setOutputOpen((was) => !was)}
+              onPress={() => {
+                animateNextFold();
+                setOutputOpen((was) => !was);
+              }}
               style={({ pressed }) => [styles.cmdQuietBtn, pressed && { backgroundColor: P.ink(0.08) }]}
             >
               <Text style={styles.cmdQuietBtnText}>
@@ -1916,7 +1935,14 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
         </Pressable>
       ) : null}
       {hasCommand && more > 0 ? (
-        <Pressable accessibilityRole="button" hitSlop={WORK_BUTTON_SLOP} onPress={() => setOpen((was) => !was)}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={WORK_BUTTON_SLOP}
+          onPress={() => {
+            animateNextFold();
+            setOpen((was) => !was);
+          }}
+        >
           <Text style={styles.approvalCommandMeta}>
             {open
               ? hasDisplay
@@ -2566,7 +2592,6 @@ const useStyles = themedStyles((P) => ({
   dockSnoozed: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8 },
   dockSnoozedMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dockSnoozedLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
-  dockSnoozedChevronOpen: { transform: [{ rotate: '180deg' }] },
   dockSnoozedRow: { opacity: 0.72 },
   // The header: the band over the rows while open, as the desktop's (`work_dock_header`).
   dockHead: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: 12, paddingRight: 6 },

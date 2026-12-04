@@ -382,6 +382,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Chat
   {
     page: 'chat',
+    section: 'settings:chat:text',
+    group: 'Text',
+    title: 'Text size',
+    description: "How big the chat's messages and code are on this phone. The phone's own text size applies on top.",
+    keywords: ['font size', 'zoom', 'bigger text', 'smaller text', 'chat font', 'larger'],
+  },
+  {
+    page: 'chat',
     section: 'settings:chat:default-agent-view',
     title: 'Default agent view',
     anchor: header('Default agent view'),
@@ -451,9 +459,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:chat:session-mode',
     group: 'Session mode',
     title: 'Session mode',
-    description: 'Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent, and OMP.',
+    description: 'Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent, and OMP.',
     catalog: 'agentSessionMode',
-    keywords: ['native', 'terminal-based', 'terminal', 'claude', 'codex', 'antigravity', 'opencode', 'grok', 'hermes', 'cursor', 'pi', 'omp', 'session mode'],
+    keywords: ['native', 'terminal-based', 'terminal', 'claude', 'codex', 'antigravity', 'opencode', 'grok', 'hermes', 'pi', 'omp', 'session mode'],
   },
   {
     page: 'chat',
@@ -505,6 +513,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Use a 1-hour prompt cache',
     description: "Ask for Claude's 1-hour prompt cache on an API key, Bedrock, Vertex or Foundry.",
     catalog: 'claudeOneHourPromptCache',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Claude Code',
+    title: 'Suggested prompts',
+    description: "Claude's guess at your next message, as a pill above the chat box after each reply.",
+    catalog: 'claudePromptSuggestions',
   },
   {
     page: 'chat',
@@ -1158,10 +1174,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'updates',
-    section: 'settings:updates:ota',
+    section: 'settings:updates:check',
     title: 'Over-the-air update',
     anchor: null,
-    description: 'The update the app runs, and the one waiting for a restart.',
+    description: 'The Ghostex version the app runs, and the update waiting for a restart.',
   },
   {
     page: 'updates',
@@ -1169,6 +1185,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Check for updates',
     description: 'Looks for a new app and a new over-the-air update.',
     catalog: 'updatesCheckNow',
+  },
+  {
+    page: 'updates',
+    section: 'settings:updates:releases',
+    title: 'Release notes on GitHub',
+    description: 'What changed in each version of Ghostex, on GitHub.',
+    keywords: ['changelog', 'releases', "what's new"],
   },
 
   // Advanced

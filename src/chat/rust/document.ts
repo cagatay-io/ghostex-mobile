@@ -754,6 +754,12 @@ export type ChatDocument = {
   /** Placeholder text for the composer field. Desktop: `state.rs` (`ensure_input`). */
   composerPlaceholder: string;
   /**
+   * The agent's guess at the next message (gx-chat-core `composer/next_message.rs`): set only while the chat box is
+   * empty, the agent idle and no question open, and only Native Claude chats send one. Actions: `acceptNextMessage`,
+   * `dismissNextMessage`. Phone: `cards/SuggestedPromptPill.tsx`. Absent from an older core.
+   */
+  composerNextMessage?: string | null;
+  /**
    * The chat box holds a key or a piece of one, so the core keeps its draft off the computer and it does not follow to
    * other devices (gx-chat-core `composer/draft_sync.rs`); a small note says so. Absent when false.
    */
@@ -1351,7 +1357,19 @@ export type QuestionListRow = {
 export type SentHistoryItem = {
   id: string;
   timestamp: number | null;
-  /** The words, links read as their labels, cut long. */
+  /**
+   * The Live pages and forms the message answered, each one line (`Answered “Receipt layout” page`) in place of the
+   * answers' envelope; `open` is the action that opens the page or shows the form. Absent from older cores and on a
+   * message of words alone.
+   */
+  answered?: {
+    id: string;
+    /** `page` (a Live page) or `form` (a question form in the chat); absent from older cores, which read as a page. */
+    kind?: 'page' | 'form';
+    label: string;
+    open: Json;
+  }[];
+  /** The words, links read as their labels, cut long; without the answers, so empty for a message that only answered. */
   preview: string;
   /** `{label, title}`: "14:03" and the full date. */
   time: { label?: string; title?: string };
@@ -1360,7 +1378,7 @@ export type SentHistoryItem = {
   files: { label: string; path: string }[];
   /** What Copy puts on the clipboard. */
   copyText: string;
-  /** What "Put back in the chat box" puts there: the words and the pictures' markers. */
+  /** What "Put back in the chat box" puts there: the words and the pictures' markers; empty when there is nothing to put back. */
   draft: string;
   /** Copy reference's link, for a numbered message. */
   referenceLink?: string | null;

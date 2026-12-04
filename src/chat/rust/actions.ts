@@ -58,6 +58,10 @@ export type ActionFields = {
   setBoostTab: { tab: string };
   refreshBoosts: {};
   dismissBoostHint: {};
+  /** The suggested next message (gx-chat-core `composer/next_message.rs`): accept puts it in the chat box with the
+   * caret after it; dismiss hides this guess until the agent makes another. Phone: `cards/SuggestedPromptPill.tsx`. */
+  acceptNextMessage: {};
+  dismissNextMessage: {};
   /** Selected words become one of the user's Boosts, named by their first words. */
   saveAsBoost: { text: string };
   /** "Hide for this chat" on a coordinator's model warning pill (gx-chat-core `extras/coordinator_quality.rs`). */

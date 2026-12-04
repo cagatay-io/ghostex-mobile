@@ -306,7 +306,7 @@
  "Choices": "选项",
  "Choose": "选择",
  "Choose Native (faster, with live approvals; the default on new Chat-first installs; switching a chat to Terminal-based asks first and interrupts any active turn) or Terminal-based (the agent's own app in a terminal, with instant switching between Chat and Terminal). Applies to sessions started or resumed after you change it.": "选择原生（更快，支持实时审批；新的聊天优先安装中的默认值；将聊天切换为基于终端前会先询问，并中断任何进行中的轮次）或基于终端（在终端里运行智能体自己的应用，可在聊天和终端之间即时切换）。适用于你更改后启动或恢复的会话。",
- "Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent, and OMP.": "为 Claude Code、Codex、Antigravity、OpenCode、Grok Build、Hermes Agent、Cursor CLI、Pi Agent 和 OMP 逐个智能体选择基于终端或原生模式。",
+ "Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent, and OMP.": "为 Claude Code、Codex、Antigravity、OpenCode、Grok Build、Hermes Agent、Pi Agent 和 OMP 逐个智能体选择基于终端或原生模式。",
  "Choose a computer": "选择一台电脑",
  "Choose a project": "选择项目",
  "Choose a source": "选择来源",
