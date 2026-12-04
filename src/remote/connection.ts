@@ -365,6 +365,8 @@ function judgeUnanswered(machineId: string, outcome: ProbeOutcome): ProbeOutcome
  * address in turn, each with its rendezvous, dial, TCP and SSH stages (CHANGE_WAIT_MS above lists them).
  */
 const ATTEMPT_DEADLINE_MS = 150_000;
+/** How long each native call of a called-off attempt's teardown (disconnect, tunnel stop) may take. */
+const TEARDOWN_STEP_MS = 10_000;
 
 /**
  * `dialing`, or an `E_TIMEOUT` failure once it has run `ATTEMPT_DEADLINE_MS` while still the computer's attempt.
@@ -376,9 +378,11 @@ const ATTEMPT_DEADLINE_MS = 150_000;
  * spun, and only a force-quit started over (issue #1163). Past the deadline the attempt is called off: its revision
  * moves on, so nothing it still does is kept, and its connection and tunnel are ended. The teardown is one more native
  * change (`changeConnection`), and each of its native calls is skipped once a newer attempt began, so it cannot end a
- * newer attempt's connection or tunnel. Until it has ended (or `CHANGE_WAIT_MS` passed) the attempt stays the
- * computer's attempt, so a caller that asks meanwhile waits for it, and only then do its callers get `E_TIMEOUT` and
- * the next caller dials again.
+ * newer attempt's connection or tunnel. Each of those calls gets `TEARDOWN_STEP_MS` of its own, apart from the wait
+ * for the change already in flight, so a disconnect that hangs too still ends the teardown and frees the computer's
+ * change slot, and the tunnel is still stopped after it. Until the teardown has ended the attempt stays the computer's
+ * attempt, so a caller that asks meanwhile waits for it, and only then do its callers get `E_TIMEOUT` and the next
+ * caller dials again. A Reset during the teardown is the only newer attempt that can begin before it ends.
  */
 function withAttemptDeadline(machineId: string, revision: number, dialing: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -407,11 +411,24 @@ function withAttemptDeadline(machineId: string, revision: number, dialing: Promi
         },
         async () => {
           endConnectionBudget(machineId);
-          await GhostexNative.disconnect(machineId).catch(() => undefined);
-          if (ours()) await GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
+          const disconnected = await withinDeadline(
+            GhostexNative.disconnect(machineId).then(
+              () => true,
+              () => true,
+            ),
+            TEARDOWN_STEP_MS,
+          );
+          if (disconnected === 'late') {
+            logAppEvent(`Connection: ${machineId} disconnect still running after ${TEARDOWN_STEP_MS / 1000} s`);
+          }
+          if (!ours()) return;
+          await withinDeadline(
+            GhostexNative.stopTailcatForward(machineId).catch(() => undefined),
+            TEARDOWN_STEP_MS,
+          );
         },
       ).catch(() => undefined);
-      void settledWithin(teardown, CHANGE_WAIT_MS).then(() => reject(timedOut));
+      void teardown.then(() => reject(timedOut));
     }, ATTEMPT_DEADLINE_MS);
   });
   return Promise.race([dialing, late]).finally(() => clearTimeout(timer));
