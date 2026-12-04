@@ -8,18 +8,28 @@
  * - The request id is the approval's `toolUseId`, the id of the tool call that asked. An approval whose card carries
  *   none has no request here (its row stays "Needs you" without Approve or Deny): an answer could not name which
  *   approval it meant.
- * - Only the hook's approval card counts (the card the chat draws with Allow and Deny). A permission notice read off
- *   the terminal (`terminalNotice`) is not one: it has no request here.
+ * - The hook's approval card counts (the card the chat draws with Allow and Deny), and so does Claude Code's own
+ *   permission prompt on its screen (`terminalNotice` of kind `permissionPrompt` with rows) where it stands in for that
+ *   card: the chat core hides the hook's card while a screen card with rows owns the agent's input (gx-chat-core
+ *   `questions/gates.rs`, `question_card_visible`), so the screen card is the one the chat shows. Such an approval
+ *   has a request only while the hook's approval with its `toolUseId` stands beside the screen card and the screen
+ *   card's Yes row and No row are each exactly one row whose answer is the screen choice naming that notice; Approve
+ *   and Deny then answer those rows (`answerTransport.ts`). Any other notice has no request here.
  * - Answerable with exact buttons only where the computer's gxserver refuses an answer that names a card no longer
  *   shown, on Allow and on Deny (`gxserverBindsNamedAnswers`). The command is the text the app's card shows (the
  *   prompt's `summary`), carried only for an answerable request; nothing else of the card travels.
  * - At most `MAX_HELD_APPROVAL_CHATS` chats are held, the approvals waiting longest first; the others stay
  *   "Needs you" rows until one of the held ones is answered.
  *
+ * CDXC:Notifications 2026-12-04 WHY: Claude Code's screen card hides the hook's card, so without it here its approvals
+ * would show "Needs you" without Approve or Deny. The widget and Live Activity buttons send what the shown screen card
+ * would send (`terminalChoice` with `noticeDetectedAt`); when the choice is no longer on the screen, the answer fails
+ * instead of typing a key.
+ *
  * Kept free of React Native so the rules are testable under `bun test`; `approvals.ts` wires it to the stores.
  */
 
-import { obj, str } from '../chat/native/cards/json';
+import { arr, num, obj, str } from '../chat/native/cards/json';
 import type { ChatDocument } from '../chat/rust/document';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import {
@@ -55,23 +65,86 @@ export function gxserverBindsNamedAnswers(version: string | null): boolean {
   return true;
 }
 
-/** The fields of the chat document the approval card is drawn from. */
-export type ApprovalDocument = Pick<ChatDocument, 'prompt' | 'questionCard'>;
-
-/** The approval card the chat shows now: its request id, tool and the command it shows; null when none shows. */
-export type ShownApproval = { requestId: string; tool: string; command: string; busy: boolean };
+/** The fields of the chat document the approval card and the screen's card beside it are drawn from. */
+export type ApprovalDocument = Pick<ChatDocument, 'prompt' | 'questionCard'> &
+  Partial<Pick<ChatDocument, 'terminalNotice' | 'noticeVisible' | 'approvalPending'>>;
 
 /**
- * The hook's approval card as the chat draws it (visible, not restoring an answer) with the id of the call that
- * asked; null for anything else, a permission notice included.
+ * The rows of the screen's permission card that Approve and Deny pick (their `choiceIndex`), and the `detectedAt` of
+ * the notice they were read off, which the answer names (`noticeDetectedAt`).
+ */
+export type ScreenRows = { noticeDetectedAt: string; approve: number; deny: number };
+
+/**
+ * The approval the chat shows now: the hook's request id, tool and the command its card shows, and `screen` when
+ * Claude Code's screen card is the card shown for it (null on the hook's own card); null when none shows.
+ */
+export type ShownApproval = {
+  requestId: string;
+  tool: string;
+  command: string;
+  busy: boolean;
+  screen: ScreenRows | null;
+};
+
+/** The row Approve picks: Claude Code's Yes for this one call, not a Yes that also allows later calls. */
+const APPROVE_ROW = 'Yes';
+/** How a row that refuses the call begins, as gxserver tells one (`permission_prompt_row_denies`). */
+const DENY_ROW_PREFIX = 'No';
+
+/** The row's index when the answer the screen card sends for it is the screen choice naming this notice; else null. */
+function screenChoice(row: unknown, detectedAt: string): number | null {
+  const index = num(row, 'index');
+  const answer = obj(obj(row)?.answer);
+  const named =
+    str(answer, 'kind') === 'terminalChoice' &&
+    num(answer, 'choiceIndex') === index &&
+    str(answer, 'noticeDetectedAt') === detectedAt;
+  return index !== null && named ? index : null;
+}
+
+/** The screen card's Yes and No rows, when it is Claude Code's permission prompt and each is exactly one row. */
+function screenRows(document: ApprovalDocument): ScreenRows | null {
+  const notice = obj(document.terminalNotice);
+  if (document.noticeVisible !== true || str(notice, 'kind') !== 'permissionPrompt') return null;
+  const detectedAt = str(notice, 'detectedAt');
+  if (detectedAt.length === 0) return null;
+  const rows = arr(notice?.choices);
+  const approve = rows.filter((row) => str(row, 'label') === APPROVE_ROW);
+  const deny = rows.filter((row) => str(row, 'label').startsWith(DENY_ROW_PREFIX));
+  if (approve.length !== 1 || deny.length !== 1) return null;
+  const approveIndex = screenChoice(approve[0], detectedAt);
+  const denyIndex = screenChoice(deny[0], detectedAt);
+  if (approveIndex === null || denyIndex === null) return null;
+  return { noticeDetectedAt: detectedAt, approve: approveIndex, deny: denyIndex };
+}
+
+/**
+ * The hook's approval as the chat shows it (not restoring an answer), with the id of the call that asked: on its own
+ * card, or on Claude Code's screen card that hides it (`screenRows`); null for anything else.
  */
 export function shownApproval(document: ApprovalDocument | null): ShownApproval | null {
-  const card = document?.questionCard;
-  const prompt = obj(document?.prompt);
-  if (card?.visible !== true || card.loading === true || str(prompt, 'kind') !== 'approval') return null;
+  if (document === null) return null;
+  const card = document.questionCard;
+  const prompt = obj(document.prompt);
+  if (card === undefined || card.loading === true || str(prompt, 'kind') !== 'approval') return null;
   const requestId = str(prompt, 'toolUseId');
   if (requestId.length === 0) return null;
-  return { requestId, tool: str(prompt, 'tool'), command: str(prompt, 'summary'), busy: card.busy };
+  const hook = { requestId, tool: str(prompt, 'tool'), command: str(prompt, 'summary') };
+  if (card.visible === true) return { ...hook, busy: card.busy, screen: null };
+  const screen = screenRows(document);
+  if (screen === null) return null;
+  // Held as the screen card itself is held (the chat's notice card): while an answer to it is on its way.
+  return { ...hook, busy: card.busy || document.approvalPending?.card === 'notice', screen };
+}
+
+/**
+ * Whether Approve and Deny may answer the shown approval with exact buttons (the computer's gxserver binding named
+ * answers aside): not while an answer is on its way, only with the command the card shows, and on the screen card only
+ * with the hook's tool beside it.
+ */
+export function answersExactly(shown: ShownApproval): boolean {
+  return !shown.busy && shown.command.length > 0 && (shown.screen === null || shown.tool.length > 0);
 }
 
 /** The request the widgets and the Live Activity get for a chat's document; null when it has none. */
@@ -81,7 +154,7 @@ export function approvalFromDocument(
 ): LiveActivityApproval | null {
   const shown = shownApproval(document);
   if (shown === null) return null;
-  const answerable = bindsNamedAnswers && !shown.busy && shown.command.length > 0;
+  const answerable = bindsNamedAnswers && answersExactly(shown);
   return answerable
     ? { requestId: shown.requestId, command: shown.command, answerable }
     : { requestId: shown.requestId, answerable };

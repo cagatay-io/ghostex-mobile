@@ -5,11 +5,14 @@
  *
  * - Nothing is sent from a locked phone, nor to a computer whose gxserver does not refuse an answer naming a card it
  *   no longer shows (`gxserverBindsNamedAnswers`).
- * - The chat must show exactly the tapped request: the hook's approval card with the tapped `toolUseId`, not sending
- *   an answer of its own, with its command text. Any other card, also one that replaced it between the tap and now,
- *   is left unanswered.
- * - The answer names its card (`toolUseId`, tool and command), on Approve and on Deny, so gxserver refuses it when the
- *   session asks something else by the time it arrives.
+ * - The chat must show exactly the tapped request: the hook's approval with the tapped `toolUseId`, not sending an
+ *   answer of its own, with its command text, on its own card or on Claude Code's screen card that stands in for it
+ *   (`shownApproval`). Any other card, also one that replaced it between the tap and now, is left unanswered.
+ * - The answer is the one the shown card sends. The hook's card names itself (`toolUseId`, tool and command), on
+ *   Approve and on Deny, so gxserver refuses it when the session asks something else by the time it arrives. The
+ *   screen card picks its Yes or No row (`terminalChoice`, `choiceIndex`) and names its notice (`noticeDetectedAt`),
+ *   so gxserver answers only while that prompt still shows, from a fresh read of the screen, and refuses it otherwise
+ *   instead of typing a key.
  * - It counts as sent only on gxserver's successful reply to that answer call. The chat hides its card the moment
  *   the answer goes out and brings it back on a refusal, so a hidden card proves nothing. A refusal, no reply within
  *   the time, or a chat that cannot be reached is "not sent". A call gxserver never answered (a restart, a dropped
@@ -24,7 +27,7 @@
 import type { WidgetAnswerEvent } from '../../modules/ghostex-widgets/src/GhostexWidgets';
 import type { UserAction } from '../chat/rust/actions';
 import type { RpcAnswer } from '../chat/rust/transport';
-import { shownApproval, type ApprovalChat, type ShownApproval } from './approvalSource';
+import { answersExactly, shownApproval, type ApprovalChat, type ShownApproval } from './approvalSource';
 
 /** How long the chat may take to show its card, from a chat started just now (its first read). */
 export const CARD_WAIT_MS = 6_000;
@@ -83,8 +86,42 @@ function unanswered(answer: RpcAnswer): boolean {
   return answer.error !== null && (code === undefined || code === null || code === 'unreachable');
 }
 
-/** gxserver's reply to the answer call naming `requestId` with `approvalSend`; listens from now on. */
-function reply(chat: AnswerChat, after: After, requestId: string, approvalSend: string): Promise<AnswerOutcome> {
+/** The answer the shown card sends for the tap, and how gxserver's reply to exactly that call is told. */
+function answerFor(
+  shown: ShownApproval,
+  decision: WidgetAnswer['decision'],
+): { answer: Record<string, string | number>; isCall: (params: Readonly<Record<string, unknown>>) => boolean } {
+  if (shown.screen !== null) {
+    const choiceIndex = decision === 'approve' ? shown.screen.approve : shown.screen.deny;
+    const noticeDetectedAt = shown.screen.noticeDetectedAt;
+    return {
+      answer: { kind: 'terminalChoice', choiceIndex, noticeDetectedAt },
+      isCall: (params) =>
+        params.kind === 'terminalChoice' &&
+        params.choiceIndex === choiceIndex &&
+        params.noticeDetectedAt === noticeDetectedAt,
+    };
+  }
+  const approvalSend = decision === 'approve' ? '1' : '';
+  return {
+    answer: {
+      kind: 'approval',
+      approvalSend,
+      toolUseId: shown.requestId,
+      promptTool: shown.tool,
+      promptSummary: shown.command,
+    },
+    isCall: (params) =>
+      params.kind === 'approval' && params.toolUseId === shown.requestId && params.approvalSend === approvalSend,
+  };
+}
+
+/** gxserver's reply to the answer call `isCall` tells; listens from now on. */
+function reply(
+  chat: AnswerChat,
+  after: After,
+  isCall: (params: Readonly<Record<string, unknown>>) => boolean,
+): Promise<AnswerOutcome> {
   const { promise, resolve } = Promise.withResolvers<AnswerOutcome>();
   const finish = (result: AnswerOutcome): void => {
     unsubscribe();
@@ -92,14 +129,7 @@ function reply(chat: AnswerChat, after: After, requestId: string, approvalSend: 
     resolve(result);
   };
   const unsubscribe = chat.onRpcAnswer((method, params, answer) => {
-    if (
-      method !== 'answerSessionChatPrompt' ||
-      params.kind !== 'approval' ||
-      params.toolUseId !== requestId ||
-      params.approvalSend !== approvalSend
-    ) {
-      return;
-    }
+    if (method !== 'answerSessionChatPrompt' || !isCall(params)) return;
     if (answer.error === null) finish({ sent: true });
     else if (!unanswered(answer)) finish(notSent('refused'));
   });
@@ -118,21 +148,10 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
         if ((await shownCard(chat.host, deps.after, CARD_WAIT_MS)) === null) return notSent('noCard');
         // Read at the moment of sending: the card may have changed since it first showed.
         const now = shownApproval(chat.host.getState().document);
-        if (now === null || now.requestId !== tap.requestId || now.busy || now.command.length === 0) {
-          return notSent('changed');
-        }
-        const approvalSend = tap.decision === 'approve' ? '1' : '';
-        const outcome = reply(chat.host, deps.after, tap.requestId, approvalSend);
-        chat.host.dispatch({
-          type: 'answer',
-          answer: {
-            kind: 'approval',
-            approvalSend,
-            toolUseId: now.requestId,
-            promptTool: now.tool,
-            promptSummary: now.command,
-          },
-        });
+        if (now === null || now.requestId !== tap.requestId || !answersExactly(now)) return notSent('changed');
+        const { answer, isCall } = answerFor(now, tap.decision);
+        const outcome = reply(chat.host, deps.after, isCall);
+        chat.host.dispatch({ type: 'answer', answer });
         return await outcome;
       } finally {
         chat.release();

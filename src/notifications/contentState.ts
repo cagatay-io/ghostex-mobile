@@ -59,7 +59,8 @@ export const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
 /**
  * The request of an approval, from the app's own approval card data only (never from a computer's push): its id, the
  * command text the card shows (absent when the app does not have it: Approve/Deny pause) and whether the card answers
- * it with exact buttons. Never derived from command text or terminal content.
+ * it with exact buttons. Never derived from command text. Where Claude Code's screen card stands in for the hook's
+ * card, whether it answers also rests on that card's Yes and No rows as the chat shows them (`approvalSource.ts`).
  */
 export type LiveActivityApproval = { requestId: string; command?: string; answerable: boolean };
 
