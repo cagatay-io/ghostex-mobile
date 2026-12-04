@@ -240,6 +240,10 @@ export function startSignIn(machine: MachineConnectionTarget, provider: AccountP
 }
 
 export const readSignIns = (machine: MachineConnectionTarget) => jobCall(machine, { operation: 'setupStatus' });
+/**
+ * The code the sign-in page showed, over the chat link only: with the link down the answer says to reconnect and press
+ * Send again (src/chat/rust/transport.ts `linkOnlyButton`).
+ */
 export const sendSignInCode = (machine: MachineConnectionTarget, jobId: string, input: string) =>
   jobCall(machine, { operation: 'setupInput', jobId, input });
 export const cancelSignIn = (machine: MachineConnectionTarget, jobId: string) =>
