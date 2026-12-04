@@ -323,7 +323,12 @@ function AccountSection({
   // which reads that account again (its Refresh now); the card then shows no refresh icon of its own, so the action
   // shows once.
   const unread =
-    account.closest === null && account.usageError.length > 0 && account.status !== 'loading' && !account.signedOut;
+    account.closest === null &&
+    account.usageError.trim().length > 0 &&
+    account.status !== 'loading' &&
+    !account.signedOut;
+  // Try again only where the computer can read that one account again (gx-chat-core `can_read_again`).
+  const tryAgain = unread && account.tryAgain;
   const iconId = usageProviderIconId(account.provider);
   const Icon = AGENT_ICONS[iconId];
   const iconColor = usageProviderIconColor(iconId, appearance.light, appearance.foreground);
@@ -399,7 +404,7 @@ function AccountSection({
           {subtitle}
         </Text>
         {/* A hub account is read by the computer through its hub on its own schedule: it has no Refresh now. */}
-        {account.hub.length > 0 || unread ? null : refreshing ? (
+        {account.hub.length > 0 || tryAgain ? null : refreshing ? (
           <ActivityIndicator size="small" color={appearance.muted} style={styles.accountRefresh} />
         ) : (
           <Pressable
@@ -430,7 +435,7 @@ function AccountSection({
             <View style={[styles.unreadDot, { backgroundColor: appearance.muted }]} />
             <Text style={styles.unreadText}>{UsageCopy.couldNotRead}</Text>
           </View>
-          {onRefresh !== null || refreshing ? (
+          {tryAgain && (onRefresh !== null || refreshing) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${displayName}: ${UsageCopy.tryAgain}`}
@@ -479,9 +484,9 @@ function LimitsBody({ closest, others }: { closest: LimitBar; others: readonly L
       {closest.resetIn !== null ? <Text style={styles.resetLine}>{UsageCopy.resetsIn(closest.resetIn)}</Text> : null}
       {others.length > 0 ? (
         <View style={[styles.others, { borderTopColor: appearance.border }]}>
-          {others.map((bar) => (
+          {others.map((bar, index) => (
             <View
-              key={bar.name}
+              key={`${index}:${bar.name}`}
               style={styles.otherRow}
               accessible
               accessibilityLabel={UsageCopy.limitLeft(bar.name, bar.value, bar.resetIn)}

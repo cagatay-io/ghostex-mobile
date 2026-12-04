@@ -95,6 +95,8 @@ export type LimitBar = {
 export type LimitsAccount = UsageAccount & {
   readonly closest: LimitBar | null;
   readonly others: readonly LimitBar[];
+  /** No limit could be read and Try again can read it again (the core's rule, the computer's too). */
+  readonly tryAgain: boolean;
 };
 
 const LIGHT_MONOCHROME_ICONS = new Set<AgentIconId>([
@@ -378,7 +380,7 @@ export function orderByLimitsCards(accounts: readonly UsageAccount[], cards: unk
     const others = arr(obj(card)?.others)
       .map(limitBar)
       .filter((bar): bar is LimitBar => bar !== null);
-    ordered.push({ ...account, closest, others });
+    ordered.push({ ...account, closest, others, tryAgain: isTrue(card, 'tryAgain') });
   }
   return ordered;
 }
