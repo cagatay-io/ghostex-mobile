@@ -84,6 +84,7 @@ import {
   useWaitingMusicStore,
   waitingMusicSupported,
   WAITING_MUSIC_PIECES,
+  type WaitingMusicDownloadState,
   WAITING_MUSIC_VOLUME_MAX,
   WAITING_MUSIC_VOLUME_MIN,
   type WaitingMusicPiece,
@@ -1054,6 +1055,7 @@ function WaitingMusicSection() {
   const settings = useWaitingMusicStore((state) => state.settings);
   const loaded = useWaitingMusicStore((state) => state.loaded);
   const previewing = useWaitingMusicStore((state) => state.previewing);
+  const downloads = useWaitingMusicStore((state) => state.downloads);
   const supported = waitingMusicSupported();
 
   useEffect(() => {
@@ -1094,6 +1096,7 @@ function WaitingMusicSection() {
               piece={piece}
               selected={settings.piece === piece.id}
               previewing={previewing === piece.id}
+              download={downloads[piece.id]}
             />
           ))}
           <Caption>
@@ -1105,17 +1108,28 @@ function WaitingMusicSection() {
   );
 }
 
-/** One piece: a tap picks it; Preview plays a few seconds of it (Stop ends that early). */
+/**
+ * One piece: a tap picks it; Preview plays a few seconds of it (Stop ends that early). A piece not built into the app
+ * says on its second line how far its download is, or that it failed (`voice/waitingMusic.ts`, Q5945).
+ */
 function MusicPieceRow({
   piece,
   selected,
   previewing,
+  download,
 }: {
   piece: WaitingMusicPiece;
   selected: boolean;
   previewing: boolean;
+  download: WaitingMusicDownloadState | undefined;
 }) {
   const styles = useSettingsStyles();
+  const detail =
+    download?.kind === 'downloading'
+      ? `Downloading, ${Math.round(download.fraction * 100)}%`
+      : download?.kind === 'failed'
+        ? 'Could not download. It tries again the next time it plays.'
+        : piece.author;
   return (
     <SettingsSearchAnchor label={piece.title}>
       <View style={styles.row}>
@@ -1128,7 +1142,7 @@ function MusicPieceRow({
         >
           <View style={styles.rowText}>
             <Text style={styles.cardLabel}>{piece.title}</Text>
-            <Text style={styles.linkDescription}>{piece.author}</Text>
+            <Text style={styles.linkDescription}>{detail}</Text>
           </View>
           <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
             {selected && <View style={styles.radioInner} />}
