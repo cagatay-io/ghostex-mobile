@@ -85,6 +85,36 @@ function errorText(result: Record<string, unknown>): string | null {
   return typeof result.error === 'string' && result.error.length > 0 ? result.error : null;
 }
 
+/**
+ * The gxserver path that opens a file a session's chat links to in a browser (`browserLink`,
+ * server/src/project_docs/browser_link.rs): the project's folder link for a file in the project, so
+ * a page's scripts, styles and pictures load, and for a file outside it only when that session's chat
+ * names it. Asked only of a computer that lists the `browserLinks` capability. Throws a message fit
+ * to show when it cannot.
+ */
+export async function computerBrowserLinkPath(
+  machine: MachineConnectionTarget,
+  path: string,
+  projectId: string,
+  sessionId: string,
+): Promise<string> {
+  const answer = await sessionChatRpc(machine, 'runProjectDocsAction', {
+    action: 'browserLink',
+    projectId,
+    sessionId,
+    path,
+    requestId: `mobile-browser-${Date.now()}`,
+  });
+  const result = (answer.result ?? {}) as Record<string, unknown>;
+  const error = answer.error?.message ?? errorText(result);
+  if (error !== null) throw new Error(error);
+  const linkPath = result.linkPath;
+  if (typeof linkPath !== 'string' || !linkPath.startsWith('/')) {
+    throw new Error('Update Ghostex on the computer to open its files in the Web preview.');
+  }
+  return linkPath;
+}
+
 /** The phone URL that reads `remotePath` (see {@link computerFileLinkPath}). */
 export async function computerFileUrl(
   machine: MachineConnectionTarget,

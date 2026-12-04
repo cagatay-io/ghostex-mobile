@@ -1195,6 +1195,8 @@ export const DocsCopy = localized({
   open: 'Open',
   openFile: (name: string) => `Open ${name}`,
   copyFullPath: 'Copy Full Path',
+  /** A chat file's hold menu: the file in the Web preview (`openComputerFileInBrowser`). */
+  openInBrowser: 'Open in Browser',
   // Add to Session Context: the desktop's row label and its messages (native_docs/actions.rs,
   // gpui_engine_terminal_attachment.rs), in the row menu and a text preview's header; the notices are the design's.
   addToSessionContext: 'Add to Session Context',
