@@ -1,4 +1,8 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
 import { SessionGroupsCopy } from '../../copy';
+import type { RootStackParamList } from '../../navigation/types';
 import { useInventoryStore } from '../../inventory/store';
 import { machineNameById, useMachinesStore } from '../../machines/store';
 import { useSettingsStore } from '../../settings/store';
@@ -12,7 +16,15 @@ import {
 import { useSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { SettingsSection } from './SectionBoundary';
-import { BoolChoiceRow, Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
+import {
+  BoolChoiceRow,
+  Caption,
+  NoticeCard,
+  SectionHeader,
+  SegmentedRow,
+  SettingsScreenLayout,
+  ToggleRow,
+} from './SettingsControls';
 import { FromPrimaryLine } from './FromPrimaryLine';
 import { SessionTagsSection } from './SessionTagsSection';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
@@ -46,6 +58,7 @@ const PROJECT_SESSION_ORDER_OPTIONS: { value: SidebarOrganization['projectSessio
  * (settingsSync/sidebarOrganization.ts). How the list looks stays the phone's own (Theme, Advanced).
  */
 export default function SessionsListPage() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const selectedMachineId = useMachinesStore((state) => state.selectedMachineId);
   const selectedSummary = useInventoryStore((state) =>
     selectedMachineId === null ? null : (state.inventoriesByMachineId[selectedMachineId]?.serverSummary ?? null),
@@ -225,13 +238,20 @@ export default function SessionsListPage() {
         />
       ) : null}
       <SettingsSection name="settings:sessions-list:sync">
-        <Caption>
-          {!carrying
-            ? 'Carry settings between computers is off (Settings › Sync): these stay as they are on this phone.'
-            : syncing
+        {!carrying ? (
+          <NoticeCard
+            icon="refresh"
+            title="Carrying settings is off"
+            detail="Carry settings between computers is off, so these stay as they are on this phone."
+            action={{ label: 'Open Sync settings', onPress: () => navigation.navigate('SettingsPage', { page: 'sync' }) }}
+          />
+        ) : (
+          <Caption>
+            {syncing
               ? 'These follow Sidebar organization sync: a change here reaches your computers, and a change there shows here.'
               : 'None of your computers syncs Sidebar organization yet: changes here stay on this phone. Turn on Sidebar organization in Settings › Sync on a computer.'}
-        </Caption>
+          </Caption>
+        )}
       </SettingsSection>
     </SettingsScreenLayout>
   );

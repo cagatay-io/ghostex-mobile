@@ -14,12 +14,14 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { NoticeCard } from '../../components/common/NoticeCard';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
 import { LinkComputersCopy } from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
 import { linkComputers, type LinkProgress } from '../../machines/linkComputers';
 import { isMachineEnabled, useMachinesStore, type MachineRecord } from '../../machines/store';
 import { machineCardTitle } from '../machines-screen/machineCardModel';
+import { openAddComputer } from '../settings/openAddComputer';
 import { useFormStyles } from './styles';
 
 type RowState =
@@ -46,11 +48,12 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
   const [asking, setAsking] = useState<MachineRecord | null>(null);
   if (others.length === 0) {
     return (
-      <View style={formStyles.rowsCard}>
-        <View style={[formStyles.row, formStyles.rowFirst]}>
-          <Text style={formStyles.rowDetail}>{LinkComputersCopy.empty}</Text>
-        </View>
-      </View>
+      <NoticeCard
+        icon="device-desktop"
+        title={LinkComputersCopy.empty}
+        detail={LinkComputersCopy.emptyDetail(name)}
+        action={{ label: LinkComputersCopy.addComputer, onPress: openAddComputer }}
+      />
     );
   }
   const running = Object.values(states).some((state) => state.kind === 'running');

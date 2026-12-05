@@ -50,8 +50,11 @@ export type StateCardItem = {
   key: string;
   title: string;
   body: string;
+  /** The card's main button label; empty for none. */
   actionHint: string;
   variant: StateCardVariant;
+  /** The tag filter's empty card, whose button clears the filter. */
+  tagFilter?: boolean;
 };
 
 /**

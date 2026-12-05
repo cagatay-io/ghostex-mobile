@@ -100,13 +100,15 @@ export function currentSources(): ActivitySource[] {
  * The names of the enabled computers whose Ghostex is too old for the Live Activity, for Settings;
  * empty while every computer with agents sends what the activity needs.
  */
-export function useComputersNeedingUpdate(): string[] {
+export function useComputersNeedingUpdate(): { id: string; name: string }[] {
   const machines = useMachinesStore((state) => state.machines);
   const inventories = useInventoryStore((state) => state.inventoriesByMachineId);
   return useMemo(() => {
     const enabled = enabledMachines({ machines });
     const outdated = new Set(computersNeedingUpdate(sourcesOf(enabled, inventories)));
-    return enabled.filter((machine) => outdated.has(machine.id)).map(machineDisplayLabel);
+    return enabled
+      .filter((machine) => outdated.has(machine.id))
+      .map((machine) => ({ id: machine.id, name: machineDisplayLabel(machine) }));
   }, [machines, inventories]);
 }
 
