@@ -1,0 +1,27 @@
+[
+  {
+    "file": "ambient-relaxing-loop.m4a",
+    "sha256": "4a75a268852971f38c0b6a788a28e8cf5d76c86eecec9af941b29fe9ddd2eb78",
+    "sizeBytes": 205748
+  },
+  {
+    "file": "heavenly-loop.m4a",
+    "sha256": "a812852af73d8e9f24c3e5039114e94599c5df82629a1b75820cfe58aaaece2e",
+    "sizeBytes": 272881
+  },
+  {
+    "file": "slow-stride.m4a",
+    "sha256": "3a726ef7ec893db3e78f1c20514f60c24bbaadc781636e77beef859783fad3c5",
+    "sizeBytes": 1055233
+  },
+  {
+    "file": "bossa-town.m4a",
+    "sha256": "f807fa6a634ba82ab123c2abfe96d76291901b65f2ae49b0cf68d8c3dc0419ec",
+    "sizeBytes": 466469
+  },
+  {
+    "file": "coffee-house-bump.m4a",
+    "sha256": "744de3da902d7ff55e1d6d8a63df369ff30ffcd37a92b193c885750e5349724f",
+    "sizeBytes": 1257383
+  }
+]

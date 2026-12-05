@@ -11,6 +11,8 @@ import {
   coordinatorBadges,
   crewBadgeOf,
   coordinatorRowKey,
+  isWorker,
+  needsUserOnly,
   nestCoordinatorThreads,
   staysUnderCoordinator,
   type CoordinatorBadge,
@@ -33,6 +35,8 @@ import {
   visibleSessions,
 } from './mobileSummary';
 import { folderInRepository, mergeRepoIdentities, projectRepoKey, repoIdentity } from './unified/repo';
+import { compareCodePoints } from './unified/build';
+import type { ProjectSessionOrder } from './mobileSummary/session';
 
 // ---------------------------------------------------------------------------
 // Item types.
@@ -46,8 +50,11 @@ export type StateCardItem = {
   key: string;
   title: string;
   body: string;
+  /** The card's main button label; empty for none. */
   actionHint: string;
   variant: StateCardVariant;
+  /** The tag filter's empty card, whose button clears the filter. */
+  tagFilter?: boolean;
 };
 
 /**
@@ -556,9 +563,15 @@ export function compareForSidebarOrder(
   parking: boolean = true,
   /** Autopilot supervisor project ids, ordered in their Autopilot section right after Pinned. */
   autopilotIds?: ReadonlySet<string>,
+  /** The computer's Session order (`projectSessionOrder`) for the unpinned rows. */
+  sessionOrder: ProjectSessionOrder = 'recent',
 ): number {
   const kindDelta = sessionKindRank(left) - sessionKindRank(right);
   if (kindDelta !== 0) return kindDelta;
+  // gx-core `order_kind` (sidebar_view/ordering.rs): a snoozed row goes to Snoozed ahead of every other section
+  // (a snoozed parked row too), and Snoozed is drawn last, after Parked.
+  const snoozedDelta = Number(isSnoozedSession(left, nowMs)) - Number(isSnoozedSession(right, nowMs));
+  if (snoozedDelta !== 0) return snoozedDelta;
   const leftParked = parking && left.isParked === true;
   const rightParked = parking && right.isParked === true;
   const parkedDelta = Number(leftParked) - Number(rightParked);
@@ -603,6 +616,19 @@ export function compareForSidebarOrder(
       return pinnedCameBackMs(right) - pinnedCameBackMs(left) || left.sessionId.localeCompare(right.sessionId);
     }
     return (left.sidebarOrder ?? Number.MAX_SAFE_INTEGER) - (right.sidebarOrder ?? Number.MAX_SAFE_INTEGER);
+  }
+  // CDXC:Sidebar 2026-12-05 SEE-ALSO: the DECISION in packages/gx-core/src/sidebar_view/ordering.rs `order_kind`:
+  // only Recent activity keeps the 10-minute New bucket and the activity order; Alphabetical goes by title A to Z,
+  // Created newest first, and Manual by the dragged `sidebarOrder` with a session that has none first. Snoozed
+  // sessions keep their own order, as Pinned, Drafts, Autopilot and Parked do above.
+  if (sessionOrder !== 'recent' && !isSnoozedSession(left, nowMs) && !isSnoozedSession(right, nowMs)) {
+    const created = parseTimestamp(right.createdAt) - parseTimestamp(left.createdAt);
+    const id = compareCodePoints(left.sessionId, right.sessionId);
+    if (sessionOrder === 'alphabetical') {
+      return compareCodePoints(left.displayTitle.toLowerCase(), right.displayTitle.toLowerCase()) || id;
+    }
+    if (sessionOrder === 'created') return created || id;
+    return (left.sidebarOrder ?? 0) - (right.sidebarOrder ?? 0) || created || id;
   }
   const leftNew = sessionKindRank(left) !== 0 && isNewSidebarSession(left, nowMs);
   const rightNew = sessionKindRank(right) !== 0 && isNewSidebarSession(right, nowMs);
@@ -721,6 +747,15 @@ export function countTileStatus(
 ): TileStatusCounts {
   const counts = { ...NO_TILE_STATUS };
   for (const session of sessions) {
+    // A worker counts only its red dot while it waits on the user alone (gx-core `SessionRow::counted_tile_status`,
+    // CDXC:Coordinators 2026-12-04 in coordinatorTree.ts `isWorker`).
+    if (isWorker(session)) {
+      if (needsUserOnly(session)) {
+        if (session.awaitingApproval) counts.approvalCount++;
+        else counts.failedCount++;
+      }
+      continue;
+    }
     const failed =
       (session.blockedSince ?? '').length > 0 ||
       session.quotaWaitState === 'blocked' ||
@@ -800,13 +835,21 @@ export function countSessions(
   };
   for (const session of sessions) {
     const status = displayStatus(session);
-    const question = hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer);
-    if (session.activity === 'working') counts.workingCount++;
-    // A session waiting for approval counts in red only (gx-core `SessionRow::needs_you`).
-    if (session.awaitingApproval) counts.approvalCount++;
-    else if (session.activity === 'attention' || question) counts.attentionCount++;
-    if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
-    if (question && !session.awaitingApproval) counts.questionCount++;
+    if (isWorker(session)) {
+      // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
+      if (needsUserOnly(session)) counts.approvalCount++;
+    } else {
+      const question = hasQuestion(
+        session.pendingQuestionCount,
+        capabilities.awaitingAnswer && session.awaitingAnswer,
+      );
+      if (session.activity === 'working') counts.workingCount++;
+      // A session waiting for approval counts in red only (gx-core `SessionRow::needs_you`).
+      if (session.awaitingApproval) counts.approvalCount++;
+      else if (session.activity === 'attention' || question) counts.attentionCount++;
+      if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
+      if (question && !session.awaitingApproval) counts.questionCount++;
+    }
     if (status === 'sleep' || status === 'sleeping') counts.sleepingCount++;
     if (isAwakeSession(session)) counts.awakeCount++;
   }
@@ -846,6 +889,11 @@ export function countSectionSessions(
     sessionIds: sessions.map((session) => session.sessionId),
   };
   for (const session of sessions) {
+    // A worker adds only its red dot (gx-core `SessionRow::counted_needs_you`, coordinatorTree.ts `isWorker`).
+    if (isWorker(session)) {
+      if (needsUserOnly(session)) counts.approvalCount++;
+      continue;
+    }
     if (session.activity === 'working') counts.workingCount++;
     if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
     // gx-core `SessionRow::needs_you`: red, else pink, else blue, each row in one count.
@@ -1201,6 +1249,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
           summary.pinnedSessionOrder ?? 'manual',
           summary.enableSessionParking !== false,
           autopilotIds,
+          summary.projectSessionOrder ?? 'recent',
         ),
       ),
     );

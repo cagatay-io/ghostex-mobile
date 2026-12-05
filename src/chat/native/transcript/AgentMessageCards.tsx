@@ -12,7 +12,7 @@
  */
 
 import { memo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { ProjectedMessage } from '../../rust/document';
 import { CoordinatorGlyph } from '../../../components/sessions/icons';
@@ -41,6 +41,7 @@ import { useDisclosure } from './state';
 import type { TranscriptTheme } from './theme';
 import { ROW_GAP, cardStackMargin } from './cardSpacing';
 import { useCardStackGap } from './messageSpacing';
+import { chatTextSheet } from './chatText';
 
 /** A status tone's colour on a message card: `failed` red, `waiting` amber, otherwise green (the advisor card's red and amber too, `SystemRows.tsx`). */
 export function toneColor(tone: string, theme: TranscriptTheme): string {
@@ -348,7 +349,7 @@ export function SentAgentMessageCards({ cards, aboveIsCard = false, columnGap = 
 /** The space between `Message from` and the session's name. */
 const TITLE_GAP = 6;
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   /** A report row with its relayed approval card under it. */
   relayed: {
     gap: 6,

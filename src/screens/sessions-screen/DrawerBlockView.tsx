@@ -15,7 +15,8 @@
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import StateCard from '../../components/common/StateCard';
+import { NoticeCard } from '../../components/common/NoticeCard';
+import type { GlyphName } from '../../chat/native/cards/icons';
 import type { MenuAnchor } from '../../components/sessions/ContextMenu';
 import type { DrawerBlock, ProjectCardBlock } from '../../components/sessions/drawerModel';
 import { projectFoldSections } from '../../components/sessions/projectFold';
@@ -89,7 +90,10 @@ export type DrawerBlockActions = {
   openHomeChiefMenu: (machineId: string, header: ProjectHeaderItem) => void;
   /** Main Hub's long press: what it is, Start Chief of Staff before its first open, the project's options. */
   homeMenu: (machineId: string, header: ProjectHeaderItem) => void;
+  /** A state card's main button (its label is the item's `actionHint`). */
   stateCard: (machineId: string, item: StateCardItem) => void;
+  /** An empty list's Try again: reads the computer again. */
+  stateCardRetry: (machineId: string) => void;
   workChipActions: (machineId: string, item: SessionItem) => WorkChipActions | undefined;
   /** Main Hub's GBots section (GbotsRows.tsx): fold its heading (`headingKey`) or a bot (its `projectKey`). */
   toggleGbotsHeading: (machineId: string, headingKey: string) => void;
@@ -480,12 +484,24 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   if (item.type === 'STATE_CARD') {
     if (props.hideStateCard(item)) return null;
     return (
-      <StateCard
-        title={item.title}
-        body={item.body}
-        actionHint={item.actionHint}
-        onPress={() => actions.stateCard(machineId, item)}
-      />
+      <View style={styles.stateCard}>
+        <NoticeCard
+          icon={STATE_CARD_ICON[item.variant]}
+          title={item.title}
+          detail={item.body}
+          action={
+            item.actionHint.length > 0
+              ? { label: item.actionHint, onPress: () => actions.stateCard(machineId, item) }
+              : null
+          }
+          // An empty list (not the tag filter's, whose button clears it) can also be read again.
+          secondaryAction={
+            item.variant === 'empty' && item.tagFilter !== true
+              ? { label: 'Try again', onPress: () => actions.stateCardRetry(machineId) }
+              : null
+          }
+        />
+      </View>
     );
   }
   if (item.type === 'PROJECT_EMPTY') return <ProjectEmptyRow text={item.text} />;
@@ -493,7 +509,16 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   return null;
 }
 
+const STATE_CARD_ICON: Record<StateCardItem['variant'], GlyphName> = {
+  noMachines: 'device-desktop',
+  connecting: 'loader',
+  failure: 'wifi-off',
+  empty: 'inbox',
+};
+
 const styles = StyleSheet.create({
+  /** A state card keeps the rows' side inset. */
+  stateCard: { paddingHorizontal: 6, paddingVertical: 8 },
   /*
    * render.rs: a top-level project block is padded 18px on the left (the header box reaches back
    * 15px of it for its chevron), 5px on the right and 10px below.

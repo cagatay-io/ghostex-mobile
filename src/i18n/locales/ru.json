@@ -310,7 +310,7 @@
  "Choices": "Варианты",
  "Choose": "Выбрать",
  "Choose Native (faster, with live approvals; the default on new Chat-first installs; switching a chat to Terminal-based asks first and interrupts any active turn) or Terminal-based (the agent's own app in a terminal, with instant switching between Chat and Terminal). Applies to sessions started or resumed after you change it.": "Выберите «Нативный» (быстрее, с живыми подтверждениями; по умолчанию в новых установках с приоритетом чата; переключение чата на «На основе терминала» сначала спрашивает и прерывает любой активный ход) или «На основе терминала» (собственное приложение агента в терминале с мгновенным переключением между чатом и терминалом). Применяется к сессиям, запущенным или возобновлённым после изменения.",
- "Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent, and OMP.": "Выберите режим «На основе терминала» или «Нативный» для каждого агента: Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent и OMP.",
+ "Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent, and OMP.": "Выберите режим «На основе терминала» или «Нативный» для каждого агента: Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent и OMP.",
  "Choose a computer": "Выберите компьютер",
  "Choose a project": "Выберите проект",
  "Choose a source": "Выберите источник",

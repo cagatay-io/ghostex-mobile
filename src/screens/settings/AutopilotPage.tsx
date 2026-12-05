@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { openDeepLink } from '../../app/deepLinks';
+import { openAddComputer } from './openAddComputer';
 import { sessionDeepLink } from '../../app/deepLinkHandler';
 import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-link';
 import {
@@ -342,7 +343,12 @@ export default function AutopilotPage() {
   if (machine === null)
     return (
       <SettingsScreenLayout>
-        <Caption>Connect a computer first: Autopilot runs on your computer.</Caption>
+        <NoticeCard
+          icon="device-desktop"
+          title="No computer yet"
+          detail="Autopilot runs on your computer. Add one to set it up."
+          action={{ label: 'Add a computer', onPress: openAddComputer }}
+        />
       </SettingsScreenLayout>
     );
 
@@ -368,13 +374,18 @@ export default function AutopilotPage() {
           />
         </SettingsSection>
       ) : null}
-      {error !== null ? <NoticeCard title="Autopilot didn't go through" detail={error} /> : null}
+      {error !== null ? (
+        <NoticeCard
+          tone="error"
+          title="Autopilot didn't go through"
+          detail={error}
+          action={view === null ? { label: 'Try again', onPress: () => void send({ op: 'read' }) } : null}
+        />
+      ) : null}
       {view === null ? (
         error === null ? (
           <Caption>Reading Autopilot…</Caption>
-        ) : (
-          <LinkRow title="Try again" onPress={() => void send({ op: 'read' })} />
-        )
+        ) : null
       ) : (
         <AutopilotBody
           machine={machine}

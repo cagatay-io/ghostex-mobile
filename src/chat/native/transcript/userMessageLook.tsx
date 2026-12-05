@@ -12,7 +12,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { mixHexColors } from '../../../theme/palette';
 import { stepTowardHex } from '../../../theme/sidebarAppearance';
@@ -26,6 +26,7 @@ import { MessageSelection } from './messageSelection';
 import { StartupDelivery } from './SystemRows';
 import { strengthenedText } from './textStrength';
 import { MESSAGE_PART_GAP, type TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** How far the Band's fill sits off the background: one input step further than the bubble's (`input`). */
 const BAND_STEP_DARK = 0.03 * 2;
@@ -113,7 +114,7 @@ export function LeftUserMessage({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   message: { gap: MESSAGE_PART_GAP, minWidth: 0 },
   column: { alignItems: 'flex-start', gap: 4 },
   columnStretch: { alignItems: 'stretch' },

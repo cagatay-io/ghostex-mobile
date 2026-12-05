@@ -28,7 +28,8 @@ import {
   type MachineRecord,
 } from '../../machines/store';
 import { useAppearance } from '../../theme/useAppearance';
-import { Caption, LinkRow, NoticeCard, SectionHeader, ToggleRow, useSettingsStyles } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { Caption, NoticeCard, SectionHeader, ToggleRow, useSettingsStyles } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -38,18 +39,15 @@ type Values = {
   memoryGuardNotify: boolean;
 };
 
-type Loaded = { kind: 'loading' } | { kind: 'values'; values: Values } | { kind: 'failed'; message: string };
+type Loaded =
+  { kind: 'loading' } | { kind: 'values'; values: Values } | { kind: 'outdated' } | { kind: 'failed'; message: string };
 
 async function readValues(machine: MachineRecord): Promise<Loaded> {
   const answer = await chatMachineLink(machine).rpc('readMemoryGuard', {}, CALL_TIMEOUT_MS);
   if (answer.error !== null) {
-    return {
-      kind: 'failed',
-      message:
-        answer.error.code === 'notFound'
-          ? `Update Ghostex on ${machineDisplayLabel(machine)} to change these from the phone.`
-          : answer.error.message,
-    };
+    // A computer whose Ghostex predates the guard: an update card, not a read error (Try again can't help).
+    if (answer.error.code === 'notFound') return { kind: 'outdated' };
+    return { kind: 'failed', message: answer.error.message };
   }
   const result = (answer.result ?? {}) as Record<string, unknown>;
   return {
@@ -128,11 +126,19 @@ export function MemoryGuardRows() {
       <SectionHeader title="Memory" />
       {machines.length > 1 ? <ComputerRow machine={machine} machines={machines} onPick={setPickedId} /> : null}
       {loaded.kind === 'loading' ? <Caption>Reading {machineDisplayLabel(machine)}'s settings…</Caption> : null}
+      {loaded.kind === 'outdated' ? (
+        <UpdateComputerCard
+          machineId={machine.id}
+          detail={`Ghostex on ${machineName(machine)} is too old to change the memory guard from the phone.`}
+        />
+      ) : null}
       {loaded.kind === 'failed' ? (
-        <>
-          <Caption>{loaded.message}</Caption>
-          <LinkRow title="Try again" onPress={() => load()} />
-        </>
+        <NoticeCard
+          tone="error"
+          title="Couldn't read the memory guard"
+          detail={loaded.message}
+          action={{ label: 'Try again', onPress: () => load() }}
+        />
       ) : null}
       {loaded.kind === 'values' ? (
         <>

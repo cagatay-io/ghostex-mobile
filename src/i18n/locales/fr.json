@@ -294,7 +294,7 @@
  "Choices": "Choix",
  "Choose": "Choisir",
  "Choose Native (faster, with live approvals; the default on new Chat-first installs; switching a chat to Terminal-based asks first and interrupts any active turn) or Terminal-based (the agent's own app in a terminal, with instant switching between Chat and Terminal). Applies to sessions started or resumed after you change it.": "Choisissez Natif (plus rapide, avec approbations en direct ; par défaut sur les nouvelles installations orientées chat ; passer un chat en mode terminal demande d'abord confirmation et interrompt tout tour actif) ou Mode terminal (l'app propre de l'agent dans un terminal, avec basculement instantané entre Chat et Terminal). S'applique aux sessions démarrées ou reprises après la modification.",
- "Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent, and OMP.": "Choisissez le mode Terminal ou Natif par agent pour Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent et OMP.",
+ "Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent, and OMP.": "Choisissez le mode Terminal ou Natif par agent pour Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent et OMP.",
  "Choose a computer": "Choisir un ordinateur",
  "Choose a project": "Choisir un projet",
  "Choose a source": "Choisir une source",

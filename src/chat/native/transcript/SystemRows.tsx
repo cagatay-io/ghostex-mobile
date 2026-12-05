@@ -7,7 +7,7 @@
  */
 
 import { memo, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 
@@ -34,6 +34,7 @@ import { MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme
 import { ROW_GAP } from './cardSpacing';
 import { useInnerGap, useRowGap } from './messageSpacing';
 import { FoldChevron } from './foldChevron';
+import { chatTextSheet } from './chatText';
 
 /** Collapsed, a goal shows this many lines of its objective. */
 const GOAL_PREVIEW_LINES = 3;
@@ -697,7 +698,7 @@ export function StartupDelivery({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   prose: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE },
   small: { fontSize: 12, lineHeight: 17 },
   medium: { fontWeight: '500' },

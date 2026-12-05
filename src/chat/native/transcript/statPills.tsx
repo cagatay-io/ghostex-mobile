@@ -8,13 +8,14 @@
  */
 
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { WorkStat } from '../../rust/document';
 import { planStrip } from '../cards/PillsStrip';
 import type { GlyphName } from './icons';
 import { SingleLinePill } from './singleLineCard';
 import { useTranscriptEnv } from './context';
+import { chatTextSheet } from './chatText';
 
 /** The gap between two pills, as the row's own `gap`. */
 const GAP = 6;
@@ -111,7 +112,7 @@ export function StatPills({ stats }: { stats: readonly WorkStat[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   /** The room right of the title; the pills sit at its right end, whole. */
   fit: {
     flex: 1,

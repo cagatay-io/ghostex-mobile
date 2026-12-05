@@ -24,7 +24,6 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import {
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
@@ -69,6 +68,7 @@ const SKIPPED_HINT = 'Questions you leave blank are sent as skipped.';
 const INFO_ICON_ROOM = 20;
 
 import { InfoHint } from './InfoHint';
+import { chatTextSheet } from './chatText';
 
 export { InfoHint };
 
@@ -847,7 +847,7 @@ function FormQuestion({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   later: { marginTop: 16, paddingTop: 16, borderTopWidth: 1 },
   errorBody: { gap: 8 },
   question: { gap: 8 },

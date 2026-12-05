@@ -107,7 +107,15 @@ function withTagFilter(summary: GhostexMobileSummary, filters: readonly string[]
 function tagFilterEmptyBlock(machineId: string, label: string | undefined): DrawerBlock {
   return rowBlock(
     machineId,
-    stateCardItem('empty', `No sessions tagged ${label ?? 'that'}.`, 'Long-press a session › Tag As to tag it.', 'Tap to clear the filter.'),
+    {
+      ...stateCardItem(
+        'empty',
+        `No sessions tagged ${label ?? 'that'}`,
+        'Long-press a session and pick Tag As to tag it.',
+        'Clear the filter',
+      ),
+      tagFilter: true,
+    },
   );
 }
 

@@ -53,6 +53,7 @@ import { SummaryQuietRun } from './quietView';
 import { QuietTurnMark, useQuietTurn } from './quietTurn';
 import { StatPills, statGlyph } from './statPills';
 import { HiddenGroupedWorkRow } from './hiddenWork';
+import { chatTextSheet } from './chatText';
 
 /** The space between the parts of a finished turn at Message spacing Default (desktop `PART_GAP` in completed_work_row.rs); Compact shrinks it (`innerGapOf`). */
 const COMPLETED_PART_GAP = 10;
@@ -341,7 +342,7 @@ function WorkSummary({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { gap: SUMMARY_PART_GAP, minWidth: 0 },
   completedColumn: { gap: COMPLETED_PART_GAP, minWidth: 0 },
   // A "Then · 22s" mark sits 4pt over the turn's first row (desktop `FLAT_MARK_GAP`).

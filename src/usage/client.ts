@@ -13,7 +13,14 @@
 import { sessionChatRpc } from '../chat/rust/transport';
 import { wasmCoreBridge } from '../chat/rust/wasm-core/bridge';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { buildUsageMeters, withHubAccounts, withUsageAccounts, type UsageAccount } from './usageMeters';
+import {
+  buildUsageMeters,
+  orderByLimitsCards,
+  savedAccountRows,
+  withHubAccounts,
+  withUsageAccounts,
+  type LimitsAccount,
+} from './usageMeters';
 
 /** A computer reading every account's usage afresh can take a while (it asks Claude and Codex). */
 const ACCOUNTS_TIMEOUT_MS = 60_000;
@@ -63,8 +70,11 @@ export async function setSignInIgnored(
   if (answer.error !== null) throw new Error(answer.error.message);
 }
 
-/** The accounts with core-projected meters at the time of the answer, for the usage pane. */
-export async function readAccountUsage(machine: MachineConnectionTarget, refresh: boolean): Promise<UsageAccount[]> {
+/**
+ * The accounts with core-projected meters at the time of the answer, for the usage pane's Limits: in the core's
+ * `limitsCards` order (closest to a limit first), each with its closest limit and its others.
+ */
+export async function readAccountUsage(machine: MachineConnectionTarget, refresh: boolean): Promise<LimitsAccount[]> {
   // The computer's CLIProxyAPI hub accounts and usage-only accounts (Cursor, Copilot, etc.)
   // show under its Claude and Codex accounts (`withHubAccounts`, `withUsageAccounts`).
   const answer = withUsageAccounts(withHubAccounts(await readAccountsAnswer(machine, refresh)));
@@ -73,5 +83,9 @@ export async function readAccountUsage(machine: MachineConnectionTarget, refresh
     op: 'accountUsageColumns',
     args: [JSON.stringify(answer), nowMs],
   });
-  return buildUsageMeters(answer, columns, nowMs);
+  const cards = await wasmCoreBridge.call({
+    op: 'limitsCards',
+    args: [JSON.stringify(savedAccountRows(answer)), nowMs],
+  });
+  return orderByLimitsCards(buildUsageMeters(answer, columns, nowMs), cards);
 }
