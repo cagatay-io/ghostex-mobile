@@ -113,6 +113,7 @@ import {
 import { FromPrimaryLine } from './FromPrimaryLine';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { showAlert } from '../../components/common/dialog/alert';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 /** What Ghostex uses: Dark, Light, or Auto (`system`, the phone's own light or dark mode). */
 const APPEARANCE_CHOICES: ReadonlyArray<{ value: SidebarThemeSetting; label: string }> = [
@@ -1052,24 +1053,12 @@ function TerminalPaletteRows({ light: lightSetup }: { light: boolean }) {
 }
 
 /**
- * Confirmation dialog shared by the header Reset button (single & two-column Duo) and bottom Reset row: the shown
- * setup (`light`, or the Dark setup) back to the default; the other setup stays.
+ * What the header Reset button (single & two-column Duo) and the bottom Reset row do once they asked "Are you sure?"
+ * in place (components/common/confirmInPlace.ts): the shown setup (`light`, or the Dark setup) back to Ghostex's
+ * default colours, artwork settings and fine-tune overrides; the other setup stays.
  */
-export function promptResetThemeToDefault(light: boolean): void {
-  showAlert(
-    `Reset the ${setupName(light)}?`,
-    `This restores Ghostex default colours, artwork settings, and fine-tune overrides of the ${setupName(light)} on this phone.`,
-    [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => {
-          patchThemeSettings(resetThemeToDefaultPatch(light, useSettingsStore.getState().settings.themeRoles));
-        },
-      },
-    ],
-  );
+function resetThemeToDefault(light: boolean): void {
+  patchThemeSettings(resetThemeToDefaultPatch(light, useSettingsStore.getState().settings.themeRoles));
 }
 
 /**
@@ -1079,18 +1068,19 @@ export function promptResetThemeToDefault(light: boolean): void {
 export function ThemeResetHeaderButton() {
   const appearance = useAppearance();
   const light = useAppearanceIsLight();
+  const confirm = useConfirmInPlace();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Reset the ${setupName(light)} to default`}
+      accessibilityLabel={confirm.label('reset', `Reset the ${setupName(light)} to default`)}
       hitSlop={8}
-      onPress={() => promptResetThemeToDefault(light)}
+      onPress={() => confirm.press('reset', () => resetThemeToDefault(light))}
       style={({ pressed }) => [
         styles.headerResetBtn,
         { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
       ]}
     >
-      <Text style={[styles.headerResetText, { color: appearance.foreground }]}>Reset</Text>
+      <Text style={[styles.headerResetText, { color: appearance.foreground }]}>{confirm.label('reset', 'Reset')}</Text>
     </Pressable>
   );
 }
@@ -1123,7 +1113,7 @@ export default function ThemePage() {
   }, [previewing, isFocused, autoLight]);
   useEffect(() => () => setSetupPreview(null), []);
 
-  const confirmReset = useMemo(() => () => promptResetThemeToDefault(setupLight), [setupLight]);
+  const confirm = useConfirmInPlace();
 
   useLayoutEffect(() => {
     if (route.name !== 'SettingsPage' || twoColumns) return;
@@ -1199,15 +1189,17 @@ export default function ThemePage() {
         <SettingsSearchAnchor label="Reset to default">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Reset theme to default"
-            onPress={confirmReset}
+            accessibilityLabel={confirm.label('reset', 'Reset theme to default')}
+            onPress={() => confirm.press('reset', () => resetThemeToDefault(setupLight))}
             style={({ pressed }) => [
               settingsStyles.row,
               styles.resetRow,
               pressed && settingsStyles.rowPressed,
             ]}
           >
-            <Text style={[styles.resetRowText, { color: appearance.danger }]}>Reset to default</Text>
+            <Text style={[styles.resetRowText, { color: appearance.danger }]}>
+              {confirm.label('reset', 'Reset to default')}
+            </Text>
           </Pressable>
         </SettingsSearchAnchor>
       </SettingsSection>

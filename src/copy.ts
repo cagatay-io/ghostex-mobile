@@ -238,9 +238,6 @@ export const SessionCopy = localized({
   claudeCloud: "Runs in Claude's cloud",
   /** Tapping a cloud row when the phone could not open its claude.ai page. */
   claudeCloudOpenFailed: "Couldn't open Claude's page for this session",
-  /** Close confirm body for an awake cloud row, which Close puts to sleep ("Keep it listed, asleep"). */
-  claudeCloudCloseSleeps:
-    'This puts the session to sleep on the connected machine. It keeps running on claude.ai, so its row stays listed.',
   /** Desktop parity: project cards say exactly "No sessions". */
   /** The row an open project with no sessions shows; a tap opens a terminal there (desktop rows.rs "New Session"). */
   emptyProjectRow: 'New Session',
@@ -2007,9 +2004,6 @@ export const CommandPadCopy = localized({
   sectionCustom: 'Custom actions',
   customEmpty: 'None yet. Add text or shortcut keys in Extra keys layout; they appear here.',
   reset: 'Reset',
-  resetTitle: 'Reset Pad Keys?',
-  resetBody: 'This puts the default nine keys back.',
-  cancel: 'Cancel',
 } as const);
 
 /**

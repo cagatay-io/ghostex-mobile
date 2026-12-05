@@ -9,7 +9,7 @@
  * computer's Settings > Browser > Open session links in says so), and removing one takes a second
  * tap ("click on an x icon button (twice to confirm)"). Per the phone's long-press rule, holding a
  * linked entry opens its actions under it: Copy link, Pin or Unpin, and Remove (which asks
- * "Remove?" first); the row shows no pin or × of its own, except a pinned row's filled pin. This
+ * "Are you sure?" in its place first); the row shows no pin or × of its own, except a pinned row's filled pin. This
  * supersedes the same day's long press that copied and the always-visible pin and ×. A suggestion
  * or a removed link keeps its Link or Restore button, and a long press on it copies.
  *
@@ -85,12 +85,11 @@ import {
   type CoordinatorMergedWorktree,
 } from './sessionLinks';
 import { themedStyles, useTranscriptTheme } from './transcript/theme';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
-/** How long a × waits for its confirming tap. */
-const REMOVE_ARMED_FOR_MS = 3000;
 /** Sections whose header carries a remove-all × (Pinned and Removed do not). */
 const CLEARABLE_SECTIONS = new Set(['open', 'loading', 'finished', 'suggested']);
-/** The `armed` key of a section header's ×, which no link's key can equal. */
+/** The confirm key of a section header's ×, which no link's key can equal. */
 const sectionHeaderKey = (id: string) => `group:${id}`;
 /**
  * How long a removed link stays out of the list without the computer publishing its removal; past
@@ -143,7 +142,9 @@ export default function SessionLinksSheet({
   openTarget,
   openInApp,
 }: SessionLinksSheetProps): ReactElement | null {
-  const [armed, setArmed] = useState<string | null>(null);
+  // The × (or Remove row) waiting for its second tap (components/common/confirmInPlace.ts: 200 ms apart at least,
+  // reset after 4 s or when the sheet closes).
+  const confirm = useConfirmInPlace(visible);
   /** The linked entry whose actions a long press opened under it. */
   const [held, setHeld] = useState<string | null>(null);
   /** Links removed here whose removal the computer has not published yet. */
@@ -174,13 +175,11 @@ export default function SessionLinksSheet({
   }, [visible, linkedCount]);
   const setSetting = useSettingsStore((store) => store.setSetting);
   const [status, setStatus] = useState<string | null>(null);
-  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const removalTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const styles = useStyles();
   const P = useTranscriptTheme();
   useEffect(
     () => () => {
-      if (armTimer.current !== null) clearTimeout(armTimer.current);
       removalTimers.current.forEach(clearTimeout);
     },
     [],
@@ -206,9 +205,10 @@ export default function SessionLinksSheet({
     openSessionLink(url, openTarget, openInApp, setStatus);
   };
   const copy = (url: string) => copySessionLink(url, setStatus);
-  const remove = (key: string) => {
-    if (armed === key) {
-      setArmed(null);
+  /** A × or Remove tap: the first asks, the second removes the link and then runs `then`. */
+  const remove = (key: string, then?: () => void) => {
+    confirm.press(key, () => {
+      then?.();
       setRemoving((current) => (current.includes(key) ? current : [...current, key]));
       removalTimers.current.push(
         setTimeout(
@@ -219,15 +219,11 @@ export default function SessionLinksSheet({
       void runSessionCommand(machine, removeSessionLinkCommand(session.sessionId, session.projectId, key), {
         onError: (message: string) => setStatus(message),
       });
-      return;
-    }
-    setArmed(key);
-    if (armTimer.current !== null) clearTimeout(armTimer.current);
-    armTimer.current = setTimeout(() => setArmed((current) => (current === key ? null : current)), REMOVE_ARMED_FOR_MS);
+    });
   };
   /**
    * A section header's × (Open, Loading, Merged / Closed, Suggested): tap it, and tap it again
-   * within three seconds to remove every link in that section (including suggestions hidden under
+   * within four seconds to remove every link in that section (including suggestions hidden under
    * "Show all"); they go under Removed like one row's ×, and each keeps its own Restore.
    *
    * CDXC:SessionLinks 2026-11-09 DECISION:
@@ -244,8 +240,7 @@ export default function SessionLinksSheet({
   const removeAllInSection = (id: string, keys: string[]) => {
     if (keys.length === 0) return;
     const headerKey = sectionHeaderKey(id);
-    if (armed === headerKey) {
-      setArmed(null);
+    confirm.press(headerKey, () => {
       setRemoving((current) => [...current, ...keys.filter((key) => !current.includes(key))]);
       removalTimers.current.push(
         setTimeout(
@@ -263,14 +258,7 @@ export default function SessionLinksSheet({
           if (result === null) break;
         }
       })();
-      return;
-    }
-    setArmed(headerKey);
-    if (armTimer.current !== null) clearTimeout(armTimer.current);
-    armTimer.current = setTimeout(
-      () => setArmed((current) => (current === headerKey ? null : current)),
-      REMOVE_ARMED_FOR_MS,
-    );
+    });
   };
   const restore = (key: string) => {
     setRemoving((current) => current.filter((pending) => pending !== key));
@@ -325,7 +313,7 @@ export default function SessionLinksSheet({
    * `render_remove_button`).
    */
   const dismissButton = (key: string, label: string) => {
-    const isArmed = armed === key;
+    const isArmed = confirm.isArmed(key);
     return (
       <Pressable
         accessibilityRole="button"
@@ -461,7 +449,7 @@ export default function SessionLinksSheet({
       </Pressable>
     );
     if (held !== link.key) return row;
-    const isArmed = armed === link.key;
+    const isArmed = confirm.isArmed(link.key);
     return (
       <View key={link.key}>
         {row}
@@ -489,11 +477,8 @@ export default function SessionLinksSheet({
           {link.pinned
             ? null
             : menuButton(
-                isArmed ? 'Remove?' : 'Remove',
-                () => {
-                  if (isArmed) setHeld(null);
-                  remove(link.key);
-                },
+                confirm.label(link.key, 'Remove'),
+                () => remove(link.key, () => setHeld(null)),
                 isArmed,
               )}
         </View>
@@ -572,7 +557,7 @@ export default function SessionLinksSheet({
           : !link.pinned && !link.loading && link.finished;
   const sectionRemoveAllButton = (id: string, title: string, keys: string[]) => {
     const headerKey = sectionHeaderKey(id);
-    const isArmed = armed === headerKey;
+    const isArmed = confirm.isArmed(headerKey);
     const target = id === 'suggested' ? 'suggestions' : `${title.toLowerCase()} links`;
     return (
       <Pressable

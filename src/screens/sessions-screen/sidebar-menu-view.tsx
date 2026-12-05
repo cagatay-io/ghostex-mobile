@@ -13,6 +13,7 @@ import type { ReactElement } from 'react';
 import type { ContextMenuItem } from '../../components/sessions/ContextMenu';
 import { ChevronLeftGlyph } from '../../components/sessions/icons';
 import { sessionMenuIcon } from '../../session-menu/glyphs';
+import { commandConfirmsInPlace } from './confirm-commands';
 import type { SidebarMenuCommand, SidebarMenuItem } from './sidebar-menus';
 
 const MENU_ICON_SIZE = 14;
@@ -88,6 +89,7 @@ export function sidebarMenuView(
             label: button.label ?? '',
             icon: menuIcon(button, foreground),
             disabled: button.disabled || buttonCommand === undefined,
+            confirm: buttonCommand !== undefined && commandConfirmsInPlace(buttonCommand),
             onPress: buttonCommand === undefined ? () => undefined : () => handlers.run(buttonCommand),
           };
         }),
@@ -115,6 +117,7 @@ export function sidebarMenuView(
       submenu: children !== undefined,
       destructive: item.danger === true,
       disabled: item.disabled || (children === undefined && command === undefined),
+      confirm: children === undefined && command !== undefined && commandConfirmsInPlace(command),
       suffix: item.suffix,
       onPress,
     };

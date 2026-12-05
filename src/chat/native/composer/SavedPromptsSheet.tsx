@@ -24,6 +24,7 @@ import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { sheetPrompts } from './savedPromptsScope';
 import { Sheet } from './Sheet';
 import { showAlert } from '../../../components/common/dialog/alert';
+import { CONFIRM_ARMED_LABEL, useConfirmInPlace } from '../../../components/common/confirmInPlace';
 
 const DELETE_TIMEOUT_MS = 30_000;
 
@@ -131,14 +132,13 @@ export function SavedPromptsSheet({
     [machine.id, onChanged],
   );
 
+  // The trash button asks "Are you sure?" in its own place first (components/common/confirmInPlace.ts): the words
+  // show beside its icon until the second tap, or until the sheet closes.
+  const confirm = useConfirmInPlace(visible);
+  const confirmPress = confirm.press;
   const confirmRemove = useCallback(
-    (prompt: SavedPrompt) => {
-      showAlert('Delete saved prompt?', prompt.content.slice(0, 160), [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => remove(prompt) },
-      ]);
-    },
-    [remove],
+    (prompt: SavedPrompt) => confirmPress(`delete:${prompt.promptId}`, () => remove(prompt)),
+    [confirmPress, remove],
   );
 
   const shown = stage.kind === 'ready' ? sheetPrompts(stage.prompts, projectId, sessionId) : [];
@@ -200,11 +200,20 @@ export function SavedPromptsSheet({
                 disabled={deleting !== null}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="Delete saved prompt"
-                style={({ pressed }) => [styles.delete, pressed && { backgroundColor: P.controlPressed }]}
+                accessibilityLabel={confirm.label(`delete:${prompt.promptId}`, 'Delete saved prompt')}
+                style={({ pressed }) => [
+                  styles.delete,
+                  confirm.isArmed(`delete:${prompt.promptId}`) ? styles.deleteArmed : null,
+                  pressed && { backgroundColor: P.controlPressed },
+                ]}
               >
                 {deleting === prompt.promptId ? (
                   <ActivityIndicator size="small" color={P.muted} />
+                ) : confirm.isArmed(`delete:${prompt.promptId}`) ? (
+                  <>
+                    <Glyph name="trash" size={16} color={P.error} />
+                    <Text style={styles.deleteArmedText}>{CONFIRM_ARMED_LABEL}</Text>
+                  </>
                 ) : (
                   <Glyph name="trash" size={16} color={P.muted} />
                 )}
@@ -243,4 +252,7 @@ const useStyles = themedStyles((P) => ({
   content: { color: P.menuForeground, fontSize: 14, lineHeight: 20 },
   meta: { color: P.muted, fontSize: 12 },
   delete: { width: 36, height: 36, margin: 4, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  /** The trash button while it asks "Are you sure?": the words beside its icon. */
+  deleteArmed: { width: undefined, flexDirection: 'row', gap: 6, paddingHorizontal: 10 },
+  deleteArmedText: { color: P.error, fontSize: 13 },
 }));
