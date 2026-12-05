@@ -218,8 +218,7 @@ export const PairingCopy = localized({
     },
     notFinished: {
       title: (computer: string) => `Lost touch with ${computer}`,
-      body: (computer: string) =>
-        `If you approved this phone there, ${computer} couldn't be reached to finish. Try Add a computer > Use SSH details.`,
+      body: (computer: string) => `If you approved this phone there, ${computer} couldn't be reached to finish.`,
     },
     rejected: { title: (computer: string) => `Couldn't pair with ${computer}` },
   },
