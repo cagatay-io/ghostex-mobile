@@ -15,6 +15,7 @@
  */
 
 import { AlertOutlet, closeOrCancelAlert } from '../common/dialog/AlertHost';
+import { useConfirmInPlace } from '../common/confirmInPlace';
 import { useMemo, Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
@@ -72,6 +73,11 @@ type ContextMenuAction = {
   destructive?: boolean;
   disabled?: boolean;
   /**
+   * The row asks "Are you sure?" in its own place before it acts (common/confirmInPlace.ts): the first tap changes
+   * its label and keeps the menu open, a second tap at least 200 ms later runs `onPress`.
+   */
+  confirm?: boolean;
+  /**
    * A second button at the row's end (the filter menu's "+" on a project row): its own press, which
    * never runs the row's `onPress`.
    */
@@ -101,6 +107,8 @@ export type ContextMenuQuickButton = {
   label: string;
   icon?: ReactElement;
   disabled?: boolean;
+  /** Asks "Are you sure?" in place before it acts, like a row's `confirm`. */
+  confirm?: boolean;
   onPress: () => void;
 };
 
@@ -249,6 +257,19 @@ export default function ContextMenu({
   const placement = useHeaderPlacement();
   const divisions = useFoldDivisions();
   const [openInfo, setOpenInfo] = useState<string | null>(null);
+  // The row waiting for its second tap; any other tap in the menu, or the menu closing, ends it.
+  const confirm = useConfirmInPlace(visible);
+  /** A tap on a row or button: a confirm one arms or acts, any other one disarms the armed row and acts. */
+  const pressOf =
+    (key: string, needsConfirm: boolean | undefined, onPress: () => void): (() => void) =>
+    () => {
+      if (needsConfirm === true) {
+        confirm.press(key, onPress);
+        return;
+      }
+      confirm.disarm();
+      onPress();
+    };
   // The card's height once laid out, for an anchored menu to stay inside the window.
   const [cardHeight, setCardHeight] = useState<number | null>(null);
   // A centred menu (no anchor) half folded like a laptop: below the fold when it fits, else above.
@@ -350,7 +371,7 @@ export default function ContextMenu({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={lifted.accessibilityLabel}
-          onPress={lifted.onPress}
+          onPress={pressOf('lifted', false, lifted.onPress)}
           style={[styles.lifted, { left: lift.x, top: lift.y, width: lift.width, height: lift.height }]}
         >
           {/* The row's content stays where it was; only its card is inset. */}
@@ -407,7 +428,7 @@ export default function ContextMenu({
                     <Pressable
                       key={button.key}
                       accessibilityRole={COMMAND_ROLE}
-                      accessibilityLabel={button.label}
+                      accessibilityLabel={confirm.label(button.key, button.label)}
                       accessibilityState={{ disabled: button.disabled === true }}
                       disabled={button.disabled === true}
                       style={({ pressed }) => [
@@ -416,12 +437,12 @@ export default function ContextMenu({
                         pressed ? styles.itemActive : null,
                         button.disabled === true ? styles.itemDisabled : null,
                       ]}
-                      onPress={button.onPress}
+                      onPress={pressOf(button.key, button.confirm, button.onPress)}
                     >
                       {button.icon !== undefined ? <View style={styles.quickIcon}>{button.icon}</View> : null}
                       {quickIconsOnly ? null : (
                         <Text style={styles.quickLabel} numberOfLines={2}>
-                          {button.label}
+                          {confirm.label(button.key, button.label)}
                         </Text>
                       )}
                     </Pressable>
@@ -445,7 +466,7 @@ export default function ContextMenu({
                   pressed || item.selected === true ? styles.itemActive : null,
                   item.disabled === true ? styles.itemDisabled : null,
                 ]}
-                onPress={item.onPress}
+                onPress={pressOf(item.key, item.confirm, item.onPress)}
               >
                 {item.swatch !== undefined ? (
                   <View
@@ -466,7 +487,7 @@ export default function ContextMenu({
                     item.destructive === true ? styles.itemLabelDanger : null,
                   ]}
                 >
-                  {item.label}
+                  {confirm.label(item.key, item.label)}
                 </Text>
                 {item.suffix !== undefined ? (
                   <Text style={styles.itemSuffix} numberOfLines={1}>
@@ -482,7 +503,7 @@ export default function ContextMenu({
                     accessibilityLabel={item.secondary.label}
                     hitSlop={10}
                     style={({ pressed }) => [styles.itemSecondary, pressed ? styles.itemActive : null]}
-                    onPress={item.secondary.onPress}
+                    onPress={pressOf(`${item.key}:secondary`, false, item.secondary.onPress)}
                   >
                     {item.secondary.icon}
                   </Pressable>
@@ -510,7 +531,7 @@ export default function ContextMenu({
                       accessibilityLabel={`About ${item.label}`}
                       accessibilityState={{ expanded: infoOpen }}
                       style={styles.itemInfo}
-                      onPress={() => setOpenInfo(infoOpen ? null : item.key)}
+                      onPress={pressOf(`${item.key}:info`, false, () => setOpenInfo(infoOpen ? null : item.key))}
                     >
                       <InfoGlyph size={15} color={infoOpen ? appearance.foreground : appearance.muted} />
                     </Pressable>

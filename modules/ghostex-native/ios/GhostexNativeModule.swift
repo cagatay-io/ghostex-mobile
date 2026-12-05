@@ -134,6 +134,9 @@ private enum StartedShellOwner {
 // MARK: - Module
 
 public class GhostexNativeModule: Module {
+    /// The system sound ids `playSound` made, by file name; guarded by `soundIDsLock`.
+    private var soundIDs: [String: SystemSoundID] = [:]
+    private let soundIDsLock = NSLock()
     /// The bar layout observation this module instance started (`observeBarLayout`), set on the main queue.
     private var barObservationID: Int?
     /// The system notifications that move the bar observation to another window, held while JS listens
@@ -1087,6 +1090,11 @@ public class GhostexNativeModule: Module {
             Task { @MainActor in GhostexVerticalBar.stop(id: id) }
         }
 
+        // Share into Ghostex (GhostexShareInbox.swift): what the share extension left in the App Group.
+        AsyncFunction("takeSharedItems") { () -> [[String: String]] in
+            GhostexShareInbox.take()
+        }
+
         AsyncFunction("playAlertSound") { (kind: String) throws in
             // System sound IDs (AudioToolbox): 1057 is a short audible
             // SIM-toolkit beep for terminal bells; 1007 is the notification
@@ -1097,6 +1105,29 @@ public class GhostexNativeModule: Module {
             case "attention": soundID = 1007
             default:
                 throw GhostexException(code: .channelFailed, reason: "Unknown alert sound: \(kind)")
+            }
+            AudioServicesPlaySystemSound(soundID)
+        }
+
+        // Settings › Notifications' Agent finished and Agent needs you sounds: one of the bundled
+        // `gxsound_*.caf` files (Sounds/, copied to the app bundle by the podspec), played as a system
+        // sound like `playAlertSound`, so the mute switch and Focus still silence it. Each file's
+        // sound id is made once and kept for the app's life.
+        AsyncFunction("playSound") { [weak self] (name: String) throws in
+            guard let self else { return }
+            guard name.hasPrefix("gxsound_"),
+                  let url = Bundle.main.url(forResource: name, withExtension: "caf") else {
+                throw GhostexException(code: .channelFailed, reason: "Unknown sound: \(name)")
+            }
+            let soundID: SystemSoundID = try self.soundIDsLock.withLock {
+                if let known = self.soundIDs[name] { return known }
+                var created: SystemSoundID = 0
+                let status = AudioServicesCreateSystemSoundID(url as CFURL, &created)
+                guard status == kAudioServicesNoError else {
+                    throw GhostexException(code: .channelFailed, reason: "Could not load the sound \(name) (\(status))")
+                }
+                self.soundIDs[name] = created
+                return created
             }
             AudioServicesPlaySystemSound(soundID)
         }
@@ -1128,6 +1159,39 @@ public class GhostexNativeModule: Module {
                         promise.reject(GhostexException(code: .shareInterrupted, reason: "The share sheet ended before it finished"))
                     case .unavailable:
                         promise.reject(GhostexException(code: .shareUnavailable, reason: "The share sheet could not be shown"))
+                    }
+                }
+            }
+        }.runOnQueue(.main)
+
+        // The image viewer's Save (GhostexPhoneFiles.swift): the picture at a `file://` address of the app's temporary
+        // storage into Photos. Rejects with E_PHOTOS_DENIED when the person did not allow adding to Photos and
+        // E_SAVE_FAILED when Photos refused the file.
+        // The media type is Android's (MediaStore); Photos reads it from the file.
+        AsyncFunction("saveImageToPhotos") { (fileUri: String, _: String?) async throws in
+            guard let file = URL(string: fileUri), file.isFileURL else {
+                throw GhostexException(code: .saveFailed, reason: "Not a file on this phone: \(fileUri)")
+            }
+            try await GhostexPhoneFiles.saveImageToPhotos(file)
+        }
+
+        // A PDF handed to the phone (GhostexPhoneFiles.swift): Quick Look over the current screen. Resolves once it
+        // has closed; rejects with E_PREVIEW_UNAVAILABLE when Quick Look cannot show the file or there is no screen.
+        AsyncFunction("previewFile") { [weak self] (fileUri: String, promise: Promise) in
+            guard let file = URL(string: fileUri), file.isFileURL else {
+                promise.reject(GhostexException(code: .previewUnavailable, reason: "Not a file on this phone: \(fileUri)"))
+                return
+            }
+            guard let self, let presenter = self.appContext?.utilities?.currentViewController() else {
+                promise.reject(GhostexException(code: .previewUnavailable, reason: "No screen to show the file on"))
+                return
+            }
+            MainActor.assumeIsolated {
+                GhostexQuickLook.present(file: file, from: presenter) { shown in
+                    if shown {
+                        promise.resolve(nil)
+                    } else {
+                        promise.reject(GhostexException(code: .previewUnavailable, reason: "Quick Look cannot show this file"))
                     }
                 }
             }

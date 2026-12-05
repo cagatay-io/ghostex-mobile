@@ -1330,7 +1330,7 @@ export default function SessionsScreen({ navigation }: Props) {
       }),
     folderMark: (machineId, header) =>
       withMachine(machineId, (target) =>
-        setOverlay({ kind: 'folderProblem', ctx: { machine: target, header }, confirmRemove: false, busy: false }),
+        setOverlay({ kind: 'folderProblem', ctx: { machine: target, header }, busy: false }),
       ),
     agentMenu: (machineId, header) =>
       withMachine(machineId, (target) => setOverlay({ kind: 'agentMenu', ctx: { machine: target, header } })),

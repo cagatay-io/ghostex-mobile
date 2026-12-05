@@ -216,6 +216,11 @@ export const PairingCopy = localized({
       title: (computer: string) => `Can't reach ${computer}`,
       body: 'Keep Ghostex open on the computer and check that both have internet, then scan again.',
     },
+    notFinished: {
+      title: (computer: string) => `Lost touch with ${computer}`,
+      body: (computer: string) =>
+        `If you approved this phone there, ${computer} couldn't be reached to finish. Try Add a computer > Use SSH details.`,
+    },
     rejected: { title: (computer: string) => `Couldn't pair with ${computer}` },
   },
   /** The line on top of Sessions once a new computer answers: pairing ends in the sessions list. */
@@ -238,9 +243,6 @@ export const SessionCopy = localized({
   claudeCloud: "Runs in Claude's cloud",
   /** Tapping a cloud row when the phone could not open its claude.ai page. */
   claudeCloudOpenFailed: "Couldn't open Claude's page for this session",
-  /** Close confirm body for an awake cloud row, which Close puts to sleep ("Keep it listed, asleep"). */
-  claudeCloudCloseSleeps:
-    'This puts the session to sleep on the connected machine. It keeps running on claude.ai, so its row stays listed.',
   /** Desktop parity: project cards say exactly "No sessions". */
   /** The row an open project with no sessions shows; a tap opens a terminal there (desktop rows.rs "New Session"). */
   emptyProjectRow: 'New Session',
@@ -1038,6 +1040,21 @@ export const ChangesCopy = localized({
   scopeUncommitted: 'Uncommitted only',
   scopeMainDetail: (base: string) => `Everything this branch changed against ${base}, committed or not`,
   scopeUncommittedDetail: 'Only what is not committed yet',
+  scopeBranch: 'Against a branch',
+  scopeBranchDetail: 'Pick any branch to compare with',
+  scopeCommit: 'One commit',
+  scopeCommitDetail: 'Show what a single commit changed',
+  scopeAgainst: (branch: string) => `vs ${branch}`,
+  pickBranch: 'Compare with',
+  pickCommit: 'Show one commit',
+  filterBranches: 'Filter branches',
+  filterCommits: 'Filter commits',
+  refsLoading: 'Loading…',
+  refsNoMatch: 'Nothing matches.',
+  scopeBack: 'Back',
+  noChangesAgainstBranch: (branch: string) => `No changes against ${branch}.`,
+  emptyCommitTitle: 'No files changed',
+  emptyCommit: 'This commit changed no files.',
   scopeMenu: 'Choose which changes to show',
   loading: 'Reading this project’s changes…',
   loadFailed: 'Could not read this project’s changes',
@@ -1322,7 +1339,37 @@ export const DocsCopy = localized({
   openingPdf: 'Downloading the PDF from the computer…',
   noPdfApp: (path: string) =>
     `No app on this phone opens PDFs. Install a PDF viewer, or open it on the computer: ${path}`,
+  /** The file viewer's button that hands a PDF or ZIP file to the phone (`files/handToPhone.ts`). */
+  openOnPhone: 'Open',
+  openOnPhoneHint: (kind: 'pdf' | 'zip') =>
+    kind === 'pdf' ? 'Opens the PDF in the phone’s own viewer.' : 'Downloads it and opens it with a ZIP app on the phone.',
+  pdfPreviewFailed: (path: string) => `The phone could not show this PDF. Open it on the computer: ${path}`,
+  openingZip: 'Downloading the ZIP file from the computer…',
+  zipAskTitle: (name: string) => `Download ${name}?`,
+  zipAskBody: (size: string | null) =>
+    `${size === null ? 'The file' : `The file (${size})`} comes from the computer to this phone, then opens in an app that unpacks ZIP files.`,
+  zipAskDownload: 'Download and open',
+  zipAskCancel: 'Cancel',
+  noZipApp: (path: string) =>
+    `No app on this phone opens ZIP files. Install one, or open it on the computer: ${path}`,
+  zipShareFailed: (message: string) => `The share sheet could not open. ${message}`,
+  /** The image viewer's Save and Share (`chat/native/cards/ImageViewer.tsx`). */
+  photosDenied: 'Ghostex may not add to Photos. Allow it in Settings › Ghostex › Photos.',
+  saveNeedsNewerAndroid: 'Saving to Photos needs Android 10 or later. Use Share instead.',
+  pictureSaveFailed: (message: string) => `The picture could not be saved. ${message}`,
+  pictureShareFailed: (message: string) => `The share sheet could not open. ${message}`,
 } as const);
+
+/** Share into Ghostex: the chat picker another app's share opens (src/screens/ShareToChatScreen.tsx). */
+export const ShareCopy = {
+  title: 'Send to a chat',
+  cancel: 'Cancel',
+  search: 'Search chats',
+  sharing: (what: string) => `Sharing ${what}. Pick the chat it goes to; it waits in the chat box until you send.`,
+  sendTo: (title: string) => `Send to ${title}`,
+  noChats: 'No chats yet. Start a chat on your computer, then share again.',
+  noMatch: 'No chat matches.',
+} as const;
 
 /**
  * Send Bug / Feedback (src/feedback/FeedbackScreen.tsx): the phone's form of the computer's
@@ -2007,9 +2054,6 @@ export const CommandPadCopy = localized({
   sectionCustom: 'Custom actions',
   customEmpty: 'None yet. Add text or shortcut keys in Extra keys layout; they appear here.',
   reset: 'Reset',
-  resetTitle: 'Reset Pad Keys?',
-  resetBody: 'This puts the default nine keys back.',
-  cancel: 'Cancel',
 } as const);
 
 /**
@@ -2187,6 +2231,22 @@ export const NotificationsCopy = localized({
       'Omits folder and project names from Apple/Expo push alerts and Lock Screen Live Activities. Turning this on shows only the agent or session name.',
   },
 } as const);
+
+/** Settings › Notifications › Agent finished sound and Agent needs you sound (src/notifications/sounds.ts). */
+export const NotificationSoundsCopy = {
+  finished: 'Agent finished sound',
+  needsYou: 'Agent needs you sound',
+  sameAsFinished: 'Same as finished',
+  standard: 'Standard',
+  sectionSounds: 'Sounds',
+  caption:
+    'Plays when a session on your computer finishes or needs you, and on notifications set to Sound. Needs you is a question, an approval or an agent waiting for you.',
+  captionWithoutNotifications:
+    'Plays when a session on your computer finishes or needs you. Needs you is a question, an approval or an agent waiting for you.',
+  pickerCaption: 'Tap a sound to hear it.',
+  finishedDescription: 'The sound when an agent finishes.',
+  needsYouDescription: 'The sound when an agent asks a question, waits for approval or waits for you.',
+} as const;
 
 /**
  * Settings › Notifications, the choice for each kind of notice (CDXC:Notifications 2026-11-11 in

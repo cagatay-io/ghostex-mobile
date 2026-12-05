@@ -517,27 +517,18 @@ export function useTerminalAgentActions({
     void GhostexNative.refreshTerminalViewport(tab.sessionKey).catch(() => undefined);
   }, []);
 
+  /** Kill Session, which asked "Are you sure?" on its own menu row already (sessions-screen/confirm-commands.ts). */
   const requestKillSession = useCallback((): void => {
     if (activeTab === null || activeSession === null) return;
     const machine = machineRecordFor(activeTab.machineId);
     if (machine === null) return;
     const session = activeSession;
     const projectId = session.projectId.length > 0 ? session.projectId : undefined;
-    const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
-    showAlert('Kill Session?', `This permanently ends "${title}" on the connected machine.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Kill Session',
-        style: 'destructive',
-        onPress: () => {
-          void runSessionCommand(machine, killSessionCommand(session.sessionId, projectId, 'phone.terminalKill'), {
-            closeWarmSessionId: session.sessionId,
-            optimisticChange: { kind: 'sessionClose', sessionId: session.sessionId },
-            onError: (message) => showAlert('Kill Session Failed', message, [{ text: 'OK' }]),
-          });
-        },
-      },
-    ]);
+    void runSessionCommand(machine, killSessionCommand(session.sessionId, projectId, 'phone.terminalKill'), {
+      closeWarmSessionId: session.sessionId,
+      optimisticChange: { kind: 'sessionClose', sessionId: session.sessionId },
+      onError: (message) => showAlert('Kill Session Failed', message, [{ text: 'OK' }]),
+    });
   }, [activeSession, activeTab]);
 
   /**

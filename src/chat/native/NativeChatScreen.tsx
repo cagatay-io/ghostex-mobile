@@ -54,6 +54,8 @@ import { chatMachineLink } from '../rust/machine-link';
 import { machineIdOfGlobalRef } from '../rust/sessionDirectory';
 import { sessionChatRpc } from '../rust/transport';
 import { useRustChat, type RustChat } from '../rust/useRustChat';
+import { useSharedItemsDelivery } from '../../share/useSharedItemsDelivery';
+import { attachSessionKey } from '../../terminal/sessions';
 import { machineTargetFor } from '../../screens/terminal-screen/session-lookups';
 import { callVoiceAbout } from '../../voice/callAbout';
 import { useGbotOfChat } from '../../voice/gbotCall';
@@ -97,7 +99,14 @@ import { ModelMenuSheet } from './composer/ModelMenuSheet';
 import type { MenuRow } from './composer/MenuSheet';
 import { attachIntakeImages } from './composer/imageIntake';
 import { SavedPromptsSheet } from './composer/SavedPromptsSheet';
-import { openForkBranch, runCommandInTerminal, takeLaunchDraft, takeSessionChatSearch } from './sessionShell';
+import {
+  onComposerInsert,
+  openForkBranch,
+  runCommandInTerminal,
+  takeComposerInsert,
+  takeLaunchDraft,
+  takeSessionChatSearch,
+} from './sessionShell';
 import {
   DictatedFormBoxes,
   NativeChatUiProvider,
@@ -194,6 +203,8 @@ export default function NativeChatScreen({
   style,
 }: NativeChatScreenProps) {
   const chat = useRustChat({ machine, projectId, sessionId });
+  // Share into Ghostex: what another app shared, once the chat picker chose this chat.
+  useSharedItemsDelivery(chat, attachSessionKey(machine.id, sessionId));
   const theme = useTranscriptTheme();
   const document = chat.state?.document ?? null;
   const [handoff, setHandoff] = useState<HandoffRequest | null>(null);
@@ -317,6 +328,23 @@ export default function NativeChatScreen({
     const draft = takeLaunchDraft(machine.id, projectId, sessionId);
     if (draft !== null) composerInput.replace(draft);
   }, [composerInput, composerReady, machine.id, projectId, sessionId]);
+
+  // The links sheet's Fix and Resolve add a ready task under what the box already holds
+  // (`stageComposerInsert`); a parked chat leaves it for the one on screen.
+  const composerTextRef = useRef('');
+  composerTextRef.current = chat.state?.composer.text ?? '';
+  useEffect(() => {
+    if (!composerReady || composerInput === null || parked) return;
+    const take = () => {
+      const text = takeComposerInsert(machine.id, projectId, sessionId);
+      if (text === null) return;
+      const current = composerTextRef.current.trimEnd();
+      const next = current.length > 0 ? `${current}\n\n${text}` : text;
+      composerInput.replace(next, next.length);
+    };
+    take();
+    return onComposerInsert(take);
+  }, [composerInput, composerReady, parked, machine.id, projectId, sessionId]);
 
   // Armed Delayed Send / Close After Done on the working row; a tap opens Delayed Actions.
   const armed = useArmedActions(machine.id, sessionId);

@@ -9,7 +9,7 @@
  * computer's Settings > Browser > Open session links in says so), and removing one takes a second
  * tap ("click on an x icon button (twice to confirm)"). Per the phone's long-press rule, holding a
  * linked entry opens its actions under it: Copy link, Pin or Unpin, and Remove (which asks
- * "Remove?" first); the row shows no pin or × of its own, except a pinned row's filled pin. This
+ * "Are you sure?" in its place first); the row shows no pin or × of its own, except a pinned row's filled pin. This
  * supersedes the same day's long press that copied and the always-visible pin and ×. A suggestion
  * or a removed link keeps its Link or Restore button, and a long press on it copies.
  *
@@ -43,6 +43,15 @@
  * Removed entries use the same two-line row as linked ones (number, title and state, then "Mentioned
  * in the chat" or where a removed link came from), with Link or Restore where the × sits and no
  * dashed box.
+ *
+ * CDXC:SessionLinks 2026-12-03 DECISION:
+ * User (3 Dec options page, Q5915 "Phone": "Same on the phone now"; Q5910 "Buttons on the row",
+ * Q5911 "Merge button plus menu", Q5912 Watch "In the menu"). An open PR's row carries Fix when its
+ * checks fail, Resolve when it conflicts and Merge when it is ready to go in (a second tap
+ * confirms); holding it adds Watch this PR or Stop watching, Merge or Ready for review, and Close
+ * PR (a second tap confirms) to Copy link, Pin and Remove. Fix and Resolve put a ready task in the
+ * session's chat box (`stageComposerInsert`) and send nothing. A watched PR shows an eye after its
+ * number. As the desktop's links list (links_list.rs).
  */
 
 import { plural } from '../../plural';
@@ -59,6 +68,9 @@ import {
   refreshSessionLinksCommand,
   removeSessionLinkCommand,
   restoreSessionLinkCommand,
+  sessionPullRequestActionCommand,
+  sessionPullRequestTaskCommand,
+  watchSessionLinkCommand,
   type WorkCleanupThreadsAnswer,
 } from '../../commands/ghostexCli';
 import { ChipGlyph } from '../../components/sessions/WorkChips';
@@ -71,12 +83,15 @@ import { useSettingsStore } from '../../settings/store';
 import { SidebarPalette } from '../../theme/palette';
 import { Glyph } from './composer/icons';
 import { Sheet } from './composer/Sheet';
+import { stageComposerInsert } from './sessionShell';
 import {
   coordinatorMergedWorktrees,
   mergedWorktreeDetailLine,
   sessionLinkCardLines,
+  sessionLinkDetailIsBad,
   sessionLinkDetailLine,
   sessionLinkLook,
+  sessionLinkPullRequestOffers,
   sessionLinkSummary,
   sessionLinksWithoutRemoved,
   SUGGESTED_SHOWN_FIRST,
@@ -85,18 +100,23 @@ import {
   type CoordinatorMergedWorktree,
 } from './sessionLinks';
 import { themedStyles, useTranscriptTheme } from './transcript/theme';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
-/** How long a × waits for its confirming tap. */
-const REMOVE_ARMED_FOR_MS = 3000;
 /** Sections whose header carries a remove-all × (Pinned and Removed do not). */
 const CLEARABLE_SECTIONS = new Set(['open', 'loading', 'finished', 'suggested']);
-/** The `armed` key of a section header's ×, which no link's key can equal. */
+/** The confirm key of a section header's ×, which no link's key can equal. */
 const sectionHeaderKey = (id: string) => `group:${id}`;
 /**
  * How long a removed link stays out of the list without the computer publishing its removal; past
  * it the sheet shows what the computer says again (the removal failed, and said so).
  */
 const REMOVAL_PENDING_FOR_MS = 10_000;
+/**
+ * How long a PR action or a Fix or Resolve task may take on the computer: each `gh` call there may
+ * take 45 s, and the CLI waits up to three minutes (`with_long_timeout` in
+ * server/src/ghostex_cli/session_links.rs).
+ */
+const PULL_REQUEST_COMMAND_TIMEOUT_MS = 190_000;
 /** A row button's height: no taller than the row's first text line. */
 const ROW_BUTTON_HEIGHT = 20;
 const ROW_BUTTON_HIT_SLOP = { top: 12, bottom: 12, left: 8, right: 8 };
@@ -133,6 +153,11 @@ export type SessionLinksSheetProps = {
   openTarget: 'embedded' | 'external';
   /** Opens a page in the phone's own browser view (WebPreview). */
   openInApp: (url: string) => void;
+  /**
+   * Fix or Resolve put a task in the session's chat box and closed the sheet; the session list
+   * opens that chat here, where its box is not on screen.
+   */
+  onTaskStaged?: () => void;
 };
 
 export default function SessionLinksSheet({
@@ -142,8 +167,13 @@ export default function SessionLinksSheet({
   session,
   openTarget,
   openInApp,
+  onTaskStaged,
 }: SessionLinksSheetProps): ReactElement | null {
-  const [armed, setArmed] = useState<string | null>(null);
+  // The ×, Remove, Merge or Close PR waiting for its second tap (components/common/confirmInPlace.ts: 200 ms apart at
+  // least, reset after 4 s or when the sheet closes).
+  const confirm = useConfirmInPlace(visible);
+  /** The PR action or task on its way (`merge:<key>`, `fix:<key>`…); one at a time. */
+  const [busy, setBusy] = useState<string | null>(null);
   /** The linked entry whose actions a long press opened under it. */
   const [held, setHeld] = useState<string | null>(null);
   /** Links removed here whose removal the computer has not published yet. */
@@ -174,13 +204,11 @@ export default function SessionLinksSheet({
   }, [visible, linkedCount]);
   const setSetting = useSettingsStore((store) => store.setSetting);
   const [status, setStatus] = useState<string | null>(null);
-  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const removalTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const styles = useStyles();
   const P = useTranscriptTheme();
   useEffect(
     () => () => {
-      if (armTimer.current !== null) clearTimeout(armTimer.current);
       removalTimers.current.forEach(clearTimeout);
     },
     [],
@@ -206,9 +234,10 @@ export default function SessionLinksSheet({
     openSessionLink(url, openTarget, openInApp, setStatus);
   };
   const copy = (url: string) => copySessionLink(url, setStatus);
-  const remove = (key: string) => {
-    if (armed === key) {
-      setArmed(null);
+  /** A × or Remove tap: the first asks, the second removes the link and then runs `then`. */
+  const remove = (key: string, then?: () => void) => {
+    confirm.press(key, () => {
+      then?.();
       setRemoving((current) => (current.includes(key) ? current : [...current, key]));
       removalTimers.current.push(
         setTimeout(
@@ -219,15 +248,11 @@ export default function SessionLinksSheet({
       void runSessionCommand(machine, removeSessionLinkCommand(session.sessionId, session.projectId, key), {
         onError: (message: string) => setStatus(message),
       });
-      return;
-    }
-    setArmed(key);
-    if (armTimer.current !== null) clearTimeout(armTimer.current);
-    armTimer.current = setTimeout(() => setArmed((current) => (current === key ? null : current)), REMOVE_ARMED_FOR_MS);
+    });
   };
   /**
    * A section header's × (Open, Loading, Merged / Closed, Suggested): tap it, and tap it again
-   * within three seconds to remove every link in that section (including suggestions hidden under
+   * within four seconds to remove every link in that section (including suggestions hidden under
    * "Show all"); they go under Removed like one row's ×, and each keeps its own Restore.
    *
    * CDXC:SessionLinks 2026-11-09 DECISION:
@@ -244,8 +269,7 @@ export default function SessionLinksSheet({
   const removeAllInSection = (id: string, keys: string[]) => {
     if (keys.length === 0) return;
     const headerKey = sectionHeaderKey(id);
-    if (armed === headerKey) {
-      setArmed(null);
+    confirm.press(headerKey, () => {
       setRemoving((current) => [...current, ...keys.filter((key) => !current.includes(key))]);
       removalTimers.current.push(
         setTimeout(
@@ -263,14 +287,74 @@ export default function SessionLinksSheet({
           if (result === null) break;
         }
       })();
-      return;
-    }
-    setArmed(headerKey);
-    if (armTimer.current !== null) clearTimeout(armTimer.current);
-    armTimer.current = setTimeout(
-      () => setArmed((current) => (current === headerKey ? null : current)),
-      REMOVE_ARMED_FOR_MS,
-    );
+    });
+  };
+  /** Watch this PR or Stop watching (`ghostex link watch|unwatch`, Q5405). */
+  const watch = (link: GhostexSessionLink) => {
+    const watched = !link.watched;
+    void runSessionCommand(machine, watchSessionLinkCommand(session.sessionId, session.projectId, link.key, watched), {
+      onError: (message: string) => setStatus(message),
+    }).then((result) => {
+      if (result === null) return;
+      setStatus(
+        watched ? `Watching ${link.label}: its changes will message the agent` : `Stopped watching ${link.label}`,
+      );
+    });
+  };
+  /**
+   * Merge, Ready for review or Close PR with the computer's gh (`ghostex link merge|ready|close`,
+   * Q5404). Merge and Close ask "Are you sure?" in place first; Ready does not, as on the desktop.
+   */
+  const pullRequestAction = (link: GhostexSessionLink, action: 'merge' | 'ready' | 'close') => {
+    const key = `${action}:${link.key}`;
+    if (busy !== null) return;
+    if (action === 'ready') {
+      confirm.disarm();
+      runPullRequestAction(link, action, key);
+    } else confirm.press(key, () => runPullRequestAction(link, action, key));
+  };
+  const runPullRequestAction = (link: GhostexSessionLink, action: 'merge' | 'ready' | 'close', key: string) => {
+    setHeld(null);
+    setBusy(key);
+    setStatus(action === 'merge' ? `Merging ${link.label}…` : action === 'ready' ? `Marking ${link.label} ready…` : `Closing ${link.label}…`);
+    void runSessionCommand(
+      machine,
+      sessionPullRequestActionCommand(session.sessionId, session.projectId, link.key, action),
+      { onError: (message: string) => setStatus(message), timeoutMs: PULL_REQUEST_COMMAND_TIMEOUT_MS },
+    )
+      .then((result) => {
+        if (result === null) return;
+        const message = result.json?.message;
+        setStatus(`${link.label}: ${typeof message === 'string' && message.length > 0 ? message : 'Done.'}`);
+      })
+      .finally(() => setBusy(null));
+  };
+  /**
+   * Fix or Resolve (Q5403): the computer writes the task (the failing checks and the end of their
+   * logs, or the files that conflict), and it goes in the chat box for the person to send.
+   */
+  const pullRequestTask = (link: GhostexSessionLink, kind: 'fix' | 'resolve') => {
+    if (busy !== null) return;
+    setBusy(`${kind}:${link.key}`);
+    setStatus(kind === 'fix' ? `Reading the failing checks of ${link.label}…` : `Finding what conflicts in ${link.label}…`);
+    void runSessionCommand(
+      machine,
+      sessionPullRequestTaskCommand(session.sessionId, session.projectId, link.key, kind),
+      { onError: (message: string) => setStatus(message), timeoutMs: PULL_REQUEST_COMMAND_TIMEOUT_MS },
+    )
+      .then((result) => {
+        if (result === null) return;
+        const text = result.json?.text;
+        if (typeof text !== 'string' || text.trim().length === 0) {
+          setStatus('The computer did not write a task; try again.');
+          return;
+        }
+        stageComposerInsert(machine.id, session.projectId, session.sessionId, text);
+        setStatus(null);
+        onClose();
+        onTaskStaged?.();
+      })
+      .finally(() => setBusy(null));
   };
   const restore = (key: string) => {
     setRemoving((current) => current.filter((pending) => pending !== key));
@@ -325,7 +409,7 @@ export default function SessionLinksSheet({
    * `render_remove_button`).
    */
   const dismissButton = (key: string, label: string) => {
-    const isArmed = armed === key;
+    const isArmed = confirm.isArmed(key);
     return (
       <Pressable
         accessibilityRole="button"
@@ -414,12 +498,19 @@ export default function SessionLinksSheet({
      * accessibility label (`sessionLinkSummary`) still names it; the phone has no hover.
      */
     const detail = sessionLinkDetailLine(link);
+    const offers = sessionLinkPullRequestOffers(link);
     const row = (
       <Pressable
         key={link.key}
         accessibilityRole="link"
         accessibilityLabel={sessionLinkSummary(link)}
-        accessibilityHint={holdMenu ? 'Touch and hold for Copy link, Pin and Remove' : undefined}
+        accessibilityHint={
+          holdMenu
+            ? offers.actions
+              ? 'Touch and hold for Copy link, Pin, Watch, Merge, Close and Remove'
+              : 'Touch and hold for Copy link, Pin and Remove'
+            : undefined
+        }
         onPress={() => open(link.url)}
         onLongPress={() => {
           if (!holdMenu) {
@@ -441,6 +532,11 @@ export default function SessionLinksSheet({
         <View style={styles.rowText}>
           <View style={styles.rowLine}>
             <Text style={styles.rowLabel}>{link.label}</Text>
+            {link.watched ? (
+              <View accessible accessibilityLabel="Watched">
+                <Glyph name="eye" size={13} color={P.muted} />
+              </View>
+            ) : null}
             <Text
               style={[styles.rowTitle, link.loading && link.title.length === 0 && { color: P.muted }]}
               numberOfLines={1}
@@ -450,7 +546,7 @@ export default function SessionLinksSheet({
           </View>
           {detail.length > 0 ? (
             <Text
-              style={[styles.rowDetail, link.checks === 'failing' && { color: SidebarPalette.WORK_CLOSED }]}
+              style={[styles.rowDetail, sessionLinkDetailIsBad(link) && { color: SidebarPalette.WORK_CLOSED }]}
               numberOfLines={1}
             >
               {detail}
@@ -461,7 +557,7 @@ export default function SessionLinksSheet({
       </Pressable>
     );
     if (held !== link.key) return row;
-    const isArmed = armed === link.key;
+    const isArmed = confirm.isArmed(link.key);
     return (
       <View key={link.key}>
         {row}
@@ -485,15 +581,33 @@ export default function SessionLinksSheet({
             setHeld(null);
             pin(link);
           })}
+          {offers.actions
+            ? menuButton(link.watched ? 'Stop watching' : 'Watch this PR', () => {
+                setHeld(null);
+                watch(link);
+              })
+            : null}
+          {offers.actions
+            ? offers.draft
+              ? menuButton('Ready for review', () => pullRequestAction(link, 'ready'))
+              : menuButton(
+                  confirm.label(`merge:${link.key}`, 'Merge'),
+                  () => pullRequestAction(link, 'merge'),
+                )
+            : null}
+          {offers.actions
+            ? menuButton(
+                confirm.label(`close:${link.key}`, 'Close PR'),
+                () => pullRequestAction(link, 'close'),
+                confirm.isArmed(`close:${link.key}`),
+              )
+            : null}
           {/* User: "please don't show x to remove link that's pinned": unpin it first. */}
           {link.pinned
             ? null
             : menuButton(
-                isArmed ? 'Remove?' : 'Remove',
-                () => {
-                  if (isArmed) setHeld(null);
-                  remove(link.key);
-                },
+                confirm.label(link.key, 'Remove'),
+                () => remove(link.key, () => setHeld(null)),
                 isArmed,
               )}
         </View>
@@ -505,7 +619,15 @@ export default function SessionLinksSheet({
     <Pressable
       key={label}
       accessibilityRole="button"
-      accessibilityLabel={label === 'Remove?' ? 'Tap again to remove the link' : label}
+      accessibilityLabel={
+        label === 'Remove?'
+          ? 'Tap again to remove the link'
+          : label === 'Merge?'
+            ? 'Tap again to merge the PR'
+            : label === 'Close PR?'
+              ? 'Tap again to close the PR'
+              : label
+      }
       onPress={onPress}
       style={({ pressed }) => [
         styles.linkButton,
@@ -546,14 +668,67 @@ export default function SessionLinksSheet({
         onError: (message: string) => setStatus(message),
       },
     );
-  /** A linked entry's pin and ×. */
-  /** A pinned entry's filled pin; its actions are in the long-press menu. */
-  const linkedActions = (link: GhostexSessionLink) =>
-    link.pinned ? (
-      <View style={styles.remove} accessible accessibilityLabel="Pinned">
+  /** One of a PR row's buttons (Fix, Resolve, Merge); `busy` dims it while its command runs. */
+  const rowTextButton = (label: string, accessibilityLabel: string, onPress: () => void, pressing: boolean, armedNow = false) => (
+    <Pressable
+      key={label}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ busy: pressing }}
+      disabled={busy !== null}
+      hitSlop={ROW_BUTTON_HIT_SLOP}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.rowTextButton,
+        { backgroundColor: armedNow ? P.destructiveFill : pressed ? P.neutralFillPressed : P.neutralFill },
+        busy !== null && !pressing && { opacity: 0.5 },
+      ]}
+    >
+      <Text style={[styles.rowTextButtonText, armedNow && { color: P.error }]}>{pressing ? `${label}…` : label}</Text>
+    </Pressable>
+  );
+  /**
+   * A linked entry's own buttons: an open PR's Fix, Resolve and Merge (Q5910, Q5911), then a pinned
+   * entry's filled pin; everything else is in the long-press menu.
+   */
+  const linkedActions = (link: GhostexSessionLink) => {
+    const offers = sessionLinkPullRequestOffers(link);
+    const mergeArmed = confirm.isArmed(`merge:${link.key}`);
+    const buttons = [
+      offers.fix
+        ? rowTextButton('Fix', `Fix the failing checks of ${link.label}`, () => pullRequestTask(link, 'fix'), busy === `fix:${link.key}`)
+        : null,
+      offers.resolve
+        ? rowTextButton(
+            'Resolve',
+            `Resolve the conflicts of ${link.label}`,
+            () => pullRequestTask(link, 'resolve'),
+            busy === `resolve:${link.key}`,
+          )
+        : null,
+      offers.merge
+        ? rowTextButton(
+            confirm.label(`merge:${link.key}`, 'Merge'),
+            confirm.label(`merge:${link.key}`, `Merge ${link.label}`),
+            () => pullRequestAction(link, 'merge'),
+            busy === `merge:${link.key}`,
+            mergeArmed,
+          )
+        : null,
+    ].filter((button): button is ReactElement => button !== null);
+    const pinned = link.pinned ? (
+      <View key="pinned" style={styles.remove} accessible accessibilityLabel="Pinned">
         <ChipGlyph glyph="pinFilled" color={P.muted} size={14} />
       </View>
     ) : null;
+    if (buttons.length === 0) return pinned;
+    return (
+      <View style={styles.rowActions}>
+        {buttons}
+        {pinned}
+      </View>
+    );
+  };
   /**
    * Pinned leads, then Open and Merged / Closed hold the rest.
    *
@@ -572,7 +747,7 @@ export default function SessionLinksSheet({
           : !link.pinned && !link.loading && link.finished;
   const sectionRemoveAllButton = (id: string, title: string, keys: string[]) => {
     const headerKey = sectionHeaderKey(id);
-    const isArmed = armed === headerKey;
+    const isArmed = confirm.isArmed(headerKey);
     const target = id === 'suggested' ? 'suggestions' : `${title.toLowerCase()} links`;
     return (
       <Pressable
@@ -875,6 +1050,15 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: 6,
   },
   linkButton: { paddingHorizontal: 12, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  // A PR row's Fix, Resolve and Merge: as tall as the row's first text line, like its other buttons.
+  rowTextButton: {
+    paddingHorizontal: 8,
+    height: ROW_BUTTON_HEIGHT,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTextButtonText: { color: P.foreground, fontSize: 12, fontWeight: '500' },
   linkButtonText: { color: P.foreground, fontSize: 13 },
   status: { color: P.muted, fontSize: 12.5, marginTop: 10 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },

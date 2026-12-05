@@ -25,7 +25,7 @@ import type { Appearance } from '../theme/useAppearance';
 import { SettingsColumnsFrame } from './settings/SettingsColumns';
 import { SettingsPageScrollView } from './settings/SettingsControls';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
-import { showAlert } from '../components/common/dialog/alert';
+import { useConfirmInPlace } from '../components/common/confirmInPlace';
 
 /** A position in the preview: round, the size of the design's preview keys. */
 const PREVIEW_KEY = 68;
@@ -55,16 +55,13 @@ export default function CommandPadKeysEditorScreen() {
     setSetting('commandPadKeys', next);
   };
 
+  // Reset asks "Are you sure?" on its own button first (components/common/confirmInPlace.ts).
+  const confirm = useConfirmInPlace();
+  const confirmPress = confirm.press;
+  const resetLabel = confirm.label('reset', CommandPadCopy.reset);
   const reset = useCallback((): void => {
-    showAlert(CommandPadCopy.resetTitle, CommandPadCopy.resetBody, [
-      { text: CommandPadCopy.cancel, style: 'cancel' },
-      {
-        text: CommandPadCopy.reset,
-        style: 'destructive',
-        onPress: () => setSetting('commandPadKeys', [...DEFAULT_COMMAND_PAD_KEYS]),
-      },
-    ]);
-  }, [setSetting]);
+    confirmPress('reset', () => setSetting('commandPadKeys', [...DEFAULT_COMMAND_PAD_KEYS]));
+  }, [confirmPress, setSetting]);
 
   // Reset sits in the header, as in the design: the stack header's right side, or the page's own title
   // row when Settings shows two columns (the stack header then carries no buttons).
@@ -75,10 +72,10 @@ export default function CommandPadKeysEditorScreen() {
         style={({ pressed }) => [styles.resetButton, pressed && styles.resetButtonPressed]}
         onPress={reset}
       >
-        <Text style={styles.resetLabel}>{CommandPadCopy.reset}</Text>
+        <Text style={styles.resetLabel}>{resetLabel}</Text>
       </Pressable>
     ),
-    [reset, styles],
+    [reset, resetLabel, styles],
   );
   useLayoutEffect(() => {
     navigation.setOptions({ headerRight: () => resetButton });

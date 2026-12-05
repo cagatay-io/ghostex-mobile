@@ -21,6 +21,7 @@ import { hasApproverKey } from '../../security/approverKey';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import { useFormStyles } from './styles';
 import { showAlert } from '../../components/common/dialog/alert';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 const REFRESH_MS = 5000;
 const RPC_TIMEOUT_MS = 15_000;
@@ -126,10 +127,17 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
     [copy.approveFailed, copy.noLongerWaiting, machine, refresh],
   );
 
+  // Remove asks "Are you sure?" on its own button first (components/common/confirmInPlace.ts). Removing this phone
+  // keeps its sheet: it says the phone loses its own access and must pair again.
+  const confirm = useConfirmInPlace();
   const confirmRemove = (device: ListedDevice): void => {
-    const self = device.id === machine.deviceId;
     const computer = machineName(machine);
-    showAlert(copy.removeTitle(device.name), self ? copy.removeSelfDetail(computer) : copy.removeDetail(computer), [
+    if (device.id !== machine.deviceId) {
+      confirm.press(`remove:${device.id}`, () => void remove(device.id));
+      return;
+    }
+    confirm.disarm();
+    showAlert(copy.removeTitle(device.name), copy.removeSelfDetail(computer), [
       { text: copy.cancel, style: 'cancel' },
       { text: copy.remove, style: 'destructive', onPress: () => void remove(device.id) },
     ]);
@@ -168,7 +176,12 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
               </Text>
               {device.legacy ? <Text style={formStyles.rowDetail}>{copy.legacy}</Text> : null}
             </View>
-            <SetupButton small label={copy.remove} disabled={busy !== null} onPress={() => confirmRemove(device)} />
+            <SetupButton
+              small
+              label={confirm.label(`remove:${device.id}`, copy.remove)}
+              disabled={busy !== null}
+              onPress={() => confirmRemove(device)}
+            />
           </View>
         ))}
       </View>

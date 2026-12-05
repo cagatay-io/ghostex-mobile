@@ -352,8 +352,6 @@ export const EditMachineCopy = localized({
     thisPhone: (name: string) => `This phone (${name})`,
     legacy: 'Paired before Ghostex 11.1.0, so it no longer connects. Pair it again, or remove it.',
     removeTitle: (name: string) => `Remove ${name}?`,
-    removeDetail: (computer: string) =>
-      `It loses its access to ${computer} at once: its sign-in key and its Ghostex token are removed.`,
     removeSelfDetail: (computer: string) =>
       `This phone loses its access to ${computer} at once. To use it again, show a code on ${computer} and pair again.`,
     removeFailed: "Couldn't remove the device",
@@ -373,10 +371,6 @@ export const EditMachineCopy = localized({
     accessLabel: (name: string) => `Agent access with ${name}`,
     accessFailed: "Couldn't change Agent access",
     remove: 'Remove',
-    cancel: 'Cancel',
-    removeTitle: (name: string) => `Remove ${name}?`,
-    removeDetail: (name: string, computer: string) =>
-      `This ends the link on both computers: agents on ${name} and ${computer} can no longer use each other.`,
     removeFailed: "Couldn't remove the link",
   },
   easyConnect: {
