@@ -75,6 +75,8 @@ export type MobileSummaryWireSession = {
   coordinatorProjectId?: string;
   coordinatorSessionId?: string;
   coordinatorThreadState?: string;
+  /** A coordinator started it as a thread, also one on another computer (gxserver coordinators/user_lists.rs). */
+  startedByCoordinator?: boolean;
   /** On a coordinator: its threads on other computers (server/src/coordinators/remote_threads.rs); absent when none. */
   coordinatorRemoteThreads?: Array<{ serverId?: string; projectId?: string; sessionId?: string; threadState?: string }>;
   /** On a session linked to a lead (server/src/agents/lead_links): the lead's ids; absent otherwise. */

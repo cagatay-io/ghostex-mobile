@@ -34,7 +34,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
-import { agentIconTint, resolveAgentArtId, visibleSessions, type GhostexSession } from '../../contract/mobileSummary';
+import { agentIconTint, isCoordinatorWorker, resolveAgentArtId, visibleSessions, type GhostexSession } from '../../contract/mobileSummary';
 import { resolveSessionTag } from '../../contract/sessionTags';
 import { SessionSearchCopy } from '../../copy';
 import { NoticeCard } from '../common/NoticeCard';
@@ -224,7 +224,10 @@ export default function SessionSearchSheet({
           machineId: machine.id,
           machineLabel: nameMachines ? machineDisplayLabel(machine) : '',
           customSessionTags: summary.customSessionTags,
-          open: visibleSessions(summary.sessions).map((session) => ({
+          // A coordinator's threads are never searched (`isCoordinatorWorker`).
+          open: visibleSessions(summary.sessions)
+            .filter((session) => !isCoordinatorWorker(session))
+            .map((session) => ({
             session,
             projectLabel: session.projectName.trim(),
           })),
