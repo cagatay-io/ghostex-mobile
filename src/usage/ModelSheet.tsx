@@ -145,7 +145,9 @@ export default function ModelSheet({
     ? UsageCopy.noKnownPrice
     : ownPrice !== null
       ? UsageCopy.pricedOwn
-      : UsageCopy.pricedList;
+      : listPrice !== null
+        ? UsageCopy.pricedList
+        : UsageCopy.pricedAgent;
 
   return (
     <BottomSheet visible={model !== null} onClose={onClose}>

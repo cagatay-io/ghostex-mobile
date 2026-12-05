@@ -1596,6 +1596,8 @@ export const UsageCopy = localized({
   noConnection: 'this phone cannot reach it right now',
   pricedList: 'Priced at the public API list',
   pricedOwn: 'Priced at your own price',
+  /** A model the public list has no price for, priced with the cost its agent recorded. */
+  pricedAgent: 'Priced at the cost the agent recorded',
   setPrice: 'Set price',
   pricePerMillion: 'Price per 1M tokens',
   savePrice: 'Save',
