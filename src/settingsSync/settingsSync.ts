@@ -60,6 +60,8 @@ type Stored = {
   refused: Record<string, string>;
   /** Per computer id, the categories it synced at the last exchange (only what this phone needs to know). */
   categories: Record<string, string[]>;
+  /** Per computer id, the `serverId` it answered the last exchange with. */
+  serverIds: Record<string, string>;
   /** Last applied HLC per `appearance/setting/*` key so inbound sync applies once and never overwrites newer local edits. */
   appliedAppearanceHlcs: Record<string, string>;
 };
@@ -104,7 +106,14 @@ function publishEntries(state: Stored): void {
     origins[entry.key] = entry.origin;
     hlcs[entry.key] = entry.hlc;
   }
-  useSyncedEntriesStore.setState({ loaded: true, values, origins, hlcs, categoriesByMachine: { ...state.categories } });
+  useSyncedEntriesStore.setState({
+    loaded: true,
+    values,
+    origins,
+    hlcs,
+    categoriesByMachine: { ...state.categories },
+    serverIdByMachine: { ...state.serverIds },
+  });
 }
 
 let stored: Stored | null = null;
@@ -132,6 +141,7 @@ async function load(): Promise<Stored> {
     lastSyncAt: parsed.lastSyncAt ?? {},
     refused: parsed.refused ?? {},
     categories: parsed.categories ?? {},
+    serverIds: parsed.serverIds ?? {},
     appliedAppearanceHlcs: parsed.appliedAppearanceHlcs ?? {},
   };
   useSettingsSyncStore.setState({ lastSyncAt: stored.lastSyncAt, refused: stored.refused });
@@ -172,7 +182,7 @@ async function round(): Promise<void> {
         if (answer.error.code === 'syncRemoved') state.refused[machine.id] = answer.error.message;
         continue;
       }
-      const result = (answer.result ?? {}) as { entries?: SyncEntry[]; categories?: string[] };
+      const result = (answer.result ?? {}) as { entries?: SyncEntry[]; categories?: string[]; serverId?: unknown };
       const categories = new Set(result.categories ?? []);
       for (const [key, entry] of Object.entries(state.entries)) {
         // What the computer was sent comes back merged; an edit made here since then stays.
@@ -185,8 +195,18 @@ async function round(): Promise<void> {
         state.entries[entry.key] = entry;
       }
       state.categories[machine.id] = [...categories];
+      if (typeof result.serverId === 'string' && result.serverId !== '') state.serverIds[machine.id] = result.serverId;
       state.lastSyncAt[machine.id] = Date.now();
       delete state.refused[machine.id];
+    }
+    // A computer removed from the phone leaves no server id behind (sessionOrderComputer.ts finds the primary by it).
+    // Only once the saved computers are loaded: before that the list is empty and every id would go.
+    const machines = useMachinesStore.getState();
+    if (machines.hydrated) {
+      const saved = new Set(machines.machines.map((machine) => machine.id));
+      for (const machineId of Object.keys(state.serverIds)) {
+        if (!saved.has(machineId)) delete state.serverIds[machineId];
+      }
     }
     applySyncedAppearance(state);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));

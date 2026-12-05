@@ -314,6 +314,17 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:sessions-list:sidebar',
     group: 'Layout',
     formerGroup: 'Sidebar',
+    title: 'Session order',
+    description:
+      'Project sidebar: recent activity, alphabetical by title, newest first, or the order you dragged them into on a computer.',
+    catalog: 'projectSessionOrder',
+    options: ['Recent', 'A to Z', 'Created', 'Manual'],
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:sidebar',
+    group: 'Layout',
+    formerGroup: 'Sidebar',
     title: 'Worktree sessions',
     description: "In their repository (under the repository's project, with the worktree's branch on the row), or Own project.",
     catalog: 'worktreeSessionsInProject',

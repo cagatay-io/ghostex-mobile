@@ -364,7 +364,7 @@ export function demoSummaryWire(): Record<string, unknown> {
         },
       ],
     },
-    capabilities: { awaitingAnswer: true, attentionNotificationId: true, globalQuickActions: false },
+    capabilities: { awaitingAnswer: true, attentionNotificationId: true, projectSessionOrder: true, globalQuickActions: false },
     builtInFeaturesOff: ['voiceAgent'],
     sidebarSessionLinks: 'badge',
   };
