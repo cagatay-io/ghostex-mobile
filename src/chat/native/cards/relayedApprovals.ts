@@ -16,7 +16,8 @@ export function relayedCards(document: ChatDocument | null): JsonRecord[] {
 
 /**
  * The open card of the thread `sessionId`, which its board row and its Needs you row answer, when it
- * has buttons: a card with none (OMP's approval left to its terminal) leaves the row its Open.
+ * has buttons: a card with none (one from an older computer) leaves the row its Open. OMP's approval left to its
+ * terminal has one, Open terminal.
  */
 export function openRelayedCardForThread(document: ChatDocument | null, sessionId: string): JsonRecord | null {
   if (sessionId.length === 0) return null;
