@@ -2322,6 +2322,42 @@ export const SshPairingCopy = localized({
   rowShow: 'Show',
 } as const);
 
+/** Import from computer (src/screens/ImportChatsScreen.tsx): the computer's Import Chats, run from the phone. */
+export const ImportChatsCopy = localized({
+  menuLabel: 'Import from computer',
+  title: 'Import from computer',
+  chatsOn: (computer: string) => `Chats on ${computer}`,
+  chats: (count: number) => (count === 1 ? '1 chat' : `${count} chats`),
+  defaults: 'From the last 30 days, in folders that still exist. Chats already in Ghostex are left out.',
+  importButton: (count: number) => (count === 1 ? 'Import 1 chat' : `Import ${count} chats`),
+  cloudNote: "Claude desktop cloud sessions live only on Anthropic's servers, so only local Code sessions are listed.",
+  looking: 'Looking for chats...',
+  nothingNew: 'No new chats from the last 30 days to import.',
+  importing: (done: number, total: number) => `Importing ${done} of ${total}...`,
+  keepsGoing: (computer: string) => `You can leave this screen; the import keeps going on ${computer}.`,
+  done: (count: number) => `Done: ${count} imported`,
+  failed: (count: number) => (count === 1 ? "1 couldn't be imported" : `${count} couldn't be imported`),
+  doneBody: "They're in your sessions list, under their projects.",
+  showSessions: 'Show sessions',
+  tooOldTitle: (computer: string) => `Update Ghostex on ${computer}`,
+  tooOldBody: 'Its Ghostex is too old to import chats from here.',
+  nothingNewTitle: 'Nothing new to import',
+  offTitle: 'Read chats from outside Ghostex is off',
+  off: "So Ghostex doesn't read Claude Code, the Claude desktop app or T3 Code. Turn it on to import their chats.",
+  turnOn: 'Turn it on',
+  turnOnFailed: (reason: string) => `It couldn't be turned on: ${reason}`,
+  offThere: (computer: string) =>
+    `So Ghostex doesn't read Claude Code, the Claude desktop app or T3 Code. Turn it on in Settings > Accounts on ${computer} to import their chats.`,
+  errorTitle: "Couldn't list the chats",
+  startErrorTitle: "Couldn't import the chats",
+  stoppedTitle: "The import didn't finish",
+  stoppedBody: (count: number) =>
+    count === 1 ? `1 chat was imported before it stopped.` : `${count} chats were imported before it stopped.`,
+  noAnswer: 'The computer sent back nothing to read.',
+  noComputer: 'This computer is no longer in your list.',
+  tryAgain: 'Try again',
+} as const);
+
 export const ApprovalsCopy = localized({
   title: (computer: string) => `Approvals on ${computer}`,
   open: 'Approvals',

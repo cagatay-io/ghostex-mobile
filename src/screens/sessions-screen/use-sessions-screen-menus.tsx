@@ -37,6 +37,7 @@ import {
   ChevronDownGlyph,
   ClockGlyph,
   CrewGlyph,
+  DownloadGlyph,
   ExitGlyph,
   EyeOffGlyph,
   InfoGlyph,
@@ -107,7 +108,17 @@ import {
   type GhostexAgentLauncher,
   type GhostexSession,
 } from '../../contract/mobileSummary';
-import { AutomationsCopy, ConnectionsCopy, DocsCopy, FeedbackCopy, LinksCopy, ProgressCopy, StripCopy, WebPreviewCopy } from '../../copy';
+import {
+  AutomationsCopy,
+  ConnectionsCopy,
+  DocsCopy,
+  FeedbackCopy,
+  ImportChatsCopy,
+  LinksCopy,
+  ProgressCopy,
+  StripCopy,
+  WebPreviewCopy,
+} from '../../copy';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
 import { useInventoryStore } from '../../inventory/store';
 import {
@@ -1718,6 +1729,20 @@ export function useSessionsScreenMenus({
         label: 'Recent Projects',
         icon: <ClockGlyph size={14} color={menuIconColor} />,
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
+      });
+    }
+    // CDXC:ChatImport 2026-12-04 DECISION: the user picked "after recent projects" for the phone's Import from
+    // computer row (Q6017), shown only while a computer is picked, since the import runs on that computer.
+    if (target !== null) {
+      items.push({
+        kind: 'item',
+        key: 'import-chats',
+        label: ImportChatsCopy.menuLabel,
+        icon: <DownloadGlyph size={14} color={menuIconColor} />,
+        onPress: () => {
+          setOverlay(NONE);
+          navigation.navigate('ImportChats', { machineId: target.id });
+        },
       });
     }
     // CDXC:Sidebar 2026-11-22 SEE-ALSO: src/links/links.ts; the desktop's links stand in its sidebar ⋯ menu, the phone's here.
