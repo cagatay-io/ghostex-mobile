@@ -34,8 +34,12 @@ export function AutopilotLine({
   /** The core's `{ text, leave }`, or nothing. */
   line: unknown;
   dispatch: (action: UserAction) => void;
-  /** The card's own buttons, drawn after "Leave it" at the line's right end. */
-  buttons?: ReactNode[];
+  /**
+   * The card's own buttons, drawn after "Leave it" at the line's right end; or a line of buttons that places "Leave
+   * it" itself (`leave`, null when it does not show), so a line that folds its answers counts it (the Inbox row's
+   * `WorkAnswerLine`).
+   */
+  buttons?: ReactNode[] | ((leave: AutopilotLeave | null) => ReactNode);
 }) {
   const P = useTranscriptTheme();
   const value = obj(line);
@@ -43,8 +47,21 @@ export function AutopilotLine({
   if (value === null || text.length === 0) return null;
   const leave = obj(value.leave);
   const command = obj(leave?.command);
-  const own = (buttons ?? []).filter(Boolean);
   const label = str(leave, 'label');
+  if (typeof buttons === 'function') {
+    const slot = buttons(
+      leave === null || command === null
+        ? null
+        : { label, onPress: () => dispatch(command as unknown as UserAction) },
+    );
+    return (
+      <View style={styles.line}>
+        <Lead text={text} color={P.cardMuted} />
+        <View style={styles.slot}>{slot}</View>
+      </View>
+    );
+  }
+  const own = (buttons ?? []).filter(Boolean);
   const leaveButton =
     leave === null || command === null ? null : own.length > 0 ? (
       // Beside the card's own buttons it wears their shape, so the row reads as one.
@@ -72,11 +89,21 @@ export function AutopilotLine({
   const actions = leaveButton === null ? own : [leaveButton, ...own];
   return (
     <View style={styles.line}>
-      <View style={styles.lead}>
-        <Glyph name="plane" size={13} color={P.cardMuted} />
-        <Text style={[styles.text, { color: P.cardMuted }]}>{text}</Text>
-      </View>
+      <Lead text={text} color={P.cardMuted} />
       {actions.length > 0 ? <View style={styles.actions}>{actions}</View> : null}
+    </View>
+  );
+}
+
+/** "Leave it", for a line of buttons that places it itself. */
+export type AutopilotLeave = { label: string; onPress: () => void };
+
+/** The plane and the words, which wrap on the left. */
+function Lead({ text, color }: { text: string; color: string }) {
+  return (
+    <View style={styles.lead}>
+      <Glyph name="plane" size={13} color={color} />
+      <Text style={[styles.text, { color }]}>{text}</Text>
     </View>
   );
 }
@@ -95,9 +122,20 @@ const styles = StyleSheet.create({
   // Its least room before the buttons drop under it.
   lead: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   text: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 17 },
-  // One row, never wrapped, at the right end; never wider than the card (a line that measures itself, the dock's
-  // answers, folds into Choose an answer instead).
-  actions: { flexShrink: 0, maxWidth: '100%', marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // One row at the right end; never wider than the card: a card with many long choices wraps them onto more rows,
+  // still right aligned.
+  actions: {
+    flexShrink: 0,
+    maxWidth: '100%',
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 6,
+  },
+  // A line of buttons that sizes and folds itself (`WorkAnswerLine` with `fit`).
+  slot: { flexShrink: 1, maxWidth: '100%', marginLeft: 'auto', alignItems: 'flex-end' },
   leave: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 },
   leaveText: { fontSize: 12.5, fontWeight: '500' },
 });

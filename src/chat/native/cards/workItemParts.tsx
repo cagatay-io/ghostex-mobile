@@ -341,7 +341,7 @@ function Star() {
  * running fixes land") lost its second line to the 28-point button: "Bug with the q choices in work
  * items text cut off ... if we make choices show as dropdown like in desktop would be fixed".
  */
-function WorkButton({
+export function WorkButton({
   label,
   icon,
   trailing,
@@ -594,6 +594,7 @@ export function WorkAnswerLine({
   details = null,
   iconOnly = false,
   context = null,
+  fit = false,
 }: {
   answers: JsonRecord[];
   reply: JsonRecord | null;
@@ -622,7 +623,8 @@ export function WorkAnswerLine({
   /** An opened row's threads as their logos, after the item pills at the line's left, and their width. */
   logos?: ReactNode;
   logosWidth?: number;
-  /** Quiet content anchored at the left end of the action row (such as the card's age in the Work sheet). */
+  /** Quiet content anchored at the left end of the action row (such as the card's age in the Work sheet), or a
+   * button before the answers that the fold counts (Autopilot's "Leave it", `AutopilotLine`). */
   leading?: ReactNode;
   /** What a form's or page's button says: Answer while it asks something (gx-chat-core `openLabel`). */
   openLabel?: string;
@@ -643,6 +645,11 @@ export function WorkAnswerLine({
    * `work_cards::context_of`; desktop `dock_context_icon`). A computer that sends none draws no
    * button. */
   context?: JsonRecord | null;
+  /**
+   * As wide as its buttons instead of its whole line, folding against `room` alone: the line shares its row with
+   * other content (Autopilot's words, `AutopilotLine`), so its own width says nothing about the room it has.
+   */
+  fit?: boolean;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -696,7 +703,7 @@ export function WorkAnswerLine({
   const replyDraftText = useReplyDraft(scope, row !== null ? SESSION_REPLY_ROW : null);
   const given = answers.some((answer) => isTrue(answer, 'picked'));
   const locked = given || answers.some((answer) => isTrue(answer, 'locked'));
-  const lineRoom = lineWidth > 0 ? lineWidth : room > 0 ? room : width + room;
+  const lineRoom = lineWidth > 0 && !fit ? lineWidth : room > 0 ? room : width + room;
   const replyButton =
     reply !== null ? (
       <WorkButton
@@ -902,7 +909,7 @@ export function WorkAnswerLine({
     ? chooseWidth + (replyInList ? 0 : replyWidth)
     : (fits ? answersWidth : shown.reduce((sum, choice) => sum + widths[answers.indexOf(choice)]!, 0)) + replyWidth;
   return (
-    <View style={styles.column} onLayout={onLine}>
+    <View style={fit ? styles.columnFit : styles.column} onLayout={onLine}>
       {/* Every button at its whole width, unseen, to measure the line by (`measured`). */}
       <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {answers.map((choice, index) => (
@@ -1215,6 +1222,7 @@ export function WorkMenuButton({
 
 const useStyles = themedStyles((P) => ({
   column: { width: '100%', minWidth: 0, gap: 6 },
+  columnFit: { maxWidth: '100%', minWidth: 0, gap: 6 },
   // One line: choices, Details and Reply align to the right; leading items stay on the left.
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, minWidth: 0 },
   leading: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },

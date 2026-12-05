@@ -48,7 +48,7 @@ import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
 import { askColor, tint } from './askCard';
 import { AgentMark } from './agentMark';
-import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
+import { AutopilotLine, hasAutopilotLine, type AutopilotLeave } from './AutopilotLine';
 import { BoardRelayButtons } from './RelayedApprovalCard';
 import { openRelayedCardForThread } from './relayedApprovals';
 import { toneColor } from './CoordinatorBoard';
@@ -72,6 +72,7 @@ import {
   TextArea,
   WORK_BUTTON_SLOP,
   WorkAnswerLine,
+  WorkButton,
   WorkDescription,
   WorkMenuButton,
   WorkMenuList,
@@ -1331,12 +1332,20 @@ function DockRow({
   const relayed = isThreadWait
     ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
     : null;
-  const answerButtons =
+  /*
+   * The row's buttons. On Autopilot's line (`autopilot`, with its "Leave it" or null) the answers size to their
+   * buttons and count "Leave it" before them, so they fold into Choose an answer when the two do not fit the row.
+   */
+  const answerButtonsFor = (autopilot?: AutopilotLeave | null) =>
     relayed !== null ? (
       <BoardRelayButtons key="relayed" card={relayed} dispatch={dispatch} />
     ) : answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
       <WorkAnswerLine
         key="answers"
+        fit={autopilot !== undefined}
+        leading={
+          autopilot != null ? <WorkButton keep label={autopilot.label} onPress={autopilot.onPress} /> : undefined
+        }
         answers={answers}
         reply={reply}
         replied={str(row, 'replied')}
@@ -1359,6 +1368,7 @@ function DockRow({
         context={obj(row.context)}
       />
     ) : null;
+  const answerButtons = answerButtonsFor();
   // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
   const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
   const answerLine =
@@ -1565,7 +1575,7 @@ function DockRow({
       {answerLine}
       {autopilotButtons ? (
         <View style={styles.dockAnswersOpen}>
-          <AutopilotLine line={row.autopilot} dispatch={dispatch} buttons={[answerButtons]} />
+          <AutopilotLine line={row.autopilot} dispatch={dispatch} buttons={(leave) => answerButtonsFor(leave)} />
         </View>
       ) : (
         <AutopilotLine line={row.autopilot} dispatch={dispatch} />
