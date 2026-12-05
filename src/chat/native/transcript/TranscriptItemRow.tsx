@@ -47,6 +47,7 @@ import {
   SingleLineTile,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { GroupedWorkRow } from './quietWorkRows';
 import { SummaryQuietRun } from './quietView';
@@ -334,7 +335,7 @@ function WorkSummary({
         <StatPills stats={stats} />
       </Pressable>
       {pictures ? (
-        <View style={[styles.cardPictures, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+        <View style={[styles.cardPictures, singleLineOpenBody(theme)]}>
           <ReadImageStrip images={item.readImages} inset={0} edge={cardEdge(theme)} />
         </View>
       ) : null}
@@ -357,7 +358,6 @@ const styles = chatTextSheet({
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
   },
   cardPictures: {
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
     paddingVertical: 8,
   },

@@ -31,6 +31,7 @@ import {
   SingleLineTile,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
 import { ROW_GAP } from './cardSpacing';
@@ -295,7 +296,7 @@ function advisorLabel(tone: string, theme: TranscriptTheme): string {
 }
 
 /**
- * OMP's advisor notes (desktop `advisor_card` in `system_cards.rs`): one 44pt row (the info tile,
+ * OMP's advisor notes (desktop `advisor_card` in `system_cards.rs`): one one-line card row (the info tile,
  * "Advisor shared notes" and the core's count of each severity as a pill) that opens to every note below a
  * hairline, each with its severity word and icon in its tone and its text as Markdown. A light appearance
  * keeps red and amber words in the card's ink (`advisorLabel`). The core
@@ -325,7 +326,6 @@ function AdvisorCard({ id, card }: { id: string; card: JsonRecord }) {
   }, [card]);
   const worst = counts[0];
   const folded = counts.length > 2 || (room !== null && needed !== null && needed > room);
-  const hairline = theme.ink(theme.light ? 0.08 : 0.05);
   const pill = (count: JsonRecord, index: number) => (
     <SingleLinePill
       key={index}
@@ -372,7 +372,7 @@ function AdvisorCard({ id, card }: { id: string; card: JsonRecord }) {
         </View>
       </Pressable>
       {open ? (
-        <View style={[styles.advisorNotes, { borderTopColor: hairline }]}>
+        <View style={[styles.advisorNotes, singleLineOpenBody(theme)]}>
           {notes.map((note, index) => {
             const tone = advisorTone(str(note, 'tone'), theme);
             return (
@@ -441,7 +441,6 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
     [card, openSettings],
   );
   const glyph = rows.length === 1 ? autopilotGlyph(str(rows[0], 'icon')) : 'plane';
-  const hairline = theme.ink(theme.light ? 0.08 : 0.05);
   const time = str(card, 'time');
   const run = (row: MenuRow) => {
     const command = obj(row.command);
@@ -480,7 +479,7 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
         ) : null}
       </Pressable>
       {open ? (
-        <View style={[styles.autopilotRows, { borderTopColor: hairline }]}>
+        <View style={[styles.autopilotRows, singleLineOpenBody(theme)]}>
           {rows.map((row, index) => (
             <View key={`${index}:${str(row, 'id')}`} style={styles.autopilotRow}>
               <View style={styles.autopilotRowGlyph}>
@@ -901,7 +900,7 @@ const styles = chatTextSheet({
     opacity: 0,
   },
   advisorPillRow: { flexDirection: 'row', gap: 6 },
-  advisorNotes: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 10 },
+  advisorNotes: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 10 },
   advisorNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minWidth: 0 },
   advisorSeverity: { minWidth: 76, height: PROSE_LINE, flexDirection: 'row', alignItems: 'center', gap: 5 },
   advisorSeverityText: { fontSize: 12, fontWeight: '600' },

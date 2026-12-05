@@ -32,7 +32,7 @@ import {
   SingleLineTileBox,
   TITLE_ROW_GAP,
   singleLinePressed,
-  singleLineShell,
+  singleLineBoxedShell,
 } from '../transcript/singleLineCard';
 
 type Dispatch = RustChat['dispatch'];
@@ -192,7 +192,7 @@ function RelayedSettledRow({ card }: { card: JsonRecord }) {
   const sentence = str(card, 'settledText');
   const code = str(card, 'code');
   return (
-    <View style={singleLineShell(P)}>
+    <View style={singleLineBoxedShell(P)}>
       <Pressable
         onPress={() => setOpen((was) => !was)}
         accessibilityRole="button"

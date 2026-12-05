@@ -28,7 +28,7 @@ import {
   SingleLineBadge,
   SingleLineTileBox,
   singleLinePressed,
-  singleLineShell,
+  singleLineBoxedShell,
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import type { TranscriptTheme } from './theme';
@@ -67,7 +67,7 @@ const WorkflowCard = memo(function WorkflowCard({ id, card }: { id: string; card
   const description = str(card, 'description');
   return (
     <View
-      style={[singleLineShell(theme), styles.card]}
+      style={[singleLineBoxedShell(theme), styles.card]}
       accessibilityLabel={`${str(card, 'heading')}: ${str(card, 'name')}`}
     >
       <View style={styles.header}>
