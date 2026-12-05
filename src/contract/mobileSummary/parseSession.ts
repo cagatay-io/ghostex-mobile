@@ -282,6 +282,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     isCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator',
     isMainCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator' && value.isMainCoordinator === true,
     isChief: value.isChief === true,
+    ...(value.startedByCoordinator === true ? { startedByCoordinator: true as const } : {}),
     ...(value.switchingHostMode === true ? { switchingHostMode: true } : {}),
     ...(value.nonCliMode === true ? { nonCliMode: true as const } : {}),
     gbotsChat: parseGbotsChat(value.gbotsChat),

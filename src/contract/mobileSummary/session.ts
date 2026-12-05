@@ -168,6 +168,11 @@ export type GhostexSession = {
    */
   coordinatorProjectId: string;
   coordinatorSessionId: string;
+  /**
+   * Started as a coordinator's thread, also by a coordinator on another computer (which leaves the
+   * coordinator fields above empty here). Absent otherwise and from an older computer.
+   */
+  startedByCoordinator?: true;
   /** On a thread: waiting, finished, working, sleeping, closed or done ('' otherwise). */
   coordinatorThreadState: string;
   /**
@@ -503,4 +508,22 @@ export type GhostexMobileSummary = {
  */
 export function visibleSessions<T extends { sideChatParentSessionId?: string }>(sessions: readonly T[]): T[] {
   return sessions.filter((session) => !session.sideChatParentSessionId);
+}
+
+/**
+ * A coordinator's thread (a worker it started), never the coordinator itself.
+ *
+ * CDXC:Coordinators 2026-12-05 DECISION: User (Q575): "we need to make sure that workers aren't
+ * shown in "closed sessions" list or when searching for a session they need to be fully ignored
+ * since they aren't launched by the user themselves". Session search leaves these out; the closed
+ * list and its chat matches already come without them from the computer (gxserver
+ * coordinators/user_lists.rs).
+ */
+export function isCoordinatorWorker(session: {
+  isCoordinator: boolean;
+  coordinatorSessionId: string;
+  startedByCoordinator?: true;
+}): boolean {
+  if (session.isCoordinator) return false;
+  return session.coordinatorSessionId.length > 0 || session.startedByCoordinator === true;
 }
