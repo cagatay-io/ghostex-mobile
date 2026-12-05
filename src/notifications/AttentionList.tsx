@@ -622,6 +622,9 @@ export default function AttentionList({
   );
   // The list reaches under the iPhone Duo's side bar, its rows keep clear of it; not in a pane.
   const edges = useScrollToBarEdges(styles.content, pane === undefined ? null : NO_BAR_INSETS);
+  // A pane paints the theme colour itself; the Notifications screen paints it with the theme's artwork behind the list
+  // (CDXC:Notifications 2026-12-06 in `screens/AttentionListScreen.tsx`), so there the list stays clear.
+  const fill = pane === undefined ? null : { backgroundColor: appearance.background };
   const laptopFold = useLaptopFold();
   const panel = useFeedPanel();
   const { inbox, notices, loading, unreachable, unreachableIds } = useAttentionInbox();
@@ -904,7 +907,7 @@ export default function AttentionList({
     );
 
   return (
-    <View style={[styles.scroll, { backgroundColor: appearance.background }]}>
+    <View style={[styles.scroll, fill]}>
       <View
         style={
           pane === undefined
@@ -950,7 +953,7 @@ export default function AttentionList({
           ItemSeparatorComponent={RowGap}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
-          style={[styles.scroll, { backgroundColor: appearance.background }, edges.scroll]}
+          style={[styles.scroll, fill, edges.scroll]}
           contentContainerStyle={[
             styles.content,
             edges.content,
