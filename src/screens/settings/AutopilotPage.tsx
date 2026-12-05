@@ -267,13 +267,27 @@ function answersAtOnce(view: View_ | null): boolean {
   return Array.isArray(view?.answerWaits);
 }
 
-/** A line about approvals in the words of a computer that still waits a minute first. */
+/**
+ * The approval lines a computer whose Ghostex predates Autopilot without the timer needs, as whole sentences so each
+ * has its own translation: it still waits a minute for you before it answers.
+ */
+const MINUTE_FIRST: Record<string, string> = {
+  [PRESET_LINE.careful]: 'Careful: answers questions after 15 minutes and approves safe steps after a minute.',
+  [PRESET_LINE.full]:
+    'Full: answers questions after 10 minutes and approves anything that is not a hard limit after a minute.',
+  [PERMISSION_LINE.safe]:
+    'After a minute without your answer, it approves reads, builds, tests, edits and local commits inside the project; anything else waits for you, and hard limits are declined.',
+  [PERMISSION_LINE.all]:
+    'After a minute without your answer, it approves anything that is not a hard limit below and declines the rest.',
+  "The supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you.":
+    "After a minute without your answer, the supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you.",
+  "The supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you.":
+    "After a minute without your answer, the supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you.",
+};
+
+/** A line about approvals in the words of the computer: an older one still waits a minute first. */
 function minuteFirst(line: string, atOnce: boolean): string {
-  if (atOnce) return line;
-  return line
-    .replace(/^As soon as it asks, /u, 'After a minute without your answer, ')
-    .replace(/^The supervisor /u, 'After a minute without your answer, the supervisor ')
-    .replace(/ at once\.$/u, ' after a minute.');
+  return atOnce ? line : (MINUTE_FIRST[line] ?? line);
 }
 
 /**
