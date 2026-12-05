@@ -752,10 +752,14 @@ export function WorkAnswerLine({
   const leadingWidth = leading != null ? (measured.leading ?? 30) + 6 : 0;
   const leadingNode =
     leading != null ? (
-      <View style={[styles.leading, !hasLead && styles.pushEnd]} onLayout={measure('leading')}>
+      <View style={[styles.leading, !hasLead && !fit && styles.pushEnd]} onLayout={measure('leading')}>
         {leading}
       </View>
     ) : null;
+  // A fitted line's leading button ("Leave it") stands beside the answers, after the pills and logos; the quiet
+  // content of a whole line (the Work sheet's age) keeps the left end.
+  const leadingStart = fit ? null : leadingNode;
+  const leadingEnd = fit ? leadingNode : null;
   const pillRoom = pillWidths(pills, fontScale);
   if (answers.length === 0) {
     // A form or page offers Reply after its Open (gx-chat-core `questionsReply`).
@@ -768,7 +772,7 @@ export function WorkAnswerLine({
           : replyWidthOf(replied, fontScale)) + contextWidth;
     const lead = (
       <>
-        {leadingNode}
+        {leadingStart}
         {hasLead ? (
           <View style={[styles.lead, styles.pushEnd]}>
             <ItemPills
@@ -779,6 +783,7 @@ export function WorkAnswerLine({
             {logos}
           </View>
         ) : null}
+        {leadingEnd}
       </>
     );
     if (open != null) {
@@ -932,7 +937,7 @@ export function WorkAnswerLine({
         </View>
       </View>
       <View style={styles.line}>
-        {leadingNode}
+        {leadingStart}
         {/* The pills and logos give way (clipped, then left out) before a button ever shrinks. */}
         {hasLead ? (
           <View style={[styles.lead, styles.pushEnd]}>
@@ -944,6 +949,7 @@ export function WorkAnswerLine({
             {logos}
           </View>
         ) : null}
+        {leadingEnd}
         {fold ? (
           <WorkButton
             keep

@@ -1575,7 +1575,13 @@ function DockRow({
       {answerLine}
       {autopilotButtons ? (
         <View style={styles.dockAnswersOpen}>
-          <AutopilotLine line={row.autopilot} dispatch={dispatch} buttons={(leave) => answerButtonsFor(leave)} />
+          {/* A thread's relayed buttons do not fold, so "Leave it" goes before them as a button of its own; the
+              answers fold, so they place it themselves and count it. */}
+          <AutopilotLine
+            line={row.autopilot}
+            dispatch={dispatch}
+            buttons={relayed !== null ? [answerButtons] : (leave) => answerButtonsFor(leave)}
+          />
         </View>
       ) : (
         <AutopilotLine line={row.autopilot} dispatch={dispatch} />
