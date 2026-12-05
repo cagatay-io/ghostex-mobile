@@ -10,12 +10,20 @@ export type SyncedEntriesState = {
   loaded: boolean;
   values: Record<string, unknown>;
   origins: Record<string, string>;
+  /** Each held entry's stamp, by key (deleted entries left out), to tell a shared Sync switch written before the
+   * primary computer was picked from one written since (primary.ts). */
+  hlcs: Record<string, string>;
   categoriesByMachine: Record<string, string[]>;
+  /** Each computer's settings sync id (its `serverId`) by the phone's computer id, from its last exchange, to tell
+   * which saved computer is the primary (sessionOrderComputer.ts). */
+  serverIdByMachine: Record<string, string>;
 };
 
 export const useSyncedEntriesStore = create<SyncedEntriesState>(() => ({
   loaded: false,
   values: {},
   origins: {},
+  hlcs: {},
   categoriesByMachine: {},
+  serverIdByMachine: {},
 }));

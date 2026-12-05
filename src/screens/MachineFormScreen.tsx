@@ -55,6 +55,9 @@ import {
   setSshKey,
 } from '../machines/credentials';
 import { runMachineWrites } from '../machines/machineWrites';
+import { saveComputerShortName, useComputerIconsStore } from '../machines/computerIcons';
+import { cleanComputerShortName, defaultComputerShortName } from '../machines/computerShortNames';
+import { showToast } from '../components/common/appToast';
 import {
   TAILCAT_TOKEN_PREFIX,
   isMachineEnabled,
@@ -163,6 +166,18 @@ function MachineFormBody({ navigation, route }: Props) {
   );
   const easyConnect = transport === 'tailcat';
   const [name, setName] = useState(existing?.name ?? '');
+  /*
+   * The short name its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts): the one the computer keeps
+   * (`/api/computerIcon`), shown until it is edited here, and saved on that computer with Save.
+   */
+  const pickedShortName = useComputerIconsStore((state) =>
+    machineId === null ? '' : (state.facts[machineId]?.shortName ?? ''),
+  );
+  const [shortName, setShortName] = useState(pickedShortName);
+  const shortNameEdited = useRef(false);
+  useEffect(() => {
+    if (!shortNameEdited.current) setShortName(pickedShortName);
+  }, [pickedShortName]);
   // A tailcat machine's stored host is a synthetic identity, never a real one.
   const [address, setAddress] = useState(existing?.transport === 'tailcat' ? '' : (existing?.host ?? ''));
   const [username, setUsername] = useState(existing?.username ?? '');
@@ -504,6 +519,17 @@ function MachineFormBody({ navigation, route }: Props) {
       openSessions(id);
       return;
     }
+    if (shortNameShown && cleanComputerShortName(shortName) !== pickedShortName) {
+      const saved = await saveComputerShortName(existing, shortName);
+      if (saved !== 'saved') {
+        showToast(saved === 'older' ? EditMachineCopy.shortName.older : EditMachineCopy.shortName.failed, {
+          error: true,
+          title: EditMachineCopy.shortName.notSaved,
+        });
+        setSaving(false);
+        return;
+      }
+    }
     leaving.current = true;
     navigation.goBack();
   };
@@ -515,6 +541,8 @@ function MachineFormBody({ navigation, route }: Props) {
   // A computer the phone reaches: read the Ghostex version it runs and whether an update is out.
   const reachable =
     existing !== null && isMachineEnabled(existing) && inventory?.lastError === null && inventory.summary !== null;
+  // The short name is kept on the computer, so it is offered while the phone reaches it.
+  const shortNameShown = existing !== null && section === 'name' && reachable;
   useEffect(() => {
     if (reachable && existing !== null) refreshAppUpdate(existing, { ifOlderThanMs: APP_UPDATE_FRESH_MS });
     // Its agent CLIs, skills and tools, for the sections below the Ghostex row.
@@ -712,6 +740,19 @@ function MachineFormBody({ navigation, route }: Props) {
             section === 'name' ? (
               <>
                 <NameField value={name} onChangeText={setName} hint={false} />
+                {shortNameShown ? (
+                  <FormField
+                    label={EditMachineCopy.shortName.label}
+                    value={shortName}
+                    onChangeText={(value) => {
+                      shortNameEdited.current = true;
+                      setShortName(value);
+                    }}
+                    placeholder={defaultComputerShortName(name.trim().length > 0 ? name : machineName(existing))}
+                    hint={EditMachineCopy.shortName.hint}
+                    autoCapitalize="words"
+                  />
+                ) : null}
                 {easyConnect ? null : tailscaleFields}
                 <View style={formStyles.rowsCard}>{showInSessionsRow}</View>
                 {errorBanner}

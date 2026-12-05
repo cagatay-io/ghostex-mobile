@@ -41,7 +41,7 @@ export function HeaderBackdrop({
     useShallow(({ settings }) => ({
       show: settings.showHeaderArtworkBackdrop,
       art: appearance.light ? settings.windowArtLight : settings.windowArt,
-      dim: settings.windowArtDim,
+      dim: appearance.light ? settings.windowArtDimLight : settings.windowArtDim,
       live: settings.windowLiveStyle,
     })),
   );

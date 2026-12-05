@@ -9,6 +9,7 @@ import {
 } from '../../settings/store';
 import { patchThemeSettings } from '../../settingsSync/settingsSync';
 import { useTerminalStore } from '../../terminal/sessions';
+import { useAppearanceIsLight } from '../../theme/useAppearance';
 import {
   Caption,
   PickerRow,
@@ -74,12 +75,20 @@ const TERMINAL_BACKGROUND_ROWS: ReadonlyArray<{ value: TerminalBackgroundMode; l
 ];
 
 /**
- * Terminal background and, for Custom, its colour (`terminalBackgroundMode`, `workspaceBackgroundColor`). Choosing
- * Custom while no colour is set seeds #111111 in the same save, as the desktop does.
+ * Terminal background and, for Custom, its colour (`terminalBackgroundMode`, `workspaceBackgroundColor`), of the setup
+ * Ghostex shows now: the Dark setup's, or the Light setup's twins (CDXC:Theming 2026-12-03 in ../../theme/setups.ts).
+ * Choosing Custom while no colour is set seeds #111111 in the same save, as the desktop does.
  */
 function BackgroundSection() {
-  const mode = useSettingsStore((state) => state.settings.terminalBackgroundMode);
-  const colour = useSettingsStore((state) => state.settings.workspaceBackgroundColor);
+  const light = useAppearanceIsLight();
+  const mode = useSettingsStore((state) =>
+    light ? state.settings.terminalBackgroundModeLight : state.settings.terminalBackgroundMode,
+  );
+  const colour = useSettingsStore((state) =>
+    light ? state.settings.workspaceBackgroundColorLight : state.settings.workspaceBackgroundColor,
+  );
+  const modeKey = light ? 'terminalBackgroundModeLight' : 'terminalBackgroundMode';
+  const colourKey = light ? 'workspaceBackgroundColorLight' : 'workspaceBackgroundColor';
 
   return (
     <>
@@ -92,22 +101,26 @@ function BackgroundSection() {
         onChange={(value) =>
           patchThemeSettings(
             value === 'custom' && colour === ''
-              ? { terminalBackgroundMode: value, workspaceBackgroundColor: TERMINAL_BACKGROUND_STARTING_COLOR }
-              : { terminalBackgroundMode: value },
+              ? { [modeKey]: value, [colourKey]: TERMINAL_BACKGROUND_STARTING_COLOR }
+              : { [modeKey]: value },
           )
         }
       />
       <Caption>
-        Only changes the terminal. Black / white is pure black in dark mode and pure white in light mode.
+        {light
+          ? 'Only changes the terminal, in the Light setup. Black / white is pure white.'
+          : 'Only changes the terminal, in the Dark setup. Black / white is pure black.'}
       </Caption>
       {mode === 'custom' ? (
         <>
           <HexColourField
             label="Terminal background color"
             value={colour}
-            onChange={(hex) => patchThemeSettings({ workspaceBackgroundColor: hex })}
+            onChange={(hex) => patchThemeSettings({ [colourKey]: hex })}
           />
-          <Caption>Painted behind terminal text in dark and light mode.</Caption>
+          <Caption>
+            {light ? 'Painted behind terminal text in light mode.' : 'Painted behind terminal text in dark mode.'}
+          </Caption>
         </>
       ) : null}
     </>

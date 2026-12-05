@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { UsageRow } from '../chat/native/composer/AccountsPanel';
 import ActionSheet from '../components/common/ActionSheet';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { CornerDot } from '../components/sessions/StatusDotStack';
 import { AccountsCopy, UsageCopy } from '../copy';
 import { readComputerIcon, useComputerIconsStore } from '../machines/computerIcons';
@@ -520,20 +521,20 @@ export function AccountsBody({
       </Pressable>
 
       {reading.kind === 'unreachable' ? (
-        <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.body}>{AccountsCopy.unreachable(computer)}</Text>
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={onRetry} style={styles.quietButton}>
-            <Text style={styles.quietLabel}>{AccountsCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          icon="wifi-off"
+          title={AccountsCopy.unreachableTitle(computer)}
+          detail={AccountsCopy.unreachableDetail(computer)}
+          action={{ label: AccountsCopy.tryAgain, onPress: onRetry }}
+        />
       ) : null}
       {reading.kind === 'failed' ? (
-        <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.body}>{reading.message}</Text>
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={onRetry} style={styles.quietButton}>
-            <Text style={styles.quietLabel}>{AccountsCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          tone="error"
+          title={AccountsCopy.readFailedTitle}
+          detail={reading.message}
+          action={{ label: AccountsCopy.tryAgain, onPress: onRetry }}
+        />
       ) : null}
       {reading.kind === 'loading' ? (
         <View style={styles.pending}>
@@ -612,9 +613,6 @@ function AccountsListSection({
   const usageOnlyAccounts = accounts.filter((account) => account.usageOnly);
   return (
     <>
-      {accounts.length === 0 && !signInsDenied ? (
-        <Text style={styles.paragraph}>{AccountsCopy.noAccounts(computer)}</Text>
-      ) : null}
       {managedAccounts.map((account) => (
         <AccountRow
           key={`${account.provider}:${account.id}`}
@@ -654,7 +652,7 @@ function AccountsListSection({
 }
 
 /** The kinds Ghostex shows only the usage of. The phone can't add them: their sign-in runs in Settings on the computer. */
-const USAGE_ONLY_PROVIDERS = ['cursor', 'antigravity', 'copilot'] as const;
+const USAGE_ONLY_PROVIDERS = ['grok', 'cursor', 'antigravity', 'copilot'] as const;
 
 /**
  * The usage-only kinds that computer's Settings › Accounts › Add account offers, so the phone never points at a row the
@@ -674,9 +672,9 @@ function offeredUsageProviders(
   if (usageProvidersOffered !== null) {
     return USAGE_ONLY_PROVIDERS.filter((provider) => usageProvidersOffered.includes(provider));
   }
-  return platform === 'macos' || platform === 'linux'
-    ? USAGE_ONLY_PROVIDERS
-    : USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'antigravity');
+  // A computer that doesn't say what it offers is older than Grok Build usage (2026-12-03), so it never offers it.
+  const older = USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'grok');
+  return platform === 'macos' || platform === 'linux' ? older : older.filter((provider) => provider !== 'antigravity');
 }
 
 /**
@@ -739,8 +737,18 @@ function AddAccountFoot({
     );
   };
   if (managed.length === 0 && missing.length === 0) return null;
+  // No account yet: the list is one card whose button is the Add account button (shown once).
+  const empty = accounts.length === 0 && managed.length > 0;
   return (
     <View style={styles.foot}>
+      {empty ? (
+        <NoticeCard
+          icon="user"
+          title={AccountsCopy.noAccountsTitle}
+          detail={AccountsCopy.noAccountsDetail(computer)}
+          action={{ label: AccountsCopy.addAnAccount, onPress: () => setPicking(true), disabled: signingIn }}
+        />
+      ) : null}
       <View style={styles.logos}>
         {managed.map((provider) =>
           logo(
@@ -757,7 +765,7 @@ function AddAccountFoot({
         )}
       </View>
       {elsewhere !== null ? <Text style={styles.paragraph}>{elsewhere}</Text> : null}
-      {managed.length > 0 ? (
+      {managed.length > 0 && !empty ? (
         <Pressable
           accessibilityRole="button"
           disabled={signingIn}

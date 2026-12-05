@@ -34,6 +34,8 @@ export type RustChat = {
   setShown(shown: boolean): void;
   composer: RustChatHost['composerInput'] | null;
   attachFiles(files: readonly { uri: string; name?: string }[]): Promise<void>;
+  /** A paste past the long-paste limit goes in as a file (see `RustChatHost.attachLongPaste`). */
+  attachLongPaste(text: string, before: string, start: number, end: number): void;
   /** Removes a picture whose upload failed from the chat box (see `RustChatHost.dropFailedPicture`). */
   dropFailedPicture(key: number): void;
   /** Uploads files to the machine and answers their paths (see `RustChatHost.uploadFiles`). */
@@ -93,6 +95,10 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
     [host],
   );
   const dropFailedPicture = useCallback((key: number) => host?.dropFailedPicture(key), [host]);
+  const attachLongPaste = useCallback(
+    (text: string, before: string, start: number, end: number) => host?.attachLongPaste(text, before, start, end),
+    [host],
+  );
   const uploadFiles = useCallback(
     (files: readonly { uri: string; name?: string }[]) => host?.uploadFiles(files) ?? Promise.resolve([]),
     [host],
@@ -125,6 +131,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       setShown,
       composer: host?.composerInput ?? null,
       attachFiles,
+      attachLongPaste,
       dropFailedPicture,
       uploadFiles,
       query,
@@ -141,6 +148,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       setTitle,
       setShown,
       attachFiles,
+      attachLongPaste,
       dropFailedPicture,
       uploadFiles,
       query,

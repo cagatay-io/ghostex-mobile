@@ -30,7 +30,9 @@ import {
   type GhostexSession,
   type GhostexSummaryCapabilities,
 } from '../contract/mobileSummary';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { PanesCopy, SessionCopy } from '../copy';
+import { canOpenNewSession, openNewSession } from '../screens/sessions-screen/newSessionOpener';
 import { useInventoryStore } from '../inventory/store';
 import { machineNameById } from '../machines/store';
 import { GhostexRadii } from '../theme/palette';
@@ -268,7 +270,12 @@ export default function SessionChooser({
             </View>
           ) : null}
           {summary !== null && sessions.length === 0 ? (
-            <Text style={styles.empty}>{PanesCopy.chooserEmpty(machineNameById(machineId))}</Text>
+            <NoticeCard
+              icon="inbox"
+              title={PanesCopy.chooserEmptyTitle}
+              detail={PanesCopy.chooserEmpty(machineNameById(machineId))}
+              action={canOpenNewSession() ? { label: 'New session', onPress: openNewSession } : null}
+            />
           ) : null}
         </View>
       }
@@ -307,11 +314,6 @@ const createStyles = (appearance: Appearance) =>
     },
     leadAfter: {
       paddingTop: 12,
-    },
-    empty: {
-      color: appearance.muted,
-      fontSize: 15,
-      paddingHorizontal: 4,
     },
   });
 

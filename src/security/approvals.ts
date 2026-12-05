@@ -41,8 +41,11 @@ function failed(answer: RpcAnswer): Error | null {
   return answer.error === null ? null : new Error(answer.error.message);
 }
 
-/** What the computer says about approving: one tap (`plainApprovals`), and its Face ID switch. */
-export type ApprovalMode = { plain: boolean; requirePresence: boolean };
+/**
+ * What the computer says about approving: one tap (`plainApprovals`), its Face ID switch, and its "Never stop for
+ * approvals" switch (`undefined` from a computer that doesn't know the switch).
+ */
+export type ApprovalMode = { plain: boolean; requirePresence: boolean; neverStop: boolean | undefined };
 
 /** Computers whose handshake said `plainApprovals` (machine-link's endpoint capabilities). */
 export const usePlainApprovals = create<{ plain: Record<string, true> }>(() => ({ plain: {} }));
@@ -60,8 +63,44 @@ export async function approvalMode(machine: MachineConnectionTarget): Promise<Ap
   const answer = await rpc(machine, 'securityStatus', {});
   const error = failed(answer);
   if (error !== null) throw error;
-  const result = (answer.result ?? {}) as { plainApprovals?: boolean; requirePresence?: boolean };
-  return { plain: result.plainApprovals === true, requirePresence: result.requirePresence === true };
+  const result = (answer.result ?? {}) as {
+    plainApprovals?: boolean;
+    requirePresence?: boolean;
+    nativeNeverStopApprovals?: boolean;
+  };
+  return {
+    plain: result.plainApprovals === true,
+    requirePresence: result.requirePresence === true,
+    neverStop: typeof result.nativeNeverStopApprovals === 'boolean' ? result.nativeNeverStopApprovals : undefined,
+  };
+}
+
+/**
+ * Turns the computer's "Never stop for approvals" (Settings > Agents) on or off. Turning it on asks for Face ID or
+ * the fingerprint here first, through the approver key's own prompt; the computer takes the turn-on only from a
+ * paired phone or its own Settings window.
+ *
+ * CDXC:NativeApprovals 2026-12-05 SEE-ALSO: packages/settings-catalog/src/never_stop.rs in the Ghostex repo (the
+ * user's decision: a confirm dialog, then the device's own prompt, on the user's own devices only).
+ */
+export async function setNeverStop(machine: MachineConnectionTarget, on: boolean, reason: string): Promise<void> {
+  if (on) {
+    // The key is made on first use; a phone that never approved anything has none yet.
+    await approverKeyPublic();
+    await approverKeySign(`ghostex-never-stop\n${Date.now()}`, reason);
+  }
+  const error = failed(
+    await rpc(machine, 'dispatchRendererCommand', {
+      action: 'updateSettingsPatch',
+      payload: {
+        patch: {
+          nativeNeverStopApprovals: on,
+          nativeNeverStopApprovalsConfirmedAt: on ? new Date().toISOString() : '',
+        },
+      },
+    }),
+  );
+  if (error !== null) throw error;
 }
 
 /** Turns the computer's "Require Face ID to approve" switch on or off (its Settings > Security). */

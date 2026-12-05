@@ -44,6 +44,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FoldListFrame } from '../components/common/foldGap';
+import { NoticeCard } from '../components/common/NoticeCard';
 import HeaderButton from '../components/common/HeaderButton';
 import { measureInWindow } from '../components/common/measureInWindow';
 import NoticeToast, { type Notice } from '../components/common/NoticeToast';
@@ -92,6 +93,7 @@ import { canShareFiles } from '../files/shareSheet';
 import { useProjectTree } from '../files/useProjectTree';
 import { useAddToSessionContext } from '../files/useSessionContext';
 import { useShareFile } from '../files/useShareFile';
+import { UpdateComputerCard } from '../machines/UpdateComputerCard';
 import type { RootStackParamList } from '../navigation/types';
 import type { PaneBarInset } from '../panes/geometry';
 import { useSettingsStore } from '../settings/store';
@@ -113,6 +115,8 @@ type FileListRow = { kind: 'file'; key: string; file: BrowserFile; depth: number
 type Row =
   | { kind: 'section'; key: string; title: string }
   | { kind: 'status'; key: string; text: string }
+  /** An empty list or a failed search, as a notice card with what to do about it. */
+  | { kind: 'notice'; key: string; title: string; detail: string | null; then: 'clearSearch' | 'searchAgain' | 'refresh' }
   | Extract<TreeRow, { kind: 'folder' }>
   | FileListRow;
 
@@ -325,6 +329,7 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
 
   const filtering = trimmed.length === 0 && types.length > 0;
   const toggleTreeFolder = tree.toggleFolder;
+  const retryFolder = tree.retryFolder;
   const toggleFolder = useCallback(
     (path: string) => {
       if (!filtering) {
@@ -389,20 +394,39 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
   const rows = useMemo<Row[]>(() => {
     if (searchKey !== null) {
       if (searched === null) return [{ kind: 'status', key: 'searching', text: DocsCopy.searching }];
-      if (searched.answer === null) return [{ kind: 'status', key: 'search-error', text: searched.error ?? '' }];
+      if (searched.answer === null) {
+        return [
+          {
+            kind: 'notice',
+            key: 'search-error',
+            title: DocsCopy.searchFailed,
+            detail: searched.error,
+            then: 'searchAgain',
+          },
+        ];
+      }
       const { entries, truncated, incomplete } = searched.answer;
       const files = searchedFiles(entries, showHidden);
       const out: Row[] = [];
-      const empty = files.length === 0 ? (incomplete ? DocsCopy.searchIncomplete : DocsCopy.noMatches) : null;
+      const empty: Row | null =
+        files.length === 0
+          ? {
+              kind: 'notice',
+              key: 'empty',
+              title: DocsCopy.noMatches,
+              detail: incomplete ? DocsCopy.searchIncompleteDetail : DocsCopy.noMatchesDetail,
+              then: 'clearSearch',
+            }
+          : null;
       if (filtering) {
-        if (empty !== null) out.push({ kind: 'status', key: 'empty', text: empty });
+        if (empty !== null) out.push(empty);
         else if (truncated) out.push({ kind: 'status', key: 'truncated', text: DocsCopy.filterTruncated });
         for (const row of filteredTreeRows(files, collapsed)) out.push(row.kind === 'file' ? fileListRow(row) : row);
         return out;
       }
       out.push({ kind: 'section', key: 'matches', title: DocsCopy.searchSection(files.length) });
       for (const entry of files) out.push(placedRow(`match:${entry.path}`, browserFile(entry), projectName));
-      if (empty !== null) out.push({ kind: 'status', key: 'empty', text: empty });
+      if (empty !== null) out.push(empty);
       else if (truncated) out.push({ kind: 'status', key: 'truncated', text: DocsCopy.searchTruncated });
       return out;
     }
@@ -420,7 +444,13 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
     if ((root?.entries ?? null) === null) {
       if ((root?.error ?? null) === null) out.push({ kind: 'status', key: 'loading', text: DocsCopy.loading });
     } else if (listed.length === 0) {
-      out.push({ kind: 'status', key: 'no-files', text: DocsCopy.noFiles });
+      out.push({
+        kind: 'notice',
+        key: 'no-files',
+        title: DocsCopy.noFiles,
+        detail: DocsCopy.noFilesDetail,
+        then: 'refresh',
+      });
     }
     return out;
   }, [collapsed, expanded, filtering, folders, projectName, recent, recentError, searchKey, searched, showHidden]);
@@ -442,6 +472,23 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
           );
         case 'status':
           return <Text style={styles.status}>{item.text}</Text>;
+        case 'notice':
+          return (
+            <NoticeCard
+              icon={item.then === 'searchAgain' ? undefined : item.then === 'clearSearch' ? 'search' : 'folder'}
+              tone={item.then === 'searchAgain' ? 'error' : 'neutral'}
+              title={item.title}
+              detail={item.detail}
+              action={
+                item.then === 'clearSearch'
+                  ? { label: DocsCopy.clearTheSearch, onPress: () => setQuery('') }
+                  : item.then === 'searchAgain'
+                    ? { label: DocsCopy.tryAgain, onPress: () => setSearchRun((run) => run + 1) }
+                    : { label: DocsCopy.refresh, onPress: refresh }
+              }
+              style={styles.noticeCard}
+            />
+          );
         case 'folder':
           return (
             <FolderRow
@@ -452,6 +499,7 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
               error={item.error}
               held={heldPath === item.folder.path}
               onToggle={toggleFolder}
+              onRetry={retryFolder}
               onMenu={openFolderMenu}
               onHeldLayout={followRowMenu}
               onCopyPath={copyPath}
@@ -473,7 +521,19 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
           );
       }
     },
-    [copyPath, followRowMenu, heldPath, openFile, openFileMenu, openFolderMenu, opening, toggleFolder, styles],
+    [
+      copyPath,
+      followRowMenu,
+      heldPath,
+      openFile,
+      openFileMenu,
+      openFolderMenu,
+      opening,
+      refresh,
+      retryFolder,
+      toggleFolder,
+      styles,
+    ],
   );
 
   const pickType = (type: TypeFilter | null) => {
@@ -633,15 +693,20 @@ export function DocsBrowser({ machineId, projectId, projectName, projectPath, se
       </View>
       {rootError !== null && searchKey === null ? (
         <View style={controlColumn}>
-          <View style={styles.errorCard}>
-            <Text style={styles.errorTitle}>{DocsCopy.listFailed}</Text>
-            <Text style={styles.errorBody} selectable>
-              {failureMessage(rootError)}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={refresh} style={styles.retryButton}>
-              <Text style={styles.retryText}>{DocsCopy.retry}</Text>
-            </Pressable>
-          </View>
+          {failureMessage(rootError) === DocsCopy.oldCli ? (
+            // A Ghostex too old to list files: an update card, not a read error whose Try again can't help.
+            <View style={styles.errorCard}>
+              <UpdateComputerCard machineId={machineId} detail={DocsCopy.oldCliDetail} />
+            </View>
+          ) : (
+            <NoticeCard
+              tone="error"
+              title={DocsCopy.listFailed}
+              detail={failureMessage(rootError)}
+              action={{ label: DocsCopy.tryAgain, onPress: refresh }}
+              style={styles.errorCard}
+            />
+          )}
         </View>
       ) : null}
       <FoldListFrame fold={inPane ? null : laptopFold}>
@@ -842,26 +907,6 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     paddingBottom: 6,
   },
   status: { color: appearance.muted, fontSize: 13, lineHeight: 19, paddingHorizontal: 16, paddingVertical: 10 },
-  errorCard: {
-    margin: 12,
-    padding: 14,
-    gap: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: appearance.border,
-    backgroundColor: appearance.card,
-  },
-  errorTitle: { color: appearance.foreground, fontSize: 14, fontWeight: '600' },
-  errorBody: { color: appearance.muted, fontSize: 13, lineHeight: 18 },
-  retryButton: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: appearance.primaryFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  retryText: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+  errorCard: { margin: 12 },
+  noticeCard: { marginHorizontal: 12, marginVertical: 8 },
 });

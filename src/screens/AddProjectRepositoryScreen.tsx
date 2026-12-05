@@ -218,7 +218,12 @@ export default function AddProjectRepositoryScreen({ navigation, route }: Props)
             />
           )}
           ListHeaderComponent={
-            <RepositoryListNotice list={list} machineLabel={machineName(machine)} noMatches={noMatches} />
+            <RepositoryListNotice
+              list={list}
+              machineId={machine.id}
+              machineLabel={machineName(machine)}
+              noMatches={noMatches}
+            />
           }
           ListFooterComponent={
             ready?.truncated === true && groups.length > 0 ? (

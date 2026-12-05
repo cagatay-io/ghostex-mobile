@@ -25,7 +25,9 @@
 import { create } from 'zustand';
 
 import { chatMachineLink } from '../chat/rust/machine-link';
+import { cleanComputerShortName, computerShortName } from './computerShortNames';
 import type { MachineConnectionTarget } from './credentials';
+import { machineName, useMachinesStore } from './store';
 
 /** What one computer's gxserver answered. */
 export type ComputerIconFacts = {
@@ -37,6 +39,8 @@ export type ComputerIconFacts = {
   platform: string | null;
   /** The logo it wears unpicked (an icon id); null from a gxserver older than the logos. */
   logo?: string | null;
+  /** The short name picked for it (machines/computerShortNames.ts); null when none is, or its gxserver predates it. */
+  shortName?: string | null;
 };
 
 /** The icons a computer can wear: gx-core `COMPUTER_ICONS`' ids, which name `COMPUTER_ICON_DRAWINGS`. */
@@ -136,18 +140,28 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
-/** Asks that computer for its icon once a run; a computer that can't answer keeps today's look. */
-export async function readComputerIcon(machine: MachineConnectionTarget): Promise<void> {
-  if (asked.has(machine.id)) return;
-  asked.add(machine.id);
+/** What a computer's gxserver answered to a computer icon call. */
+type IconCallAnswer =
+  | { kind: 'facts'; facts: ComputerIconFacts }
+  /** No such endpoint (or no answer to it): its Ghostex predates the call. */
+  | { kind: 'missing' }
+  /** Not reached, refused or unreadable; worth asking again later. */
+  | { kind: 'failed' };
+
+/** Posts one call to a computer's `/api/<method>` and reads its icon answer. */
+async function computerIconCall(
+  machine: MachineConnectionTarget,
+  method: 'computerIcon' | 'setComputerShortName',
+  params: Record<string, unknown>,
+): Promise<IconCallAnswer> {
   try {
     const link = await chatMachineLink(machine).gxserverLink();
-    if (link === null) return;
+    if (link === null) return { kind: 'missing' };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
     let body: unknown;
     try {
-      const response = await fetch(`http://127.0.0.1:${link.localPort}/api/computerIcon`, {
+      const response = await fetch(`http://127.0.0.1:${link.localPort}/api/${method}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -155,36 +169,65 @@ export async function readComputerIcon(machine: MachineConnectionTarget): Promis
           'x-gxserver-protocol-version': String(PROTOCOL_VERSION),
         },
         body: JSON.stringify({
-          requestId: `computer-icon-${Date.now().toString(36)}`,
+          requestId: `${method}-${Date.now().toString(36)}`,
           protocolVersion: PROTOCOL_VERSION,
-          params: {},
+          params,
         }),
         signal: controller.signal,
       });
-      // An older gxserver has no such endpoint: today's look. Any other refusal is asked again later.
-      if (!response.ok) {
-        if (response.status !== 404) asked.delete(machine.id);
-        return;
-      }
+      if (!response.ok) return response.status === 404 ? { kind: 'missing' } : { kind: 'failed' };
       body = await response.json();
     } finally {
       clearTimeout(timer);
     }
     const result =
       typeof body === 'object' && body !== null && 'result' in body ? (body as { result: unknown }).result : null;
-    if (typeof result !== 'object' || result === null) return;
+    // An answer without a result is a gxserver that doesn't know the call.
+    if (typeof result !== 'object' || result === null) return { kind: 'missing' };
     const record = result as Record<string, unknown>;
-    const next: ComputerIconFacts = {
-      icon: text(record.icon),
-      kind: text(record.kind),
-      platform: text(record.platform),
-      logo: text(record.logo),
+    return {
+      kind: 'facts',
+      facts: {
+        icon: text(record.icon),
+        kind: text(record.kind),
+        platform: text(record.platform),
+        logo: text(record.logo),
+        shortName: text(record.shortName),
+      },
     };
-    useComputerIconsStore.setState((state) => ({ facts: { ...state.facts, [machine.id]: next } }));
   } catch {
-    // Unreachable for now: asked again once it connects again (`forgetComputerIcon`).
-    asked.delete(machine.id);
+    return { kind: 'failed' };
   }
+}
+
+function keepFacts(machineId: string, facts: ComputerIconFacts): void {
+  useComputerIconsStore.setState((state) => ({ facts: { ...state.facts, [machineId]: facts } }));
+}
+
+/** Asks that computer for its icon once a run; a computer that can't answer keeps today's look. */
+export async function readComputerIcon(machine: MachineConnectionTarget): Promise<void> {
+  if (asked.has(machine.id)) return;
+  asked.add(machine.id);
+  const answer = await computerIconCall(machine, 'computerIcon', {});
+  // An older gxserver has no such endpoint: today's look. Any other failure is asked again later.
+  if (answer.kind === 'failed') asked.delete(machine.id);
+  if (answer.kind === 'facts') keepFacts(machine.id, answer.facts);
+}
+
+/**
+ * Saves the short name picked for a computer on that computer (`/api/setComputerShortName`; an empty one clears it):
+ * `older` when its Ghostex predates the call, `failed` when it could not be saved.
+ */
+export async function saveComputerShortName(
+  machine: MachineConnectionTarget,
+  shortName: string,
+): Promise<'saved' | 'older' | 'failed'> {
+  const answer = await computerIconCall(machine, 'setComputerShortName', {
+    shortName: cleanComputerShortName(shortName),
+  });
+  if (answer.kind !== 'facts') return answer.kind === 'missing' ? 'older' : 'failed';
+  keepFacts(machine.id, answer.facts);
+  return 'saved';
 }
 
 /** A computer that dropped its connection is asked again when it is back (its icon may have changed meanwhile). */
@@ -215,4 +258,17 @@ export function useSessionComputerIcon(machineId: string | undefined): string | 
     const facts = state.facts[machineId];
     return facts === undefined ? null : computerIconDrawing(facts);
   });
+}
+
+/**
+ * The short name a computer's Ghostex AI and Autopilot rows read (machines/computerShortNames.ts), made from its name
+ * on this phone (`machineName`, without the Easy Connect mark), else `fallbackName`.
+ */
+export function useComputerShortName(machineId: string, fallbackName: string): string {
+  const picked = useComputerIconsStore((state) => state.facts[machineId]?.shortName ?? null);
+  const name = useMachinesStore((state) => {
+    const record = state.machines.find((machine) => machine.id === machineId);
+    return record === undefined ? fallbackName : machineName(record);
+  });
+  return computerShortName(name, picked);
 }

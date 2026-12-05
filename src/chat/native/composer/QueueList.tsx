@@ -12,6 +12,7 @@ import type { UserAction } from '../../rust/actions';
 import type { ChatDocument, QueuedPrompt } from '../../rust/document';
 import { Glyph, type GlyphName } from './icons';
 import { PictureTile } from './AttachmentPreviews';
+import { Markdown } from '../transcript/markdown/Markdown';
 import { Sheet } from './Sheet';
 import { useDispatchWithAnswerCancel } from '../transcript/context';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -104,7 +105,11 @@ export function QueueList({
  */
 function QueuedMessageSheet({ prompt, onClose }: { prompt: QueuedPrompt | undefined; onClose: () => void }) {
   const styles = useStyles();
-  const images = prompt?.images ?? [];
+  const P = useTranscriptTheme();
+  // The words marked as a sent prompt's bubble is, so a picture written into them draws as its thumbnail (core
+  // `queue_row_detail_markdown`, CDXC:SessionChat 2026-12-05); the tiles are the pictures they do not already draw.
+  const marked = prompt?.detailMarkdown ?? '';
+  const images = (marked.length > 0 ? prompt?.detailImages : prompt?.images) ?? [];
   const words = (prompt?.detailText ?? '').length > 0 ? (prompt?.detailText ?? '') : (prompt?.text ?? '');
   const status = prompt === undefined ? '' : prompt.state === 'failed' ? 'Not sent' : (prompt.waitLabel ?? '').trim();
   return (
@@ -117,7 +122,9 @@ function QueuedMessageSheet({ prompt, onClose }: { prompt: QueuedPrompt | undefi
     >
       {prompt !== undefined ? (
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
-          {words.trim().length > 0 ? (
+          {marked.length > 0 ? (
+            <Markdown text={marked} references={prompt.detailReferences} color={P.foreground} breaks strips={false} />
+          ) : words.trim().length > 0 ? (
             <Text style={styles.sheetText} selectable>
               {words}
             </Text>

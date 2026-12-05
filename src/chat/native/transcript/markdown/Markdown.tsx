@@ -7,7 +7,7 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Pressable, Text, View, type TextStyle } from 'react-native';
 
 import { NestedHorizontalScroll, NestedVerticalScroll } from '../../../../components/common/HorizontalSwipe';
 
@@ -36,6 +36,7 @@ import { MarkedSection, useMarkedEmoji, useMarkedStyle } from './MarkedSections'
 import { SessionPill } from '../SessionPill';
 import type { MentionTarget } from '../mentionedSession';
 import { openQuestionReply, useQuestionReplyOwner } from '../QuestionReply';
+import { chatTextSheet, scaledSize } from '../chatText';
 
 /** One `markdownReferences` entry; `record` is the whole entry (a `session` pill reads its logo and state). */
 type Reference = { label: string; kind: string; state: string; title: string; record: JsonRecord };
@@ -256,7 +257,7 @@ function renderInlines(
                 pill={reference.record}
                 // A session's name in the line's own type (a View in a Text does not inherit it).
                 {...(reference.kind === 'session'
-                  ? { textStyle: [{ fontSize: PROSE_SIZE, lineHeight: PROSE_LINE }, style, { color: context.theme.foreground }] }
+                  ? { textStyle: [{ fontSize: scaledSize(PROSE_SIZE), lineHeight: scaledSize(PROSE_LINE) }, style, { color: context.theme.foreground }] }
                   : {})}
                 onOpen={() => context.openLink(inline.href)}
                 {...(context.longPressLink !== undefined
@@ -977,8 +978,8 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 style={[
                   styles.heading,
                   {
-                    fontSize: HEADING_SIZES[block.level] ?? PROSE_SIZE,
-                    lineHeight: (HEADING_SIZES[block.level] ?? PROSE_SIZE) * HEADING_LINE,
+                    fontSize: scaledSize(HEADING_SIZES[block.level] ?? PROSE_SIZE),
+                    lineHeight: scaledSize((HEADING_SIZES[block.level] ?? PROSE_SIZE) * HEADING_LINE),
                   },
                   { color: block.level === 6 ? theme.muted : context.heading },
                   spacing,
@@ -1269,7 +1270,7 @@ export const Markdown = memo(function Markdown({
   );
 });
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   root: { minWidth: 0, flexShrink: 1 },
   prose: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE },
   strong: { fontWeight: '600' },

@@ -15,7 +15,7 @@
  */
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Json, ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
@@ -35,6 +35,7 @@ import { AnswersUnderQuietLine } from './PageAnswersCard';
 import { useDisclosure } from './state';
 import { BoxedToolCards, InWorkingLine } from './ToolCard';
 import { TranscriptItemView } from './TranscriptItemRow';
+import { chatTextSheet } from './chatText';
 
 /** The space between a shut line and the reply that ends it (desktop `LINE_TO_REPLY`). */
 export const LINE_TO_REPLY = 8;
@@ -331,6 +332,6 @@ function AnswersLine({ card, children }: { card: QuietAnswers; children: ReactNo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { minWidth: 0 },
 });
