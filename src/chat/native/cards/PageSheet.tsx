@@ -79,6 +79,8 @@ const SOURCE_CHECK_TIMEOUT_MS = 10_000;
 const REFRESH_TIMEOUT_MS = 30_000;
 /** How long the page has to hand over the draft it had not saved, when it closes or moves port. */
 const PENDING_DRAFT_TIMEOUT_MS = 800;
+/** The page's answer to `PENDING_DRAFT_SCRIPT`: its unsaved draft and the time of its last edit. */
+type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | null };
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
 /** Minimum height of the sheet's top bar (`styles.bar.minHeight`), used before its first `onLayout`. */
@@ -253,7 +255,7 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
     [artBackdrop.glassScript],
   );
   /** Takes the page's answer to {@link PENDING_DRAFT_SCRIPT} while one is awaited. */
-  const draftReplyRef = useRef<((draft: Record<string, unknown> | null) => void) | null>(null);
+  const draftReplyRef = useRef<((reply: PendingDraft | null) => void) | null>(null);
   /** The answers the page is sending, until it closes or gxserver refused them ({@link resendScript}). */
   const sendingRef = useRef<string | null>(null);
 
@@ -344,12 +346,12 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
 
   /**
    * Keeps what the page typed but has not saved on its computer yet (pageDrafts.ts), asking the page
-   * for it (`ghostex.__pending()`); a page that does not answer in time keeps nothing.
+   * for it (`ghostex.__pending()` and its edit time); a page that does not answer in time keeps nothing.
    */
   const keepPendingDraft = useCallback(async (): Promise<void> => {
     const webview = webviewRef.current;
     if (webview === null || page === null || pageId === null) return;
-    const draft = await new Promise<Record<string, unknown> | null>((resolve) => {
+    const pending = await new Promise<PendingDraft | null>((resolve) => {
       const timer = setTimeout(() => {
         draftReplyRef.current = null;
         resolve(null);
@@ -361,8 +363,18 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
       };
       webview.injectJavaScript(PENDING_DRAFT_SCRIPT);
     });
-    if (draft !== null) keepUnsavedDraft(machineRef.current, page, pageId, draft);
+    if (pending !== null && pending.draft !== null) {
+      keepUnsavedDraft(machineRef.current, page, pageId, pending.draft, pending.editedAt);
+    }
   }, [page, pageId]);
+
+  /**
+   * The app going to the background may be the last chance before it is closed: what the page has
+   * not saved yet is kept on the phone (pageDrafts.ts) and sent when the link or the page is back.
+   */
+  useEffect(() => {
+    if (!appActive) void keepPendingDraft();
+  }, [appActive, keepPendingDraft]);
 
   /**
    * The link to the computer came back. The page's forward is opened again (nothing else may have yet)
@@ -492,7 +504,7 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
       const message = readPageMessage(event.nativeEvent.data);
       if (message === null) return;
       if (message.type === 'images') setPictures({ images: message.images, index: message.index });
-      else if (message.type === 'draft') draftReplyRef.current?.(message.draft);
+      else if (message.type === 'draft') draftReplyRef.current?.({ draft: message.draft, editedAt: message.editedAt });
       else if (message.type === 'sending') sendingRef.current = message.body;
       else if (message.type === 'sendEnded') sendingRef.current = null;
       else if (message.type === 'dictate') askDictation(message.action);
