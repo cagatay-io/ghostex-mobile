@@ -145,7 +145,9 @@ export default function ModelSheet({
     ? UsageCopy.noKnownPrice
     : ownPrice !== null
       ? UsageCopy.pricedOwn
-      : UsageCopy.pricedList;
+      : listPrice !== null
+        ? UsageCopy.pricedList
+        : UsageCopy.pricedAgent;
 
   return (
     <BottomSheet visible={model !== null} onClose={onClose}>
@@ -155,7 +157,7 @@ export default function ModelSheet({
             {model.model}
           </Text>
           <Text style={styles.meta}>
-            {UsageCopy.modelMeta(UsageCopy.agent[model.agent], share(cost, totalCost), model.sessions)}
+            {UsageCopy.modelMeta(model.agent.name, share(cost, totalCost), model.sessions)}
           </Text>
           <View style={styles.tiles}>
             <Tile label={UsageCopy.tile.cost} value={money(cost)} styles={styles} />

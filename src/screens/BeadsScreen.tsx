@@ -44,11 +44,13 @@ import {
 import { useBeadsOn } from '../beads/featureSwitch';
 import { Glyph } from '../chat/native/transcript/icons';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../chat/native/transcript/theme';
+import { NoticeCard as Notice } from '../components/common/NoticeCard';
 import SegmentedStrip from '../components/common/SegmentedStrip';
 import { SwitchRow } from '../components/common/SwitchRow';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
 import { BeadsCopy } from '../copy';
 import { machineNameById } from '../machines/store';
+import { UpdateComputerCard } from '../machines/UpdateComputerCard';
 import type { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Beads'>;
@@ -309,7 +311,15 @@ function BeadsScreenView({ navigation, route }: Props) {
         <Switch value={showDone} onValueChange={setShowDone} />
       </SwitchRow>
       <View style={styles.headerGap} />
-      {tree !== null && !tree.readinessOk ? <Text style={styles.note}>{BeadsCopy.readinessPaused}</Text> : null}
+      {tree !== null && !tree.readinessOk ? (
+        <Notice
+          icon="clock"
+          title={BeadsCopy.readinessPausedTitle}
+          detail={BeadsCopy.readinessPaused}
+          action={{ label: BeadsCopy.refresh, onPress: refresh }}
+          style={styles.headerNotice}
+        />
+      ) : null}
       {treeError !== null ? (
         <NoticeCard
           notice={{ title: BeadsCopy.listFailedTitle, message: BeadsCopy.coreFailed, details: treeError }}
@@ -342,10 +352,15 @@ function BeadsScreenView({ navigation, route }: Props) {
 
   let body: React.ReactNode = null;
   if (entry.unsupported) {
-    body = <StateBlock title={BeadsCopy.oldComputerTitle} body={BeadsCopy.oldComputer} />;
+    body = (
+      <View style={styles.stateWrap}>
+        <UpdateComputerCard machineId={machineId} detail={BeadsCopy.oldComputerDetail} />
+      </View>
+    );
   } else if (snapshot?.beads != null && tree === null && treeError !== null) {
     body = (
       <StateBlock
+        tone="error"
         title={BeadsCopy.listFailedTitle}
         body={BeadsCopy.coreFailed}
         details={treeError}
@@ -356,9 +371,10 @@ function BeadsScreenView({ navigation, route }: Props) {
     body =
       entry.error !== null ? (
         <StateBlock
+          tone="error"
           title={BeadsCopy.loadFailed}
           body={entry.error}
-          action={{ label: BeadsCopy.retry, onPress: refresh }}
+          action={{ label: BeadsCopy.tryAgain, onPress: refresh }}
         />
       ) : (
         <View style={styles.centered}>
@@ -385,6 +401,7 @@ function BeadsScreenView({ navigation, route }: Props) {
   } else if (snapshot.workspace.state === 'failed') {
     body = (
       <StateBlock
+        tone="error"
         title={BeadsCopy.failedTitle}
         body={BeadsCopy.failedBody}
         details={snapshot.workspace.message ?? snapshot.error}
@@ -407,9 +424,23 @@ function BeadsScreenView({ navigation, route }: Props) {
             tree === null ? (
               <ActivityIndicator color={theme.muted} style={styles.empty} />
             ) : (
-              <Text style={[styles.muted, styles.empty]}>
-                {(snapshot?.beads?.length ?? 0) === 0 ? BeadsCopy.emptyAll : BeadsCopy.emptyFiltered}
-              </Text>
+              <Notice
+                icon={(snapshot?.beads?.length ?? 0) === 0 ? 'inbox' : 'search'}
+                title={(snapshot?.beads?.length ?? 0) === 0 ? BeadsCopy.emptyAll : BeadsCopy.emptyFiltered}
+                detail={(snapshot?.beads?.length ?? 0) === 0 ? BeadsCopy.emptyAllDetail : BeadsCopy.emptyFilteredDetail}
+                action={
+                  (snapshot?.beads?.length ?? 0) === 0
+                    ? { label: BeadsCopy.refresh, onPress: refresh }
+                    : {
+                        label: BeadsCopy.clearFilter,
+                        onPress: () => {
+                          setQuery('');
+                          setFilterState('all');
+                        },
+                      }
+                }
+                style={styles.listNotice}
+              />
             )
           }
           keyboardShouldPersistTaps="handled"
@@ -432,12 +463,15 @@ function BeadsScreenView({ navigation, route }: Props) {
   );
 }
 
+/** A whole-screen state (no workspace, Beads missing, a failed read) as the shared notice card. */
 function StateBlock({
+  tone = 'neutral',
   title,
   body,
   details,
   action,
 }: {
+  tone?: 'neutral' | 'error';
   title: string;
   body: string;
   /** What bd or the computer said, behind Details. */
@@ -447,24 +481,24 @@ function StateBlock({
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
-    <View style={styles.centered}>
-      <Text style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.muted}>{body}</Text>
-      {open && details != null ? (
-        <Text style={styles.stateDetails} selectable>
-          {details}
-        </Text>
-      ) : null}
-      {details != null ? (
-        <Pressable accessibilityRole="button" onPress={() => setOpen((value) => !value)} style={styles.stateButton}>
-          <Text style={styles.stateButtonText}>{open ? BeadsCopy.hideDetails : BeadsCopy.details}</Text>
-        </Pressable>
-      ) : null}
-      {action !== undefined ? (
-        <Pressable accessibilityRole="button" onPress={action.onPress} style={styles.stateButton}>
-          <Text style={styles.stateButtonText}>{action.label}</Text>
-        </Pressable>
-      ) : null}
+    <View style={styles.stateWrap}>
+      <Notice
+        tone={tone}
+        title={title}
+        detail={body}
+        action={action ?? null}
+        secondaryAction={
+          details != null
+            ? { label: open ? BeadsCopy.hideDetails : BeadsCopy.details, onPress: () => setOpen((value) => !value) }
+            : null
+        }
+      >
+        {open && details != null ? (
+          <Text style={styles.stateDetails} selectable>
+            {details}
+          </Text>
+        ) : null}
+      </Notice>
     </View>
   );
 }
@@ -495,7 +529,6 @@ const useStyles = themedStyles((t) => ({
     paddingVertical: 6,
   },
   switchLabel: { color: t.foreground, fontSize: 14 },
-  note: { color: t.muted, fontSize: 12.5, paddingHorizontal: 14, paddingBottom: 8 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -528,18 +561,10 @@ const useStyles = themedStyles((t) => ({
   doneText: { color: t.muted, fontSize: 13 },
   pressed: { opacity: 0.6 },
   centered: { alignItems: 'center', gap: 10, paddingHorizontal: 28, paddingTop: 56 },
-  stateDetails: { color: t.muted, fontSize: 12, lineHeight: 17, fontFamily: MONO_FONT, alignSelf: 'stretch' },
-  stateTitle: { color: t.foreground, fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  stateDetails: { color: t.muted, fontSize: 12, lineHeight: 17, fontFamily: MONO_FONT, marginTop: 8 },
   muted: { color: t.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
   empty: { paddingTop: 32 },
-  stateButton: {
-    marginTop: 4,
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: t.neutralFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stateButtonText: { color: t.foreground, fontSize: 13, fontWeight: '600' },
+  stateWrap: { paddingHorizontal: 12, paddingTop: 12 },
+  listNotice: { marginHorizontal: 12, marginTop: 4 },
+  headerNotice: { marginHorizontal: 12, marginBottom: 8 },
 }));

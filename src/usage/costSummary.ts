@@ -15,16 +15,78 @@ import type { MachineConnectionTarget } from '../machines/credentials';
 export type UsagePeriod = 1 | 7 | 30 | 90;
 export const USAGE_PERIODS: readonly UsagePeriod[] = [1, 7, 30, 90];
 export type UsageMetric = 'cost' | 'tokens';
-export type UsageAgent = 'claude' | 'codex' | 'antigravity';
+/** An agent's provider id, as a computer sends it ("claude", "codex", "antigravity", "opencode", ...). */
+export type UsageAgent = string;
+
+/** An agent Cost and Tokens show, with what its computer says to draw it with. */
+export type UsageAgentInfo = {
+  id: UsageAgent;
+  name: string;
+  /** Its line, dot and bar colour on the dark and the light theme; null draws it in the muted ink. */
+  color: { dark: string; light: string } | null;
+  /** Its logo, as the agent icon ids name it. */
+  icon: string;
+};
+
 /**
- * The agents Cost and Tokens show, in order; a provider id a computer sends that is not here is left out (`agentKey`),
- * which is how an older phone treats "antigravity".
+ * What a computer from before 2026-12-05 (which sends only the provider id) is drawn with.
  *
  * CDXC:AgentProviders 2026-12-04 DECISION:
  * User approved Antigravity as a third agent in Usage's Cost and Tokens (Q264 "Computer and phone"), as on the
- * computer (usage_window/data.rs `AGENTS`). Limits is unchanged.
+ * computer (usage_window/data.rs `known_agent`). Limits is unchanged.
  */
-export const USAGE_AGENTS: readonly UsageAgent[] = ['claude', 'codex', 'antigravity'];
+const KNOWN_AGENTS: Record<string, Omit<UsageAgentInfo, 'id'>> = {
+  claude: { name: 'Claude', color: { dark: '#d97757', light: '#b85a3a' }, icon: 'claude' },
+  codex: { name: 'Codex', color: { dark: '#8cbbe8', light: '#285b8c' }, icon: 'codex' },
+  antigravity: { name: 'Antigravity', color: { dark: '#5bbf7a', light: '#2f8a4e' }, icon: 'antigravity-cli' },
+};
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/** One `totals.agents` entry as an agent, with the name, colours and logo its computer sent (2026-12-05 on). */
+function agentFrom(raw: unknown): UsageAgentInfo | null {
+  const entry = asRecord(raw);
+  const id = entry.provider;
+  if (typeof id !== 'string' || id.length === 0) return null;
+  const known = KNOWN_AGENTS[id];
+  const name =
+    typeof entry.name === 'string' && entry.name.trim().length > 0
+      ? entry.name
+      : (known?.name ?? id.charAt(0).toUpperCase() + id.slice(1));
+  const dark = typeof entry.color === 'string' && HEX_COLOR.test(entry.color) ? entry.color : null;
+  const light = typeof entry.colorLight === 'string' && HEX_COLOR.test(entry.colorLight) ? entry.colorLight : null;
+  const color = dark !== null ? { dark, light: light ?? dark } : (known?.color ?? null);
+  const icon = typeof entry.icon === 'string' && entry.icon.length > 0 ? entry.icon : (known?.icon ?? id);
+  return { id, name, color, icon };
+}
+
+/**
+ * Every agent the computers that answered sent, in their own order (each sends its agents in gxserver's order; one
+ * only another computer has slots in after the agent before it).
+ *
+ * CDXC:AgentProviders 2026-12-05 WHY:
+ * The agents are not a list in the phone any more: the computers send theirs with names and colours, so an agent
+ * gxserver starts counting shows here without a phone update. Phones from before this skip ids they don't know.
+ */
+export function usageAgents(computers: readonly UsageComputer[]): UsageAgentInfo[] {
+  const list: UsageAgentInfo[] = [];
+  for (const computer of computers) {
+    if (computer.state.kind !== 'ready') continue;
+    let after = -1;
+    for (const raw of asArray(asRecord(computer.state.answer.totals).agents)) {
+      const agent = agentFrom(raw);
+      if (agent === null) continue;
+      const at = list.findIndex((known) => known.id === agent.id);
+      if (at >= 0) {
+        after = at;
+      } else {
+        list.splice(after + 1, 0, agent);
+        after += 1;
+      }
+    }
+  }
+  return list;
+}
 
 /** A computer reading its records for the first time can take a while; it answers within 25 seconds. */
 const SUMMARY_TIMEOUT_MS = 45_000;
@@ -179,7 +241,7 @@ export async function setOwnPrice(
 }
 
 export type ModelRow = {
-  agent: UsageAgent;
+  agent: UsageAgentInfo;
   model: string;
   sum: Sum;
   sessions: number;
@@ -193,8 +255,10 @@ export type CostView = {
   sessions: number;
   buckets: string[];
   hourly: boolean;
-  /** Per chosen agent: its sum, its sessions and one sum per bucket. */
-  agents: { agent: UsageAgent; sum: Sum; sessions: number; perBucket: Sum[] }[];
+  /** Every agent the computers sent (`usageAgents`), counted or not, for the agent filter. */
+  catalog: UsageAgentInfo[];
+  /** Per chosen agent, in `catalog` order: its sum, its sessions and one sum per bucket. */
+  agents: { agent: UsageAgentInfo; sum: Sum; sessions: number; perBucket: Sum[] }[];
   /** Per chosen computer that answered, in the computers' order. */
   computers: { id: string; name: string; sum: Sum }[];
   /** Largest first in the metric. */
@@ -204,10 +268,6 @@ export type CostView = {
   ownPrices: Record<string, Price>;
   listPrices: Record<string, Price>;
 };
-
-function agentKey(provider: unknown): UsageAgent | null {
-  return provider === 'claude' || provider === 'codex' || provider === 'antigravity' ? provider : null;
-}
 
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
@@ -225,15 +285,21 @@ function asPrice(value: unknown): Price | null {
 }
 
 /**
- * Adds up the chosen computers' sums for the chosen agents. The buckets come from the first answer (every computer
- * is asked with the same days and time zone); each computer's per-bucket sums are placed by its own bucket names.
+ * Adds up the chosen computers' sums for the chosen agents (`onlyAgent`, or every agent when null). The buckets come
+ * from the first answer (every computer is asked with the same days and time zone); each computer's per-bucket sums
+ * are placed by its own bucket names.
  */
 export function buildCostView(
   computers: readonly UsageComputer[],
   chosenComputers: ReadonlySet<string>,
-  chosenAgents: ReadonlySet<UsageAgent>,
+  onlyAgent: UsageAgent | null,
   metric: UsageMetric,
 ): CostView {
+  const catalog = usageAgents(computers);
+  // An agent no computer sends any more (another period, a computer turned off) counts as every agent.
+  const only = onlyAgent !== null && catalog.some((agent) => agent.id === onlyAgent) ? onlyAgent : null;
+  const chosen = (id: UsageAgent) => only === null || only === id;
+  const agentOf = (provider: unknown) => catalog.find((agent) => agent.id === provider) ?? null;
   const ready = computers.flatMap((computer) =>
     computer.state.kind === 'ready' ? [{ computer, answer: computer.state.answer }] : [],
   );
@@ -248,12 +314,15 @@ export function buildCostView(
     sessions: 0,
     buckets,
     hourly,
-    agents: USAGE_AGENTS.filter((agent) => chosenAgents.has(agent)).map((agent) => ({
-      agent,
-      sum: emptySum(),
-      sessions: 0,
-      perBucket: blank(),
-    })),
+    catalog,
+    agents: catalog
+      .filter((agent) => chosen(agent.id))
+      .map((agent) => ({
+        agent,
+        sum: emptySum(),
+        sessions: 0,
+        perBucket: blank(),
+      })),
     computers: [],
     models: [],
     days: [],
@@ -274,14 +343,14 @@ export function buildCostView(
     const computerSum = emptySum();
     for (const raw of asArray(totals.agents)) {
       const entry = asRecord(raw);
-      const agent = agentKey(entry.provider);
-      if (agent === null || !chosenAgents.has(agent)) continue;
+      const agent = agentOf(entry.provider);
+      if (agent === null || !chosen(agent.id)) continue;
       const sum = sumFrom(entry.sum);
       const sessions = typeof entry.sessions === 'number' ? entry.sessions : 0;
       addSum(view.total, sum);
       view.sessions += sessions;
       addSum(computerSum, sum);
-      const row = view.agents.find((candidate) => candidate.agent === agent);
+      const row = view.agents.find((candidate) => candidate.agent.id === agent.id);
       if (row !== undefined) {
         addSum(row.sum, sum);
         row.sessions += sessions;
@@ -290,13 +359,13 @@ export function buildCostView(
     }
     for (const raw of asArray(totals.models)) {
       const entry = asRecord(raw);
-      const agent = agentKey(entry.provider);
+      const agent = agentOf(entry.provider);
       if (agent === null) continue;
       const name = typeof entry.model === 'string' ? entry.model : 'unknown';
       const list = asPrice(entry.listPrice);
       if (list !== null) view.listPrices[name] = list;
-      if (!chosenAgents.has(agent)) continue;
-      const key = `${agent}\u0000${name}`;
+      if (!chosen(agent.id)) continue;
+      const key = `${agent.id}\u0000${name}`;
       let row = models.get(key);
       if (row === undefined) {
         row = { agent, model: name, sum: emptySum(), sessions: 0, perBucket: blank(), priced: true };
@@ -320,7 +389,7 @@ export function buildCostView(
     const byAgent: Partial<Record<UsageAgent, Sum>> = {};
     for (const row of view.agents) {
       const sum = row.perBucket[slot]!;
-      if (sumTokens(sum) > 0) byAgent[row.agent] = sum;
+      if (sumTokens(sum) > 0) byAgent[row.agent.id] = sum;
     }
     if (Object.keys(byAgent).length > 0) view.days.push({ bucket: buckets[slot]!, byAgent });
   }

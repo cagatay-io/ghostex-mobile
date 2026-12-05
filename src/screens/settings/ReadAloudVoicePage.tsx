@@ -6,13 +6,13 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import type { SpeechVoice, SpeechVoices } from '../../../modules/ghostex-native/src';
 import { useSettingsStore } from '../../settings/store';
 import { previewReadAloudVoice, readAloudVoices } from '../../voice/readAloud';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, ChoiceRow, SectionHeader, SettingsScreenLayout } from './SettingsControls';
+import { Caption, ChoiceRow, NoticeCard, SectionHeader, SettingsScreenLayout } from './SettingsControls';
 
 /** The short name a voice goes by within its language: Google's `en-us-x-iob-local` is "iob". */
 export function voiceVariant(voice: SpeechVoice): string {
@@ -32,20 +32,43 @@ export function voiceLabel(voice: SpeechVoice): string {
   return `Voice ${voiceVariant(voice)}${note !== null ? ` (${note})` : ''}`;
 }
 
-/** Where the phone's own voices are set up, for the page's captions. */
-export function phoneVoiceSettings(os: string = Platform.OS): { noVoice: string; defaultVoice: string } {
+/** Where the phone's own voices are set up: the no-voice card and the page's captions. */
+export function phoneVoiceSettings(os: string = Platform.OS): {
+  noVoiceTitle: string;
+  noVoice: string;
+  openSettings: string;
+  defaultVoice: string;
+} {
   if (os === 'ios') {
     return {
+      noVoiceTitle: 'No voice to read with',
       noVoice:
-        'This phone has no voice to read with. Add one in iPhone Settings › Accessibility › Spoken Content › Voices.',
+        'This phone has no voice for Read aloud. Add one in iPhone Settings › Accessibility › Spoken Content › Voices.',
+      openSettings: 'Open iPhone Settings',
       defaultVoice:
         "The voice for this phone's language. More voices, and better ones, are in iPhone Settings › Accessibility › Spoken Content › Voices.",
     };
   }
   return {
+    noVoiceTitle: 'No voice to read with',
     noVoice: 'This phone has no text-to-speech voice. Install one in Android Settings › Text-to-speech output.',
+    openSettings: 'Open text-to-speech settings',
     defaultVoice: 'The voice set in Android Settings › Text-to-speech output.',
   };
+}
+
+/**
+ * The no-voice card's button: Android opens its Text-to-speech output page; an iPhone app can only open the
+ * Settings app (at Ghostex's own page), so the card names the path from there.
+ */
+function openPhoneVoiceSettings(): void {
+  if (Platform.OS === 'android') {
+    void Linking.sendIntent('com.android.settings.TTS_SETTINGS')
+      .catch(() => Linking.openSettings())
+      .catch(() => undefined);
+  } else {
+    void Linking.openSettings().catch(() => undefined);
+  }
 }
 
 export default function ReadAloudVoicePage() {
@@ -80,7 +103,12 @@ export default function ReadAloudVoicePage() {
   if (answer === null) {
     return (
       <SettingsScreenLayout>
-        <Caption>{phoneVoiceSettings().noVoice}</Caption>
+        <NoticeCard
+          icon="microphone-off"
+          title={phoneVoiceSettings().noVoiceTitle}
+          detail={phoneVoiceSettings().noVoice}
+          action={{ label: phoneVoiceSettings().openSettings, onPress: openPhoneVoiceSettings }}
+        />
       </SettingsScreenLayout>
     );
   }

@@ -314,6 +314,17 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:sessions-list:sidebar',
     group: 'Layout',
     formerGroup: 'Sidebar',
+    title: 'Session order',
+    description:
+      'Project sidebar: recent activity, alphabetical by title, newest first, or the order you dragged them into on a computer.',
+    catalog: 'projectSessionOrder',
+    options: ['Recent', 'A to Z', 'Created', 'Manual'],
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:sidebar',
+    group: 'Layout',
+    formerGroup: 'Sidebar',
     title: 'Worktree sessions',
     description: "In their repository (under the repository's project, with the worktree's branch on the row), or Own project.",
     catalog: 'worktreeSessionsInProject',
@@ -962,6 +973,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Carry settings between computers',
     description: 'This phone keeps a copy of Spaces and synced settings and passes changes on to each computer.',
     keywords: ['sync settings'],
+  },
+  {
+    page: 'sync',
+    section: '',
+    group: 'Primary computer',
+    title: 'Use settings from',
+    description: 'The computer whose settings this phone and your other computers use. Picked on a computer.',
+    keywords: ['primary computer', 'main computer', 'settings from'],
   },
 
   // Coordinators

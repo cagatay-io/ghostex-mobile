@@ -7,7 +7,7 @@
  *   core's `loadingNotice` (a read running long) and its Try now button;
  * - `newSessionWelcome`: the agent mark and "What should we build with X?";
  * - a ready transcript with no rows: nothing (React's empty message list);
- * - otherwise `emptyState`'s title and detail, with its retry button when the chat errored.
+ * - otherwise `emptyState`'s title and detail in the shared notice card, with its retry button when the chat errored.
  *
  * The transcript screen renders this in place of its list when `items` is empty.
  */
@@ -20,7 +20,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { AgentMark } from './agentMark';
 import { chatLookOf } from '../transcript/context';
 import { themedStyles } from '../transcript/theme';
-import { ChatButton } from './primitives';
+import { NoticeCard } from '../../../components/common/NoticeCard';
 import { ChiefWelcome } from './ChiefWelcome';
 import { useChatShown } from '../chatShown';
 
@@ -35,13 +35,13 @@ export function EmptyTranscript({ chat, document }: { chat: RustChat; document: 
     return (
       <View style={styles.region}>
         {notice !== null ? (
-          <View accessibilityRole="text" accessibilityLabel={notice.title} style={styles.notice}>
-            <Text style={styles.muted}>{notice.title}</Text>
-            {notice.detail ? <Text style={styles.noticeDetail}>{notice.detail}</Text> : null}
-            <View style={styles.noticeAction}>
-              <ChatButton label={notice.action} onPress={retry} />
-            </View>
-          </View>
+          <NoticeCard
+            icon="clock"
+            style={styles.card}
+            title={notice.title}
+            detail={notice.detail || null}
+            action={{ label: notice.action, onPress: retry }}
+          />
         ) : null}
       </View>
     );
@@ -70,11 +70,16 @@ export function EmptyTranscript({ chat, document }: { chat: RustChat; document: 
   if (document.view?.kind === 'ready') return <View style={styles.region} />;
   return (
     <View style={[styles.region, styles.empty]}>
-      <Text style={styles.emptyTitle}>{document.emptyState?.title ?? ''}</Text>
-      <Text style={styles.muted}>{document.emptyState?.detail ?? ''}</Text>
-      {document.status === 'error' ? (
-        <ChatButton label={document.emptyState?.action ?? 'Try again'} onPress={retry} />
-      ) : null}
+      <NoticeCard
+        tone={document.status === 'error' ? 'error' : 'neutral'}
+        icon={document.status === 'error' ? undefined : 'message'}
+        style={styles.card}
+        title={document.emptyState?.title || (document.status === 'error' ? "Chat didn't load" : 'No messages yet')}
+        detail={document.emptyState?.detail ?? null}
+        action={
+          document.status === 'error' ? { label: document.emptyState?.action ?? 'Try again', onPress: retry } : null
+        }
+      />
     </View>
   );
 }
@@ -184,35 +189,12 @@ const useStyles = themedStyles((P) => ({
     textAlign: 'center',
   },
   empty: {
-    gap: 14,
     paddingBottom: 24,
   },
-  emptyTitle: {
-    color: P.primary,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
-  },
-  muted: {
-    color: P.muted,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
-  },
-  notice: {
-    maxWidth: '100%',
-    alignItems: 'center',
-    gap: 6,
-  },
-  noticeDetail: {
-    color: P.muted,
-    opacity: 0.75,
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
-  },
-  noticeAction: {
-    marginTop: 8,
+  /** A notice in the empty chat: the shared card, as wide as a phone column. */
+  card: {
+    width: '100%',
+    maxWidth: 420,
   },
   skeleton: {
     flex: 1,
