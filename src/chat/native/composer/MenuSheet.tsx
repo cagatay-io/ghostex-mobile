@@ -310,6 +310,7 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
               onChangeText={setQuery}
               autoCorrect={false}
               autoCapitalize="none"
+              underlineColorAndroid="transparent"
               style={styles.search}
             />
           ) : null}
@@ -538,6 +539,8 @@ const useStyles = themedStyles((P) => ({
     marginHorizontal: 4,
     marginBottom: 6,
     paddingHorizontal: 12,
+    // Android's own field padding cut the text in a fixed-height field (ProjectPickerSheet's `search` has the why).
+    paddingVertical: 0,
     height: 38,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
