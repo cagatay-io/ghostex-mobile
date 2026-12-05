@@ -118,6 +118,20 @@ export async function readImportProgress(machine: MachineConnectionTarget): Prom
   return readProgress(answer ?? (await overSsh(machine, 'progress', READ_TIMEOUT_MS)));
 }
 
+/**
+ * Turns Read chats from outside Ghostex on, on that computer: the same `updateSettingsPatch` the phone's
+ * Accounts › What Ghostex reads switch saves (src/accounts/AgentReadsSection.tsx). Answers null when it
+ * was saved, else why not.
+ */
+export async function turnOnOutsideChats(machine: MachineConnectionTarget): Promise<string | null> {
+  const answer = await chatMachineLink(machine).rpc(
+    'dispatchRendererCommand',
+    { action: 'updateSettingsPatch', payload: { patch: { readChatsOutsideGhostex: true } } },
+    READ_TIMEOUT_MS,
+  );
+  return answer.error === null ? null : answer.error.message;
+}
+
 export type StartedImport = {
   /** The import's job: progress with this job id (or a later one) is this import's. */
   jobId: number;

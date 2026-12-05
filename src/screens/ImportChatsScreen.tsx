@@ -7,6 +7,15 @@
  * CDXC:ChatImport 2026-12-04 DECISION: the user picked "phone screen" (Q6016) on the phone import page,
  * drawn as four states: Ready, Importing, Done, and "Update Ghostex on <computer>" for a computer whose
  * Ghostex has no Import Chats.
+ *
+ * CDXC:DesignSystem 2026-12-05 DECISION: the user's notice card look (an icon beside a title, a body and a
+ * main button; src/components/common/NoticeCard.tsx) is every notice here: nothing new, Read chats from
+ * outside Ghostex off (its button turns it on there, as Accounts' switch does), the older Ghostex card
+ * (machines/UpdateComputerCard.tsx) and a read that failed.
+ *
+ * CDXC:ChatImport 2026-12-05 DECISION: user: "hide the fact that it's read only from the user", so the end
+ * of an import no longer counts read-only chats; they continue like any chat (the computer hands them over
+ * when you send).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,18 +27,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { agentAccent } from '../chat/native/composer/agentColors';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { SetupButton } from '../components/onboarding/SetupPrimitives';
-import { CircleCheckGlyph, InfoGlyph } from '../components/sessions/icons';
+import { CircleCheckGlyph } from '../components/sessions/icons';
 import { ImportChatsCopy } from '../copy';
 import {
   ImportTooOldError,
   readImportProgress,
   scanImportableChats,
   startChatImport,
+  turnOnOutsideChats,
   type ImportProgress,
   type ImportScan,
 } from '../importChats/client';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
+import { UpdateComputerCard } from '../machines/UpdateComputerCard';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 
@@ -55,6 +67,8 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
   const computer = machine === null ? machineId : machineDisplayLabel(machine);
   const [stage, setStage] = useState<Stage>({ kind: 'looking' });
   const [starting, setStarting] = useState(false);
+  const [turningOn, setTurningOn] = useState(false);
+  const [turnOnError, setTurnOnError] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -137,6 +151,20 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
     }
   };
 
+  const turnOn = async () => {
+    if (machine === null) return;
+    setTurningOn(true);
+    setTurnOnError(null);
+    const error = await turnOnOutsideChats(machine).catch((caught: unknown) => messageOf(caught));
+    if (!mounted.current) return;
+    setTurningOn(false);
+    if (error === null) {
+      void look();
+    } else {
+      setTurnOnError(ImportChatsCopy.turnOnFailed(error));
+    }
+  };
+
   const body = (() => {
     switch (stage.kind) {
       case 'looking':
@@ -150,7 +178,11 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
         if (!scan.allowed) {
           return (
             <View style={styles.center}>
-              <Text style={styles.sub}>{ImportChatsCopy.off}</Text>
+              <NoticeCard
+                title={ImportChatsCopy.offTitle}
+                detail={turnOnError ?? ImportChatsCopy.off}
+                action={{ label: ImportChatsCopy.turnOn, busy: turningOn, onPress: () => void turnOn() }}
+              />
             </View>
           );
         }
@@ -171,15 +203,24 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
                 ))}
               </View>
             ) : null}
-            <Text style={styles.sub}>{scan.chats > 0 ? ImportChatsCopy.defaults : ImportChatsCopy.nothingNew}</Text>
             {scan.chats > 0 ? (
-              <SetupButton
-                variant="primary"
-                label={ImportChatsCopy.importButton(scan.chats)}
-                busy={starting}
-                onPress={() => void start(scan)}
+              <>
+                <Text style={styles.sub}>{ImportChatsCopy.defaults}</Text>
+                <SetupButton
+                  variant="primary"
+                  label={ImportChatsCopy.importButton(scan.chats)}
+                  busy={starting}
+                  onPress={() => void start(scan)}
+                />
+              </>
+            ) : (
+              <NoticeCard
+                icon="circle-check"
+                title={ImportChatsCopy.nothingNewTitle}
+                detail={ImportChatsCopy.nothingNew}
+                action={{ label: ImportChatsCopy.showSessions, onPress: () => navigation.goBack() }}
               />
-            ) : null}
+            )}
             <Text style={styles.sub}>{ImportChatsCopy.cloudNote}</Text>
           </>
         );
@@ -200,10 +241,7 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       }
       case 'done': {
         const { progress } = stage;
-        const extra = [
-          progress.readOnly > 0 ? ImportChatsCopy.readOnly(progress.readOnly) : null,
-          progress.failed > 0 ? ImportChatsCopy.failed(progress.failed) : null,
-        ].filter((line): line is string => line !== null);
+        const extra = progress.failed > 0 ? [ImportChatsCopy.failed(progress.failed)] : [];
         return (
           <View style={styles.center}>
             <View style={styles.bigRow}>
@@ -219,18 +257,22 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       case 'tooOld':
         return (
           <View style={styles.center}>
-            <View style={styles.bigRow}>
-              <InfoGlyph size={18} color={appearance.foreground} />
-              <Text style={styles.big}>{ImportChatsCopy.tooOldTitle(computer)}</Text>
-            </View>
-            <Text style={styles.sub}>{ImportChatsCopy.tooOldBody}</Text>
+            <UpdateComputerCard
+              machineId={machineId}
+              title={ImportChatsCopy.tooOldTitle(computer)}
+              detail={ImportChatsCopy.tooOldBody}
+            />
           </View>
         );
       case 'error':
         return (
           <View style={styles.center}>
-            <Text style={styles.sub}>{stage.message}</Text>
-            <SetupButton label={ImportChatsCopy.tryAgain} onPress={() => void look()} />
+            <NoticeCard
+              tone="error"
+              title={ImportChatsCopy.errorTitle}
+              detail={stage.message}
+              action={{ label: ImportChatsCopy.tryAgain, onPress: () => void look() }}
+            />
           </View>
         );
     }
@@ -255,7 +297,11 @@ function SourceLogo({ id, appearance }: { id: string; appearance: Appearance }) 
     );
   }
   const Claude = AGENT_ICONS.claude;
-  return Claude === undefined ? <View style={logoStyles.tile} /> : <Claude size={18} color={agentAccent('claude', appearance.light)} />;
+  return Claude === undefined ? (
+    <View style={logoStyles.tile} />
+  ) : (
+    <Claude size={18} color={agentAccent('claude', appearance.light)} />
+  );
 }
 
 /** apps/desktop/assets/modals/import-chats/t3-code.svg in the Ghostex repo. */
