@@ -1600,6 +1600,8 @@ export const UsageCopy = localized({
   pricedOwn: 'Priced at your own price',
   /** A model the public list has no price for, priced with the cost its agent recorded. */
   pricedAgent: 'Priced at the cost the agent recorded',
+  /** A model the public list has no price for, whose agent recorded a cost of 0. */
+  pricedFree: 'Free, as the agent recorded it',
   setPrice: 'Set price',
   pricePerMillion: 'Price per 1M tokens',
   savePrice: 'Save',
