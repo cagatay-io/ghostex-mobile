@@ -102,11 +102,14 @@ export function DialogRow({
   destructive = false,
   disabled = false,
   recommended = false,
+  detailOneLine = false,
   selected,
   onPress,
 }: {
   label: string;
   detail?: string;
+  /** Keeps the detail on one line, cut with an ellipsis (a name that can run long). */
+  detailOneLine?: boolean;
   destructive?: boolean;
   disabled?: boolean;
   recommended?: boolean;
@@ -135,7 +138,11 @@ export function DialogRow({
         ) : (
           <Text style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>{label}</Text>
         )}
-        {detail !== undefined && detail.length > 0 ? <Text style={styles.rowDetail}>{detail}</Text> : null}
+        {detail !== undefined && detail.length > 0 ? (
+          <Text style={styles.rowDetail} {...(detailOneLine ? { numberOfLines: 1 } : {})}>
+            {detail}
+          </Text>
+        ) : null}
       </View>
       {selected !== undefined ? (
         <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>

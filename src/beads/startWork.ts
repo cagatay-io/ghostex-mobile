@@ -26,7 +26,7 @@ export type StartWorkState = {
 
 export type StartWorkResult =
   | { ok: true; kind: 'sent'; coordinator: string }
-  | { ok: true; kind: 'started'; created: boolean }
+  | { ok: true; kind: 'started'; created: boolean; sessionId: string }
   | { ok: true; kind: 'alreadyLinked' }
   | { ok: false; message: string };
 
@@ -62,7 +62,11 @@ function stateFrom(result: unknown): StartWorkState | null {
 }
 
 /** Makes `target` the project's default on its computer; answers the new state, or null when it didn't take. */
-export async function saveStartTarget(machineId: string, projectId: string, target: StartTarget): Promise<StartWorkState | null> {
+export async function saveStartTarget(
+  machineId: string,
+  projectId: string,
+  target: StartTarget,
+): Promise<StartWorkState | null> {
   const machine = machineFor(machineId);
   if (machine === undefined) return null;
   const answer = await sessionChatRpc(machine, 'boardStartWorkTarget', { projectId, target }, TIMEOUT_MS);
@@ -101,5 +105,5 @@ export async function startNewSession(machineId: string, projectId: string, bead
   const answer = await sessionChatRpc(machine, 'startBoardWork', { projectId, beadId }, TIMEOUT_MS);
   if (answer.error !== null) return { ok: false, message: answer.error.message };
   const result = (answer.result ?? {}) as Record<string, unknown>;
-  return { ok: true, kind: 'started', created: result.created === true };
+  return { ok: true, kind: 'started', created: result.created === true, sessionId: text(result.sessionId) };
 }

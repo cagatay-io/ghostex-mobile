@@ -49,6 +49,8 @@ import {
   type StartWorkResult,
   type StartWorkState,
 } from '../beads/startWork';
+import { openDeepLink } from '../app/deepLinks';
+import { sessionDeepLink } from '../app/deepLinkHandler';
 import { CoordinatorGlyph, PlayGlyph } from '../components/sessions/icons';
 import { onPairingChanged } from '../machines/pairingEpoch';
 import { Glyph } from '../chat/native/transcript/icons';
@@ -379,16 +381,24 @@ function BeadScreenView({ navigation, route }: Props) {
 
   /**
    * Sends the bead to `target`. From the arrow's sheet (`remember`) the pick also becomes the
-   * project's default, as on the desktop Board (Q497). A new session moves the bead to In Progress
-   * at once; a bead sent to the coordinator moves when the coordinator's session links to it.
+   * project's default, as on the desktop Board (Q497). The button shows the new default only once
+   * the computer saved it, so a failed send leaves it as it was, and a new session waits for that
+   * save (both rewrite the project's board details). A new session moves the bead to In Progress at
+   * once and opens; a bead sent to the coordinator moves when the coordinator's session links to it.
    */
   const startWorkOn = (target: StartTarget, remember: boolean) => {
     if (startBusy) return;
     setStartBusy(true);
-    if (remember) setStartWork((state) => (state !== null ? { ...state, target } : state));
     const run = async (): Promise<StartWorkResult> => {
-      if (target === 'coordinator') return sendToCoordinator(machineId, projectId, beadId, remember);
-      if (remember) void saveStartTarget(machineId, projectId, target);
+      if (target === 'coordinator') {
+        const sent = await sendToCoordinator(machineId, projectId, beadId, remember);
+        if (sent.ok && remember) setStartWork((state) => (state !== null ? { ...state, target } : state));
+        return sent;
+      }
+      if (remember) {
+        const saved = await saveStartTarget(machineId, projectId, target);
+        if (saved !== null) setStartWork(saved);
+      }
       return startNewSession(machineId, projectId, beadId);
     };
     void run()
@@ -410,6 +420,7 @@ function BeadScreenView({ navigation, route }: Props) {
           if (['open', 'backlog', 'deferred'].includes(row.status)) {
             void act(opened, { action: 'updateStatus', status: 'in_progress' }, BeadsCopy.failed.startNewSession);
           }
+          if (result.sessionId.length > 0) openDeepLink(sessionDeepLink({ machineId, sessionId: result.sessionId }));
         }
       })
       .finally(() => setStartBusy(false));
@@ -423,7 +434,10 @@ function BeadScreenView({ navigation, route }: Props) {
         {
           key: 'coordinator',
           label: BeadsCopy.coordinatorChoice,
+          // The coordinator's name, dimmed on the row's second line and cut when long (CDXC:ProjectBoard
+          // 2026-12-05 in the desktop's context_menu.rs, `subtitle`).
           detail: startWork.coordinator.length > 0 ? startWork.coordinator : undefined,
+          detailOneLine: true,
           selected: startWork.target === 'coordinator',
           onPress: () => (setSheet(null), startWorkOn('coordinator', true)),
         },
