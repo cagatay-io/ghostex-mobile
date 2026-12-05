@@ -41,6 +41,37 @@ export function UpdateComputerCard({
   testID?: string;
 }) {
   const appearance = useAppearance();
+  const { action, status, computer } = useComputerUpdateAction(machineId);
+  return (
+    <NoticeCard
+      testID={testID}
+      icon="download"
+      title={title ?? `Update Ghostex on ${computer}`}
+      detail={detail}
+      action={action}
+      secondaryAction={secondaryAction}
+    >
+      {status !== null && status.length > 0 ? (
+        <Text selectable style={[styles.status, { color: appearance.muted }]}>
+          {t(status)}
+        </Text>
+      ) : null}
+    </NoticeCard>
+  );
+}
+
+/**
+ * What updating `machineId` from here does right now: the button (install the update the computer knows about, or
+ * check first and install what the check finds, or open its Updates page when it can't be updated from here), and
+ * the progress or failure line. The card above and Usage's Computers card (src/usage/CostView.tsx) both use it.
+ */
+export function useComputerUpdateAction(machineId: string | null | undefined): {
+  action: NoticeAction | null;
+  status: string | null;
+  computer: string;
+  /** An update is running there (pressed here, or checking, downloading or installing); not a plain status read. */
+  updating: boolean;
+} {
   const machine = useMachinesStore((state) =>
     machineId == null ? undefined : state.machines.find((candidate) => candidate.id === machineId),
   );
@@ -75,6 +106,7 @@ export function UpdateComputerCard({
 
   let action: NoticeAction | null = null;
   let status: string | null = null;
+  let updating = false;
   if (machine !== undefined) {
     const label = `Update ${computer}`;
     const checkThenInstall = (): void => {
@@ -84,7 +116,7 @@ export function UpdateComputerCard({
     };
     // Updating: the user pressed Update, or the computer is checking, downloading or installing. A plain status
     // read (the one this card starts when it opens) is not an update.
-    const updating =
+    updating =
       installWhenFound ||
       update?.following === true ||
       UPDATING_PHASES.includes(typeof update?.status?.phase === 'string' ? update.status.phase : '');
@@ -110,22 +142,7 @@ export function UpdateComputerCard({
     }
   }
 
-  return (
-    <NoticeCard
-      testID={testID}
-      icon="download"
-      title={title ?? `Update Ghostex on ${computer}`}
-      detail={detail}
-      action={action}
-      secondaryAction={secondaryAction}
-    >
-      {status !== null && status.length > 0 ? (
-        <Text selectable style={[styles.status, { color: appearance.muted }]}>
-          {t(status)}
-        </Text>
-      ) : null}
-    </NoticeCard>
-  );
+  return { action, status, computer, updating };
 }
 
 const UPDATING_PHASES = ['checking', 'downloading', 'installing', 'restarting'];

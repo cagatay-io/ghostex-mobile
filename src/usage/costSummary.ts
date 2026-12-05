@@ -71,9 +71,10 @@ function agentFrom(raw: unknown): UsageAgentInfo | null {
 export function usageAgents(computers: readonly UsageComputer[]): UsageAgentInfo[] {
   const list: UsageAgentInfo[] = [];
   for (const computer of computers) {
-    if (computer.state.kind !== 'ready') continue;
+    const figures = computerFigures(computer);
+    if (figures === null) continue;
     let after = -1;
-    for (const raw of asArray(asRecord(computer.state.answer.totals).agents)) {
+    for (const raw of asArray(asRecord(figures.answer.totals).agents)) {
       const agent = agentFrom(raw);
       if (agent === null) continue;
       const at = list.findIndex((known) => known.id === agent.id);
@@ -184,7 +185,37 @@ export type UsageComputer = {
   id: string;
   name: string;
   state: ComputerAnswer;
+  /** Its last counted answer for the chosen period (savedAnswers.ts), shown while it is read again. */
+  saved: SavedAnswer | null;
 };
+
+/** A computer's last counted answer and when it came (epoch ms). */
+export type SavedAnswer = { at: number; answer: SummaryAnswer };
+
+/** Where a computer is, as the Computers card shows it. */
+export type ComputerPhase = 'reading' | 'counted' | 'outdated' | 'failed';
+
+export function computerPhase(computer: UsageComputer): ComputerPhase {
+  const state = computer.state;
+  if (state.kind === 'loading') return 'reading';
+  if (state.kind === 'ready') return state.answer.status === 'scanning' ? 'reading' : 'counted';
+  return state.kind;
+}
+
+/**
+ * The answer a computer's figures come from, and whether it is the saved one: its own answer once counted; while it
+ * is still being read, the last one saved for this period (if any).
+ *
+ * CDXC:AgentProviders 2026-12-05 DECISION: User, on the Usage loading look (option C): "show last cached data while
+ * loading pls but say it's no latest". A computer still being read adds its last saved figures (a note says they are
+ * not the latest); grey placeholders show only when nothing is saved. As on the computer (usage_window/data.rs).
+ */
+export function computerFigures(computer: UsageComputer): { answer: SummaryAnswer; saved: boolean } | null {
+  const phase = computerPhase(computer);
+  if (phase === 'counted' && computer.state.kind === 'ready') return { answer: computer.state.answer, saved: false };
+  if (phase === 'reading' && computer.saved !== null) return { answer: computer.saved.answer, saved: true };
+  return null;
+}
 
 /** Asks one computer for its sums of the last `days` days in this phone's time zone. */
 export async function readCostSummary(
@@ -267,6 +298,8 @@ export type CostView = {
   days: { bucket: string; byAgent: Partial<Record<UsageAgent, Sum>> }[];
   ownPrices: Record<string, Price>;
   listPrices: Record<string, Price>;
+  /** A chosen computer still being read adds its saved figures, which are not the latest. */
+  includesSaved: boolean;
 };
 
 function asArray(value: unknown): unknown[] {
@@ -300,10 +333,12 @@ export function buildCostView(
   const only = onlyAgent !== null && catalog.some((agent) => agent.id === onlyAgent) ? onlyAgent : null;
   const chosen = (id: UsageAgent) => only === null || only === id;
   const agentOf = (provider: unknown) => catalog.find((agent) => agent.id === provider) ?? null;
-  const ready = computers.flatMap((computer) =>
-    computer.state.kind === 'ready' ? [{ computer, answer: computer.state.answer }] : [],
-  );
-  const first = ready[0]?.answer;
+  const ready = computers.flatMap((computer) => {
+    const figures = computerFigures(computer);
+    return figures === null ? [] : [{ computer, ...figures }];
+  });
+  // The days come from a fresh answer before a saved one, which may be from an earlier day.
+  const first = (ready.find((entry) => !entry.saved) ?? ready[0])?.answer;
   const buckets = asArray(first?.buckets).filter((b): b is string => typeof b === 'string');
   const hourly = first?.resolution === 'hour';
   const index = new Map(buckets.map((bucket, i) => [bucket, i]));
@@ -328,10 +363,12 @@ export function buildCostView(
     days: [],
     ownPrices: {},
     listPrices: {},
+    includesSaved: false,
   };
   const models = new Map<string, ModelRow>();
-  for (const { computer, answer } of ready) {
+  for (const { computer, answer, saved } of ready) {
     if (!chosenComputers.has(computer.id)) continue;
+    if (saved) view.includesSaved = true;
     const totals = asRecord(answer.totals);
     const slotsOf = asArray(answer.buckets).map((b) => (typeof b === 'string' ? index.get(b) : undefined));
     const addBuckets = (into: Sum[], perBucket: unknown) => {

@@ -1594,7 +1594,7 @@ export const UsageCopy = localized({
   tokensPerDay: 'Tokens per day',
   costPerHour: 'Cost per hour',
   tokensPerHour: 'Tokens per hour',
-  /** Why a computer the phone cannot reach right now did not answer (inside `computerFailed`). */
+  /** Why a computer the phone cannot reach right now did not answer (a failed row's details). */
   noConnection: 'this phone cannot reach it right now',
   pricedList: 'Priced at the public API list',
   pricedOwn: 'Priced at your own price',
@@ -1609,13 +1609,39 @@ export const UsageCopy = localized({
   useListPrice: 'Use the list price',
   priceNumbers: 'Prices are numbers, such as 3 or 0.30.',
   priceInputOutput: 'Enter the input and output prices.',
-  readingComputer: (computer: string) => `Reading ${computer}'s usage…`,
-  updateComputer: (computer: string) => `Update Ghostex on ${computer} to count its usage.`,
-  /** An outdated computer's row in Computers, as the computer's Usage writes it. */
-  updateRequired: 'Update required',
-  computerFailed: (computer: string, error: string) =>
-    `${computer} did not answer (${error.trim().replace(/\.$/, '')}). Its usage is not counted.`,
-  partialComputer: (computer: string) => `Some of ${computer}'s records could not be read. Totals may be incomplete.`,
+  /**
+   * The Computers card's first line, as the computer's Usage writes it (usage_window/render.rs
+   * `render_computers_card`): while computers are read, then how many are counted.
+   */
+  cardReadingOne: (computer: string) => `Reading ${computer}…`,
+  cardReadingSome: (count: number) => `Reading ${count} computers…`,
+  cardCountedOne: (computer: string) => `${computer} counted`,
+  cardCountedAll: (count: number) => `All ${count} computers counted`,
+  cardCountedSome: (counted: number, all: number) =>
+    all === 1 ? `${counted} of 1 computer counted` : `${counted} of ${all} computers counted`,
+  /** The card's first line for VoiceOver: what tapping it does. */
+  showComputers: 'Show each computer',
+  hideComputers: 'Hide each computer',
+  /** A computer row whose Ghostex is too old to count its usage. */
+  needsUpdate: 'Needs an update',
+  /** Its button: checks for and installs that computer's update, as its Updates page does. */
+  update: 'Update',
+  updating: 'Updating…',
+  /** A computer row that did not answer; Try again asks it once more. */
+  didntAnswer: "Didn't answer",
+  /** Under a counted computer whose records were only partly read. */
+  partialRow: "Some records couldn't be read. Its figure may be low.",
+  /** Beside a computer's saved figure while it is read again: how old the figure is. */
+  savedAgo: (minutes: number) =>
+    minutes < 1
+      ? 'Saved just now'
+      : minutes < 60
+        ? `Saved ${minutes} min ago`
+        : minutes < 48 * 60
+          ? `Saved ${Math.floor(minutes / 60)} ${Math.floor(minutes / 60) === 1 ? 'hour' : 'hours'} ago`
+          : `Saved ${Math.floor(minutes / 1440)} days ago`,
+  /** Under the total while a computer still being read adds its saved figures. */
+  notLatest: 'Not the latest yet. Saved figures show until every computer is read.',
   /** Limits has no computer chip, so its heading names the computer once (the title is just Usage). */
   head: (computer: string) => `Accounts & limits on ${computer}`,
   refresh: 'Refresh accounts and usage',
