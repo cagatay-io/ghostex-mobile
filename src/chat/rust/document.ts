@@ -1024,6 +1024,9 @@ export type ChatDocument = {
   /** The loading hold draws the skeleton rows: Ghostex is not answering and the core is retrying.
    * Desktop: `transcript_reveal.rs`. */
   transcriptSkeleton?: boolean;
+  /** The line above the chat box while the chat shows its saved copy and Ghostex has not answered
+   * yet; null otherwise. Absent from an older core. Desktop: `saved_copy_line.rs`. */
+  savedCopy?: SavedCopyNotice | null;
   skillsLoading: boolean;
   filesLoading: boolean;
   /** A preview's own display settings; absent on a real session. */
@@ -1056,6 +1059,9 @@ export type ViewState = {
 export type EmptyState = { title: string; detail: string; action?: string };
 
 export type LoadingNotice = { title: string; detail: string; action: string };
+
+/** `updating` (drawn with a spinner) or `busy`; `action` is the Try now label, empty while none. */
+export type SavedCopyNotice = { stage: 'updating' | 'busy' | string; title: string; action: string };
 
 export type NewSessionWelcome = {
   /** The agent's display name, or null when unknown. */
