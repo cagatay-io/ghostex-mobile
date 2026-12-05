@@ -39,7 +39,7 @@ import {
 
 import { DocsCopy } from '../../copy';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
-import { openComputerFile, phoneOpensFile } from '../../docs/openComputerFile';
+import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
 import { remotePathForChatFile } from '../../docs/openDoc';
 import GhostexImageIntakeView from '../../../modules/ghostex-native/src/GhostexImageIntakeView';
 import { useInventoryStore } from '../../inventory/store';
@@ -277,7 +277,7 @@ export default function NativeChatScreen({
     (hidden: HiddenPage) => useHiddenPagesStore.getState().remove(hiddenChat, hidden.pageId),
     [hiddenChat],
   );
-  const menuHost = useTranscriptMenuHost(machine.id, projectId, show);
+  const menuHost = useTranscriptMenuHost(machine.id, projectId, sessionId, show);
 
   // The session title the core names saved files after and shows in the context meter.
   const title = useInventoryStore(
@@ -1541,6 +1541,7 @@ function projectPathFor(machineId: string, projectId: string): string {
 function useTranscriptMenuHost(
   machineId: string,
   projectId: string,
+  sessionId: string,
   show: (message: string, error: boolean, title?: string) => void,
 ): TranscriptMenuHost {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -1553,12 +1554,27 @@ function useTranscriptMenuHost(
           : null;
       return path !== null && phoneOpensFile(path) ? path : null;
     };
+    // A computer that hands out browser links (`browserLink`); an older one keeps today's menu.
+    const browserLinks = (): boolean => {
+      const machine = useMachinesStore.getState().machines.find((candidate) => candidate.id === machineId);
+      return machine !== undefined && chatMachineLink(machine).capabilities()?.includes('browserLinks') === true;
+    };
     return {
       serves: (command) => {
         const type = command.type;
         if (type === 'copyText') return true;
         if (type !== 'host') return false;
         if (command.action === 'openLink') return typeof command.url === 'string';
+        // Open in Browser (`openComputerFileInBrowser`): the Embedded row, relabelled in
+        // TranscriptMenu.tsx; the External row has no phone browser that reaches the computer.
+        if (command.action === 'openInBrowser')
+          return (
+            command.external !== true &&
+            typeof command.path === 'string' &&
+            projectId.length > 0 &&
+            sessionId.length > 0 &&
+            browserLinks()
+          );
         // "Open in Files", and "Open Image" (no `view`: the host picks where a picture opens).
         if (command.action === 'openFile')
           return (command.view === 'docs' || command.view === undefined) && filePath(command) !== null;
@@ -1591,10 +1607,14 @@ function useTranscriptMenuHost(
         if (command.action === 'openFile') {
           const path = filePath(command);
           if (path !== null) openComputerFile(navigation, machineId, path, { projectId, notify: show });
+          return;
+        }
+        if (command.action === 'openInBrowser' && typeof command.path === 'string') {
+          openComputerFileInBrowser(navigation, machineId, command.path, { projectId, sessionId, notify: show });
         }
       },
     };
-  }, [machineId, navigation, openMachineLink, projectId, show]);
+  }, [machineId, navigation, openMachineLink, projectId, sessionId, show]);
 }
 
 /** The transcript strip the composer leaves in view when its field has to give up lines. */

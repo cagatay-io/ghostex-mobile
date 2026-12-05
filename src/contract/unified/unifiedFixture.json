@@ -6280,7 +6280,9 @@
             "badgeCount": 2,
             "badgeTone": "working",
             "containsActive": false,
-            "folded": [],
+            "folded": [
+              "working"
+            ],
             "heldOpen": false,
             "key": "local|p|lead",
             "listed": 3,
