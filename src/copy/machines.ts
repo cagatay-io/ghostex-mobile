@@ -275,6 +275,16 @@ export const ComputerPageCopy = localized({
   approvalsUnknown: (computer: string) => `Requests that wait for you on ${computer}`,
   requirePresenceDetail: (ios: boolean, computer: string) =>
     `On: Approve asks for ${ios ? 'Face ID' : 'your fingerprint'} first here, and for Touch ID or the password on ${computer}. It applies to every device that approves for ${computer}.`,
+  agentsLabel: 'Agents',
+  neverStop: {
+    label: 'Never stop for approvals',
+    detail: 'Full permissions chats run everything right away, with no approval cards. At your own risk.',
+    title: 'Never stop for approvals?',
+    body: 'Chats in Full permissions will run every command and edit without asking you, also ones your Claude ask rules would stop.\n\nTurn it on only if you accept that risk.',
+    confirm: 'Turn on',
+    reason: 'Turn on Never stop for approvals',
+    failed: 'Not turned on',
+  },
   moreLabel: 'More',
   rows: {
     name: { easyConnect: 'Name and Sessions tab', tailscale: 'Name, address and password' },
