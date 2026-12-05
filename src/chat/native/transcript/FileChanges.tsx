@@ -29,10 +29,12 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { openTranscriptMenu } from './transcriptMenuStore';
 import { FoldChevron } from './foldChevron';
 import { Shimmer } from './ToolCard';
+import { chatTextSheet } from './chatText';
 
 /** The tool row's horizontal padding, icon tile size, and described label opacity (`ToolRows.tsx`). */
 const ROW_PAD_X = 8;
@@ -243,7 +245,7 @@ export function FilesFold({
           unread ? (
             (notice ?? null)
           ) : (
-            <View style={[styles.cardBody, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+            <View style={[styles.cardBody, singleLineOpenBody(theme)]}>
               {rows.map((file, index) => (
                 <FileFoldEntryRow key={index} stackId={stackId} index={index} file={file} colors={colors} />
               ))}
@@ -633,7 +635,7 @@ export function FileChangeDiff({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   fold: { gap: 4, minWidth: 0 },
   foldEntry: { gap: 4, minWidth: 0 },
   foldTrigger: {
@@ -668,7 +670,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   cardTitle: { flex: 1, minWidth: 0 },
-  cardBody: { borderTopWidth: StyleSheet.hairlineWidth, padding: 4, gap: 2, minWidth: 0 },
+  cardBody: { padding: 4, gap: 2, minWidth: 0 },
   framedDiff: { borderRadius: 8, borderWidth: 1, overflow: 'hidden', minWidth: 0 },
   card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden', minWidth: 0 },
   header: {

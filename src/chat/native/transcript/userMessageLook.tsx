@@ -12,7 +12,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { mixHexColors } from '../../../theme/palette';
 import { stepTowardHex } from '../../../theme/sidebarAppearance';
@@ -25,7 +25,9 @@ import { MessageLongPressContext } from './markdown/blockLongPress';
 import { MessageSelection } from './messageSelection';
 import { StartupDelivery } from './SystemRows';
 import { strengthenedText } from './textStrength';
+import { useChatGlassFills } from './glassFills';
 import { MESSAGE_PART_GAP, type TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** How far the Band's fill sits off the background: one input step further than the bubble's (`input`). */
 const BAND_STEP_DARK = 0.03 * 2;
@@ -59,10 +61,11 @@ export function LeftUserMessage({
   children: ReactNode;
 }) {
   const { theme } = useTranscriptEnv();
+  const fills = useChatGlassFills(theme);
   const band = look.userStyle === 'band';
   const frameStyle = band
     ? [styles.line, styles.band, { backgroundColor: userBandFill(theme) }]
-    : [styles.bubble, { backgroundColor: theme.userBubble }];
+    : [styles.bubble, { backgroundColor: fills.userBubble }];
   // Under Band the icons sit inside the full-width line, at its right end.
   const inside = band;
   const words = inside ? <View style={styles.words}>{children}</View> : children;
@@ -113,7 +116,7 @@ export function LeftUserMessage({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   message: { gap: MESSAGE_PART_GAP, minWidth: 0 },
   column: { alignItems: 'flex-start', gap: 4 },
   columnStretch: { alignItems: 'stretch' },

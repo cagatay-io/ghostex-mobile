@@ -6,7 +6,7 @@
  * button stands on its own row after the tails, so the work never goes out of reach.
  */
 
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { GroupedWorkItem } from '../../rust/document';
 import { useNativeChatUi, useTranscriptEnv, useTranscriptFlags } from './context';
@@ -21,6 +21,7 @@ import { MessageRow } from './MessageRow';
 import { finishedMark, QuietSteps } from './quietWork';
 import { QUIET_STEPS, QuietTail } from './quietWorkRows';
 import { useDisclosure } from './state';
+import { chatTextSheet } from './chatText';
 
 export function HiddenGroupedWorkRow({ item }: { item: GroupedWorkItem }) {
   const { workOpen, dispatch } = useTranscriptEnv();
@@ -102,7 +103,7 @@ export function HiddenGroupedWorkRow({ item }: { item: GroupedWorkItem }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { minWidth: 0 },
   files: { paddingTop: 4, paddingBottom: 2 },
   alone: { height: FOOTER_HEIGHT, flexDirection: 'row', alignItems: 'center' },

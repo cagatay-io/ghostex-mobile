@@ -8,6 +8,10 @@
  * `windowArtImage` paths are never written by the phone, so picking a theme or artwork on the phone
  * never disturbs a computer's window transparency, and older desktops/servers that do not recognize
  * newer keys ignore them cleanly.
+ *
+ * The Light setup's twins (`themeSidebarContrastLight`, `windowArtDimLight`, `terminalBackgroundModeLight`, ...) sync
+ * the same way as their dark keys, so the computers and the phone keep both setups in step (CDXC:Theming 2026-12-03 in
+ * ../theme/setups.ts).
  */
 
 import {
@@ -49,17 +53,22 @@ export const APPEARANCE_SYNC_KEYS = [
   'customSidebarTitlebarBackgroundDarknessPercent',
   'customSidebarTitlebarLightBackgroundLightnessPercent',
   'themeSidebarContrast',
+  'themeSidebarContrastLight',
   'themeWorkAreaContrast',
+  'themeWorkAreaContrastLight',
   'themeRoles',
   'windowArt',
   'windowArtLight',
   'windowArtDim',
+  'windowArtDimLight',
   'sessionChatTheme',
   'terminalColorScheme',
   'terminalGhosttyTheme',
   'terminalGhosttyLightTheme',
   'terminalBackgroundMode',
+  'terminalBackgroundModeLight',
   'workspaceBackgroundColor',
+  'workspaceBackgroundColorLight',
 ] as const;
 
 export type AppearanceSyncKey = (typeof APPEARANCE_SYNC_KEYS)[number];
@@ -123,7 +132,9 @@ export function sanitizeSyncedAppearanceValue<K extends AppearanceSyncKey>(
       return (n !== undefined ? clampLightThemeDepth(n) : undefined) as GhostexSettings[K] | undefined;
     }
     case 'themeSidebarContrast':
-    case 'themeWorkAreaContrast': {
+    case 'themeSidebarContrastLight':
+    case 'themeWorkAreaContrast':
+    case 'themeWorkAreaContrastLight': {
       const n = parseFiniteNumber(raw);
       return (n !== undefined ? roundThemeContrastPoints(n) : undefined) as GhostexSettings[K] | undefined;
     }
@@ -136,7 +147,8 @@ export function sanitizeSyncedAppearanceValue<K extends AppearanceSyncKey>(
       if (typeof raw !== 'string') return undefined;
       return sanitizeWindowArt(raw, 'none') as GhostexSettings[K];
     }
-    case 'windowArtDim': {
+    case 'windowArtDim':
+    case 'windowArtDimLight': {
       const n = parseFiniteNumber(raw);
       return (n !== undefined ? Math.min(100, Math.max(0, Math.round(n))) : undefined) as
         | GhostexSettings[K]
@@ -152,8 +164,10 @@ export function sanitizeSyncedAppearanceValue<K extends AppearanceSyncKey>(
       return (trimmed !== '' ? trimmed : undefined) as GhostexSettings[K] | undefined;
     }
     case 'terminalBackgroundMode':
+    case 'terminalBackgroundModeLight':
       return oneOf<TerminalBackgroundMode>(raw, TERMINAL_BACKGROUND_MODES) as GhostexSettings[K] | undefined;
-    case 'workspaceBackgroundColor': {
+    case 'workspaceBackgroundColor':
+    case 'workspaceBackgroundColorLight': {
       if (typeof raw !== 'string') return undefined;
       if (raw.trim() === '') return '' as GhostexSettings[K];
       const normalized = normalizeHexColor(raw, '');

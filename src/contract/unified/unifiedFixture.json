@@ -6281,8 +6281,7 @@
             "badgeTone": "working",
             "containsActive": false,
             "folded": [
-              "working",
-              "question"
+              "working"
             ],
             "heldOpen": false,
             "key": "local|p|lead",
@@ -6298,9 +6297,7 @@
             "badgeCount": 1,
             "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -6614,9 +6611,7 @@
             "badgeCount": 1,
             "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -6942,9 +6937,7 @@
             "badgeCount": 1,
             "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -8274,9 +8267,7 @@
             "badgeCount": 1,
             "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -8542,9 +8533,7 @@
             "badgeCount": 4,
             "badgeTone": "idle",
             "containsActive": true,
-            "folded": [
-              "approval"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|boss",
             "listed": 4,

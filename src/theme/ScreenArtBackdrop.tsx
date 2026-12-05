@@ -4,9 +4,9 @@
  *
  * Paints the active appearance's still artwork (`windowArt` in dark mode, `windowArtLight` in light mode),
  * downloaded on demand from `ghostex-components` and cached locally, fading in smoothly once ready.
- * Over the image sits a dimming wash (`windowArtDim`) plus a surface tint veil in `baseColor` so text,
- * badges and rows stay crisp and readable in both dark and light modes. Offline or while downloading,
- * renders nothing so the screen stays solid in the theme's colour.
+ * Over the image sits a dimming wash (the setup's `windowArtDim` or `windowArtDimLight`, ./setups.ts) plus a surface
+ * tint veil in `baseColor` so text, badges and rows stay crisp and readable in both dark and light modes. Offline or
+ * while downloading, renders nothing so the screen stays solid in the theme's colour.
  */
 
 import { useEffect, useRef } from 'react';
@@ -117,7 +117,7 @@ export function ScreenArtBackdrop({
     useShallow(({ settings }) => ({
       enabled: settings.showHeaderArtworkBackdrop,
       artId: light ? settings.windowArtLight : settings.windowArt,
-      dim: settings.windowArtDim,
+      dim: light ? settings.windowArtDimLight : settings.windowArtDim,
     })),
   );
 

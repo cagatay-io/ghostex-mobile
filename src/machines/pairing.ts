@@ -61,6 +61,18 @@ const PAIRING_WAIT_MAX_MS = 10 * 60 * 1000;
  */
 const PAIR_DEVICE_TIMEOUT_MS = 180_000;
 /**
+ * CDXC:RemotePairing 2026-12-06 WHY: GitHub #1271: an iPad pairing with a PC whose Ghostex runs in WSL2 stayed on
+ * "Waiting" after the PC printed Approved. The computer finishes the pairing inside the first status ask after the
+ * approval and only that answer says so; when it was lost on the way back the phone held the ask for 180 s and gave
+ * up without asking again, though the computer keeps a finished pairing's answer for two minutes for exactly that.
+ * A status ask now waits 20 s and is asked again when unanswered (since pairing v2, which this phone requires, a
+ * Windows administrator prompt there answers "pending" meanwhile instead of holding the ask), and after 60 s with no
+ * answer the phone says the computer couldn't be reached to finish.
+ * SEE-ALSO: server/src/remote_access/computer_pairing.rs in the Ghostex repo (the computer's own asks, same timings).
+ */
+const PAIRING_STATUS_ASK_MS = 20_000;
+const PAIRING_UNANSWERED_LIMIT_MS = 60_000;
+/**
  * One forward for every pairing attempt: a fresh id per scan would leave a whole
  * tunnel stack behind each time, and the forward is stopped when pairing ends.
  */
@@ -113,6 +125,8 @@ export type EasyConnectPairingFailure =
   | 'noSecret'
   /** The tunnel could not reach the computer at all. */
   | 'unreachable'
+  /** The computer answered while Pending, then stopped answering (its approval's answer was lost on the way). */
+  | 'notFinished'
   /** gxserver answered with an error other than expiry, or the response was malformed. */
   | 'rejected'
   /** The owner denied this phone on the computer or another phone. */
@@ -184,9 +198,10 @@ async function postPairingRpc(
   localPort: number,
   path: string,
   params: Record<string, unknown>,
+  timeoutMs: number = PAIR_DEVICE_TIMEOUT_MS,
 ): Promise<Record<string, unknown>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PAIR_DEVICE_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
     response = await fetch(`http://127.0.0.1:${localPort}${path}`, {
@@ -286,13 +301,31 @@ async function waitForApproval(
 ): Promise<PairDeviceResponse> {
   const startedAt = Date.now();
   let lastTimestamp = 0;
+  let unansweredSince: number | null = null;
   for (;;) {
     if (signal?.aborted) throw new PairDeviceError('cancelled', 'Pairing was cancelled on this phone.');
     // The computer only takes ever-newer timestamps.
     const timestampMs = Math.max(Date.now(), lastTimestamp + 1);
     lastTimestamp = timestampMs;
     const signature = await deviceKeySign(pairingStatusPayload(pendingId, timestampMs));
-    const result = await postPairingRpc(localPort, PAIRING_STATUS_PATH, { pendingId, timestampMs, signature });
+    let result: Record<string, unknown>;
+    try {
+      result = await postPairingRpc(
+        localPort,
+        PAIRING_STATUS_PATH,
+        { pendingId, timestampMs, signature },
+        PAIRING_STATUS_ASK_MS,
+      );
+    } catch (error) {
+      if (!(error instanceof PairDeviceError) || error.reason !== 'unreachable') throw error;
+      unansweredSince ??= Date.now();
+      if (Date.now() - unansweredSince >= PAIRING_UNANSWERED_LIMIT_MS) {
+        throw new PairDeviceError('notFinished', error.message);
+      }
+      await sleep(PAIRING_POLL_MS, signal);
+      continue;
+    }
+    unansweredSince = null;
     if (result.status === 'approved') return readApprovedPairing(result);
     if (result.status === 'denied') {
       throw new PairDeviceError('denied', 'The computer denied this phone. Scan a new code to try again.');

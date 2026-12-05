@@ -20,6 +20,7 @@
 
 import * as Clipboard from 'expo-clipboard';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Platform } from 'react-native';
 
 import { showAlert } from '../components/common/dialog/alert';
 
@@ -27,8 +28,14 @@ import { DocsCopy } from '../copy';
 import { downloadForPhone, openInPhoneApp, phoneAppKindFor, type PhoneAppKind } from '../files/handToPhone';
 import { useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { gxserverComputerPort, type ComputerAddress } from '../webPreview/machineLinks';
-import { computerFileLinkPath, computerPagePath, computerFileUrl, viewerProject } from './mediaStream';
+import { gxserverComputerPort, gxserverPhoneOrigin, type ComputerAddress } from '../webPreview/machineLinks';
+import {
+  computerBrowserLinkPath,
+  computerFileLinkPath,
+  computerPagePath,
+  computerFileUrl,
+  viewerProject,
+} from './mediaStream';
 import { baseName, extensionOf, normalizeRemotePath, previewKindForPath } from './paths';
 
 /** What opens a file the phone's viewer does not show: one of the phone's apps, or the drawing page. */
@@ -148,6 +155,51 @@ export function openComputerFile(
     });
   })();
   opened.catch((error: unknown) => {
+    options.notify(error instanceof Error ? error.message : String(error), true, DocsCopy.openFailed);
+  });
+}
+
+/**
+ * Open in Browser from a chat file's hold menu: the file in the Web preview, through the link the
+ * computer hands out for it (`computerBrowserLinkPath`), so an HTML page loads its scripts, styles
+ * and pictures as it does in the desktop's browser.
+ *
+ * CDXC:SessionChat 2026-12-05 DECISION:
+ * User (HTML links page, Q470 B): "Add Open in Browser to the hold menu, shown in the Web preview". Only for a computer that lists `browserLinks`; an older computer keeps today's menu. The desktop's two rows (Embedded and External) are one row here: the phone's own browser cannot reach the computer. The rest of the user's picks are on server/src/project_docs/browser_link.rs in the main repo.
+ */
+export function openComputerFileInBrowser(
+  navigation: FileNavigation,
+  machineId: string,
+  path: string,
+  options: { projectId: string; sessionId: string; notify: OpenComputerFileOptions['notify'] },
+): void {
+  const machine = useMachinesStore.getState().machines.find((candidate) => candidate.id === machineId);
+  if (machine === undefined) return;
+  // Android's Web preview can't draw a PDF: it downloads through the same browser link (which
+  // resolves a project or `~/` path and keeps the chat rule) and opens in the phone's PDF app, as a
+  // tap on it does.
+  if (Platform.OS === 'android' && openerForPath(normalizeRemotePath(path)) === 'pdf') {
+    void (async () => {
+      options.notify(DocsCopy.openingPdf, false);
+      const [linkPath, origin] = await Promise.all([
+        computerBrowserLinkPath(machine, path, options.projectId, options.sessionId),
+        gxserverPhoneOrigin(machine),
+      ]);
+      const file = await downloadForPhone(`${origin}${linkPath}`, path);
+      await openInPhoneApp(file, 'pdf', path);
+    })().catch((error: unknown) => {
+      options.notify(error instanceof Error ? error.message : String(error), true, DocsCopy.openFailed);
+    });
+    return;
+  }
+  void (async () => {
+    const [linkPath, remotePort] = await Promise.all([
+      computerBrowserLinkPath(machine, path, options.projectId, options.sessionId),
+      gxserverComputerPort(machine),
+    ]);
+    // gxserver binds `127.0.0.1`, so the preview shares the chat's forward to it.
+    navigation.navigate('WebPreview', { machineId, scheme: 'http', remotePort, host: '127.0.0.1', path: linkPath });
+  })().catch((error: unknown) => {
     options.notify(error instanceof Error ? error.message : String(error), true, DocsCopy.openFailed);
   });
 }

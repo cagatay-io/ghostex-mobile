@@ -5,14 +5,18 @@
  */
 
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import type { RootStackParamList } from '../../navigation/types';
 
 import { changeDictate, useDictateStore } from '../../voice/dictateSettings';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, ChoiceRow, NoticeCard, SectionHeader, SettingsScreenLayout } from './SettingsControls';
+import { openAddComputer } from './openAddComputer';
+import { ChoiceRow, NoticeCard, SectionHeader, SettingsScreenLayout } from './SettingsControls';
 import { computerName, useVoiceComputer } from './voiceComputer';
 
 export default function DictateLanguagePage() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { machine } = useVoiceComputer();
   const overview = useDictateStore((state) => (machine !== null && state.loadedFor === machine.id ? state.overview : null));
   const problem = useDictateStore((state) => state.problem);
@@ -20,7 +24,21 @@ export default function DictateLanguagePage() {
   if (machine === null || overview === null) {
     return (
       <SettingsScreenLayout>
-        <Caption>Open Settings › Voice first; it reads the languages from your computer.</Caption>
+        {machine === null ? (
+          <NoticeCard
+            icon="device-desktop"
+            title="No computer yet"
+            detail="Dictate listens on your computer, which lists its languages. Add one to pick a language."
+            action={{ label: 'Add a computer', onPress: openAddComputer }}
+          />
+        ) : (
+          <NoticeCard
+            icon="microphone"
+            title="Languages not read yet"
+            detail={`Settings › Voice reads the languages from ${computerName(machine)}. Open it first, then come back.`}
+            action={{ label: 'Open Voice', onPress: () => navigation.navigate('SettingsPage', { page: 'voice' }) }}
+          />
+        )}
       </SettingsScreenLayout>
     );
   }

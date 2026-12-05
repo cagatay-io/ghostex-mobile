@@ -42,6 +42,7 @@ import { SettingsPageScrollView } from './settings/SettingsControls';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 import { AlertOutlet, closeOrCancelAlert } from '../components/common/dialog/AlertHost';
 import { showAlert } from '../components/common/dialog/alert';
+import { useConfirmInPlace } from '../components/common/confirmInPlace';
 
 const STATUS_LINE = SettingsCopy.extraKeysStatus;
 const EXAMPLES_LINE =
@@ -152,19 +153,14 @@ export default function ExtraKeysEditorScreen() {
     navigation.goBack();
   };
 
+  // Reset to default asks "Are you sure?" on its own button first (components/common/confirmInPlace.ts).
+  const confirm = useConfirmInPlace();
   const handleReset = (): void => {
-    showAlert('Reset to Default?', 'This replaces both rows with the standard layout.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => {
-          resetToDefault();
-          setDraft(cloneLayout(useExtraKeysStore.getState().layout));
-          setSelected(null);
-        },
-      },
-    ]);
+    confirm.press('reset', () => {
+      resetToDefault();
+      setDraft(cloneLayout(useExtraKeysStore.getState().layout));
+      setSelected(null);
+    });
   };
 
   const submitCustomDraft = (): void => {
@@ -300,7 +296,7 @@ export default function ExtraKeysEditorScreen() {
             style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
             onPress={handleReset}
           >
-            <Text style={styles.secondaryButtonLabel}>Reset to default</Text>
+            <Text style={styles.secondaryButtonLabel}>{confirm.label('reset', 'Reset to default')}</Text>
           </Pressable>
         </SettingsPageScrollView>
 

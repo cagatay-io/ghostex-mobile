@@ -238,6 +238,14 @@ export default function AddProjectLocalScreen({ navigation, route }: Props): Rea
         browse={browse}
         path={path}
         onChangePath={changePath}
+        onNewFolder={
+          canCreateFolder && !newFolderOpen
+            ? () => {
+                setNewFolderOpen(true);
+                setError(null);
+              }
+            : undefined
+        }
         headerAction={
           canCreateFolder ? (
             <InlineActionButton

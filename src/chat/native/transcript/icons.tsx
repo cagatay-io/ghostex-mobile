@@ -15,6 +15,10 @@ const GLYPHS = {
   'arrow-down-left': ['M17 7l-10 10', 'M16 17l-9 0l0 -9'],
   'arrow-back-up': ['M9 14l-4 -4l4 -4', 'M5 10h11a4 4 0 1 1 0 8h-1'],
   clock: ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 7v5l3 3'],
+  /** What Autopilot did (desktop `titlebar/plane.svg`). */
+  plane: ['M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2 -7h-4l-2 2h-3l2 -4l-2 -4h3l2 2h4l-2 -7h3z'],
+  /** What Autopilot declined or left for the user (desktop `titlebar/ban.svg`). */
+  ban: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M5.7 5.7l12.6 12.6'],
   'device-desktop': [
     'M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10z',
     'M7 20h10',
@@ -29,6 +33,7 @@ const GLYPHS = {
     'M9 13l6 0',
     'M9 17l6 0',
   ],
+  eye: ['M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0', 'M21 12c-2.4 4 -5.4 6 -9 6c-3.6 0 -6.6 -2 -9 -6c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6'],
   'terminal-2': [
     'M8 9l3 3l-3 3',
     'M13 15l3 0',
@@ -272,6 +277,12 @@ const GLYPHS = {
   user: [
     'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2',
     'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  ],
+  /** A table's ⋯ copy menu (`Markdown.tsx`), the desktop's titlebar/dots.svg. */
+  dots: [
+    'M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    'M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    'M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
   ],
   maximize: [
     'M4 8v-2a2 2 0 0 1 2 -2h2',

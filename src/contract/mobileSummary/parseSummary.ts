@@ -554,6 +554,12 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
       root.unifiedSessionOrder === 'alphabetical' || root.unifiedSessionOrder === 'created'
         ? root.unifiedSessionOrder
         : 'recent',
+    projectSessionOrder:
+      root.projectSessionOrder === 'alphabetical' ||
+      root.projectSessionOrder === 'created' ||
+      root.projectSessionOrder === 'manual'
+        ? root.projectSessionOrder
+        : 'recent',
     capabilities: parseCapabilities(root.capabilities),
   };
 }
@@ -564,6 +570,7 @@ function parseCapabilities(value: unknown): GhostexSummaryCapabilities {
   return {
     awaitingAnswer: boolValue(flags, 'awaitingAnswer', false),
     attentionNotificationId: boolValue(flags, 'attentionNotificationId', false),
+    projectSessionOrder: boolValue(flags, 'projectSessionOrder', false),
   };
 }
 

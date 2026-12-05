@@ -49,7 +49,13 @@ import {
 } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { useRemovalAsksComputer } from '../../notifications/pushStore';
-import { approvalMode, listApprovals, setRequirePresence, usePlainApprovals } from '../../security/approvals';
+import {
+  approvalMode,
+  listApprovals,
+  setNeverStop,
+  setRequirePresence,
+  usePlainApprovals,
+} from '../../security/approvals';
 import { useAppearance } from '../../theme/useAppearance';
 import { machineCardStatus, machineCardTitle } from '../machines-screen/machineCardModel';
 import { EasyConnectFallbackSwitch } from './EasyConnectFallbackSwitch';
@@ -140,6 +146,10 @@ function ComputerPageBody({
   const [waiting, setWaiting] = useState<number | null>(null);
   const [requirePresence, setRequirePresenceShown] = useState<boolean | null>(null);
   const [requirePresenceError, setRequirePresenceError] = useState<string | null>(null);
+  // The computer's "Never stop for approvals" (null until read, and for a computer that doesn't know it).
+  const [neverStop, setNeverStopShown] = useState<boolean | null>(null);
+  const [neverStopError, setNeverStopError] = useState<string | null>(null);
+  const [neverStopConfirm, setNeverStopConfirm] = useState(false);
   const name = machineCardTitle(machine);
   const linkable = useMachinesStore((state) => linkableComputers(state.machines, machine).length);
 
@@ -195,6 +205,42 @@ function ComputerPageBody({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plainApprovals, machine.id]);
+  // Its "Never stop for approvals" switch, read when the page opens; a computer from before the switch doesn't say,
+  // and the row stays hidden there.
+  useEffect(() => {
+    if (!reachable) return;
+    let live = true;
+    approvalMode(machine)
+      .then((mode) => {
+        if (live) setNeverStopShown(mode.neverStop ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reachable, machine.id]);
+  const changeNeverStop = (on: boolean) => {
+    setNeverStopError(null);
+    // Turning it on asks first (the dialog below); turning it off never does.
+    if (on) {
+      setNeverStopConfirm(true);
+      return;
+    }
+    setNeverStopShown(false);
+    setNeverStop(machine, false, copy.neverStop.reason).catch((error: unknown) => {
+      setNeverStopShown(true);
+      setNeverStopError(`${copy.neverStop.failed}: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  };
+  const confirmNeverStop = () => {
+    setNeverStopConfirm(false);
+    setNeverStop(machine, true, copy.neverStop.reason).then(
+      () => setNeverStopShown(true),
+      (error: unknown) =>
+        setNeverStopError(`${copy.neverStop.failed}: ${error instanceof Error ? error.message : String(error)}`),
+    );
+  };
   const changeRequirePresence = (on: boolean) => {
     setRequirePresenceShown(on);
     setRequirePresenceError(null);
@@ -406,6 +452,33 @@ function ComputerPageBody({
           </View>
         ) : null}
 
+        {/* CDXC:NativeApprovals 2026-12-05 SEE-ALSO: packages/settings-catalog/src/never_stop.rs in the Ghostex repo
+            (the user's decision): the same switch as the computer's Settings > Agents > Defaults. */}
+        {neverStop !== null ? (
+          <>
+            <Text style={formStyles.sectionLabel}>{copy.agentsLabel}</Text>
+            <View style={formStyles.rowsCard}>
+              <SwitchRow
+                value={neverStop}
+                onValueChange={changeNeverStop}
+                label={copy.neverStop.label}
+                style={[formStyles.row, formStyles.rowFirst]}
+              >
+                <View style={formStyles.rowMain}>
+                  <Text style={formStyles.rowLabel}>{copy.neverStop.label}</Text>
+                  <Text style={formStyles.rowDetail}>{neverStopError ?? copy.neverStop.detail}</Text>
+                </View>
+                <Switch
+                  value={neverStop}
+                  onValueChange={changeNeverStop}
+                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
+                  thumbColor={appearance.foreground}
+                />
+              </SwitchRow>
+            </View>
+          </>
+        ) : null}
+
         {easyConnect ? (
           <FormSection name="machine-form:paired-devices">
             <PairedDevicesSection machine={machine} reachable={reachable} />
@@ -454,6 +527,15 @@ function ComputerPageBody({
           void removeComputerFromPhone(machine.id).then(onRemoved, () => setRemoving(false));
         }}
         onCancel={() => setRemoveOpen(false)}
+      />
+      <ConfirmDialog
+        visible={neverStopConfirm}
+        title={copy.neverStop.title}
+        body={copy.neverStop.body}
+        confirmLabel={copy.neverStop.confirm}
+        destructive
+        onConfirm={confirmNeverStop}
+        onCancel={() => setNeverStopConfirm(false)}
       />
     </SafeAreaView>
   );

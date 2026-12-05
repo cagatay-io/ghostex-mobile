@@ -210,20 +210,10 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     padding: 12,
     gap: 6,
   },
-  errorBannerTitle: {
-    color: appearance.danger,
-    fontSize: 13,
-    fontWeight: '700',
-  },
   errorBannerBody: {
     color: appearance.danger,
     fontSize: 13,
     lineHeight: 18,
-  },
-  errorBannerHint: {
-    color: appearance.muted,
-    fontSize: 12,
-    lineHeight: 17,
   },
 
   // Preview -----------------------------------------------------------------

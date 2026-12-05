@@ -31,6 +31,10 @@ export type NativeModeFamily =
   | 'omp'
   | 'muse';
 
+// CDXC:AgentLauncher 2026-12-03 DECISION: Cursor CLI is no longer offered for new chats, because
+// Cursor's terminal agent is now part of Grok Build (the user's pick on the Cursor CLI page, release 1
+// of 2). Its row leaves this list; 'cursor' stays a family and keeps its aliases below so an open
+// Cursor session still reads its mode until the next release removes it.
 export const NATIVE_MODE_AGENTS: readonly { family: NativeModeFamily; label: string }[] = [
   { family: 'claude', label: 'Claude Code' },
   { family: 'codex', label: 'Codex' },
@@ -38,7 +42,6 @@ export const NATIVE_MODE_AGENTS: readonly { family: NativeModeFamily; label: str
   { family: 'opencode', label: 'OpenCode' },
   { family: 'grok', label: 'Grok Build' },
   { family: 'hermes', label: 'Hermes Agent' },
-  { family: 'cursor', label: 'Cursor CLI' },
   { family: 'pi', label: 'Pi Agent' },
   { family: 'omp', label: 'OMP' },
   { family: 'muse', label: 'Muse Code' },

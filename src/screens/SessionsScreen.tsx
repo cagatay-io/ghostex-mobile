@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
+import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
   agentSpaceOfProject,
@@ -55,6 +56,7 @@ import { useOpenProjectDraftsOnArrival } from '../components/sessions/useDraftAr
 import { useSessionListClock } from '../components/sessions/useSessionListClock';
 import ContextMenu, { type ContextMenuItem } from '../components/sessions/ContextMenu';
 import {
+  autopilotEntryStatus,
   buildDrawerList,
   hideProjectsWithoutSessions,
   hidesProjectsWithoutSessions,
@@ -66,7 +68,15 @@ import { useTagFilterStore } from '../components/sessions/tagFilterStore';
 import { enabledVisibleTagFilters, UNTAGGED_TAG_FILTER } from '../contract/sessionTagList';
 import { SESSION_TAG_SECTIONS } from '../contract/sessionTags';
 import { drawerStatusLine } from '../components/sessions/drawerStatusLine';
-import { ListGlyph, MachinesGlyph, MenuGlyph, SearchGlyph, TilesGlyph, WorldGlyph } from '../components/sessions/icons';
+import {
+  GaugeGlyph,
+  ListGlyph,
+  MachinesGlyph,
+  MenuGlyph,
+  SearchGlyph,
+  TilesGlyph,
+  WorldGlyph,
+} from '../components/sessions/icons';
 import { EditGlyph } from '../components/sessions/unified/glyphs';
 import { bellLabel, BellWithCount, useNeedsYouCount } from '../notifications/NotificationsBell';
 import { VoiceButton } from '../voice/VoiceButton';
@@ -114,12 +124,18 @@ import { recentProjectsWithoutGbots } from '../contract/gbotsFilter';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
-import { countTileStatus, machineSessionCounts, sessionItemCoordinatorKey } from '../contract/grouping';
+import {
+  countTileStatus,
+  isAutopilotRowOf,
+  machineSessionCounts,
+  sessionItemCoordinatorKey,
+} from '../contract/grouping';
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
   DuoChromeCopy,
   NewSessionCopy,
+  PanesCopy,
   ProgressCopy,
   SessionSearchCopy,
   StripCopy,
@@ -236,6 +252,8 @@ export default function SessionsScreen({ navigation }: Props) {
   const needsYou = useNeedsYouCount();
   const selectedSpaceIdByMachine = useSpacesStore((state) => state.selectedSpaceIdByMachine);
   const selectSpace = useSpacesStore((state) => state.selectSpace);
+  const autopilotShown = useSpacesStore((state) => state.autopilotShown);
+  const showAutopilot = useSpacesStore((state) => state.showAutopilot);
   const selectedWorkspaceIdByMachine = useWorkspacesStore((state) => state.selectedWorkspaceIdByMachine);
   const selectWorkspace = useWorkspacesStore((state) => state.selectWorkspace);
   const recentWorkspaceIdsByMachine = useWorkspacesStore((state) => state.recentWorkspaceIdsByMachine);
@@ -549,9 +567,10 @@ export default function SessionsScreen({ navigation }: Props) {
       const summary = inventory.summary;
       if (summary == null) return [];
       const collections = collectionIdByProjectId(summary);
+      const isAutopilotRow = isAutopilotRowOf(summary);
       return filterSummaryForActiveProjects(summary, { nowMs: spaceCountsNowMs, focusedSessionId: null }, (projectId) =>
         collections.get(projectId),
-      ).sessions;
+      ).sessions.filter((session) => !isAutopilotRow(session));
     });
     return {
       ...counts,
@@ -577,7 +596,7 @@ export default function SessionsScreen({ navigation }: Props) {
   );
   const sessionListNowMs = useSessionListClock(clockSessions);
   /*
-   * The tag filter (Sort & Filter › Show only sessions tagged), pruned to the tags the synced Session Tags list
+   * The tag filter (Sort & Filter › Show only tagged), pruned to the tags the synced Session Tags list
    * offers, as the desktop prunes it (gx-core sidebar_ui/store.rs `retain_tag_filters`). The Project list's only.
    */
   const storedTagFilters = useTagFilterStore((state) => state.filters);
@@ -605,6 +624,20 @@ export default function SessionsScreen({ navigation }: Props) {
           tag),
     [selectedSummary?.customSessionTags],
   );
+  /*
+   * The Space row's Autopilot tile (drawerModel.ts `autopilotBlocks`, CDXC:Autopilot 2026-12-05 there): `null` hides it
+   * while no computer has an Autopilot row, and the list is the Project list again.
+   */
+  const autopilotStatus = useMemo(
+    () => (machine === null ? null : autopilotEntryStatus({ machines, inventoriesByMachineId }, machine.id)),
+    [machine, machines, inventoriesByMachineId],
+  );
+  const autopilotOn = autopilotShown && autopilotStatus !== null;
+  /** Each computer's picked short name, which its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts). */
+  const pickedShortNames = useMemo(
+    () => Object.fromEntries(Object.entries(computerIconFacts).map(([id, facts]) => [id, facts.shortName ?? null])),
+    [computerIconFacts],
+  );
   const entries = useMemo(
     () =>
       buildDrawerList({
@@ -619,6 +652,8 @@ export default function SessionsScreen({ navigation }: Props) {
         workspaceIdOf,
         tagFilters,
         tagFilterLabel: tagFilters.map(tagLabel).join(' or '),
+        autopilot: autopilotOn,
+        pickedShortNames,
         collapse: {
           expandedProjectsByMachine: collapse.expandedProjectsByMachine,
           expandedCollectionsByMachine: collapse.expandedCollectionsByMachine,
@@ -650,6 +685,8 @@ export default function SessionsScreen({ navigation }: Props) {
       sessionListNowMs,
       spaceCountsNowMs,
       selectedSessionKey,
+      autopilotOn,
+      pickedShortNames,
     ],
   );
 
@@ -822,6 +859,7 @@ export default function SessionsScreen({ navigation }: Props) {
     runBulkSessionActions,
     snoozeSession,
     openAddProject,
+    openNewSession: () => openNewSessionSheet(),
     notify: (notice) => setTransientStatus(notice.message, { title: notice.title }),
     workChipActions,
     wall: tileColumns === null ? null : { columns: tileColumns, appearance: sidebarAppearance },
@@ -1292,7 +1330,7 @@ export default function SessionsScreen({ navigation }: Props) {
       }),
     folderMark: (machineId, header) =>
       withMachine(machineId, (target) =>
-        setOverlay({ kind: 'folderProblem', ctx: { machine: target, header }, confirmRemove: false, busy: false }),
+        setOverlay({ kind: 'folderProblem', ctx: { machine: target, header }, busy: false }),
       ),
     agentMenu: (machineId, header) =>
       withMachine(machineId, (target) => setOverlay({ kind: 'agentMenu', ctx: { machine: target, header } })),
@@ -1342,11 +1380,18 @@ export default function SessionsScreen({ navigation }: Props) {
           }),
         true,
       ),
-    stateCard: (machineId, item) =>
-      // The tag filter's empty card clears the filter; every other one opens the computer's recovery menu.
-      tagFilters.length > 0 && item.variant === 'empty'
-        ? useTagFilterStore.getState().clear()
-        : setOverlay({ kind: 'recovery', machine: machineById(machineId) }),
+    stateCard: (machineId, item) => {
+      // The card's main button: the tag filter's empty card clears the filter, an empty list starts a session,
+      // no computer adds one, and a connection that needs attention opens the computer's recovery menu.
+      if (tagFilters.length > 0 && item.variant === 'empty') useTagFilterStore.getState().clear();
+      else if (item.variant === 'empty') openNewSessionSheet();
+      else if (item.variant === 'noMachines') navigation.navigate('ConnectChoose');
+      else setOverlay({ kind: 'recovery', machine: machineById(machineId) });
+    },
+    stateCardRetry: (machineId) => {
+      const target = machineById(machineId);
+      if (target !== null) void refreshMachine(target);
+    },
     workChipActions: (machineId, item) => workChipActions(machineById(machineId), item.session),
     toggleGbotsHeading: (machineId, headingKey) => collapse.toggleSessionKind(machineId, headingKey),
     toggleGbot: (machineId, bot) => collapse.toggleProject(machineId, bot.projectKey),
@@ -1450,6 +1495,8 @@ export default function SessionsScreen({ navigation }: Props) {
   useEffect(() => {
     openNewSessionRef.current = openNewSessionSheet;
   });
+  // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
+  useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;
@@ -1618,10 +1665,16 @@ export default function SessionsScreen({ navigation }: Props) {
       {extensionPanels.active ? null : unified.on ? (
         // The Unified list's header stands where the Workspace and Space tiles stand: its filter narrows by them.
         unified.header
-      ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile) ? (
+      ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile || autopilotStatus !== null) ? (
         <SpaceTabs
           spaces={spaceItems}
-          selectedSpaceId={selectedSpaceId}
+          // While the Autopilot list shows, no Space is the one shown.
+          selectedSpaceId={autopilotOn ? '' : selectedSpaceId}
+          autopilot={
+            autopilotStatus === null
+              ? undefined
+              : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) }
+          }
           countsBySpaceId={spaceCounts}
           onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
           activeProjects={activeProjects}
@@ -1889,6 +1942,25 @@ export default function SessionsScreen({ navigation }: Props) {
           >
             <WorldGlyph size={20} color={sidebarAppearance.foreground} />
             <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Web</Text>
+          </Pressable>
+        ) : null}
+        {/*
+          CDXC:AgentProviders 2026-12-04 DECISION: phones get a Usage button in the bottom bar, between Web and
+          Machines (the user picked option A of the "Way into Usage" mockups, Q396). It opens the computer's Usage full
+          screen, on Limits until another tab is picked. It needs a chosen computer, and the demo computer has no
+          accounts to read.
+        */}
+        {machine !== null && !isDemoMachine(machine) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={PanesCopy.usageType}
+            style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+            onPress={() => navigation.navigate('Usage', { machineId: machine.id })}
+          >
+            <GaugeGlyph size={20} color={sidebarAppearance.foreground} />
+            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]} numberOfLines={1}>
+              {PanesCopy.usageType}
+            </Text>
           </Pressable>
         ) : null}
         <Pressable

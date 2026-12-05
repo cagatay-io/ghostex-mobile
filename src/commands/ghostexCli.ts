@@ -893,6 +893,40 @@ export function pinSessionLinkCommand(sessionId: string, projectId: string, key:
   );
 }
 
+/** Watch a PR or stop (`ghostex link watch|unwatch <key>`): a watched PR's changes message the session's agent (Q5405). */
+export function watchSessionLinkCommand(sessionId: string, projectId: string, key: string, watched: boolean): string {
+  return (
+    `ghostex link ${watched ? 'watch' : 'unwatch'} ${shellQuote(key)} --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    ` --project-id ${shellQuote(requireId(projectId, 'project id'))} --json`
+  );
+}
+
+/** Merge, mark ready for review or close a session's PR with the computer's gh (`ghostex link merge|ready|close <key>`, Q5404). */
+export function sessionPullRequestActionCommand(
+  sessionId: string,
+  projectId: string,
+  key: string,
+  action: 'merge' | 'ready' | 'close',
+): string {
+  return (
+    `ghostex link ${action} ${shellQuote(key)} --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    ` --project-id ${shellQuote(requireId(projectId, 'project id'))} --json`
+  );
+}
+
+/** The Fix or Resolve task for a session's PR (`ghostex link task fix|resolve <key>`, Q5403); its `text` goes in the chat box. */
+export function sessionPullRequestTaskCommand(
+  sessionId: string,
+  projectId: string,
+  key: string,
+  kind: 'fix' | 'resolve',
+): string {
+  return (
+    `ghostex link task ${kind} ${shellQuote(key)} --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    ` --project-id ${shellQuote(requireId(projectId, 'project id'))} --json`
+  );
+}
+
 /** Remove a link from a session (`ghostex link remove <key>`); it never joins the session again by itself. */
 export function removeSessionLinkCommand(sessionId: string, projectId: string, key: string): string {
   return (

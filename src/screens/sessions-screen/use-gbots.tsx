@@ -68,10 +68,6 @@ export function useGbots(deps: GbotsScreenDeps) {
   const [menu, setMenu] = useState<{ title: string; items: ContextMenuItem[]; anchor?: MenuAnchor } | null>(null);
   const [removing, setRemoving] = useState<{ target: MachineRecord; bot: GbotRef } | null>(null);
   const [settings, setSettings] = useState<{ target: MachineRecord; bot: GbotRef; tab?: GbotSettingsTab } | null>(null);
-  const [removingDepartment, setRemovingDepartment] = useState<{
-    target: MachineRecord;
-    department: GbotsDepartmentModel;
-  } | null>(null);
   const [adding, setAdding] = useState<MachineRecord | null>(null);
   const [team, setTeam] = useState<{ target: MachineRecord; start: GbotTeamSheetProps['start'] } | null>(null);
 
@@ -340,15 +336,16 @@ export function useGbots(deps: GbotsScreenDeps) {
         key: 'gbots-department-remove',
         label: 'Remove Department',
         destructive: true,
+        confirm: true,
         icon: <TrashGlyph size={14} color={appearance.danger} />,
         onPress: () => {
           setMenu(null);
-          setRemovingDepartment({ target, department });
+          void removeDepartment(target, department);
         },
       });
       setMenu({ title: department.name, items });
     },
-    [appearance.danger, iconColor, machineById],
+    [appearance.danger, iconColor, machineById, removeDepartment],
   );
 
   /** Main Hub's menu offers New GBot while GBots are on, so the first GBot can be added before the heading exists. */
@@ -390,21 +387,6 @@ export function useGbots(deps: GbotsScreenDeps) {
             void remove(pending.target, pending.bot);
           }}
           onCancel={() => setRemoving(null)}
-        />
-      ) : null}
-      {removingDepartment !== null ? (
-        <ConfirmDialog
-          visible
-          title={`Remove the department ${removingDepartment.department.name}?`}
-          body="Its GBots stay, in no department, with their chats and memory."
-          confirmLabel="Remove Department"
-          destructive
-          onConfirm={() => {
-            const pending = removingDepartment;
-            setRemovingDepartment(null);
-            void removeDepartment(pending.target, pending.department);
-          }}
-          onCancel={() => setRemovingDepartment(null)}
         />
       ) : null}
       {settings !== null ? (

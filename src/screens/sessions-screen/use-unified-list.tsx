@@ -19,7 +19,7 @@
  */
 
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactElement } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View, type FlatListProps, type ViewInstance } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View, type FlatListProps, type ViewInstance } from 'react-native';
 
 import {
   projectHeaderOf,
@@ -80,6 +80,7 @@ import { CoordinatorFold } from '../../components/sessions/CoordinatorFold';
 import { showsFoldedStatus, UnifiedCrewCount, UnifiedFoldedStatus } from '../../components/sessions/unified/crew';
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
 import { SessionCopy } from '../../copy';
+import { NoticeCard } from '../../components/common/NoticeCard';
 import { staysUnderCoordinator, type RowNesting } from '../../contract/coordinatorTree';
 import { ancestorsOf, drawnLines, rowsInTree } from '../../contract/unified/tree';
 import type { MachineInventory } from '../../inventory/store';
@@ -94,7 +95,7 @@ import { UnifiedSessionTile } from '../wall/SessionTile';
 import WallTileRow from '../wall/WallTileRow';
 import { lifecycleSessionAction, parkSessionAction, type BulkSessionAction, type Overlay } from './session-actions';
 import { shelfOpen, useUnifiedListStore } from './unified-list-store';
-import { writesPinnedOrder, type PinnedPeer } from './pinned-move';
+import { unifiedPinnedPeersOf } from './pinned-move';
 
 export { shelfOpen, useUnifiedListStore };
 
@@ -155,14 +156,22 @@ type UnifiedListItem =
     }
   | { kind: 'gap'; key: string }
   | { kind: 'divider'; key: string }
-  | { kind: 'empty'; key: string; text: string }
+  /** Nothing to show: no projects, no sessions yet, or a search or filter that leaves nothing (each its own card). */
+  | { kind: 'empty'; key: string; state: UnifiedEmptyState }
   | { kind: 'tiles'; key: string; rows: UnifiedRow<GhostexSession>[] };
+
+type UnifiedEmptyState =
+  | { kind: 'noProjects' }
+  | { kind: 'noSessions'; computer: string | null }
+  | { kind: 'noSearchMatch'; query: string }
+  | { kind: 'noFilterMatch' };
 
 /** The items the session wall draws as tiles: every session the list shows, a card's drawn threads too. */
 type TileItem = Extract<UnifiedListItem, { kind: 'card' | 'slim' | 'thread' }>;
 
 /** The most urgent status among rows and every thread under them, which a folded project header shows (desktop groups.rs `most_urgent`). */
 function mostUrgent(rows: UnifiedRow<GhostexSession>[]): UnifiedStatus | null {
+  // A worker's status is already only its red dot (build.ts `unifiedRowStatus`).
   const statuses = new Set(rows.flatMap((row) => rowsInTree(row).map((inTree) => inTree.status)));
   return (['Approval', 'Question', 'Failed', 'Done', 'Working'] as const).find((status) => statuses.has(status)) ?? null;
 }
@@ -183,6 +192,8 @@ export type UnifiedListDeps = {
   runBulkSessionActions: (target: MachineRecord, actions: readonly BulkSessionAction[]) => Promise<void>;
   snoozeSession: (target: MachineRecord, session: GhostexSession, wakeAt: Date | null) => Promise<void>;
   openAddProject: (machineId: string) => void;
+  /** The screen's New session (its title row's "+"), for the empty list's card. */
+  openNewSession?: () => void;
   /** The screen's toast. */
   notify: (notice: NewSessionNotice) => void;
   /** What a thread row's chips do (its links line, a merged PR's Clean up / Keep), as the Project list wires them. */
@@ -239,6 +250,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     runBulkSessionActions,
     snoozeSession,
     openAddProject,
+    openNewSession,
     notify,
     workChipActions,
     wall = null,
@@ -600,16 +612,17 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     if (draftsGap !== -1 && draftsGap < list.length - 1) list[draftsGap] = { kind: 'divider', key: 'divider:drafts' };
     if (list.length === 0) {
       const anyProjects = computers.some((computer) => computer.summary.projects.length > 0);
+      const query = (view.filter.query ?? '').trim();
       list.push({
         kind: 'empty',
         key: 'empty',
-        text: !anyProjects
-          ? 'No projects yet'
-          : (view.filter.query ?? '').trim().length > 0
-            ? `No sessions match "${(view.filter.query ?? '').trim()}"`
+        state: !anyProjects
+          ? { kind: 'noProjects' }
+          : query.length > 0
+            ? { kind: 'noSearchMatch', query }
             : view.total > 0
-              ? 'No sessions match this filter'
-              : 'No sessions yet',
+              ? { kind: 'noFilterMatch' }
+              : { kind: 'noSessions', computer: computers.length === 1 ? computers[0].label : null },
       });
     }
     return list;
@@ -663,24 +676,6 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     machines.find((machine) => machine.id === machineId) ?? null;
   const summaryOf = (machineId: string) => inventoriesByMachineId[machineId]?.summary ?? null;
 
-  /**
-   * The pinned cards drawn with a pinned card (its project's group with Group by Project on, else the whole list), in
-   * order, which its Move rows place it among, as the desktop's pinned drag does (native_sidebar/unified/pinned_drag.rs
-   * `unified_pinned_cards`). None while Pinned order is Most recently updated or a computer can't write the order.
-   */
-  const pinnedPeersOf = (row: UnifiedRow<GhostexSession>): PinnedPeer[] => {
-    if (row.shelf !== 'pinned' || unifiedSettings.pinnedOrder !== 'manual') return [];
-    const rows = layout.groupByProject
-      ? (groups.find((group) => group.repoKey === row.repo.key)?.pinned ?? [])
-      : view.pinned;
-    if (!rows.every((peer) => writesPinnedOrder(summaryOf(peer.machine)))) return [];
-    return rows.map((peer) => ({
-      machineId: peer.machine,
-      sessionId: peer.session.source!.sessionId,
-      sidebarOrder: peer.session.sidebarOrder ?? null,
-    }));
-  };
-
   const openMenu = (row: UnifiedRow<GhostexSession>): void => {
     const target = machineById(row.machine);
     if (target === null) return;
@@ -692,7 +687,17 @@ export function useUnifiedList(deps: UnifiedListDeps) {
           machine: target,
           item: sessionItemOf(target.id, session, summaryOf(target.id)),
           unified: true,
-          pinnedPeers: pinnedPeersOf(row),
+          pinnedPeers: unifiedPinnedPeersOf(
+            row,
+            view,
+            {
+              pinnedOrder: unifiedSettings.pinnedOrder,
+              groupByProject: layout.groupByProject,
+              projectOrder: layout.projectOrder,
+              grouping,
+            },
+            summaryOf,
+          ),
         },
         menuPath: [],
       });
@@ -741,10 +746,60 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     if (machine !== undefined) openPickerIn(machine);
   };
 
+  /** The empty list's card, with the one button that gets the list going again. */
+  const emptyCard = (state: UnifiedEmptyState): ReactElement => {
+    switch (state.kind) {
+      case 'noProjects':
+        return (
+          <NoticeCard
+            icon="folder"
+            title="No projects yet"
+            detail="Add a project folder and start an agent in it."
+            action={
+              selectedMachine === null
+                ? null
+                : { label: 'Add project', onPress: () => openAddProject(selectedMachine.id) }
+            }
+          />
+        );
+      case 'noSessions':
+        return (
+          <NoticeCard
+            icon="inbox"
+            title="No sessions yet"
+            detail={
+              state.computer === null
+                ? 'Start an agent on one of your computers and it shows up here.'
+                : `Start an agent on ${state.computer} and it shows up here.`
+            }
+            action={openNewSession === undefined ? null : { label: 'New session', onPress: openNewSession }}
+          />
+        );
+      case 'noSearchMatch':
+        return (
+          <NoticeCard
+            icon="search"
+            title="No sessions found"
+            detail={`No sessions match "${state.query}".`}
+            action={{ label: 'Clear the search', onPress: () => setQuery('') }}
+          />
+        );
+      case 'noFilterMatch':
+        return (
+          <NoticeCard
+            icon="search"
+            title="No sessions found"
+            detail="No sessions match this filter."
+            action={{ label: 'Clear the filter', onPress: () => setFilter(EMPTY_UNIFIED_FILTER) }}
+          />
+        );
+    }
+  };
+
   const renderItem: FlatListProps<UnifiedListItem>['renderItem'] = ({ item }) => {
     if (item.kind === 'gap') return <View style={styles.gap} />;
     if (item.kind === 'divider') return <View style={styles.divider} />;
-    if (item.kind === 'empty') return <Text style={styles.empty}>{item.text}</Text>;
+    if (item.kind === 'empty') return <View style={styles.empty}>{emptyCard(item.state)}</View>;
     if (item.kind === 'shelf') {
       const shelfKey = item.repoKey === null ? item.shelf : `${item.repoKey}|${item.shelf}`;
       return <UnifiedShelfHeader shelf={item.shelf} count={item.count} open={item.open} onToggle={() => toggleShelf(shelfKey)} />;
@@ -1108,10 +1163,8 @@ const unifiedListStyles = inkStyleSheets((ink) =>
      */
     threadInset: { paddingLeft: ds(6), paddingRight: ds(3) },
     empty: {
-      paddingVertical: ds(26),
-      textAlign: 'center',
-      color: ink.muted,
-      fontSize: ds(13),
+      paddingVertical: ds(16),
+      paddingHorizontal: ds(6),
     },
   }),
 );

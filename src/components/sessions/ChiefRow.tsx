@@ -10,13 +10,13 @@
  */
 
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { CHIEF_LABEL, CHIEF_NAME, chiefCounts, chiefHasDot as hasDot, type ChiefRowModel } from '../../contract/chief';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { ChevronRightGlyph, FlowerGlyph } from './icons';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
-import { useComputerTabIcon } from '../../machines/computerIcons';
+import { useComputerShortName, useComputerTabIcon } from '../../machines/computerIcons';
 import { HEADER_CHEVRON_INSET, TOUCH_ROW_HEIGHT, ds, inkStyleSheets, inkWash, useSidebarInk } from './rows';
 import StatusDotStack from './StatusDotStack';
 
@@ -98,9 +98,7 @@ export default function ChiefRow({
                 style={({ pressed }) => [styles.other, pressed ? styles.pressed : null]}
               >
                 <FlowerGlyph size={ds(14)} color={ink.muted} />
-                <Text numberOfLines={1} style={styles.otherTitle}>
-                  {row.machineLabel}
-                </Text>
+                <ComputerShortName machineId={row.machineId} fullName={row.machineLabel} style={styles.otherTitle} />
                 {hasDot(otherCounts) ? <StatusDotStack {...otherCounts} ringColor={ink.chipCard} /> : null}
               </Pressable>
             );
@@ -210,6 +208,7 @@ export function ChiefPlaceholderRow({
   const styles = chiefStyles(ink);
   const computerIcon = useComputerTabIcon(machineId ?? '');
   const named = machineLabel !== undefined && machineLabel.length > 0;
+  const shortName = useComputerShortName(machineId ?? '', machineLabel ?? '');
   return (
     <Pressable
       accessibilityRole="button"
@@ -224,9 +223,26 @@ export function ChiefPlaceholderRow({
         <FlowerGlyph size={ds(14)} color={ink.muted} />
       )}
       <Text numberOfLines={1} style={styles.otherTitle}>
-        {named ? machineLabel : CHIEF_LABEL}
+        {named ? shortName : CHIEF_LABEL}
       </Text>
       <Text style={styles.hint}>Start here</Text>
     </Pressable>
+  );
+}
+
+/** A computer's short name on its Ghostex AI row (machines/computerShortNames.ts); the full name is the row's menu title. */
+function ComputerShortName({
+  machineId,
+  fullName,
+  style,
+}: {
+  machineId: string;
+  fullName: string;
+  style: StyleProp<TextStyle>;
+}) {
+  return (
+    <Text numberOfLines={1} style={style}>
+      {useComputerShortName(machineId, fullName)}
+    </Text>
   );
 }

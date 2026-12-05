@@ -62,7 +62,18 @@ import { readRecord, readRetainedSnapshot, writeRecord, writeRetainedSnapshot } 
 import { recordOnboardingStep } from '../../analytics/onboarding';
 import { isDemoMachine } from '../../demo/identity';
 import { chatMachineLink, TOOL_OUTPUT_CUT_CAPABILITY } from './machine-link';
-import { findUploadTokens } from './uploadTokens';
+import { findUploadTokens, uploadPath } from './uploadTokens';
+import {
+  KEEP_INLINE_LABEL,
+  LONG_PASTE_TOAST_DESCRIPTION,
+  LONG_PASTE_TOAST_MS,
+  LONG_PASTE_TOAST_TITLE,
+  PASTED_TEXT_FILE_NAME,
+  keepInline,
+  referenceSpacing,
+} from './longPaste';
+import { Directory, File, Paths } from 'expo-file-system';
+import { looksLikeSecret } from './secretLike';
 import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscribeSessionComputer } from './computer';
 import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
 import { AttachmentCarrier } from './carryAttachments';
@@ -128,6 +139,9 @@ const CORE_FAILURE_MESSAGE = 'Chat could not be shown. Close it and open it agai
 const PURE_QUERIES: ReadonlySet<ChatCoreQuery> = new Set(['composerReferences', 'renderVisual', 'speakableMarkdown']);
 /** Answers the host keeps for paint-time callers (drafts, chart layouts). */
 const MAX_CACHED_QUERIES = 64;
+/** The cache folder long pastes are written to before they go up (`attachLongPaste`), one folder per paste. */
+const LONG_PASTE_FOLDER = 'long-paste';
+let longPasteCount = 0;
 /** What a chat whose storage answered none of its boot read draws (desktop's sentence). */
 const BOOT_READ_FAILURE = 'Chat could not read its saved drafts and settings on this phone.';
 /** How deep an immediate answer may feed back into the core in one burst (desktop's cap). */
@@ -237,6 +251,12 @@ export class RustChatHost {
   private carrier: AttachmentCarrier;
   /** A send waiting for those copies. */
   private carryingSend = false;
+  /**
+   * The last long paste that went in as a file, for its toast's Keep inline (`attachLongPaste`): its upload's
+   * stand-in token, the file's path once it landed, the text, and the spaces its reference added.
+   */
+  private longPaste: { token: number | null; path: string | null; text: string; spaced: boolean; trailed: boolean } | null =
+    null;
   /**
    * The recordings this chat's core is asked to type and has not answered for (`dictate`): this
    * chat owns their requests (`voice/dictation.ts`, `wordsAsked`) and ends each one, with the
@@ -775,6 +795,79 @@ export class RustChatHost {
   }
 
   /**
+   * A text paste past the long-paste limit (`longPaste.ts`): the chat box goes back to what it held before the paste,
+   * the text is written to a file in the app's cache and goes up as any attached file does (its stand-in where the
+   * paste went, then its `[File #N](path)` reference), and the toast offers Keep inline, which puts the text back in
+   * place of the reference. `before` is the draft before the paste, which replaced `[start, end)` of it.
+   */
+  attachLongPaste(text: string, before: string, start: number, end: number): void {
+    const draft = before.slice(0, start) + before.slice(end);
+    this.composer.replace(draft, start, false);
+    let file: File;
+    try {
+      const folder = new Directory(Paths.cache, LONG_PASTE_FOLDER);
+      if (!folder.exists) folder.create({ intermediates: true });
+      longPasteCount += 1;
+      const own = new Directory(folder, `${Date.now().toString(36)}-${longPasteCount}`);
+      own.create();
+      file = new File(own, PASTED_TEXT_FILE_NAME);
+      file.create();
+      file.write(text);
+    } catch (error) {
+      // The phone could not keep the text to upload it: it goes in as typed text, as before this rule.
+      this.composer.replace(before.slice(0, start) + text + before.slice(end), start + text.length, false);
+      this.view({
+        kind: 'toast',
+        level: 'error',
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return;
+    }
+    const spacing = referenceSpacing(draft, start);
+    const uri = file.uri;
+    const tokensBefore = new Set(findUploadTokens(this.composer.state.text).map((entry) => entry.token));
+    void this.attachFiles([{ uri, name: PASTED_TEXT_FILE_NAME }]).finally(() => {
+      // The copy is only for the upload: once it landed (or the send took it) it goes. One that failed stays, for
+      // Send's retry.
+      if (!this.composer.state.failedPictures.some((picture) => picture.uri === uri)) {
+        try {
+          file.parentDirectory.delete();
+        } catch {
+          // The cache is the system's to clear as well.
+        }
+      }
+    });
+    const token = findUploadTokens(this.composer.state.text).find((entry) => !tokensBefore.has(entry.token))?.token;
+    this.longPaste = { token: token ?? null, path: null, text, ...spacing };
+    // The box will hold only the file's reference: Send's key warning still sees what the file holds.
+    if (token !== undefined && looksLikeSecret(text)) this.composer.noteSecretReference(uploadPath(token));
+    this.view({
+      kind: 'toast',
+      level: 'success',
+      title: LONG_PASTE_TOAST_TITLE,
+      message: LONG_PASTE_TOAST_DESCRIPTION,
+      durationMs: LONG_PASTE_TOAST_MS,
+      action: { label: KEEP_INLINE_LABEL, onPress: () => this.keepPasteInline() },
+    });
+  }
+
+  /**
+   * The long paste toast's Keep inline: the file's reference (or its stand-in, while it is still uploading) becomes
+   * the pasted text. Nothing happens once the reference has left the chat box (removed, or sent). A stand-in taken
+   * out this way keeps its upload out of the text when it lands (`landUpload`).
+   */
+  private keepPasteInline(): void {
+    const paste = this.longPaste;
+    this.longPaste = null;
+    if (paste === null) return;
+    const path = paste.path ?? (paste.token !== null ? uploadPath(paste.token) : null);
+    if (path === null) return;
+    const edit = keepInline(this.composer.state.text, { path, text: paste.text, spaced: paste.spaced, trailed: paste.trailed });
+    if (edit === null) return;
+    this.composer.replace(edit.text, edit.caret, false);
+  }
+
+  /**
    * One picked file's upload, tried again once by itself after a short wait (a link that was waking up, a dropped
    * transfer). One that fails twice stays in the chat box, marked failed (`ComposerModel.uploadFailed`); a message
    * that waited for it ends as a refused send does, its words back in the chat box with the error card saying why.
@@ -799,6 +892,12 @@ export class RustChatHost {
         const claimed = this.composer.uploadFinished(id, false);
         if (claimed) this.composer.landUpload(token, []);
         else this.composer.landUpload(token, paths);
+        // The long paste's reference now names the file on the computer: Keep inline looks for that.
+        if (this.longPaste !== null && this.longPaste.token === token) {
+          this.longPaste.path = paths[0] ?? null;
+          if (this.longPaste.path !== null && looksLikeSecret(this.longPaste.text))
+            this.composer.noteSecretReference(this.longPaste.path);
+        }
         this.dispatch({ type: 'attachmentsFinished', id, paths: claimed ? paths : [] });
         return;
       } catch (error) {

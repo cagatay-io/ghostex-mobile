@@ -14,6 +14,7 @@ import { SwitchRow } from '../../components/common/SwitchRow';
 import { departmentDetail, type GbotDepartment } from '../../contract/gbotDepartments';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { GbotChoiceChips, GbotTextField, useGbotFormStyles } from './GbotFormParts';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 /** The tab's read: the departments, and where this GBot sits. */
 export type GbotDepartmentState = {
@@ -76,7 +77,8 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
   const [state, setState] = useState<GbotDepartmentState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  // Remove Department asks "Are you sure?" on its own button first (common/confirmInPlace.ts).
+  const confirm = useConfirmInPlace();
   const [name, setName] = useState('');
   const [instructions, setInstructions] = useState('');
   const [newName, setNewName] = useState('');
@@ -111,7 +113,7 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
       if (busy) return;
       setBusy(true);
       setError(null);
-      setConfirmRemove(false);
+      confirm.disarm();
       props.act(action).then(
         (after) => {
           show(after);
@@ -123,7 +125,7 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
         },
       );
     },
-    [busy, props, show],
+    [busy, confirm, props, show],
   );
 
   if (state === null) {
@@ -211,14 +213,8 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
             )}
             {button(
               'remove',
-              confirmRemove ? 'Remove? Its GBots stay' : 'Remove Department',
-              () => {
-                if (!confirmRemove) {
-                  setConfirmRemove(true);
-                  return;
-                }
-                act({ kind: 'remove', departmentId: current.departmentId });
-              },
+              confirm.label('remove', 'Remove Department'),
+              () => confirm.press('remove', () => act({ kind: 'remove', departmentId: current.departmentId })),
               { danger: true },
             )}
           </View>

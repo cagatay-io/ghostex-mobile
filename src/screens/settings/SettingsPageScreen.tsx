@@ -8,7 +8,9 @@ import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
 import CrashReportsPage from './CrashReportsPage';
 import ConnectionPage from './ConnectionPage';
+import CoordinatorsPage from './CoordinatorsPage';
 import DictateLanguagePage from './DictateLanguagePage';
+import SoundPickerPage from './SoundPickerPage';
 import KeyboardPage from './KeyboardPage';
 import NotificationsPage from './NotificationsPage';
 import LiveActivityPage from './LiveActivityPage';
@@ -88,6 +90,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ConnectionPage />;
     case 'sync':
       return <SyncPage />;
+    case 'coordinators':
+      return <CoordinatorsPage />;
     case 'autopilot':
       return <AutopilotPage />;
     case 'collab':
@@ -102,6 +106,10 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ReadAloudVoicePage />;
     case 'dictateLanguage':
       return <DictateLanguagePage />;
+    case 'finishedSound':
+      return <SoundPickerPage kind="finished" />;
+    case 'needsYouSound':
+      return <SoundPickerPage kind="needsYou" />;
     case 'terminalPaletteDark':
       return <TerminalPalettePage dark />;
     case 'terminalPaletteLight':

@@ -7,7 +7,9 @@
  * panel rows `accounts` (the Accounts & limits panel) and `context` (the context window panel), and `tiles`, the quick
  * row of the one session menu (session-menu/layout.ts): its rows side by side, each an icon over a label of up to two
  * lines. A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
- * session menus' shared map (session-menu/glyphs.tsx).
+ * session menus' shared map (session-menu/glyphs.tsx). A row with `confirm` asks "Are you sure?" in its own place
+ * before its command runs (components/common/confirmInPlace.ts): the first tap changes its label and keeps the sheet
+ * open.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -22,6 +24,7 @@ import { themedStyles, useTranscriptTheme, type TranscriptTheme } from '../trans
 import { Sheet } from './Sheet';
 import { sessionMenuIcon } from '../../../session-menu/glyphs';
 import { InfoHint } from '../transcript/InfoHint';
+import { useConfirmInPlace, type ConfirmInPlace } from '../../../components/common/confirmInPlace';
 
 export type MenuRow = { [key: string]: unknown };
 
@@ -269,7 +272,10 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
     page.rows.length === 1 &&
     (obj(page.rows[0])?.accounts !== undefined || obj(page.rows[0])?.context !== undefined);
 
+  // The `confirm` row waiting for its second tap; any other tap in the sheet, or the sheet closing, ends it.
+  const confirm = useConfirmInPlace(page !== null);
   const run = (command: MenuRow, keepOpen: boolean): void => {
+    confirm.disarm();
     const keep = onCommand(command) === true || keepOpen;
     if (!keep) onClose();
   };
@@ -280,7 +286,14 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
       onClose={onClose}
       {...(onDismissed !== undefined ? { onDismissed } : {})}
       {...(page?.title !== undefined ? { title: page.title } : {})}
-      {...(opened.length > 0 ? { onBack: () => setPath(opened.slice(0, -1)) } : {})}
+      {...(opened.length > 0
+        ? {
+            onBack: () => {
+              confirm.disarm();
+              setPath(opened.slice(0, -1));
+            },
+          }
+        : {})}
     >
       {page !== null ? (
         <ScrollView
@@ -308,7 +321,12 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
               key={`${index}:${str(row, 'id') || str(row, 'label')}`}
               row={row}
               onRun={run}
-              onOpen={(child) => setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }])}
+              onOpen={(child) => {
+                confirm.disarm();
+                setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }]);
+              }}
+              confirm={confirm}
+              confirmKey={`${opened.map((step) => step.label).join('/')}:${index}`}
             />
           ))}
         </ScrollView>
@@ -321,10 +339,15 @@ export function MenuRowView({
   row,
   onRun,
   onOpen,
+  confirm,
+  confirmKey = '',
 }: {
   row: MenuRow;
   onRun: (command: MenuRow, keepOpen: boolean) => void;
   onOpen: (page: Page) => void;
+  /** The sheet's confirm state, for a row with `confirm` (only MenuSheet passes it). */
+  confirm?: ConfirmInPlace;
+  confirmKey?: string;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -334,7 +357,9 @@ export function MenuRowView({
   if (accounts !== null) return <AccountsPanel panel={accounts} onCommand={(command, keep) => onRun(command, keep)} />;
   const context = obj(row.context);
   if (context !== null) return <ContextPanel context={context} onCommand={(command) => onRun(command, false)} />;
-  const label = str(row, 'label');
+  const ownLabel = str(row, 'label');
+  const asks = confirm !== undefined && isTrue(row, 'confirm');
+  const label = asks ? confirm.label(confirmKey, ownLabel) : ownLabel;
   const destructive = isTrue(row, 'destructive');
   if (isTrue(row, 'heading')) {
     const description = str(row, 'description');
@@ -374,6 +399,7 @@ export function MenuRowView({
       disabled={disabled}
       onPress={() => {
         if (children !== null) onOpen({ id: str(row, 'id'), title: label, rows: children });
+        else if (command !== null && asks) confirm.press(confirmKey, () => onRun(command, isTrue(row, 'keepOpen')));
         else if (command !== null) onRun(command, isTrue(row, 'keepOpen'));
       }}
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null, disabled ? styles.rowDisabled : null]}

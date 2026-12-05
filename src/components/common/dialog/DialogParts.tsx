@@ -91,19 +91,28 @@ export function DialogButtons({ children, style }: { children: ReactNode; style?
   return <View style={[styles.buttons, style]}>{children}</View>;
 }
 
-/** One choice of three or more: a row with an optional muted detail, a red destructive label, or a radio mark. */
+/**
+ * One choice of three or more: a row with an optional muted detail, a red destructive label, or a radio mark.
+ * `recommended` adds the quiet muted "Recommended" after the label: plain text, no pill, fill or border, like the
+ * chat's question cards (`RecommendedMark` in chat/native/cards/askCard.tsx, CDXC:SessionChat 2026-11-02).
+ */
 export function DialogRow({
   label,
   detail,
   destructive = false,
   disabled = false,
+  recommended = false,
+  detailOneLine = false,
   selected,
   onPress,
 }: {
   label: string;
   detail?: string;
+  /** Keeps the detail on one line, cut with an ellipsis (a name that can run long). */
+  detailOneLine?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  recommended?: boolean;
   /** Set on every row of a list that picks one: the row is a radio button, on when true. */
   selected?: boolean;
   onPress: () => void;
@@ -112,14 +121,28 @@ export function DialogRow({
   return (
     <Pressable
       accessibilityRole={selected === undefined ? 'button' : 'radio'}
+      accessibilityLabel={recommended ? `${label}, Recommended` : undefined}
       accessibilityState={selected === undefined ? { disabled } : { selected, disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.buttonPressed, disabled && styles.disabled]}
     >
       <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>{label}</Text>
-        {detail !== undefined && detail.length > 0 ? <Text style={styles.rowDetail}>{detail}</Text> : null}
+        {recommended ? (
+          <View style={styles.rowLine}>
+            <Text style={[styles.rowLabel, styles.rowLabelShrink, destructive && styles.buttonLabelDestructive]}>
+              {label}
+            </Text>
+            <Text style={styles.rowRecommended}>Recommended</Text>
+          </View>
+        ) : (
+          <Text style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>{label}</Text>
+        )}
+        {detail !== undefined && detail.length > 0 ? (
+          <Text style={styles.rowDetail} {...(detailOneLine ? { numberOfLines: 1 } : {})}>
+            {detail}
+          </Text>
+        ) : null}
       </View>
       {selected !== undefined ? (
         <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
@@ -205,6 +228,9 @@ const createDialogStyles = (appearance: Appearance) =>
     },
     rowText: { flex: 1, minWidth: 0 },
     rowLabel: { color: appearance.foreground, fontSize: 15, fontWeight: '600' },
+    rowLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8 },
+    rowLabelShrink: { flexShrink: 1 },
+    rowRecommended: { color: appearance.muted, fontSize: 12, fontWeight: '500' },
     rowDetail: { color: appearance.muted, fontSize: 12.5, lineHeight: 17, marginTop: 2 },
     radio: {
       width: 20,

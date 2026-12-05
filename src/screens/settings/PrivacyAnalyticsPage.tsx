@@ -36,6 +36,7 @@ import {
 import { useSettingsStore } from '../../settings/store';
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -232,12 +233,24 @@ export default function PrivacyAnalyticsPage() {
         {computerLabel !== null && remoteState.kind === 'value' ? (
           <Caption>Synced with {computerLabel}'s analyticsEnabled setting.</Caption>
         ) : null}
-        {remoteState.kind === 'unsupported' || remoteState.kind === 'offline' ? (
-          <Caption>{remoteState.message}</Caption>
+        {remoteState.kind === 'offline' ? <Caption>{remoteState.message}</Caption> : null}
+        {remoteState.kind === 'unsupported' && machine !== null ? (
+          <UpdateComputerCard
+            machineId={machine.id}
+            detail={`This switch works on this phone, but Ghostex on ${machineName(machine)} is too old to keep it in step with that computer.`}
+          />
         ) : null}
 
-        {syncNotice !== null ? (
-          <NoticeCard tone={syncNotice.tone} title={syncNotice.title} detail={syncNotice.detail} />
+        {/* A refused save from a computer too old for it says so once: the update card above when the read already knew. */}
+        {syncNotice !== null && !(syncNotice.tone === 'info' && remoteState.kind === 'unsupported') ? (
+          syncNotice.tone === 'info' && machine !== null ? (
+            <UpdateComputerCard
+              machineId={machine.id}
+              detail={`This switch works on this phone, but Ghostex on ${machineName(machine)} is too old to keep it in step with that computer.`}
+            />
+          ) : (
+            <NoticeCard tone={syncNotice.tone} title={syncNotice.title} detail={syncNotice.detail} />
+          )
         ) : null}
 
         <View style={[settingsStyles.card, styles.disclosureCard]}>

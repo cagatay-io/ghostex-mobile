@@ -31,15 +31,6 @@ export const COPY_NOTICES = { details: 'Details copied', text: 'Copied', path: '
 /** What Goal & Instructions and Memory say once saved. */
 export const COORDINATOR_UPDATED_NOTICE = 'Coordinator updated';
 
-/** Make Coordinator's question. */
-export function makeCoordinatorConfirm(session: GhostexSession): { title: string; body: string; confirmLabel: string } {
-  return {
-    title: 'Make coordinator?',
-    body: `${sessionTitle(session)} keeps its conversation and keeps running: nothing restarts or interrupts it. It gets the coordinator's crown now, and its coordinator playbook arrives once its current turn is over.`,
-    confirmLabel: 'Make Coordinator',
-  };
-}
-
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

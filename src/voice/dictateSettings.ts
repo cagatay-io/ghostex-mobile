@@ -46,6 +46,15 @@ export async function readDictateEngine(
   return answer.ok && typeof answer.value.label === 'string' ? answer.value : null;
 }
 
+/**
+ * Where Hex and Superwhisper stand on `machine` (its whole Dictate overview), or null when it can't say. For the
+ * microphone's dictation choices; Settings › Voice keeps its own copy in the store below.
+ */
+export async function readDictateOverview(machine: MachineConnectionTarget): Promise<DictateOverview | null> {
+  const answer = await call<DictateOverview>(machine, 'readDictateSettings', {});
+  return answer.ok && typeof answer.value.engine?.label === 'string' ? answer.value : null;
+}
+
 export type DictateStatus = 'loading' | 'ready' | 'failed' | 'outdated';
 
 type DictateState = {

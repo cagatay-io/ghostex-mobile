@@ -89,6 +89,9 @@ function parseSessionLink(item: unknown): GhostexSessionLink | null {
     pinned: item.pinned === true,
     loading: item.loading === true,
     branch: trimmedValue(item, 'branch'),
+    base: trimmedValue(item, 'base'),
+    conflicts: item.conflicts === true,
+    watched: item.watched === true,
   };
 }
 
@@ -282,6 +285,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     isCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator',
     isMainCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator' && value.isMainCoordinator === true,
     isChief: value.isChief === true,
+    ...(value.startedByCoordinator === true ? { startedByCoordinator: true as const } : {}),
     ...(value.switchingHostMode === true ? { switchingHostMode: true } : {}),
     ...(value.nonCliMode === true ? { nonCliMode: true as const } : {}),
     gbotsChat: parseGbotsChat(value.gbotsChat),
@@ -320,6 +324,8 @@ export function parseSession(value: unknown): GhostexSession | null {
       quotaWaitState === 'blocked',
     blockedSince: trimmedValue(value, 'blockedSince') || undefined,
     blockedReason: trimmedValue(value, 'blockedSince') ? trimmedValue(value, 'blockedReason') || undefined : undefined,
+    blockedAlertedBy: trimmedValue(value, 'blockedAlertedBy') || undefined,
+    stuckHandledBy: trimmedValue(value, 'stuckHandledBy') || undefined,
     quotaResetsAt,
     quotaWaitState,
     snoozedUntil: trimmedValue(value, 'snoozedUntil'),

@@ -9,6 +9,10 @@
  * asking the computer to apply it. A theme's artwork can't show on the phone (it paints only Ghostex's own
  * artworks), so a theme with one clears the phone's artwork for its appearance rather than putting its
  * colours over an unrelated picture.
+ *
+ * A theme fills the setup it was made for (CDXC:Theming 2026-12-03 in ./setups.ts): a light theme's
+ * Colourfulness, artwork dimming and terminal background go to the Light setup's twins, and applying one never
+ * changes which appearance Ghostex uses (`sidebarTheme`). The page lists only the shown setup's themes.
  * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/theme/library.rs (the desktop's library),
  * server/src/theme/ (`communityList`).
  */
@@ -17,6 +21,7 @@ import { chatMachineLink } from '../chat/rust/machine-link';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import type { GhostexSettings } from '../settings/store';
 import { parseComputerThemeSettings } from './computerTheme';
+import { setupKey } from './setups';
 import type { ThemeRolesByAppearance } from './themeRoles';
 
 const LIST_TIMEOUT_MS = 30_000;
@@ -123,8 +128,14 @@ function firstSentence(message: string): string {
   return end === -1 ? line : line.slice(0, end + 1);
 }
 
-/** The theme's `dark.<colour>` / `light.<colour>` keys as roles, the rest as plain settings. */
-function splitChanges(changes: Readonly<Record<string, unknown>>): {
+/**
+ * The theme's `dark.<colour>` / `light.<colour>` keys as roles, the rest as plain settings in the keys of the setup
+ * it was made for (`light`): a split setting goes to its light-mode twin. `sidebarTheme` is left out.
+ */
+function splitChanges(
+  changes: Readonly<Record<string, unknown>>,
+  light: boolean,
+): {
   roles: { dark: Record<string, string>; light: Record<string, string> };
   plain: Record<string, unknown>;
 } {
@@ -135,8 +146,8 @@ function splitChanges(changes: Readonly<Record<string, unknown>>): {
     const appearance = dot === -1 ? '' : key.slice(0, dot);
     if ((appearance === 'dark' || appearance === 'light') && typeof value === 'string') {
       roles[appearance][key.slice(dot + 1)] = value;
-    } else {
-      plain[key] = value;
+    } else if (key !== 'sidebarTheme') {
+      plain[setupKey(key, light)] = value;
     }
   }
   return { roles, plain };
@@ -152,13 +163,19 @@ const PHONE_THEME_KEYS: readonly (keyof GhostexSettings)[] = [
   'customSidebarTitlebarBackgroundDarknessPercent',
   'customSidebarTitlebarLightBackgroundLightnessPercent',
   'themeSidebarContrast',
+  'themeSidebarContrastLight',
   'themeWorkAreaContrast',
+  'themeWorkAreaContrastLight',
   'windowArt',
   'windowArtLight',
   'windowArtDim',
+  'windowArtDimLight',
   'sessionChatTheme',
   'terminalColorScheme',
   'terminalBackgroundMode',
+  'terminalBackgroundModeLight',
+  'workspaceBackgroundColor',
+  'workspaceBackgroundColorLight',
   'terminalGhosttyTheme',
   'terminalGhosttyLightTheme',
 ];
@@ -166,17 +183,22 @@ const PHONE_THEME_KEYS: readonly (keyof GhostexSettings)[] = [
 /**
  * The patch Apply writes: the phone's own theme settings with the theme's on top, through the same
  * sanitizing as Copy from a computer. Theme colours the theme names replace the phone's for that
- * appearance; the others stay. A dark theme switches the phone to Dark, a light one to Light.
+ * appearance; the others stay. The theme fills its own setup, and the appearance Ghostex uses stays as it is.
  */
 export function communityThemePatch(theme: CommunityTheme, settings: GhostexSettings): Partial<GhostexSettings> {
-  const { roles, plain } = splitChanges(theme.changes);
+  const { roles, plain } = splitChanges(theme.changes, !theme.dark);
   const raw: Record<string, unknown> = {};
   for (const key of PHONE_THEME_KEYS) raw[key] = settings[key];
   raw.windowGlass = settings.windowLiveStyle === 'none' ? 'opaque' : 'frosted';
   raw.windowGlassSource = settings.windowLiveStyle === 'none' ? 'none' : 'live';
   raw.windowGlassLiveStyleDark = settings.windowLiveStyle;
   Object.assign(raw, plain);
-  raw.sidebarTheme = theme.dark ? 'dark-2' : 'plain-light';
+  if (!theme.dark) {
+    // The phone's Live background (`windowLiveStyle`) is the Dark setup's own: a light theme's glass leaves it alone.
+    raw.windowGlass = settings.windowLiveStyle === 'none' ? 'opaque' : 'frosted';
+    raw.windowGlassSource = settings.windowLiveStyle === 'none' ? 'none' : 'live';
+    raw.windowGlassLiveStyleDark = settings.windowLiveStyle;
+  }
   if (theme.hasArtwork) raw[theme.dark ? 'windowArt' : 'windowArtLight'] = 'none';
   const current: ThemeRolesByAppearance = settings.themeRoles ?? {};
   raw.themeRoles = {
@@ -198,7 +220,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /** Whether the phone's settings show `theme` now: every colour it names, and every setting the phone has. */
 export function communityThemeMatches(theme: CommunityTheme, settings: GhostexSettings): boolean {
-  const { roles, plain } = splitChanges(theme.changes);
+  const { roles, plain } = splitChanges(theme.changes, !theme.dark);
   const saved = settings.themeRoles ?? {};
   let compared = 0;
   for (const appearance of ['dark', 'light'] as const) {

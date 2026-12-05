@@ -44,8 +44,9 @@ export function useRowGap(): number {
 
 /** The space between the cards on an opened Quiet View line's rail, the body's own gap between its
  *  parts (desktop `RAIL_ROW_GAP`): an opened "3 items updated" line's work item cards sit this close,
- *  as a "1 report · 1 tool call" line's cards do (user, 2026-11-12: the gap is "ALWAYS small"). */
-export const RAIL_ROW_GAP = 8;
+ *  as a "1 report · 1 tool call" line's cards do (user, 2026-11-12: the gap is "ALWAYS small").
+ *  4pt since 2026-12-05 (the compact cards, C1 "slim": "items 4px apart instead of 9px"). */
+export const RAIL_ROW_GAP = 4;
 
 /**
  * The space between two one-line cards drawn here: the rail's `RAIL_ROW_GAP` inside an opened Quiet
