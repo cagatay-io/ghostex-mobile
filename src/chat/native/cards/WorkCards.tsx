@@ -84,6 +84,7 @@ import { STACK_GAP } from './NativeChatCards';
 import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
+import { BeingBuiltRow, BeingBuiltSheet, dockBeingBuilt } from './BeingBuilt';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { IdleLine, WorkingLine } from './WorkingCard';
@@ -431,6 +432,8 @@ export function WorkDock({
   }, [dockSessionKey, sheetKey, rows, pendingDetailsTick]);
   const snoozed = dockSnoozed(document);
   const recent = dockRecent(document);
+  // The Live pages the user asked for that are not shown yet (BeingBuilt.tsx).
+  const beingBuilt = dockBeingBuilt(document);
   // The rows the drawer shows before "See all answers" (gx-chat-core extras/recent_answers.rs).
   const recentShownValue = obj(document?.workDock)?.recentShown;
   const recentShown = typeof recentShownValue === 'number' ? recentShownValue : recent.length;
@@ -490,7 +493,7 @@ export function WorkDock({
     return null;
   }
   // With nothing docked the bar is one line: no chevron, nothing to open.
-  const collapsible = rows.length > 0 || snoozed.length > 0 || recent.length > 0;
+  const collapsible = rows.length > 0 || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = isTrue(dock, 'hidden');
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
@@ -602,6 +605,7 @@ export function WorkDock({
                     </Pressable>
                   </View>
                 ) : null}
+                {beingBuilt !== null ? <BeingBuiltRow value={beingBuilt} dispatch={dispatch} /> : null}
                 {snoozed.length > 0 ? (
                   <Pressable
                     accessibilityRole="button"
@@ -696,6 +700,7 @@ export function WorkDock({
             </ScrollView>
           ) : null}
         </Sheet>
+        <BeingBuiltSheet value={beingBuilt} dispatch={dispatch} />
         <RecentSheet view={recentView} recent={recent} chat={chat} show={setRecentView} />
         <Sheet
           visible={swipeSnoozeRow !== null && swipeSnoozeChoices.length > 0}
@@ -825,7 +830,8 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   if (
     dockRows(document).length > 0 ||
     dockSnoozed(document).length > 0 ||
-    dockRecent(document).length > 0
+    dockRecent(document).length > 0 ||
+    dockBeingBuilt(document) !== null
   ) {
     return true;
   }
