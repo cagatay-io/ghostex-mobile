@@ -1175,6 +1175,21 @@ export const BeadsCopy = localized({
   respondPlaceholder: 'Your answer',
   dismissDecision: 'Dismiss the decision',
   beadGone: 'This bead is no longer in the list.',
+  // Start work (CDXC:ProjectBoard 2026-12-05 in server/src/board_start_work_target.rs)
+  sendToCoordinator: 'Send to coordinator',
+  startNewSession: 'Start new session',
+  startWorkGoesTo: 'Start work goes to',
+  coordinatorChoice: 'Coordinator',
+  newSessionChoice: 'New session',
+  sentToCoordinator: 'Sent to coordinator',
+  coordinatorWillStart: (name: string) =>
+    name.length > 0
+      ? `${name} will start a session for it and link it to this card.`
+      : 'The coordinator will start a session for it and link it to this card.',
+  newSessionStarted: 'New session started',
+  newSessionLinked: 'It’s linked to this bead on the computer.',
+  alreadyWorkedTitle: 'Already has a session',
+  alreadyWorked: 'This bead is already being worked.',
   save: 'Save',
   cancel: 'Cancel',
   failed: {
@@ -1190,6 +1205,8 @@ export const BeadsCopy = localized({
     respond: 'Couldn’t send the answer',
     dismiss: 'Couldn’t dismiss the decision',
     show: 'Couldn’t read this bead',
+    sendToCoordinator: 'Couldn’t send it to the coordinator',
+    startNewSession: 'Couldn’t start a new session',
   },
 });
 
