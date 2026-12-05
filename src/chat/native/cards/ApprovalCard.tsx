@@ -16,7 +16,7 @@ import { str } from './json';
 import { useCardText } from './primitives';
 import { PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { AutopilotLine } from './AutopilotLine';
+import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 
 function withAlpha(hex: string, alpha: number): string {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
@@ -74,9 +74,6 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
       </View>,
     );
   }
-  if (card.autopilot !== undefined && card.autopilot !== null && !pending) {
-    body.push(<AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} />);
-  }
   if (card.reconnecting === true) {
     body.push(
       <Text key="reconnecting" style={cardText.hint}>
@@ -84,6 +81,34 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
       </Text>,
     );
   }
+  const copy =
+    summary.length > 0 ? (
+      <ToneButton
+        key="copy"
+        kind="secondary"
+        icon="copy"
+        label="Copy"
+        onPress={() => void Clipboard.setStringAsync(summary)}
+      />
+    ) : null;
+  const answers = [
+    <ToneButton
+      key="deny"
+      kind="secondary"
+      label="Deny"
+      disabled={busy}
+      onPress={() => dispatch(approvalAnswer(false))}
+    />,
+    <ToneButton
+      key="allow"
+      kind="primary"
+      label="Allow"
+      disabled={busy}
+      onPress={() => dispatch(approvalAnswer(true))}
+    />,
+  ];
+  // Autopilot's line takes the card's buttons on its own row (`AutopilotLine`); "Sending…" stays in the footer.
+  const autopilot = !pending && hasAutopilotLine(card.autopilot);
   return (
     <ToneCard
       tone="approval"
@@ -95,34 +120,11 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
-          : summary.length > 0
-            ? [
-                <ToneButton
-                  key="copy"
-                  kind="secondary"
-                  icon="copy"
-                  label="Copy"
-                  onPress={() => void Clipboard.setStringAsync(summary)}
-                />,
-              ]
-            : []
+          : autopilot
+            ? [<AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} buttons={[copy, ...answers]} />]
+            : [copy]
       }
-      footerEnd={[
-        <ToneButton
-          key="deny"
-          kind="secondary"
-          label="Deny"
-          disabled={busy}
-          onPress={() => dispatch(approvalAnswer(false))}
-        />,
-        <ToneButton
-          key="allow"
-          kind="primary"
-          label="Allow"
-          disabled={busy}
-          onPress={() => dispatch(approvalAnswer(true))}
-        />,
-      ]}
+      footerEnd={autopilot ? [] : answers}
     />
   );
 }
