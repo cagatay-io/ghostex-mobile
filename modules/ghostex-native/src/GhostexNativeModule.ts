@@ -250,6 +250,13 @@ declare class GhostexNativeModule extends NativeModule<GhostexNativeEvents> {
   playAlertSound(kind: TerminalAlertSoundKind): Promise<void>;
 
   /**
+   * Play one of the bundled notification sounds (`gxsound_<name>`, the computer's completion sounds; the list is
+   * src/notifications/sounds.ts). Rejects for a name the app does not bundle. Only in builds that bundle the sounds:
+   * the new player changed the over-the-air runtime, so JavaScript that calls it never reaches an older build.
+   */
+  playSound(name: string): Promise<void>;
+
+  /**
    * Share into Ghostex: what another app shared with Ghostex and nothing has taken yet, oldest first, and it is gone
    * from the waiting place after this. Android reads the share sheet's intent (the launch one, or the one
    * `onShareReceived` told of) and copies its files into the cache; the iPhone reads what the share extension left in
