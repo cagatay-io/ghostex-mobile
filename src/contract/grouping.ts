@@ -322,22 +322,6 @@ export type CoordinatorOlderItem = {
   inSessionGroup?: boolean;
 };
 
-/**
- * No project's quiet "New Chat" row at the end of Chats, shown even while it has no chats.
- *
- * CDXC:Projects 2026-11-27 DECISION:
- * User (Q5260 C, Q5263 A, Q5283 A): the row moved with the chats from Main Hub to No project and reads "New Chat",
- * as the desktop's (apps/desktop/src/app/native_sidebar/rows.rs `render_native_no_project_new_chat_row`). The home
- * project's heading is Sessions again.
- */
-export type HomeNewChatItem = {
-  type: 'HOME_NEW_CHAT';
-  key: string;
-  machineId: string;
-  projectKey: string;
-  collectionColor?: string;
-};
-
 export type DrawerItem =
   | StateCardItem
   | MachineHeaderItem
@@ -348,8 +332,7 @@ export type DrawerItem =
   | GroupHeaderItem
   | SessionKindLabelItem
   | SessionItem
-  | CoordinatorOlderItem
-  | HomeNewChatItem;
+  | CoordinatorOlderItem;
 
 export type DrawerItemType = DrawerItem['type'];
 
@@ -1392,24 +1375,21 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     if (allProjectSessions.length === 0) {
       // The home project's header is Ghostex AI's row; it has no empty row of its own.
       if (project?.isHome === true) return;
-      if (project?.isNoProject === true) {
-        items.push({
-          type: 'HOME_NEW_CHAT',
-          key: `home-new-chat:${projectKey}`,
-          machineId,
-          projectKey,
-          collectionColor,
-        });
-      } else {
-        items.push({
-          type: 'PROJECT_EMPTY',
-          key: `empty:${projectKey}`,
-          machineId,
-          projectKey,
-          text: SessionCopy.emptyProjectRow,
-          collectionColor,
-        });
-      }
+      /**
+       * CDXC:Projects 2026-12-05 DECISION: User, of the quiet "New Chat" row that ended No project's Chats: "remove
+       * this please from the sidebar". No project draws no start row of its own, not even while it has no chats; its
+       * header's New Chat and the New session sheet start one. Supersedes the 2026-11-27 decision that added the row
+       * (Q5260 C, Q5263 A, Q5283 A). The desktop matches (apps/desktop/src/app/native_sidebar/rows.rs).
+       */
+      if (project?.isNoProject === true) return;
+      items.push({
+        type: 'PROJECT_EMPTY',
+        key: `empty:${projectKey}`,
+        machineId,
+        projectKey,
+        text: SessionCopy.emptyProjectRow,
+        collectionColor,
+      });
       return;
     }
 
@@ -1482,8 +1462,6 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
      * ordinary "Show N more" cap cannot hide their disclosures.
      */
     const isNoProject = project?.isNoProject === true;
-    let homeChatsSectionSeen = false;
-    let homeChatsCollapsed = false;
 
     const emitSessionsWithKindLabels = (sessions: readonly GhostexSession[], groupId: string): void => {
       const labelledSections = new Set<SessionKindSection>();
@@ -1500,10 +1478,6 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
             : FOLDED_FIRST.includes(section)
               ? !expandedParkedSessionKeys.has(kindCollapseKey)
               : collapsedSessionKindKeys.has(kindCollapseKey);
-        if (section === 'sessions') {
-          homeChatsSectionSeen = true;
-          homeChatsCollapsed = kindCollapsed;
-        }
         if (!labelledSections.has(section) && !unlabelled) {
           labelledSections.add(section);
           items.push({
@@ -1527,18 +1501,6 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       }
     };
 
-    const emitHomeNewChatRow = (): void => {
-      if (!isNoProject) return;
-      if (homeChatsSectionSeen && homeChatsCollapsed) return;
-      items.push({
-        type: 'HOME_NEW_CHAT',
-        key: `home-new-chat:${projectKey}`,
-        machineId,
-        projectKey,
-        collectionColor,
-      });
-    };
-
     // Drafts, then Working, sit above the first Sessions row (gx-core sidebar_view/inputs.rs section order).
     let didEmitDraftSection = false;
     const emitDraftSection = (): void => {
@@ -1557,7 +1519,6 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
        */
       emitSessionsWithKindLabels(shownProjectSessions, legacyGroupId);
       emitDraftSection();
-      emitHomeNewChatRow();
       emitSessionsWithKindLabels(parkedSessions, '');
       emitSessionsWithKindLabels(snoozedSessions, '');
       return;
@@ -1624,7 +1585,6 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         items.push({ ...sessionItem(session, group.groupId), inSessionGroup: true });
       }
     }
-    emitHomeNewChatRow();
     emitSessionsWithKindLabels(parkedSessions, '');
     emitSessionsWithKindLabels(snoozedSessions, '');
   };
