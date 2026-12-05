@@ -1,27 +1,29 @@
 /**
- * The Connections sheet: every computer's link, problems first, each with its live route, and for a computer that
- * can't connect or is slow the plain reason and the fix. Opened from a computer's icon on the Sessions screen (or the
- * status line of a failure); Logs and Connection settings sit at its foot.
+ * The Connections sheet: every computer's link, problems first. Computers with the same problem share one box that
+ * names it and says what to do once (src/components/sessions/connectionProblems.ts); each computer is a slim row with
+ * its live route; the computers that are fine sit in a quiet list below. Opened from a computer's icon on the
+ * Sessions screen (or the status line of a failure); Logs and Connection settings sit at its foot.
  *
  * CDXC:RemoteMachines 2026-11-12 DECISION:
  * User (Q2740, Q2742): a computer that can't connect shows its own icon red, "and when they click we show the panel
  * that explains the connection stuff and has a button i can click to go switch to tailscale app to enable it on my
- * phone", with Logs to copy or send; the bottom sheet with a card per computer, problems first, was picked over a
- * small card under the icons. This replaces the amber "Tailscale isn't connected" card and the failure line's inline
- * details.
+ * phone", with Logs to copy or send; a bottom sheet, problems first, was picked over a small card under the icons.
+ * Its card per computer was replaced by problem groups on 2026-12-06 (CDXC:RemoteMachines in connectionProblems.ts).
  */
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ConnectionsCopy, FailureCopy } from '../../copy';
+import { ConnectionsCopy } from '../../copy';
 import { recentDropCount, latestRoundTrip } from '../../machines/connectionHealthModel';
+import { machineName } from '../../machines/store';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexPalette, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useFoldSheetMaxHeight } from '../common/foldAvoidance';
 import { useVerticalBarSpace } from '../common/verticalBar/VerticalBarArea';
 import { SetupButton } from '../onboarding/SetupPrimitives';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
+import { groupConnectionEntries, type ProblemGroup } from './connectionProblems';
 import { CloudGlyph, RefreshGlyph, SettingsGlyph } from './icons';
 import { SpinningLoader } from './MachineTabs';
 import type { ConnectionEntry } from './useConnectionEntries';
@@ -39,15 +41,36 @@ export type ConnectionsSheetProps = {
   onConnectionSettings: () => void;
 };
 
-/** The colour a link status draws its icon and word in. */
+/**
+ * The colour a computer's icon is drawn in for its link (the Sessions screen's icons, Settings › Connection). Can't
+ * connect is the red itself (`dangerHue`): `danger` is lightened until it reads as text, which left the icon near white
+ * on dark themes, against CDXC:RemoteMachines 2026-11-12 at the top of this file (its own icon red).
+ */
 export function linkStatusColor(status: LinkStatus, appearance: Appearance): string {
   switch (status) {
     case 'failed':
-      return appearance.danger;
+      return appearance.dangerHue;
     case 'slow':
       return appearance.working;
     case 'connected':
       return appearance.connected;
+    default:
+      return appearance.muted;
+  }
+}
+
+/**
+ * The dot on a computer's icon in the sheet: the status hue itself (`dangerHue`, the working and connected dots), not
+ * the text colours `linkStatusColor` lightens until they read as text, which leave a dot this small near white.
+ */
+function linkDotColor(status: LinkStatus, appearance: Appearance): string {
+  switch (status) {
+    case 'failed':
+      return appearance.dangerHue;
+    case 'slow':
+      return GhostexPalette.STATUS_WORKING;
+    case 'connected':
+      return GhostexPalette.STATUS_CONNECTED;
     default:
       return appearance.muted;
   }
@@ -61,6 +84,12 @@ export function LinkIcon({ entry, size, color }: { entry: ConnectionEntry; size:
     <CloudGlyph size={size} color={color} />
   );
 }
+
+/** The buttons a problem group's heading carries, and what each computer row's own button does. */
+type GroupActions = {
+  heading: { label: string; variant: 'primary' | 'secondary'; onPress: () => void; busyLabel?: string } | null;
+  row: 'remoteSettings' | 'retry';
+};
 
 export default function ConnectionsSheet({
   entries,
@@ -80,94 +109,159 @@ export default function ConnectionsSheet({
     slow: entries.filter((entry) => entry.status === 'slow').length,
     fine: entries.filter((entry) => entry.status === 'connected').length,
   };
+  const { groups, fine } = groupConnectionEntries(entries);
   const now = Date.now();
 
-  const card = (entry: ConnectionEntry) => {
-    const color = linkStatusColor(entry.status, appearance);
-    const problem = entry.status === 'failed' || entry.status === 'slow';
-    const drops = recentDropCount(entry.health, now);
-    const roundTrip = latestRoundTrip(entry.health);
+  const actionsFor = (group: ProblemGroup): GroupActions => {
+    const many = group.entries.length > 1;
+    const retryEach = () => group.entries.forEach((entry) => onRetry(entry.machine.id));
+    switch (group.kind) {
+      case 'tailscaleOff':
+        return {
+          heading: { label: ConnectionsCopy.openTailscale, variant: 'primary', onPress: onOpenTailscale },
+          row: 'remoteSettings',
+        };
+      case 'slow':
+        return {
+          heading: {
+            label: ConnectionsCopy.sendLogs,
+            variant: 'secondary',
+            onPress: () => onLogs(many ? null : group.entries[0].machine.id),
+          },
+          row: 'retry',
+        };
+      case 'busy':
+        return {
+          heading: {
+            label: many ? ConnectionsCopy.resetAll : ConnectionsCopy.resetConnection,
+            variant: 'primary',
+            onPress: retryEach,
+            busyLabel: ConnectionsCopy.retrying,
+          },
+          row: 'remoteSettings',
+        };
+      default:
+        return {
+          heading: {
+            label: many ? ConnectionsCopy.retryAll : ConnectionsCopy.retry,
+            variant: 'primary',
+            onPress: retryEach,
+            busyLabel: ConnectionsCopy.retrying,
+          },
+          row: 'remoteSettings',
+        };
+    }
+  };
+
+  /** The sentence under a group's title: what to do (a slow computer alone also says how slow). */
+  const fixFor = (group: ProblemGroup): string => {
+    if (group.kind === 'other') return group.reason ?? '';
+    const words = ConnectionsCopy.problems[group.kind];
+    const many = group.entries.length > 1;
+    if (group.kind === 'slow' && !many) {
+      const entry = group.entries[0];
+      const roundTrip = latestRoundTrip(entry.health);
+      const measure =
+        entry.health?.slowReason === 'drops' || roundTrip === null
+          ? ConnectionsCopy.slowDrops(Math.max(recentDropCount(entry.health, now), 2))
+          : ConnectionsCopy.slowRoundTrip(roundTrip);
+      return `${measure} ${words.one}`;
+    }
+    return many ? words.many : words.one;
+  };
+
+  const icon = (entry: ConnectionEntry, dotBorder: string) =>
+    entry.status === 'connecting' ? (
+      <SpinningLoader color={appearance.mutedGlyph} size={20} />
+    ) : (
+      <View style={styles.icon}>
+        <LinkIcon entry={entry} size={20} color={appearance.foreground} />
+        <View
+          style={[styles.dot, { backgroundColor: linkDotColor(entry.status, appearance), borderColor: dotBorder }]}
+        />
+      </View>
+    );
+
+  const row = (entry: ConnectionEntry, first: boolean, trailing: GroupActions['row'] | null) => {
+    const name = machineName(entry.machine);
+    const quietStatus =
+      entry.status === 'connecting' || entry.status === 'notConnected'
+        ? `${ConnectionsCopy.status[entry.status]} · `
+        : '';
     return (
-      <View key={entry.machine.id} style={styles.card}>
-        <View style={styles.cardHead}>
-          {entry.status === 'connecting' ? (
-            <SpinningLoader color={appearance.mutedGlyph} size={20} />
-          ) : (
-            <LinkIcon entry={entry} size={20} color={color} />
-          )}
-          <View style={styles.cardName}>
-            <Text numberOfLines={1} style={styles.name}>
-              {entry.name}
+      <View key={entry.machine.id}>
+        <View style={[styles.row, first ? null : styles.rowDivider]}>
+          {icon(entry, appearance.card)}
+          <View style={styles.rowMain}>
+            <Text numberOfLines={1} style={styles.rowName}>
+              {name}
             </Text>
-            <Text numberOfLines={1} style={styles.route}>
+            <Text numberOfLines={1} style={styles.rowRoute}>
+              {quietStatus}
               {entry.route}
             </Text>
           </View>
-          <Text style={[styles.status, { color }]}>{ConnectionsCopy.status[entry.status]}</Text>
+          {trailing === 'remoteSettings' ? (
+            <IconButton
+              label={ConnectionsCopy.remoteSettingsFor(name)}
+              onPress={() => onRemoteSettings(entry.machine.id)}
+            >
+              <SettingsGlyph size={15} color={appearance.foreground} />
+            </IconButton>
+          ) : trailing === 'retry' ? (
+            <IconButton
+              label={ConnectionsCopy.retryFor(name)}
+              busy={entry.retrying}
+              onPress={() => onRetry(entry.machine.id)}
+            >
+              <RefreshGlyph size={15} color={appearance.foreground} />
+            </IconButton>
+          ) : null}
         </View>
-        {problem || entry.busy ? (
-          <View style={styles.cardBody}>
-            {/* Out of channels while it also failed for another reason: its button is Reset connection, so say what that
-              does once (a busy list error already says it, unless the Tailscale line takes its place). */}
-            {entry.status === 'failed' &&
-            entry.busy &&
-            (entry.tailscaleOff || entry.reason !== FailureCopy.channelsBusy) ? (
-              <Text style={styles.why}>{FailureCopy.channelsBusy}</Text>
-            ) : null}
-            {entry.status === 'failed' ? (
-              entry.tailscaleOff ? (
-                <Text style={styles.why}>
-                  <Text style={styles.whyStrong}>{ConnectionsCopy.tailscaleOff}</Text> {ConnectionsCopy.tailscaleOffFix}
-                </Text>
-              ) : entry.reason !== null ? (
-                <Text selectable style={styles.why}>
-                  {entry.reason}
-                </Text>
-              ) : null
-            ) : entry.busy || entry.status !== 'slow' ? (
-              <Text style={styles.why}>{FailureCopy.channelsBusy}</Text>
-            ) : (
-              <Text style={styles.why}>
-                {entry.health?.slowReason === 'drops' || roundTrip === null
-                  ? ConnectionsCopy.slowDrops(Math.max(drops, 2))
-                  : ConnectionsCopy.slowRoundTrip(roundTrip)}{' '}
-                {ConnectionsCopy.slowHint}
-              </Text>
-            )}
-            <View style={styles.actions}>
-              {entry.tailscaleOff ? (
-                <SetupButton small variant="primary" label={ConnectionsCopy.openTailscale} onPress={onOpenTailscale} />
-              ) : null}
-              <SetupButton
-                small
-                variant={entry.status === 'failed' && !entry.tailscaleOff ? 'primary' : 'secondary'}
-                busy={entry.retrying}
-                label={entry.busy ? ConnectionsCopy.resetConnection : ConnectionsCopy.retry}
-                icon={<RefreshGlyph size={13} color={appearance.foreground} />}
-                onPress={() => onRetry(entry.machine.id)}
-              />
-              {entry.status === 'failed' && !entry.tailscaleOff ? (
-                <SetupButton
-                  small
-                  label={ConnectionsCopy.remoteSettings}
-                  icon={<SettingsGlyph size={13} color={appearance.foreground} />}
-                  onPress={() => onRemoteSettings(entry.machine.id)}
-                />
-              ) : null}
-              {entry.status === 'slow' ? (
-                <SetupButton small label={ConnectionsCopy.sendLogs} onPress={() => onLogs(entry.machine.id)} />
-              ) : null}
-            </View>
-          </View>
-        ) : null}
         {/* Fall back to Easy Connect for this computer (CDXC:RemotePairing 2026-11-13 in
-            machines/easyConnectRoute.ts); nothing for a computer that can't. */}
+            machines/easyConnectRoute.ts), one line; nothing for a computer that can't. */}
         <EasyConnectFallbackSwitch
+          compact
           machine={entry.machine}
-          name={entry.name}
+          name={name}
           containerStyle={styles.fallback}
           style={styles.fallbackRow}
         />
+      </View>
+    );
+  };
+
+  const group = (problem: ProblemGroup) => {
+    const actions = actionsFor(problem);
+    const heading = actions.heading;
+    const title =
+      problem.kind === 'other' ? ConnectionsCopy.problems.other.title : ConnectionsCopy.problems[problem.kind].title;
+    return (
+      <View key={`${problem.kind}:${problem.reason ?? ''}`} style={styles.box}>
+        <View style={styles.groupHead}>
+          <View style={styles.groupHeadText}>
+            <Text accessibilityRole="header" style={styles.groupTitle}>
+              {title}
+            </Text>
+            <Text selectable={problem.kind === 'other'} style={styles.groupWhy}>
+              {fixFor(problem)}
+            </Text>
+          </View>
+          {heading !== null ? (
+            <SetupButton
+              small
+              variant={heading.variant}
+              label={heading.label}
+              busy={heading.busyLabel !== undefined && problem.entries.some((entry) => entry.retrying)}
+              busyLabel={heading.busyLabel}
+              icon={
+                heading.busyLabel !== undefined ? <RefreshGlyph size={13} color={appearance.foreground} /> : undefined
+              }
+              onPress={heading.onPress}
+            />
+          ) : null}
+        </View>
+        {problem.entries.map((entry) => row(entry, false, actions.row))}
       </View>
     );
   };
@@ -185,19 +279,60 @@ export default function ConnectionsSheet({
           </Text>
           <Text style={styles.summary}>{ConnectionsCopy.summary(counts)}</Text>
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
-            {entries.map(card)}
+            {groups.map(group)}
+            {fine.length > 0 && groups.length > 0 ? (
+              <Text style={styles.quietTitle}>
+                {fine.every((entry) => entry.status === 'connected')
+                  ? ConnectionsCopy.connectedList
+                  : ConnectionsCopy.othersList}
+              </Text>
+            ) : null}
+            {fine.length > 0 ? (
+              <View style={styles.box}>{fine.map((entry, index) => row(entry, index === 0, null))}</View>
+            ) : null}
           </ScrollView>
           <View style={styles.foot}>
-            <SetupButton label={ConnectionsCopy.logs} style={styles.footButton} onPress={() => onLogs(null)} />
-            <SetupButton
-              label={ConnectionsCopy.connectionSettings}
-              style={styles.footButton}
-              onPress={onConnectionSettings}
-            />
+            <SetupButton label={ConnectionsCopy.logs} onPress={() => onLogs(null)} />
+            <SetupButton label={ConnectionsCopy.connectionSettings} onPress={onConnectionSettings} />
           </View>
         </Pressable>
       </Pressable>
     </Modal>
+  );
+}
+
+/** A square button with only a glyph (a row's Remote Settings or Retry); `label` is what a screen reader says. */
+function IconButton({
+  label,
+  busy = false,
+  onPress,
+  children,
+}: {
+  label: string;
+  busy?: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const appearance = useAppearance();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      hitSlop={6}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 32,
+        height: 32,
+        borderRadius: GhostexRadii.control,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill,
+      })}
+    >
+      {busy ? <SpinningLoader color={appearance.foreground} size={15} /> : children}
+    </Pressable>
   );
 }
 
@@ -244,74 +379,93 @@ const createStyles = (appearance: Appearance) =>
       gap: 8,
       paddingBottom: 4,
     },
-    card: {
+    box: {
       borderRadius: GhostexRadii.card,
       borderWidth: GhostexStrokeWidth,
       borderColor: appearance.border,
       backgroundColor: appearance.card,
+      overflow: 'hidden',
+    },
+    groupHead: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
       paddingHorizontal: 12,
       paddingVertical: 10,
     },
-    cardHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    cardName: {
+    groupHeadText: {
       flex: 1,
       minWidth: 0,
     },
-    name: {
+    groupTitle: {
       color: appearance.foreground,
       fontSize: 15,
       fontWeight: '600',
     },
-    route: {
+    groupWhy: {
+      color: appearance.muted,
+      fontSize: 13,
+      lineHeight: 18,
+      marginTop: 2,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+    },
+    rowDivider: {
+      borderTopWidth: GhostexStrokeWidth,
+      borderTopColor: appearance.border,
+    },
+    rowMain: {
+      flex: 1,
+      minWidth: 0,
+    },
+    rowName: {
+      color: appearance.foreground,
+      fontSize: 15,
+      fontWeight: '500',
+    },
+    rowRoute: {
       color: appearance.muted,
       fontSize: 12,
       marginTop: 1,
     },
-    status: {
-      fontSize: 12,
-      fontWeight: '600',
+    icon: {
+      width: 20,
+      height: 20,
     },
-    cardBody: {
-      marginLeft: 30,
-      marginTop: 8,
-    },
-    why: {
-      color: appearance.muted,
-      fontSize: 13,
-      lineHeight: 18,
-    },
-    whyStrong: {
-      color: appearance.foreground,
-      fontWeight: '600',
-    },
-    actions: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 10,
+    dot: {
+      position: 'absolute',
+      right: -4,
+      bottom: -3,
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      borderWidth: 2,
     },
     fallback: {
-      marginLeft: 30,
-      marginTop: 8,
-      borderTopWidth: GhostexStrokeWidth,
-      borderTopColor: appearance.border,
+      paddingLeft: 42,
+      paddingRight: 12,
+      paddingBottom: 10,
     },
     fallbackRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      paddingTop: 8,
+    },
+    quietTitle: {
+      color: appearance.muted,
+      fontSize: 12,
+      fontWeight: '600',
+      marginTop: 6,
+      marginHorizontal: 2,
     },
     foot: {
       flexDirection: 'row',
       gap: 8,
       marginTop: 12,
-    },
-    footButton: {
-      flex: 1,
     },
   });

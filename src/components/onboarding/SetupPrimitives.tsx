@@ -38,6 +38,8 @@ export type SetupButtonProps = {
   small?: boolean;
   disabled?: boolean;
   busy?: boolean;
+  /** Shown beside the spinner while `busy` ("Retrying"); without it the spinner stands alone. */
+  busyLabel?: string;
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
@@ -51,6 +53,7 @@ export function SetupButton({
   small = false,
   disabled = false,
   busy = false,
+  busyLabel,
   icon,
   style,
   accessibilityLabel,
@@ -80,23 +83,20 @@ export function SetupButton({
       ]}
       onPress={onPress}
     >
-      {busy ? (
-        <ActivityIndicator size="small" color={labelColor} />
-      ) : (
-        <>
-          <Text
-            style={[
-              buttonStyles.label,
-              { color: labelColor },
-              large ? buttonStyles.labelLarge : null,
-              small ? buttonStyles.labelSmall : null,
-            ]}
-          >
-            {label}
-          </Text>
-          {icon}
-        </>
+      {busy ? <ActivityIndicator size="small" color={labelColor} /> : null}
+      {busy && busyLabel === undefined ? null : (
+        <Text
+          style={[
+            buttonStyles.label,
+            { color: labelColor },
+            large ? buttonStyles.labelLarge : null,
+            small ? buttonStyles.labelSmall : null,
+          ]}
+        >
+          {busy ? busyLabel : label}
+        </Text>
       )}
+      {busy ? null : icon}
     </Pressable>
   );
 }
