@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { NoticeCard } from '../components/common/NoticeCard';
 import { SetupButton } from '../components/onboarding/SetupPrimitives';
 import { ApprovalsCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
@@ -19,7 +20,9 @@ import type { ApprovalRequest } from '../security/approvalPayload';
 import { approveRequest, denyRequest, listApprovals } from '../security/approvals';
 import { hasApproverKey } from '../security/approverKey';
 import { plainAsk } from '../security/plainAsk';
+import { SETTINGS_PAGE_ORDER } from './settings/pages';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
+import { useAppUpdateStore } from '../updates/appUpdateStore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Approvals'>;
 
@@ -60,7 +63,7 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
       setRequests(await listApprovals(machine));
       setError(null);
     } catch (failure) {
-      setError(`${ApprovalsCopy.loadFailed}: ${(failure as Error).message}`);
+      setError((failure as Error).message);
     }
   }, [machine]);
 
@@ -92,10 +95,41 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
-        {!hasApproverKey() ? <Text style={styles.notice}>{ApprovalsCopy.updateApp}</Text> : null}
+        {!hasApproverKey() ? (
+          <NoticeCard
+            icon="download"
+            title={ApprovalsCopy.updateAppTitle}
+            detail={ApprovalsCopy.updateAppDetail}
+            action={
+              SETTINGS_PAGE_ORDER.includes('updates')
+                ? {
+                    label: ApprovalsCopy.checkForAppUpdates,
+                    onPress: () => {
+                      void useAppUpdateStore.getState().checkForUpdates();
+                      navigation.navigate('SettingsPage', { page: 'updates' });
+                    },
+                  }
+                : null
+            }
+          />
+        ) : null}
         {notice !== null ? <Text style={styles.notice}>{notice}</Text> : null}
-        {error !== null ? <Text style={styles.notice}>{error}</Text> : null}
-        {requests.length === 0 && error === null ? <Text style={styles.empty}>{ApprovalsCopy.empty}</Text> : null}
+        {error !== null ? (
+          <NoticeCard
+            tone="error"
+            title={ApprovalsCopy.loadFailed}
+            detail={error}
+            action={{ label: ApprovalsCopy.tryAgain, onPress: () => void refresh() }}
+          />
+        ) : null}
+        {requests.length === 0 && error === null ? (
+          <NoticeCard
+            icon="shield-check"
+            title={ApprovalsCopy.emptyTitle}
+            detail={ApprovalsCopy.emptyDetail}
+            action={{ label: ApprovalsCopy.refresh, onPress: () => void refresh() }}
+          />
+        ) : null}
         {requests.map((request) => {
           // The question the computer's own card asks (`security/plainAsk.ts`); a request it
           // doesn't know keeps gxserver's sentence, who asked and its words.
@@ -165,6 +199,5 @@ const createStyles = (appearance: Appearance) =>
     },
     wordText: { fontSize: 18, fontWeight: '600', color: appearance.foreground },
     buttons: { flexDirection: 'row', gap: 8, marginTop: 6 },
-    empty: { fontSize: 15, color: appearance.muted, textAlign: 'center', marginTop: 32 },
     notice: { fontSize: 14, color: appearance.foreground },
   });

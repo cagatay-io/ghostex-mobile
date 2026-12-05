@@ -35,7 +35,6 @@ import ContextMenu, { type ContextMenuItem } from '../../components/sessions/Con
 import { ProjectMachineIcons } from '../../components/sessions/rows';
 import DelayedSendDialog from '../../components/sessions/DelayedSendDialog';
 import { FilterGlyph } from '../../components/sessions/icons';
-import { useTagFilterStore } from '../../components/sessions/tagFilterStore';
 import type { useConnectionEntries } from '../../components/sessions/useConnectionEntries';
 import ExportTranscriptSheet from '../../components/terminal/ExportTranscriptSheet';
 import { HOME_LABEL } from '../../contract/chief';
@@ -45,6 +44,7 @@ import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { recentProjectsWithoutGbots } from '../../contract/gbotsFilter';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import { NO_SUMMARY_CAPABILITIES, type GhostexMobileSummary } from '../../contract/mobileSummary';
+import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
 import { ProgressCopy, RenameCopy, SessionCopy, SessionGroupsCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
 import { useInventoryStore, type MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
@@ -55,6 +55,8 @@ import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
 import { renameInitialTitle, runSessionCommand as runSessionCommandOnMachine } from '../../sessions/sessionCommands';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
+import { currentSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
+import { currentSidebarOrganization, takesProjectSessionOrder } from '../../settingsSync/sidebarOrganization';
 import type { Appearance } from '../../theme/useAppearance';
 import { closeConfirmCopy } from './close-confirm';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
@@ -72,6 +74,7 @@ import {
 } from './session-actions';
 import type { useSessionsScreenActions } from './use-sessions-screen-actions';
 import type { useSessionsScreenMenus } from './use-sessions-screen-menus';
+import { SHOW_ONLY_TAGGED_LABEL, showOnlyTaggedItems, showOnlyTaggedRow } from './sort-filter-tags';
 import WorkLinkPicker from './work-link-picker';
 
 /** A Space or computer tile's counts for its long-press menu's subtitle (grouping.ts `tileStatusLines`). */
@@ -103,15 +106,25 @@ export type SortFilterInputs = {
   tagLabel: (tag: string) => string;
 };
 
+/** The Session order the menu shows, read from the same computer that decides whether it shows; null hides it. */
+function projectSessionOrderShown(orderSummary: GhostexMobileSummary | null): ProjectSessionOrder | null {
+  return takesProjectSessionOrder(orderSummary) ? currentSidebarOrganization(orderSummary).projectSessionOrder : null;
+}
+
 /**
  * The desktop's More › Sort & Filter (gx-core sidebar_menu/navigation.rs `more_menu`): the view switch, the list's
  * organization (synced with the computers through Sidebar organization sync) and, in the Project list, the tag
  * filter (this phone's own, as each desktop window keeps its own). The menu stays open so a pick shows at once.
  */
 function sortFilterItems(
-  { summary, hideProjects, offeredTagFilters, tagFilters, tagLabel }: SortFilterInputs,
+  { summary, hideProjects, offeredTagFilters, tagFilters }: SortFilterInputs,
   unifiedOn: boolean,
   setOverlay: (overlay: Overlay) => void,
+  /**
+   * The Project sidebar's Session order as the main computer, else the open one, has it (sessionOrderComputer.ts);
+   * null when that computer's Ghostex is older and takes none.
+   */
+  sessionOrder: ProjectSessionOrder | null,
 ): ContextMenuItem[] {
   const pinnedOrder = summary?.pinnedSessionOrder === 'recent' ? 'recent' : 'manual';
   const items: ContextMenuItem[] = [
@@ -188,6 +201,25 @@ function sortFilterItems(
         onPress: () => setSidebarSetting('sidebarHideProjectsWithoutSessions', !hideProjects),
       },
     );
+    // The Project sidebar's Session order, as the desktop's Sort & Filter lists it; none for a computer with an
+    // older Ghostex (CDXC:Sidebar 2026-12-05 in settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`).
+    if (sessionOrder !== null) {
+      items.push({ kind: 'heading', key: 'project-session-order-heading', label: 'Session order' });
+      for (const [value, label] of [
+        ['recent', 'Recent activity'],
+        ['alphabetical', 'Alphabetical'],
+        ['created', 'Created'],
+        ['manual', 'Manual'],
+      ] as const) {
+        items.push({
+          kind: 'item',
+          key: `project-session-order-${value}`,
+          label,
+          selected: sessionOrder === value,
+          onPress: () => setSidebarSetting('projectSessionOrder', value),
+        });
+      }
+    }
   }
   items.push(
     { kind: 'heading', key: 'pinned-heading', label: 'Pinned order' },
@@ -206,25 +238,12 @@ function sortFilterItems(
       onPress: () => setSidebarSetting('pinnedSessionOrder', 'recent'),
     },
   );
+  // The tag rows are their own screen, Show only tagged (CDXC:Sidebar 2026-12-05 in ./sort-filter-tags.tsx).
   if (!unifiedOn && offeredTagFilters.length > 0) {
-    items.push({ kind: 'heading', key: 'tags-heading', label: 'Show only sessions tagged' });
-    for (const tag of offeredTagFilters) {
-      items.push({
-        kind: 'item',
-        key: `tag:${tag}`,
-        label: tagLabel(tag),
-        selected: tagFilters.includes(tag),
-        onPress: () => useTagFilterStore.getState().toggle(tag),
-      });
-    }
-    if (tagFilters.length > 0) {
-      items.push({
-        kind: 'item',
-        key: 'tags-clear',
-        label: 'Clear filter',
-        onPress: () => useTagFilterStore.getState().clear(),
-      });
-    }
+    items.push(
+      { kind: 'separator', key: 'sep-tags' },
+      showOnlyTaggedRow(tagFilters.length > 0, () => setOverlay({ kind: 'sortFilterTags' })),
+    );
   }
   return items;
 }
@@ -339,7 +358,8 @@ export function SessionsScreenOverlays({
       {sessionMenu !== null ? (
         <ContextMenu
           visible={overlay.kind === 'sessionMenu'}
-          title={sessionTitle(sessionMenu.ctx.item.session)}
+          // A computer's Ghostex AI or Autopilot row reads its short name; its menu names the computer in full.
+          title={sessionMenu.ctx.item.machineFold?.title ?? sessionTitle(sessionMenu.ctx.item.session)}
           {...sessionMenuView(sessionMenu.ctx, sessionMenu.menuPath)}
           // A Cloud Box session's row holds the box's actions: the computer's session actions would
           // reach the computer, not the box (cloudBoxes/menu.tsx).
@@ -596,7 +616,24 @@ export function SessionsScreenOverlays({
           visible
           title="Sort & Filter"
           subtitle={tagFilters.length > 0 ? `Showing ${tagFilters.map(tagLabel).join(' or ')}` : undefined}
-          items={sortFilterItems(sortFilter, unified.on, setOverlay)}
+          items={sortFilterItems(
+            sortFilter,
+            unified.on,
+            setOverlay,
+            projectSessionOrderShown(currentSessionOrderComputer(machine?.id ?? null)?.summary ?? null),
+          )}
+          onClose={() => setOverlay(NONE)}
+        />
+      ) : null}
+
+      {overlay.kind === 'sortFilterTags' ? (
+        <ContextMenu
+          visible
+          title={SHOW_ONLY_TAGGED_LABEL}
+          subtitle={tagFilters.length > 0 ? `Showing ${tagFilters.map(tagLabel).join(' or ')}` : undefined}
+          items={showOnlyTaggedItems(sortFilter.summary, tagFilters, tagLabel, sidebarAppearance.foreground, () =>
+            setOverlay({ kind: 'sortFilter' }),
+          )}
           onClose={() => setOverlay(NONE)}
         />
       ) : null}

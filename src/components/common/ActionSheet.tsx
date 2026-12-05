@@ -13,8 +13,12 @@ export type ActionSheetItem = {
   label: string;
   /** Muted description line under the label. */
   detail?: string;
+  /** Keeps `detail` on one line, cut with an ellipsis. */
+  detailOneLine?: boolean;
   destructive?: boolean;
   disabled?: boolean;
+  /** The quiet "Recommended" after the label. */
+  recommended?: boolean;
   /** Set on every row of a sheet that picks one choice: the row is a radio button, on when true. */
   selected?: boolean;
   onPress: () => void;
@@ -41,6 +45,8 @@ export default function ActionSheet({ visible, title, subtitle, items, onClose }
             {...(item.detail !== undefined ? { detail: item.detail } : {})}
             destructive={item.destructive === true}
             disabled={item.disabled === true}
+            recommended={item.recommended === true}
+            detailOneLine={item.detailOneLine === true}
             {...(item.selected !== undefined ? { selected: item.selected } : {})}
             onPress={item.onPress}
           />

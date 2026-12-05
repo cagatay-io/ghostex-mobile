@@ -17,7 +17,7 @@ import { useMachinesStore } from '../../../machines/store';
 import { useCloudBoxesStore } from '../../../cloudBoxes/store';
 import { boxIdOfMachine, wakesOnSend } from '../../../cloudBoxes/types';
 import { chatMachineLink } from '../../rust/machine-link';
-import { SINGLE_LINE_CARD, SINGLE_LINE_TITLE, singleLineShell } from '../transcript/singleLineCard';
+import { SINGLE_LINE_CARD, SINGLE_LINE_TITLE, singleLineBoxedShell } from '../transcript/singleLineCard';
 import { useTranscriptTheme } from '../transcript/theme';
 import { STACK_GAP } from './NativeChatCards';
 import { Spinner } from './primitives';
@@ -81,7 +81,7 @@ export function SpinnerNotice({ title, gapBelow: bottomPad }: { title: string; g
       style={[styles.row, { paddingBottom: bottomPad }]}
       accessibilityLiveRegion="polite"
     >
-      <View style={[singleLineShell(theme), styles.card]} accessible accessibilityLabel={title}>
+      <View style={[singleLineBoxedShell(theme), styles.card]} accessible accessibilityLabel={title}>
         <View style={styles.spinner}>
           <Spinner size={SINGLE_LINE_CARD.tile.glyphSize} color={theme.muted} />
         </View>

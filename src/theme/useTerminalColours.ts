@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { useColorScheme } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { TerminalColors } from '../../modules/ghostex-native/src/GhostexNative.types';
 import { useSettingsStore } from '../settings/store';
+import { useSystemIsLight } from './setupPreview';
 import { terminalChrome, terminalColours, type TerminalChrome, type TerminalColourSettings } from './terminalColours';
 
 /**
@@ -22,16 +22,20 @@ export function useTerminalColours(): { colors: TerminalColors; chrome: Terminal
         settings.customSidebarTitlebarLightBackgroundLightnessPercent,
       themeSidebarContrast: settings.themeSidebarContrast,
       themeWorkAreaContrast: settings.themeWorkAreaContrast,
+      themeSidebarContrastLight: settings.themeSidebarContrastLight,
+      themeWorkAreaContrastLight: settings.themeWorkAreaContrastLight,
       sidebarTheme: settings.sidebarTheme,
       terminalColorScheme: settings.terminalColorScheme,
       terminalGhosttyTheme: settings.terminalGhosttyTheme,
       terminalGhosttyLightTheme: settings.terminalGhosttyLightTheme,
       importedTerminalPalettes: settings.importedTerminalPalettes,
       terminalBackgroundMode: settings.terminalBackgroundMode,
+      terminalBackgroundModeLight: settings.terminalBackgroundModeLight,
       workspaceBackgroundColor: settings.workspaceBackgroundColor,
+      workspaceBackgroundColorLight: settings.workspaceBackgroundColorLight,
     })),
   );
-  const systemIsLight = useColorScheme() === 'light';
+  const systemIsLight = useSystemIsLight();
   return useMemo(() => {
     const colors = terminalColours(settings, systemIsLight);
     return { colors, chrome: terminalChrome(colors.background) };

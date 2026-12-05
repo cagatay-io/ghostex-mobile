@@ -61,6 +61,7 @@ import {
 } from '../automations/model';
 import { Glyph } from '../chat/native/transcript/icons';
 import ActionSheet from '../components/common/ActionSheet';
+import { NoticeCard } from '../components/common/NoticeCard';
 import SegmentedStrip, { type SegmentedStripItem } from '../components/common/SegmentedStrip';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
 import { ChevronDownGlyph, RefreshGlyph } from '../components/sessions/icons';
@@ -745,6 +746,10 @@ export default function AutomationsScreen({ navigation, route }: Props) {
     </View>
   );
 
+  /** A notice's second button while there is another computer to look at. */
+  const switchComputer =
+    machines.length > 1 ? { label: AutomationsCopy.switchComputer, onPress: () => setPicking('machine') } : null;
+
   const renderBody = () => {
     if (phase.kind === 'loading' && state === null) {
       return (
@@ -756,19 +761,17 @@ export default function AutomationsScreen({ navigation, route }: Props) {
     }
     if ((phase.kind === 'unreachable' || phase.kind === 'failed') && state === null) {
       return (
-        <View style={styles.centered} accessibilityRole="alert">
-          <Text style={styles.emptyTitle}>
-            {phase.kind === 'unreachable' ? AutomationsCopy.unreachableTitle(computerName) : AutomationsCopy.loadFailedTitle}
-          </Text>
-          <Text style={styles.mutedCenter}>{phase.message}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void load()}
-            style={({ pressed }) => [styles.retryButton, pressed && styles.pickerPressed]}
-          >
-            <Text style={styles.retryLabel}>{AutomationsCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          tone="error"
+          icon={phase.kind === 'unreachable' ? 'wifi-off' : undefined}
+          title={
+            phase.kind === 'unreachable' ? AutomationsCopy.unreachableTitle(computerName) : AutomationsCopy.loadFailedTitle
+          }
+          detail={phase.message}
+          action={{ label: AutomationsCopy.tryAgain, onPress: () => void load() }}
+          secondaryAction={switchComputer}
+          style={styles.stateCard}
+        />
       );
     }
 
@@ -792,11 +795,13 @@ export default function AutomationsScreen({ navigation, route }: Props) {
           style={listEdges.scroll}
           contentContainerStyle={[styles.listContent, listEdges.content, { paddingBottom: insets.bottom + 24 }]}
           ListEmptyComponent={
-            <View style={styles.centered}>
-              <Glyph name="clock" size={28} color={appearance.muted} />
-              <Text style={styles.emptyTitle}>{AutomationsCopy.emptyAutomationsTitle}</Text>
-              <Text style={styles.mutedCenter}>{AutomationsCopy.emptyAutomationsBody(scopeLabel)}</Text>
-            </View>
+            <NoticeCard
+              icon="clock"
+              title={AutomationsCopy.emptyAutomationsTitle}
+              detail={AutomationsCopy.emptyAutomationsBody(scopeLabel)}
+              action={{ label: AutomationsCopy.refreshList, onPress: () => void load({ pull: true }) }}
+              secondaryAction={switchComputer}
+            />
           }
         />
       );
@@ -861,32 +866,28 @@ export default function AutomationsScreen({ navigation, route }: Props) {
           ) : undefined
         }
         ListEmptyComponent={
-          <View style={styles.centered}>
-            <Glyph name="clock" size={28} color={appearance.muted} />
-            <Text style={styles.emptyTitle}>
-              {activeFilter !== null
+          <NoticeCard
+            icon="clock"
+            title={
+              activeFilter !== null
                 ? AutomationsCopy.emptyFilteredUnreadTitle
                 : tab === 'triage'
                   ? AutomationsCopy.emptyTriageTitle
-                  : AutomationsCopy.emptyRunsTitle}
-            </Text>
-            <Text style={styles.mutedCenter}>
-              {activeFilter !== null
+                  : AutomationsCopy.emptyRunsTitle
+            }
+            detail={
+              activeFilter !== null
                 ? AutomationsCopy.emptyFilteredUnreadBody(filteredName)
                 : tab === 'triage'
                   ? AutomationsCopy.emptyTriageBody
-                  : AutomationsCopy.emptyRunsBody}
-            </Text>
-            {activeFilter !== null ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setRunFilter(null)}
-                style={({ pressed }) => [styles.retryButton, pressed && styles.pickerPressed]}
-              >
-                <Text style={styles.retryLabel}>{AutomationsCopy.showAllRuns}</Text>
-              </Pressable>
-            ) : null}
-          </View>
+                  : AutomationsCopy.emptyRunsBody
+            }
+            action={
+              activeFilter !== null
+                ? { label: AutomationsCopy.showAllRuns, onPress: () => setRunFilter(null) }
+                : { label: AutomationsCopy.refreshList, onPress: () => void load({ pull: true }) }
+            }
+          />
         }
       />
     );
@@ -1217,30 +1218,13 @@ const createStyles = (appearance: Appearance) =>
       paddingTop: 56,
       gap: 10,
     },
-    emptyTitle: {
-      color: appearance.foreground,
-      fontSize: 15.5,
-      fontWeight: '600',
-      textAlign: 'center',
-    },
     mutedCenter: {
       color: appearance.muted,
       fontSize: 13,
       lineHeight: 19,
       textAlign: 'center',
     },
-    retryButton: {
-      marginTop: 4,
-      paddingHorizontal: 14,
-      height: 36,
-      borderRadius: GhostexRadii.control,
-      backgroundColor: appearance.neutralFill,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    retryLabel: {
-      color: appearance.foreground,
-      fontSize: 13.5,
-      fontWeight: '600',
+    stateCard: {
+      margin: 12,
     },
   });

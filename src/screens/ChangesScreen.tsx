@@ -49,6 +49,7 @@ import {
   type LineSegment,
   type TokenKind,
 } from '../changes/model';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { GitBranchGlyph, PencilGlyph } from '../components/sessions/icons';
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { useStackScreenRail } from '../components/common/verticalBar/stackRail';
@@ -58,6 +59,7 @@ import { ChangesCopy } from '../copy';
 import { FILE_LIST_DETAIL_SIZE, FILE_LIST_NAME_SIZE, FILE_VIEWER_CODE_SIZE } from '../docs/textSizes';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
+import { UpdateComputerCard } from '../machines/UpdateComputerCard';
 import type { RootStackParamList } from '../navigation/types';
 import type { PaneBarInset } from '../panes/geometry';
 
@@ -833,6 +835,14 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
     [colors, copyLine, data, jumpToFile, styles, theme, toggleFold],
   );
 
+  const noticeInset =
+    controlInset === undefined
+      ? null
+      : {
+          marginLeft: styles.emptyCard.marginHorizontal + controlInset.left,
+          marginRight: styles.emptyCard.marginHorizontal + controlInset.right,
+        };
+
   const empty = (() => {
     if (error !== null) return null;
     if (answer === null) {
@@ -845,9 +855,12 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
     }
     if (answer.kind === 'notRepo') {
       return (
-        <View style={styles.centered}>
-          <Text style={styles.emptyTitle}>{ChangesCopy.notRepo}</Text>
-        </View>
+        <NoticeCard
+          icon="git-branch"
+          title={ChangesCopy.notRepoTitle}
+          detail={ChangesCopy.notRepo}
+          style={styles.emptyCard}
+        />
       );
     }
     if (data !== null && data.files.length === 0 && data.hiddenTests > 0) {
@@ -859,14 +872,20 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
       );
     }
     if (answer.data.files.length === 0) {
+      const uncommittedOnly = scope === 'uncommitted' || answer.data.onDefaultBranch;
       return (
-        <View style={styles.centered}>
-          <Text style={styles.emptyTitle}>
-            {scope === 'uncommitted' || answer.data.onDefaultBranch
-              ? ChangesCopy.noUncommitted
-              : ChangesCopy.noChangesAgainstBase}
-          </Text>
-        </View>
+        <NoticeCard
+          icon={uncommittedOnly ? 'circle-check' : 'git-branch'}
+          title={uncommittedOnly ? ChangesCopy.noUncommittedTitle : ChangesCopy.noChangesTitle}
+          detail={uncommittedOnly ? ChangesCopy.noUncommitted : ChangesCopy.noChangesAgainstBase}
+          // Only uncommitted changes were asked for: the whole branch may still differ from its base.
+          action={
+            scope === 'uncommitted' && !answer.data.onDefaultBranch
+              ? { label: ChangesCopy.showWholeBranch, onPress: () => changeScope('main') }
+              : null
+          }
+          style={styles.emptyCard}
+        />
       );
     }
     return null;
@@ -895,24 +914,19 @@ export function ChangesView({ machineId, projectId, projectName, navigation, con
         ) : null}
         <ScopeButton scope={scope} open={scopeOpen} onPress={() => setScopeOpen((open) => !open)} />
       </View>
-      {error !== null ? (
-        <View
-          style={[
-            styles.errorCard,
-            controlInset !== undefined && {
-              marginLeft: styles.errorCard.marginHorizontal + controlInset.left,
-              marginRight: styles.errorCard.marginHorizontal + controlInset.right,
-            },
-          ]}
-        >
-          <Text style={styles.errorTitle}>{ChangesCopy.loadFailed}</Text>
-          <Text style={styles.errorBody} selectable>
-            {error}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={refresh} style={styles.retryButton}>
-            <Text style={styles.retryText}>{ChangesCopy.retry}</Text>
-          </Pressable>
+      {error === ChangesCopy.oldCli ? (
+        // A Ghostex too old to read changes: an update card, not a read error whose Try again can't help.
+        <View style={[styles.errorCard, noticeInset]}>
+          <UpdateComputerCard machineId={machineId} detail={ChangesCopy.oldCliDetail} />
         </View>
+      ) : error !== null ? (
+        <NoticeCard
+          tone="error"
+          title={ChangesCopy.loadFailed}
+          detail={error}
+          action={{ label: ChangesCopy.tryAgain, onPress: refresh }}
+          style={[styles.errorCard, noticeInset]}
+        />
       ) : null}
       {data !== null && data.hiddenTests > 0 && data.files.length > 0 ? (
         <HiddenTestsLine count={data.hiddenTests} onShow={() => setHideTests(false)} />
@@ -1131,29 +1145,8 @@ const useStyles = themedStyles((t) => ({
   centered: { alignItems: 'center', gap: 10, paddingHorizontal: 28, paddingTop: 56 },
   emptyTitle: { color: t.foreground, fontSize: 15, fontWeight: '600', textAlign: 'center' },
   muted: { color: t.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  errorCard: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    padding: 14,
-    gap: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: t.border,
-    backgroundColor: t.cardBackground,
-  },
-  errorTitle: { color: t.foreground, fontSize: 14, fontWeight: '600' },
-  errorBody: { color: t.muted, fontSize: 13, lineHeight: 18 },
-  retryButton: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: t.neutralFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  retryText: { color: t.foreground, fontSize: 13, fontWeight: '600' },
+  errorCard: { marginHorizontal: 12, marginBottom: 8 },
+  emptyCard: { marginHorizontal: 12, marginTop: 12 },
   toast: {
     position: 'absolute',
     alignSelf: 'center',

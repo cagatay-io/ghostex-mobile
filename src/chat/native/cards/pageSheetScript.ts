@@ -172,7 +172,7 @@ export type PageMessage =
   /** gxserver refused the answers (anything but stored, already stored, or a 5xx). */
   | { type: 'sendEnded' }
   /** What the page had not saved yet ({@link PENDING_DRAFT_SCRIPT}), `null` when nothing. */
-  | { type: 'draft'; draft: Record<string, unknown> | null }
+  | { type: 'draft'; draft: Record<string, unknown> | null; editedAt: number | null }
   /** A box's microphone was pressed, Escape cancelled it, or Restore was pressed (`pageDictation.ts`). */
   | { type: 'dictate'; action: PageDictateAction }
   /** A softened JPEG of the active theme artwork generated once in the WebView (`pageArtBackdrop.ts`). */
@@ -180,14 +180,17 @@ export type PageMessage =
 
 /**
  * Asks the page for its draft that has not reached gxserver yet (`ghostex.__pending()`,
- * server/src/visual_pages/theme.rs), when the sheet closes or the page moves to a new phone port, so
- * nothing typed during a dropped link goes with the WebView (pageDrafts.ts keeps it).
- * A page from an older gxserver has no such call and answers `null`.
+ * server/src/visual_pages/theme.rs) and the time of its last edit (`__pendingAt()`), when the sheet
+ * closes, the page moves to a new phone port or the app goes to the background, so nothing typed
+ * during a dropped link goes with the WebView (pageDrafts.ts keeps it). A page from an older gxserver
+ * has no such calls and answers `null`.
  */
 export const PENDING_DRAFT_SCRIPT = `(() => {
   let draft = null;
+  let editedAt = null;
   try { draft = window.ghostex && typeof ghostex.__pending === 'function' ? ghostex.__pending() : null; } catch (_) {}
-  try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'draft', draft })); } catch (_) {}
+  try { editedAt = draft && typeof ghostex.__pendingAt === 'function' ? ghostex.__pendingAt() : null; } catch (_) {}
+  try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'draft', draft, editedAt })); } catch (_) {}
 })();
 true;`;
 
@@ -257,7 +260,11 @@ export function readPageMessage(payload: string): PageMessage | null {
     });
     return index === null ? null : { type: 'images', images, index };
   }
-  if (message.type === 'draft') return { type: 'draft', draft: record(message.draft) };
+  if (message.type === 'draft') {
+    const editedAt =
+      typeof message.editedAt === 'number' && Number.isFinite(message.editedAt) ? message.editedAt : null;
+    return { type: 'draft', draft: record(message.draft), editedAt };
+  }
   if (message.type === 'sending') return typeof message.body === 'string' ? { type: 'sending', body: message.body } : null;
   if (message.type === 'sendEnded') return { type: 'sendEnded' };
   if (message.type === 'dictate') {

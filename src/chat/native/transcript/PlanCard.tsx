@@ -6,7 +6,7 @@
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { Json } from '../../rust/document';
 import { Glyph } from '../cards/icons';
@@ -23,9 +23,11 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import { openTranscriptMenu } from './transcriptMenuStore';
+import { chatTextSheet } from './chatText';
 
 /** Every plan card in `plans`, stacked. */
 export function PlanCards({ plans }: { plans: Json | undefined }) {
@@ -94,7 +96,7 @@ function PlanCard({ plan }: { plan: JsonRecord }) {
         <FoldChevron open={open} size={12} color={theme.muted} />
       </Pressable>
       {open ? (
-        <View style={[styles.body, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+        <View style={[styles.body, singleLineOpenBody(theme)]}>
           <Markdown text={str(plan, 'markdown')} references={plan.references} color={theme.prose} />
         </View>
       ) : null}
@@ -102,7 +104,7 @@ function PlanCard({ plan }: { plan: JsonRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   stack: { gap: 8 },
   header: {
     flexDirection: 'row',
@@ -113,5 +115,5 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, minWidth: 0 },
   action: { width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  body: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
+  body: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
 });

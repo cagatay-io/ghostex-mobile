@@ -23,6 +23,7 @@ import { SingleLineTile } from '../transcript/singleLineCard';
 import { CardButton, CardHeader, StatusCard, useCardText } from './primitives';
 import { ApprovalCard } from './ApprovalCard';
 import { useEchoedText } from './useEchoedText';
+import { AutopilotLine } from './AutopilotLine';
 
 /**
  * The share of the window (of a chat in a pane: the chat's own height, `chatPlacement`) the cards band above the
@@ -213,6 +214,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
           {card.reconnecting === true ? <Text style={cardText.hint}>{RECONNECTING_NOTE}</Text> : null}
         </View>
       )}
+      <AutopilotLine line={card.autopilot} dispatch={dispatch} />
     </AskCard>
   );
 }

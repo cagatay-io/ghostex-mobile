@@ -89,6 +89,7 @@ import UsageScreen from './src/screens/UsageScreen';
 import AccountsScreen from './src/accounts/AccountsScreen';
 import CliProxyStatusScreen from './src/accounts/CliProxyStatusScreen';
 import ApprovalsScreen from './src/screens/ApprovalsScreen';
+import ImportChatsScreen from './src/screens/ImportChatsScreen';
 import LinkComputersScreen from './src/screens/LinkComputersScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
@@ -102,6 +103,7 @@ import { useWebPreviewStore } from './src/webPreview/store';
 import {
   AddProjectCopy,
   ApprovalsCopy,
+  ImportChatsCopy,
   AutomationsCopy,
   BeadsCopy,
   ChangesCopy,
@@ -362,6 +364,7 @@ export default function App() {
                   <Stack.Screen name="Accounts" component={AccountsScreen} options={{ title: AccountsCopy.title }} />
                   <Stack.Screen name="CliProxyStatus" component={CliProxyStatusScreen} options={{ title: 'CLIProxyAPI' }} />
                   <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: ApprovalsCopy.open }} />
+                  <Stack.Screen name="ImportChats" component={ImportChatsScreen} options={{ title: ImportChatsCopy.title }} />
                   <Stack.Screen
                     name="LinkComputers"
                     component={LinkComputersScreen}

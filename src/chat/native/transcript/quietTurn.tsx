@@ -13,6 +13,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { QuietTurnLook } from '../../rust/document';
 import { useTranscriptEnv } from './context';
 import { SINGLE_LINE_CARD } from './singleLineCard';
+import { chatTextSheet } from './chatText';
 
 export const QuietTurnContext = createContext<QuietTurnLook | null>(null);
 
@@ -32,7 +33,7 @@ export function QuietTurnMark({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   mark: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   markText: { fontSize: SINGLE_LINE_CARD.pill.textSize, lineHeight: SINGLE_LINE_CARD.pill.lineHeight, flexShrink: 0 },
   markRule: { flex: 1, height: StyleSheet.hairlineWidth },

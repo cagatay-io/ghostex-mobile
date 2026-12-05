@@ -68,6 +68,7 @@ import { secretRequestOpen } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, modeInModelPill, modeLook, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
+import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
   commitPendingDraftSend,
@@ -93,6 +94,7 @@ import type { UnifiedProjectChoice } from '../../../contract/unified/choices';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../../machines/store';
 import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
+import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { QueueList } from './QueueList';
 import { createDraftReferenceParser, type ComposerReference } from './references';
@@ -101,6 +103,7 @@ import { StatusLine, statusLineReserved } from './StatusLine';
 import { Suggestions } from './Suggestions';
 import { useComposerMotion } from './useComposerMotion';
 import { DictationBar, DictationCard, unavailableProblem } from './DictationBar';
+import { PhoneDictationSheet } from './PhoneDictationSheet';
 import { toneLook } from '../cards/ToneCard';
 import { dictationClock, useDictation } from './useDictation';
 import { engineStatusLine, type DictateEngine } from '../../../voice/dictateModel';
@@ -219,10 +222,13 @@ export function dictationMenuRows({
   engine,
   previous,
   machineLabel,
+  onPhone = false,
 }: {
   voiceInMic: boolean;
   voiceLit: boolean;
   engine: DictateEngine | null;
+  /** Dictate on this phone is on: the phone's recognizer transcribes, not the computer's engine. */
+  onPhone?: boolean;
   previous: { durationMs: number; createdAt: number } | null;
   /** The chat's computer by name ("your computer" when unknown). */
   machineLabel: string;
@@ -242,7 +248,13 @@ export function dictationMenuRows({
    * their row, shown on a tap (`InfoHint`); a tap on the row still runs it. An engine that is not ready keeps its
    * line in view: it says why the mic is dimmed and what to do.
    */
-  if (engine !== null) {
+  if (onPhone) {
+    rows.push({
+      heading: true,
+      label: 'This phone',
+      info: 'Transcribes on this phone. Turn it off in Settings › Voice.',
+    });
+  } else if (engine !== null) {
     const status = engineStatusLine(engine, machineLabel);
     rows.push({
       heading: true,
@@ -309,6 +321,7 @@ export function NativeComposer({
 }: NativeComposerProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
+  const glassFills = useChatGlassFills(P);
   // A chat in a pane slot: the compact form (see the head of this file).
   const compact = useChatPlacement().inPane;
   const serves = useCallback(
@@ -979,6 +992,7 @@ export function NativeComposer({
         engine: dictation.engine,
         previous,
         machineLabel: machineLabel ?? 'your computer',
+        onPhone: dictation.onPhone,
       });
       setMenu({ kind: 'rows', title: 'Dictate', rows });
     });
@@ -1245,6 +1259,7 @@ export function NativeComposer({
           ) : null}
           {document !== null ? <FilesLinksCard filesLinks={document.filesLinks} dispatch={dispatch} /> : null}
           {document?.suggestions ? <Suggestions data={document.suggestions} dispatch={dispatch} /> : null}
+          {document?.savedCopy ? <SavedCopyLine notice={document.savedCopy} dispatch={dispatch} /> : null}
           {document?.runLocation ? <RunLocationRow row={document.runLocation} dispatch={dispatch} /> : null}
           {attachError !== null ? (
             <DictationCard
@@ -1262,7 +1277,7 @@ export function NativeComposer({
             failure={dictation.failure}
             retrying={dictation.retrying}
             onShare={dictation.canShare ? () => void dictation.share() : undefined}
-            engine={dictation.engine?.label ?? null}
+            engine={dictation.onPhone ? 'This phone' : (dictation.engine?.label ?? null)}
             fix={dictation.fix}
             problem={unavailableProblem(dictation.unavailable, machineLabel)}
             recordingId={dictation.recordingId}
@@ -1272,6 +1287,16 @@ export function NativeComposer({
             onRetry={() => void dictation.retry()}
             onFix={() => {
               // Open settings: the computer's Voice settings, where the engine, Install Hex and the keys are.
+              if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
+            }}
+          />
+          <PhoneDictationSheet
+            visible={dictation.choices}
+            computer={machineLabel ?? 'Your computer'}
+            onClose={dictation.closeChoices}
+            onUsePhone={() => void dictation.dictateOnPhone()}
+            onSetUpHex={() => {
+              // Set up Hex: the computer's Voice settings, where Install Hex and its steps are.
               if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
             }}
           />
@@ -1362,7 +1387,11 @@ export function NativeComposer({
             KeyboardLiftedView hands over as `bottom`), so nothing floats. What the box holds is unchanged.
           */}
           <View
-            style={[styles.dock, focused ? styles.dockFocused : null, { paddingBottom: bottom }]}
+            style={[
+              styles.dock,
+              focused ? styles.dockFocused : null,
+              { paddingBottom: bottom, backgroundColor: glassFills.composerBackground },
+            ]}
             onLayout={(event: LayoutChangeEvent) => measureFrame('cardTop', event.nativeEvent.layout.y)}
           >
             <View style={styles.card}>
@@ -1472,6 +1501,10 @@ export function NativeComposer({
                             }}
                             onCaret={setCaret}
                             onHoldQuote={holdQuote}
+                            onLongPaste={(pasted, before, start, end) => {
+                              if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
+                              chat.attachLongPaste(pasted, before, start, end);
+                            }}
                             onImages={(event) => {
                               if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
                               receiveImages(event);
@@ -1596,9 +1629,11 @@ export function NativeComposer({
                                 ? 'Stop dictating'
                                 : !dictation.ready
                                   ? `Dictate isn't ready on ${machineLabel ?? 'your computer'}`
-                                  : dictation.engine !== null
-                                    ? `Dictate · ${dictation.engine.label}`
-                                    : 'Dictate'
+                                  : dictation.onPhone
+                                    ? 'Dictate · This phone'
+                                    : dictation.engine !== null
+                                      ? `Dictate · ${dictation.engine.label}`
+                                      : 'Dictate'
                             }
                             dimmed={!dictation.ready && !dictation.listening}
                             pressed={dictation.listening}

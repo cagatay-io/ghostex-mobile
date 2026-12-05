@@ -15,7 +15,8 @@
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import StateCard from '../../components/common/StateCard';
+import { NoticeCard } from '../../components/common/NoticeCard';
+import type { GlyphName } from '../../chat/native/cards/icons';
 import type { MenuAnchor } from '../../components/sessions/ContextMenu';
 import type { DrawerBlock, ProjectCardBlock } from '../../components/sessions/drawerModel';
 import { projectFoldSections } from '../../components/sessions/projectFold';
@@ -37,7 +38,6 @@ import { SessionKindLabelRow } from '../../components/sessions/SectionKindLabelR
 import { ChiefPlaceholderRow } from '../../components/sessions/ChiefRow';
 import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import GbotsRows from '../../components/sessions/GbotsRows';
-import { MessagePlusGlyph } from '../../components/sessions/icons';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
@@ -89,7 +89,10 @@ export type DrawerBlockActions = {
   openHomeChiefMenu: (machineId: string, header: ProjectHeaderItem) => void;
   /** Main Hub's long press: what it is, Start Chief of Staff before its first open, the project's options. */
   homeMenu: (machineId: string, header: ProjectHeaderItem) => void;
+  /** A state card's main button (its label is the item's `actionHint`). */
   stateCard: (machineId: string, item: StateCardItem) => void;
+  /** An empty list's Try again: reads the computer again. */
+  stateCardRetry: (machineId: string) => void;
   workChipActions: (machineId: string, item: SessionItem) => WorkChipActions | undefined;
   /** Main Hub's GBots section (GbotsRows.tsx): fold its heading (`headingKey`) or a bot (its `projectKey`). */
   toggleGbotsHeading: (machineId: string, headingKey: string) => void;
@@ -140,7 +143,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   const { block, actions, summary, selectedSessionKey } = props;
   const ink = useSidebarInk();
   const tree = treeInkStyles(ink);
-  const homeNewChatStyles = homeNewChatInkStyles(ink);
   const machineId = block.machineId;
   const linksDisplay = sessionLinksDisplay(summary?.sidebarSessionLinks);
   const dimSleeping = summary?.dimSleepingSessions === true;
@@ -199,31 +201,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
             onPress={() => actions.createProjectTerminal(...acting(header))}
           />
         );
-      case 'HOME_NEW_CHAT': {
-        const primary = props.primaryAgent(header);
-        return (
-          <View key={child.key} style={styles.homeNewChatBlock}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="New Chat in No project"
-              style={({ pressed }) => [styles.homeNewChatRow, pressed ? homeNewChatStyles.pressed : null]}
-              onPress={() => {
-                // The header's computer (`acting`): the list's own, as the one No project starts there (Q313).
-                const [onMachine, onHeader] = acting(header);
-                if (primary !== null) actions.launchPrimary(onMachine, onHeader, primary);
-                else actions.agentMenu(onMachine, onHeader);
-              }}
-            >
-              <View style={styles.homeNewChatIcon}>
-                <MessagePlusGlyph size={ds(14)} color={ink.muted} />
-              </View>
-              <Text style={[styles.homeNewChatLabel, homeNewChatStyles.label]} numberOfLines={1}>
-                New Chat
-              </Text>
-            </Pressable>
-          </View>
-        );
-      }
       case 'SESSION':
         return sessionRow(child, undefined, treeAnchor);
       case 'SESSION_KIND_LABEL':
@@ -480,20 +457,58 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   if (item.type === 'STATE_CARD') {
     if (props.hideStateCard(item)) return null;
     return (
-      <StateCard
-        title={item.title}
-        body={item.body}
-        actionHint={item.actionHint}
-        onPress={() => actions.stateCard(machineId, item)}
-      />
+      <View style={styles.stateCard}>
+        <NoticeCard
+          icon={STATE_CARD_ICON[item.variant]}
+          title={item.title}
+          detail={item.body}
+          action={
+            item.actionHint.length > 0
+              ? { label: item.actionHint, onPress: () => actions.stateCard(machineId, item) }
+              : null
+          }
+          // An empty list (not the tag filter's, whose button clears it) can also be read again.
+          secondaryAction={
+            item.variant === 'empty' && item.tagFilter !== true
+              ? { label: 'Try again', onPress: () => actions.stateCardRetry(machineId) }
+              : null
+          }
+        />
+      </View>
     );
   }
   if (item.type === 'PROJECT_EMPTY') return <ProjectEmptyRow text={item.text} />;
-  if (item.type === 'SESSION') return tileColumns === null ? sessionRow(item) : tileRow(item.key, [item], tileColumns);
+  // The Autopilot list's rows stand on their own, where a project's open rows sit (drawerModel.ts `autopilotBlocks`).
+  if (item.type === 'SESSION')
+    return tileColumns === null ? (
+      <View style={styles.loneRow}>{sessionRow(item)}</View>
+    ) : (
+      tileRow(item.key, [item], tileColumns)
+    );
+  if (item.type === 'COORDINATOR_OLDER')
+    return (
+      <View style={styles.loneRow}>
+        <SessionListToggleRow
+          label={item.label}
+          threadDepth={item.depth + 1}
+          passingLines={item.passingLines}
+          onPress={() => actions.toggleCoordinatorOlder(machineId, item.coordinatorKey)}
+        />
+      </View>
+    );
   return null;
 }
 
+const STATE_CARD_ICON: Record<StateCardItem['variant'], GlyphName> = {
+  noMachines: 'device-desktop',
+  connecting: 'loader',
+  failure: 'wifi-off',
+  empty: 'inbox',
+};
+
 const styles = StyleSheet.create({
+  /** A state card keeps the rows' side inset. */
+  stateCard: { paddingHorizontal: 6, paddingVertical: 8 },
   /*
    * render.rs: a top-level project block is padded 18px on the left (the header box reaches back
    * 15px of it for its chevron), 5px on the right and 10px below.
@@ -516,34 +531,15 @@ const styles = StyleSheet.create({
   projectInCollectionOpen: {
     marginBottom: ds(7),
   },
+  /* A row with no project around it, on the pixels it has under a top-level project. */
+  loneRow: {
+    paddingLeft: ds(18 + 3),
+    paddingRight: ds(5 + 3),
+  },
   /* rows.rs: the open rows, 3px in from each side (session_list.rs SESSION_INSET_X) and 3px below. */
   rows: {
     paddingHorizontal: ds(3),
     paddingBottom: ds(3),
-  },
-  homeNewChatBlock: {
-    marginTop: ds(1),
-  },
-  homeNewChatRow: {
-    height: TOUCH_ROW_HEIGHT,
-    paddingLeft: ds(5),
-    paddingRight: ds(6),
-    borderRadius: ds(5),
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ds(6),
-  },
-  homeNewChatIcon: {
-    width: ds(15),
-    height: ds(15),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  homeNewChatLabel: {
-    flex: 1,
-    fontSize: ds(15.5),
-    fontWeight: '300',
-    lineHeight: ds(20),
   },
   /* session_group_tree.rs `reach_left`: the fold reaches 12px left so the tree line sits inside it. */
   fold: {
@@ -600,13 +596,6 @@ const styles = StyleSheet.create({
 
 /** The tree line in the list's ink (session_group_tree.rs `line_color`). */
 const treeInkStyles = inkStyleSheets((ink) => StyleSheet.create({ line: { backgroundColor: ink.threadLine } }));
-
-const homeNewChatInkStyles = inkStyleSheets((ink) =>
-  StyleSheet.create({
-    label: { color: ink.muted },
-    pressed: { backgroundColor: ink.light ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)' },
-  }),
-);
 
 /** A computer's name, as Ghostex AI's row before its first open shows it (CDXC:Chief 2026-11-27, Q5287 B). */
 function homeMachineLabel(machineId: string): string | undefined {

@@ -8,6 +8,7 @@ import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
 import CrashReportsPage from './CrashReportsPage';
 import ConnectionPage from './ConnectionPage';
+import CoordinatorsPage from './CoordinatorsPage';
 import DictateLanguagePage from './DictateLanguagePage';
 import KeyboardPage from './KeyboardPage';
 import NotificationsPage from './NotificationsPage';
@@ -88,6 +89,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ConnectionPage />;
     case 'sync':
       return <SyncPage />;
+    case 'coordinators':
+      return <CoordinatorsPage />;
     case 'autopilot':
       return <AutopilotPage />;
     case 'collab':

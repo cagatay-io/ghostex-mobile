@@ -11,7 +11,7 @@
  * row. Supersedes the outlined row with its own footer.
  */
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { Json, ProjectedMessage } from '../../rust/document';
 import { SideAnswer } from '../cards/SideQuestionCard';
@@ -26,10 +26,12 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { Glyph } from '../cards/icons';
 import { useDisclosure } from './state';
 import { openTranscriptMenu } from './transcriptMenuStore';
+import { chatTextSheet } from './chatText';
 
 /** The gap under a side question at Message spacing Default (desktop `side_question.rs`). */
 const GAP_BELOW = 13;
@@ -79,7 +81,7 @@ export function SideQuestionRow({ message }: { message: ProjectedMessage }) {
           {time.length > 0 ? <Text style={[styles.time, { color: theme.muted }]}>{time}</Text> : null}
         </Pressable>
         {open ? (
-          <View style={[styles.body, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+          <View style={[styles.body, singleLineOpenBody(theme)]}>
             {answer.length > 0 ? (
               <SideAnswer
                 dispatch={dispatch}
@@ -96,7 +98,7 @@ export function SideQuestionRow({ message }: { message: ProjectedMessage }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   row: { paddingBottom: GAP_BELOW },
   header: {
     flexDirection: 'row',
@@ -107,6 +109,6 @@ const styles = StyleSheet.create({
   },
   question: { flex: 1, minWidth: 0 },
   time: { flexShrink: 0, fontSize: 12, lineHeight: 16 },
-  body: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
+  body: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
   note: { fontSize: 13 },
 });

@@ -13,7 +13,9 @@ import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { PanesCopy } from '../copy';
+import { canOpenNewSession, openNewSession } from '../screens/sessions-screen/newSessionOpener';
 import { useInventoryStore } from '../inventory/store';
 import { machineNameById } from '../machines/store';
 import { SidebarPalette } from '../theme/palette';
@@ -70,7 +72,12 @@ export default function AgentsPane({ machineId, controlInset, onPick }: AgentsPa
         </View>
       ) : null}
       {summary !== null && sessions.length === 0 ? (
-        <Text style={styles.empty}>{PanesCopy.agentsEmpty(machineNameById(machineId))}</Text>
+        <NoticeCard
+          icon="inbox"
+          title={PanesCopy.agentsEmptyTitle}
+          detail={PanesCopy.agentsEmpty(machineNameById(machineId))}
+          action={canOpenNewSession() ? { label: 'New session', onPress: openNewSession } : null}
+        />
       ) : null}
       {chips.length > 0 ? (
         <View style={styles.summary} accessibilityRole="summary" accessibilityLabel={PanesCopy.agentsSummary}>
@@ -110,7 +117,6 @@ const createStyles = (appearance: Appearance) =>
     list: { flex: 1, backgroundColor: appearance.background },
     content: { padding: PADDING, gap: 12 },
     pending: { alignItems: 'center', paddingVertical: 16 },
-    empty: { color: appearance.muted, fontSize: 15, paddingHorizontal: 4 },
     summary: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     chip: {
       flexDirection: 'row',

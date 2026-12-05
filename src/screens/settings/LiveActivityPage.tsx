@@ -2,6 +2,7 @@ import { LiveActivityCopy, NotificationsCopy } from '../../copy';
 import { DemoCopy } from '../../demo/copy';
 import { isDemoMachine } from '../../demo/identity';
 import { useMachinesStore } from '../../machines/store';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { useComputersNeedingUpdate } from '../../notifications/liveActivity';
 import { LIVE_ACTIVITY_PUSH_SUPPORTED } from '../../notifications/liveActivityPushStore';
 import { useSettingsStore } from '../../settings/store';
@@ -32,7 +33,13 @@ export default function LiveActivityPage() {
       {demoOn ? <Caption>{DemoCopy.liveActivityNote}</Caption> : null}
       {enabled ? (
         <>
-          {outdated.length > 0 ? <Caption>{LiveActivityCopy.needsUpdate(outdated)}</Caption> : null}
+          {outdated.map((computer) => (
+            <UpdateComputerCard
+              key={computer.id}
+              machineId={computer.id}
+              detail={LiveActivityCopy.needsUpdate(computer.name)}
+            />
+          ))}
           <Caption>{LiveActivityCopy.onCaption}</Caption>
           {LIVE_ACTIVITY_PUSH_SUPPORTED ? (
             <SettingToggle settingKey="liveActivityLockedUpdates" label={LiveActivityCopy.lockedUpdatesToggle} />
