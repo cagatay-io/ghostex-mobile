@@ -478,7 +478,24 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
     );
   }
   if (item.type === 'PROJECT_EMPTY') return <ProjectEmptyRow text={item.text} />;
-  if (item.type === 'SESSION') return tileColumns === null ? sessionRow(item) : tileRow(item.key, [item], tileColumns);
+  // The Autopilot list's rows stand on their own, where a project's open rows sit (drawerModel.ts `autopilotBlocks`).
+  if (item.type === 'SESSION')
+    return tileColumns === null ? (
+      <View style={styles.loneRow}>{sessionRow(item)}</View>
+    ) : (
+      tileRow(item.key, [item], tileColumns)
+    );
+  if (item.type === 'COORDINATOR_OLDER')
+    return (
+      <View style={styles.loneRow}>
+        <SessionListToggleRow
+          label={item.label}
+          threadDepth={item.depth + 1}
+          passingLines={item.passingLines}
+          onPress={() => actions.toggleCoordinatorOlder(machineId, item.coordinatorKey)}
+        />
+      </View>
+    );
   return null;
 }
 
@@ -513,6 +530,11 @@ const styles = StyleSheet.create({
   },
   projectInCollectionOpen: {
     marginBottom: ds(7),
+  },
+  /* A row with no project around it, on the pixels it has under a top-level project. */
+  loneRow: {
+    paddingLeft: ds(18 + 3),
+    paddingRight: ds(5 + 3),
   },
   /* rows.rs: the open rows, 3px in from each side (session_list.rs SESSION_INSET_X) and 3px below. */
   rows: {

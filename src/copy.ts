@@ -306,6 +306,8 @@ export const SessionCopy = localized({
   browserKindLabel: 'Browser',
   pinnedKindLabel: 'Pinned',
   autopilotKindLabel: 'Autopilot',
+  /** The Space row's Autopilot tile (components/sessions/SpaceTabs.tsx): what a tap on it does. */
+  autopilotTileHint: 'Shows only Autopilot. Tap again for your projects.',
   draftsKindLabel: 'Drafts',
   parkedKindLabel: 'Parked',
   workingKindLabel: 'Working',

@@ -44,6 +44,7 @@ import { COMMAND_ICONS } from '../../assets/tablerIcons.generated';
 import { ACTIVE_SPACE_COLOR, ACTIVE_SPACE_ICON, ACTIVE_SPACE_ID } from '../../spaces/activeProjects';
 import { OTHER_SIDEBAR_SPACE_ICON, OTHER_SIDEBAR_SPACE_ID, OTHER_SIDEBAR_SPACE_LABEL } from '../../spaces/otherSpace';
 import { tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
+import { SessionCopy } from '../../copy';
 import type { SpaceRowItem } from '../../spaces/spaceFilter';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { inkStyleSheets, SIDEBAR_BACKGROUND, useSidebarInk, type SidebarInk } from './rows';
@@ -102,6 +103,7 @@ export default function SpaceTabs({
   onSpaceMenu,
   leading,
   spacesShown = true,
+  autopilot,
   style,
 }: {
   /** The machine's own Spaces, in order; the star leads them and Other is appended here. */
@@ -119,8 +121,13 @@ export default function SpaceTabs({
    * follow, as the desktop's row leads with it (CDXC:Workspaces 2026-11-20).
    */
   leading?: ReactNode;
-  /** False when the computer has no Spaces and the row is there only for `leading`. */
+  /** False when the computer has no Spaces and the row is there only for `leading` or `autopilot`. */
   spacesShown?: boolean;
+  /**
+   * The Autopilot tile, after `leading` (drawerModel.ts `autopilotBlocks`, CDXC:Autopilot 2026-12-05 there): absent
+   * while no computer has an Autopilot row. `counts` is what its rows wait on the user for.
+   */
+  autopilot?: { shown: boolean; counts: TileStatusCounts; onPress: () => void };
   /** Overrides for the row's own box. */
   style?: StyleProp<ViewStyle>;
 }) {
@@ -155,7 +162,9 @@ export default function SpaceTabs({
       style={[styles.scroll, style]}
     >
       {leading}
-      {leading !== undefined && items.length > 0 ? <View style={styles.divider} /> : null}
+      {leading !== undefined && (autopilot !== undefined || items.length > 0) ? <View style={styles.divider} /> : null}
+      {autopilot !== undefined ? <AutopilotTile autopilot={autopilot} styles={styles} ink={ink} /> : null}
+      {autopilot !== undefined && items.length > 0 ? <View style={styles.divider} /> : null}
       {items.map((item, index) => {
         const selected = item.spaceId === selectedSpaceId;
         // The hairline before the first of another workspace's Spaces (the desktop's 1x16 between the groups).
@@ -212,6 +221,47 @@ export default function SpaceTabs({
         );
       })}
     </ScrollView>
+  );
+}
+
+/** The Autopilot tile: a Space tile with the plane (the desktop rail's Autopilot icon), selected while it is shown. */
+function AutopilotTile({
+  autopilot,
+  styles,
+  ink,
+}: {
+  autopilot: NonNullable<Parameters<typeof SpaceTabs>[0]['autopilot']>;
+  styles: ReturnType<typeof spaceStyles>;
+  ink: SidebarInk;
+}): ReactElement {
+  const Icon = COMMAND_ICONS.plane ?? COMMAND_ICONS.stack;
+  // Like a Space tile, its dot shows only while its rows are not on screen.
+  const hasStatus = !autopilot.shown && tileStatusColor(autopilot.counts) !== null;
+  const name = SessionCopy.autopilotKindLabel;
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={hasStatus ? [name, ...tileStatusLines(autopilot.counts)].join(', ') : name}
+      accessibilityHint={SessionCopy.autopilotTileHint}
+      accessibilityState={{ selected: autopilot.shown }}
+      onPress={autopilot.onPress}
+      style={({ pressed }) => [
+        styles.tile,
+        autopilot.shown ? styles.tileSelected : null,
+        pressed && !autopilot.shown ? styles.tilePressed : null,
+      ]}
+    >
+      <View style={hasStatus ? styles.iconWithStatus : null}>
+        <Icon size={SPACE_ICON_SIZE} color={ink.muted} />
+      </View>
+      {hasStatus ? (
+        <TileCornerDot
+          counts={autopilot.counts}
+          ringColor={ink.light ? '#FFFFFF' : SIDEBAR_BACKGROUND}
+          border={GhostexStrokeWidth}
+        />
+      ) : null}
+    </Pressable>
   );
 }
 

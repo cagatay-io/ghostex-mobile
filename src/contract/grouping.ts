@@ -15,6 +15,7 @@ import {
   needsUserOnly,
   nestCoordinatorThreads,
   staysUnderCoordinator,
+  parentKey as threadParentKey,
   type CoordinatorBadge,
   type RowNesting,
 } from './coordinatorTree';
@@ -233,8 +234,11 @@ export type GroupHeaderItem = {
  */
 export type MachineFoldInfo = {
   role: 'machine';
+  /** The computer's short name (machines/computerShortNames.ts), which the row reads. */
   machineLabel: string;
   machineId: string;
+  /** What the row is with the computer's full name ("Ghostex AI on Mohamad's MacBook Pro (2)"): its menu's title. */
+  title: string;
 };
 
 export type SessionItem = {
@@ -926,7 +930,50 @@ export type DrawerBuildInput = {
   expandedCoordinatorKeys?: ReadonlySet<string>;
   /** Coordinators whose older threads the user listed, by coordinatorRowKey() (persisted per machine). */
   expandedCoordinatorOlderKeys?: ReadonlySet<string>;
+  /**
+   * Autopilot's rows (its supervisors and the threads they started) in the Project list: `apart` leaves them out of
+   * Ghostex AI's card, `only` lists them alone, Ghostex AI's card open and nothing else around them (the Autopilot
+   * list, CDXC:Autopilot 2026-12-05 in components/sessions/drawerModel.ts). Absent, they stay in Ghostex AI's
+   * Autopilot section.
+   */
+  autopilotRows?: 'apart' | 'only';
 };
+
+/**
+ * Whether a session of `summary` is one of Autopilot's rows (`autopilotRowKeys`), which only the Autopilot list and its
+ * tile count, never a Space tile or the Active projects star.
+ */
+export function isAutopilotRowOf(
+  summary: Pick<GhostexMobileSummary, 'projects' | 'sessions'>,
+): (session: GhostexSession) => boolean {
+  const ids = new Set(summary.projects.filter(isAutopilotProject).map((project) => project.projectId));
+  if (ids.size === 0) return () => false;
+  const keys = autopilotRowKeys(summary.sessions, ids);
+  return (session) => keys.has(coordinatorRowKey(session));
+}
+
+/**
+ * Autopilot's rows by coordinatorRowKey(): its supervisors (`autopilotSupervisorProject` sessions) and every thread
+ * nested under one, as gx-core chief.rs `is_autopilot_row` takes them.
+ */
+export function autopilotRowKeys(sessions: readonly GhostexSession[], autopilotIds: ReadonlySet<string>): Set<string> {
+  const keys = new Set(
+    sessions.filter((session) => autopilotIds.has(session.projectId)).map((session) => coordinatorRowKey(session)),
+  );
+  if (keys.size === 0) return keys;
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const session of sessions) {
+      const key = coordinatorRowKey(session);
+      const parent = threadParentKey(session);
+      if (!keys.has(key) && parent !== null && keys.has(parent)) {
+        keys.add(key);
+        grew = true;
+      }
+    }
+  }
+  return keys;
+}
 
 /** Puts each expanded coordinator's "N older threads" row after the last row of its tree. */
 function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
@@ -1171,6 +1218,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     expandedCoordinatorOlderKeys = new Set<string>(),
     nowMs = Date.now(),
     activeSessionId = null,
+    autopilotRows,
   } = input;
   // A GBot's folder and chats are drawn under Main Hub (contract/gbots.ts), never as a project (contract/gbotsFilter.ts).
   // Autopilot's supervisor projects are never drawn as projects either; their sessions are lifted into Main Hub's
@@ -1184,6 +1232,10 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     autopilotIds.size > 0
       ? visibleSessions(input.summary.sessions).filter((session) => autopilotIds.has(session.projectId))
       : [];
+  const autopilotKeys =
+    autopilotRows === undefined
+      ? new Set<string>()
+      : autopilotRowKeys(visibleSessions(input.summary.sessions), autopilotIds);
   const summary = withoutGbots(input.summary);
   const isActive = (session: GhostexSession): boolean => session.sessionId === activeSessionId;
   const badges = coordinatorBadges(summary.sessions, summary.capabilities, nowMs);
@@ -1253,10 +1305,18 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const items: DrawerItem[] = [];
 
   const emitProject = (projectKey: string, collectionColor?: string): void => {
-    const allProjectSessions = sessionsByProjectKey.get(projectKey);
-    if (allProjectSessions === undefined) return;
-    const first = allProjectSessions.length > 0 ? allProjectSessions[0] : null;
+    const bucketSessions = sessionsByProjectKey.get(projectKey);
+    if (bucketSessions === undefined) return;
     const project = projectKey.startsWith('id:') ? (projectById.get(projectKey.slice(3)) ?? null) : null;
+    // The Autopilot list draws Ghostex AI's card alone; Autopilot's rows were lifted (and its threads folded) into it.
+    if (autopilotRows === 'only' && project?.isHome !== true) return;
+    const allProjectSessions =
+      autopilotRows === undefined || project?.isHome !== true
+        ? bucketSessions
+        : bucketSessions.filter(
+            (session) => autopilotKeys.has(coordinatorRowKey(session)) === (autopilotRows === 'only'),
+          );
+    const first = allProjectSessions.length > 0 ? allProjectSessions[0] : null;
 
     const projectId = project !== null ? project.projectId : first === null ? '' : first.projectId;
     const projectTitle =
@@ -1334,7 +1394,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const loneSessionsSection = ownSections.size === 1 && ownSections.has('sessions');
     const shownProjectSessions = projectSessions.filter((session) => !isFolded(session));
 
-    const collapsed = !expandedProjectKeys.has(projectKey);
+    const collapsed = !expandedProjectKeys.has(projectKey) && autopilotRows !== 'only';
     const merged = copiesOf.get(projectKey);
     const folders = merged !== undefined ? projectCopies(merged, allProjectSessions) : null;
     items.push({
@@ -1470,15 +1530,17 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         if (section === 'sessions') emitDraftSection();
         const kindCollapseKey = sessionKindCollapseKey(projectKey, section);
         const unlabelled = section === 'sessions' && loneSessionsSection;
-        // Drafts, Working, Parked and Snoozed start folded (gx-core sidebar_view/inputs.rs).
-        const kindCollapsed = unlabelled
-          ? false
-          : section === 'drafts'
-            ? !expandedDraftSessionKeys.has(kindCollapseKey)
-            : FOLDED_FIRST.includes(section)
-              ? !expandedParkedSessionKeys.has(kindCollapseKey)
-              : collapsedSessionKindKeys.has(kindCollapseKey);
-        if (!labelledSections.has(section) && !unlabelled) {
+        // Drafts, Working, Parked and Snoozed start folded (gx-core sidebar_view/inputs.rs). The Autopilot list has no
+        // headings: every row shows.
+        const kindCollapsed =
+          unlabelled || autopilotRows === 'only'
+            ? false
+            : section === 'drafts'
+              ? !expandedDraftSessionKeys.has(kindCollapseKey)
+              : FOLDED_FIRST.includes(section)
+                ? !expandedParkedSessionKeys.has(kindCollapseKey)
+                : collapsedSessionKindKeys.has(kindCollapseKey);
+        if (!labelledSections.has(section) && !unlabelled && autopilotRows !== 'only') {
           labelledSections.add(section);
           items.push({
             type: 'SESSION_KIND_LABEL',
