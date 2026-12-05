@@ -22,6 +22,7 @@ import { relayedCards } from './relayedApprovals';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { CARD_TEXT_SIZE } from './primitives';
 import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
+import { AutopilotLine } from './AutopilotLine';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
   SINGLE_LINE_CARD,
@@ -117,13 +118,18 @@ export function RelayedApprovalCard({
               {error}
             </Text>
           ) : null,
+          // Autopilot's line, as on the thread's own card.
+          card.autopilot ? <AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} /> : null,
         ].filter(Boolean),
         busy,
       )}
       footerStart={
         busy
           ? [<PendingAnswerNote key="pending" words="Sending…" />]
-          : [
+          : // While Autopilot's line shows, the core sends no "Only you can answer this".
+            str(card, 'note').length === 0
+            ? []
+            : [
               <Pressable
                 key="open"
                 accessibilityRole="link"
