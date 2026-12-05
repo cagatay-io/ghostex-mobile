@@ -165,6 +165,7 @@ const appDeps: DeepLinkDeps = {
       if (route.name === 'Terminal') navigationRef.navigate('Terminal', route.params);
       else if (route.name === 'Voice') navigationRef.navigate('Voice');
       else if (route.name === 'Accounts') navigationRef.navigate('Accounts', route.params);
+      else if (route.name === 'Approvals') navigationRef.navigate('Approvals', route.params);
       else
         navigationRef.navigate({
           name: 'ScanCode',

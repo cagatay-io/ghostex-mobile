@@ -29,6 +29,7 @@ import { readPairingCode } from '../machines/pairingCodes';
 
 const SESSION_LINK = 'ghostex://session';
 const ACCOUNTS_LINK = 'ghostex://accounts';
+const APPROVALS_LINK = 'ghostex://approvals';
 
 export type SessionLinkView = 'question';
 
@@ -46,6 +47,28 @@ export function accountsDeepLink(machineId?: string): string {
   return machineId !== undefined && machineId.length > 0
     ? `${ACCOUNTS_LINK}?machineId=${encodeURIComponent(machineId)}`
     : ACCOUNTS_LINK;
+}
+
+/**
+ * CDXC:Security 2026-12-05 DECISION:
+ * User ("Yes, add the push"): a computer pushes its paired phones a waiting request that lets a new device or computer
+ * in (pairing and server link requests only); tapping it only opens that computer's Approvals page, never approves, and
+ * the notification has no approve action. gxserver sends `data.url` `ghostex://approvals` (it doesn't know the phone's
+ * id for it); the tap adds the push's own `machineId` (`openTapped` in notifications/feedStore.ts). A link for a
+ * computer this phone hasn't saved opens nothing.
+ * SEE-ALSO: server/src/audit/notify.rs in the Ghostex repo (which waiting requests push).
+ */
+export function approvalsDeepLink(machineId: string): string {
+  return `${APPROVALS_LINK}?machineId=${encodeURIComponent(machineId)}`;
+}
+
+/** Parses `ghostex://approvals[?machineId=...]`, or null for any other link. */
+export function parseApprovalsLink(url: string): { machineId: string | null } | null {
+  if (url !== APPROVALS_LINK && !url.startsWith(`${APPROVALS_LINK}?`) && !url.startsWith(`${APPROVALS_LINK}/`)) {
+    return null;
+  }
+  const machineId = queryParam(url, 'machineId');
+  return { machineId: machineId !== null && machineId.length > 0 ? machineId : null };
 }
 
 /** Parses `ghostex://accounts[?machineId=...]`, or null for any other link. */
@@ -156,6 +179,7 @@ export type DeepLinkDeps = {
       | { name: 'Terminal'; params: TerminalRoute }
       | { name: 'Voice' }
       | { name: 'Accounts'; params: { machineId: string } }
+      | { name: 'Approvals'; params: { machineId: string } }
       | { name: 'ScanCode'; url: string },
     current?: () => boolean,
   ): void;
@@ -301,6 +325,21 @@ function openAccounts(
   deps.navigate({ name: 'Accounts', params: { machineId } }, current);
 }
 
+/** A saved computer's Approvals page, and nothing else: approving there stays the person's own tap. */
+function openApprovals(
+  link: { machineId: string | null },
+  deps: DeepLinkDeps,
+  current: (() => boolean) | undefined,
+): void {
+  if (current?.() === false) return;
+  if (!deps.storesReady()) {
+    deps.later(() => openApprovals(link, deps, current));
+    return;
+  }
+  if (link.machineId === null || deps.machine(link.machineId) === undefined) return;
+  deps.navigate({ name: 'Approvals', params: { machineId: link.machineId } }, current);
+}
+
 /**
  * Handles one incoming link (cold start or while running); links the app does not own are ignored. `current`: see
  * `openSession` (a tapped notification's opening); links from outside the app and attention-list rows have none.
@@ -320,6 +359,11 @@ export function handleDeepLink(
   const accounts = parseAccountsLink(url);
   if (accounts !== null) {
     openAccounts(accounts, deps, current);
+    return;
+  }
+  const approvals = parseApprovalsLink(url);
+  if (approvals !== null) {
+    openApprovals(approvals, deps, current);
     return;
   }
   const pairing = readPairingCode(url);
