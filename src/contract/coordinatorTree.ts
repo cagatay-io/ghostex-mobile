@@ -222,7 +222,8 @@ export function coordinatorRowKey(session: Pick<GhostexSession, 'projectId' | 's
   return JSON.stringify([session.projectId, session.sessionId]);
 }
 
-function parentKey(session: GhostexSession): string | null {
+/** The coordinatorRowKey() of the row a session nests under (its coordinator, else its lead), or `null`. */
+export function parentKey(session: GhostexSession): string | null {
   if ((session.coordinatorProjectId ?? '').length > 0 && (session.coordinatorSessionId ?? '').length > 0) {
     return JSON.stringify([session.coordinatorProjectId, session.coordinatorSessionId]);
   }

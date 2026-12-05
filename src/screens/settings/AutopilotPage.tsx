@@ -902,7 +902,7 @@ function AutopilotBody({
         <SettingsSection name="settings:autopilot:supervisor">
           <LinkRow
             title="Open supervisor"
-            description="Its chat, under Autopilot in Ghostex AI."
+            description="Its chat, also under the Autopilot tile next to your Spaces."
             onPress={() => openDeepLink(sessionDeepLink({ machineId: machine.id, sessionId: supervisorSession }))}
           />
         </SettingsSection>

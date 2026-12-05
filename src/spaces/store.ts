@@ -14,6 +14,12 @@ type SpacesState = {
   hydrated: boolean;
   /** Raw stored ids; a Space id or the reserved "other". */
   selectedSpaceIdByMachine: Record<string, string>;
+  /**
+   * The list shows Autopilot's rows alone (the Space row's Autopilot tile, components/sessions/drawerModel.ts
+   * `autopilotBlocks`) for this run; picking a Space turns it off.
+   */
+  autopilotShown: boolean;
+  showAutopilot: (shown: boolean) => void;
   hydrate: () => Promise<void>;
   selectSpace: (machineId: string, spaceId: string) => void;
   /** Drop a removed machine's selection so the map cannot grow forever. */
@@ -38,6 +44,11 @@ function persistedRecord(raw: string | null): Record<string, string> {
 export const useSpacesStore = create<SpacesState>()((set, get) => ({
   hydrated: false,
   selectedSpaceIdByMachine: {},
+  autopilotShown: false,
+
+  showAutopilot: (shown) => {
+    if (get().autopilotShown !== shown) set({ autopilotShown: shown });
+  },
 
   hydrate: async () => {
     if (get().hydrated) return;
@@ -46,6 +57,7 @@ export const useSpacesStore = create<SpacesState>()((set, get) => ({
   },
 
   selectSpace: (machineId, spaceId) => {
+    if (get().autopilotShown) set({ autopilotShown: false });
     if (get().selectedSpaceIdByMachine[machineId] === spaceId) return;
     const next = { ...get().selectedSpaceIdByMachine, [machineId]: spaceId };
     set({ selectedSpaceIdByMachine: next });

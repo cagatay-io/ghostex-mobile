@@ -358,7 +358,8 @@ export function SessionsScreenOverlays({
       {sessionMenu !== null ? (
         <ContextMenu
           visible={overlay.kind === 'sessionMenu'}
-          title={sessionTitle(sessionMenu.ctx.item.session)}
+          // A computer's Ghostex AI or Autopilot row reads its short name; its menu names the computer in full.
+          title={sessionMenu.ctx.item.machineFold?.title ?? sessionTitle(sessionMenu.ctx.item.session)}
           {...sessionMenuView(sessionMenu.ctx, sessionMenu.menuPath)}
           // A Cloud Box session's row holds the box's actions: the computer's session actions would
           // reach the computer, not the box (cloudBoxes/menu.tsx).

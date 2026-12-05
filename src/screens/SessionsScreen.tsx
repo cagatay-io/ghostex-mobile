@@ -56,6 +56,7 @@ import { useOpenProjectDraftsOnArrival } from '../components/sessions/useDraftAr
 import { useSessionListClock } from '../components/sessions/useSessionListClock';
 import ContextMenu, { type ContextMenuItem } from '../components/sessions/ContextMenu';
 import {
+  autopilotEntryStatus,
   buildDrawerList,
   hideProjectsWithoutSessions,
   hidesProjectsWithoutSessions,
@@ -123,7 +124,12 @@ import { recentProjectsWithoutGbots } from '../contract/gbotsFilter';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
-import { countTileStatus, machineSessionCounts, sessionItemCoordinatorKey } from '../contract/grouping';
+import {
+  countTileStatus,
+  isAutopilotRowOf,
+  machineSessionCounts,
+  sessionItemCoordinatorKey,
+} from '../contract/grouping';
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
@@ -246,6 +252,8 @@ export default function SessionsScreen({ navigation }: Props) {
   const needsYou = useNeedsYouCount();
   const selectedSpaceIdByMachine = useSpacesStore((state) => state.selectedSpaceIdByMachine);
   const selectSpace = useSpacesStore((state) => state.selectSpace);
+  const autopilotShown = useSpacesStore((state) => state.autopilotShown);
+  const showAutopilot = useSpacesStore((state) => state.showAutopilot);
   const selectedWorkspaceIdByMachine = useWorkspacesStore((state) => state.selectedWorkspaceIdByMachine);
   const selectWorkspace = useWorkspacesStore((state) => state.selectWorkspace);
   const recentWorkspaceIdsByMachine = useWorkspacesStore((state) => state.recentWorkspaceIdsByMachine);
@@ -559,9 +567,10 @@ export default function SessionsScreen({ navigation }: Props) {
       const summary = inventory.summary;
       if (summary == null) return [];
       const collections = collectionIdByProjectId(summary);
+      const isAutopilotRow = isAutopilotRowOf(summary);
       return filterSummaryForActiveProjects(summary, { nowMs: spaceCountsNowMs, focusedSessionId: null }, (projectId) =>
         collections.get(projectId),
-      ).sessions;
+      ).sessions.filter((session) => !isAutopilotRow(session));
     });
     return {
       ...counts,
@@ -615,6 +624,20 @@ export default function SessionsScreen({ navigation }: Props) {
           tag),
     [selectedSummary?.customSessionTags],
   );
+  /*
+   * The Space row's Autopilot tile (drawerModel.ts `autopilotBlocks`, CDXC:Autopilot 2026-12-05 there): `null` hides it
+   * while no computer has an Autopilot row, and the list is the Project list again.
+   */
+  const autopilotStatus = useMemo(
+    () => (machine === null ? null : autopilotEntryStatus({ machines, inventoriesByMachineId }, machine.id)),
+    [machine, machines, inventoriesByMachineId],
+  );
+  const autopilotOn = autopilotShown && autopilotStatus !== null;
+  /** Each computer's picked short name, which its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts). */
+  const pickedShortNames = useMemo(
+    () => Object.fromEntries(Object.entries(computerIconFacts).map(([id, facts]) => [id, facts.shortName ?? null])),
+    [computerIconFacts],
+  );
   const entries = useMemo(
     () =>
       buildDrawerList({
@@ -629,6 +652,8 @@ export default function SessionsScreen({ navigation }: Props) {
         workspaceIdOf,
         tagFilters,
         tagFilterLabel: tagFilters.map(tagLabel).join(' or '),
+        autopilot: autopilotOn,
+        pickedShortNames,
         collapse: {
           expandedProjectsByMachine: collapse.expandedProjectsByMachine,
           expandedCollectionsByMachine: collapse.expandedCollectionsByMachine,
@@ -660,6 +685,8 @@ export default function SessionsScreen({ navigation }: Props) {
       sessionListNowMs,
       spaceCountsNowMs,
       selectedSessionKey,
+      autopilotOn,
+      pickedShortNames,
     ],
   );
 
@@ -1638,10 +1665,16 @@ export default function SessionsScreen({ navigation }: Props) {
       {extensionPanels.active ? null : unified.on ? (
         // The Unified list's header stands where the Workspace and Space tiles stand: its filter narrows by them.
         unified.header
-      ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile) ? (
+      ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile || autopilotStatus !== null) ? (
         <SpaceTabs
           spaces={spaceItems}
-          selectedSpaceId={selectedSpaceId}
+          // While the Autopilot list shows, no Space is the one shown.
+          selectedSpaceId={autopilotOn ? '' : selectedSpaceId}
+          autopilot={
+            autopilotStatus === null
+              ? undefined
+              : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) }
+          }
           countsBySpaceId={spaceCounts}
           onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
           activeProjects={activeProjects}

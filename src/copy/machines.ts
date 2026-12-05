@@ -320,6 +320,17 @@ export const ComputerPageCopy = localized({
 export const EditMachineCopy = localized({
   save: 'Save',
   cancel: 'Cancel',
+  /**
+   * The computer's short name, which its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts), kept by
+   * the computer itself so every phone and computer shows the same one.
+   */
+  shortName: {
+    label: 'Short name',
+    hint: 'Shown on Ghostex AI and Autopilot. Leave it empty to use the name in grey.',
+    notSaved: 'Name not saved',
+    older: 'That computer runs an older Ghostex. Update Ghostex there, then try again.',
+    failed: 'Ghostex couldn’t reach that computer. Try again when it’s connected.',
+  },
   connectionLabel: 'Connection',
   connectionTailscaleLabel: 'Connection · Tailscale',
   /** Pairing v2 (GitHub #495): what this computer has paired, with one-tap Remove. */

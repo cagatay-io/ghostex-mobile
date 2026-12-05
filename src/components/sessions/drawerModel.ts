@@ -13,21 +13,28 @@
 
 import {
   buildDrawerItems,
+  countTileStatus,
+  isAutopilotRowOf,
+  NO_TILE_STATUS,
   stateCardItem,
   type CollectionHeaderItem,
   type DrawerItem,
+  type MachineFoldInfo,
   type ProjectHeaderItem,
   type SessionItem,
+  type TileStatusCounts,
 } from '../../contract/grouping';
+import { CHIEF_LABEL } from '../../contract/chief';
+import { computerShortName } from '../../machines/computerShortNames';
 import { coordinatorRowKey } from '../../contract/coordinatorTree';
 import { creatingCopy, mergeComputers, type MergedComputers } from '../../contract/mergedComputers';
 import { matchesTagFilters } from '../../contract/sessionTagList';
 import { effectiveSessionTag } from '../../contract/sessionTags';
 import { gbotsSection, type GbotsSectionModel } from '../../contract/gbots';
-import type { GhostexMobileSummary } from '../../contract/mobileSummary';
+import { visibleSessions, type GhostexMobileSummary } from '../../contract/mobileSummary';
 import { StateCardCopy } from '../../copy';
 import type { MachineInventory } from '../../inventory/store';
-import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
+import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import { ACTIVE_SPACE_ID } from '../../spaces/activeProjects';
 import { filterSummaryForSpace } from '../../spaces/spaceFilter';
 import { filterSummaryForWorkspace } from '../../workspaces/workspaceFilter';
@@ -81,6 +88,10 @@ export type DrawerListInput = {
   /** The tag filter's labels, for its empty card ("No sessions tagged Bug."). */
   tagFilterLabel?: string;
   collapse: DrawerCollapseInput;
+  /** The Autopilot list (`autopilotBlocks`) in place of the Project list. */
+  autopilot?: boolean;
+  /** Each computer's picked short name (machines/computerIcons.ts `shortName`), by machine id. */
+  pickedShortNames?: Readonly<Record<string, string | null | undefined>>;
 };
 
 /**
@@ -204,6 +215,7 @@ function machineBlocks(
   selectedSessionKey: string | null,
   tagFilters?: readonly string[],
   tagFilterLabel?: string,
+  pickedShortNames?: DrawerListInput['pickedShortNames'],
 ): DrawerBlock[] {
   const label = machineDisplayLabel(machine);
   if (inventory === undefined || (inventory.summary === null && !inventory.hasLoaded)) {
@@ -256,6 +268,7 @@ function machineBlocks(
       expandedParkedSessionKeys: new Set(collapse.expandedParkedSessionKeysByMachine?.[machine.id] ?? []),
       expandedCoordinatorKeys: new Set(collapse.expandedCoordinatorsByMachine?.[machine.id] ?? []),
       expandedCoordinatorOlderKeys: new Set(collapse.expandedCoordinatorOlderByMachine?.[machine.id] ?? []),
+      autopilotRows: 'apart',
     }),
   );
   if (items.length === 0) {
@@ -269,7 +282,7 @@ function machineBlocks(
   }
   return withGbotsSection(
     // One computer: its Ghostex AI and Autopilot rows still read the computer's name (`nameHomeMachineRows`).
-    nameHomeMachineRows(blocksFromItems(machine.id, items), machine.id, [machine]),
+    nameHomeMachineRows(blocksFromItems(machine.id, items), machine.id, [machine], pickedShortNames),
     machine.id,
     inventory.summary,
     collapse,
@@ -353,6 +366,7 @@ export function buildDrawerList(input: DrawerListInput): DrawerBlock[] {
     ];
   }
   const machine = machines.find((entry) => entry.id === selectedMachineId) ?? machines[0];
+  if (input.autopilot === true) return autopilotBlocks(input, machine);
   const merged = everyComputerList(input, machine);
   if (merged !== null) return mergedBlocks(input, machine, merged);
   return machineBlocks(
@@ -365,6 +379,7 @@ export function buildDrawerList(input: DrawerListInput): DrawerBlock[] {
     input.selectedSessionKey ?? null,
     input.tagFilters,
     input.tagFilterLabel,
+    input.pickedShortNames,
   );
 }
 
@@ -608,6 +623,7 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
       expandedParkedSessionKeys: new Set(collapse.expandedParkedSessionKeysByMachine?.[selected.id] ?? []),
       expandedCoordinatorKeys: new Set(collapse.expandedCoordinatorsByMachine?.[selected.id] ?? []),
       expandedCoordinatorOlderKeys: new Set(collapse.expandedCoordinatorOlderByMachine?.[selected.id] ?? []),
+      autopilotRows: 'apart',
     }),
   );
   if (items.length === 0) {
@@ -621,7 +637,12 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
     selected.id,
     (machineId) => input.inventoriesByMachineId[machineId]?.summary ?? null,
   );
-  const namedBlocks = nameHomeMachineRows(blocksFromItems(selected.id, restored), selected.id, input.machines);
+  const namedBlocks = nameHomeMachineRows(
+    blocksFromItems(selected.id, restored),
+    selected.id,
+    input.machines,
+    input.pickedShortNames,
+  );
   return withGbotsSection(
     namedBlocks,
     selected.id,
@@ -642,10 +663,24 @@ function nameHomeMachineRows(
   blocks: DrawerBlock[],
   leadMachineId: string,
   machines: readonly MachineRecord[],
+  pickedShortNames: DrawerListInput['pickedShortNames'] = {},
 ): DrawerBlock[] {
-  const machineLabel = (machineId: string): string => {
-    const record = machines.find((entry) => entry.id === machineId);
-    return record === undefined ? machineId : machineDisplayLabel(record);
+  /*
+   * CDXC:RemoteMachines 2026-12-05 SEE-ALSO: the user's decision in packages/gx-core/src/computer_short_names.rs
+   * ("Short computer names for Ghostex AI threads too please and let the user pick those names please"): each row
+   * reads its computer's short name, and its long-press menu's title keeps the full name.
+   */
+  const machineFold = (item: SessionItem): MachineFoldInfo => {
+    // The computer's own name (`machineName`, without the Easy Connect mark the list's labels carry).
+    const record = machines.find((entry) => entry.id === item.machineId);
+    const full = record === undefined ? item.machineId : machineName(record);
+    const what = item.session.isChief ? CHIEF_LABEL : AUTOPILOT_SUPERVISOR_LABEL;
+    return {
+      role: 'machine',
+      machineLabel: computerShortName(full, pickedShortNames[item.machineId]),
+      machineId: item.machineId,
+      title: `${what} on ${full}`,
+    };
   };
   const subtreeEnd = (items: readonly DrawerItem[], rootIdx: number): number => {
     let sub = rootIdx + 1;
@@ -711,9 +746,7 @@ function nameHomeMachineRows(
         moved.add(sub);
         const item = children[sub];
         rows.push(
-          sub === idx && item.type === 'SESSION' && named.has(idx)
-            ? { ...item, machineFold: { role: 'machine', machineLabel: machineLabel(item.machineId), machineId: item.machineId } }
-            : item,
+          sub === idx && item.type === 'SESSION' && named.has(idx) ? { ...item, machineFold: machineFold(item) } : item,
         );
       }
     }
@@ -756,4 +789,118 @@ function nameHomeMachineRows(
     if (block.kind === 'collection') return { ...block, projects: block.projects.map(nameCard) };
     return block;
   });
+}
+
+/** What an Autopilot supervisor row is, in its menu's title once the row reads its computer's name (gx-core chief.rs). */
+const AUTOPILOT_SUPERVISOR_LABEL = 'Autopilot supervisor';
+
+/**
+ * The computers the Autopilot list reads: the selected one, and every other one connected now, as the one list of
+ * every computer reads them (`everyComputerList`).
+ */
+function autopilotComputers(
+  input: Pick<DrawerListInput, 'machines' | 'inventoriesByMachineId'>,
+  selectedId: string | null,
+): GhostexMobileSummary[] {
+  return input.machines.flatMap((machine) => {
+    const inventory = input.inventoriesByMachineId[machine.id];
+    const summary = inventory?.summary ?? null;
+    if (summary === null || (machine.id !== selectedId && inventory?.lastError !== null)) return [];
+    return [summary];
+  });
+}
+
+/**
+ * The Autopilot entry above the list (SessionsScreen.tsx): `null` while no computer has an Autopilot row, which hides
+ * it; else what its rows wait on the user for (a question, an approval, a red or a pink row), which its dot shows.
+ * Working and background work are left out: the entry's dot only asks for the user.
+ */
+export function autopilotEntryStatus(
+  input: Pick<DrawerListInput, 'machines' | 'inventoriesByMachineId'>,
+  selectedId: string | null,
+): TileStatusCounts | null {
+  let total: TileStatusCounts | null = null;
+  for (const summary of autopilotComputers(input, selectedId)) {
+    const rows = visibleSessions(summary.sessions).filter(isAutopilotRowOf(summary));
+    if (rows.length === 0) continue;
+    const counts = countTileStatus(rows, summary.capabilities);
+    const sum: TileStatusCounts = total ?? { ...NO_TILE_STATUS };
+    total = {
+      ...sum,
+      approvalCount: sum.approvalCount + counts.approvalCount,
+      failedCount: sum.failedCount + counts.failedCount,
+      questionCount: sum.questionCount + counts.questionCount,
+      attentionCount: sum.attentionCount + counts.attentionCount,
+    };
+  }
+  return total;
+}
+
+/**
+ * The Autopilot list: only Autopilot's rows, one per computer named by its computer (`nameHomeMachineRows`), this
+ * computer's first, each with the threads it started, and no header, Space, workspace's Spaces, tag filter or project
+ * around them. Every connected computer's rows show, with Separate by machine on too.
+ *
+ * CDXC:Autopilot 2026-12-05 SEE-ALSO: the user's decision in packages/gx-core/src/sidebar_view/chief.rs
+ * `split_autopilot_rows` ("i think we only show the autopilot rows when i click on autopilot new icon in the rail that
+ * shows me sidebar of autopilot threads that i can click on and see basically (like we do for hermes bots now where
+ * they have their own space"). The phone has no rail and no bots list of its own (its GBots are a section of Ghostex
+ * AI's card), so its Autopilot entry is a tile at the start of the Space row, where a tap switches the list as a Space
+ * tile does; a tap on it again, or on a Space, brings the Project list back. Ghostex AI's card keeps only its own rows
+ * (`autopilotRows: 'apart'`). Supersedes the Autopilot section under Ghostex AI (CDXC:Chief 2026-11-29 above).
+ */
+function autopilotBlocks(input: DrawerListInput, selected: MachineRecord): DrawerBlock[] {
+  const nowMs = input.nowMs ?? Date.now();
+  const { collapse } = input;
+  // Active projects' rule merges every connected computer whatever Separate by machine says.
+  const merged = everyComputerList({ ...input, selectedSpaceId: ACTIVE_SPACE_ID }, selected);
+  const summary = merged?.summary ?? input.inventoriesByMachineId[selected.id]?.summary ?? null;
+  if (summary === null) return [];
+  const focused = input.selectedSessionKey ?? null;
+  // The open session's id in the list's summary, on whichever computer it runs (as `mergedBlocks` finds it).
+  const activeSessionId = (() => {
+    if (focused === null) return null;
+    if (merged === null) return focused.startsWith(`${selected.id}:`) ? focused.slice(selected.id.length + 1) : null;
+    for (const [, origin] of merged.origins) {
+      if (focused === `${origin.machineId}:${origin.session.sessionId}`) return origin.session.sessionId;
+    }
+    return null;
+  })();
+  const items = buildDrawerItems({
+    machineId: selected.id,
+    nowMs,
+    activeSessionId,
+    summary,
+    expandedProjectKeys: new Set(),
+    expandedCollectionIds: new Set(),
+    expandedGroupKeys: new Set(),
+    collapsedSessionKindKeys: new Set(),
+    expandedCoordinatorKeys: new Set(collapse.expandedCoordinatorsByMachine?.[selected.id] ?? []),
+    expandedCoordinatorOlderKeys: new Set(collapse.expandedCoordinatorOlderByMachine?.[selected.id] ?? []),
+    autopilotRows: 'only',
+  });
+  const restored =
+    merged === null
+      ? items
+      : withOrigins(
+          items,
+          merged,
+          selected.id,
+          (machineId) => input.inventoriesByMachineId[machineId]?.summary ?? null,
+        );
+  const named = nameHomeMachineRows(
+    blocksFromItems(selected.id, restored),
+    selected.id,
+    input.machines,
+    input.pickedShortNames,
+  );
+  return named
+    .flatMap((block) =>
+      block.kind === 'project'
+        ? block.card.children
+        : block.kind === 'collection'
+          ? block.projects.flatMap((card) => card.children)
+          : [],
+    )
+    .map((item) => ({ kind: 'row', listKey: `${selected.id}:autopilot:${item.key}`, machineId: selected.id, item }));
 }
