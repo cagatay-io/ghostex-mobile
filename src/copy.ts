@@ -1617,7 +1617,8 @@ export const UsageCopy = localized({
   cardReadingSome: (count: number) => `Reading ${count} computers…`,
   cardCountedOne: (computer: string) => `${computer} counted`,
   cardCountedAll: (count: number) => `All ${count} computers counted`,
-  cardCountedSome: (counted: number, all: number) => `${counted} of ${all} computers counted`,
+  cardCountedSome: (counted: number, all: number) =>
+    all === 1 ? `${counted} of 1 computer counted` : `${counted} of ${all} computers counted`,
   /** The card's first line for VoiceOver: what tapping it does. */
   showComputers: 'Show each computer',
   hideComputers: 'Hide each computer',

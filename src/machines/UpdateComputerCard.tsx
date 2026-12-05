@@ -69,6 +69,8 @@ export function useComputerUpdateAction(machineId: string | null | undefined): {
   action: NoticeAction | null;
   status: string | null;
   computer: string;
+  /** An update is running there (pressed here, or checking, downloading or installing); not a plain status read. */
+  updating: boolean;
 } {
   const machine = useMachinesStore((state) =>
     machineId == null ? undefined : state.machines.find((candidate) => candidate.id === machineId),
@@ -104,6 +106,7 @@ export function useComputerUpdateAction(machineId: string | null | undefined): {
 
   let action: NoticeAction | null = null;
   let status: string | null = null;
+  let updating = false;
   if (machine !== undefined) {
     const label = `Update ${computer}`;
     const checkThenInstall = (): void => {
@@ -113,7 +116,7 @@ export function useComputerUpdateAction(machineId: string | null | undefined): {
     };
     // Updating: the user pressed Update, or the computer is checking, downloading or installing. A plain status
     // read (the one this card starts when it opens) is not an update.
-    const updating =
+    updating =
       installWhenFound ||
       update?.following === true ||
       UPDATING_PHASES.includes(typeof update?.status?.phase === 'string' ? update.status.phase : '');
@@ -139,7 +142,7 @@ export function useComputerUpdateAction(machineId: string | null | undefined): {
     }
   }
 
-  return { action, status, computer };
+  return { action, status, computer, updating };
 }
 
 const UPDATING_PHASES = ['checking', 'downloading', 'installing', 'restarting'];

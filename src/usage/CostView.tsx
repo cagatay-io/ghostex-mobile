@@ -63,7 +63,7 @@ import {
   type UsagePeriod,
 } from './costSummary';
 import ModelSheet from './ModelSheet';
-import { readSavedAnswer, saveAnswer } from './savedAnswers';
+import { pruneSavedAnswers, readSavedAnswer, saveAnswer } from './savedAnswers';
 import TypeBar from './TypeBar';
 import UsageChart, { agentLineColor } from './UsageChart';
 import { usageProviderIconColor, usageProviderIconId } from './usageMeters';
@@ -96,6 +96,12 @@ export default function CostView({
   // The computers asked, as a key that only changes when one is paired, removed or turned off (a connection's
   // status changing the store asks nothing again).
   const pairedKey = paired.map((machine) => machine.id).join('\n');
+  // Every computer still paired, turned off or not: saved figures of the others are removed (savedAnswers.ts). An
+  // empty list is the store before it has loaded, so nothing is removed then.
+  const machinesKey = machines.map((machine) => machine.id).join('\n');
+  useEffect(() => {
+    if (machinesKey.length > 0) void pruneSavedAnswers(machinesKey.split('\n'));
+  }, [machinesKey]);
   const [period, setPeriod] = useState<UsagePeriod>(30);
   const [answers, setAnswers] = useState<Record<string, ComputerAnswer>>({});
   // Null: every computer (and one paired later).
@@ -629,11 +635,12 @@ function ComputerRow({
 
 /** Update on a computer whose Ghostex is too old: the same update the "Update Ghostex on a computer" cards start. */
 function UpdateButton({ machineId, styles }: { machineId: string; styles: ReturnType<typeof createStyles> }) {
-  const { action } = useComputerUpdateAction(machineId);
+  const { action, updating } = useComputerUpdateAction(machineId);
   if (action === null) return null;
   return (
     <RowButton
-      label={action.busy === true ? UsageCopy.updating : UsageCopy.update}
+      // The status read the hook starts on its own is not an update: it keeps saying Update, disabled meanwhile.
+      label={updating ? UsageCopy.updating : UsageCopy.update}
       onPress={action.onPress}
       disabled={action.busy === true || action.disabled === true}
       styles={styles}
