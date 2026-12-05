@@ -2346,7 +2346,15 @@ export const ImportChatsCopy = localized({
   off: "So Ghostex doesn't read Claude Code, the Claude desktop app or T3 Code. Turn it on to import their chats.",
   turnOn: 'Turn it on',
   turnOnFailed: (reason: string) => `It couldn't be turned on: ${reason}`,
+  offThere: (computer: string) =>
+    `So Ghostex doesn't read Claude Code, the Claude desktop app or T3 Code. Turn it on in Settings > Accounts on ${computer} to import their chats.`,
   errorTitle: "Couldn't list the chats",
+  startErrorTitle: "Couldn't import the chats",
+  stoppedTitle: "The import didn't finish",
+  stoppedBody: (count: number) =>
+    count === 1 ? `1 chat was imported before it stopped.` : `${count} chats were imported before it stopped.`,
+  noAnswer: 'The computer sent back nothing to read.',
+  noComputer: 'This computer is no longer in your list.',
   tryAgain: 'Try again',
 } as const);
 

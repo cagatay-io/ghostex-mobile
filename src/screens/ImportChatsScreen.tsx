@@ -48,14 +48,29 @@ import { useAppearance, type Appearance } from '../theme/useAppearance';
 type Props = NativeStackScreenProps<RootStackParamList, 'ImportChats'>;
 
 const POLL_MS = 700;
+/** Progress reads that keep failing this long end the wait with an error card. */
+const STALL_MS = 90_000;
+/**
+ * How long an idle answer is not taken as "the import is gone": over SSH the first reads can come before
+ * `ghostex import-chats run` has started the job there.
+ */
+const START_GRACE_MS = 15_000;
 
 type Stage =
   | { kind: 'looking' }
   | { kind: 'ready'; scan: ImportScan }
-  | { kind: 'importing'; jobId: number; total: number; progress: ImportProgress | null }
+  | { kind: 'importing'; jobId: number; sinceJobId: number; total: number; progress: ImportProgress | null }
   | { kind: 'done'; progress: ImportProgress }
+  | { kind: 'stopped'; progress: ImportProgress }
   | { kind: 'tooOld' }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; title: string; message: string };
+
+/**
+ * Whether `progress` is this import's: its job or a later one, or, when the computer's Ghostex restarted
+ * (its job count starts over), a job below the one it had before. Never the job from before this import.
+ */
+const isOurs = (progress: ImportProgress, jobId: number, sinceJobId: number): boolean =>
+  progress.jobId >= jobId || progress.jobId < sinceJobId;
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -65,6 +80,12 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
   const { machineId } = route.params;
   const machine = useMachinesStore((state) => state.machines.find((record) => record.id === machineId) ?? null);
   const computer = machine === null ? machineId : machineDisplayLabel(machine);
+  // The computer as it is now. The store replaces its record on every connection check, so the reads
+  // below look it up by id instead of following the record (which would rescan every half minute).
+  const currentMachine = useCallback(
+    () => useMachinesStore.getState().machines.find((record) => record.id === machineId) ?? null,
+    [machineId],
+  );
   const [stage, setStage] = useState<Stage>({ kind: 'looking' });
   const [starting, setStarting] = useState(false);
   const [turningOn, setTurningOn] = useState(false);
@@ -77,13 +98,19 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
     [],
   );
 
-  const fail = useCallback((error: unknown) => {
+  const fail = useCallback((error: unknown, title: string = ImportChatsCopy.errorTitle) => {
     if (!mounted.current) return;
-    setStage(error instanceof ImportTooOldError ? { kind: 'tooOld' } : { kind: 'error', message: messageOf(error) });
+    setStage(
+      error instanceof ImportTooOldError ? { kind: 'tooOld' } : { kind: 'error', title, message: messageOf(error) },
+    );
   }, []);
 
   const look = useCallback(async () => {
-    if (machine === null) return;
+    const machine = currentMachine();
+    if (machine === null) {
+      setStage({ kind: 'error', title: ImportChatsCopy.errorTitle, message: ImportChatsCopy.noComputer });
+      return;
+    }
     setStage({ kind: 'looking' });
     try {
       const scan = await scanImportableChats(machine);
@@ -91,67 +118,117 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       // An import already running there (started here earlier, or on the computer): follow it.
       setStage(
         scan.progress.state === 'running'
-          ? { kind: 'importing', jobId: scan.progress.jobId, total: scan.progress.total, progress: scan.progress }
+          ? {
+              kind: 'importing',
+              jobId: scan.progress.jobId,
+              sinceJobId: scan.progress.jobId - 1,
+              total: scan.progress.total,
+              progress: scan.progress,
+            }
           : { kind: 'ready', scan },
       );
     } catch (error) {
       fail(error);
     }
-  }, [machine, fail]);
+  }, [currentMachine, fail]);
 
   useEffect(() => {
     void look();
   }, [look]);
 
-  // Follows the running import until it ends.
+  /** Where a finished import's progress leads: its end, or a rescan when the computer lost it. */
+  const settle = useCallback(
+    (progress: ImportProgress) => {
+      if (progress.state === 'done') setStage({ kind: 'done', progress });
+      else if (progress.state === 'failed') setStage({ kind: 'stopped', progress });
+      // Idle: the computer's Ghostex restarted and the import is gone; show what is left to import.
+      else void look();
+    },
+    [look],
+  );
+
+  // Follows the running import until it ends: one read at a time, the next one after it answers.
   const importingJob = stage.kind === 'importing' ? stage.jobId : null;
+  const importingSince = stage.kind === 'importing' ? stage.sinceJobId : 0;
   const importingTotal = stage.kind === 'importing' ? stage.total : 0;
   useEffect(() => {
-    if (importingJob === null || machine === null) return;
+    if (importingJob === null) return;
     let stopped = false;
-    const timer = setInterval(() => {
-      void readImportProgress(machine)
-        .then((progress) => {
-          if (stopped || !mounted.current || progress.jobId < importingJob) return;
-          setStage(
-            progress.state === 'running'
-              ? { kind: 'importing', jobId: importingJob, total: importingTotal, progress }
-              : { kind: 'done', progress },
-          );
-        })
-        .catch(() => undefined);
-    }, POLL_MS);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const since = Date.now();
+    let lastAnswer = since;
+    const poll = async () => {
+      const machine = currentMachine();
+      if (machine === null) return;
+      try {
+        const progress = await readImportProgress(machine);
+        if (stopped || !mounted.current) return;
+        lastAnswer = Date.now();
+        // No import at all there once the start has had time to begin: it was lost to a restart.
+        const gone = progress.state === 'idle' && Date.now() - since > START_GRACE_MS;
+        if (gone || isOurs(progress, importingJob, importingSince)) {
+          if (progress.state === 'running') {
+            setStage({
+              kind: 'importing',
+              jobId: progress.jobId,
+              sinceJobId: importingSince,
+              total: importingTotal,
+              progress,
+            });
+          } else {
+            settle(progress);
+            return;
+          }
+        }
+      } catch (error) {
+        if (stopped || !mounted.current) return;
+        if (Date.now() - lastAnswer > STALL_MS) {
+          fail(error, ImportChatsCopy.startErrorTitle);
+          return;
+        }
+      }
+      if (!stopped) timer = setTimeout(() => void poll(), POLL_MS);
+    };
+    timer = setTimeout(() => void poll(), POLL_MS);
     return () => {
       stopped = true;
-      clearInterval(timer);
+      if (timer !== undefined) clearTimeout(timer);
     };
-  }, [importingJob, importingTotal, machine]);
+  }, [importingJob, importingSince, importingTotal, currentMachine, settle, fail]);
 
   const start = async (scan: ImportScan) => {
+    const machine = currentMachine();
     if (machine === null) return;
     setStarting(true);
     try {
       const started = await startChatImport(machine, scan);
       if (!mounted.current) return;
-      setStage({ kind: 'importing', jobId: started.jobId, total: started.total, progress: null });
+      setStage({
+        kind: 'importing',
+        jobId: started.jobId,
+        sinceJobId: started.sinceJobId,
+        total: started.total,
+        progress: null,
+      });
       void started.failure.then(async (error) => {
-        // Over SSH the command also fails when some chats could not be imported: its end shows them.
+        // Over SSH `ghostex import-chats run` also ends with an error when some chats could not be
+        // imported, or when the connection dropped while the import keeps going there. Its end shows
+        // the first; a running import (or no answer yet) is left to the progress reads above.
         const progress = await readImportProgress(machine).catch(() => null);
         if (!mounted.current) return;
-        if (progress !== null && progress.jobId >= started.jobId && progress.state !== 'running') {
-          setStage({ kind: 'done', progress });
-        } else {
-          fail(error);
-        }
+        if (progress === null || progress.state === 'running') return;
+        if (isOurs(progress, started.jobId, started.sinceJobId)) settle(progress);
+        else fail(error, ImportChatsCopy.startErrorTitle);
       });
     } catch (error) {
-      fail(error);
+      fail(error, ImportChatsCopy.startErrorTitle);
     } finally {
       if (mounted.current) setStarting(false);
     }
   };
 
   const turnOn = async () => {
+    const machine = currentMachine();
     if (machine === null) return;
     setTurningOn(true);
     setTurnOnError(null);
@@ -176,13 +253,22 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
       case 'ready': {
         const { scan } = stage;
         if (!scan.allowed) {
+          // Over SSH the phone can't reach the computer's settings, so the card says where to turn it on.
           return (
             <View style={styles.center}>
-              <NoticeCard
-                title={ImportChatsCopy.offTitle}
-                detail={turnOnError ?? ImportChatsCopy.off}
-                action={{ label: ImportChatsCopy.turnOn, busy: turningOn, onPress: () => void turnOn() }}
-              />
+              {scan.linked ? (
+                <NoticeCard
+                  title={ImportChatsCopy.offTitle}
+                  detail={turnOnError ?? ImportChatsCopy.off}
+                  action={{ label: ImportChatsCopy.turnOn, busy: turningOn, onPress: () => void turnOn() }}
+                />
+              ) : (
+                <NoticeCard
+                  title={ImportChatsCopy.offTitle}
+                  detail={ImportChatsCopy.offThere(computer)}
+                  action={{ label: ImportChatsCopy.tryAgain, onPress: () => void look() }}
+                />
+              )}
             </View>
           );
         }
@@ -254,6 +340,17 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
           </View>
         );
       }
+      case 'stopped':
+        return (
+          <View style={styles.center}>
+            <NoticeCard
+              tone="error"
+              title={ImportChatsCopy.stoppedTitle}
+              detail={ImportChatsCopy.stoppedBody(stage.progress.imported)}
+              action={{ label: ImportChatsCopy.tryAgain, onPress: () => void look() }}
+            />
+          </View>
+        );
       case 'tooOld':
         return (
           <View style={styles.center}>
@@ -269,7 +366,7 @@ export default function ImportChatsScreen({ navigation, route }: Props) {
           <View style={styles.center}>
             <NoticeCard
               tone="error"
-              title={ImportChatsCopy.errorTitle}
+              title={stage.title}
               detail={stage.message}
               action={{ label: ImportChatsCopy.tryAgain, onPress: () => void look() }}
             />

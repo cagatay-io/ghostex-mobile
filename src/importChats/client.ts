@@ -15,6 +15,7 @@
 
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { runGhostexCli } from '../components/sessions/cli';
+import { ImportChatsCopy } from '../copy';
 import type { MachineConnectionTarget } from '../machines/credentials';
 
 const READ_TIMEOUT_MS = 45_000;
@@ -35,6 +36,8 @@ export type ImportProgress = {
 
 export type ImportScan = {
   allowed: boolean;
+  /** Read over the computer's warm link, so Turn it on can reach its settings (not over SSH). */
+  linked: boolean;
   sources: ImportSource[];
   /** The chats an import with the defaults brings in. */
   chats: number;
@@ -60,11 +63,12 @@ function readProgress(raw: unknown): ImportProgress {
   };
 }
 
-function readScan(raw: unknown): ImportScan {
+function readScan(raw: unknown, linked: boolean): ImportScan {
   const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   const sources = Array.isArray(value.sources) ? value.sources : [];
   return {
     allowed: value.allowed !== false,
+    linked,
     sources: sources.flatMap((source): ImportSource[] => {
       if (typeof source !== 'object' || source === null) return [];
       const entry = source as Record<string, unknown>;
@@ -93,14 +97,20 @@ async function overLink(machine: MachineConnectionTarget, method: string, timeou
     if (sent.answer.error.code === 'notFound') throw new ImportTooOldError();
     throw new Error(sent.answer.error.message);
   }
-  return sent.answer.result ?? {};
+  return answerObject(sent.answer.result);
+}
+
+/** An answer that is no object (nothing usable came back) is an error, not "nothing to import". */
+function answerObject(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(ImportChatsCopy.noAnswer);
+  return value as Record<string, unknown>;
 }
 
 /** `ghostex import-chats <action> --json` over SSH. */
 async function overSsh(machine: MachineConnectionTarget, action: string, timeoutMs: number): Promise<unknown> {
   try {
     const reply = await runGhostexCli(machine, `ghostex import-chats ${action} --json`, { timeoutMs });
-    return reply.json ?? {};
+    return answerObject(reply.json);
   } catch (error) {
     const raw = (error as { raw?: string }).raw ?? (error instanceof Error ? error.message : String(error));
     if (/Unknown command: import-chats/u.test(raw)) throw new ImportTooOldError();
@@ -110,7 +120,7 @@ async function overSsh(machine: MachineConnectionTarget, action: string, timeout
 
 export async function scanImportableChats(machine: MachineConnectionTarget): Promise<ImportScan> {
   const answer = await overLink(machine, 'scanImportableChats', READ_TIMEOUT_MS);
-  return readScan(answer ?? (await overSsh(machine, 'scan', READ_TIMEOUT_MS)));
+  return answer !== null ? readScan(answer, true) : readScan(await overSsh(machine, 'scan', READ_TIMEOUT_MS), false);
 }
 
 export async function readImportProgress(machine: MachineConnectionTarget): Promise<ImportProgress> {
@@ -133,8 +143,13 @@ export async function turnOnOutsideChats(machine: MachineConnectionTarget): Prom
 }
 
 export type StartedImport = {
-  /** The import's job: progress with this job id (or a later one) is this import's. */
+  /**
+   * The import's job: progress with this job id (or a later one) is this import's. Over SSH it is a guess
+   * (the last job's id + 1); `sinceJobId` tells a restarted computer's jobs apart.
+   */
   jobId: number;
+  /** The job the computer had before this import (the scan's): progress still on it is not this import's. */
+  sinceJobId: number;
   /** How many chats it brings in. */
   total: number;
   /** Over SSH, settles with the error when `ghostex import-chats run` fails; never settles over the link. */
@@ -155,6 +170,7 @@ export async function startChatImport(machine: MachineConnectionTarget, scan: Im
     const jobId = num(started.jobId);
     return {
       jobId: jobId > 0 ? jobId : lastJobId + 1,
+      sinceJobId: lastJobId,
       total: typeof started.total === 'number' ? started.total : scan.chats,
       failure: never,
     };
@@ -163,5 +179,5 @@ export async function startChatImport(machine: MachineConnectionTarget, scan: Im
     () => never,
     (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
   );
-  return { jobId: lastJobId + 1, total: scan.chats, failure };
+  return { jobId: lastJobId + 1, sinceJobId: lastJobId, total: scan.chats, failure };
 }
