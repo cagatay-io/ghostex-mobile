@@ -14,10 +14,17 @@ export function relayedCards(document: ChatDocument | null): JsonRecord[] {
     .filter((card): card is JsonRecord => card !== null && str(card, 'key').length > 0);
 }
 
-/** The open card of the thread `sessionId`, which its board row answers. */
+/**
+ * The open card of the thread `sessionId`, which its board row and its Needs you row answer, when it
+ * has buttons: a card with none (OMP's approval left to its terminal) leaves the row its Open.
+ */
 export function openRelayedCardForThread(document: ChatDocument | null, sessionId: string): JsonRecord | null {
   if (sessionId.length === 0) return null;
-  return relayedCards(document).find((card) => isTrue(card, 'open') && str(card, 'sessionId') === sessionId) ?? null;
+  return (
+    relayedCards(document).find(
+      (card) => isTrue(card, 'open') && str(card, 'sessionId') === sessionId && arr(card.choices).length > 0,
+    ) ?? null
+  );
 }
 
 /** Each card by the report row it is drawn under (`anchorId`), open or ended. */
