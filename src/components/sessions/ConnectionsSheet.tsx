@@ -41,11 +41,15 @@ export type ConnectionsSheetProps = {
   onConnectionSettings: () => void;
 };
 
-/** The colour a link status draws its icon and word in. */
+/**
+ * The colour a computer's icon is drawn in for its link (the Sessions screen's icons, Settings › Connection). Can't
+ * connect is the red itself (`dangerHue`): `danger` is lightened until it reads as text, which left the icon near white
+ * on dark themes, against CDXC:RemoteMachines 2026-11-12 at the top of this file (its own icon red).
+ */
 export function linkStatusColor(status: LinkStatus, appearance: Appearance): string {
   switch (status) {
     case 'failed':
-      return appearance.danger;
+      return appearance.dangerHue;
     case 'slow':
       return appearance.working;
     case 'connected':
