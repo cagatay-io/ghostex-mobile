@@ -9,7 +9,16 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
+import Svg, { Line, Polygon, Polyline } from 'react-native-svg';
 
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { COMMAND_ICONS } from '../assets/tablerIcons.generated';
@@ -664,10 +673,7 @@ function Placeholders({ styles }: { styles: ReturnType<typeof createStyles> }) {
         <View style={[styles.block, { width: 150, height: 32 }]} />
         <View style={[styles.block, { width: 170, height: 12, marginTop: 6 }]} />
       </View>
-      <View style={styles.card}>
-        <View style={[styles.block, { width: 110, height: 14 }]} />
-        <View style={[styles.block, { height: 150 }]} />
-      </View>
+      <ChartSkeleton styles={styles} />
       <View style={styles.list}>
         {[0, 1, 2].map((index) => (
           <View key={index} style={[styles.row, index > 0 && styles.divided]}>
@@ -678,6 +684,76 @@ function Placeholders({ styles }: { styles: ReturnType<typeof createStyles> }) {
             </View>
             <View style={[styles.block, { width: 52, height: 14 }]} />
           </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The chart skeleton's two lines: base height, swing and pace, each a share of the plot's height. */
+const SKELETON_LINES: [number, number, number][] = [
+  [0.58, 0.12, 0.55],
+  [0.28, 0.07, 0.8],
+];
+const SKELETON_POINTS = 24;
+/** UsageChart's plot height. */
+const SKELETON_HEIGHT = 150;
+
+/**
+ * The chart until a computer answers: a skeleton laid out as the loaded chart card is (title and
+ * legend, the gridlines, two soft lines over their area and the dates), in the placeholders' grey.
+ *
+ * CDXC:AgentProviders 2026-12-05 DECISION:
+ * User, of the flat grey box that stood for the chart while Usage loads: it should be a skeleton of the real chart, shaped like the loaded one: faint title and legend dots, the axis stubs and gridlines, a couple of soft placeholder lines and area, and the date stubs, all in the same muted placeholder colour, matching the computer's (usage_window/render.rs `placeholder_chart`). The phone's chart has no figures up its side, so its skeleton has none either.
+ */
+function ChartSkeleton({ styles }: { styles: ReturnType<typeof createStyles> }) {
+  const appearance = useAppearance();
+  const [width, setWidth] = useState(0);
+  const h = SKELETON_HEIGHT;
+  const grid = [0, 1, 2, 3].map((i) => 2 + (i * (h - 8)) / 3);
+  const lines = SKELETON_LINES.map(([base, swing, pace]) =>
+    Array.from({ length: SKELETON_POINTS }, (_, i) => {
+      const share = base + swing * Math.sin(i * pace) + swing * 0.5 * Math.sin(i * pace * 2.3 + 1);
+      return `${((i * width) / (SKELETON_POINTS - 1)).toFixed(1)},${(h * (1 - share)).toFixed(1)}`;
+    }).join(' '),
+  );
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <View style={[styles.block, { width: 72, height: 13 }]} />
+        {[40, 36, 52].map((legendWidth) => (
+          <View key={legendWidth} style={styles.legend}>
+            <View style={[styles.dot, { backgroundColor: appearance.neutralFill }]} />
+            <View style={[styles.block, { width: legendWidth, height: 10 }]} />
+          </View>
+        ))}
+      </View>
+      <View style={{ height: h }} onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}>
+        {width > 0 ? (
+          <Svg width={width} height={h}>
+            {grid.map((gy) => (
+              <Line key={gy} x1={0} x2={width} y1={gy} y2={gy} stroke={appearance.border} strokeWidth={1} />
+            ))}
+            {lines.map((points) => (
+              <Polygon key={`area-${points}`} points={`0,${h} ${points} ${width},${h}`} fill={appearance.neutralFill} fillOpacity={0.55} />
+            ))}
+            {lines.map((points) => (
+              <Polyline
+                key={`line-${points}`}
+                points={points}
+                fill="none"
+                stroke={appearance.neutralFill}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            ))}
+          </Svg>
+        ) : null}
+      </View>
+      <View style={styles.axis}>
+        {[0, 1, 2].map((index) => (
+          <View key={index} style={[styles.block, { width: 40, height: 9 }]} />
         ))}
       </View>
     </View>
