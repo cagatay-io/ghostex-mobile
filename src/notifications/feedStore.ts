@@ -38,7 +38,13 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { logAppEvent } from '../app/appLog';
-import { accountsDeepLink, parseAccountsLink, sessionDeepLink } from '../app/deepLinkHandler';
+import {
+  accountsDeepLink,
+  approvalsDeepLink,
+  parseAccountsLink,
+  parseApprovalsLink,
+  sessionDeepLink,
+} from '../app/deepLinkHandler';
 import { openDeepLink, personNavigations, setSessionOpenedMarker, tapOpens } from '../app/deepLinks';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { hasQuestion } from '../contract/mobileSummary';
@@ -1169,10 +1175,15 @@ function openTapped(data: Partial<NotificationData>): void {
   const tap = taps;
   const isAccount = sessionId.startsWith(ACCOUNT_SESSION_PREFIX);
   const accountsLink = typeof data.url === 'string' ? parseAccountsLink(data.url) : null;
-  const opening = isAccount || accountsLink !== null ? undefined : tapOpens(machineId, sessionId);
+  // A waiting pairing or server link (CDXC:Security 2026-12-05 in app/deepLinkHandler.ts): the computer that pushed
+  // it, never one the link names.
+  const approvalsLink = typeof data.url === 'string' && parseApprovalsLink(data.url) !== null;
+  const opening =
+    isAccount || accountsLink !== null || approvalsLink ? undefined : tapOpens(machineId, sessionId);
   const navigations = personNavigations();
   const current = (): boolean => tap === taps && personNavigations() === navigations;
-  if (accountsLink !== null) openDeepLink(accountsDeepLink(accountsLink.machineId ?? machineId), current);
+  if (approvalsLink) openDeepLink(approvalsDeepLink(machineId), current);
+  else if (accountsLink !== null) openDeepLink(accountsDeepLink(accountsLink.machineId ?? machineId), current);
   else if (typeof data.url === 'string') openDeepLink(data.url, current, opening);
   else if (isAccount) openDeepLink(accountsDeepLink(machineId), current);
   else if (data.kind === 'needsInput' && opening !== undefined) {
