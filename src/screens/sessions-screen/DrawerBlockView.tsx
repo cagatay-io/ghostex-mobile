@@ -38,7 +38,6 @@ import { SessionKindLabelRow } from '../../components/sessions/SectionKindLabelR
 import { ChiefPlaceholderRow } from '../../components/sessions/ChiefRow';
 import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import GbotsRows from '../../components/sessions/GbotsRows';
-import { MessagePlusGlyph } from '../../components/sessions/icons';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
@@ -144,7 +143,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   const { block, actions, summary, selectedSessionKey } = props;
   const ink = useSidebarInk();
   const tree = treeInkStyles(ink);
-  const homeNewChatStyles = homeNewChatInkStyles(ink);
   const machineId = block.machineId;
   const linksDisplay = sessionLinksDisplay(summary?.sidebarSessionLinks);
   const dimSleeping = summary?.dimSleepingSessions === true;
@@ -203,31 +201,6 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
             onPress={() => actions.createProjectTerminal(...acting(header))}
           />
         );
-      case 'HOME_NEW_CHAT': {
-        const primary = props.primaryAgent(header);
-        return (
-          <View key={child.key} style={styles.homeNewChatBlock}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="New Chat in No project"
-              style={({ pressed }) => [styles.homeNewChatRow, pressed ? homeNewChatStyles.pressed : null]}
-              onPress={() => {
-                // The header's computer (`acting`): the list's own, as the one No project starts there (Q313).
-                const [onMachine, onHeader] = acting(header);
-                if (primary !== null) actions.launchPrimary(onMachine, onHeader, primary);
-                else actions.agentMenu(onMachine, onHeader);
-              }}
-            >
-              <View style={styles.homeNewChatIcon}>
-                <MessagePlusGlyph size={ds(14)} color={ink.muted} />
-              </View>
-              <Text style={[styles.homeNewChatLabel, homeNewChatStyles.label]} numberOfLines={1}>
-                New Chat
-              </Text>
-            </Pressable>
-          </View>
-        );
-      }
       case 'SESSION':
         return sessionRow(child, undefined, treeAnchor);
       case 'SESSION_KIND_LABEL':
@@ -546,30 +519,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: ds(3),
     paddingBottom: ds(3),
   },
-  homeNewChatBlock: {
-    marginTop: ds(1),
-  },
-  homeNewChatRow: {
-    height: TOUCH_ROW_HEIGHT,
-    paddingLeft: ds(5),
-    paddingRight: ds(6),
-    borderRadius: ds(5),
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ds(6),
-  },
-  homeNewChatIcon: {
-    width: ds(15),
-    height: ds(15),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  homeNewChatLabel: {
-    flex: 1,
-    fontSize: ds(15.5),
-    fontWeight: '300',
-    lineHeight: ds(20),
-  },
   /* session_group_tree.rs `reach_left`: the fold reaches 12px left so the tree line sits inside it. */
   fold: {
     marginLeft: -FOLD_REACH,
@@ -625,13 +574,6 @@ const styles = StyleSheet.create({
 
 /** The tree line in the list's ink (session_group_tree.rs `line_color`). */
 const treeInkStyles = inkStyleSheets((ink) => StyleSheet.create({ line: { backgroundColor: ink.threadLine } }));
-
-const homeNewChatInkStyles = inkStyleSheets((ink) =>
-  StyleSheet.create({
-    label: { color: ink.muted },
-    pressed: { backgroundColor: ink.light ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)' },
-  }),
-);
 
 /** A computer's name, as Ghostex AI's row before its first open shows it (CDXC:Chief 2026-11-27, Q5287 B). */
 function homeMachineLabel(machineId: string): string | undefined {
