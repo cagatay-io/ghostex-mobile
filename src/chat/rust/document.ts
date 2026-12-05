@@ -1550,6 +1550,11 @@ export type QuestionCard = {
   approvalDisplay?: ApprovalCardDisplay;
   /** The answer went out while gxserver was away and goes again once it is back. */
   reconnecting?: boolean;
+  /**
+   * Autopilot's line at the bottom of the card (`{ text, leave }`, gx-chat-core `extras/autopilot_card.rs`); absent
+   * while Autopilot says nothing about this card, and from an older chat core.
+   */
+  autopilot?: { text: string; leave: { label: string; command: { type: string } } | null } | null;
 };
 
 export type QuestionDraft = { indices: number[]; other: string };

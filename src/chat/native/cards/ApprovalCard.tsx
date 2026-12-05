@@ -16,6 +16,7 @@ import { str } from './json';
 import { useCardText } from './primitives';
 import { PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { AutopilotLine } from './AutopilotLine';
 
 function withAlpha(hex: string, alpha: number): string {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
@@ -72,6 +73,9 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
         <ApprovalSpansText display={display?.reason} fallback={reason} style={styles.reasonBody} />
       </View>,
     );
+  }
+  if (card.autopilot !== undefined && card.autopilot !== null && !pending) {
+    body.push(<AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} />);
   }
   if (card.reconnecting === true) {
     body.push(

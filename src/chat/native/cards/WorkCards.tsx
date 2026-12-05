@@ -48,6 +48,7 @@ import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
 import { askColor, tint } from './askCard';
 import { AgentMark } from './agentMark';
+import { AutopilotLine } from './AutopilotLine';
 import { BoardRelayButtons } from './RelayedApprovalCard';
 import { openRelayedCardForThread } from './relayedApprovals';
 import { toneColor } from './CoordinatorBoard';
@@ -1559,6 +1560,7 @@ function DockRow({
         <CommandStrip row={row} dispatch={chat.dispatch} computerName={computerName} compact />
       ) : null}
       {answerLine}
+      <AutopilotLine line={row.autopilot} dispatch={dispatch} />
       {dupesOpen && duplicates.length > 0 ? (
         <View style={styles.subRowsWrap}>
           {duplicates.map((dupe, idx) => {

@@ -52,6 +52,8 @@ export type ActionFields = {
   openCoordinatorFlowPage: {};
   /** The Autopilot pill: Autopilot itself on a coordinator, this session elsewhere (gx-chat-core `extras/autopilot.rs`). */
   toggleAutopilot: {};
+  /** Autopilot's "Leave it to me" on the card it is looking at (gx-chat-core `extras/autopilot_card.rs`). */
+  leaveAutopilotCard: {};
   /** Boosts (gx-chat-core `extras/boosts.rs`): a Boost into or out of the chat box (`text` is the
    * box's text when the host has it, else the core's copy), its prompt editor, and the hint. */
   toggleBoost: { id: string; text?: string };
