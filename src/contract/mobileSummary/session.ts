@@ -26,6 +26,9 @@ import type {
 /** How the Unified list orders its cards (`unifiedSessionOrder`). */
 export type UnifiedSessionOrder = 'recent' | 'alphabetical' | 'created';
 
+/** How the Project list orders each project's Working and Sessions rows (`projectSessionOrder`). */
+export type ProjectSessionOrder = 'recent' | 'alphabetical' | 'created' | 'manual';
+
 export type GhostexSession = {
   /** Display-only compact badge; derived from first 4 chars of sessionId when omitted. */
   alias: string;
@@ -165,6 +168,11 @@ export type GhostexSession = {
    */
   coordinatorProjectId: string;
   coordinatorSessionId: string;
+  /**
+   * Started as a coordinator's thread, also by a coordinator on another computer (which leaves the
+   * coordinator fields above empty here). Absent otherwise and from an older computer.
+   */
+  startedByCoordinator?: true;
   /** On a thread: waiting, finished, working, sleeping, closed or done ('' otherwise). */
   coordinatorThreadState: string;
   /**
@@ -247,6 +255,10 @@ export type GhostexSession = {
    */
   blockedSince?: string;
   blockedReason?: string;
+  /** Who handles the blocked red dot instead of the user (`coordinator`, the memory guard); absent while it alerts the user, and from an older computer. */
+  blockedAlertedBy?: string;
+  /** Who heals the stuck red dot instead of the user (`coordinator`, Autopilot); absent while it is the user's, and from an older computer. */
+  stuckHandledBy?: string;
   /** RFC3339 timestamp when an active usage quota resets (Antigravity CLI or Autopilot pool wait); absent otherwise. */
   quotaResetsAt?: string;
   /** Active quota wait state: `blocked` (red dot + amber countdown) or `waiting` (calm amber clock + countdown). */
@@ -308,12 +320,19 @@ export type GhostexSummaryCapabilities = {
   awaitingAnswer: boolean;
   /** A session's `attention` carries `notificationId`, the feed row written for it, once that row exists. */
   attentionNotificationId: boolean;
+  /**
+   * The computer orders its Project sidebar by `projectSessionOrder` and takes a change of it through Sidebar
+   * organization sync (CDXC:Sidebar 2026-12-05 in server/src/presentation/snapshot.rs). Without it the phone hides
+   * its Session order choice for that computer and keeps recent activity.
+   */
+  projectSessionOrder: boolean;
 };
 
 /** The capabilities of a computer whose summary the phone does not hold (yet): it announces nothing. */
 export const NO_SUMMARY_CAPABILITIES: GhostexSummaryCapabilities = {
   awaitingAnswer: false,
   attentionNotificationId: false,
+  projectSessionOrder: false,
 };
 
 /** An open question card or a counted question; callers gate the card field by the computer's capability. */
@@ -462,6 +481,13 @@ export type GhostexMobileSummary = {
    */
   unifiedSessionOrder?: UnifiedSessionOrder;
   /**
+   * The computer's Project sidebar Session order (CDXC:Sidebar 2026-12-05 in
+   * packages/gx-core/src/sidebar_view/ordering.rs): `recent` by activity, `alphabetical` by title, `created` newest
+   * first, `manual` by the dragged `sidebarOrder`. Recent unless the computer sends another (an older computer
+   * sends none).
+   */
+  projectSessionOrder?: ProjectSessionOrder;
+  /**
    * Group working sessions (`groupWorkingSessions`): the Project list puts each project's working sessions in a
    * Working section. Only Sidebar organization sync carries it (settingsSync/sidebarOrganization.ts); off when absent.
    */
@@ -482,4 +508,22 @@ export type GhostexMobileSummary = {
  */
 export function visibleSessions<T extends { sideChatParentSessionId?: string }>(sessions: readonly T[]): T[] {
   return sessions.filter((session) => !session.sideChatParentSessionId);
+}
+
+/**
+ * A coordinator's thread (a worker it started), never the coordinator itself.
+ *
+ * CDXC:Coordinators 2026-12-05 DECISION: User (Q575): "we need to make sure that workers aren't
+ * shown in "closed sessions" list or when searching for a session they need to be fully ignored
+ * since they aren't launched by the user themselves". Session search leaves these out; the closed
+ * list and its chat matches already come without them from the computer (gxserver
+ * coordinators/user_lists.rs).
+ */
+export function isCoordinatorWorker(session: {
+  isCoordinator: boolean;
+  coordinatorSessionId: string;
+  startedByCoordinator?: true;
+}): boolean {
+  if (session.isCoordinator) return false;
+  return session.coordinatorSessionId.length > 0 || session.startedByCoordinator === true;
 }

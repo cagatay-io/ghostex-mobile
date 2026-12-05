@@ -28,6 +28,7 @@ import { Platform } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
+import { DocsCopy } from '../../../copy';
 import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import { arr, obj, str } from './json';
 import { MentionCard } from './MentionCard';
@@ -82,7 +83,12 @@ export function TranscriptMenuSheet({
     const answer =
       request.href === null && selection.length === 0
         ? []
-        : arr(query('transcriptMenu', [{ href: request.href, selection, questionActive: active }]));
+        : arr(
+            query('transcriptMenu', [
+              // Only the user's own prompt offers Save as Boost (CDXC:Boosts 2026-12-03 in the core).
+              { href: request.href, selection, questionActive: active, agentText: !request.ownPrompt },
+            ]),
+          );
     const served = answer
       .map((row) => obj(row))
       .filter((row): row is MenuRow => {
@@ -96,7 +102,11 @@ export function TranscriptMenuSheet({
             CORE_ROW_TYPES.has(type) ||
             host.serves(command))
         );
-      });
+      })
+      // The core's Open in Embedded Browser is the phone's one browser row (`openComputerFileInBrowser`).
+      .map((row) =>
+        str(obj(row.command), 'action') === 'openInBrowser' ? { ...row, label: DocsCopy.openInBrowser } : row,
+      );
     if (selectedOnly) return served.length > 0 ? served : null;
     // The message's own actions: the phone shows none of them until the message is held (desktop
     // shows them on hover).

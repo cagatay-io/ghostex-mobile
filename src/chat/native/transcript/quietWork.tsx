@@ -17,7 +17,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 
 import type { ProjectedMessage, WorkStat } from '../../rust/document';
 import { useLoop } from '../cards/primitives';
@@ -26,6 +26,7 @@ import { FoldChevron } from './foldChevron';
 import { Glyph } from './icons';
 import { arr, obj, str } from './json';
 import type { TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** The space between a quiet line and the agent text that follows it. */
 export const QUIET_TEXT_GAP = 2;
@@ -263,7 +264,7 @@ export function QuietSteps({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   wrap: { flexDirection: 'row', minWidth: 0 },
   line: {
     flexDirection: 'row',

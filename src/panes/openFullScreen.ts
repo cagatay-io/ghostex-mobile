@@ -57,7 +57,10 @@ export function openPaneFullScreen(
       navigation.navigate('AttentionList');
       return;
     case 'usage':
-      navigation.navigate('Usage', { machineId: machineOfSessionKey(content.origin) });
+      navigation.navigate('Usage', {
+        machineId: machineOfSessionKey(content.origin),
+        paneKey: `usage:${content.origin}`,
+      });
       return;
     case 'session':
     case 'chooser':

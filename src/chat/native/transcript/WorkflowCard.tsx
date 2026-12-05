@@ -28,10 +28,11 @@ import {
   SingleLineBadge,
   SingleLineTileBox,
   singleLinePressed,
-  singleLineShell,
+  singleLineBoxedShell,
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import type { TranscriptTheme } from './theme';
+import { chatTextSheet } from './chatText';
 
 /** The script block's header and one code line, for the collapsed clip (desktop `SCRIPT_HEADER`). */
 const SCRIPT_HEADER = 40;
@@ -66,7 +67,7 @@ const WorkflowCard = memo(function WorkflowCard({ id, card }: { id: string; card
   const description = str(card, 'description');
   return (
     <View
-      style={[singleLineShell(theme), styles.card]}
+      style={[singleLineBoxedShell(theme), styles.card]}
       accessibilityLabel={`${str(card, 'heading')}: ${str(card, 'name')}`}
     >
       <View style={styles.header}>
@@ -203,7 +204,7 @@ function Script({ id, card }: { id: string; card: JsonRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   cards: { gap: 8 },
   card: { overflow: 'hidden' },
   header: {

@@ -10,7 +10,7 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { memo } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import type { ProjectedMessage } from '../../rust/document';
 import { useChatLook, useForkFromMessage, useTranscriptEnv, useTranscriptFlags } from './context';
@@ -22,6 +22,7 @@ import { WorkButton, type HiddenWork } from './hiddenWorkButton';
 import { compactSpacing, FOOTER_DIM, FOOTER_HEIGHT } from './messageSpacing';
 import { PROSE_COLUMN } from './theme';
 import type { MessageMenuAction } from './transcriptMenuStore';
+import { chatTextSheet } from './chatText';
 
 /** One action of a message: a row of its menu. */
 type ActionItem = MessageMenuAction;
@@ -422,7 +423,7 @@ export function useUserMenuActions(message: ProjectedMessage): MessageMenuAction
   return useUserActionItems(message);
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   attachingLine: { fontSize: 12, lineHeight: 16 },
   attachingLineEnd: { alignSelf: 'flex-end', textAlign: 'right' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

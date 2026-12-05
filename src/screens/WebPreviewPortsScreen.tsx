@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PortSections } from './web-preview/PortSections';
 import { CountBadge } from '../components/common/CountBadge';
+import { NoticeCard } from '../components/common/NoticeCard';
 import KeyboardAwareScrollView from '../components/common/keyboard/KeyboardAwareScrollView';
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
@@ -297,15 +298,21 @@ export function WebPreviewPortsView({ machineId, inPane, controlInset, onOpen }:
         ) : null}
 
         {listing.kind === 'failed' ? (
-          <View accessibilityRole="alert" style={styles.errorBanner}>
-            <Text style={styles.errorBannerTitle}>{WebPreviewCopy.listeningFailedTitle}</Text>
-            <Text style={styles.errorBannerBody}>{listing.message}</Text>
-            <Text style={styles.errorBannerHint}>{WebPreviewCopy.listeningFailedHint}</Text>
-          </View>
+          <NoticeCard
+            tone="error"
+            title={WebPreviewCopy.listeningFailedTitle}
+            detail={`${listing.message} ${WebPreviewCopy.listeningFailedHint}`}
+            action={{ label: WebPreviewCopy.tryAgain, onPress: () => void loadPorts(true) }}
+          />
         ) : null}
 
         {listing.kind === 'loaded' && listedPorts.length === 0 ? (
-          <Text style={styles.emptyRow}>{WebPreviewCopy.listeningEmpty}</Text>
+          <NoticeCard
+            icon="world"
+            title={WebPreviewCopy.listeningEmptyTitle}
+            detail={WebPreviewCopy.listeningEmpty}
+            action={{ label: WebPreviewCopy.refreshButton, onPress: () => void loadPorts(true) }}
+          />
         ) : null}
 
         {inspecting ? (

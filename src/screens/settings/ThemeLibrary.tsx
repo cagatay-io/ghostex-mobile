@@ -1,14 +1,22 @@
 /**
- * The Themes page's library: Built-in themes and Community themes as two tabs, a search field and
- * All / Dark / Light, then a grid of cards (picture, name, "by <author>", Applied), as on the
- * desktop's Settings > Themes (CDXC:Theming 2026-11-29 in ../../theme/communityThemes.ts).
+ * The Themes page's library: Built-in themes and Community themes as two tabs, a search field with the page arrows,
+ * then one row of cards (picture, name, "by <author>", Applied), as on the desktop's Settings > Themes
+ * (CDXC:Theming 2026-11-29 in ../../theme/communityThemes.ts). Only the shown setup's themes are listed.
  * Community themes come from the first connected computer's catalog. One tap on a card applies it;
  * the look from before is kept and comes back from the Your theme card (../../theme/lookBeforeTrying.ts).
  *
  * CDXC:Theming 2026-11-30 DECISION: User, on the Community themes Ship-it page (Q5542 note): "show max
  * of 2.5 rows (scroll to see the rest) keep area same height always". The grid scrolls inside an area
  * two and a half cards tall on both tabs, whatever the number of cards; what shows instead of cards
- * takes the same area.
+ * takes the same area. Superseded 2026-12-03 below.
+ *
+ * CDXC:Theming 2026-12-03 DECISION: User: "i don't like the area here scrolling inside the scroll of the themes, let's
+ * make it pages instead please and show just 1 row at a time ... i dont wanna show light mode themes when i'm in dark
+ * mode configuration". The library shows one row of cards at a time with arrows and "1 / N" beside the search, no
+ * scrolling area; the Dark setup lists the dark themes and the Light setup the light ones, with no All / Dark / Light
+ * filter. A card fills the shown setup only and never changes which appearance Ghostex uses (../../theme/setups.ts).
+ * The phone has no built-in light themes yet (the desktop's light art themes need artworks the phone lacks), so the
+ * Light setup's Built-in themes tab holds Default.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +24,6 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -48,13 +55,21 @@ import {
   useLookBeforeTrying,
 } from '../../theme/lookBeforeTrying';
 import { colorWithOpacity, GhostexRadii } from '../../theme/palette';
-import { ALL_THEME_LOOKS, themeLookMatches, themeLookPatch, type ThemeLook } from '../../theme/themeLooks';
+import {
+  ALL_THEME_LOOKS,
+  defaultSetupMatches,
+  defaultSetupPatch,
+  themeLookMatches,
+  themeLookPatch,
+  type ThemeLook,
+} from '../../theme/themeLooks';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { useSettingsStyles } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { openAddComputer } from './openAddComputer';
+import { NoticeCard, useSettingsStyles } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 type Tab = 'builtIn' | 'community';
-type Mode = 'all' | 'dark' | 'light';
 
 /** The desktop's screenshots of each built-in theme (apps/desktop/assets/modals/settings/theme-previews). */
 const BUILT_IN_PREVIEWS: Readonly<Record<string, ImageSourcePropType>> = {
@@ -78,8 +93,6 @@ const MIN_CARD_WIDTH = 150;
 const GRID_GAP = 10;
 /** The card under its picture: name, author and one more line, so every card is as tall. */
 const META_HEIGHT = 66;
-/** How many rows of cards the grid's area shows before it scrolls. */
-const ROWS_IN_VIEW = 2.5;
 
 type Card = {
   readonly key: string;
@@ -95,14 +108,12 @@ type Card = {
   readonly tint: string | null;
   readonly applied: boolean;
   readonly apply: () => void;
-  /** The appearance whose colour Apply picks on purpose (none for Default). */
-  readonly picks: boolean | null;
 };
 
 type CommunityState =
   | { readonly kind: 'noComputer' }
   | { readonly kind: 'loading' }
-  | { readonly kind: 'list'; readonly computer: string; readonly list: CommunityList };
+  | { readonly kind: 'list'; readonly computer: string; readonly machineId: string; readonly list: CommunityList };
 
 function isMachineOnline(inventory: { summary: unknown; lastError: string | null } | undefined): boolean {
   return inventory !== undefined && inventory.summary !== null && inventory.lastError === null;
@@ -140,7 +151,7 @@ function useCommunityThemes(active: boolean): { state: CommunityState; retry: ()
     const computer = machineDisplayLabel(target);
     void fetchCommunityThemes(target, true).then(async (list) => {
       if (cancelled) return;
-      setState({ kind: 'list', computer, list });
+      setState({ kind: 'list', computer, machineId: target.id, list });
       if (list.kind !== 'ready') return;
       // Cards the list sent without a picture ask for it one by one, a few at a time.
       const missing = list.themes.filter((theme) => theme.picture === null).map((theme) => theme.id);
@@ -189,7 +200,24 @@ function builtInCard(look: ThemeLook, settings: GhostexSettings, communityOn: bo
     tint: look.preview.work,
     applied: !communityOn && themeLookMatches(settings, look),
     apply: () => patchThemeSettings(themeLookPatch(look, settings.themeRoles)),
-    picks: look.kind === 'default' ? null : true,
+  };
+}
+
+/** The Light setup's Default card: Ghostex's default light look, filling the Light setup only. */
+function lightDefaultCard(settings: GhostexSettings, communityOn: boolean): Card {
+  return {
+    key: 'builtin-default-light',
+    name: 'Default',
+    author: 'Ghostex',
+    byline: 'by Ghostex',
+    description: '',
+    credits: null,
+    dark: false,
+    picture: artworkThumbSource('gm-light'),
+    gradient: artworkById('gm-light')?.previewStops ?? null,
+    tint: '#fcf3da',
+    applied: !communityOn && defaultSetupMatches(settings, true),
+    apply: () => patchThemeSettings(defaultSetupPatch(true, settings.themeRoles)),
   };
 }
 
@@ -207,15 +235,18 @@ function communityCard(theme: CommunityTheme, settings: GhostexSettings): Card {
     tint: theme.tint,
     applied: communityThemeMatches(theme, settings),
     apply: () => patchThemeSettings(communityThemePatch(theme, settings)),
-    picks: theme.dark,
   };
 }
 
 /** The Your theme card: the look from before trying, with its built-in look's picture when it is one. */
-function yourThemeCard(kept: Partial<Record<keyof GhostexSettings, unknown>>, settings: GhostexSettings): Card {
+function yourThemeCard(
+  kept: Partial<Record<keyof GhostexSettings, unknown>>,
+  settings: GhostexSettings,
+  light: boolean,
+): Card {
   const look = { ...settings, ...kept } as GhostexSettings;
-  const builtIn = ALL_THEME_LOOKS.find((item) => themeLookMatches(look, item));
-  const dark = look.sidebarTheme !== 'plain-light';
+  const builtIn = light ? undefined : ALL_THEME_LOOKS.find((item) => themeLookMatches(look, item));
+  const dark = !light;
   return {
     key: 'your-theme',
     name: 'Your theme',
@@ -229,13 +260,11 @@ function yourThemeCard(kept: Partial<Record<keyof GhostexSettings, unknown>>, se
     tint: dark ? look.customSidebarTitlebarBackgroundTintColor : look.customSidebarTitlebarLightBackgroundTintColor,
     applied: false,
     apply: backToLookBeforeTrying,
-    picks: null,
   };
 }
 
-function matches(card: Card, query: string, mode: Mode): boolean {
-  if (mode === 'dark' && !card.dark) return false;
-  if (mode === 'light' && card.dark) return false;
+function matches(card: Card, query: string, light: boolean): boolean {
+  if (card.dark === light) return false;
   if (query === '') return true;
   return [card.name, card.author, card.description].some((text) => text.toLowerCase().includes(query));
 }
@@ -296,34 +325,43 @@ function ThemeCard({ card, width, appearance }: { card: Card; width: number; app
   );
 }
 
-export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) => void }) {
+/** The library of the shown setup (`light`, or the Dark setup). */
+export function ThemeLibrarySection({ light }: { light: boolean }) {
   const settings = useSettingsStore((state) => state.settings);
   const settingsStyles = useSettingsStyles();
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const [tab, setTab] = useState<Tab>('builtIn');
-  const [mode, setMode] = useState<Mode>('all');
   const [query, setQuery] = useState('');
   const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
   const { state, retry } = useCommunityThemes(tab === 'community');
   const kept = useLookBeforeTrying(settings);
 
-  const communityThemes = state.kind === 'list' && state.list.kind === 'ready' ? state.list.themes : [];
+  const communityThemes = (state.kind === 'list' && state.list.kind === 'ready' ? state.list.themes : []).filter(
+    (theme) => theme.dark !== light,
+  );
   const communityOn = communityThemes.some((theme) => communityThemeMatches(theme, settings));
   const needle = query.trim().toLowerCase();
-  const builtIn = ALL_THEME_LOOKS.map((look) => builtInCard(look, settings, communityOn)).filter((card) =>
-    matches(card, needle, mode),
-  );
+  const builtIn = (
+    light
+      ? [lightDefaultCard(settings, communityOn)]
+      : ALL_THEME_LOOKS.map((look) => builtInCard(look, settings, communityOn))
+  ).filter((card) => matches(card, needle, light));
   const community = communityThemes
     .map((theme) => communityCard(theme, settings))
-    .filter((card) => matches(card, needle, mode));
-  const yourTheme = kept !== null ? yourThemeCard(kept, settings) : null;
+    .filter((card) => matches(card, needle, light));
+  const yourTheme = kept !== null ? yourThemeCard(kept, settings, light) : null;
   const shown = [...(yourTheme !== null ? [yourTheme] : []), ...(tab === 'builtIn' ? builtIn : community)];
   const columns = width > 0 ? Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP))) : 2;
   // Rounded down: two cards and the gap landing exactly on the edge wrapped the second card.
   const cardWidth = width > 0 ? Math.floor((width - GRID_GAP * (columns - 1)) / columns) : MIN_CARD_WIDTH;
   const cardHeight = Math.round(cardWidth * 0.56) + META_HEIGHT + 2 * StyleSheet.hairlineWidth;
-  const areaHeight = Math.round(ROWS_IN_VIEW * cardHeight + Math.floor(ROWS_IN_VIEW) * GRID_GAP);
+  const pages = Math.max(1, Math.ceil(shown.length / columns));
+  const shownPage = Math.min(page, pages - 1);
+  const row = shown.slice(shownPage * columns, shownPage * columns + columns);
+  // A new tab, search or setup starts at the first page.
+  useEffect(() => setPage(0), [tab, needle, light]);
 
   const note = (text: string, action?: { label: string; onPress: () => void }) => (
     <View style={styles.note}>
@@ -342,7 +380,14 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
 
   let body: React.ReactNode;
   if (tab === 'community' && state.kind === 'noComputer') {
-    body = note('Connect a computer to see community themes.');
+    body = (
+      <NoticeCard
+        icon="device-desktop"
+        title="No computer connected"
+        detail="Community themes come from a connected computer. Add one, or connect one you added."
+        action={{ label: 'Add a computer', onPress: openAddComputer }}
+      />
+    );
   } else if (tab === 'community' && state.kind === 'loading') {
     body = (
       <View style={styles.note}>
@@ -351,7 +396,12 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
       </View>
     );
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'tooOld') {
-    body = note(`Update Ghostex on ${state.computer} to see community themes.`);
+    body = (
+      <UpdateComputerCard
+        machineId={state.machineId}
+        detail={`Ghostex on ${state.computer} is too old to list community themes.`}
+      />
+    );
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'failed') {
     body = note(`Community themes didn’t load. ${state.list.message}`, { label: 'Try again', onPress: retry });
   } else if (tab === 'community' && communityThemes.length === 0 && yourTheme === null) {
@@ -360,27 +410,45 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
     body = note('No themes match.');
   } else {
     body = (
-      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={{ height: areaHeight }}>
-        <View style={[styles.grid, { gap: GRID_GAP }]}>
-          {shown.map((card) => (
-            <ThemeCard
-              key={card.key}
-              card={{
-                ...card,
-                apply: () => {
-                  if (card.key !== 'your-theme') keepLookBeforeTrying(settings);
-                  card.apply();
-                  if (card.picks !== null) onPicked(card.picks);
-                },
-              }}
-              width={cardWidth}
-              appearance={appearance}
-            />
-          ))}
-        </View>
-      </ScrollView>
+      <View style={[styles.grid, { gap: GRID_GAP }]}>
+        {row.map((card) => (
+          <ThemeCard
+            key={card.key}
+            card={{
+              ...card,
+              apply: () => {
+                if (card.key !== 'your-theme') keepLookBeforeTrying(settings);
+                card.apply();
+              },
+            }}
+            width={cardWidth}
+            appearance={appearance}
+          />
+        ))}
+      </View>
     );
   }
+
+  const arrow = (direction: 'previous' | 'next') => {
+    const disabled = direction === 'previous' ? shownPage === 0 : shownPage >= pages - 1;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={direction === 'previous' ? 'Previous themes' : 'Next themes'}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        hitSlop={4}
+        onPress={() => setPage(Math.max(0, Math.min(pages - 1, shownPage + (direction === 'previous' ? -1 : 1))))}
+        style={({ pressed }) => [styles.pageArrow, pressed && styles.applyPressed, disabled && styles.pageArrowOff]}
+      >
+        <Glyph
+          name={direction === 'previous' ? 'chevron-left' : 'chevron-right'}
+          size={16}
+          color={appearance.foreground}
+        />
+      </Pressable>
+    );
+  };
 
   return (
     <SettingsSearchAnchor label="Themes">
@@ -399,32 +467,29 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
             },
           ]}
         />
-        <View style={styles.search}>
-          <Glyph name="search" size={14} color={appearance.mutedGlyph} />
-          <TextInput
-            accessibilityLabel="Search themes"
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardAppearance={appearance.light ? 'light' : 'dark'}
-            placeholder="Search themes"
-            placeholderTextColor={appearance.muted}
-            returnKeyType="search"
-            style={styles.searchInput}
-            value={query}
-            onChangeText={setQuery}
-          />
+        <View style={styles.searchRow}>
+          <View style={styles.search}>
+            <Glyph name="search" size={14} color={appearance.mutedGlyph} />
+            <TextInput
+              accessibilityLabel="Search themes"
+              autoCorrect={false}
+              autoCapitalize="none"
+              keyboardAppearance={appearance.light ? 'light' : 'dark'}
+              placeholder="Search themes"
+              placeholderTextColor={appearance.muted}
+              returnKeyType="search"
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+            />
+          </View>
+          {arrow('previous')}
+          <Text accessibilityLabel={`Page ${shownPage + 1} of ${pages}`} style={styles.pageCount}>
+            {`${shownPage + 1} / ${pages}`}
+          </Text>
+          {arrow('next')}
         </View>
-        <SegmentedStrip<Mode>
-          accessibilityLabel="Dark or light themes"
-          selected={mode}
-          onSelect={setMode}
-          items={[
-            { key: 'all', label: 'All' },
-            { key: 'dark', label: 'Dark' },
-            { key: 'light', label: 'Light' },
-          ]}
-        />
-        <View style={{ height: areaHeight }} onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
+        <View style={{ height: cardHeight }} onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
           {body}
         </View>
         {yourTheme !== null ? (
@@ -522,7 +587,31 @@ const createStyles = (appearance: Appearance) =>
       fontSize: 13,
       fontWeight: '500',
     },
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    pageArrow: {
+      width: 34,
+      height: 38,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: appearance.neutralFill,
+    },
+    pageArrowOff: {
+      opacity: 0.4,
+    },
+    pageCount: {
+      minWidth: 40,
+      textAlign: 'center',
+      color: appearance.muted,
+      fontSize: 13,
+      fontVariant: ['tabular-nums'],
+    },
     search: {
+      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,

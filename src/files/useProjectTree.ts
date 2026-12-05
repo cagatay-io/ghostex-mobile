@@ -17,6 +17,8 @@ export type ProjectTree = {
   toggleFolder: (path: string) => void;
   /** Lists the top level and every open folder again, past gxserver's short-lived listing cache. */
   refresh: () => void;
+  /** Lists one folder again after it failed (its row's Try again), leaving it open. */
+  retryFolder: (path: string) => void;
 };
 
 const NOT_LISTED: FolderState = { entries: null, loading: false, error: null };
@@ -95,5 +97,7 @@ export function useProjectTree(rpc: DocsRpc, projectId: string, cachedRoot: read
     }
   }, [expanded, folders, listFolder]);
 
-  return { folders, expanded, toggleFolder, refresh };
+  const retryFolder = useCallback((path: string) => listFolder(path, false), [listFolder]);
+
+  return { folders, expanded, toggleFolder, refresh, retryFolder };
 }

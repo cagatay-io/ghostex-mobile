@@ -6,11 +6,12 @@
  */
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useTranscriptEnv } from './context';
 import { MARKER_INSET, MARKER_SLOT, PROSE_LINE, PROSE_SIZE } from './theme';
 import { FoldChevron } from './foldChevron';
+import { chatTextSheet } from './chatText';
 
 /**
  * Where a row is drawn: inside a finished turn's work fold, rows keep their tool pairs as plain rows
@@ -151,7 +152,7 @@ const WORK_RAIL_SLOP = 3;
  */
 const RAIL_LINE_OPACITY = 0.1;
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   markerSlot: {
     width: MARKER_SLOT,
     height: PROSE_LINE,

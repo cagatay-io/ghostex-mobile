@@ -17,6 +17,7 @@ import {
   SingleLinePill,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from '../transcript/singleLineCard';
 import { useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
 
@@ -35,7 +36,6 @@ export function ErrorCard({ card, actions }: { card: ErrorCardValue; actions?: R
   const wait = card.tone === 'wait';
   const expandable = card.detail.length > 0 || actions !== undefined;
   const shown = expandable && open;
-  const hairline = theme.ink(theme.light ? 0.08 : 0.05);
   return (
     <View accessibilityRole="alert" style={[styles.card, singleLineShell(theme)]}>
       <Pressable
@@ -58,7 +58,7 @@ export function ErrorCard({ card, actions }: { card: ErrorCardValue; actions?: R
         ) : null}
       </Pressable>
       {shown ? (
-        <View style={[styles.opened, { borderTopColor: hairline }]}>
+        <View style={[styles.opened, singleLineOpenBody(theme)]}>
           {card.detail.length > 0 ? (
             <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
               {card.detail}
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: { flex: 1, minWidth: 0 },
-  opened: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 8 },
+  opened: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 8 },
   detail: { fontSize: 13, lineHeight: 19.6 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

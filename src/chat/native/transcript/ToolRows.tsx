@@ -28,6 +28,7 @@ import {
   SINGLE_LINE_TITLE,
   SingleLineTile,
   singleLineShell,
+  singleLineOpenBody,
   singleLinePressed,
 } from './singleLineCard';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
@@ -45,9 +46,11 @@ import {
   QuietWorkLine,
   successTone,
 } from './quietWork';
+import { useChatGlassFills } from './glassFills';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE } from './theme';
 import { userBandFill } from './userMessageLook';
 import { FoldChevron } from './foldChevron';
+import { chatTextSheet } from './chatText';
 
 /** Each row carries its own padding (the 2026-10-11 work look), so the gap between rows is small. */
 const ROW_GAP = 2;
@@ -133,7 +136,7 @@ export function BoxedCardToolRows({ message }: { message: ProjectedMessage }) {
     );
   if (visible.length === 0) return null;
   return (
-    <View style={[styles.cardBody, styles.column, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+    <View style={[styles.cardBody, styles.column, singleLineOpenBody(theme)]}>
       {visible.map((index) => (
         <ToolRow key={index} messageId={message.id} index={index} tool={tools[index]!} />
       ))}
@@ -260,7 +263,7 @@ function ToolRunRows({ message, boxed = false }: { message: ProjectedMessage; bo
           // and take its full width; every other open tool group keeps its `DisclosureBody` rail.
           // SEE-ALSO: the desktop's `unboxed_tool_rows` in native_chat/tool_run.rs.
           <View
-            style={[styles.cardBody, styles.column, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}
+            style={[styles.cardBody, styles.column, singleLineOpenBody(theme)]}
           >
             {rows(visible)}
           </View>
@@ -372,7 +375,8 @@ export function ShellCommandCard({ message }: { message: ProjectedMessage }) {
   const look = useChatLook();
   const band = look.userStyle === 'band';
   const left = look.messageLayout === 'left';
-  const frame = band ? [styles.shellBand, { backgroundColor: userBandFill(theme) }] : { backgroundColor: theme.userBubble };
+  const fills = useChatGlassFills(theme);
+  const frame = band ? [styles.shellBand, { backgroundColor: userBandFill(theme) }] : { backgroundColor: fills.userBubble };
   const { disclosures } = useNativeChatUi();
   const card = obj(message.shellCard);
   const hasBody = card?.hasBody === true;
@@ -791,10 +795,10 @@ function errorWash(error: string): string {
   return `${error}0f`;
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { gap: ROW_GAP, minWidth: 0 },
-  // The rows' own 8pt inset plus 4 puts their words 12pt in, the "Message to" card's padding; a
-  // single row in it is that card's 44pt.
+  // The rows' own 8pt inset puts their tiles where the "Message to" card's is; a single row in it
+  // is that card's height.
   // Never shorter than that card, a folded "2 tool calls" heading too.
   // A lone call or a group's heading fills the card (`ToolRunRows`).
   boxedFlush: { minWidth: 0 },
@@ -808,7 +812,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   cardHeaderText: { flexShrink: 1, minWidth: 0 },
-  cardBody: { borderTopWidth: StyleSheet.hairlineWidth, padding: 4 },
+  cardBody: { padding: 4 },
   cardPictures: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingBottom: 8 },
   flushTrigger: {
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
@@ -820,7 +824,7 @@ const styles = StyleSheet.create({
   flushDetail: { marginLeft: SINGLE_LINE_CARD.paddingX - ROW_PAD_X },
   boxed: {
     paddingHorizontal: SINGLE_LINE_CARD.paddingX - ROW_PAD_X,
-    paddingVertical: 5.5,
+    paddingVertical: 1,
     minHeight: SINGLE_LINE_CARD.height,
     justifyContent: 'center',
     minWidth: 0,

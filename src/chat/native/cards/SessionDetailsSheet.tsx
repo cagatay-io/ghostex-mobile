@@ -71,7 +71,6 @@ import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { FlowerGlyph, GitBranchGlyph } from '../../../components/sessions/icons';
-import { MenuRowView, type MenuRow } from '../composer/MenuSheet';
 import { Sheet } from '../composer/Sheet';
 import { FoldChevron } from '../transcript/foldChevron';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
@@ -291,7 +290,9 @@ export function SessionDetailsSheet({
           return (
             <View
               key={id || String(index)}
-              onLayout={overview ? (event: LayoutChangeEvent) => laidOut('area', event.nativeEvent.layout.y) : undefined}
+              onLayout={
+                overview ? (event: LayoutChangeEvent) => laidOut('area', event.nativeEvent.layout.y) : undefined
+              }
             >
               <AreaHeader chat={chat} area={area} />
               {isTrue(area, 'collapsed') ? null : overview ? (
@@ -392,6 +393,8 @@ function SectionCard({
         Manage
       </Text>
     );
+  } else if (id === 'background') {
+    trailing = <BackgroundHeaderEnd section={fields} act={act} />;
   } else if (str(section, 'meta').length > 0) {
     trailing = <Text style={styles.meta}>{str(section, 'meta')}</Text>;
   }
@@ -917,89 +920,121 @@ function ChangesBody({ section, act }: { section: JsonRecord; act: Act }) {
   );
 }
 
+/**
+ * The end of the Background tasks title row: "N running" and a small neutral Stop all button. The desktop draws the same
+ * (`background_header_trailing` in the desktop's `session_details/cards.rs`); the words are the core's
+ * (CDXC:SessionDetails 2026-12-05 in gx-chat-core's `session_details/document.rs`).
+ */
+function BackgroundHeaderEnd({ section, act }: { section: JsonRecord; act: Act }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const meta = str(section, 'meta');
+  const stop = obj(section.stop);
+  const command = stop !== null ? obj(stop.command) : null;
+  const enabled = stop !== null && !isTrue(stop, 'disabled') && command !== null;
+  return (
+    <View style={styles.headerEnd}>
+      {meta.length > 0 ? <Text style={styles.meta}>{meta}</Text> : null}
+      {stop !== null ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={str(stop, 'label') || 'Stop background work'}
+          accessibilityState={{ disabled: !enabled }}
+          disabled={!enabled}
+          hitSlop={6}
+          onPress={() => act(command)}
+          style={({ pressed }) => [styles.smallButton, pressed ? styles.buttonPressed : null]}
+        >
+          <Glyph name="player-stop" size={12} color={P.cardMuted} />
+          <Text style={[styles.smallButtonText, enabled ? null : styles.mutedText]}>
+            {str(stop, 'buttonLabel') || 'Stop all'}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** Every row on one grid (icon, name, time, stop), so names, times and stop buttons line up, as on the desktop. */
 function BackgroundBody({ section, act }: { section: JsonRecord; act: Act }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
+  const running = arr(section.running);
   const finished = arr(section.finished);
   const finishedOpen = isTrue(section, 'finishedOpen');
   const stopAll = obj(section.stop);
-  const stopAllRow: MenuRow | null =
-    stopAll !== null
-      ? {
-          label: str(stopAll, 'label') || 'Stop background work',
-          iconPath: isTrue(stopAll, 'stopping')
-            ? 'titlebar/loader2.svg'
-            : str(stopAll, 'iconPath') || 'titlebar/player-stop.svg',
-          disabled: isTrue(stopAll, 'disabled'),
-          destructive: isTrue(stopAll, 'danger'),
-          ...(str(stopAll, 'reason').length > 0 ? { description: str(stopAll, 'reason') } : {}),
-          ...(obj(stopAll.command) !== null ? { command: stopAll.command } : {}),
-        }
-      : null;
+  // Why Stop all cannot be used here (this computer or agent), said once under the running commands.
+  const reason = stopAll !== null && isTrue(stopAll, 'disabled') ? str(stopAll, 'reason') : '';
   useEaseOnChange(finishedOpen);
   return (
     <View style={styles.rows}>
-      {arr(section.running).map((row, index) => {
+      {running.map((row, index) => {
         const stop = obj(row)?.stop;
         const stopping = isTrue(row, 'stopping');
-        const elapsed = str(row, 'elapsed');
+        const elapsed = stopping ? 'stopping…' : str(row, 'elapsed');
         const latestActivity = str(row, 'latestActivity');
         return (
           <View key={str(row, 'id') || String(index)}>
             <View style={styles.row}>
-              <Glyph name={str(row, 'kind') === 'monitor' ? 'eye-off' : 'terminal-2'} size={14} color={P.cardMuted} />
-              <Text style={styles.rowText} numberOfLines={1}>
+              <View style={styles.gridIcon}>
+                <Glyph name={str(row, 'kind') === 'monitor' ? 'eye-off' : 'terminal-2'} size={14} color={P.cardMuted} />
+              </View>
+              <Text style={[styles.rowText, stopping ? styles.mutedText : null]} numberOfLines={1}>
                 {str(row, 'text')}
               </Text>
               {elapsed.length > 0 ? <Text style={styles.detail}>{elapsed}</Text> : null}
-              {obj(stop) !== null ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={stopping ? 'Stopping…' : 'Stop this command'}
-                  disabled={stopping}
-                  hitSlop={8}
-                  onPress={() => act(stop)}
-                  style={({ pressed }) => [styles.iconButton, pressed ? styles.rowPressed : null]}
-                >
-                  {stopping ? (
-                    <Spinner size={12} color={P.cardMuted} />
-                  ) : (
-                    <Glyph name="player-stop" size={13} color={P.error} />
-                  )}
-                </Pressable>
-              ) : null}
+              <View style={styles.gridStop}>
+                {obj(stop) !== null ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={stopping ? 'Stopping…' : 'Stop this command'}
+                    disabled={stopping}
+                    hitSlop={8}
+                    onPress={() => act(stop)}
+                    style={({ pressed }) => [styles.iconButton, pressed ? styles.rowPressed : null]}
+                  >
+                    {stopping ? (
+                      <Spinner size={12} color={P.cardMuted} />
+                    ) : (
+                      <Glyph name="player-stop" size={13} color={P.cardMuted} />
+                    )}
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
             {latestActivity.length > 0 ? (
-              <Text style={[styles.detail, styles.subRowIndent]} numberOfLines={1} ellipsizeMode="tail">
+              <Text style={[styles.detail, styles.gridSubRow]} numberOfLines={1} ellipsizeMode="tail">
                 {latestActivity}
               </Text>
             ) : null}
           </View>
         );
       })}
-      {stopAllRow !== null ? (
-        <View style={{ marginTop: 4 }}>
-          <MenuRowView row={{ separator: true }} onRun={() => undefined} onOpen={() => undefined} />
-          <MenuRowView row={stopAllRow} onRun={(command) => act(command)} onOpen={() => undefined} />
-        </View>
-      ) : null}
+      {reason.length > 0 ? <Text style={[styles.detail, styles.gridSubRow]}>{reason}</Text> : null}
       {finished.length > 0 ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: finishedOpen }}
           onPress={() => act(section.finishedToggle)}
-          style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+          style={({ pressed }) => [
+            styles.row,
+            running.length > 0 ? styles.finishedGap : null,
+            pressed ? styles.rowPressed : null,
+          ]}
         >
+          <View style={styles.gridIcon}>
+            <FoldChevron open={finishedOpen} size={12} color={P.cardMuted} />
+          </View>
           <Text style={[styles.rowText, styles.mutedText]}>{str(section, 'finishedLabel')}</Text>
-          <Text style={styles.link}>{finishedOpen ? 'Hide' : 'Show'}</Text>
-          <Glyph name={finishedOpen ? 'chevron-up' : 'chevron-down'} size={12} color={P.cardMuted} />
         </Pressable>
       ) : null}
       {finishedOpen
         ? finished.map((row, index) => (
-            <View key={`finished:${index}`} style={[styles.row, styles.subRowIndent]}>
-              <StatusDot status={str(row, 'status')} />
-              <Text style={styles.rowText} numberOfLines={1}>
+            <View key={`finished:${index}`} style={styles.row}>
+              <View style={styles.gridIcon}>
+                <StatusDot status={str(row, 'status')} />
+              </View>
+              <Text style={[styles.rowText, styles.mutedText]} numberOfLines={1}>
                 {str(row, 'text')}
               </Text>
               <Text style={styles.detail}>{str(row, 'detail')}</Text>
@@ -1078,6 +1113,23 @@ const useStyles = themedStyles((P) => ({
   cardTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   title: { flexShrink: 1, color: P.foreground, fontSize: 14, fontWeight: '600' },
   meta: { color: P.cardMuted, fontSize: 12 },
+  headerEnd: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  /** Stop all in the Background tasks title row: small and neutral, never red. */
+  smallButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: P.neutralFill,
+  },
+  smallButtonText: { color: P.foreground, fontSize: 13 },
+  /** The Background tasks grid: the icon column, the stop column, the line under a name. */
+  gridIcon: { width: 16, alignItems: 'center', justifyContent: 'center' },
+  gridStop: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  gridSubRow: { paddingLeft: 24, marginTop: -4, marginBottom: 4 },
+  finishedGap: { marginTop: 6 },
   link: { color: P.link.url, fontSize: 13 },
   rows: { paddingBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: ROW_HEIGHT, borderRadius: 6 },

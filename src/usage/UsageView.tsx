@@ -1,9 +1,9 @@
 /**
- * The usage of a computer's Claude and Codex accounts, in a usage pane and full screen: the chat
- * Accounts panel's head ("Accounts & limits" and Refresh) and, per saved account, its logo, name and email over its
- * meters, three to a line as the panel draws them (`usageLines`): the window's name and percent over a thin bar and
- * "↻" with the time to its reset. A login without usage says "Usage is unavailable for this login." instead of bars
- * (no bar at 0 %); what the computer says about reading it stands above (the panel's `usageError`).
+ * The usage of a computer's accounts, in a usage pane and full screen: the chat Accounts panel's head ("Accounts &
+ * limits on <computer>" and Refresh) and a card per saved account, closest to a limit first (the chat core's
+ * `limitsCards`): its logo, name and email, what is left of its closest limit as a big number over its bar and reset,
+ * and its other limits small below. An account whose limits could not be read says so with Try again; a login without
+ * usage says "Usage is unavailable for this login." instead.
  *
  * The usage is read when the view opens, again every 30 seconds while it stays open (the chat's accounts poll; the
  * computer answers from its last reading while that is under two minutes old) and on Refresh, which asks for a fresh
@@ -11,6 +11,10 @@
  * rather than replacing it, so a slow answer and a failure show when they come. A read that fails keeps what was shown
  * and says why above it. Open means mounted: in a pane while the terminal screen shows the panes (also under a screen
  * opened over it), full screen while the Usage screen is open.
+ *
+ * A strip at the top switches Limits (all of the above), Cost and Tokens (`CostView`: the computer's Usage dashboard,
+ * every paired computer added together). Each pane remembers its last tab (`usageTabStore.ts`); a new one opens on
+ * Limits. The accounts are read only while Limits shows.
  *
  * In a pane its rows keep off a book fold (`controlInset`) and it reaches no side bar; full screen it reaches under
  * the side bar and, half folded like a laptop, ends above the fold with the lower half empty (`FoldListFrame`,
@@ -26,7 +30,6 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { COMMAND_ICONS } from '../assets/tablerIcons.generated';
-import { UsageRow } from '../chat/native/composer/AccountsPanel';
 
 import { unreachableMessage } from '../chat/rust/machine-link';
 import { FoldListFrame } from '../components/common/foldGap';
@@ -41,16 +44,23 @@ import type { PaneBarInset } from '../panes/geometry';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { GhostexRadii } from '../theme/palette';
 
+import SegmentedStrip from '../components/common/SegmentedStrip';
+
 import { readAccountUsage, readAccountUsageNow, setSignInIgnored } from './client';
+import CostView from './CostView';
+import { useUsageTab, type UsageTab } from './usageTabStore';
 import {
   usageProviderIconColor,
   usageProviderIconId,
   usageProviderLabel,
-  type UsageAccount,
+  type LimitBar,
+  type LimitsAccount,
 } from './usageMeters';
 
 /** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
 const NEEDS_SIGN_IN_AMBER = { dark: '#fcd34d', light: '#b45309' } as const;
+/** A limit with 15% or less left: the computer's Limits warm (usage_window/render.rs `Ink::warm`). */
+const LOW_LEFT_WARM = { dark: '#e2a03f', light: '#a8650f' } as const;
 
 /** How often the usage is read again while the view is open: the chat Accounts panel's poll. */
 const READ_EVERY_MS = 30_000;
@@ -60,19 +70,32 @@ export type UsagePlacement = { kind: 'pane'; controlInset: PaneBarInset } | { ki
 
 type Reading = {
   /** Null until the first answer. */
-  readonly accounts: readonly UsageAccount[] | null;
+  readonly accounts: readonly LimitsAccount[] | null;
   /** The last read's failure, in the computer's or the route's words. */
   readonly error: string | null;
   readonly busy: boolean;
 };
 
-export default function UsageView({ machineId, placement }: { machineId: string; placement: UsagePlacement }) {
+const TABS: readonly UsageTab[] = ['limits', 'cost', 'tokens'];
+
+export default function UsageView({
+  machineId,
+  placement,
+  paneKey,
+}: {
+  machineId: string;
+  placement: UsagePlacement;
+  /** The pane this view is in (`usage:<origin>`), whose last tab it opens on; full screen keeps its pane's. */
+  paneKey: string;
+}) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const record = useMachinesStore((state) => state.machines.find((machine) => machine.id === machineId) ?? null);
   const computer = record === null ? machineId : machineDisplayLabel(record);
   const known = record !== null;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [tab, setTab] = useUsageTab(paneKey);
+  const limits = tab === 'limits';
   const [reading, setReading] = useState<Reading>({ accounts: null, error: null, busy: known });
   // Only a read of this view's current computer may change what is shown; none after the view is gone.
   const latest = useRef(0);
@@ -109,7 +132,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   // computers too old for `readUsageNow` fall back to a fresh `list` too.
   const [refreshing, setRefreshing] = useState<string | null>(null);
   const refreshAccount = useCallback(
-    (account: UsageAccount) => {
+    (account: LimitsAccount) => {
       const machine = machineTargetFor(machineId);
       if (machine === null || refreshing !== null) return;
       if (account.usageOnly) {
@@ -132,6 +155,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   );
 
   useEffect(() => {
+    if (!limits) return undefined;
     read(false);
     const timer = setInterval(() => read(false), READ_EVERY_MS);
     return () => {
@@ -140,7 +164,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
       latest.current += 1;
       answerOut.current = false;
     };
-  }, [read]);
+  }, [read, limits]);
 
   const inPane = placement.kind === 'pane';
   const laptopFold = useLaptopFold();
@@ -149,8 +173,33 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   const error = known ? reading.error : unreachableMessage(record === null ? 'the computer' : machineName(record));
   const { accounts, busy } = reading;
 
+  const strip = (
+    <View style={[styles.tabs, { paddingLeft: inset.left, paddingRight: inset.right }]}>
+      <SegmentedStrip
+        items={TABS.map((key) => ({ key, label: UsageCopy.tabs[key] }))}
+        selected={tab}
+        onSelect={setTab}
+        accessibilityLabel={UsageCopy.tabsLabel}
+      />
+    </View>
+  );
+
+  if (!limits) {
+    return (
+      <FoldListFrame fold={inPane ? null : laptopFold}>
+        {strip}
+        <CostView
+          metric={tab === 'tokens' ? 'tokens' : 'cost'}
+          horizontalInset={{ left: inset.left, right: inset.right }}
+          barEdges={!inPane}
+        />
+      </FoldListFrame>
+    );
+  }
+
   return (
     <FoldListFrame fold={inPane ? null : laptopFold}>
+      {strip}
       <ScrollView
         style={[styles.scroll, edges.scroll]}
         contentContainerStyle={[
@@ -161,7 +210,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
       >
         <View style={styles.head}>
           <Text style={styles.headTitle} accessibilityRole="header">
-            {UsageCopy.head}
+            {UsageCopy.head(computer)}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -252,7 +301,7 @@ function AccountSection({
   onIgnore,
   onSignIn,
 }: {
-  account: UsageAccount;
+  account: LimitsAccount;
   refreshing: boolean;
   /** Null while another account is being read, or the computer is unknown. */
   onRefresh: (() => void) | null;
@@ -270,15 +319,16 @@ function AccountSection({
   // keeps its name and numbers in their usual colours and its icon wears the Space tile's dot in the amber its name
   // and numbers turned on 2026-11-19 (Q4198 A), the amber the computer's Settings > Accounts gives "Needs sign-in".
   const amber = account.signedOut ? (appearance.light ? NEEDS_SIGN_IN_AMBER.light : NEEDS_SIGN_IN_AMBER.dark) : null;
-  const meterAppearance = useMemo(
-    () => ({
-      foreground: appearance.foreground,
-      muted: appearance.muted,
-      meterTrack: appearance.control,
-      meterFill: appearance.accent,
-    }),
-    [appearance],
-  );
+  // CDXC:AgentProviders 2026-12-04 DECISION: User (Q445): an account whose limits could not be read gets Try again,
+  // which reads that account again (its Refresh now); the card then shows no refresh icon of its own, so the action
+  // shows once.
+  const unread =
+    account.closest === null &&
+    account.usageError.trim().length > 0 &&
+    account.status !== 'loading' &&
+    !account.signedOut;
+  // Try again only where the computer can read that one account again (gx-chat-core `can_read_again`).
+  const tryAgain = unread && account.tryAgain;
   const iconId = usageProviderIconId(account.provider);
   const Icon = AGENT_ICONS[iconId];
   const iconColor = usageProviderIconColor(iconId, appearance.light, appearance.foreground);
@@ -354,7 +404,7 @@ function AccountSection({
           {subtitle}
         </Text>
         {/* A hub account is read by the computer through its hub on its own schedule: it has no Refresh now. */}
-        {account.hub.length > 0 ? null : refreshing ? (
+        {account.hub.length > 0 || tryAgain ? null : refreshing ? (
           <ActivityIndicator size="small" color={appearance.muted} style={styles.accountRefresh} />
         ) : (
           <Pressable
@@ -374,15 +424,34 @@ function AccountSection({
           </Pressable>
         )}
       </View>
-      {account.usageError.length > 0 ? <Text style={styles.paragraph}>{account.usageError}</Text> : null}
-      {account.unavailable ? (
-        account.status === 'loading' ? (
-          <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
-        ) : account.usageOnly && (account.usageError.length > 0 || account.signedOut) ? null : (
-          <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
-        )
-      ) : (
-        <UsageRow columns={account.meters} resets appearance={meterAppearance} />
+      {account.usageError.length > 0 && !unread ? <Text style={styles.paragraph}>{account.usageError}</Text> : null}
+      {account.closest !== null ? (
+        <LimitsBody closest={account.closest} others={account.others} />
+      ) : account.status === 'loading' ? (
+        <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
+      ) : unread ? (
+        <View style={styles.unread}>
+          <View style={styles.unreadLine}>
+            <View style={[styles.unreadDot, { backgroundColor: appearance.muted }]} />
+            <Text style={styles.unreadText}>{UsageCopy.couldNotRead}</Text>
+          </View>
+          {tryAgain && (onRefresh !== null || refreshing) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${displayName}: ${UsageCopy.tryAgain}`}
+              accessibilityState={{ busy: refreshing, disabled: refreshing }}
+              disabled={refreshing || onRefresh === null}
+              onPress={onRefresh ?? undefined}
+              style={({ pressed }) => [styles.manage, pressed && styles.pressed]}
+            >
+              <Text style={[styles.manageLabel, refreshing && { color: appearance.muted }]}>
+                {refreshing ? UsageCopy.reading : UsageCopy.tryAgain}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : account.usageOnly && account.signedOut ? null : (
+        <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
       )}
       {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
       {account.resets !== null ? <Text style={styles.paragraph}>{UsageCopy.resetsLeft(account.resets)}</Text> : null}
@@ -390,12 +459,77 @@ function AccountSection({
   );
 }
 
+/**
+ * A Limits card's limits (CDXC:AgentProviders 2026-12-04 in gx-chat-core `menus/limits_cards.rs`): what is left of the
+ * closest one as a big number over its bar and reset, the others small below. Bars are as long as what is left, grey,
+ * warm at 15% or less left, as on the computer.
+ */
+function LimitsBody({ closest, others }: { closest: LimitBar; others: readonly LimitBar[] }) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const warm = appearance.light ? LOW_LEFT_WARM.light : LOW_LEFT_WARM.dark;
+  return (
+    <View>
+      <View
+        style={styles.bigLine}
+        accessible
+        accessibilityLabel={UsageCopy.limitLeft(closest.name, closest.value, closest.resetIn)}
+      >
+        <Text style={[styles.bigValue, { color: closest.low ? warm : appearance.foreground }]}>{closest.value}</Text>
+        <Text style={styles.bigName} numberOfLines={1}>
+          {UsageCopy.leftOf(closest.name)}
+        </Text>
+      </View>
+      <LimitMeter bar={closest} height={6} warm={warm} />
+      {closest.resetIn !== null ? <Text style={styles.resetLine}>{UsageCopy.resetsIn(closest.resetIn)}</Text> : null}
+      {others.length > 0 ? (
+        <View style={[styles.others, { borderTopColor: appearance.border }]}>
+          {others.map((bar, index) => (
+            <View
+              key={`${index}:${bar.name}`}
+              style={styles.otherRow}
+              accessible
+              accessibilityLabel={UsageCopy.limitLeft(bar.name, bar.value, bar.resetIn)}
+            >
+              <Text style={styles.otherName} numberOfLines={1}>
+                {bar.name}
+              </Text>
+              <View style={styles.otherMeter}>
+                <LimitMeter bar={bar} height={5} warm={warm} />
+              </View>
+              <Text style={[styles.otherValue, bar.low && { color: warm }]}>{UsageCopy.otherLeft(bar.value)}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function LimitMeter({ bar, height, warm }: { bar: LimitBar; height: number; warm: string }) {
+  const appearance = useAppearance();
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: appearance.control, overflow: 'hidden' }}>
+      <View
+        style={{
+          width: `${bar.left}%`,
+          height,
+          borderRadius: height / 2,
+          backgroundColor: bar.low ? warm : appearance.muted,
+        }}
+      />
+    </View>
+  );
+}
+
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     scroll: { flex: 1, backgroundColor: appearance.background },
+    tabs: { paddingTop: 8, paddingBottom: 4, backgroundColor: appearance.background },
     content: { padding: PADDING, gap: 12, paddingBottom: 28 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingLeft: 4 },
-    headTitle: { color: appearance.foreground, fontSize: 16, fontWeight: '600' },
+    // Takes the room the Refresh button leaves, so a long computer name wraps instead of pushing Refresh off-screen.
+    headTitle: { flex: 1, minWidth: 0, color: appearance.foreground, fontSize: 16, fontWeight: '600' },
     refresh: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     pressed: { backgroundColor: appearance.cardActive },
     dim: { opacity: 0.45 },
@@ -443,4 +577,17 @@ const createStyles = (appearance: Appearance) =>
       backgroundColor: appearance.neutralFill,
     },
     manageLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+    bigLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 2 },
+    bigValue: { fontSize: 30, lineHeight: 34, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    bigName: { flexShrink: 1, color: appearance.muted, fontSize: 13 },
+    resetLine: { marginTop: 6, color: appearance.muted, fontSize: 12 },
+    others: { marginTop: 12, paddingTop: 8, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
+    otherRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    otherName: { width: 92, color: appearance.muted, fontSize: 12 },
+    otherMeter: { flex: 1 },
+    otherValue: { minWidth: 64, textAlign: 'right', color: appearance.foreground, fontSize: 12 },
+    unread: { gap: 10, alignItems: 'flex-start' },
+    unreadLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    unreadDot: { width: 6, height: 6, borderRadius: 3 },
+    unreadText: { color: appearance.muted, fontSize: 13 },
   });

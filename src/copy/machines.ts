@@ -4,7 +4,8 @@
  */
 
 /** Machines list (docs/2026-09-03/mobile-setup/mobile-07-machines.html). */
-export const MachinesCopy = {
+import { localized } from '../i18n';
+export const MachinesCopy = localized({
   title: 'Machines',
   badge: {
     connected: 'Connected',
@@ -55,14 +56,14 @@ export const MachinesCopy = {
       button: 'Type details',
     },
   },
-} as const;
+} as const);
 
 /**
  * Per-OS "turn on SSH access" instructions, mirroring `SSH_INSTRUCTIONS` in
  * docs/2026-09-03/mobile-setup/shared.js. "Remote Login" appears only inside
  * the macOS path, because that is the name of the switch the user has to find.
  */
-export const SshAccessCopy = {
+export const SshAccessCopy = localized({
   routeTitle: 'SSH access',
   osLabels: { macos: 'macOS', windows: 'Windows', linux: 'Linux' },
   done: 'Done',
@@ -94,10 +95,10 @@ export const SshAccessCopy = {
       note: 'Or let Ghostex do it: on the computer, Settings → Remote → Turn on SSH access. It asks for sudo once.',
     },
   },
-} as const;
+} as const);
 
 /** The manual Tailscale form (docs/2026-09-03/mobile-setup/mobile-04-tailscale.html). */
-export const TailscaleFormCopy = {
+export const TailscaleFormCopy = localized({
   navTitle: 'Tailscale',
   eyebrow: 'Connect your computer',
   title: 'Connect over Tailscale',
@@ -197,7 +198,7 @@ export const TailscaleFormCopy = {
       `Reached ${name}. SSH as ${user} works, but Ghostex is not installed for this user.`,
   },
   connect: 'Connect',
-} as const;
+} as const);
 
 /**
  * Use SSH details (Add a computer's quiet link beside "Other ways to connect"): the computer's address, username and
@@ -209,7 +210,7 @@ export const TailscaleFormCopy = {
  * host, SSH username, SSH password, "Enter a machine name and SSH host first.", the Tailscale code hint), from
  * apps/desktop/src/app/window/settings_modal/tabs/remote/machines.rs and model.rs in the Ghostex repo.
  */
-export const SshDetailsFormCopy = {
+export const SshDetailsFormCopy = localized({
   navTitle: 'SSH details',
   title: 'Use SSH details',
   lede: 'Enter the other computer’s address and the username and password you sign in with there.',
@@ -230,7 +231,7 @@ export const SshDetailsFormCopy = {
     tailscaleCode: 'That is a Tailscale code. Use SSH details with its Tailscale name or IP instead.',
     easyConnectCode: 'That is an Easy Connect code. Use Paste a code instead.',
   },
-} as const;
+} as const);
 
 /**
  * A computer's page (Machines > a computer): its state and Approvals on top, the devices that can reach it next,
@@ -240,7 +241,7 @@ export const SshDetailsFormCopy = {
  * The user picked the suggested computer page on the pairing page (Q2191): "State, approvals and devices first;
  * the rest behind rows. Nothing to save." Only the row pages that edit something (name, Advanced) have Save.
  */
-export const ComputerPageCopy = {
+export const ComputerPageCopy = localized({
   status: {
     connected: 'Connected',
     failed: "Can't reach it",
@@ -274,6 +275,16 @@ export const ComputerPageCopy = {
   approvalsUnknown: (computer: string) => `Requests that wait for you on ${computer}`,
   requirePresenceDetail: (ios: boolean, computer: string) =>
     `On: Approve asks for ${ios ? 'Face ID' : 'your fingerprint'} first here, and for Touch ID or the password on ${computer}. It applies to every device that approves for ${computer}.`,
+  agentsLabel: 'Agents',
+  neverStop: {
+    label: 'Never stop for approvals',
+    detail: 'Full permissions chats run everything right away, with no approval cards. At your own risk.',
+    title: 'Never stop for approvals?',
+    body: 'Chats in Full permissions will run every command and edit without asking you, also ones your Claude ask rules would stop.\n\nTurn it on only if you accept that risk.',
+    confirm: 'Turn on',
+    reason: 'Turn on Never stop for approvals',
+    failed: 'Not turned on',
+  },
   moreLabel: 'More',
   rows: {
     name: { easyConnect: 'Name and Sessions tab', tailscale: 'Name, address and password' },
@@ -303,12 +314,23 @@ export const ComputerPageCopy = {
     linkComputers: 'Connect to another computer',
   },
   pairAgain: 'Pair again',
-} as const;
+} as const);
 
 /** Edit machine (docs/2026-09-03/mobile-setup/mobile-08-edit-machine.html). */
-export const EditMachineCopy = {
+export const EditMachineCopy = localized({
   save: 'Save',
   cancel: 'Cancel',
+  /**
+   * The computer's short name, which its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts), kept by
+   * the computer itself so every phone and computer shows the same one.
+   */
+  shortName: {
+    label: 'Short name',
+    hint: 'Shown on Ghostex AI and Autopilot. Leave it empty to use the name in grey.',
+    notSaved: 'Name not saved',
+    older: 'That computer runs an older Ghostex. Update Ghostex there, then try again.',
+    failed: 'Ghostex couldn’t reach that computer. Try again when it’s connected.',
+  },
   connectionLabel: 'Connection',
   connectionTailscaleLabel: 'Connection · Tailscale',
   /** Pairing v2 (GitHub #495): what this computer has paired, with one-tap Remove. */
@@ -413,10 +435,10 @@ export const EditMachineCopy = {
       `${name} is removed from this phone, along with its saved password and pairing key. ${asksComputer ? `If ${name} can be reached, it also stops sending push notifications. Nothing else changes on the computer.` : 'Nothing changes on the computer.'}`,
     confirm: 'Remove',
   },
-} as const;
+} as const);
 
 /** Can't reach (docs/2026-09-03/mobile-setup/mobile-09-cant-reach.html). */
-export const CantReachCopy = {
+export const CantReachCopy = localized({
   eyebrow: 'Connection failed',
   title: (name: string) => `Can't reach ${name}`,
   lastReached: (recency: string) => `Last reached ${recency}.`,
@@ -509,4 +531,4 @@ export const CantReachCopy = {
   copyDiagnostics: 'Copy diagnostics and share them in Discord.',
   diagnosticsCopied: 'Diagnostics copied.',
   retry: 'Retry',
-} as const;
+} as const);

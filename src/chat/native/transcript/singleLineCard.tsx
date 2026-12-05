@@ -2,8 +2,9 @@
  * Every transcript card that folds to one line: the "Worked for 12s" / "Previous turn" fold
  * (`TranscriptItemRow.tsx`), the Message from / Message to / subagent reply cards
  * (`AgentMessageCards.tsx`), the answered question form (`QuestionForm.tsx`) and the "You answered"
- * receipts (`cards/QuestionExchangeCards.tsx`), and the running turn's "Thinking…" card (`MessageRow.tsx`). They are 44pt tall with their border, wear the fold's
- * fill and hairline, and title in the fold's type. None draws a chevron (the whole card opens and
+ * receipts (`cards/QuestionExchangeCards.tsx`), and the running turn's "Thinking…" card (`MessageRow.tsx`). They are 36pt tall
+ * with no fill and no visible border (`singleLineShell`), an opened card's body indented under its
+ * header with a hairline on its left (`singleLineOpenBody`), and title in the fold's type. None draws a chevron (the whole card opens and
  * closes), and every status on the right is a `SingleLinePill` shaped like the fold's "1 tool call",
  * in its own colour. The fold leads with a clock `SingleLineTile` wearing a green check badge, the
  * question cards with a question-bubble tile; the agent mark on "Message from" is the same size and
@@ -24,30 +25,30 @@ import { Glyph, type GlyphName } from './icons';
 import { useTranscriptTheme, type TranscriptTheme } from './theme';
 
 export const SINGLE_LINE_CARD = {
-  height: 44,
-  radius: 10,
-  paddingX: 12,
-  titleSize: 13.5,
-  titleLineHeight: 18,
+  height: 36,
+  radius: 8,
+  paddingX: 8,
+  titleSize: 14,
+  titleLineHeight: 20,
   titleWeight: '500' as TextStyle['fontWeight'],
   /** The least the name in a title keeps before the time, then the name's marks, step aside. */
   nameMin: 40,
   borderAlpha: 0.06,
   pill: { paddingX: 8, paddingY: 2, gap: 5, textSize: 11.5, lineHeight: 16, iconSize: 12, borderAlpha: 0.1 },
   tile: {
-    size: 28,
-    radius: 8,
-    glyphSize: 17,
-    fillAlpha: 0.06,
+    size: 22,
+    radius: 6,
+    glyphSize: 13,
+    fillAlpha: 0.05,
     glyphAlpha: 0.8,
-    numberSize: 13,
+    numberSize: 11,
     numberWeight: '600' as TextStyle['fontWeight'],
   },
   badge: {
-    size: 12,
+    size: 10,
     ring: 2,
-    offset: -4,
-    glyphSize: 6,
+    offset: -3,
+    glyphSize: 5,
     fill: '#16a34a',
     errorFill: '#dc2626',
     askFill: '#F472B6',
@@ -139,17 +140,50 @@ export function useSingleLineTitleFit({
 /** The fold's border width, which the header inside a shell leaves room for. */
 const BORDER = StyleSheet.hairlineWidth;
 
-/** The header inside a bordered shell, so the folded card is 44pt tall with its border. */
+/** The header inside the shell's border, so the folded card is `SINGLE_LINE_CARD.height` tall. */
 export const SINGLE_LINE_HEADER_HEIGHT = SINGLE_LINE_CARD.height - 2 * BORDER;
 
-/** The shell: the fold's fill, hairline and radius. */
-export function singleLineShell(theme: TranscriptTheme): ViewStyle {
+/**
+ * The shell: no fill and no visible border, only the radius the header's press wash takes; its
+ * border stays transparent so the card keeps its height.
+ *
+ * CDXC:SessionChat 2026-12-05 DECISION: User, of the cards under "Working" (Edited 1 file, 5 tool
+ * calls, Message to "…"): "i want these to be more compact please ... i want the outer ones to be just
+ * as compact basically ... and we need this to apply on phone too". Picked C1 "slim" (36pt like the
+ * rows inside a group, their 22pt tile and 14pt text, 4pt apart on an opened line's rail), C2
+ * "without bg" (no fill or border; an opened card's body indented under its header with a hairline on
+ * its left, `singleLineOpenBody`) and C3 "phone same". The relayed approval, the workflow card and the
+ * connection notice keep their box (`singleLineBoxedShell`). Desktop: cards.rs `SingleLineCard::shell`.
+ */
+export function singleLineShell(_theme: TranscriptTheme): ViewStyle {
+  return {
+    borderRadius: SINGLE_LINE_CARD.radius,
+    borderWidth: BORDER,
+    borderColor: 'transparent',
+    overflow: 'hidden',
+  };
+}
+
+/** The shell with its box (the fold's fill and hairline), for a card that keeps standing out. */
+export function singleLineBoxedShell(theme: TranscriptTheme): ViewStyle {
   return {
     borderRadius: SINGLE_LINE_CARD.radius,
     borderWidth: BORDER,
     borderColor: theme.ink(SINGLE_LINE_CARD.borderAlpha),
     backgroundColor: theme.ink(0.025),
     overflow: 'hidden',
+  };
+}
+
+/** Where an opened card's body starts: its hairline runs down from the middle of the header's tile. */
+export const SINGLE_LINE_BODY_INDENT = SINGLE_LINE_CARD.paddingX + SINGLE_LINE_CARD.tile.size / 2 - 0.5;
+
+/** An opened card's body under its header: indented, with the hairline on its left (desktop `open_body`). */
+export function singleLineOpenBody(theme: TranscriptTheme): ViewStyle {
+  return {
+    marginLeft: SINGLE_LINE_BODY_INDENT,
+    borderLeftWidth: 1,
+    borderLeftColor: theme.ink(SINGLE_LINE_CARD.borderAlpha),
   };
 }
 
@@ -315,8 +349,8 @@ export function singleLinePressed(theme: TranscriptTheme): ViewStyle {
 
 /**
  * The round badge at the bottom right of a row's leading icon (the fold tile's check, the agent
- * mark's arrow on "Message from"), its ring in the card's own fill over the transcript so the
- * icon's corner never shows through it. Its parent is the icon's box.
+ * mark's arrow on "Message from"), its ring in the transcript's own colour (the card has no fill)
+ * so the icon's corner never shows through it. Its parent is the icon's box.
  */
 export function SingleLineBadge({
   fill,
@@ -340,7 +374,7 @@ export function SingleLineBadge({
       <View
         style={[
           styles.badgeRing,
-          { borderRadius: ring / 2, backgroundColor: ringColor !== undefined ? 'transparent' : theme.ink(0.025) },
+          { borderRadius: ring / 2, backgroundColor: 'transparent' },
         ]}
       >
         <View style={[styles.badgeDot, { backgroundColor: fill }]}>{children}</View>

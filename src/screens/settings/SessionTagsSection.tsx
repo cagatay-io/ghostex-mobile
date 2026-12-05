@@ -26,12 +26,14 @@ import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import { EMPTY_CUSTOM_SESSION_TAGS } from '../../contract/mobileSummary/model';
 import {
   isStatusTagId,
+  listedPosition,
   listedTagItems,
   moveHeldTagItem,
   normalizeTagListItems,
   switchHeldTagItem,
   type StatusTagId,
   type TagListItem,
+  type TagListMove,
 } from '../../contract/sessionTagList';
 import { SESSION_TAG_SECTIONS } from '../../contract/sessionTags';
 import { STATUS_GROUP_LOOK } from '../../contract/unified/sessionGroups';
@@ -74,12 +76,19 @@ const MOVE_ACTIONS = [
  *
  * Each row has a handle beside its switch: dragged, it moves the row; tapped, it offers Move Up, Move Down and Move to
  * top, which VoiceOver also offers on the row. A switch saves the whole held list with only that entry's switches
- * changed. A move saves it with the moved entry at its new place among the listed rows, every entry keeping its
- * switches. In both, the entries the page does not list (the separators, the status entries while grouping is off,
- * and custom tags or separators the selected computer's catalog lacks, which another computer may still know) keep
- * their places. Because these keep theirs, the listed rows between the moved row's old and new place shift around
- * them, so other listed rows can cross a separator. A drag let go outside the list, cancelled by the system, or
- * started on a list that has changed since writes nothing.
+ * changed. A move saves it with only the moved entry in a new place, every entry keeping its switches and every other
+ * entry its order: the other rows, and the entries the page does not list (the separators, the status entries while
+ * grouping is off, and custom tags or separators the selected computer's catalog lacks, which another computer may
+ * still know). The separators split the list into sections the page does not draw. Move Up and Move Down step past one
+ * row; when a separator stands between the two rows, the entry crosses only the separator nearest to it and joins that
+ * next section, at its end (Up) or start (Down), so its row stays where it is. On the first row Move Up, and on the
+ * last row Move Down, cross the nearest separator beyond it in the same way when one stands there, into a section that
+ * lists no row; the menu offers each move only where it moves the entry. Move to top puts it before the first row. A
+ * drop puts it before the row it lands on, in that row's section; a drop on the lower half of the last row puts it
+ * after the last row, the only drop that lands after a row, since nothing else reaches the end. A drop of a row on
+ * itself, on either half, writes nothing, so a hold let go without moving never changes the list, also on the last row.
+ * The announced place is where the row stands in the saved list. A drag let go outside the list, cancelled by the
+ * system, or started on a list that has changed since writes nothing.
  */
 export function SessionTagsSection({
   items,
@@ -112,15 +121,17 @@ export function SessionTagsSection({
         : (BUILTIN_LABELS[item.id] ?? catalog.tags[item.id]?.name ?? item.id);
   const setShown = (id: string, shown: boolean) =>
     setSidebarSetting('sidebarSessionTagListItems', switchHeldTagItem(items, known, id, shown));
-  const move = (item: TagListItem, position: number): void => {
-    const next = moveHeldTagItem(items, known, item.id, position, grouping);
+  const move = (item: TagListItem, to: TagListMove): void => {
+    const next = moveHeldTagItem(items, known, item.id, to, grouping);
     if (next === null) return;
     setSidebarSetting('sidebarSessionTagListItems', next);
-    AccessibilityInfo.announceForAccessibility(SessionGroupsCopy.tags.moved(label(item), position + 1));
+    AccessibilityInfo.announceForAccessibility(
+      SessionGroupsCopy.tags.moved(label(item), listedPosition(next, known, item.id, grouping) + 1),
+    );
   };
-  const onAction = (item: TagListItem, at: number) => (event: AccessibilityActionEvent) => {
-    if (event.nativeEvent.actionName === 'moveUp') move(item, at - 1);
-    else if (event.nativeEvent.actionName === 'moveDown') move(item, at + 1);
+  const onAction = (item: TagListItem) => (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === 'moveUp') move(item, 'up');
+    else if (event.nativeEvent.actionName === 'moveDown') move(item, 'down');
   };
 
   const dragDeps: TagDragDeps = {
@@ -144,9 +155,9 @@ export function SessionTagsSection({
 
   const menuItem = listed.find((item) => item.id === menuFor) ?? null;
   const menuAt = menuItem === null ? -1 : listed.indexOf(menuItem);
-  const menuMove = (position: number) => () => {
+  const menuMove = (to: TagListMove) => () => {
     setMenuFor(null);
-    if (menuItem !== null) move(menuItem, position);
+    if (menuItem !== null) move(menuItem, to);
   };
 
   return (
@@ -155,6 +166,7 @@ export function SessionTagsSection({
       <Caption>{SessionGroupsCopy.tags.reorderCaption}</Caption>
       {grouping ? <Caption>{SessionGroupsCopy.tags.statusCaption}</Caption> : null}
       <Caption>{SessionGroupsCopy.tags.syncCaption}</Caption>
+      {/* The list's frame is its rows and nothing else, which a drop's place (sessionTagDrag.ts) relies on. */}
       <View ref={listRef} collapsable={false}>
         {listed.map((item, at) => {
           const name = label(item);
@@ -174,7 +186,7 @@ export function SessionTagsSection({
                 label={SessionGroupsCopy.tags.handleLabel(name, at + 1, listed.length)}
                 color={appearance.mutedGlyph}
                 onOpenMenu={() => setMenuFor(item.id)}
-                onAccessibilityAction={onAction(item, at)}
+                onAccessibilityAction={onAction(item)}
                 onLift={() => {
                   liftTag(dragState.current, dragDeps, item.id);
                   setDrag({ id: item.id, dy: 0 });
@@ -191,7 +203,7 @@ export function SessionTagsSection({
                   value={item.enabled && item.visible}
                   onValueChange={(next) => setShown(item.id, next)}
                   accessibilityActions={MOVE_ACTIONS}
-                  onAccessibilityAction={onAction(item, at)}
+                  onAccessibilityAction={onAction(item)}
                 />
               </View>
             </View>
@@ -207,22 +219,24 @@ export function SessionTagsSection({
               kind: 'item',
               key: 'up',
               label: SessionGroupsCopy.tags.moveUp,
-              disabled: menuAt <= 0,
-              onPress: menuMove(menuAt - 1),
+              // Offered where it moves the entry: on the first row, only when a separator stands above it.
+              disabled: moveHeldTagItem(items, known, menuItem.id, 'up', grouping) === null,
+              onPress: menuMove('up'),
             },
             {
               kind: 'item',
               key: 'down',
               label: SessionGroupsCopy.tags.moveDown,
-              disabled: menuAt >= listed.length - 1,
-              onPress: menuMove(menuAt + 1),
+              // Offered where it moves the entry: on the last row, only when a separator stands below it.
+              disabled: moveHeldTagItem(items, known, menuItem.id, 'down', grouping) === null,
+              onPress: menuMove('down'),
             },
             {
               kind: 'item',
               key: 'top',
               label: SessionGroupsCopy.tags.moveToTop,
               disabled: menuAt <= 0,
-              onPress: menuMove(0),
+              onPress: menuMove('top'),
             },
             { kind: 'separator', key: 'done-separator' },
             { kind: 'item', key: 'done', label: SessionGroupsCopy.tags.done, onPress: () => setMenuFor(null) },

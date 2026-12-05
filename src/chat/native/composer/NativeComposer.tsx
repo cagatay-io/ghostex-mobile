@@ -67,6 +67,7 @@ import { secretRequestOpen } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, modeInModelPill, modeLook, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
+import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
   commitPendingDraftSend,
@@ -92,6 +93,7 @@ import type { UnifiedProjectChoice } from '../../../contract/unified/choices';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../../machines/store';
 import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
+import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { QueueList } from './QueueList';
 import { createDraftReferenceParser, type ComposerReference } from './references';
@@ -318,6 +320,7 @@ export function NativeComposer({
 }: NativeComposerProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
+  const glassFills = useChatGlassFills(P);
   // A chat in a pane slot: the compact form (see the head of this file).
   const compact = useChatPlacement().inPane;
   const serves = useCallback(
@@ -1254,6 +1257,7 @@ export function NativeComposer({
           ) : null}
           {document !== null ? <FilesLinksCard filesLinks={document.filesLinks} dispatch={dispatch} /> : null}
           {document?.suggestions ? <Suggestions data={document.suggestions} dispatch={dispatch} /> : null}
+          {document?.savedCopy ? <SavedCopyLine notice={document.savedCopy} dispatch={dispatch} /> : null}
           {document?.runLocation ? <RunLocationRow row={document.runLocation} dispatch={dispatch} /> : null}
           {attachError !== null ? (
             <DictationCard
@@ -1381,7 +1385,11 @@ export function NativeComposer({
             KeyboardLiftedView hands over as `bottom`), so nothing floats. What the box holds is unchanged.
           */}
           <View
-            style={[styles.dock, focused ? styles.dockFocused : null, { paddingBottom: bottom }]}
+            style={[
+              styles.dock,
+              focused ? styles.dockFocused : null,
+              { paddingBottom: bottom, backgroundColor: glassFills.composerBackground },
+            ]}
             onLayout={(event: LayoutChangeEvent) => measureFrame('cardTop', event.nativeEvent.layout.y)}
           >
             <View style={styles.card}>
@@ -1491,6 +1499,10 @@ export function NativeComposer({
                             }}
                             onCaret={setCaret}
                             onHoldQuote={holdQuote}
+                            onLongPaste={(pasted, before, start, end) => {
+                              if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
+                              chat.attachLongPaste(pasted, before, start, end);
+                            }}
                             onImages={(event) => {
                               if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
                               receiveImages(event);

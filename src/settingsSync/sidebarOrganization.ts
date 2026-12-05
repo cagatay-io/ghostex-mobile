@@ -12,7 +12,7 @@
 
 import { EMPTY_SIDEBAR_SPACES } from '../contract/mobileSummary/model';
 import type { GhostexMobileSummary } from '../contract/mobileSummary';
-import type { UnifiedSessionOrder } from '../contract/mobileSummary/session';
+import type { ProjectSessionOrder, UnifiedSessionOrder } from '../contract/mobileSummary/session';
 import { useSettingsStore, type GhostexSettings } from '../settings/store';
 import { useSyncedEntriesStore } from './syncedEntries';
 
@@ -36,6 +36,7 @@ export type SidebarOrganization = {
   unifiedWorkingSection: boolean;
   unifiedGroupByProject: boolean;
   unifiedSessionOrder: UnifiedSessionOrder;
+  projectSessionOrder: ProjectSessionOrder;
   groupSessionsByTags: boolean;
   unifiedProjectOrder: string[];
   sidebarSessionTagListItems: unknown[] | null;
@@ -60,6 +61,7 @@ export const SIDEBAR_ORGANIZATION_DEFAULTS: SidebarOrganization = {
   unifiedWorkingSection: true,
   unifiedGroupByProject: false,
   unifiedSessionOrder: 'recent',
+  projectSessionOrder: 'recent',
   groupSessionsByTags: false,
   unifiedProjectOrder: [],
   sidebarSessionTagListItems: null,
@@ -78,6 +80,10 @@ function readValue<K extends SidebarOrganizationKey>(key: K, value: unknown): Si
       return (value === 'recent' || value === 'alphabetical' || value === 'created' ? value : undefined) as
         | SidebarOrganization[K]
         | undefined;
+    case 'projectSessionOrder':
+      return (value === 'recent' || value === 'alphabetical' || value === 'created' || value === 'manual'
+        ? value
+        : undefined) as SidebarOrganization[K] | undefined;
     case 'unifiedProjectOrder':
       return (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined) as
         | SidebarOrganization[K]
@@ -116,9 +122,25 @@ function phoneOwnValues(settings: GhostexSettings): Partial<SidebarOrganization>
   return own;
 }
 
+/**
+ * Whether the Project sidebar's Session order can be changed from the phone for `summary`'s computer: it orders its
+ * Project sidebar by `projectSessionOrder` and takes it through Sidebar organization sync. A computer with an older
+ * Ghostex keeps recent activity, so the phone hides the choice and says what to update.
+ *
+ * CDXC:Sidebar 2026-12-05 DECISION:
+ * User (Q507, "A, hide"): against a computer that cannot take the Session order, the phone keeps recent activity, Settings shows one line saying which computer to update, and the Sort & Filter menu shows no Session order rows. The computer asked is the main computer when one is picked, else the computer the phone has open; callers pass that computer's summary.
+ * SEE-ALSO: server/src/presentation/snapshot.rs (`capabilities.projectSessionOrder`), settingsSync/sessionOrderComputer.ts (which computer), screens/settings/SessionsListPage.tsx, screens/sessions-screen/SessionsScreenOverlays.tsx (`sortFilterItems`).
+ */
+export function takesProjectSessionOrder(summary: GhostexMobileSummary | null): boolean {
+  return summary?.capabilities.projectSessionOrder === true;
+}
+
 /** The computer's own values, as its summary carries them (absent keys are the defaults). */
 export function computerSidebarValues(summary: GhostexMobileSummary): Partial<SidebarOrganization> {
   return {
+    // An older computer sends no Session order and keeps recent activity; leaving the key out keeps its summary from
+    // differing from the synced value forever (`computerDiffersFromSynced`).
+    ...(takesProjectSessionOrder(summary) ? { projectSessionOrder: summary.projectSessionOrder ?? 'recent' } : {}),
     sidebarView: summary.sidebarView ?? 'project',
     sidebarSeparateByMachine: summary.separateByMachine === true,
     sidebarMergeRepositoryCopies: summary.mergeRepositoryCopies !== false,
@@ -194,6 +216,7 @@ export function organizeSummary(summary: GhostexMobileSummary): GhostexMobileSum
     unifiedWorkingSection: organization.unifiedWorkingSection,
     unifiedGroupByProject: organization.unifiedGroupByProject,
     unifiedSessionOrder: organization.unifiedSessionOrder,
+    projectSessionOrder: takesProjectSessionOrder(summary) ? organization.projectSessionOrder : 'recent',
     groupSessionsByTags: organization.groupSessionsByTags,
     unifiedProjectOrder: organization.unifiedProjectOrder,
     sessionTagListItems: organization.sidebarSessionTagListItems ?? undefined,

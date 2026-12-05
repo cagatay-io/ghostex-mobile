@@ -84,6 +84,7 @@ import {
   useWaitingMusicStore,
   waitingMusicSupported,
   WAITING_MUSIC_PIECES,
+  type WaitingMusicDownloadState,
   WAITING_MUSIC_VOLUME_MAX,
   WAITING_MUSIC_VOLUME_MIN,
   type WaitingMusicPiece,
@@ -95,6 +96,7 @@ import {
   setPhoneDictation,
   usePhoneDictationStore,
 } from '../../voice/phoneDictation';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -108,12 +110,15 @@ import {
   ToggleRow,
   useSettingsStyles,
 } from './SettingsControls';
+import { SETTINGS_PAGE_ORDER } from './pages';
+import { useAppUpdateStore } from '../../updates/appUpdateStore';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { computerName, useVoiceComputer } from './voiceComputer';
 import { isDemoMachine } from '../../demo/identity';
 import { DemoCopy } from '../../demo/copy';
 
 export default function VoicePage() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { machine, machines } = useVoiceComputer();
   const loadedFor = useDictateStore((state) => state.loadedFor);
   const machineId = machine?.id ?? null;
@@ -132,7 +137,12 @@ export default function VoicePage() {
   if (machine === null) {
     return (
       <SettingsScreenLayout>
-        <Caption>Connect a computer first: Dictate and the voice agent run on your computer.</Caption>
+        <NoticeCard
+          icon="device-desktop"
+          title="No computer yet"
+          detail="Dictate and the voice agent run on your computer. Add one to set them up."
+          action={{ label: 'Add a computer', onPress: () => navigation.navigate('ConnectChoose') }}
+        />
         <WaitingMusicSection />
         <PhoneSection />
       </SettingsScreenLayout>
@@ -252,7 +262,10 @@ function DictateSection({ machine }: { machine: MachineRecord }) {
         <SectionHeader title={`Dictate on ${name}`} />
         {status === 'loading' ? <Caption>{`Reading Dictate's settings from ${name}…`}</Caption> : null}
         {status === 'outdated' ? (
-          <Caption>{`Ghostex on ${name} is too old to change Dictate from the phone. Update Ghostex on that computer.`}</Caption>
+          <UpdateComputerCard
+            machineId={machine.id}
+            detail={`Ghostex on ${name} is too old to change Dictate from the phone.`}
+          />
         ) : null}
         {status === 'failed' ? (
           <NoticeCard
@@ -680,9 +693,11 @@ function CallModeSection({
     <SettingsSection name="settings:voice:call-mode">
       <SectionHeader title={`Voice agent on ${name}`} />
       {!switchedOn ? (
-        <Caption>
-          {`The voice agent is turned off on ${name}. Turn it on in Ghostex Settings › Extensions there to change how calls work.`}
-        </Caption>
+        <NoticeCard
+          icon="microphone-off"
+          title="Voice agent is off"
+          detail={`The voice agent is turned off on ${name}. Turn it on in Ghostex Settings › Extensions on that computer to change how calls work.`}
+        />
       ) : (
         <>
           {/* Outside the controls, so its Close works and it is announced while they are locked. */}
@@ -1051,9 +1066,11 @@ function ReadOutBlock({
  * piece, each with a short preview. Saved on this phone, so it shows without a computer too.
  */
 function WaitingMusicSection() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const settings = useWaitingMusicStore((state) => state.settings);
   const loaded = useWaitingMusicStore((state) => state.loaded);
   const previewing = useWaitingMusicStore((state) => state.previewing);
+  const downloads = useWaitingMusicStore((state) => state.downloads);
   const supported = waitingMusicSupported();
 
   useEffect(() => {
@@ -1066,7 +1083,23 @@ function WaitingMusicSection() {
     <SettingsSection name="settings:voice:waiting-music">
       <SectionHeader title="Calls on this phone" />
       {!supported ? (
-        <Caption>Waiting music needs a newer version of the Ghostex app on this phone.</Caption>
+        <NoticeCard
+          icon="download"
+          title="Update the app for waiting music"
+          detail="This phone's Ghostex app is too old to play waiting music in calls."
+          // Only builds that update themselves have Settings › Updates (an App Store build updates from the store).
+          action={
+            SETTINGS_PAGE_ORDER.includes('updates')
+              ? {
+                  label: 'Check for app updates',
+                  onPress: () => {
+                    void useAppUpdateStore.getState().checkForUpdates();
+                    navigation.navigate('SettingsPage', { page: 'updates' });
+                  },
+                }
+              : null
+          }
+        />
       ) : !loaded ? null : (
         <>
           <ToggleRow
@@ -1094,6 +1127,7 @@ function WaitingMusicSection() {
               piece={piece}
               selected={settings.piece === piece.id}
               previewing={previewing === piece.id}
+              download={downloads[piece.id]}
             />
           ))}
           <Caption>
@@ -1105,17 +1139,28 @@ function WaitingMusicSection() {
   );
 }
 
-/** One piece: a tap picks it; Preview plays a few seconds of it (Stop ends that early). */
+/**
+ * One piece: a tap picks it; Preview plays a few seconds of it (Stop ends that early). A piece not built into the app
+ * says on its second line how far its download is, or that it failed (`voice/waitingMusic.ts`, Q5945).
+ */
 function MusicPieceRow({
   piece,
   selected,
   previewing,
+  download,
 }: {
   piece: WaitingMusicPiece;
   selected: boolean;
   previewing: boolean;
+  download: WaitingMusicDownloadState | undefined;
 }) {
   const styles = useSettingsStyles();
+  const detail =
+    download?.kind === 'downloading'
+      ? `Downloading, ${Math.round(download.fraction * 100)}%`
+      : download?.kind === 'failed'
+        ? 'Could not download. It tries again the next time it plays.'
+        : piece.author;
   return (
     <SettingsSearchAnchor label={piece.title}>
       <View style={styles.row}>
@@ -1128,7 +1173,7 @@ function MusicPieceRow({
         >
           <View style={styles.rowText}>
             <Text style={styles.cardLabel}>{piece.title}</Text>
-            <Text style={styles.linkDescription}>{piece.author}</Text>
+            <Text style={styles.linkDescription}>{detail}</Text>
           </View>
           <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
             {selected && <View style={styles.radioInner} />}
