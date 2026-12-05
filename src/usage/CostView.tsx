@@ -19,6 +19,7 @@ import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBa
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { UsageCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
+import { useComputerUpdateAction } from '../machines/UpdateComputerCard';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { GhostexRadii } from '../theme/palette';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
@@ -27,6 +28,8 @@ import {
   bucketLabel,
   buildCostView,
   byType,
+  computerFigures,
+  computerPhase,
   figure,
   money,
   readCostSummary,
@@ -42,6 +45,8 @@ import {
   type CostView as CostViewModel,
   type ModelRow,
   type PriceEntry,
+  type SavedAnswer,
+  type Sum,
   type UsageAgent,
   type UsageAgentInfo,
   type UsageComputer,
@@ -49,6 +54,7 @@ import {
   type UsagePeriod,
 } from './costSummary';
 import ModelSheet from './ModelSheet';
+import { readSavedAnswer, saveAnswer } from './savedAnswers';
 import TypeBar from './TypeBar';
 import UsageChart, { agentLineColor } from './UsageChart';
 import { usageProviderIconColor, usageProviderIconId } from './usageMeters';
@@ -91,42 +97,74 @@ export default function CostView({
   const [slot, setSlot] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ model: string; agent: UsageAgent; editing: boolean } | null>(null);
   const [picker, setPicker] = useState<'computers' | 'agents' | null>(null);
+  // Each computer's last counted answer for this period, shown while it is read again (savedAnswers.ts).
+  const [saved, setSaved] = useState<Record<string, SavedAnswer>>({});
+  // The Computers card opened or folded by hand; null follows the reading (open until all are counted).
+  const [cardOpen, setCardOpen] = useState<boolean | null>(null);
   const chartTouched = useRef(false);
   const generation = useRef(0);
+
+  /** Asks one computer, again while it is still reading its records, unless a newer ask replaced this one. */
+  const askOne = useCallback(
+    (id: string, ticket: number, fresh: boolean) => {
+      const target = machineTargetFor(id);
+      if (target === null) {
+        setAnswers((current) => ({ ...current, [id]: { kind: 'failed', message: UsageCopy.noConnection } }));
+        return;
+      }
+      readCostSummary(target, period, fresh).then(
+        (state) => {
+          if (ticket !== generation.current) return;
+          setAnswers((current) => ({ ...current, [id]: state }));
+          if (state.kind === 'ready' && state.answer.status !== 'scanning') {
+            // A counted answer is the one shown next time while this computer is read.
+            const entry = { at: Date.now(), answer: state.answer };
+            setSaved((current) => ({ ...current, [id]: entry }));
+            saveAnswer(id, period, entry);
+          }
+          if (stillReading(state)) setTimeout(() => ticket === generation.current && askOne(id, ticket, false), ASK_AGAIN_MS);
+        },
+        (error: unknown) => {
+          if (ticket !== generation.current) return;
+          const message = error instanceof Error ? error.message : String(error);
+          setAnswers((current) => ({ ...current, [id]: { kind: 'failed', message } }));
+        },
+      );
+    },
+    [period],
+  );
 
   const ask = useCallback(
     (refresh: boolean) => {
       generation.current += 1;
       const ticket = generation.current;
       const ids = pairedKey.length === 0 ? [] : pairedKey.split('\n');
-      setAnswers((current) =>
-        Object.fromEntries(ids.map((id) => [id, current[id]?.kind === 'ready' ? current[id]! : { kind: 'loading' }])),
-      );
+      // Every computer is read again; until it answers, its last counted answer for this period shows.
+      setAnswers(Object.fromEntries(ids.map((id) => [id, { kind: 'loading' } as const])));
+      setCardOpen(null);
       for (const id of ids) {
-        const target = machineTargetFor(id);
-        if (target === null) {
-          setAnswers((current) => ({ ...current, [id]: { kind: 'failed', message: UsageCopy.noConnection } }));
-          continue;
-        }
-        const once = (fresh: boolean) => {
-          readCostSummary(target, period, fresh).then(
-            (state) => {
-              if (ticket !== generation.current) return;
-              setAnswers((current) => ({ ...current, [id]: state }));
-              if (stillReading(state)) setTimeout(() => ticket === generation.current && once(false), ASK_AGAIN_MS);
-            },
-            (error: unknown) => {
-              if (ticket !== generation.current) return;
-              const message = error instanceof Error ? error.message : String(error);
-              setAnswers((current) => ({ ...current, [id]: { kind: 'failed', message } }));
-            },
-          );
-        };
-        once(refresh);
+        void readSavedAnswer(id, period).then((entry) => {
+          if (ticket !== generation.current || entry === null) return;
+          // An answer that came in meanwhile is newer.
+          setSaved((current) => (current[id] !== undefined && current[id]!.at > entry.at ? current : { ...current, [id]: entry }));
+        });
+        askOne(id, ticket, refresh);
       }
     },
-    [pairedKey, period],
+    [pairedKey, period, askOne],
   );
+
+  /** Try again on a computer that did not answer. */
+  const retry = useCallback(
+    (id: string) => {
+      setAnswers((current) => ({ ...current, [id]: { kind: 'loading' } }));
+      askOne(id, generation.current, false);
+    },
+    [askOne],
+  );
+
+  // Another period's saved answers are not this one's.
+  useEffect(() => setSaved({}), [period]);
 
   useEffect(() => {
     setSlot(null);
@@ -142,8 +180,9 @@ export default function CostView({
         id: machine.id,
         name: machineDisplayLabel(machine),
         state: answers[machine.id] ?? { kind: 'loading' },
+        saved: saved[machine.id] ?? null,
       })),
-    [paired, answers],
+    [paired, answers, saved],
   );
   const chosen = useMemo(
     () =>
@@ -179,18 +218,9 @@ export default function CostView({
     [computers, ask],
   );
 
-  const notes = computers
-    .filter((computer) => chosen.has(computer.id))
-    .flatMap((computer) => {
-      const state = computer.state;
-      if (state.kind === 'loading') return [UsageCopy.readingComputer(computer.name)];
-      if (state.kind === 'outdated') return [UsageCopy.updateComputer(computer.name)];
-      if (state.kind === 'failed') return [UsageCopy.computerFailed(computer.name, state.message)];
-      if (state.answer.status === 'scanning') return [UsageCopy.readingComputer(computer.name)];
-      if (state.answer.status === 'partial') return [UsageCopy.partialComputer(computer.name)];
-      return [];
-    });
-  const anyReady = computers.some((computer) => chosen.has(computer.id) && computer.state.kind === 'ready');
+  const chosenComputers = computers.filter((computer) => chosen.has(computer.id));
+  const hasFigures = chosenComputers.some((computer) => computerFigures(computer) !== null);
+  const anyReading = chosenComputers.some((computer) => computerPhase(computer) === 'reading');
   const unpriced = view.total.unpriced;
   const middle = view.buckets[Math.floor((view.buckets.length - 1) / 2)];
 
@@ -251,20 +281,24 @@ export default function CostView({
             <Text style={styles.chevron}>▾</Text>
           </Pressable>
         </View>
-        {notes.map((note) => (
-          <Text key={note} style={styles.note}>
-            {note}
-          </Text>
-        ))}
-        {!anyReady && notes.length === 0 ? (
-          <ActivityIndicator size="small" color={appearance.muted} accessibilityLabel={UsageCopy.loadingCost} />
-        ) : null}
-        {/* With no chosen computer able to count, the notes above say why and no figures show, rather than $0. */}
-        {anyReady ? (
+        <ComputersCard
+          computers={chosenComputers}
+          view={view}
+          metric={metric}
+          open={cardOpen}
+          onToggle={setCardOpen}
+          onRetry={retry}
+          styles={styles}
+        />
+        {/* Grey shapes of the figures while a computer is read; with none left to read (all out of date or not
+            answering), the card alone says why and no figures show, never $0. */}
+        {!hasFigures && anyReading ? <Placeholders styles={styles} /> : null}
+        {hasFigures ? (
           <>
             <View style={styles.totalBlock}>
               <Text style={styles.big}>{figure(total, metric)}</Text>
               <Text style={styles.sub}>{UsageCopy.totalLine(view.sessions, metric === 'cost')}</Text>
+              {view.includesSaved ? <Text style={[styles.note, styles.flush]}>{UsageCopy.notLatest}</Text> : null}
               {metric === 'cost' && unpriced > 0 ? (
                 <Pressable
                   accessibilityRole="button"
@@ -325,35 +359,6 @@ export default function CostView({
                 );
               })}
             </View>
-            <Text style={styles.section}>{UsageCopy.computersHead}</Text>
-            <View style={styles.list}>
-              {computers
-                .filter((computer) => chosen.has(computer.id))
-                .map((computer, index) => {
-                  const sum = view.computers.find((entry) => entry.id === computer.id)?.sum;
-                  return (
-                    <ListRow
-                      key={computer.id}
-                      first={index === 0}
-                      icon={<COMMAND_ICONS.deviceDesktop size={15} color={appearance.muted} />}
-                      name={computer.name}
-                      meta={
-                        sum === undefined
-                          ? ''
-                          : `${share(sumValue(sum, metric), total)} · ${metric === 'tokens' ? money(sumCost(sum)) : UsageCopy.tokenCount(tokens(sumTokens(sum)))}`
-                      }
-                      value={
-                        computer.state.kind === 'outdated'
-                          ? UsageCopy.updateRequired
-                          : sum === undefined
-                            ? '…'
-                            : figure(sumValue(sum, metric), metric)
-                      }
-                      styles={styles}
-                    />
-                  );
-                })}
-            </View>
             <View style={styles.tiles}>
               <Tile label={UsageCopy.tile.processedTokens} value={tokens(sumTokens(view.total))} styles={styles} />
               <Tile label={UsageCopy.tile.cacheSavings} value={money(view.total.savings)} styles={styles} />
@@ -385,7 +390,6 @@ export default function CostView({
               view={view}
               metric={metric}
               breakdown={breakdown}
-              computers={computers.filter((computer) => chosen.has(computer.id))}
               onModel={(row) => setSheet({ model: row.model, agent: row.agent.id, editing: false })}
               styles={styles}
             />
@@ -461,18 +465,235 @@ function AgentLogo({ agent }: { agent: UsageAgentInfo }) {
   );
 }
 
+/**
+ * The Computers card at the top of Cost and Tokens: the one place each chosen computer's state shows (a spinner while
+ * it is read, its figure once counted, Update or Try again when it can't be counted), under a first line that sums
+ * them up. It folds once all are counted; tapping the first line opens or folds it.
+ *
+ * CDXC:AgentProviders 2026-12-05 DECISION: User picked option C of the Usage loading mockups ("Computers card at the
+ * top"), on the computer and the phone: the Computers list moves to the top and replaces the notes above the
+ * figures; grey placeholders shaped like the figures show until a computer answers; nothing shows twice, so the
+ * computer picker lists no state (usage_window/render.rs `render_computers_card`).
+ */
+function ComputersCard({
+  computers,
+  view,
+  metric,
+  open,
+  onToggle,
+  onRetry,
+  styles,
+}: {
+  computers: UsageComputer[];
+  view: CostViewModel;
+  metric: UsageMetric;
+  open: boolean | null;
+  onToggle: (open: boolean) => void;
+  onRetry: (id: string) => void;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const appearance = useAppearance();
+  if (computers.length === 0) return null;
+  const reading = computers.filter((computer) => computerPhase(computer) === 'reading');
+  const counted = computers.filter((computer) => computerPhase(computer) === 'counted').length;
+  const allCounted = counted === computers.length;
+  const shown = open ?? !allCounted;
+  const summary =
+    reading.length === 1
+      ? UsageCopy.cardReadingOne(reading[0]!.name)
+      : reading.length > 1
+        ? UsageCopy.cardReadingSome(reading.length)
+        : allCounted
+          ? computers.length === 1
+            ? UsageCopy.cardCountedOne(computers[0]!.name)
+            : UsageCopy.cardCountedAll(computers.length)
+          : UsageCopy.cardCountedSome(counted, computers.length);
+  const summaryIcon =
+    reading.length > 0 ? (
+      <ActivityIndicator size="small" color={appearance.muted} />
+    ) : allCounted ? (
+      <Text style={[styles.stateGlyph, styles.good]}>✓</Text>
+    ) : (
+      <Text style={[styles.stateGlyph, styles.warm]}>!</Text>
+    );
+  return (
+    <View style={styles.list}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${summary}. ${shown ? UsageCopy.hideComputers : UsageCopy.showComputers}`}
+        onPress={() => onToggle(!shown)}
+        style={({ pressed }) => [styles.cardRow, pressed && styles.pressed]}
+      >
+        <View style={styles.stateIcon}>{summaryIcon}</View>
+        <Text style={[styles.rowName, styles.grow]} numberOfLines={1}>
+          {summary}
+        </Text>
+        <Text style={styles.chevron}>{shown ? '▴' : '▾'}</Text>
+      </Pressable>
+      {shown
+        ? computers.map((computer) => (
+            <ComputerRow
+              key={computer.id}
+              computer={computer}
+              sum={view.computers.find((entry) => entry.id === computer.id)?.sum}
+              metric={metric}
+              onRetry={onRetry}
+              styles={styles}
+            />
+          ))
+        : null}
+    </View>
+  );
+}
+
+function ComputerRow({
+  computer,
+  sum,
+  metric,
+  onRetry,
+  styles,
+}: {
+  computer: UsageComputer;
+  /** Its figures (live, or saved while it is read); undefined when it adds none. */
+  sum: Sum | undefined;
+  metric: UsageMetric;
+  onRetry: (id: string) => void;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const appearance = useAppearance();
+  const phase = computerPhase(computer);
+  const value = sum === undefined ? null : figure(sumValue(sum, metric), metric);
+  const partial = computer.state.kind === 'ready' && computer.state.answer.status === 'partial';
+  return (
+    <View style={[styles.cardRow, styles.divided]}>
+      <View style={styles.stateIcon}>
+        {phase === 'reading' ? (
+          <ActivityIndicator size="small" color={appearance.muted} />
+        ) : phase === 'counted' ? (
+          <Text style={[styles.stateGlyph, styles.good]}>✓</Text>
+        ) : phase === 'outdated' ? (
+          <Text style={[styles.stateGlyph, styles.warm]}>!</Text>
+        ) : (
+          <Text style={[styles.stateGlyph, styles.mutedGlyph]}>×</Text>
+        )}
+      </View>
+      <View style={styles.rowMain}>
+        <Text style={styles.computerName} numberOfLines={1}>
+          {computer.name}
+        </Text>
+        {partial ? <Text style={styles.rowMeta}>{UsageCopy.partialRow}</Text> : null}
+      </View>
+      {phase === 'counted' ? <Text style={styles.rowValue}>{value ?? ''}</Text> : null}
+      {phase === 'reading' ? (
+        computer.saved !== null && value !== null ? (
+          // Its last saved figure, said to be not the latest.
+          <View style={styles.savedFigure}>
+            <Text style={styles.rowSmall}>
+              {UsageCopy.savedAgo(Math.floor((Date.now() - computer.saved.at) / 60_000))}
+            </Text>
+            <Text style={styles.savedValue}>{value}</Text>
+          </View>
+        ) : (
+          <Text style={styles.rowMeta}>{UsageCopy.reading}</Text>
+        )
+      ) : null}
+      {phase === 'outdated' ? (
+        <>
+          <Text style={styles.warnText}>{UsageCopy.needsUpdate}</Text>
+          <UpdateButton machineId={computer.id} styles={styles} />
+        </>
+      ) : null}
+      {phase === 'failed' ? (
+        <>
+          <Text
+            style={styles.warnText}
+            accessibilityHint={computer.state.kind === 'failed' ? computer.state.message : undefined}
+          >
+            {UsageCopy.didntAnswer}
+          </Text>
+          <RowButton label={UsageCopy.tryAgain} onPress={() => onRetry(computer.id)} styles={styles} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** Update on a computer whose Ghostex is too old: the same update the "Update Ghostex on a computer" cards start. */
+function UpdateButton({ machineId, styles }: { machineId: string; styles: ReturnType<typeof createStyles> }) {
+  const { action } = useComputerUpdateAction(machineId);
+  if (action === null) return null;
+  return (
+    <RowButton
+      label={action.busy === true ? UsageCopy.updating : UsageCopy.update}
+      onPress={action.onPress}
+      disabled={action.busy === true || action.disabled === true}
+      styles={styles}
+    />
+  );
+}
+
+function RowButton({
+  label,
+  onPress,
+  disabled = false,
+  styles,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.rowButton, pressed && styles.pressed]}
+    >
+      <Text style={[styles.rowButtonLabel, disabled && styles.mutedGlyph]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** The total, the chart and the Agents list as grey shapes until a computer answers. */
+function Placeholders({ styles }: { styles: ReturnType<typeof createStyles> }) {
+  return (
+    <View accessible accessibilityLabel={UsageCopy.loadingCost} style={styles.placeholders}>
+      <View style={styles.totalBlock}>
+        <View style={[styles.block, { width: 150, height: 32 }]} />
+        <View style={[styles.block, { width: 170, height: 12, marginTop: 6 }]} />
+      </View>
+      <View style={styles.card}>
+        <View style={[styles.block, { width: 110, height: 14 }]} />
+        <View style={[styles.block, { height: 150 }]} />
+      </View>
+      <View style={styles.list}>
+        {[0, 1, 2].map((index) => (
+          <View key={index} style={[styles.row, index > 0 && styles.divided]}>
+            <View style={[styles.block, { width: 18, height: 18 }]} />
+            <View style={styles.rowMain}>
+              <View style={[styles.block, { width: '45%', height: 12 }]} />
+              <View style={[styles.block, { width: '75%', height: 10 }]} />
+            </View>
+            <View style={[styles.block, { width: 52, height: 14 }]} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Breakdowns({
   view,
   metric,
   breakdown,
-  computers,
   onModel,
   styles,
 }: {
   view: CostViewModel;
   metric: UsageMetric;
   breakdown: Breakdown;
-  computers: UsageComputer[];
   onModel: (row: ModelRow) => void;
   styles: ReturnType<typeof createStyles>;
 }) {
@@ -554,32 +775,20 @@ function Breakdowns({
       </View>
     );
   }
+  // The computers that add figures; the Computers card above says why any other one doesn't.
   return (
     <View style={styles.list}>
-      {computers.map((computer, index) => {
-        const sum = view.computers.find((entry) => entry.id === computer.id)?.sum;
-        return (
-          <ListRow
-            key={computer.id}
-            first={index === 0}
-            icon={<COMMAND_ICONS.deviceDesktop size={15} color={appearance.muted} />}
-            name={computer.name}
-            meta={
-              sum === undefined
-                ? ''
-                : `${share(sumValue(sum, metric), total)} · ${metric === 'tokens' ? money(sumCost(sum)) : UsageCopy.tokenCount(tokens(sumTokens(sum)))}`
-            }
-            value={
-              computer.state.kind === 'outdated'
-                ? UsageCopy.updateRequired
-                : sum === undefined
-                  ? '…'
-                  : figure(sumValue(sum, metric), metric)
-            }
-            styles={styles}
-          />
-        );
-      })}
+      {view.computers.map(({ id, name, sum }, index) => (
+        <ListRow
+          key={id}
+          first={index === 0}
+          icon={<COMMAND_ICONS.deviceDesktop size={15} color={appearance.muted} />}
+          name={name}
+          meta={`${share(sumValue(sum, metric), total)} · ${metric === 'tokens' ? money(sumCost(sum)) : UsageCopy.tokenCount(tokens(sumTokens(sum)))}`}
+          value={figure(sumValue(sum, metric), metric)}
+          styles={styles}
+        />
+      ))}
     </View>
   );
 }
@@ -700,4 +909,25 @@ const createStyles = (appearance: Appearance) =>
     },
     tileLabel: { color: appearance.muted, fontSize: 12 },
     tileValue: { color: appearance.foreground, fontSize: 18, fontWeight: '700', marginTop: 2 },
+    /** The Computers card's rows: lower than a list row, as the computer's card draws them. */
+    cardRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12 },
+    grow: { flex: 1, minWidth: 0 },
+    stateIcon: { width: 18, alignItems: 'center' },
+    stateGlyph: { fontSize: 15, fontWeight: '700' },
+    good: { color: appearance.light ? '#2f8a4e' : '#5bbf7a' },
+    warm: { color: appearance.light ? '#a8650f' : '#e2a03f' },
+    mutedGlyph: { color: appearance.muted },
+    computerName: { color: appearance.foreground, fontSize: 14 },
+    warnText: { color: appearance.light ? '#a8650f' : '#e2a03f', fontSize: 13 },
+    savedFigure: { alignItems: 'flex-end', gap: 1 },
+    savedValue: { color: appearance.muted, fontSize: 14, fontWeight: '600' },
+    rowButton: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.neutralFill,
+    },
+    rowButtonLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+    placeholders: { gap: 12 },
+    block: { borderRadius: 6, backgroundColor: appearance.neutralFill },
   });

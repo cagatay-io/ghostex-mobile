@@ -41,6 +41,35 @@ export function UpdateComputerCard({
   testID?: string;
 }) {
   const appearance = useAppearance();
+  const { action, status, computer } = useComputerUpdateAction(machineId);
+  return (
+    <NoticeCard
+      testID={testID}
+      icon="download"
+      title={title ?? `Update Ghostex on ${computer}`}
+      detail={detail}
+      action={action}
+      secondaryAction={secondaryAction}
+    >
+      {status !== null && status.length > 0 ? (
+        <Text selectable style={[styles.status, { color: appearance.muted }]}>
+          {t(status)}
+        </Text>
+      ) : null}
+    </NoticeCard>
+  );
+}
+
+/**
+ * What updating `machineId` from here does right now: the button (install the update the computer knows about, or
+ * check first and install what the check finds, or open its Updates page when it can't be updated from here), and
+ * the progress or failure line. The card above and Usage's Computers card (src/usage/CostView.tsx) both use it.
+ */
+export function useComputerUpdateAction(machineId: string | null | undefined): {
+  action: NoticeAction | null;
+  status: string | null;
+  computer: string;
+} {
   const machine = useMachinesStore((state) =>
     machineId == null ? undefined : state.machines.find((candidate) => candidate.id === machineId),
   );
@@ -110,22 +139,7 @@ export function UpdateComputerCard({
     }
   }
 
-  return (
-    <NoticeCard
-      testID={testID}
-      icon="download"
-      title={title ?? `Update Ghostex on ${computer}`}
-      detail={detail}
-      action={action}
-      secondaryAction={secondaryAction}
-    >
-      {status !== null && status.length > 0 ? (
-        <Text selectable style={[styles.status, { color: appearance.muted }]}>
-          {t(status)}
-        </Text>
-      ) : null}
-    </NoticeCard>
-  );
+  return { action, status, computer };
 }
 
 const UPDATING_PHASES = ['checking', 'downloading', 'installing', 'restarting'];
