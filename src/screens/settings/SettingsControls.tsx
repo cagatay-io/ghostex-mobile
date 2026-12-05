@@ -163,8 +163,10 @@ function createSettingsStyles(appearance: Appearance) {
       borderLeftWidth: GhostexStrokeWidth,
       borderLeftColor: appearance.border,
     },
+    // The picked segment is a neutral wash of the ink, as desktop `segmented` (foreground at 13%), never the theme's
+    // selection colour: some themes tint that, and buttons are never accent-coloured.
     segmentOn: {
-      backgroundColor: appearance.cardActive,
+      backgroundColor: appearance.neutralFillPressed,
     },
     segmentText: {
       color: appearance.muted,

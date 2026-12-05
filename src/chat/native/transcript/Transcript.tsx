@@ -53,6 +53,7 @@ import {
 } from './context';
 import { arr, num, obj, str } from './json';
 import { useTranscriptTheme } from './theme';
+import { useChatTextKey } from './chatText';
 import { TranscriptItemView } from './TranscriptItemRow';
 import { QuestionFormsProvider } from './QuestionForm';
 import { RowFindContext, type RowFind } from './searchHighlight';
@@ -256,6 +257,8 @@ export function NativeTranscript({ chat, items, main = true, active = true }: Na
   const horizontalSwipe = useHorizontalSwipeGesture();
   const swipePan = main ? horizontalSwipe : null;
   const listRef = useRef<FlatList<Row>>(null);
+  // A new chat text size remounts the list, so every row reads its sheets at the new size (`chatText.ts`).
+  const textKey = useChatTextKey();
   // The chat view's list reaches under the iPhone Duo's side bar, its rows keep clear of it;
   // a transcript inside a card (a subagent's) keeps to the card.
   const listEdges = useScrollToBarEdges(undefined, main ? null : NO_BAR_INSETS);
@@ -580,6 +583,7 @@ export function NativeTranscript({ chat, items, main = true, active = true }: Na
   } else {
     body = (
       <GestureFlatList
+        key={textKey}
         ref={listRef}
         inverted
         data={data}

@@ -49,6 +49,7 @@ import { DEFAULT_TERMINAL_PALETTE, LEGACY_DEFAULT_TERMINAL_PALETTE } from '../th
 import { sanitizeImportedTerminalPalettes, type ImportedTerminalPalette } from '../theme/importGhostty';
 import { sanitizeWindowArt } from '../theme/artworks';
 import { removedThemePresetReset } from '../theme/removedThemePresets';
+import { splitSetups } from '../theme/setups';
 import { defaultThemeRoles, sanitizeThemeRoles, type ThemeRolesByAppearance } from '../theme/themeRoles';
 
 const SETTINGS_STORAGE_KEY = 'settings.v1';
@@ -147,6 +148,11 @@ export type GhostexSettings = ThemeColourSettings & {
   commandPadPosition: CommandPadPositions;
   /** Terminal font size in pt (iOS) / sp (Android). Range 4-32. */
   fontSize: number;
+  /**
+   * The chat's text size, in percent of its own sizes: 80 to 150 in steps of 10 (Settings › Chat › Text size,
+   * `chat/native/transcript/chatText.ts`, where the user's decision is). This phone's own, never synced.
+   */
+  chatTextScale: number;
   /** Scrollback rows for newly created terminal buffers. */
   scrollbackRows: number;
   cursorStyle: CursorStyle;
@@ -169,8 +175,10 @@ export type GhostexSettings = ThemeColourSettings & {
   windowArt: string;
   /** Light-mode still artwork id (`gm-light`, `latte`, etc.), `'yourImage'`, or `'none'`. */
   windowArtLight: string;
-  /** Dimming strength (0 to 100, default 45) for the still artwork backdrop. */
+  /** Dimming strength (0 to 100, default 45) for the still artwork backdrop, in the Dark setup. */
   windowArtDim: number;
+  /** The Light setup's artwork dimming (`windowArtDim`'s twin, theme/setups.ts). */
+  windowArtDimLight: number;
   /** Legacy desktop Live shader style name (`ink`, `drift`, `nebula`, etc.) mapped to a static header tint gradient, or `'none'`. */
   windowLiveStyle: string;
   /** Show the still artwork backdrop behind the phone's screens (local phone switch). */
@@ -197,12 +205,17 @@ export type GhostexSettings = ThemeColourSettings & {
   terminalGhosttyLightTheme: string;
   /** Private local imports; absent on phones that have never imported a terminal palette. */
   importedTerminalPalettes?: ImportedTerminalPalette[];
+  /** The terminal background in the Dark setup. */
   terminalBackgroundMode: TerminalBackgroundMode;
+  /** The Light setup's terminal background (`terminalBackgroundMode`'s twin, theme/setups.ts). */
+  terminalBackgroundModeLight: TerminalBackgroundMode;
   /**
-   * The Custom terminal background (desktop `workspaceBackgroundColor`): `#rrggbb`, or `''` while none is set. The
-   * terminal treats `''` and `#010101` as unset, so Custom without a colour paints as Follow theme.
+   * The Custom terminal background in the Dark setup (desktop `workspaceBackgroundColor`): `#rrggbb`, or `''` while
+   * none is set. The terminal treats `''` and `#010101` as unset, so Custom without a colour paints as Follow theme.
    */
   workspaceBackgroundColor: string;
+  /** The Light setup's Custom terminal background (`workspaceBackgroundColor`'s twin, theme/setups.ts). */
+  workspaceBackgroundColorLight: string;
   /** The terminal's own appearance override (desktop `terminalColorScheme`). */
   terminalColorScheme: ContentColorScheme;
   /** Opacity percentage for sidebar collection-panel backgrounds and borders. */
@@ -335,6 +348,17 @@ export type GhostexSettings = ThemeColourSettings & {
 
 export const TERMINAL_FONT_SIZE_MIN = 4;
 export const TERMINAL_FONT_SIZE_MAX = 32;
+/** The chat's text size range and step, in percent (`chatTextScale`). */
+export const CHAT_TEXT_SCALE_MIN = 80;
+export const CHAT_TEXT_SCALE_MAX = 150;
+export const CHAT_TEXT_SCALE_STEP = 10;
+
+/** A saved chat text size on the range's steps; anything else is the chat's own size. */
+export function normalizeChatTextScale(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 100;
+  const stepped = Math.round(value / CHAT_TEXT_SCALE_STEP) * CHAT_TEXT_SCALE_STEP;
+  return Math.min(CHAT_TEXT_SCALE_MAX, Math.max(CHAT_TEXT_SCALE_MIN, stepped));
+}
 
 export const SCROLLBACK_ROWS_MIN = 500;
 export const SCROLLBACK_ROWS_MAX = 20_000;
@@ -397,6 +421,7 @@ export function defaultSettings(): GhostexSettings {
     commandPadKeys: [...DEFAULT_COMMAND_PAD_KEYS],
     commandPadPosition: {},
     fontSize: defaultFontSize(),
+    chatTextScale: 100,
     scrollbackRows: 2_000,
     cursorStyle: 'bar',
     cursorBlink: true,
@@ -414,11 +439,14 @@ export function defaultSettings(): GhostexSettings {
     customSidebarTitlebarBackgroundDarknessPercent: 96,
     customSidebarTitlebarLightBackgroundLightnessPercent: 97,
     themeSidebarContrast: 0,
+    themeSidebarContrastLight: 0,
     themeWorkAreaContrast: 0,
+    themeWorkAreaContrastLight: 0,
     themeRoles: defaultThemeRoles(),
     windowArt: 'polar-night',
     windowArtLight: 'gm-light',
     windowArtDim: 45,
+    windowArtDimLight: 45,
     windowLiveStyle: 'none',
     showHeaderArtworkBackdrop: true,
     polarDefaultThemeApplied: true,
@@ -427,7 +455,9 @@ export function defaultSettings(): GhostexSettings {
     terminalGhosttyTheme: DEFAULT_TERMINAL_PALETTE.dark,
     terminalGhosttyLightTheme: DEFAULT_TERMINAL_PALETTE.light,
     terminalBackgroundMode: 'theme',
+    terminalBackgroundModeLight: 'theme',
     workspaceBackgroundColor: '',
+    workspaceBackgroundColorLight: '',
     terminalColorScheme: 'app',
     sidebarGroupsOpacityPercent: SIDEBAR_SURFACE_OPACITY_MIN,
     sessionsBoldCoordinatorTitle: false,
@@ -500,6 +530,7 @@ type ColourModelKey =
   | 'windowArt'
   | 'windowArtLight'
   | 'windowArtDim'
+  | 'windowArtDimLight'
   | 'windowLiveStyle'
   | 'showHeaderArtworkBackdrop'
   | 'polarDefaultThemeApplied'
@@ -509,7 +540,9 @@ type ColourModelKey =
   | 'terminalGhosttyTheme'
   | 'terminalGhosttyLightTheme'
   | 'terminalBackgroundMode'
+  | 'terminalBackgroundModeLight'
   | 'workspaceBackgroundColor'
+  | 'workspaceBackgroundColorLight'
   | 'terminalColorScheme';
 
 /**
@@ -525,11 +558,14 @@ const COLOUR_MODEL_STORED_KEYS = Object.keys({
   customSidebarTitlebarBackgroundDarknessPercent: true,
   customSidebarTitlebarLightBackgroundLightnessPercent: true,
   themeSidebarContrast: true,
+  themeSidebarContrastLight: true,
   themeWorkAreaContrast: true,
+  themeWorkAreaContrastLight: true,
   themeRoles: true,
   windowArt: true,
   windowArtLight: true,
   windowArtDim: true,
+  windowArtDimLight: true,
   windowLiveStyle: true,
   showHeaderArtworkBackdrop: true,
   polarDefaultThemeApplied: true,
@@ -538,7 +574,9 @@ const COLOUR_MODEL_STORED_KEYS = Object.keys({
   terminalGhosttyTheme: true,
   terminalGhosttyLightTheme: true,
   terminalBackgroundMode: true,
+  terminalBackgroundModeLight: true,
   workspaceBackgroundColor: true,
+  workspaceBackgroundColorLight: true,
   terminalColorScheme: true,
   importedTerminalPalettes: true,
 } satisfies Record<ColourModelKey | 'importedTerminalPalettes', true>);
@@ -618,11 +656,14 @@ function themeSettingsFromRecord(
       customSidebarTitlebarBackgroundDarknessPercent: defaults.customSidebarTitlebarBackgroundDarknessPercent,
       customSidebarTitlebarLightBackgroundLightnessPercent: defaults.customSidebarTitlebarLightBackgroundLightnessPercent,
       themeSidebarContrast: defaults.themeSidebarContrast,
+      themeSidebarContrastLight: defaults.themeSidebarContrastLight,
       themeWorkAreaContrast: defaults.themeWorkAreaContrast,
+      themeWorkAreaContrastLight: defaults.themeWorkAreaContrastLight,
       themeRoles: defaultThemeRoles(),
       windowArt: defaults.windowArt,
       windowArtLight: defaults.windowArtLight,
       windowArtDim: defaults.windowArtDim,
+      windowArtDimLight: defaults.windowArtDimLight,
       windowLiveStyle: defaults.windowLiveStyle,
       showHeaderArtworkBackdrop:
         typeof record.showHeaderArtworkBackdrop === 'boolean'
@@ -634,7 +675,9 @@ function themeSettingsFromRecord(
       terminalGhosttyTheme: defaults.terminalGhosttyTheme,
       terminalGhosttyLightTheme: defaults.terminalGhosttyLightTheme,
       terminalBackgroundMode: defaults.terminalBackgroundMode,
+      terminalBackgroundModeLight: defaults.terminalBackgroundModeLight,
       workspaceBackgroundColor: defaults.workspaceBackgroundColor,
+      workspaceBackgroundColorLight: defaults.workspaceBackgroundColorLight,
       terminalColorScheme: defaults.terminalColorScheme,
     };
   }
@@ -696,11 +739,17 @@ function themeSettingsFromRecord(
       number('customSidebarTitlebarLightBackgroundLightnessPercent') ?? DEFAULT_THEME_DEPTH,
     ),
     themeSidebarContrast: contrast('themeSidebarContrast'),
+    themeSidebarContrastLight: contrast('themeSidebarContrastLight'),
     themeWorkAreaContrast: contrast('themeWorkAreaContrast'),
+    themeWorkAreaContrastLight: contrast('themeWorkAreaContrastLight'),
     themeRoles: resolvedRoles,
     windowArt: sanitizeWindowArt(record.windowArt, 'none'),
     windowArtLight: sanitizeWindowArt(record.windowArtLight, 'none'),
     windowArtDim: Math.min(100, Math.max(0, Math.round(number('windowArtDim') ?? defaults.windowArtDim))),
+    windowArtDimLight: Math.min(
+      100,
+      Math.max(0, Math.round(number('windowArtDimLight') ?? defaults.windowArtDimLight)),
+    ),
     windowLiveStyle: name('windowLiveStyle', 'none').trim().toLowerCase(),
     showHeaderArtworkBackdrop:
       typeof record.showHeaderArtworkBackdrop === 'boolean'
@@ -712,7 +761,12 @@ function themeSettingsFromRecord(
     terminalGhosttyTheme: name('terminalGhosttyTheme', LEGACY_DEFAULT_TERMINAL_PALETTE.dark),
     terminalGhosttyLightTheme: name('terminalGhosttyLightTheme', LEGACY_DEFAULT_TERMINAL_PALETTE.light),
     terminalBackgroundMode: oneOf('terminalBackgroundMode', TERMINAL_BACKGROUND_MODES) ?? 'pure',
+    terminalBackgroundModeLight: oneOf('terminalBackgroundModeLight', TERMINAL_BACKGROUND_MODES) ?? 'pure',
     workspaceBackgroundColor: normalizeHexColor(record.workspaceBackgroundColor, defaults.workspaceBackgroundColor),
+    workspaceBackgroundColorLight: normalizeHexColor(
+      record.workspaceBackgroundColorLight,
+      defaults.workspaceBackgroundColorLight,
+    ),
     terminalColorScheme: oneOf('terminalColorScheme', CONTENT_COLOR_SCHEMES) ?? defaults.terminalColorScheme,
   };
   // A phone saved before the named theme presets were removed and still on one goes back to the default look, once.
@@ -722,7 +776,10 @@ function themeSettingsFromRecord(
 function sanitizeSettings(value: unknown): GhostexSettings {
   const defaults = defaultSettings();
   if (typeof value !== 'object' || value === null) return defaults;
-  const record = value as Record<string, unknown>;
+  // The Dark and Light setups (CDXC:Theming 2026-12-03 in ../theme/setups.ts): a phone saved before them has one value
+  // for both, which becomes the Light setup's too, so nothing changes on screen. A twin saved already stays.
+  const record = { ...(value as Record<string, unknown>) };
+  splitSetups(record);
   const bool = (key: keyof GhostexSettings, fallback: boolean): boolean =>
     typeof record[key] === 'boolean' ? (record[key] as boolean) : fallback;
   const fontSize =
@@ -802,6 +859,7 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     commandPadKeys: sanitizeCommandPadKeys(record.commandPadKeys) ?? defaults.commandPadKeys,
     commandPadPosition: sanitizeCommandPadPosition(record.commandPadPosition),
     fontSize,
+    chatTextScale: normalizeChatTextScale(record.chatTextScale),
     scrollbackRows,
     cursorStyle,
     cursorBlink: bool('cursorBlink', defaults.cursorBlink),

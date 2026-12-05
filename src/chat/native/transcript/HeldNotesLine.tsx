@@ -6,7 +6,7 @@
  * (`transcript.rs` `held_notes_line`).
  */
 
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { ProjectedMessage } from '../../rust/document';
 import { useNativeChatUi, useTranscriptEnv } from './context';
@@ -15,6 +15,7 @@ import { arr, obj, str } from './json';
 import { Markdown } from './markdown/Markdown';
 import { useDisclosure } from './state';
 import { PROSE_SIZE } from './theme';
+import { chatTextSheet } from './chatText';
 
 export function HeldNotesLine({ message, end = true }: { message: ProjectedMessage; end?: boolean }) {
   const { theme } = useTranscriptEnv();
@@ -47,7 +48,7 @@ export function HeldNotesLine({ message, end = true }: { message: ProjectedMessa
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { maxWidth: '80%', gap: 6 },
   end: { alignSelf: 'flex-end', alignItems: 'flex-end' },
   start: { alignSelf: 'flex-start', alignItems: 'flex-start' },

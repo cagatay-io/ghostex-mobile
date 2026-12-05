@@ -72,6 +72,7 @@ import {
   singleLinePressed,
   singleLineShell,
 } from './singleLineCard';
+import { chatTextSheet } from './chatText';
 
 /** The gap below an agent's thinking at Message spacing Default (desktop `THINKING_GAP`). */
 const THINKING_GAP = 13;
@@ -758,7 +759,7 @@ function PendingRow({ user }: { user: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   answersWithText: { gap: 8 },
   message: { gap: MESSAGE_PART_GAP, minWidth: 0 },
   afterWorkLine: { marginTop: -MESSAGE_PART_GAP },

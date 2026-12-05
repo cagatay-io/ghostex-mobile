@@ -754,6 +754,12 @@ export type ChatDocument = {
   /** Placeholder text for the composer field. Desktop: `state.rs` (`ensure_input`). */
   composerPlaceholder: string;
   /**
+   * The agent's guess at the next message (gx-chat-core `composer/next_message.rs`): set only while the chat box is
+   * empty, the agent idle and no question open, and only Native Claude chats send one. Actions: `acceptNextMessage`,
+   * `dismissNextMessage`. Phone: `cards/SuggestedPromptPill.tsx`. Absent from an older core.
+   */
+  composerNextMessage?: string | null;
+  /**
    * The chat box holds a key or a piece of one, so the core keeps its draft off the computer and it does not follow to
    * other devices (gx-chat-core `composer/draft_sync.rs`); a small note says so. Absent when false.
    */

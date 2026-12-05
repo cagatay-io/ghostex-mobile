@@ -450,7 +450,7 @@ export const ContextMenuCopy = localized({
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
 export const SessionSearchCopy = localized({
   buttonLabel: 'Search sessions',
-  placeholder: 'Search sessions...',
+  placeholder: 'Search sessions and messages...',
   close: 'Close search',
   clear: 'Clear search',
   noMatchesTitle: 'No sessions found',
@@ -1531,8 +1531,8 @@ export const UsageCopy = localized({
   refreshCost: 'Read the usage again',
   loadingCost: 'Reading usage…',
   allComputers: 'All computers',
-  bothAgents: 'Claude and Codex',
-  agent: { claude: 'Claude', codex: 'Codex' },
+  allAgents: 'All agents',
+  agent: { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' },
   agentsHead: 'Agents',
   computersHead: 'Computers',
   sessions: (count: number) => `${count} ${count === 1 ? 'session' : 'sessions'}`,
@@ -1628,6 +1628,20 @@ export const UsageCopy = localized({
     `${name} ${value}${resetIn.length > 0 ? `, resets in ${resetIn}` : ''}`,
   /** The countdown under a meter's bar. */
   resetIn: (resetIn: string) => `↻ ${resetIn}`,
+  /** Beside a Limits card's big number: what is left of the account's closest limit, and that limit's name. */
+  leftOf: (limit: string) => `left · ${limit}`,
+  /** A Limits card's other limits: the percent left. */
+  otherLeft: (value: string) => `${value} left`,
+  /** Under the big number's bar. */
+  resetsIn: (resetIn: string) => (resetIn === 'due' ? 'resets now' : `resets in ${resetIn}`),
+  /** A limit for VoiceOver: its name, what is left and when it resets. */
+  limitLeft: (limit: string, value: string, resetIn: string | null) =>
+    `${limit}: ${value} left${resetIn === null ? '' : resetIn === 'due' ? ', resets now' : `, resets in ${resetIn}`}`,
+  /** An account whose limits could not be read, above its Try again. */
+  couldNotRead: 'Could not read its limits.',
+  tryAgain: 'Try again',
+  /** Try again while it reads. */
+  reading: 'Reading…',
   /**
    * The account's banked limit resets (gxserver's `resetCredits`): Claude's from Anthropic's reset grants, Codex's from
    * its reset credits. A reset gives back a used-up limit at once; desktop's usage popup uses one.
@@ -1635,7 +1649,14 @@ export const UsageCopy = localized({
   resetsLeft: (count: number) =>
     count === 0 ? 'No limit resets left' : `${count} limit ${count === 1 ? 'reset' : 'resets'} left`,
   /** Known provider display names for Home Screen widget bars and fallbacks. */
-  provider: { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity', cursor: 'Cursor', copilot: 'Copilot' },
+  provider: {
+    claude: 'Claude',
+    codex: 'Codex',
+    antigravity: 'Antigravity',
+    cursor: 'Cursor',
+    copilot: 'Copilot',
+    grok: 'Grok Build',
+  },
   /** A Home Screen widget bar: the provider's or, with several accounts of one provider, the account's name. */
   widgetBar: (owner: string, window: string) => `${owner} ${window}`,
 } as const);

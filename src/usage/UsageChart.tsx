@@ -21,6 +21,7 @@ const READOUT_WIDTH = 132;
 /** The computer's Usage line colours (usage_window/render.rs, `Ink`). */
 export function agentLineColor(agent: UsageAgent, light: boolean): string {
   if (agent === 'codex') return light ? '#285b8c' : '#8cbbe8';
+  if (agent === 'antigravity') return light ? '#2f8a4e' : '#5bbf7a';
   return light ? '#b85a3a' : '#d97757';
 }
 

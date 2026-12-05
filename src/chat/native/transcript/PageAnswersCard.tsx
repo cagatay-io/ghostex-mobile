@@ -26,6 +26,7 @@ import { FoldChevron } from './foldChevron';
 import { useDisclosure } from './state';
 import { MESSAGE_PART_GAP } from './theme';
 import { arr, num, obj, str, type JsonRecord } from './json';
+import { chatTextSheet } from './chatText';
 
 /** The green that marks an answered page or form (desktop `answered_color`). */
 export { answeredColor } from '../cards/askCard';
@@ -479,7 +480,7 @@ function AnswerNote({ disclosureKey, note, lead = false }: { disclosureKey: stri
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   stack: { gap: MESSAGE_PART_GAP, minWidth: 0 },
   head: {
     height: SINGLE_LINE_HEADER_HEIGHT,

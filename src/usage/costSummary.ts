@@ -15,8 +15,16 @@ import type { MachineConnectionTarget } from '../machines/credentials';
 export type UsagePeriod = 1 | 7 | 30 | 90;
 export const USAGE_PERIODS: readonly UsagePeriod[] = [1, 7, 30, 90];
 export type UsageMetric = 'cost' | 'tokens';
-export type UsageAgent = 'claude' | 'codex';
-export const USAGE_AGENTS: readonly UsageAgent[] = ['claude', 'codex'];
+export type UsageAgent = 'claude' | 'codex' | 'antigravity';
+/**
+ * The agents Cost and Tokens show, in order; a provider id a computer sends that is not here is left out (`agentKey`),
+ * which is how an older phone treats "antigravity".
+ *
+ * CDXC:AgentProviders 2026-12-04 DECISION:
+ * User approved Antigravity as a third agent in Usage's Cost and Tokens (Q264 "Computer and phone"), as on the
+ * computer (usage_window/data.rs `AGENTS`). Limits is unchanged.
+ */
+export const USAGE_AGENTS: readonly UsageAgent[] = ['claude', 'codex', 'antigravity'];
 
 /** A computer reading its records for the first time can take a while; it answers within 25 seconds. */
 const SUMMARY_TIMEOUT_MS = 45_000;
@@ -198,7 +206,7 @@ export type CostView = {
 };
 
 function agentKey(provider: unknown): UsageAgent | null {
-  return provider === 'claude' || provider === 'codex' ? provider : null;
+  return provider === 'claude' || provider === 'codex' || provider === 'antigravity' ? provider : null;
 }
 
 function asArray(value: unknown): unknown[] {

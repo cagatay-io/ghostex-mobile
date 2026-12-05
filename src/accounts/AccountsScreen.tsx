@@ -652,7 +652,7 @@ function AccountsListSection({
 }
 
 /** The kinds Ghostex shows only the usage of. The phone can't add them: their sign-in runs in Settings on the computer. */
-const USAGE_ONLY_PROVIDERS = ['cursor', 'antigravity', 'copilot'] as const;
+const USAGE_ONLY_PROVIDERS = ['grok', 'cursor', 'antigravity', 'copilot'] as const;
 
 /**
  * The usage-only kinds that computer's Settings › Accounts › Add account offers, so the phone never points at a row the
@@ -672,9 +672,9 @@ function offeredUsageProviders(
   if (usageProvidersOffered !== null) {
     return USAGE_ONLY_PROVIDERS.filter((provider) => usageProvidersOffered.includes(provider));
   }
-  return platform === 'macos' || platform === 'linux'
-    ? USAGE_ONLY_PROVIDERS
-    : USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'antigravity');
+  // A computer that doesn't say what it offers is older than Grok Build usage (2026-12-03), so it never offers it.
+  const older = USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'grok');
+  return platform === 'macos' || platform === 'linux' ? older : older.filter((provider) => provider !== 'antigravity');
 }
 
 /**

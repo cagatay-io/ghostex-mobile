@@ -456,7 +456,6 @@ export function themeLookMatches(
     | 'themeSidebarContrast'
     | 'themeWorkAreaContrast'
     | 'windowArt'
-    | 'windowArtLight'
     | 'windowLiveStyle'
     | 'themeRoles'
   >,
@@ -483,28 +482,89 @@ export function themeLookMatches(
   return accent === look.matchAccent || settings.windowArt === look.artId;
 }
 
-/** Builds a clean patch that applies `look` while preserving any light-mode role overrides. */
+/**
+ * Builds a clean patch that applies a dark `look` to the Dark setup while preserving any light-mode role overrides
+ * (Default: `defaultSetupPatch`). Applying a theme from Settings never changes which appearance Ghostex uses
+ * (`sidebarTheme`, CDXC:Theming 2026-12-03 in ./setups.ts).
+ */
 export function themeLookPatch(look: ThemeLook, currentRoles: ThemeRolesByAppearance): Partial<GhostexSettings> {
-  if (look.kind === 'default') {
-    return { ...look.patch, themeRoles: defaultThemeRoles() };
-  }
+  if (look.kind === 'default') return defaultSetupPatch(false, currentRoles);
   const nextRoles: ThemeRolesByAppearance = {
     ...(currentRoles.light !== undefined && Object.keys(currentRoles.light).length > 0
       ? { light: { ...currentRoles.light } }
       : {}),
     ...(look.patch.themeRoles?.dark !== undefined ? { dark: { ...look.patch.themeRoles.dark } } : {}),
   };
+  const { sidebarTheme: _appearance, ...patch } = look.patch;
   return {
-    ...look.patch,
+    ...patch,
     themeRoles: nextRoles,
   };
 }
 
-/** Resets every theme-related phone setting back to Ghostex's built-in default without touching SSH/connection/chat behaviour. */
-export function resetThemeToDefaultPatch(): Partial<GhostexSettings> {
+/**
+ * Ghostex's default look for one setup only (`light`, or the dark one): its colour, Colourfulness, artwork and dimming,
+ * terminal palette and background, and theme colours. The other setup and the shared settings stay as they are.
+ */
+export function defaultSetupPatch(light: boolean, currentRoles: ThemeRolesByAppearance): Partial<GhostexSettings> {
+  const defaults = defaultThemeRoles();
+  const themeRoles: ThemeRolesByAppearance = light
+    ? { ...currentRoles, light: defaults.light }
+    : { ...currentRoles, dark: defaults.dark };
+  if (light) {
+    return {
+      lightThemePreset: 'custom',
+      customSidebarTitlebarLightBackgroundTintColor: '#fcf3da',
+      customSidebarTitlebarLightBackgroundLightnessPercent: 97,
+      themeSidebarContrastLight: 0,
+      themeWorkAreaContrastLight: 0,
+      terminalGhosttyLightTheme: DEFAULT_TERMINAL_PALETTE.light,
+      terminalBackgroundModeLight: 'theme',
+      workspaceBackgroundColorLight: '',
+      windowArtLight: 'gm-light',
+      windowArtDimLight: 45,
+      themeRoles,
+    };
+  }
   return {
-    ...DEFAULT_THEME_LOOK.patch,
-    themeRoles: defaultThemeRoles(),
+    darkThemePreset: 'custom',
+    customSidebarTitlebarBackgroundTintColor: '#404e78',
+    customSidebarTitlebarBackgroundDarknessPercent: 96,
+    themeSidebarContrast: 0,
+    themeWorkAreaContrast: 0,
+    terminalGhosttyTheme: DEFAULT_TERMINAL_PALETTE.dark,
+    terminalBackgroundMode: 'theme',
+    workspaceBackgroundColor: '',
+    windowArt: 'polar-night',
+    windowArtDim: 45,
+    windowLiveStyle: 'none',
+    themeRoles,
+  };
+}
+
+/** Whether the `light` setup (or the dark one) shows Ghostex's default look (`defaultSetupPatch`). */
+export function defaultSetupMatches(settings: GhostexSettings, light: boolean): boolean {
+  if (!light) return themeLookMatches(settings, DEFAULT_THEME_LOOK);
+  const accent = settings.themeRoles?.light?.accent?.trim().toLowerCase();
+  return (
+    settings.lightThemePreset === 'custom' &&
+    settings.customSidebarTitlebarLightBackgroundTintColor.trim().toLowerCase() === '#fcf3da' &&
+    settings.themeSidebarContrastLight === 0 &&
+    settings.themeWorkAreaContrastLight === 0 &&
+    accent === '#0c74a6'
+  );
+}
+
+/**
+ * Settings > Themes' Reset: the `light` setup (or the dark one) back to Ghostex's built-in default, plus the phone's
+ * Show artwork switch, without touching the other setup, fonts, connection or chat behaviour.
+ */
+export function resetThemeToDefaultPatch(
+  light: boolean,
+  currentRoles: ThemeRolesByAppearance,
+): Partial<GhostexSettings> {
+  return {
+    ...defaultSetupPatch(light, currentRoles),
     showHeaderArtworkBackdrop: true,
   };
 }

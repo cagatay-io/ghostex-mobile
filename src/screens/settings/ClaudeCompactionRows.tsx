@@ -89,6 +89,8 @@ type Values = {
   grokIdleCompaction: boolean | null;
   /** Null: the computer's Ghostex predates the agent's own size, so the row is not shown. */
   claudeCodeIdleCompactAbove: OwnAbove | null;
+  /** Suggested prompts (`claudePromptSuggestions`). Null: the computer's Ghostex predates it, so the row is not shown. */
+  claudePromptSuggestions: boolean | null;
   antigravityIdleCompactAbove: OwnAbove | null;
   opencodeIdleCompactAbove: OwnAbove | null;
   grokIdleCompactAbove: OwnAbove | null;
@@ -156,6 +158,7 @@ async function readValues(machine: MachineRecord): Promise<Loaded> {
         typeof result.opencodeIdleCompaction === 'boolean' ? result.opencodeIdleCompaction : null,
       grokIdleCompaction: typeof result.grokIdleCompaction === 'boolean' ? result.grokIdleCompaction : null,
       claudeCodeIdleCompactAbove: ownAbove(result.claudeCodeIdleCompactAbove),
+      claudePromptSuggestions: typeof result.promptSuggestions === 'boolean' ? result.promptSuggestions : null,
       antigravityIdleCompactAbove: ownAbove(result.antigravityIdleCompactAbove),
       opencodeIdleCompactAbove: ownAbove(result.opencodeIdleCompactAbove),
       grokIdleCompactAbove: ownAbove(result.grokIdleCompactAbove),
@@ -311,6 +314,25 @@ export function ClaudeCompactionRows() {
             cache has expired offers to compact it first to save usage. Saved on {machineDisplayLabel(machine)};
             applies to Claude sessions started or resumed after you change it.
           </Caption>
+          {/* CDXC:SessionChat 2026-12-03 DECISION in server/src/agents/claude_prompt_suggestions.rs (Q5936): on by default,
+              and Ghostex's value wins over Claude Code's own setting. The pill's Disable suggested prompts saves the same key
+              (chat/native/cards/SuggestedPromptPill.tsx). */}
+          {loaded.values.claudePromptSuggestions !== null ? (
+            <>
+              <ToggleRow
+                label="Suggested prompts"
+                value={loaded.values.claudePromptSuggestions}
+                onValueChange={(next) => change({ claudePromptSuggestions: next })}
+              />
+              <Caption>
+                After each reply in a Native Claude chat, Claude guesses your next message and the chat shows it as a pill
+                above the chat box: tap it to put it in the box, swipe it away, or hold it for options. Ghostex turns them
+                on or off whatever Claude Code's own setting says. Saved on {machineDisplayLabel(machine)}; turning it off
+                hides them within about half a minute, turning it on applies to Claude sessions started or resumed after
+                you change it.
+              </Caption>
+            </>
+          ) : null}
           {OTHER_AGENT_SWITCHES.some((row) => loaded.values[row.key] !== null) ? (
             <>
               <SectionHeader title="Other agents" />
