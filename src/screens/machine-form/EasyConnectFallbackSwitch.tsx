@@ -28,6 +28,7 @@ export function EasyConnectFallbackSwitch({
   name,
   containerStyle,
   style,
+  compact = false,
 }: {
   machine: MachineRecord;
   /** The computer's name as the screen shows it. */
@@ -35,6 +36,11 @@ export function EasyConnectFallbackSwitch({
   /** Around the row (a card), drawn only when the row is. */
   containerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
+  /**
+   * One quiet line (the Connections sheet): the sentence under it shows only when something needs doing (the
+   * computer hasn't added this phone yet, is still asking, or has Easy Connect off); the computer's page says the rest.
+   */
+  compact?: boolean;
 }) {
   const appearance = useAppearance();
   const formStyles = useFormStyles();
@@ -68,6 +74,7 @@ export function EasyConnectFallbackSwitch({
               ? EasyConnectFallbackCopy.waiting(name)
               : EasyConnectFallbackCopy.notAdded(name);
   const askAgain = on && !hasRoute && !asking && easyConnectOn !== false;
+  const showDetail = !compact || (on && (easyConnectOn === false || !hasRoute));
 
   return (
     <View style={containerStyle}>
@@ -78,8 +85,10 @@ export function EasyConnectFallbackSwitch({
         style={style}
       >
         <View style={formStyles.rowMain}>
-          <Text style={formStyles.rowLabel}>{EasyConnectFallbackCopy.label}</Text>
-          <Text style={formStyles.rowDetail}>{detail}</Text>
+          <Text style={compact ? [formStyles.rowLabel, quietLabel(appearance.muted)] : formStyles.rowLabel}>
+            {EasyConnectFallbackCopy.label}
+          </Text>
+          {showDetail ? <Text style={formStyles.rowDetail}>{detail}</Text> : null}
           {askAgain ? (
             <View style={{ flexDirection: 'row', marginTop: 6 }}>
               <SetupButton
@@ -99,4 +108,9 @@ export function EasyConnectFallbackSwitch({
       </SwitchRow>
     </View>
   );
+}
+
+/** The compact row's label: one quiet line, like the sheet's other secondary text. */
+function quietLabel(color: string) {
+  return { color, fontSize: 13, fontWeight: '500' as const };
 }
