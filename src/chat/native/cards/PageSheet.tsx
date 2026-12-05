@@ -57,7 +57,7 @@ import { ImageViewerModal, type ImageViewerList } from './ImageViewer';
 import { CardMoreMenu, pageMenuRows } from './CardMoreMenu';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
-import { keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
+import { forgetUnsavedDraft, keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
 import { PAGE_DICTATION_SCRIPT, usePageDictation } from './pageDictation';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
 import {
@@ -256,6 +256,8 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
   );
   /** Takes the page's answer to {@link PENDING_DRAFT_SCRIPT} while one is awaited. */
   const draftReplyRef = useRef<((reply: PendingDraft | null) => void) | null>(null);
+  /** The page as it is open now handed over a draft that is kept (pageDrafts.ts). */
+  const keptFromPageRef = useRef(false);
   /** The answers the page is sending, until it closes or gxserver refused them ({@link resendScript}). */
   const sendingRef = useRef<string | null>(null);
 
@@ -271,6 +273,7 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
     setPictures(null);
     setArmed(false);
     sendingRef.current = null;
+    keptFromPageRef.current = false;
     if (page === null) {
       setMeasuredSheetSize(null);
       setMeasuredPageOrigin(null);
@@ -363,8 +366,14 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
       };
       webview.injectJavaScript(PENDING_DRAFT_SCRIPT);
     });
-    if (pending !== null && pending.draft !== null) {
+    if (pending === null) return;
+    if (pending.draft !== null) {
       keepUnsavedDraft(machineRef.current, page, pageId, pending.draft, pending.editedAt);
+      keptFromPageRef.current = true;
+    } else if (keptFromPageRef.current) {
+      // The page saved everything since, so the copy it handed over is old news.
+      keptFromPageRef.current = false;
+      forgetUnsavedDraft(machineRef.current.id, pageId);
     }
   }, [page, pageId]);
 

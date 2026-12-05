@@ -42,6 +42,10 @@ type UnsavedDraft = {
 
 /** One storage key per page, so a long draft never shares a value with another page's. */
 const STORAGE_PREFIX = 'ghostex.pageDrafts.unsaved.';
+/** At most this many pages' drafts are kept; the oldest edits go first. */
+const MAX_KEPT = 100;
+/** A draft whose page was not reached again in this long is let go. */
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 const unsavedDrafts = new Map<string, UnsavedDraft>();
 
@@ -60,38 +64,74 @@ function draftFromValue(value: unknown): UnsavedDraft | null {
   if (typeof machine.port !== 'number' || typeof page.remotePort !== 'number') return null;
   if ((page.scheme !== 'http' && page.scheme !== 'https') || typeof page.host !== 'string') return null;
   if (typeof page.path !== 'string' || typeof value.pageId !== 'string') return null;
+  if (typeof value.editedAt !== 'number') return null;
   return {
     machine: machine as MachineConnectionTarget,
     page: page as ComputerAddress,
     pageId: value.pageId,
     draft: value.draft,
-    editedAt: typeof value.editedAt === 'number' ? value.editedAt : Date.now(),
+    editedAt: value.editedAt,
   };
+}
+
+/**
+ * Each page's storage writes run one after another, so a slow write can never land after the
+ * removal that followed it and bring a sent draft back.
+ */
+const storageQueue = new Map<string, Promise<void>>();
+
+function queueStorage(key: string, write: () => Promise<void>): void {
+  const next = (storageQueue.get(key) ?? Promise.resolve()).then(write).catch(() => undefined);
+  storageQueue.set(key, next);
+  void next.then(() => {
+    if (storageQueue.get(key) === next) storageQueue.delete(key);
+  });
+}
+
+function store(entry: UnsavedDraft): void {
+  const key = storageKey(entry.machine.id, entry.pageId);
+  const raw = JSON.stringify(entry);
+  queueStorage(key, () => AsyncStorage.setItem(key, raw));
+}
+
+function remove(machineId: string, pageId: string): void {
+  unsavedDrafts.delete(draftKey(machineId, pageId));
+  const key = storageKey(machineId, pageId);
+  queueStorage(key, () => AsyncStorage.removeItem(key));
+}
+
+/** Drops the oldest drafts past `MAX_KEPT`. */
+function trim(): void {
+  const entries = [...unsavedDrafts.values()].sort((a, b) => b.editedAt - a.editedAt);
+  for (const entry of entries.slice(MAX_KEPT)) remove(entry.machine.id, entry.pageId);
 }
 
 /** The drafts kept before this app run, read once; a draft kept since then is newer and stays. */
 const loaded: Promise<void> = (async () => {
+  let keys: string[] = [];
   try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(STORAGE_PREFIX));
-    for (const [, raw] of await AsyncStorage.multiGet(keys)) {
-      if (raw === null) continue;
-      const entry = draftFromValue(JSON.parse(raw));
-      if (entry === null) continue;
-      const key = draftKey(entry.machine.id, entry.pageId);
-      if (!unsavedDrafts.has(key)) unsavedDrafts.set(key, entry);
-    }
+    keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(STORAGE_PREFIX));
   } catch {
-    // Unreadable storage has no drafts to give back.
+    return;
   }
+  for (const key of keys) {
+    let entry: UnsavedDraft | null = null;
+    try {
+      const raw = await AsyncStorage.getItem(key);
+      entry = raw === null ? null : draftFromValue(JSON.parse(raw));
+    } catch {
+      entry = null;
+    }
+    // An unreadable or expired entry has nothing to give back and is removed.
+    if (entry === null || Date.now() - entry.editedAt > MAX_AGE_MS) {
+      queueStorage(key, () => AsyncStorage.removeItem(key));
+      continue;
+    }
+    const id = draftKey(entry.machine.id, entry.pageId);
+    if (!unsavedDrafts.has(id)) unsavedDrafts.set(id, entry);
+  }
+  trim();
 })();
-
-function store(entry: UnsavedDraft): void {
-  void AsyncStorage.setItem(storageKey(entry.machine.id, entry.pageId), JSON.stringify(entry)).catch(() => undefined);
-}
-
-function forget(machineId: string, pageId: string): void {
-  void AsyncStorage.removeItem(storageKey(machineId, pageId)).catch(() => undefined);
-}
 
 /**
  * Keeps the draft a page could not save, replacing an older one for the same page. `editedAt` is the
@@ -107,12 +147,29 @@ export function keepUnsavedDraft(
   const entry = { machine, page, pageId, draft, editedAt: editedAt ?? Date.now() };
   unsavedDrafts.set(draftKey(machine.id, pageId), entry);
   store(entry);
+  trim();
 }
 
 /**
- * Posts the kept draft of one page, if there is one. It is let go once gxserver answers anything but
- * a 5xx (stored, a later edit kept, or refused because the page was answered or is gone); a link that
- * is still down keeps it for the next try.
+ * Lets go of the draft kept for a page that has since saved everything itself (the page sheet asks
+ * only for a draft it kept from that same page while it was open).
+ */
+export function forgetUnsavedDraft(machineId: string, pageId: string): void {
+  void loaded.then(() => remove(machineId, pageId));
+}
+
+/** gxserver settled a draft: saved, no such page, or already answered (theme.rs `settled`). */
+const settled = (status: number): boolean => (status >= 200 && status < 300) || status === 404 || status === 409;
+
+async function postDraft(url: string, draft: Record<string, unknown>, editedAt: number): Promise<Response> {
+  return fetch(url, { method: 'POST', body: JSON.stringify({ draft, editedAt }) });
+}
+
+/**
+ * Posts the kept draft of one page, if there is one. It is let go once gxserver settled it; a link
+ * that is still down, or any other answer, keeps it for the next try. When gxserver keeps a later
+ * edit whose time is ahead of this phone's clock (another device's clock runs ahead), the draft goes
+ * again just after it, as the page itself does (theme.rs `ahead`).
  */
 export async function sendUnsavedDraft(machineId: string, pageId: string): Promise<void> {
   await loaded;
@@ -121,15 +178,21 @@ export async function sendUnsavedDraft(machineId: string, pageId: string): Promi
   if (entry === undefined) return;
   try {
     const { localPort } = await openComputerForward(entry.machine, entry.page);
-    const response = await fetch(localPreviewUrl(entry.page.scheme, localPort, `/visual/${entry.pageId}/draft`), {
-      method: 'POST',
-      body: JSON.stringify({ draft: entry.draft, editedAt: entry.editedAt }),
-    });
-    if (response.status >= 500) return;
-    if (unsavedDrafts.get(key) === entry) {
-      unsavedDrafts.delete(key);
-      forget(machineId, pageId);
+    const url = localPreviewUrl(entry.page.scheme, localPort, `/visual/${entry.pageId}/draft`);
+    const response = await postDraft(url, entry.draft, entry.editedAt);
+    if (!settled(response.status)) return;
+    if (response.ok) {
+      const answer: unknown = await response.json().catch(() => null);
+      if (isRecord(answer) && answer.kept === false) {
+        const stored: unknown = await (await fetch(url)).json().catch(() => null);
+        const storedAt = isRecord(stored) && typeof stored.editedAt === 'number' ? stored.editedAt : null;
+        if (storedAt !== null && storedAt > Date.now()) {
+          const again = await postDraft(url, entry.draft, storedAt + 1);
+          if (!settled(again.status)) return;
+        }
+      }
     }
+    if (unsavedDrafts.get(key) === entry) remove(machineId, pageId);
   } catch {
     // The link is still down: the next connection, or opening the page again, sends it.
   }
