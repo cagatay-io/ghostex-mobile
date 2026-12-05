@@ -22,6 +22,7 @@ import { relayedCards } from './relayedApprovals';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { CARD_TEXT_SIZE } from './primitives';
 import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
+import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
   SINGLE_LINE_CARD,
@@ -71,6 +72,18 @@ export function RelayedApprovalCard({
     .map(obj)
     .filter((choice): choice is JsonRecord => choice !== null);
   const lasting = choices.map((choice) => str(choice, 'tooltip')).filter((tip) => tip.length > 0);
+  const buttons = choices.map((choice, index) => (
+    <ToneButton
+      key={`choice:${index}`}
+      kind="secondary"
+      label={str(choice, 'label')}
+      disabled={busy}
+      onPress={() => dispatch({ type: 'answerRelayedApproval', key, choice: index })}
+    />
+  ));
+  // Autopilot's line, as on the thread's own card, takes the card's buttons on its row (`AutopilotLine`), pinned at
+  // the card's bottom as the buttons were.
+  const autopilot = hasAutopilotLine(card.autopilot);
   return (
     <ToneCard
       tone="approval"
@@ -120,10 +133,13 @@ export function RelayedApprovalCard({
         ].filter(Boolean),
         busy,
       )}
-      footerStart={
-        busy
+      footerStart={[
+        ...(busy
           ? [<PendingAnswerNote key="pending" words="Sending…" />]
-          : [
+          : // While Autopilot's line shows, the core sends no "Only you can answer this".
+            str(card, 'note').length === 0
+            ? []
+            : [
               <Pressable
                 key="open"
                 accessibilityRole="link"
@@ -141,17 +157,10 @@ export function RelayedApprovalCard({
                 <Glyph name="shield-check" size={13} color={P.muted} />
                 <Text style={styles.noteText}>{str(card, 'note')}</Text>
               </Pressable>,
-            ]
-      }
-      footerEnd={choices.map((choice, index) => (
-        <ToneButton
-          key={`choice:${index}`}
-          kind="secondary"
-          label={str(choice, 'label')}
-          disabled={busy}
-          onPress={() => dispatch({ type: 'answerRelayedApproval', key, choice: index })}
-        />
-      ))}
+            ]),
+        autopilot ? <AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} buttons={buttons} /> : null,
+      ]}
+      footerEnd={autopilot ? [] : buttons}
     />
   );
 }

@@ -369,6 +369,17 @@ export function useForkFromMessage(): ((messageId: string) => void) | null {
   return useContext(ForkFromMessageContext);
 }
 
+/**
+ * The screen's way to open Settings > Autopilot (the Autopilot card's "Open Autopilot log"), or `null` where the
+ * screen has no Settings to open.
+ */
+const OpenAutopilotSettingsContext = createContext<(() => void) | null>(null);
+export const OpenAutopilotSettingsProvider = OpenAutopilotSettingsContext.Provider;
+
+export function useOpenAutopilotSettings(): (() => void) | null {
+  return useContext(OpenAutopilotSettingsContext);
+}
+
 const EnvContext = createContext<TranscriptEnv | null>(null);
 export const TranscriptEnvProvider = EnvContext.Provider;
 

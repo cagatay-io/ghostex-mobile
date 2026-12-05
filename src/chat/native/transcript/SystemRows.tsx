@@ -6,20 +6,22 @@
  * cards area's (`../cards/QuestionExchangeCards.tsx`). Which card a row is comes from the core; this file only lays it out.
  */
 
-import { memo, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 
 import type { UserAction } from '../../rust/actions';
+import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import type { ProjectedMessage } from '../../rust/document';
-import { useNativeChatUi, useTranscriptEnv, useTranscriptFlags } from './context';
+import { useNativeChatUi, useOpenAutopilotSettings, useTranscriptEnv, useTranscriptFlags } from './context';
 import { DisclosureHeading, LaneMarker } from './Disclosure';
 import { Glyph, type GlyphName } from './icons';
 import { arr, obj, str, type JsonRecord } from './json';
 import { useDisclosure } from './state';
 import { SubagentMessageCard, toneColor } from './AgentMessageCards';
 import { DeliveryCard } from './DeliveryCard';
+import { OWNS_HOLD } from './messageSelection';
 import { Markdown } from './markdown/Markdown';
 import {
   SINGLE_LINE_CARD,
@@ -133,6 +135,8 @@ export const SystemCard = memo(function SystemCard({ message }: { message: Proje
       return <SubagentMessageCard id={message.id} card={card} references={message.markdownReferences} />;
     case 'advisor':
       return <AdvisorCard id={message.id} card={card} />;
+    case 'autopilot-run':
+      return <AutopilotRunCard id={message.id} card={card} />;
     default:
       return <SystemMarker card={card} />;
   }
@@ -387,6 +391,127 @@ function AdvisorCard({ id, card }: { id: string; card: JsonRecord }) {
           })}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** A row's glyph: the plane for what Autopilot did, the block for what it declined or left for the user. */
+function autopilotGlyph(icon: string): GlyphName {
+  return icon === 'block' ? 'ban' : 'plane';
+}
+
+/** The menu row of one of the card's actions, with the glyph the core names. */
+function autopilotMenuRow(action: JsonRecord): MenuRow {
+  return {
+    label: str(action, 'label'),
+    iconPath: `titlebar/${str(action, 'icon') === 'settings' ? 'settings' : 'plane'}.svg`,
+    command: obj(action.command) ?? {},
+  };
+}
+
+/**
+ * What Autopilot did in this chat (gx-chat-core `transcript/autopilot_runs.rs`, desktop `autopilot_cards.rs`): the
+ * one-line card ("Autopilot did 3 things", or the one action's own sentence) with its time, which opens on a tap to
+ * a row each: the plane for what it did, the block for what it declined or left for the user, then what was asked,
+ * the answer and why. Its actions ("Turn off for this chat", "Open Autopilot log") are in the menu a hold opens, as
+ * every transcript row's actions are on the phone.
+ */
+function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
+  const { theme, dispatch } = useTranscriptEnv();
+  const { disclosures } = useNativeChatUi();
+  const openSettings = useOpenAutopilotSettings();
+  const [open, toggle] = useDisclosure(disclosures, `autopilot-run:${id}`);
+  const [menu, setMenu] = useState(false);
+  /** Settings navigates away; on iOS that waits for the menu's sheet to go. */
+  const settingsAfterDismiss = useRef(false);
+  const rows = useMemo(
+    () =>
+      arr(card.rows)
+        .map((row) => obj(row))
+        .filter((row): row is JsonRecord => row !== null),
+    [card],
+  );
+  const menuRows = useMemo(
+    () =>
+      arr(card.actions)
+        .map((action) => obj(action))
+        .filter((action): action is JsonRecord => action !== null)
+        .filter((action) => str(obj(action.command), 'type') !== 'openAutopilotSettings' || openSettings !== null)
+        .map(autopilotMenuRow),
+    [card, openSettings],
+  );
+  const glyph = rows.length === 1 ? autopilotGlyph(str(rows[0], 'icon')) : 'plane';
+  const hairline = theme.ink(theme.light ? 0.08 : 0.05);
+  const time = str(card, 'time');
+  const run = (row: MenuRow) => {
+    const command = obj(row.command);
+    if (command === null) return;
+    if (str(command, 'type') === 'openAutopilotSettings') {
+      if (Platform.OS === 'ios') settingsAfterDismiss.current = true;
+      else openSettings?.();
+    } else dispatch(command as unknown as UserAction);
+  };
+  const detail = (label: string, words: string) =>
+    words.length > 0 ? (
+      <View style={styles.autopilotDetail}>
+        <Text style={[styles.small, styles.autopilotDetailLabel, { color: theme.muted }]}>{label}</Text>
+        <Text style={[styles.small, styles.autopilotDetailText, { color: theme.cardMuted }]}>{words}</Text>
+      </View>
+    ) : null;
+  return (
+    <View style={[styles.advisorCard, singleLineShell(theme)]}>
+      <Pressable
+        onPress={toggle}
+        {...(menuRows.length > 0 ? { onLongPress: () => setMenu(true), nativeID: OWNS_HOLD } : {})}
+        accessibilityRole="button"
+        accessibilityLabel={str(card, 'title')}
+        accessibilityHint={menuRows.length > 0 ? 'Hold for Autopilot actions' : undefined}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.advisorRow, pressed && singleLinePressed(theme)]}
+      >
+        <SingleLineTile glyph={glyph} />
+        <Text style={[SINGLE_LINE_TITLE, styles.autopilotTitle, { color: theme.foreground }]} numberOfLines={1}>
+          {str(card, 'title')}
+        </Text>
+        {time.length > 0 ? (
+          <Text style={[styles.small, { color: theme.muted }]} numberOfLines={1}>
+            {time}
+          </Text>
+        ) : null}
+      </Pressable>
+      {open ? (
+        <View style={[styles.autopilotRows, { borderTopColor: hairline }]}>
+          {rows.map((row, index) => (
+            <View key={`${index}:${str(row, 'id')}`} style={styles.autopilotRow}>
+              <View style={styles.autopilotRowGlyph}>
+                <Glyph name={autopilotGlyph(str(row, 'icon'))} size={15} color={theme.cardMuted} />
+              </View>
+              <View style={styles.autopilotRowBody}>
+                <View style={styles.autopilotRowHead}>
+                  <Text style={[styles.prose, styles.autopilotTitle, { color: theme.foreground }]} numberOfLines={2}>
+                    {str(row, 'title')}
+                  </Text>
+                  <Text style={[styles.small, { color: theme.muted }]}>{str(row, 'time')}</Text>
+                </View>
+                {detail('Asked', str(row, 'asked'))}
+                {detail('Answer', str(row, 'answer'))}
+                {detail('Why', str(row, 'why'))}
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <MenuSheet
+        rows={menu ? menuRows : null}
+        title={str(card, 'title')}
+        onClose={() => setMenu(false)}
+        onCommand={run}
+        onDismissed={() => {
+          if (!settingsAfterDismiss.current) return;
+          settingsAfterDismiss.current = false;
+          openSettings?.();
+        }}
+      />
     </View>
   );
 }
@@ -782,6 +907,15 @@ const styles = chatTextSheet({
   advisorSeverityText: { fontSize: 12, fontWeight: '600' },
   /** Bounded beside the severity, so a long code name in a note wraps inside the card. */
   advisorNoteText: { flex: 1, minWidth: 0 },
+  autopilotTitle: { flex: 1, minWidth: 0 },
+  autopilotRows: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, gap: 12 },
+  autopilotRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minWidth: 0 },
+  autopilotRowGlyph: { height: PROSE_LINE, justifyContent: 'center' },
+  autopilotRowBody: { flex: 1, minWidth: 0, gap: 3 },
+  autopilotRowHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  autopilotDetail: { flexDirection: 'row', gap: 6, minWidth: 0 },
+  autopilotDetailLabel: { width: 52 },
+  autopilotDetailText: { flex: 1, minWidth: 0 },
   markerRow: { paddingBottom: 8 },
   statusColumn: { gap: ROW_GAP, minWidth: 0 },
   statusCard: {
