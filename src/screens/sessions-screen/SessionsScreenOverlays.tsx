@@ -35,7 +35,6 @@ import ContextMenu, { type ContextMenuItem } from '../../components/sessions/Con
 import { ProjectMachineIcons } from '../../components/sessions/rows';
 import DelayedSendDialog from '../../components/sessions/DelayedSendDialog';
 import { FilterGlyph } from '../../components/sessions/icons';
-import { useTagFilterStore } from '../../components/sessions/tagFilterStore';
 import type { useConnectionEntries } from '../../components/sessions/useConnectionEntries';
 import ExportTranscriptSheet from '../../components/terminal/ExportTranscriptSheet';
 import { HOME_LABEL } from '../../contract/chief';
@@ -75,6 +74,7 @@ import {
 } from './session-actions';
 import type { useSessionsScreenActions } from './use-sessions-screen-actions';
 import type { useSessionsScreenMenus } from './use-sessions-screen-menus';
+import { SHOW_ONLY_TAGGED_LABEL, showOnlyTaggedItems, showOnlyTaggedRow } from './sort-filter-tags';
 import WorkLinkPicker from './work-link-picker';
 
 /** A Space or computer tile's counts for its long-press menu's subtitle (grouping.ts `tileStatusLines`). */
@@ -117,7 +117,7 @@ function projectSessionOrderShown(orderSummary: GhostexMobileSummary | null): Pr
  * filter (this phone's own, as each desktop window keeps its own). The menu stays open so a pick shows at once.
  */
 function sortFilterItems(
-  { summary, hideProjects, offeredTagFilters, tagFilters, tagLabel }: SortFilterInputs,
+  { summary, hideProjects, offeredTagFilters, tagFilters }: SortFilterInputs,
   unifiedOn: boolean,
   setOverlay: (overlay: Overlay) => void,
   /**
@@ -238,25 +238,12 @@ function sortFilterItems(
       onPress: () => setSidebarSetting('pinnedSessionOrder', 'recent'),
     },
   );
+  // The tag rows are their own screen, Show only tagged (CDXC:Sidebar 2026-12-05 in ./sort-filter-tags.tsx).
   if (!unifiedOn && offeredTagFilters.length > 0) {
-    items.push({ kind: 'heading', key: 'tags-heading', label: 'Show only sessions tagged' });
-    for (const tag of offeredTagFilters) {
-      items.push({
-        kind: 'item',
-        key: `tag:${tag}`,
-        label: tagLabel(tag),
-        selected: tagFilters.includes(tag),
-        onPress: () => useTagFilterStore.getState().toggle(tag),
-      });
-    }
-    if (tagFilters.length > 0) {
-      items.push({
-        kind: 'item',
-        key: 'tags-clear',
-        label: 'Clear filter',
-        onPress: () => useTagFilterStore.getState().clear(),
-      });
-    }
+    items.push(
+      { kind: 'separator', key: 'sep-tags' },
+      showOnlyTaggedRow(tagFilters.length > 0, () => setOverlay({ kind: 'sortFilterTags' })),
+    );
   }
   return items;
 }
@@ -633,6 +620,18 @@ export function SessionsScreenOverlays({
             unified.on,
             setOverlay,
             projectSessionOrderShown(currentSessionOrderComputer(machine?.id ?? null)?.summary ?? null),
+          )}
+          onClose={() => setOverlay(NONE)}
+        />
+      ) : null}
+
+      {overlay.kind === 'sortFilterTags' ? (
+        <ContextMenu
+          visible
+          title={SHOW_ONLY_TAGGED_LABEL}
+          subtitle={tagFilters.length > 0 ? `Showing ${tagFilters.map(tagLabel).join(' or ')}` : undefined}
+          items={showOnlyTaggedItems(sortFilter.summary, tagFilters, tagLabel, sidebarAppearance.foreground, () =>
+            setOverlay({ kind: 'sortFilter' }),
           )}
           onClose={() => setOverlay(NONE)}
         />

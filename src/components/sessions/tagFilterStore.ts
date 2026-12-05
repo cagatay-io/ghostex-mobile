@@ -1,5 +1,5 @@
 /**
- * The Project list's tag filter (the desktop's Sort & Filter "Show only sessions tagged"): the tags whose sessions it
+ * The Project list's tag filter (Sort & Filter › Show only tagged, here and on the desktop): the tags whose sessions it
  * keeps, kept on this phone as the desktop keeps it per window. The tags offered come from the synced Session Tags
  * list (contract/sessionTagList.ts `enabledVisibleTagFilters`); a pick the list no longer offers is dropped.
  */
