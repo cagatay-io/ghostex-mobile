@@ -974,6 +974,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'This phone keeps a copy of Spaces and synced settings and passes changes on to each computer.',
     keywords: ['sync settings'],
   },
+  {
+    page: 'sync',
+    section: '',
+    group: 'Primary computer',
+    title: 'Use settings from',
+    description: 'The computer whose settings this phone and your other computers use. Picked on a computer.',
+    keywords: ['primary computer', 'main computer', 'settings from'],
+  },
 
   // Coordinators
   {

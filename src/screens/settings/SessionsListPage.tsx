@@ -12,6 +12,7 @@ import {
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { SettingsSection } from './SectionBoundary';
 import { BoolChoiceRow, Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
+import { FromPrimaryLine } from './FromPrimaryLine';
 import { SessionTagsSection } from './SessionTagsSection';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 
@@ -67,6 +68,7 @@ export default function SessionsListPage() {
     <SettingsScreenLayout>
       <SettingsSection name="settings:sessions-list:sidebar">
         <SectionHeader title="Layout" />
+        <FromPrimaryLine category="spaces" />
         <SegmentedRow
           label="Sidebar"
           options={VIEW_OPTIONS}
