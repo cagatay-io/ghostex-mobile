@@ -53,6 +53,9 @@ export default function SessionsListPage() {
   // The main computer when one is picked, else the open one (settingsSync/sessionOrderComputer.ts).
   const orderComputer = useSessionOrderComputer(selectedMachineId);
   const organization = useSidebarOrganization(selectedSummary);
+  // The Session order shown comes from the computer that decides whether it shows: the main one can be newer than
+  // the open one, which then lists by recent activity.
+  const orderOrganization = useSidebarOrganization(orderComputer?.summary ?? selectedSummary);
   const syncing = useSyncedEntriesStore((state) =>
     Object.values(state.categoriesByMachine).some((categories) => categories.includes('spaces')),
   );
@@ -148,7 +151,7 @@ export default function SessionsListPage() {
                 <SegmentedRow
                   label="Session order"
                   options={PROJECT_SESSION_ORDER_OPTIONS}
-                  value={organization.projectSessionOrder}
+                  value={orderOrganization.projectSessionOrder}
                   onChange={(next) => setSidebarSetting('projectSessionOrder', next)}
                 />
                 <Caption>

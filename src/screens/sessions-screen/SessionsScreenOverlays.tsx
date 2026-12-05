@@ -45,6 +45,7 @@ import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { recentProjectsWithoutGbots } from '../../contract/gbotsFilter';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import { NO_SUMMARY_CAPABILITIES, type GhostexMobileSummary } from '../../contract/mobileSummary';
+import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
 import { ProgressCopy, RenameCopy, SessionCopy, SessionGroupsCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
 import { useInventoryStore, type MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
@@ -105,6 +106,11 @@ export type SortFilterInputs = {
   tagLabel: (tag: string) => string;
 };
 
+/** The Session order the menu shows, read from the same computer that decides whether it shows; null hides it. */
+function projectSessionOrderShown(orderSummary: GhostexMobileSummary | null): ProjectSessionOrder | null {
+  return takesProjectSessionOrder(orderSummary) ? currentSidebarOrganization(orderSummary).projectSessionOrder : null;
+}
+
 /**
  * The desktop's More › Sort & Filter (gx-core sidebar_menu/navigation.rs `more_menu`): the view switch, the list's
  * organization (synced with the computers through Sidebar organization sync) and, in the Project list, the tag
@@ -114,8 +120,11 @@ function sortFilterItems(
   { summary, hideProjects, offeredTagFilters, tagFilters, tagLabel }: SortFilterInputs,
   unifiedOn: boolean,
   setOverlay: (overlay: Overlay) => void,
-  /** The main computer, else the open one, takes the Project sidebar's Session order (sessionOrderComputer.ts). */
-  takesSessionOrder: boolean,
+  /**
+   * The Project sidebar's Session order as the main computer, else the open one, has it (sessionOrderComputer.ts);
+   * null when that computer's Ghostex is older and takes none.
+   */
+  sessionOrder: ProjectSessionOrder | null,
 ): ContextMenuItem[] {
   const pinnedOrder = summary?.pinnedSessionOrder === 'recent' ? 'recent' : 'manual';
   const items: ContextMenuItem[] = [
@@ -194,9 +203,7 @@ function sortFilterItems(
     );
     // The Project sidebar's Session order, as the desktop's Sort & Filter lists it; none for a computer with an
     // older Ghostex (CDXC:Sidebar 2026-12-05 in settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`).
-    if (takesSessionOrder) {
-      // The synced value: the open computer may be older than the main one and list by recent activity.
-      const projectOrder = currentSidebarOrganization(summary).projectSessionOrder;
+    if (sessionOrder !== null) {
       items.push({ kind: 'heading', key: 'project-session-order-heading', label: 'Session order' });
       for (const [value, label] of [
         ['recent', 'Recent activity'],
@@ -208,7 +215,7 @@ function sortFilterItems(
           kind: 'item',
           key: `project-session-order-${value}`,
           label,
-          selected: projectOrder === value,
+          selected: sessionOrder === value,
           onPress: () => setSidebarSetting('projectSessionOrder', value),
         });
       }
@@ -625,7 +632,7 @@ export function SessionsScreenOverlays({
             sortFilter,
             unified.on,
             setOverlay,
-            takesProjectSessionOrder(currentSessionOrderComputer(machine?.id ?? null)?.summary ?? null),
+            projectSessionOrderShown(currentSessionOrderComputer(machine?.id ?? null)?.summary ?? null),
           )}
           onClose={() => setOverlay(NONE)}
         />

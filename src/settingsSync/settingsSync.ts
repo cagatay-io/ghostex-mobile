@@ -199,6 +199,11 @@ async function round(): Promise<void> {
       state.lastSyncAt[machine.id] = Date.now();
       delete state.refused[machine.id];
     }
+    // A computer removed from the phone leaves no server id behind (sessionOrderComputer.ts finds the primary by it).
+    const saved = new Set(useMachinesStore.getState().machines.map((machine) => machine.id));
+    for (const machineId of Object.keys(state.serverIds)) {
+      if (!saved.has(machineId)) delete state.serverIds[machineId];
+    }
     applySyncedAppearance(state);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     useSettingsSyncStore.setState({ lastSyncAt: { ...state.lastSyncAt }, refused: { ...state.refused } });

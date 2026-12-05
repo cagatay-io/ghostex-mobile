@@ -25,7 +25,11 @@ export function sessionOrderComputerOf(
 ): SessionOrderComputer | null {
   const primary = carrying ? primaryOf(values) : null;
   if (primary !== null) {
-    const machineId = Object.keys(serverIdByMachine).find((id) => serverIdByMachine[id] === primary.serverId);
+    // Only a computer the phone holds a summary of: a computer removed and paired again keeps its old id here
+    // until the next exchange drops it.
+    const machineId = Object.keys(serverIdByMachine).find(
+      (id) => serverIdByMachine[id] === primary.serverId && (inventories[id]?.serverSummary ?? null) !== null,
+    );
     const summary = machineId === undefined ? null : (inventories[machineId]?.serverSummary ?? null);
     if (machineId !== undefined && summary !== null) return { machineId, summary };
   }
