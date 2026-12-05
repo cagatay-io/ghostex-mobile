@@ -155,7 +155,7 @@ export default function ModelSheet({
             {model.model}
           </Text>
           <Text style={styles.meta}>
-            {UsageCopy.modelMeta(UsageCopy.agent[model.agent], share(cost, totalCost), model.sessions)}
+            {UsageCopy.modelMeta(model.agent.name, share(cost, totalCost), model.sessions)}
           </Text>
           <View style={styles.tiles}>
             <Tile label={UsageCopy.tile.cost} value={money(cost)} styles={styles} />

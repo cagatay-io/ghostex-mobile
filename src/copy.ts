@@ -1549,7 +1549,6 @@ export const UsageCopy = localized({
   loadingCost: 'Reading usage…',
   allComputers: 'All computers',
   allAgents: 'All agents',
-  agent: { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' },
   agentsHead: 'Agents',
   computersHead: 'Computers',
   sessions: (count: number) => `${count} ${count === 1 ? 'session' : 'sessions'}`,
