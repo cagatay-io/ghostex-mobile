@@ -70,17 +70,18 @@ export function ProjectPickerSheet({
   );
   return (
     <Sheet visible={visible} onClose={onClose} onDismissed={onDismissed} title={title} maxHeight="70%">
-      <TextInput
-        accessibilityLabel="Search projects"
-        placeholder="Search projects"
-        placeholderTextColor={P.muted}
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        autoCapitalize="none"
-        underlineColorAndroid="transparent"
-        style={styles.search}
-      />
+      <View style={styles.search}>
+        <TextInput
+          accessibilityLabel="Search projects"
+          placeholder="Search projects"
+          placeholderTextColor={P.muted}
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          autoCapitalize="none"
+          style={styles.searchInput}
+        />
+      </View>
       <FlatList
         data={rows}
         keyboardShouldPersistTaps="handled"
@@ -156,22 +157,23 @@ export function ProjectPickerSheet({
 
 const useStyles = themedStyles((P) => ({
   /**
-   * CDXC:Sidebar 2026-12-06 WHY: Android's text field draws its own underline and adds its own top and bottom padding
-   * unless told otherwise; in a 36pt field that cut the placeholder in half and ran a dark line through it (user's
-   * Android screenshot of Move to project). `paddingVertical: 0` and `underlineColorAndroid` turn both off.
+   * CDXC:Sidebar 2026-12-06 WHY: on Android a text field that carries its own border (and no background colour) keeps
+   * the system's dark underline, and its own top and bottom padding pushed the placeholder out of a 36pt field (user's
+   * Android screenshot of Move to project). So the border lives on this wrapper and the field inside is bare with no
+   * vertical padding, as the Sessions and Settings search fields do. `underlineColorAndroid="transparent"` alone was
+   * tried on the emulator and the line stayed.
    */
   search: {
     marginHorizontal: 12,
     marginBottom: 8,
     paddingHorizontal: 10,
-    paddingVertical: 0,
     height: 36,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: P.border,
-    color: P.primary,
-    fontSize: 14,
+    justifyContent: 'center',
   },
+  searchInput: { flex: 1, paddingVertical: 0, color: P.primary, fontSize: 14 },
   row: {
     minHeight: 44,
     paddingHorizontal: 12,

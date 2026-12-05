@@ -302,17 +302,18 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
         >
           {opened.length === 0 ? header : null}
           {opened.length === 0 && search ? (
-            <TextInput
-              accessibilityLabel={search.placeholder}
-              placeholder={search.placeholder}
-              placeholderTextColor={P.muted}
-              value={query}
-              onChangeText={setQuery}
-              autoCorrect={false}
-              autoCapitalize="none"
-              underlineColorAndroid="transparent"
-              style={styles.search}
-            />
+            <View style={styles.search}>
+              <TextInput
+                accessibilityLabel={search.placeholder}
+                placeholder={search.placeholder}
+                placeholderTextColor={P.muted}
+                value={query}
+                onChangeText={setQuery}
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={styles.searchInput}
+              />
+            </View>
           ) : null}
           {opened.length === 0 && search && page.rows.length === 0 ? (
             <Text style={styles.empty}>No matches</Text>
@@ -539,15 +540,14 @@ const useStyles = themedStyles((P) => ({
     marginHorizontal: 4,
     marginBottom: 6,
     paddingHorizontal: 12,
-    // Android's own field padding cut the text in a fixed-height field (ProjectPickerSheet's `search` has the why).
-    paddingVertical: 0,
     height: 38,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: P.menuBorder,
-    color: P.foreground,
-    fontSize: 15,
+    justifyContent: 'center',
   },
+  // The border sits on the wrapper so Android draws no underline (ProjectPickerSheet's `search` has the why).
+  searchInput: { flex: 1, paddingVertical: 0, color: P.foreground, fontSize: 15 },
   empty: { color: P.muted, fontSize: 14, paddingHorizontal: 12, paddingVertical: 10 },
   panelContent: { paddingHorizontal: 16, paddingBottom: 12 },
   separator: {
