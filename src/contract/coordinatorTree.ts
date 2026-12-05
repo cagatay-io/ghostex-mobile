@@ -187,6 +187,26 @@ function addFoldedStatus(
     session.backgroundWorkDetectedAt.length > 0 && session.activity !== 'working' && session.activity !== 'attention';
 }
 
+/**
+ * Sets `status` to the yellow working dot a coordinator draws in place of its own while a worker under it works and none
+ * waits on the user, unless its own dot is red or pink; says whether it did (gx-core `SessionRow::crew_working_dot`).
+ *
+ * CDXC:Coordinators 2026-12-05 SEE-ALSO: the user's decision on gx-core `SessionRow::is_worker` in
+ * packages/gx-core/src/sidebar_view/view.rs ("this one should also show yellow dot not white one when it has workers
+ * working").
+ */
+function crewWorkingDot(
+  status: FoldedStatus,
+  coordinator: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+): boolean {
+  const own: FoldedStatus = { working: false, attention: false, backgroundWork: false, question: false, approval: false };
+  addFoldedStatus(own, coordinator, capabilities);
+  if (own.approval || own.question) return false;
+  status.working = true;
+  return true;
+}
+
 export type CoordinatorBadgeTone = 'idle' | 'working' | 'approval';
 
 /**
@@ -490,7 +510,8 @@ export function nestCoordinatorThreads<S>(
   );
   // What a row with threads draws in place of its own dot: a lead's linked sessions with its own, and the red dot
   // while a worker under it waits on the user alone; never a worker's own dot (gx-core threads.rs, `isWorker`). No red
-  // dot while a worker waits for approval: the crew badge is red then and says it already (Q477).
+  // dot while a worker waits for approval: the crew badge is red then and says it already (Q477). A coordinator draws
+  // the yellow dot while a worker under it works and none waits on the user (`crewWorkingDot`).
   const teamStatus = (index: number): FoldedStatus | undefined => {
     if (!children.has(index)) return undefined;
     const status: FoldedStatus = {
@@ -502,6 +523,7 @@ export function nestCoordinatorThreads<S>(
     };
     let linked = false;
     let workersNeedYou = false;
+    let workersWorking = false;
     let badgeIsRed = false;
     const stack = [...(children.get(index) ?? [])];
     for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
@@ -509,6 +531,7 @@ export function nestCoordinatorThreads<S>(
       if (thread.coordinatorThreadState !== 'done') {
         if (isWorker(thread)) {
           workersNeedYou ||= needsUserOnly(thread);
+          workersWorking ||= thread.coordinatorThreadState === 'working' || thread.activity === 'working';
           badgeIsRed ||= thread.awaitingApproval;
         } else {
           addFoldedStatus(status, thread, capabilities);
@@ -518,6 +541,9 @@ export function nestCoordinatorThreads<S>(
       stack.push(...(children.get(next) ?? []));
     }
     if (linked) addFoldedStatus(status, sessions[index], capabilities);
+    else if (workersWorking && !workersNeedYou && crewWorkingDot(status, sessions[index], capabilities)) {
+      return status;
+    }
     status.approval ||= workersNeedYou && !badgeIsRed;
     return status.working || status.attention || status.backgroundWork || status.question || status.approval
       ? status
