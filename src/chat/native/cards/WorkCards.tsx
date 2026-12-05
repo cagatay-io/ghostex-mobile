@@ -48,6 +48,8 @@ import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
 import { askColor, tint } from './askCard';
 import { AgentMark } from './agentMark';
+import { BoardRelayButtons } from './RelayedApprovalCard';
+import { openRelayedCardForThread } from './relayedApprovals';
 import { toneColor } from './CoordinatorBoard';
 import { QuestionFlashFrame } from '../transcript/OpenQuestions';
 import { useDropWaitingReply } from '../transcript/QuestionReply';
@@ -1321,8 +1323,19 @@ function DockRow({
   const threadWaitWarn = isThreadWait && (waitKind === 'signIn' || waitKind === 'usageLimit');
   const openLabel =
     str(row, 'openLabel') || (threadWaitApproval ? 'Open approval' : isThreadWait ? 'Open thread' : 'Open');
+  // CDXC:Coordinators 2026-12-05 DECISION:
+  // User (Q479): a thread-wait row answers in the coordinator's chat instead of opening the thread:
+  // while the thread's relayed card waits, its own buttons take "Open approval"'s place, as on the
+  // Work sheet's Needs you card (`CoordinatorBoard`, desktop work_cards.rs `dock_row`).
+  const relayed = isThreadWait
+    ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
+    : null;
   const answerLine =
-    answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
+    relayed !== null ? (
+      <View style={opened ? styles.dockAnswersOpen : styles.dockAnswers}>
+        <BoardRelayButtons card={relayed} dispatch={dispatch} />
+      </View>
+    ) : answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
       <View style={opened ? styles.dockAnswersOpen : styles.dockAnswers}>
         <WorkAnswerLine
           answers={answers}
