@@ -68,6 +68,8 @@ export function StackHeader({ navigation, route, options, back }: NativeStackHea
   const appearance = useAppearance();
   const background = headerBackground(options, appearance.background);
   const tint = options.headerTintColor ?? appearance.foreground;
+  // A transparent header floats over the artwork its screen paints (`useAppearanceHeader({ overArt })`), so it adds none.
+  const overArt = options.headerTransparent === true;
   const title = typeof options.title === 'string' ? options.title : route.name;
   const canGoBack = back !== undefined && options.headerBackVisible !== false;
 
@@ -160,7 +162,7 @@ export function StackHeader({ navigation, route, options, back }: NativeStackHea
     const overflowing = bandOverflow.shows('more');
     header = (
       <View style={{ height: insets.top, backgroundColor: background, overflow: 'hidden' }}>
-        <HeaderBackdrop baseColor={background} />
+        {overArt ? null : <HeaderBackdrop baseColor={background} />}
         <View style={[styles.row, styles.bandRow, bandRowFrame(placement.frame, ROW_HEIGHT)]}>
           {canGoBack ? (
             <Pressable
@@ -199,7 +201,7 @@ export function StackHeader({ navigation, route, options, back }: NativeStackHea
     // column itself.
     header = (
       <View style={[{ backgroundColor: background, overflow: 'hidden' }, barBackgroundToEdges(bar, 0)]}>
-        <HeaderBackdrop baseColor={background} />
+        {overArt ? null : <HeaderBackdrop baseColor={background} />}
         <ContentTitleRow title={title} tint={tint} trailing={screenRail === undefined ? right : null} />
       </View>
     );

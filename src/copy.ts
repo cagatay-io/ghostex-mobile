@@ -553,7 +553,7 @@ export const EasyConnectFallbackCopy = localized({
   askTitle: 'Fall back to Easy Connect?',
   /** `via` is how this phone reaches the computer otherwise: "Tailscale", or "SSH" for a plain SSH pairing. */
   askBody: (computer: string, via: string) =>
-    `When ${via} can't reach ${computer}, this phone can connect through Easy Connect instead. Easy Connect ${via === 'Tailscale' ? 'also ' : ''}runs on Tailscale's tailcat network. You can change this later on ${computer}'s page in Machines.`,
+    `When ${via} can't reach ${computer}, this phone can connect through Easy Connect instead. You can change this later on ${computer}'s page in Machines.`,
   yes: 'Fall back',
   no: "Don't fall back",
   label: 'Fall back to Easy Connect',
@@ -590,10 +590,76 @@ export const ConnectionsCopy = localized({
   tailscaleOffFix: 'Turn it on in the Tailscale app, then come back. Ghostex reconnects by itself.',
   slowRoundTrip: (ms: number) => `Each round trip takes about ${ms} ms.`,
   slowDrops: (count: number) => `Its connection dropped ${count} times in the last 5 minutes.`,
-  slowHint: 'If it stays slow, send the logs so the developer can see why.',
   openTailscale: 'Open Tailscale',
   retry: 'Retry',
+  retryAll: 'Retry all',
+  retrying: 'Retrying',
   resetConnection: 'Reset connection',
+  resetAll: 'Reset all',
+  /**
+   * A problem group's title and what to do, for one computer (`one`) or several (`many`); CDXC:RemoteMachines
+   * 2026-12-06 in src/components/sessions/connectionProblems.ts.
+   */
+  problems: {
+    notAnswering: {
+      title: 'Not answering',
+      one: "Make sure it's awake, online and Ghostex is open.",
+      many: "Make sure they're awake, online and Ghostex is open.",
+    },
+    tailscaleOff: {
+      title: 'Tailscale is off',
+      one: 'Turn it on in the Tailscale app. Ghostex reconnects by itself.',
+      many: 'Turn it on in the Tailscale app. Ghostex reconnects by itself.',
+    },
+    busy: {
+      title: 'Computer is busy',
+      one: "Reset connection frees it up. Programs in terminals that aren't agents end.",
+      many: "Reset all frees them up. Programs in terminals that aren't agents end.",
+    },
+    dropped: {
+      title: 'Connection dropped',
+      one: 'Ghostex reconnects by itself.',
+      many: 'Ghostex reconnects by itself.',
+    },
+    sshOff: {
+      title: 'SSH is off',
+      one: 'Turn on SSH on the computer, and check the saved port.',
+      many: 'Turn on SSH on each computer, and check the saved ports.',
+    },
+    password: {
+      title: 'Password refused',
+      one: 'Save the right password in Remote Settings.',
+      many: 'Save the right passwords in Remote Settings.',
+    },
+    needsPassword: {
+      title: 'Needs a password',
+      one: 'Save a password or set up SSH keys in Remote Settings.',
+      many: 'Save a password or set up SSH keys in Remote Settings.',
+    },
+    hostKey: {
+      title: "Computer's key changed",
+      one: "Check it's the right computer, then reset its key in Remote Settings.",
+      many: "Check they're the right computers, then reset their keys in Remote Settings.",
+    },
+    ghostexNotRunning: {
+      title: "Ghostex isn't answering",
+      one: 'Open Ghostex on the computer.',
+      many: 'Open Ghostex on each computer.',
+    },
+    slow: {
+      title: 'Slow',
+      one: 'If it stays slow, send the logs.',
+      many: 'If they stay slow, send the logs.',
+    },
+    other: {
+      title: "Can't connect",
+    },
+  },
+  /** The quiet list under the problem groups. */
+  connectedList: 'Connected',
+  othersList: 'Other computers',
+  remoteSettingsFor: (name: string) => `Remote Settings for ${name}`,
+  retryFor: (name: string) => `Retry ${name}`,
   remoteSettings: 'Remote Settings',
   sendLogs: 'Send logs',
   logs: 'Logs',
