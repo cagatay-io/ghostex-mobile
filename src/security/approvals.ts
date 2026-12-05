@@ -84,7 +84,11 @@ export async function approvalMode(machine: MachineConnectionTarget): Promise<Ap
  * user's decision: a confirm dialog, then the device's own prompt, on the user's own devices only).
  */
 export async function setNeverStop(machine: MachineConnectionTarget, on: boolean, reason: string): Promise<void> {
-  if (on) await approverKeySign(`ghostex-never-stop\n${Date.now()}`, reason);
+  if (on) {
+    // The key is made on first use; a phone that never approved anything has none yet.
+    await approverKeyPublic();
+    await approverKeySign(`ghostex-never-stop\n${Date.now()}`, reason);
+  }
   const error = failed(
     await rpc(machine, 'dispatchRendererCommand', {
       action: 'updateSettingsPatch',
