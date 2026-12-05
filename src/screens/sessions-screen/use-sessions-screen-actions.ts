@@ -19,18 +19,16 @@ import { beginOpening } from '../../app/currentOpening';
 import type { QuickActionEntry } from '../../actions/quickActions';
 import {
   answerWorkCleanupCommand,
-  answerWorkCleanupThreadsCommand,
   renameCommandCommand,
   restoreRecentProjectCommand,
   sessionNoteSaveCommand,
-  type WorkCleanupThreadsAnswer,
 } from '../../commands/ghostexCli';
 import type { Notice } from '../../components/common/NoticeToast';
 import { createdSessionId, GhostexCliFailure, runGhostexCli } from '../../components/sessions/cli';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { claudeCloudPageUrl } from '../../contract/claudeCloud';
 import { projectKeyForSession, type ProjectHeaderItem } from '../../contract/grouping';
-import type { GhostexSession } from '../../contract/mobileSummary';
+import { resolveAgentIconId, type GhostexSession } from '../../contract/mobileSummary';
 import { ActionCopy, NewSessionCopy, ProgressCopy, RenameCopy, SessionCopy } from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
@@ -48,17 +46,16 @@ import { acknowledgeSessionAttention } from '../../terminal/attention';
 import { markSessionOpen, markSessionOpenTap } from '../../terminal/openTiming';
 import { attachSessionKey, TerminalOpenTimedOut, useTerminalStore } from '../../terminal/sessions';
 import { holdTerminal } from '../../terminal/terminalHold';
+import { armSessionChatSearch } from '../../chat/native/sessionShell';
+import { isSessionChatSupportedAgent } from '../../chat/session-chat-helpers';
 import { trackUntouchedDraft } from '../../chat/native/untouchedDrafts';
 import { sessionOpensInChatView } from '../terminal-screen/session-lookups';
 import { cloudBoxOpenTarget } from '../../cloudBoxes/open';
 import {
-  killSessionAction,
-  lifecycleSessionAction,
   NONE,
   sessionTitle,
   type BulkSessionAction,
   type Overlay,
-  type ProjectContext,
   type SessionContext,
 } from './session-actions';
 
@@ -93,7 +90,11 @@ export function useSessionsScreenActions({
   retryMachine,
 }: SessionsScreenActionsDeps) {
   const attach = useCallback(
-    async (listTarget: MachineRecord, listSession: GhostexSession, options?: { terminal?: boolean }): Promise<void> => {
+    async (
+      listTarget: MachineRecord,
+      listSession: GhostexSession,
+      options?: { terminal?: boolean; chatSearchQuery?: string | null },
+    ): Promise<void> => {
       setOverlay(NONE);
       // A Cloud Box session is listed in its home project but runs on its box's hidden machine.
       const boxOpen = cloudBoxOpenTarget(listTarget, listSession);
@@ -110,10 +111,18 @@ export function useSessionsScreenActions({
       // The tap is an opening of the session, also where it opens the Chat View: an earlier opening's attach no
       // longer navigates or holds its tab, and a held terminal is held no longer (`currentOpening.ts`).
       const opening = beginOpening(openKey);
+      const chatSearchQuery = options?.chatSearchQuery?.trim() ?? '';
       if (options?.terminal === true) {
         // Long-press Open Terminal: the terminal, even where a tap opens claude.ai or the chat.
         useTerminalStore.getState().setSessionViewMode(openKey, 'terminal');
       } else {
+        if (
+          chatSearchQuery.length > 0 &&
+          isSessionChatSupportedAgent(resolveAgentIconId(session.agentIcon, session.agentName || session.agent))
+        ) {
+          armSessionChatSearch(target.id, session.projectId, session.sessionId, chatSearchQuery);
+          useTerminalStore.getState().setSessionViewMode(openKey, 'chat');
+        }
         // A Claude cloud session running on claude.ai opens its page there (claudeCloud.ts).
         const cloudPage = claudeCloudPageUrl(session.claudeCloud);
         if (cloudPage !== null) {
@@ -179,11 +188,21 @@ export function useSessionsScreenActions({
       target: MachineRecord,
       sessionId: string,
       chatLaunch?: { agentId: string; projectId: string; title: string; trackUntouchedDraft?: boolean },
+      options?: { chatSearchQuery?: string | null; projectId?: string },
     ): Promise<void> => {
       const created = useInventoryStore
         .getState()
         .inventoriesByMachineId[target.id]?.summary?.sessions.find((session) => session.sessionId === sessionId);
       const sessionKey = attachSessionKey(target.id, sessionId);
+      const searchQuery = options?.chatSearchQuery?.trim() ?? '';
+      const resolvedProjectId =
+        chatLaunch?.projectId ??
+        options?.projectId ??
+        (created !== undefined && created.projectId.length > 0 ? created.projectId : undefined);
+      if (searchQuery.length > 0 && resolvedProjectId !== undefined) {
+        armSessionChatSearch(target.id, resolvedProjectId, sessionId, searchQuery);
+        useTerminalStore.getState().setSessionViewMode(sessionKey, 'chat');
+      }
       if (chatLaunch) useTerminalStore.getState().setSessionViewMode(sessionKey, 'chat');
       if (chatLaunch?.trackUntouchedDraft === true) {
         trackUntouchedDraft(sessionKey, { machine: target, projectId: chatLaunch.projectId, sessionId });
@@ -270,21 +289,6 @@ export function useSessionsScreenActions({
           void runSessionCommand(target, answerWorkCleanupCommand(session.sessionId, session.projectId, answer));
         },
       };
-    },
-    [runSessionCommand, setTransientStatus],
-  );
-
-  /**
-   * What a coordinator's merged-worktrees banner (CleanupBanner.tsx) answers for all its threads at once, on the
-   * coordinator's computer (`ghostex issues cleanup-threads`); a failure shows as the per-row offer's does.
-   */
-  const answerCleanupThreads = useCallback(
-    (target: MachineRecord, coordinator: GhostexSession, answer: WorkCleanupThreadsAnswer): void => {
-      if (answer === 'cleanUp') setTransientStatus(SessionCopy.cleaningUp);
-      void runSessionCommand(
-        target,
-        answerWorkCleanupThreadsCommand(coordinator.sessionId, coordinator.projectId, answer),
-      );
     },
     [runSessionCommand, setTransientStatus],
   );
@@ -544,27 +548,11 @@ export function useSessionsScreenActions({
     return summary.sessions.filter((session) => projectKeyForSession(session) === header.projectKey);
   }, []);
 
-  const runProjectSessionsAction = useCallback(
-    async (ctx: ProjectContext, action: 'wake' | 'sleep' | 'kill'): Promise<void> => {
-      const sessions = sessionsForProject(ctx.machine, ctx.header);
-      await runBulkSessionActions(
-        ctx.machine,
-        sessions.map((session) =>
-          action === 'kill'
-            ? killSessionAction(session, 'phone.projectKillAll')
-            : lifecycleSessionAction(session, action === 'sleep'),
-        ),
-      );
-    },
-    [runBulkSessionActions, sessionsForProject],
-  );
-
   return {
     attach,
     attachCreated,
     runSessionCommand,
     workChipActions,
-    answerCleanupThreads,
     runBulkSessionActions,
     runCreationFlow,
     reconnectMachine,
@@ -573,6 +561,5 @@ export function useSessionsScreenActions({
     runQuickAction,
     restoreRecentProject,
     sessionsForProject,
-    runProjectSessionsAction,
   };
 }

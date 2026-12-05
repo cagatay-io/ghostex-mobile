@@ -10,11 +10,13 @@ import { Text, View } from 'react-native';
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { APPROVAL_ASK_FALLBACK, APPROVAL_TITLE_FALLBACK, RECONNECTING_NOTE, approvalAnswer } from './answers';
+import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { Glyph } from './icons';
 import { str } from './json';
 import { useCardText } from './primitives';
-import { CommandBox, PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
+import { PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 
 function withAlpha(hex: string, alpha: number): string {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
@@ -37,9 +39,18 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
   const summary = str(prompt, 'summary');
   const tool = str(prompt, 'tool');
   const reason = (card.approvalReason ?? '').trim() || str(prompt, 'reason');
+  const display = card.approvalDisplay;
   const body =
     summary.length > 0
-      ? [<CommandBox key="command" command={summary} shell={isShellTool(tool)} />]
+      ? [
+          <ApprovalCommandBox
+            key="command"
+            display={display?.command}
+            command={summary}
+            shell={isShellTool(tool)}
+            cut={display?.commandCut}
+          />,
+        ]
       : [
           <Text key="ask" style={cardText.prose}>
             {card.approvalAsk || APPROVAL_ASK_FALLBACK}
@@ -59,7 +70,7 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
         <View style={styles.reasonIcon}>
           <Glyph name={look.icon} size={14} color={hue} />
         </View>
-        <Text style={styles.reasonBody}>{reason}</Text>
+        <ApprovalSpansText display={display?.reason} fallback={reason} style={styles.reasonBody} />
       </View>,
     );
   }
@@ -70,44 +81,50 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
       </Text>,
     );
   }
+  const copy =
+    summary.length > 0 ? (
+      <ToneButton
+        key="copy"
+        kind="secondary"
+        icon="copy"
+        label="Copy"
+        onPress={() => void Clipboard.setStringAsync(summary)}
+      />
+    ) : null;
+  const answers = [
+    <ToneButton
+      key="deny"
+      kind="secondary"
+      label="Deny"
+      disabled={busy}
+      onPress={() => dispatch(approvalAnswer(false))}
+    />,
+    <ToneButton
+      key="allow"
+      kind="primary"
+      label="Allow"
+      disabled={busy}
+      onPress={() => dispatch(approvalAnswer(true))}
+    />,
+  ];
+  // Autopilot's line takes the card's buttons on its own row (`AutopilotLine`); "Sending…" stays in the footer.
+  const autopilot = !pending && hasAutopilotLine(card.autopilot);
   return (
     <ToneCard
       tone="approval"
       title={card.approvalTitle || APPROVAL_TITLE_FALLBACK}
       detail={card.approvalDetail}
+      detailDisplay={display?.detail}
       trailing={pending ? undefined : <ToneDismiss onPress={() => dispatch({ type: 'questionCancel' })} />}
       body={dimPending(body, pending)}
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
-          : summary.length > 0
-            ? [
-                <ToneButton
-                  key="copy"
-                  kind="secondary"
-                  icon="copy"
-                  label="Copy"
-                  onPress={() => void Clipboard.setStringAsync(summary)}
-                />,
-              ]
-            : []
+          : autopilot
+            ? [<AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} buttons={[copy, ...answers]} />]
+            : [copy]
       }
-      footerEnd={[
-        <ToneButton
-          key="deny"
-          kind="secondary"
-          label="Deny"
-          disabled={busy}
-          onPress={() => dispatch(approvalAnswer(false))}
-        />,
-        <ToneButton
-          key="allow"
-          kind="primary"
-          label="Allow"
-          disabled={busy}
-          onPress={() => dispatch(approvalAnswer(true))}
-        />,
-      ]}
+      footerEnd={autopilot ? [] : answers}
     />
   );
 }

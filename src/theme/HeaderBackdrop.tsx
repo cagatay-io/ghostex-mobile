@@ -41,7 +41,7 @@ export function HeaderBackdrop({
     useShallow(({ settings }) => ({
       show: settings.showHeaderArtworkBackdrop,
       art: appearance.light ? settings.windowArtLight : settings.windowArt,
-      dim: settings.windowArtDim,
+      dim: appearance.light ? settings.windowArtDimLight : settings.windowArtDim,
       live: settings.windowLiveStyle,
     })),
   );
@@ -68,14 +68,17 @@ export function HeaderBackdrop({
           resizeMode="cover"
           style={[StyleSheet.absoluteFill, { opacity: imageOpacity }]}
         />
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        {/* Unit 1x1 viewBox stretched to the header: react-native-svg caches percentage Rect paths at
+            initial layout width, which left the scrim covering only the folded/portrait width after
+            unfolding a foldable or rotating the phone. */}
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
           <Defs>
             <LinearGradient id={`art-scrim-${gradId}`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0%" stopColor={base} stopOpacity={topScrimOpacity} />
               <Stop offset="100%" stopColor={base} stopOpacity={bottomScrimOpacity} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#art-scrim-${gradId})`} />
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#art-scrim-${gradId})`} />
         </Svg>
       </View>
     );
@@ -85,7 +88,7 @@ export function HeaderBackdrop({
   if (live !== null && !appearance.light) {
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
           <Defs>
             <LinearGradient id={`live-grad-${gradId}`} x1="0" y1="0" x2="1" y2="1">
               <Stop offset="0%" stopColor={live.stops[0]} stopOpacity={0.95} />
@@ -97,8 +100,8 @@ export function HeaderBackdrop({
               <Stop offset="100%" stopColor={base} stopOpacity={0.92} />
             </LinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#live-grad-${gradId})`} />
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#live-fade-${gradId})`} />
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#live-grad-${gradId})`} />
+          <Rect x="0" y="0" width="1" height="1" fill={`url(#live-fade-${gradId})`} />
         </Svg>
       </View>
     );

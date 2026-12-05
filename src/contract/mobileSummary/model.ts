@@ -1,4 +1,5 @@
 import type { GhostexPathProblem } from '../folderProblem';
+import type { GitHostProvider } from '../gitProvider';
 
 /**
  * The normalized model's project, launcher, workspace and session-link types.
@@ -336,6 +337,12 @@ export type GhostexSessionLink = {
   loading: boolean;
   /** A pull request's branch (`headRefName`); '' otherwise or until read. */
   branch: string;
+  /** An open PR's base branch (`baseRefName`); '' otherwise or until read. */
+  base: string;
+  /** An open PR whose branch conflicts with its base (GitHub's `mergeable` is CONFLICTING). */
+  conflicts: boolean;
+  /** A person switched Watch on: the PR's changes message the session's agent (Q5405). */
+  watched: boolean;
 };
 
 /** A session's links, open work first, and the PR and issue URLs its chat only mentioned. */
@@ -355,8 +362,10 @@ export type GhostexSessionLinks = {
 export type GhostexSessionWork = {
   branch: string;
   pullRequestUrl: string;
-  /** The linked PR's number, or null; the Link to submenu shows it as `#123`. */
+  /** The linked PR/MR's number, or null; the Link to submenu shows it as `#123` or `!123`. */
   pullRequestNumber: number | null;
+  /** The PR/MR's hosting provider when reported by gxserver (`github` or `gitlab`). */
+  pullRequestProvider?: GitHostProvider | null;
   /** `open`, `draft`, `merged` or `closed`; empty without a PR. */
   pullRequestState: string;
   /** `passing`, `failing` or `pending`; empty until the checks were read. */

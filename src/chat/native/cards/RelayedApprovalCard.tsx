@@ -19,8 +19,10 @@ import { SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { relayedCards } from './relayedApprovals';
+import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { CARD_TEXT_SIZE } from './primitives';
-import { AutoBlockLine, CommandBox, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
+import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
+import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
   SINGLE_LINE_CARD,
@@ -30,7 +32,7 @@ import {
   SingleLineTileBox,
   TITLE_ROW_GAP,
   singleLinePressed,
-  singleLineShell,
+  singleLineBoxedShell,
 } from '../transcript/singleLineCard';
 
 type Dispatch = RustChat['dispatch'];
@@ -59,9 +61,8 @@ export function RelayedApprovalCard({
   if (!isTrue(card, 'open')) return <RelayedSettledRow card={card} />;
   const key = str(card, 'key');
   const busy = isTrue(card, 'busy');
+  const path = str(card, 'path');
   const code = str(card, 'code');
-  const preview = str(card, 'codePreview');
-  const more = str(card, 'codeMore');
   const reason = str(obj(card.reason), 'text');
   const error = str(card, 'error');
   const detail = [str(card, 'header'), str(card, 'threadTitle'), str(card, 'source')]
@@ -71,37 +72,51 @@ export function RelayedApprovalCard({
     .map(obj)
     .filter((choice): choice is JsonRecord => choice !== null);
   const lasting = choices.map((choice) => str(choice, 'tooltip')).filter((tip) => tip.length > 0);
+  const buttons = choices.map((choice, index) => (
+    <ToneButton
+      key={`choice:${index}`}
+      kind="secondary"
+      label={str(choice, 'label')}
+      disabled={busy}
+      onPress={() => dispatch({ type: 'answerRelayedApproval', key, choice: index })}
+    />
+  ));
+  // Autopilot's line, as on the thread's own card, takes the card's buttons on its row (`AutopilotLine`), pinned at
+  // the card's bottom as the buttons were.
+  const autopilot = hasAutopilotLine(card.autopilot);
   return (
     <ToneCard
       tone="approval"
       icon="shield-check"
       pinFooter={pinned}
       title={str(card, 'title')}
+      titleDisplay={card.titleDisplay}
       detail={detail}
       body={dimPending(
         [
+          path.length > 0 ? (
+            <ApprovalSpansText key="path" display={card.pathDisplay} fallback={path} style={styles.path} />
+          ) : null,
           code.length > 0 ? (
-            <View key="code" style={styles.code}>
-              <CommandBox
-                command={codeOpen || preview.length === 0 ? code : preview}
-                shell={str(card, 'codeLabel') === 'Command'}
-              />
-              {more.length > 0 ? (
-                <Text
-                  accessibilityRole="button"
-                  accessibilityLabel={codeOpen ? 'Show less of the command' : `Show all of the command, ${more}`}
-                  style={styles.more}
-                  onPress={() => setCodeOpen((was) => !was)}
-                >
-                  {codeOpen ? 'Show less' : 'Show all'}
-                </Text>
-              ) : null}
-            </View>
+            <ApprovalCommandBox
+              key="code"
+              display={card.codeDisplay}
+              command={code}
+              shell={str(card, 'codeLabel') === 'Command'}
+              expanded={codeOpen}
+              onToggleExpand={() => setCodeOpen((was) => !was)}
+              moreLabel="Show all"
+              lessLabel="Show less"
+            />
+          ) : null,
+          // The computer's own cut of the command ("12 more lines in the terminal"), as on the thread's own card.
+          code.length > 0 && str(card, 'codeCut').length > 0 ? (
+            <Text key="code-cut" style={styles.tip}>
+              {str(card, 'codeCut')}
+            </Text>
           ) : null,
           reason.length > 0 ? (
-            <Text key="reason" style={styles.reason}>
-              {reason}
-            </Text>
+            <ApprovalSpansText key="reason" display={card.reasonDisplay} fallback={reason} style={styles.reason} />
           ) : null,
           // The phone has no hover, so what a lasting choice changes is said under the card.
           ...lasting.map((tip, index) => (
@@ -118,10 +133,13 @@ export function RelayedApprovalCard({
         ].filter(Boolean),
         busy,
       )}
-      footerStart={
-        busy
+      footerStart={[
+        ...(busy
           ? [<PendingAnswerNote key="pending" words="Sending…" />]
-          : [
+          : // While Autopilot's line shows, the core sends no "Only you can answer this".
+            str(card, 'note').length === 0
+            ? []
+            : [
               <Pressable
                 key="open"
                 accessibilityRole="link"
@@ -139,17 +157,10 @@ export function RelayedApprovalCard({
                 <Glyph name="shield-check" size={13} color={P.muted} />
                 <Text style={styles.noteText}>{str(card, 'note')}</Text>
               </Pressable>,
-            ]
-      }
-      footerEnd={choices.map((choice, index) => (
-        <ToneButton
-          key={`choice:${index}`}
-          kind="secondary"
-          label={str(choice, 'label')}
-          disabled={busy}
-          onPress={() => dispatch({ type: 'answerRelayedApproval', key, choice: index })}
-        />
-      ))}
+            ]),
+        autopilot ? <AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} buttons={buttons} /> : null,
+      ]}
+      footerEnd={autopilot ? [] : buttons}
     />
   );
 }
@@ -181,7 +192,7 @@ function RelayedSettledRow({ card }: { card: JsonRecord }) {
   const sentence = str(card, 'settledText');
   const code = str(card, 'code');
   return (
-    <View style={singleLineShell(P)}>
+    <View style={singleLineBoxedShell(P)}>
       <Pressable
         onPress={() => setOpen((was) => !was)}
         accessibilityRole="button"
@@ -209,7 +220,15 @@ function RelayedSettledRow({ card }: { card: JsonRecord }) {
       {open ? (
         <View style={styles.settledBody}>
           {sentence.length > 0 ? <Text style={styles.settledSentence}>{sentence}</Text> : null}
-          {code.length > 0 ? <CommandBox command={code} shell={str(card, 'codeLabel') === 'Command'} /> : null}
+          {code.length > 0 ? (
+            <ApprovalCommandBox
+              display={card.codeDisplay}
+              command={code}
+              shell={str(card, 'codeLabel') === 'Command'}
+              expanded
+              hideToggle
+            />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -277,6 +296,11 @@ export function BoardRelayButtons({ card, dispatch }: { card: JsonRecord; dispat
 }
 
 const useStyles = themedStyles((P) => ({
+  path: {
+    color: P.cardMuted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
   code: {
     gap: 4,
   },

@@ -7,11 +7,12 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { Pressable, Text, View, type TextStyle } from 'react-native';
 
 import { NestedHorizontalScroll, NestedVerticalScroll } from '../../../../components/common/HorizontalSwipe';
 
-import { openChatTablePreview, tableCsv } from '../../cards';
+import { openChatTablePreview, tableChatText, tableCsv } from '../../cards';
+import { MenuSheet, type MenuRow } from '../../composer/MenuSheet';
 import { useChatViewSize } from '../../chatPlacement';
 import { useIssueLinkBase, useTranscriptEnv } from '../context';
 import { Glyph, type GlyphName } from '../icons';
@@ -28,11 +29,14 @@ import { inlineText, parseMarkdown, type Block, type FenceHeader, type Inline } 
 import { BlockLongPress } from './blockLongPress';
 import { isRunCommandHref } from './runCommands';
 import { fitTableColumns } from './tableLayout';
+import { TablePicture } from './TablePicture';
+import { InlineMath, MathBlock } from './MathFormula';
 import { RIGHT_TO_LEFT_TEXT, startsRightToLeft } from './textDirection';
 import { MarkedSection, useMarkedEmoji, useMarkedStyle } from './MarkedSections';
 import { SessionPill } from '../SessionPill';
 import type { MentionTarget } from '../mentionedSession';
 import { openQuestionReply, useQuestionReplyOwner } from '../QuestionReply';
+import { chatTextSheet, scaledSize } from '../chatText';
 
 /** One `markdownReferences` entry; `record` is the whole entry (a `session` pill reads its logo and state). */
 type Reference = { label: string; kind: string; state: string; title: string; record: JsonRecord };
@@ -126,6 +130,7 @@ const REFERENCE_GLYPHS: { [kind: string]: GlyphName } = {
   url: 'link',
   comment: 'comment',
   message: 'quote',
+  quote: 'blockquote',
   boost: 'sparkles',
   // A question or Live page pointed at (core `transcript/item_references.rs`): drawn as a message is.
   questionRef: 'questionRef',
@@ -186,6 +191,8 @@ function renderInlines(
             {renderInlines(inline.c, context, key)}
           </Text>
         );
+      case 'math':
+        return <InlineMath key={key} latex={inline.v} color={context.body} />;
       case 'image':
         // Pictures are split out of their paragraph before this runs (`FlowParagraph`).
         return str(inline.image, 'label');
@@ -250,7 +257,7 @@ function renderInlines(
                 pill={reference.record}
                 // A session's name in the line's own type (a View in a Text does not inherit it).
                 {...(reference.kind === 'session'
-                  ? { textStyle: [{ fontSize: PROSE_SIZE, lineHeight: PROSE_LINE }, style, { color: context.theme.foreground }] }
+                  ? { textStyle: [{ fontSize: scaledSize(PROSE_SIZE), lineHeight: scaledSize(PROSE_LINE) }, style, { color: context.theme.foreground }] }
                   : {})}
                 onOpen={() => context.openLink(inline.href)}
                 {...(context.longPressLink !== undefined
@@ -388,8 +395,9 @@ function FlowParagraph({
     }
   }
   const leadsWords = lead !== undefined && parts[0]?.kind === 'text';
+  const rtl = startsRightToLeft(inlineText(inlines));
   return (
-    <View style={styles.flow}>
+    <View style={[styles.flow, rtl && styles.flowRtl]}>
       {lead !== undefined && !leadsWords ? lead : null}
       {parts.map((part, index) => {
         if (part.kind === 'image') return <InlineImage key={index} image={part.image} />;
@@ -397,7 +405,12 @@ function FlowParagraph({
           <Text
             key={index}
             selectable={context.selectable}
-            style={[styles.prose, { color }, leadsWords && index === 0 && styles.flowLeadWords]}
+            style={[
+              styles.prose,
+              { color },
+              rtl && RIGHT_TO_LEFT_TEXT,
+              leadsWords && index === 0 && styles.flowLeadWords,
+            ]}
           >
             {renderInlines(part.inlines, context, `f${index}`)}
           </Text>
@@ -589,6 +602,9 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
   const measureContext = { ...rowContext, find: null };
   const { width } = useChatViewSize();
   const [collapsed, setCollapsed] = useState(false);
+  // The ⋯ copy menu, and a Copy as picture being drawn (`TablePicture`).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [picture, setPicture] = useState(false);
   // The table fits the transcript's width (`fitTableColumns`). React Native has no table layout,
   // so both of a column's widths are measured from an invisible copy of the cells laid out without
   // a width limit (each column's cells, and its longest words alone); until that layout lands, an
@@ -639,13 +655,23 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
       current !== null && same(current.max, next.max) && same(current.min, next.min) ? current : next,
     );
   };
-  const cellStyle = (column: number) => {
+  const cellStyle = (column: number, rtl: boolean) => {
     const align = block.align[column] ?? null;
+    const alignRight = align === 'right' || (align === null && rtl);
     return [
       styles.tableCell,
       { width: columns[column] },
-      align === 'right' ? styles.right : align === 'center' ? styles.center : null,
+      alignRight ? styles.right : align === 'center' ? styles.center : null,
     ];
+  };
+  const cellTextDirection = (column: number, rtl: boolean): TextStyle | null => {
+    if (!rtl) return null;
+    const align = block.align[column] ?? null;
+    if (align === null) return RIGHT_TO_LEFT_TEXT;
+    return {
+      writingDirection: 'rtl',
+      textAlign: align === 'right' ? 'right' : align === 'center' ? 'center' : 'left',
+    };
   };
   const lines = collapsed ? 1 : undefined;
   const table = (
@@ -692,17 +718,20 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
         </View>
         <BlockLongPress>
           <View style={[styles.tableRow, { borderBottomColor: theme.border }]}>
-            {block.head.map((cell, column) => (
-              <View key={column} style={cellStyle(column)}>
-                <Text
-                  numberOfLines={lines}
-                  selectable={context.selectable}
-                  style={[styles.tableText, styles.strong, { color: theme.foreground }]}
-                >
-                  {renderInlines(cell, context, `h${column}`)}
-                </Text>
-              </View>
-            ))}
+            {block.head.map((cell, column) => {
+              const rtl = startsRightToLeft(inlineText(cell));
+              return (
+                <View key={column} style={cellStyle(column, rtl)}>
+                  <Text
+                    numberOfLines={lines}
+                    selectable={context.selectable}
+                    style={[styles.tableText, styles.strong, { color: theme.foreground }, cellTextDirection(column, rtl)]}
+                  >
+                    {renderInlines(cell, context, `h${column}`)}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
           {block.rows.map((row, rowIndex) => (
             <View
@@ -712,17 +741,20 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
                 { borderBottomColor: theme.light ? 'rgba(229,229,229,0.6)' : 'rgba(29,29,29,0.6)' },
               ]}
             >
-              {row.map((cell, column) => (
-                <View key={column} style={cellStyle(column)}>
-                  <Text
-                    numberOfLines={lines}
-                    selectable={context.selectable}
-                    style={[styles.tableText, { color: context.body }]}
-                  >
-                    {renderInlines(cell, context, `r${rowIndex}.${column}`)}
-                  </Text>
-                </View>
-              ))}
+              {row.map((cell, column) => {
+                const rtl = startsRightToLeft(inlineText(cell));
+                return (
+                  <View key={column} style={cellStyle(column, rtl)}>
+                    <Text
+                      numberOfLines={lines}
+                      selectable={context.selectable}
+                      style={[styles.tableText, { color: context.body }, cellTextDirection(column, rtl)]}
+                    >
+                      {renderInlines(cell, context, `r${rowIndex}.${column}`)}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           ))}
         </BlockLongPress>
@@ -752,12 +784,52 @@ function Table({ block, context: rowContext }: { block: Extract<Block, { t: 'tab
           theme={theme}
           onPress={() => void Clipboard.setStringAsync(tableCsv(block.source))}
         />
+        <TableAction label="More ways to copy" glyph="dots" theme={theme} onPress={() => setMenuOpen(true)} />
       </View>
+      <MenuSheet
+        rows={menuOpen ? TABLE_MENU_ROWS : null}
+        onClose={() => setMenuOpen(false)}
+        onCommand={(row) => {
+          const command = obj(row.command)?.local;
+          if (command === 'copyForChatApps') void Clipboard.setStringAsync(tableChatText(block.source));
+          else if (command === 'copyAsPicture') setPicture(true);
+          setMenuOpen(false);
+        }}
+      />
+      {picture ? (
+        <TablePicture
+          source={block.source}
+          // Each column's unwrapped width as measured, else the same estimate the layout starts from.
+          widths={
+            measured?.max ??
+            block.head.map((cell, column) =>
+              Math.max(
+                inlineText(cell).length * 7.9,
+                ...block.rows.map((row) => inlineText(row[column] ?? []).length * 7.3),
+              ),
+            )
+          }
+          theme={theme}
+          onDone={() => setPicture(false)}
+        />
+      ) : null}
     </View>
   );
   findDone();
   return table;
 }
+
+/**
+ * A table's ⋯ menu: the ways to copy it beyond MD and CSV, as on the desktop (`table_menu_rows` in
+ * apps/desktop/src/app/native_chat/rich_markdown.rs).
+ *
+ * CDXC:SessionChat 2026-12-03 DECISION:
+ * The user picked "MD and CSV stay, a ... button holds the new two" (Q5870, "more menu") and the same on the phone (Q5876, "both"): Copy for chat apps (lined-up columns in a code block, `tableChatText`) and Copy as picture (`TablePicture`).
+ */
+const TABLE_MENU_ROWS: MenuRow[] = [
+  { label: 'Copy for chat apps', iconPath: 'titlebar/copy.svg', command: { local: 'copyForChatApps' } },
+  { label: 'Copy as picture', iconPath: 'titlebar/photo.svg', command: { local: 'copyAsPicture' } },
+];
 
 function TableAction({
   label,
@@ -808,6 +880,7 @@ function blocksStartRightToLeft(blocks: readonly Block[]): boolean {
   const first = blocks[0];
   if (first === undefined) return false;
   if (first.t === 'p' || first.t === 'h') return startsRightToLeft(inlineText(first.c));
+  if (first.t === 'quote') return blocksStartRightToLeft(first.c);
   if (first.t === 'list') return blocksStartRightToLeft(first.items[0]?.c ?? []);
   return false;
 }
@@ -905,8 +978,8 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 style={[
                   styles.heading,
                   {
-                    fontSize: HEADING_SIZES[block.level] ?? PROSE_SIZE,
-                    lineHeight: (HEADING_SIZES[block.level] ?? PROSE_SIZE) * HEADING_LINE,
+                    fontSize: scaledSize(HEADING_SIZES[block.level] ?? PROSE_SIZE),
+                    lineHeight: scaledSize((HEADING_SIZES[block.level] ?? PROSE_SIZE) * HEADING_LINE),
                   },
                   { color: block.level === 6 ? theme.muted : context.heading },
                   spacing,
@@ -927,6 +1000,12 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
             return (
               <View key={key} style={spacing}>
                 <VisualBlock source={block.source} />
+              </View>
+            );
+          case 'math':
+            return (
+              <View key={key} style={spacing}>
+                <MathBlock latex={block.latex} theme={theme} color={context.body} />
               </View>
             );
           case 'questions':
@@ -988,9 +1067,17 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 />
               </View>
             );
-          case 'quote':
+          case 'quote': {
+            const rtl = blocksStartRightToLeft(block.c);
             return (
-              <View key={key} style={[styles.quote, { borderLeftColor: theme.border }, spacing]}>
+              <View
+                key={key}
+                style={[
+                  rtl ? styles.quoteRtl : styles.quote,
+                  rtl ? { borderRightColor: theme.border } : { borderLeftColor: theme.border },
+                  spacing,
+                ]}
+              >
                 <Blocks
                   blocks={block.c}
                   context={context}
@@ -1000,6 +1087,7 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 />
               </View>
             );
+          }
           case 'alert': {
             const alert = ALERTS[block.kind] ?? ALERTS.note!;
             const accent = (theme.alert as { [kind: string]: string })[block.kind] ?? theme.alert.note;
@@ -1048,7 +1136,7 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                       ) : (
                         <Text style={[styles.prose, { color: theme.muted }]}>
                           {block.ordered
-                            ? orderedLabel(block.start + itemIndex, listDepth.ordered)
+                            ? `${rtl ? '\u200F' : ''}${orderedLabel(block.start + itemIndex, listDepth.ordered)}`
                             : BULLETS[listDepth.bullet % BULLETS.length]}
                         </Text>
                       )}
@@ -1182,7 +1270,7 @@ export const Markdown = memo(function Markdown({
   );
 });
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   root: { minWidth: 0, flexShrink: 1 },
   prose: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE },
   strong: { fontWeight: '600' },
@@ -1210,6 +1298,7 @@ const styles = StyleSheet.create({
   },
   questionTagLabel: { fontSize: PROSE_SIZE - 1, lineHeight: PROSE_SIZE + 4, fontWeight: '600' },
   flow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  flowRtl: { flexDirection: 'row-reverse' },
   // A list item's marker and its first words, one item of the flow that may shrink and wrap inside the bubble.
   flowLead: { flexDirection: 'row', flexShrink: 1, minWidth: 0 },
   flowLeadWords: { flexShrink: 1 },
@@ -1220,6 +1309,7 @@ const styles = StyleSheet.create({
   heading: { fontWeight: '700' },
   rule: { height: 1 },
   quote: { borderLeftWidth: 2, paddingLeft: 12 },
+  quoteRtl: { borderRightWidth: 2, paddingRight: 12 },
   alert: { borderLeftWidth: 2, paddingLeft: 12 },
   alertTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   alertTitleText: { fontSize: PROSE_SIZE, fontWeight: '600', lineHeight: 20 },
@@ -1257,7 +1347,7 @@ const styles = StyleSheet.create({
   codeActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   codeAction: { width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   codeBody: { paddingHorizontal: 14, paddingVertical: 12 },
-  codeText: { fontFamily: MONO_FONT, fontSize: CODE_SIZE, lineHeight: 17.5 },
+  codeText: { fontFamily: MONO_FONT, fontSize: CODE_SIZE, lineHeight: 17.5, textAlign: 'left', writingDirection: 'ltr' },
   table: { gap: 2 },
   tableRow: { flexDirection: 'row', borderBottomWidth: 1 },
   tableMeasure: {

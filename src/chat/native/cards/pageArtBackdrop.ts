@@ -369,7 +369,7 @@ export function usePageArtBackdrop({
     useShallow(({ settings }) => ({
       enabled: settings.showHeaderArtworkBackdrop,
       artId: light ? settings.windowArtLight : settings.windowArt,
-      dim: settings.windowArtDim,
+      dim: light ? settings.windowArtDimLight : settings.windowArtDim,
     })),
   );
 

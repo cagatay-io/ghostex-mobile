@@ -6,13 +6,16 @@
  */
 
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, PanResponder, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { UserAction } from '../../rust/actions';
 import type { ChatDocument, QueuedPrompt } from '../../rust/document';
 import { Glyph, type GlyphName } from './icons';
+import { PictureTile } from './AttachmentPreviews';
+import { Markdown } from '../transcript/markdown/Markdown';
+import { Sheet } from './Sheet';
 import { useDispatchWithAnswerCancel } from '../transcript/context';
-import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { colorWithOpacity } from '../../../theme/palette';
 
 const ROW_HEIGHT = 34;
@@ -42,9 +45,10 @@ export function QueueList({
 }) {
   const styles = useStyles();
   const dispatch = useDispatchWithAnswerCancel(rawDispatch);
-  // The row whose status chip or "+N lines" was tapped or held: its full sentence or message
-  // shows under the list.
+  // The row whose status chip was tapped or held: its full sentence shows under the list.
   const [shown, setShown] = useState<{ id: string; part: RowDetail } | null>(null);
+  // The row whose message shows in the sheet (a tap on the row).
+  const [opened, setOpened] = useState<string | null>(null);
   const prompts = document.queue.prompts.filter((prompt) => prompt.startupSend !== true);
   const capabilities = document.queue.capabilities;
   if (!capabilities.supported || prompts.length === 0) return null;
@@ -53,12 +57,8 @@ export function QueueList({
   // The sentence sits under the list rather than in the row, whose fixed height the drag math
   // counts on; the chip in the row says the short form (desktop: the chip's tooltip, queue.rs).
   const shownPrompt = shown === null ? undefined : prompts.find((prompt) => prompt.id === shown.id);
-  const detail =
-    shown === null || shownPrompt === undefined
-      ? ''
-      : shown.part === 'wait'
-        ? waitReason(shownPrompt)
-        : (shownPrompt.fullText ?? '');
+  const detail = shown === null || shownPrompt === undefined ? '' : waitReason(shownPrompt);
+  const openedPrompt = opened === null ? undefined : prompts.find((prompt) => prompt.id === opened);
   return (
     <View style={styles.list} accessibilityLabel="Queued prompts">
       {prompts.map((prompt, index) => (
@@ -77,6 +77,7 @@ export function QueueList({
               current?.id === prompt.id && current.part === part && !hold ? null : { id: prompt.id, part },
             )
           }
+          onOpen={() => setOpened(prompt.id)}
           onMove={(to) => {
             const target = prompts[to];
             if (target !== undefined && to !== index)
@@ -90,12 +91,59 @@ export function QueueList({
           {detail}
         </Text>
       ) : null}
+      <QueuedMessageSheet prompt={openedPrompt} onClose={() => setOpened(null)} />
     </View>
   );
 }
 
-/** What a press on a row shows under the list: its status sentence or its whole message. */
-type RowDetail = 'wait' | 'text';
+/**
+ * CDXC:SessionChat 2026-11-29 DECISION: User (Q5373): "clicking on anywhere in the queued message line we should see
+ * a pop up like this one [the to-do's detail] but it should show the queued prompt text and the images like we show
+ * them in teh chat box". The phone's form of the desktop's popup (native_chat/queued_prompt_panel.rs) is the sheet
+ * the to-do opens in (WorkCards.tsx), with the whole message and the chat box's own picture tiles; a tile opens the
+ * viewer. It closes by itself once the message goes out or is deleted.
+ */
+function QueuedMessageSheet({ prompt, onClose }: { prompt: QueuedPrompt | undefined; onClose: () => void }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  // The words marked as a sent prompt's bubble is, so a picture written into them draws as its thumbnail (core
+  // `queue_row_detail_markdown`, CDXC:SessionChat 2026-12-05); the tiles are the pictures they do not already draw.
+  const marked = prompt?.detailMarkdown ?? '';
+  const images = (marked.length > 0 ? prompt?.detailImages : prompt?.images) ?? [];
+  const words = (prompt?.detailText ?? '').length > 0 ? (prompt?.detailText ?? '') : (prompt?.text ?? '');
+  const status = prompt === undefined ? '' : prompt.state === 'failed' ? 'Not sent' : (prompt.waitLabel ?? '').trim();
+  return (
+    <Sheet
+      visible={prompt !== undefined}
+      onClose={onClose}
+      title={(prompt?.detailTitle ?? '').length > 0 ? prompt?.detailTitle : 'Queued message'}
+      subtitle={status.length > 0 ? status : undefined}
+      maxHeight="85%"
+    >
+      {prompt !== undefined ? (
+        <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+          {marked.length > 0 ? (
+            <Markdown text={marked} references={prompt.detailReferences} color={P.foreground} breaks strips={false} />
+          ) : words.trim().length > 0 ? (
+            <Text style={styles.sheetText} selectable>
+              {words}
+            </Text>
+          ) : null}
+          {images.length > 0 ? (
+            <View style={styles.sheetPictures}>
+              {images.map((_, index) => (
+                <PictureTile key={`${prompt.id}:${index}`} images={images} index={index} />
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/** What a press on a row's status chip shows under the list: its sentence. */
+type RowDetail = 'wait';
 
 /** Why gxserver still holds a waiting row, once it has waited about a minute; empty otherwise. */
 function waitReason(prompt: QueuedPrompt): string {
@@ -112,6 +160,7 @@ function QueueRow({
   onCard,
   shownPart,
   onDetailPress,
+  onOpen,
   onMove,
   dispatch,
 }: {
@@ -127,6 +176,8 @@ function QueueRow({
   shownPart: RowDetail | null;
   /** A tap toggles a detail; a hold (`hold`) shows it. */
   onDetailPress: (part: RowDetail, hold: boolean) => void;
+  /** A tap on the row opens its message in the sheet. */
+  onOpen: () => void;
   onMove: (to: number) => void;
   dispatch: (action: UserAction) => void;
 }) {
@@ -139,6 +190,9 @@ function QueueRow({
   const label = (prompt.waitLabel ?? '').trim();
   const moreLines = prompt.moreLines ?? '';
   const fullText = prompt.fullText ?? '';
+  const pictures = prompt.images?.length ?? 0;
+  // A row gxserver has not answered for yet (core `QUEUEING_PROMPT_ID_PREFIX`) has no id to show it by.
+  const opens = !prompt.id.startsWith('queueing:');
   const offset = useRef(new Animated.Value(0)).current;
   const [dragging, setDragging] = useState(false);
   const latest = useRef({ index, count, onMove });
@@ -222,38 +276,42 @@ function QueueRow({
           )}
         </View>
       )}
-      <Text
-        style={[styles.text, failed ? styles.textFailed : null, prompt.state === 'sending' ? styles.textSending : null]}
-        numberOfLines={1}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${prompt.preview}. Show the whole message`}
+        disabled={opens === false}
+        onPress={onOpen}
+        style={({ pressed }) => [styles.body, pressed ? styles.bodyPressed : null]}
       >
-        {prompt.preview}
-      </Text>
-      {moreLines.length > 0 && fullText.length > 0 ? (
-        // CDXC:SessionChat 2026-11-25 DECISION: User (Q4866, "line count"): a queued message of
-        // several lines keeps its one line plus the core's "+N lines" (`queue_row_more`), and the
-        // whole message shows on hover on the desktop; here a tap or a hold shows it under the list.
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={fullText}
-          accessibilityState={{ expanded: shownPart === 'text' }}
-          hitSlop={6}
-          onPress={() => onDetailPress('text', false)}
-          onLongPress={() => onDetailPress('text', true)}
-          style={({ pressed }) => [styles.moreLines, pressed ? styles.actionPressed : null]}
+        <Text
+          style={[styles.text, failed ? styles.textFailed : null, prompt.state === 'sending' ? styles.textSending : null]}
+          numberOfLines={1}
         >
+          {prompt.preview}
+        </Text>
+        {moreLines.length > 0 && fullText.length > 0 ? (
+          // CDXC:SessionChat 2026-11-29 DECISION: supersedes Q4866's tap on "+N lines" showing the message under
+          // the list: User (Q5373) wants a tap anywhere on the row to open the message, so the count is plain words
+          // in the row and the whole message is in the sheet (desktop keeps the hover tooltip).
           <Text style={styles.moreLinesText} numberOfLines={1}>
             {moreLines}
           </Text>
-        </Pressable>
-      ) : null}
-      {failed ? (
-        <View style={styles.error}>
-          <Glyph name="alert-triangle" size={13} color={P.error} />
-          <Text style={styles.errorText} numberOfLines={1}>
-            {notSent(prompt.errorMessage)}
-          </Text>
-        </View>
-      ) : null}
+        ) : null}
+        {pictures > 0 ? (
+          <View style={styles.pictureChip} accessibilityLabel={prompt.picturesLabel}>
+            <Glyph name="photo" size={11} color={P.muted} />
+            <Text style={styles.waitChipText}>{pictures}</Text>
+          </View>
+        ) : null}
+        {failed ? (
+          <View style={styles.error}>
+            <Glyph name="alert-triangle" size={13} color={P.error} />
+            <Text style={styles.errorText} numberOfLines={1}>
+              {notSent(prompt.errorMessage)}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
       {reason.length > 0 && label.length > 0 ? (
         // CDXC:SessionChat 2026-11-25 DECISION: User (Q4865, "chip"): the status is a short chip on
         // the row's right, worded by gxserver (`waitLabel`, wait_reason.rs) as on the desktop, and
@@ -314,7 +372,23 @@ const useStyles = themedStyles((P) => ({
   rowDragging: { backgroundColor: P.cardPanel, opacity: 0.9 },
   grip: { width: 26, height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   gripInert: { opacity: 0.35 },
+  body: { flex: 1, minWidth: 0, height: ROW_HEIGHT - 2, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 6 },
+  bodyPressed: { backgroundColor: P.controlPressed },
   text: { flex: 1, minWidth: 64, color: P.muted, fontSize: 13 },
+  pictureChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 0,
+    height: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    backgroundColor: colorWithOpacity(P.foreground, 6),
+  },
+  sheetScroll: { flexGrow: 0 },
+  sheetContent: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
+  sheetText: { color: P.foreground, fontSize: PROSE_SIZE, lineHeight: Math.round(PROSE_SIZE * 1.45) },
+  sheetPictures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   textFailed: { color: P.muted },
   textSending: { opacity: 0.7 },
   error: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1, maxWidth: '45%' },
@@ -332,8 +406,7 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: colorWithOpacity(P.foreground, 6),
   },
   waitChipText: { color: P.muted, fontSize: 11.5 },
-  moreLines: { flexShrink: 0, height: 22, justifyContent: 'center', paddingHorizontal: 4, borderRadius: 6 },
-  moreLinesText: { color: colorWithOpacity(P.muted, 75), fontSize: 11.5 },
+  moreLinesText: { flexShrink: 0, paddingHorizontal: 4, color: colorWithOpacity(P.muted, 75), fontSize: 11.5 },
   action: { width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   actionPressed: { backgroundColor: P.controlPressed },
   disabled: { opacity: 0.4 },

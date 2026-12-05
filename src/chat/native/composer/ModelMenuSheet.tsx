@@ -116,9 +116,13 @@ export function ModelMenuSheet({
   /** The Mode page is open. */
   const [modeOpen, setModeOpen] = useState(false);
   const list = useRef<ScrollViewInstance>(null);
+  /** The agent tabs, which scroll sideways when they do not fit. */
+  const tabStrip = useRef<ScrollViewInstance>(null);
   const scrollUntil = useRef(0);
   /** Set when the Legacy models list is opened, so its toggle and models scroll into view once drawn. */
   const scrollToLegacy = useRef(false);
+  const dispatchRef = useRef(dispatch);
+  dispatchRef.current = dispatch;
 
   useEffect(() => {
     if (!visible) return;
@@ -130,8 +134,8 @@ export function ModelMenuSheet({
     setQuery('');
     setModeOpen(false);
     scrollUntil.current = Date.now() + SCROLL_WINDOW_MS;
-    dispatch({ type: 'modelMenuView', tab: null, query: '' });
-  }, [visible, dispatch]);
+    dispatchRef.current({ type: 'modelMenuView', tab: null, query: '' });
+  }, [visible]);
 
   const tab = str(menu, 'tab');
   useEffect(() => {
@@ -327,43 +331,61 @@ export function ModelMenuSheet({
         ) : null}
         {header ?? null}
         <View style={styles.tabs} accessibilityRole="tablist">
-          {tabs.map((entry) => {
-            const id = str(entry, 'id');
-            const name = str(entry, 'name');
-            const active = isTrue(entry, 'active');
-            const handoff = isTrue(entry, 'handoff');
-            const icon = str(entry, 'icon');
-            const Icon = icon.length > 0 ? AGENT_ICONS[icon] : undefined;
-            return (
-              <Pressable
-                key={id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                // Only another agent's tab carries the handoff badge (the user's decision in render.rs); its label says what a pick does.
-                accessibilityLabel={handoff ? `${name}: picking a model hands off to ${name}` : name}
-                onPress={() => {
-                  // Each tab starts unfiltered, as Tab does on the desktop pop-up.
-                  setQuery('');
-                  dispatch({ type: 'modelMenuView', tab: id, query: '' });
-                }}
-                style={({ pressed }) => [styles.tab, pressed && !active ? styles.tabPressed : null]}
-              >
-                <View style={active ? null : styles.tabIdle}>
-                  {Icon !== undefined ? (
-                    <Icon size={19} color={agentAccent(icon, P.light)} />
-                  ) : (
-                    <Glyph name="star-filled" size={18} color={active ? P.menuForeground : P.ink(0.64)} />
-                  )}
-                </View>
-                {handoff ? (
-                  <View style={styles.handoff}>
-                    <Glyph name="switch-horizontal" size={10} color={P.ink(0.64)} strokeWidth={2.4} />
+          {/*
+           * CDXC:Drafts 2026-11-30 DECISION: User: "If too many agents to fit the we need to make the list of agents scrollable. Also we need to make the list of tabs match the order we have in settings - Agents page." The tabs scroll sideways and the open one is brought into view when the sheet opens; the "+" stays at the right end. Their order and a new chat's tab per agent come from gx-chat-core (`picker::agent_tabs`), as on desktop (option_menu/model_menu/render.rs).
+           */}
+          <ScrollView
+            ref={tabStrip}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.tabStrip}
+            contentContainerStyle={styles.tabStripContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            {tabs.map((entry) => {
+              const id = str(entry, 'id');
+              const name = str(entry, 'name');
+              const active = isTrue(entry, 'active');
+              const handoff = isTrue(entry, 'handoff');
+              const icon = str(entry, 'icon');
+              const Icon = icon.length > 0 ? AGENT_ICONS[icon] : undefined;
+              return (
+                <Pressable
+                  key={id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  // Only another agent's tab carries the handoff badge (the user's decision in render.rs); its label says what a pick does.
+                  accessibilityLabel={handoff ? `${name}: picking a model hands off to ${name}` : name}
+                  onPress={() => {
+                    // Each tab starts unfiltered, as Tab does on the desktop pop-up.
+                    setQuery('');
+                    dispatch({ type: 'modelMenuView', tab: id, query: '' });
+                  }}
+                  onLayout={(event) => {
+                    if (active) tabStrip.current?.scrollTo({ x: Math.max(0, event.nativeEvent.layout.x - 48), animated: false });
+                  }}
+                  style={({ pressed }) => [styles.tab, pressed && !active ? styles.tabPressed : null]}
+                >
+                  <View style={active ? null : styles.tabIdle}>
+                    {Icon !== undefined ? (
+                      <Icon size={19} color={agentAccent(icon, P.light)} />
+                    ) : icon.length > 0 || id !== 'favorites' ? (
+                      // An agent whose logo this app does not have yet: its initial.
+                      <Text style={styles.tabInitial}>{name.slice(0, 1).toUpperCase()}</Text>
+                    ) : (
+                      <Glyph name="star-filled" size={18} color={active ? P.menuForeground : P.ink(0.64)} />
+                    )}
                   </View>
-                ) : null}
-                {active ? <View style={styles.underline} /> : null}
-              </Pressable>
-            );
-          })}
+                  {handoff ? (
+                    <View style={styles.handoff}>
+                      <Glyph name="switch-horizontal" size={10} color={P.ink(0.64)} strokeWidth={2.4} />
+                    </View>
+                  ) : null}
+                  {active ? <View style={styles.underline} /> : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
           {isTrue(menu, 'addAgent') ? (
             // The "+" at the row's right end, as on desktop (CDXC:AgentLauncher 2026-11-21 in
             // gx-chat-core menus/picker/projection.rs): this computer's Agent CLIs, where more are installed.
@@ -453,6 +475,8 @@ export function ModelMenuSheet({
             const selected = isTrue(row, 'selected');
             const active = key === highlightedKey;
             const favorite = isTrue(row, 'favorite');
+            // A new chat's "Start with <agent>" row starts an agent on its own model: nothing to star.
+            const starrable = !isTrue(row, 'start');
             const item = (
               <Pressable
                 key={key}
@@ -490,15 +514,17 @@ export function ModelMenuSheet({
                       <Glyph name="info-circle" size={16} color={P.ink(0.64)} />
                     </Pressable>
                   ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={favorite ? 'Remove star' : 'Star'}
-                    hitSlop={6}
-                    onPress={() => dispatch({ type: 'modelMenuFavorite', key })}
-                    style={({ pressed }) => [styles.rowButton, pressed ? styles.rowButtonPressed : null]}
-                  >
-                    <Glyph name={favorite ? 'star-filled' : 'star'} size={16} color={favorite ? P.star : P.ink(0.64)} />
-                  </Pressable>
+                  {starrable ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={favorite ? 'Remove star' : 'Star'}
+                      hitSlop={6}
+                      onPress={() => dispatch({ type: 'modelMenuFavorite', key })}
+                      style={({ pressed }) => [styles.rowButton, pressed ? styles.rowButtonPressed : null]}
+                    >
+                      <Glyph name={favorite ? 'star-filled' : 'star'} size={16} color={favorite ? P.star : P.ink(0.64)} />
+                    </Pressable>
+                  ) : null}
                 </View>
                 {active && about === key && description.length > 0 ? (
                   <Text style={styles.description}>{description}</Text>
@@ -628,8 +654,10 @@ function ApplyBar({
 }) {
   const styles = useStyles();
   if (row === null) return null;
-  const own = str(row, 'provider') === ownProvider;
-  const agent = str(row, 'agentName');
+  // A new chat's tab of another agent starts that agent, even for a model of the chat's own family.
+  const switchTo = str(menu, 'switchTo');
+  const own = switchTo.length === 0 && str(row, 'provider') === ownProvider;
+  const agent = switchTo.length > 0 ? switchTo : str(row, 'agentName');
   const hint = own && !isTrue(menu, 'sessionScope') ? str(menu, 'scopeHint') : '';
   const button = (label: string, secondary: boolean, primary: boolean) => (
     <Pressable
@@ -713,6 +741,10 @@ const useStyles = themedStyles((P) => ({
   tabPressed: { backgroundColor: P.ink(0.06) },
   tabIdle: { opacity: 0.72 },
   addAgent: { marginLeft: 'auto' },
+  // As tall as the bar, so the open tab's underline (2pt under the tab) is not cut off by the strip.
+  tabStrip: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
+  tabStripContent: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  tabInitial: { color: P.menuForeground, fontSize: 15, fontWeight: '600' },
   handoff: {
     position: 'absolute',
     right: 6,

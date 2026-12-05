@@ -4,6 +4,7 @@
  * the desktop files its sounds under Notifications).
  */
 
+import { localized } from '../../i18n';
 import { ANDROID_SELF_UPDATE_ENABLED } from '../../config/featureFlags';
 import { DemoCopy } from '../../demo/copy';
 import {
@@ -33,6 +34,7 @@ export type SettingsPageId =
   | 'liveActivity'
   | 'connection'
   | 'sync'
+  | 'coordinators'
   | 'autopilot'
   | 'collab'
   | 'advanced'
@@ -47,11 +49,11 @@ export type SettingsPageId =
   | 'licences'
   | 'crashReports';
 
-export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; description: string }>> = {
+export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; description: string }>> = localized({
   updates: { title: 'Updates', description: 'The app, the update it runs, and what is waiting.' },
   experience: {
     title: 'Experience',
-    description: 'How many buttons and details this phone shows: Chill, Regular or Advanced.',
+    description: 'Pick how much the chat box, chat and sidebar show.',
   },
   theme: { title: 'Themes', description: 'Looks, subtle colours, fine-tune roles, and copying from a computer.' },
   sessionsList: {
@@ -72,6 +74,10 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       : 'Your computers, their routes, reconnecting, memory and logs.',
   },
   sync: { title: 'Sync', description: 'Carrying Spaces and settings between your computers.' },
+  coordinators: {
+    title: 'Coordinators',
+    description: 'What threads start on, when usage runs low, the playbook and your coordinators.',
+  },
   autopilot: { title: 'Autopilot', description: 'Keep sessions going while you are away, and what it did.' },
   collab: { title: 'Collab', description: 'An extension: share a chat through a link that opens it in a browser.' },
   advanced: { title: 'Advanced', description: 'Older settings most people never change.' },
@@ -93,7 +99,7 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
   terminalPaletteLight: { title: 'Terminal palette in light mode', description: 'The terminal colours in light mode.' },
   // Opened from Settings › Connection's Troubleshooting rows (iOS), not listed on the Settings home.
   crashReports: { title: CrashReportsSettingsCopy.title, description: CrashReportsSettingsCopy.pageIntro },
-};
+});
 
 export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
   ...(ANDROID_SELF_UPDATE_ENABLED || OTA_ENABLED ? (['updates'] as const) : []),
@@ -109,6 +115,7 @@ export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
   ...(LIVE_ACTIVITY_SUPPORTED ? (['liveActivity'] as const) : []),
   'connection',
   'sync',
+  'coordinators',
   'autopilot',
   'collab',
   'advanced',

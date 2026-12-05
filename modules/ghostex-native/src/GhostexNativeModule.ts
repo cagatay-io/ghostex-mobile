@@ -8,6 +8,7 @@ import type {
   NotificationSessionRow,
   OpenTerminalOptions,
   PortForward,
+  SharedItemRecord,
   SshConfig,
   SshKeyType,
   TerminalAlertSoundKind,
@@ -254,6 +255,14 @@ declare class GhostexNativeModule extends NativeModule<GhostexNativeEvents> {
    * the new player changed the over-the-air runtime, so JavaScript that calls it never reaches an older build.
    */
   playSound(name: string): Promise<void>;
+
+  /**
+   * Share into Ghostex: what another app shared with Ghostex and nothing has taken yet, oldest first, and it is gone
+   * from the waiting place after this. Android reads the share sheet's intent (the launch one, or the one
+   * `onShareReceived` told of) and copies its files into the cache; the iPhone reads what the share extension left in
+   * the App Group and moves its files into the cache. Empty when nothing waits.
+   */
+  takeSharedItems(): Promise<SharedItemRecord[]>;
 
   /**
    * Make the attached view first responder and show the soft keyboard. Resolves true when the terminal holds

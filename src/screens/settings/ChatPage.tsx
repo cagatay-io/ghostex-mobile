@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 
 import type { RootStackParamList } from '../../navigation/types';
 import {
+  CHAT_TEXT_SCALE_MAX,
+  CHAT_TEXT_SCALE_MIN,
+  CHAT_TEXT_SCALE_STEP,
+  normalizeChatTextScale,
   READ_ALOUD_RATES,
   useSettingsStore,
   type MarkedHandoversStyle,
@@ -13,9 +17,11 @@ import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { readAloudVoices, useReadAloudOnAnywhere } from '../../voice/readAloud';
 import { AgentSessionModeRows } from './AgentSessionModeRows';
 import { ClaudeCompactionRows } from './ClaudeCompactionRows';
+// Text size's stepper, imported apart from the other controls.
+import { StepperRow } from './SettingsControls';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, ChoiceRow, LinkRow, SectionHeader, SettingsScreenLayout, SettingToggle } from './SettingsControls';
+import { Caption, LinkRow, PickerRow, SectionHeader, SettingsScreenLayout, SettingToggle } from './SettingsControls';
 
 /** Same option order as the desktop app's Default Agent View control. */
 const PREFERRED_AGENT_INTERFACE_ROWS: { value: PreferredAgentInterface; label: string }[] = [
@@ -31,6 +37,28 @@ const MARKED_HANDOVERS_STYLE_ROWS: { value: MarkedHandoversStyle; label: string 
   { value: 'plain', label: 'Plain text' },
 ];
 
+/**
+ * Text size: how big the chat's messages and code are on this phone, in steps of 10% from 80% to 150%, like the
+ * terminal's font size row (the user's decision is on `chat/native/transcript/chatText.ts`).
+ */
+function TextSizeSection() {
+  const scale = useSettingsStore((state) => state.settings.chatTextScale);
+  const setSetting = useSettingsStore((state) => state.setSetting);
+  return (
+    <SettingsSection name="settings:chat:text">
+      <SectionHeader title="Text" />
+      <StepperRow
+        label="Text size"
+        value={`${scale}%`}
+        canDecrease={scale > CHAT_TEXT_SCALE_MIN}
+        canIncrease={scale < CHAT_TEXT_SCALE_MAX}
+        onStep={(delta) => setSetting('chatTextScale', normalizeChatTextScale(scale + delta * CHAT_TEXT_SCALE_STEP))}
+      />
+      <Caption>How big the chat's messages and code are on this phone. The phone's own text size applies on top.</Caption>
+    </SettingsSection>
+  );
+}
+
 export default function ChatPage() {
   const preferredAgentInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
@@ -38,6 +66,7 @@ export default function ChatPage() {
 
   return (
     <SettingsScreenLayout>
+      <TextSizeSection />
       {/* CDXC:SessionChat 2026-11-24 DECISION:
           Native Chat is the default for all new users and terminal-based chat is never offered to new installs or
           users already on Chat. Keep this section visible only while an existing user's saved preference is still
@@ -45,14 +74,13 @@ export default function ChatPage() {
       {preferredAgentInterface === 'terminal' ? (
         <SettingsSection name="settings:chat:default-agent-view">
           <SectionHeader title="Default agent view" />
-          {PREFERRED_AGENT_INTERFACE_ROWS.map((row) => (
-            <ChoiceRow
-              key={row.value}
-              label={row.label}
-              selected={preferredAgentInterface === row.value}
-              onPress={() => setSetting('preferredAgentInterface', row.value)}
-            />
-          ))}
+          <PickerRow
+            label="View"
+            sheetTitle="Default agent view"
+            options={PREFERRED_AGENT_INTERFACE_ROWS}
+            value={preferredAgentInterface}
+            onChange={(value) => setSetting('preferredAgentInterface', value)}
+          />
           <Caption>
             Native Chat is now the default for new chats. Switch to Chat above at any time; your saved Terminal choice
             stays active until you switch.
@@ -76,14 +104,13 @@ export default function ChatPage() {
       </SettingsSection>
       <SettingsSection name="settings:chat:marked-sections">
         <SectionHeader title="Marked sections" />
-        {MARKED_HANDOVERS_STYLE_ROWS.map((row) => (
-          <ChoiceRow
-            key={row.value}
-            label={row.label}
-            selected={markedHandoversStyle === row.value}
-            onPress={() => setSetting('markedHandoversStyle', row.value)}
-          />
-        ))}
+        <PickerRow
+          label="Style"
+          sheetTitle="Marked sections"
+          options={MARKED_HANDOVERS_STYLE_ROWS}
+          value={markedHandoversStyle}
+          onChange={(value) => setSetting('markedHandoversStyle', value)}
+        />
         {markedHandoversStyle !== 'plain' ? (
           <SettingToggle settingKey="markedHandoversEmoji" label="Show marker emojis" />
         ) : null}
@@ -147,14 +174,13 @@ function ReadAloudRows() {
         description={voice === '' ? "Phone's default voice" : (voiceName ?? voice)}
         onPress={() => navigation.navigate('SettingsPage', { page: 'readAloudVoice' })}
       />
-      {READ_ALOUD_RATES.map((value) => (
-        <ChoiceRow
-          key={value}
-          label={`Speed ${value}x`}
-          selected={rate === value}
-          onPress={() => setSetting('readAloudRate', value)}
-        />
-      ))}
+      <PickerRow
+        label="Speed"
+        sheetTitle="Read-aloud speed"
+        options={READ_ALOUD_RATES.map((value) => ({ value, label: `${value}x` }))}
+        value={rate}
+        onChange={(value) => setSetting('readAloudRate', value)}
+      />
       <Caption>
         The voice and speed this phone reads agents' replies with, from Read aloud on a reply or Auto-read in a chat's ⋯
         menu.

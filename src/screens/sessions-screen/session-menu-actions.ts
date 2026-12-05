@@ -7,6 +7,7 @@
 import * as Clipboard from 'expo-clipboard';
 
 import {
+  bringBackForkCommand,
   coordinatorResolveCommand,
   leadUnlinkCommand,
   makeMainCoordinatorCommand,
@@ -29,15 +30,6 @@ export const COPY_NOTICES = { details: 'Details copied', text: 'Copied', path: '
 
 /** What Goal & Instructions and Memory say once saved. */
 export const COORDINATOR_UPDATED_NOTICE = 'Coordinator updated';
-
-/** Make Coordinator's question. */
-export function makeCoordinatorConfirm(session: GhostexSession): { title: string; body: string; confirmLabel: string } {
-  return {
-    title: 'Make coordinator?',
-    body: `${sessionTitle(session)} keeps its conversation and keeps running: nothing restarts or interrupts it. It gets the coordinator's crown now, and its coordinator playbook arrives once its current turn is over.`,
-    confirmLabel: 'Make Coordinator',
-  };
-}
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -136,6 +128,17 @@ export function unlinkLead(
     leadUnlinkCommand(session.globalRef, allOfLead),
     'Unlinking…',
     () => (allOfLead ? 'Stopped leading' : 'Unlinked from its lead'),
+    feedback,
+  );
+}
+
+/** Bring Back to Parent (Q5394): sends a fork's new turns back into its parent conversation. */
+export function bringBackFork(machine: MachineRecord, session: GhostexSession, feedback: SessionMenuFeedback) {
+  return cliStep(
+    machine,
+    bringBackForkCommand(session.sessionId, session.projectId),
+    'Bringing back to parent…',
+    () => 'Brought back to the parent session.',
     feedback,
   );
 }

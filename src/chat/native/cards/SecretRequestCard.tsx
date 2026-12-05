@@ -6,17 +6,24 @@
  * The typed value lives only in this card's own state, in a secure field, until Save sends it
  * once with the `answerSecretRequest` action; it is never echoed through the core's document or
  * the composer draft. The field is cleared when its card closes.
+ *
+ * CDXC:Secrets 2026-12-05 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): the open card's Keep
+ * button opens the core's `keepMenu` (No expiry, preselected; 1 week; 1 month) in the chat's menu sheet; the pick
+ * goes with Save. It shows only when the computer keeps the file for the time picked (`keepChoice`).
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
+import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
+import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import type { RustChat } from '../../rust/useRustChat';
 import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { arr, isTrue, str, type JsonRecord, obj } from './json';
 import { CARD_TEXT_SIZE } from './primitives';
+import { SINGLE_LINE_CARD } from '../transcript/singleLineCard';
 import { ToneButton, ToneCard } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, useOptionalNativeChatUi, type TranscriptEnv } from '../transcript/context';
@@ -57,28 +64,60 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [secret, setSecret] = useState('');
+  const [keepMenuOpen, setKeepMenuOpen] = useState(false);
   const id = str(card, 'id');
   const open = isTrue(card, 'open');
   const busy = isTrue(card, 'busy');
   useEffect(() => {
-    if (!open) setSecret('');
+    if (!open) {
+      setSecret('');
+      setKeepMenuOpen(false);
+    }
   }, [open]);
   // Dictate does not start while this field has the keyboard (`SecretField` in composer/dictationTarget.ts).
   const targets = useOptionalNativeChatUi()?.dictationTargets ?? null;
   const field = useMemo<SecretField>(() => ({}), []);
   useEffect(() => () => targets?.setSecretFocused(field, false), [targets, field]);
   if (!open) {
-    return <ToneCard tone="approval" icon="lock" title={str(card, 'label')} detail={str(card, 'closedLabel')} />;
+    // CDXC:Secrets 2026-11-30 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): a saved card's lock wears the
+    // done check's green, and "Got it" in its header row closes it. Desktop: `secret_request_card` in secret_request.rs.
+    return (
+      <ToneCard
+        tone="approval"
+        icon="lock"
+        iconOnTitle
+        hue={isTrue(card, 'saved') ? SINGLE_LINE_CARD.badge.fill : undefined}
+        title={str(card, 'label')}
+        detail={str(card, 'closedLabel')}
+        body={str(card, 'error').length > 0 ? [<ErrorLine key="error" message={str(card, 'error')} />] : undefined}
+        trailing={
+          isTrue(card, 'dismissible') ? (
+            <ToneButton
+              kind="secondary"
+              label={str(card, 'closeLabel')}
+              disabled={busy}
+              onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, dismiss: true })}
+            />
+          ) : undefined
+        }
+      />
+    );
   }
   const canSave = !busy && secret.trim().length > 0;
   const save = () => {
     if (canSave) chat.dispatch({ type: 'answerSecretRequest', requestId: id, secret });
   };
   const error = str(card, 'error');
+  const keepRows: MenuRow[] = isTrue(card, 'keepChoice')
+    ? arr(card.keepMenu)
+        .map(obj)
+        .filter((row): row is JsonRecord => row !== null)
+    : [];
   return (
     <ToneCard
       tone="approval"
       icon="lock"
+      iconOnTitle
       title={str(card, 'label')}
       detail={str(card, 'title')}
       body={[
@@ -110,6 +149,27 @@ function SecretRequestCard({ chat, card }: { chat: RustChat; card: JsonRecord })
           <Text style={styles.noteText}>{str(card, 'note')}</Text>
         </View>,
       ]}
+      footerStart={
+        keepRows.length > 0
+          ? [
+              <ToneButton
+                key="keep"
+                kind="secondary"
+                label={`${str(card, 'keepLabel')}: ${str(card, 'keepValueLabel')}`}
+                disabled={busy}
+                onPress={() => setKeepMenuOpen(true)}
+                trailing={<Glyph name="chevron-down" size={13} color={P.muted} />}
+              />,
+              <MenuSheet
+                key="keep-menu"
+                title={str(card, 'keepLabel')}
+                rows={keepMenuOpen ? keepRows : null}
+                onClose={() => setKeepMenuOpen(false)}
+                onCommand={(command) => chat.dispatch(command as UserAction)}
+              />,
+            ]
+          : undefined
+      }
       footerEnd={[
         <ToneButton
           key="decline"

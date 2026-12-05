@@ -22,19 +22,17 @@ import {
 } from '../../commands/ghostexCli';
 import NoticeToast, { type Notice } from '../../components/common/NoticeToast';
 import { runGhostexCli } from '../../components/sessions/cli';
-import { NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../../contract/mobileSummary';
-import { SessionCopy } from '../../copy';
+import { resolveGitHostProvider } from '../../contract/gitProvider';
+import type { GhostexSession } from '../../contract/mobileSummary';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineRecord } from '../../machines/store';
 import { runSessionCommand } from '../../sessions/sessionCommands';
-import { closeConfirmCopy } from '../sessions-screen/close-confirm';
 import CoordinatorDetailsSheet, {
   parseCoordinatorDetails,
   type CoordinatorDetailsMode,
 } from '../sessions-screen/CoordinatorDetailsSheet';
 import {
   cancelDelayedSendSessionAction,
-  closePutsSessionToSleep,
   closeSessionAction,
   sessionTitle,
   tagSessionAction,
@@ -43,9 +41,9 @@ import {
 import {
   COORDINATOR_UPDATED_NOTICE,
   COPY_NOTICES,
+  bringBackFork,
   copyWithNotice,
   makeCoordinator,
-  makeCoordinatorConfirm,
   makeMainCoordinator,
   resolveCoordinatorThread,
   sleepInactiveCoordinatorThreads,
@@ -55,7 +53,6 @@ import {
 import type { SidebarMenuCommand } from '../sessions-screen/sidebar-menus';
 import WorkLinkPicker, { parseWorkLinkCandidates } from '../sessions-screen/work-link-picker';
 import { machineRecordFor } from './session-lookups';
-import { showAlert } from '../../components/common/dialog/alert';
 
 /** The session a shared row was built for. */
 export type SessionMenuTarget = { machineId: string; sessionId: string };
@@ -116,27 +113,6 @@ export function useSessionMenuRunner({
     [notify],
   );
 
-  const confirmClose = useCallback(
-    (machine: MachineRecord, session: GhostexSession): void => {
-      const summary = useInventoryStore.getState().inventoriesByMachineId[machine.id]?.summary;
-      const copy = closePutsSessionToSleep(session)
-        ? { title: 'Close session?', body: SessionCopy.claudeCloudCloseSleeps }
-        : (closeConfirmCopy(session, summary?.sessions ?? [], summary?.capabilities ?? NO_SUMMARY_CAPABILITIES) ?? {
-            title: 'Close session?',
-            body: 'This closes the selected Ghostex session on the connected machine.',
-          });
-      showAlert(copy.title, `${sessionTitle(session)}\n\n${copy.body}`, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Close Session',
-          style: 'destructive',
-          onPress: () => runAction(machine, closeSessionAction(session, 'phone.sessionMenu')),
-        },
-      ]);
-    },
-    [runAction],
-  );
-
   const run = useCallback(
     (target: SessionMenuTarget, command: SidebarMenuCommand): void => {
       const machine = machineRecordFor(target.machineId);
@@ -177,19 +153,18 @@ export function useSessionMenuRunner({
             case 'cancelDelayedSend':
               runAction(machine, cancelDelayedSendSessionAction(session));
               return;
+            // Both asked "Are you sure?" on their own row already (sessions-screen/confirm-commands.ts).
             case 'closeSession':
-              confirmClose(machine, session);
+              runAction(machine, closeSessionAction(session, 'phone.sessionMenu'));
               return;
-            case 'makeCoordinator': {
-              const confirm = makeCoordinatorConfirm(session);
-              showAlert(confirm.title, confirm.body, [
-                { text: 'Cancel', style: 'cancel' },
-                { text: confirm.confirmLabel, onPress: () => void makeCoordinator(machine, session, feedback) },
-              ]);
+            case 'makeCoordinator':
+              void makeCoordinator(machine, session, feedback);
               return;
-            }
             case 'sleepInactiveCoordinatorThreads':
               void sleepInactiveCoordinatorThreads(machine, session, feedback);
+              return;
+            case 'bringBackFork':
+              void bringBackFork(machine, session, feedback);
               return;
             case 'setSessionWorkLinks':
               void runSessionCommand(
@@ -237,7 +212,6 @@ export function useSessionMenuRunner({
       }
     },
     [
-      confirmClose,
       editDelayedSend,
       exportTranscript,
       feedback,
@@ -270,9 +244,19 @@ export function useSessionMenuRunner({
     );
   } else if (sheet.kind === 'workLinkPicker') {
     const { machine, session, linkKind } = sheet;
+    const project =
+      useInventoryStore
+        .getState()
+        .inventoriesByMachineId[machine.id]?.summary?.projects.find((entry) => entry.projectId === session.projectId) ??
+      null;
     sheetView = (
       <WorkLinkPicker
         kind={linkKind}
+        gitProvider={resolveGitHostProvider({
+          provider: session.work?.pullRequestProvider,
+          prUrl: session.work?.pullRequestUrl,
+          remoteUrl: project?.gitRemoteOriginUrl,
+        })}
         sessionTitle={sessionTitle(session)}
         load={async (query) =>
           parseWorkLinkCandidates(

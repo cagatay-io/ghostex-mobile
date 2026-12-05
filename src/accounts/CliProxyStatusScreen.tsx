@@ -13,6 +13,7 @@ import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { COMMAND_ICONS } from '../assets/tablerIcons.generated';
 import { UsageRow } from '../chat/native/composer/AccountsPanel';
 import ActionSheet from '../components/common/ActionSheet';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { CliProxyCopy } from '../copy';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -155,7 +156,8 @@ export default function CliProxyStatusScreen({ navigation, route }: Props) {
         subtitle={CliProxyCopy.pickSubtitle}
         items={machines.map((machine) => ({
           key: machine.id,
-          label: `${machine.id === machineId ? '✓ ' : ''}${machineDisplayLabel(machine)}`,
+          label: machineDisplayLabel(machine),
+          selected: machine.id === machineId,
           detail: probes[machine.id] ?? CliProxyCopy.asking,
           onPress: () => {
             setPicking(false);
@@ -247,40 +249,48 @@ export function CliProxyStatusBody({
       ) : null}
 
       {reading.kind === 'unreachable' ? (
-        <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.body}>{CliProxyCopy.unreachable(computer)}</Text>
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={onRefresh} style={styles.quietButton}>
-            <Text style={styles.quietLabel}>{CliProxyCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          icon="wifi-off"
+          title={CliProxyCopy.unreachableTitle(computer)}
+          detail={CliProxyCopy.unreachable(computer)}
+          action={{ label: CliProxyCopy.tryAgain, onPress: onRefresh, busy: refreshing }}
+        />
       ) : null}
 
       {reading.kind === 'failed' ? (
-        <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.body}>{reading.message}</Text>
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={onRefresh} style={styles.quietButton}>
-            <Text style={styles.quietLabel}>{CliProxyCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          tone="error"
+          title={CliProxyCopy.readFailedTitle}
+          detail={reading.message}
+          action={{ label: CliProxyCopy.tryAgain, onPress: onRefresh, busy: refreshing }}
+        />
       ) : null}
 
       {reading.kind === 'loaded' && !reading.data.enabled ? (
-        <View style={styles.card}>
-          <Text style={styles.strong}>{CliProxyCopy.extensionOffTitle(computer)}</Text>
-          <Text style={styles.paragraph}>{CliProxyCopy.extensionOffBody}</Text>
-          <Text style={styles.paragraph}>{CliProxyCopy.multiMachineNote}</Text>
-          <View style={[styles.warningBox, { borderColor: amber }]}>
-            <Text style={[styles.warningTitle, { color: amber }]}>{CliProxyCopy.warningTitle}</Text>
-            <Text style={styles.paragraph}>{CliProxyCopy.warningBody}</Text>
+        <>
+          <NoticeCard
+            icon="server"
+            title={CliProxyCopy.extensionOffTitle(computer)}
+            detail={CliProxyCopy.extensionOffBody(computer)}
+            action={{ label: CliProxyCopy.checkAgain, onPress: onRefresh, busy: refreshing }}
+          />
+          <View style={styles.card}>
+            <Text style={styles.paragraph}>{CliProxyCopy.multiMachineNote}</Text>
+            <View style={[styles.warningBox, { borderColor: amber }]}>
+              <Text style={[styles.warningTitle, { color: amber }]}>{CliProxyCopy.warningTitle}</Text>
+              <Text style={styles.paragraph}>{CliProxyCopy.warningBody}</Text>
+            </View>
           </View>
-        </View>
+        </>
       ) : null}
 
       {reading.kind === 'loaded' && reading.data.enabled && reading.data.hubs.length === 0 ? (
-        <View style={styles.card}>
-          <Text style={styles.strong}>{CliProxyCopy.noHubsTitle}</Text>
-          <Text style={styles.paragraph}>{CliProxyCopy.noHubsBody(computer)}</Text>
-        </View>
+        <NoticeCard
+          icon="server"
+          title={CliProxyCopy.noHubsTitle}
+          detail={CliProxyCopy.noHubsBody(computer)}
+          action={{ label: CliProxyCopy.checkAgain, onPress: onRefresh, busy: refreshing }}
+        />
       ) : null}
 
       {reading.kind === 'loaded' && reading.data.enabled
@@ -554,6 +564,4 @@ const createStyles = (appearance: Appearance) =>
     },
     neutralPressed: { backgroundColor: appearance.neutralFillPressed },
     neutralLabel: { color: appearance.foreground, fontSize: 12, fontWeight: '600' },
-    quietButton: { alignSelf: 'flex-start', paddingVertical: 4 },
-    quietLabel: { color: appearance.muted, fontSize: 13, fontWeight: '600' },
   });

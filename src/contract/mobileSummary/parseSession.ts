@@ -4,6 +4,7 @@
  */
 
 import { parseClaudeCloud } from '../claudeCloud';
+import { normalizeGitHostProvider } from '../gitProvider';
 import { programStatusFailed, programStatusLine } from '../programStatus';
 import { boolValue, firstNonEmpty, isObject, parseRemoteThreads, trimmedValue, type JsonObject } from './json';
 import type {
@@ -88,6 +89,9 @@ function parseSessionLink(item: unknown): GhostexSessionLink | null {
     pinned: item.pinned === true,
     loading: item.loading === true,
     branch: trimmedValue(item, 'branch'),
+    base: trimmedValue(item, 'base'),
+    conflicts: item.conflicts === true,
+    watched: item.watched === true,
   };
 }
 
@@ -135,10 +139,13 @@ function parseSessionWork(value: unknown): GhostexSessionWork | null {
   );
   const pullRequest = isObject(value.pullRequest) ? value.pullRequest : null;
   const pullRequestNumber = pullRequest === null ? undefined : pullRequest.number;
+  const pullRequestProvider =
+    normalizeGitHostProvider(pullRequest?.provider) ?? normalizeGitHostProvider(value.gitProvider);
   return {
     branch: trimmedValue(value, 'branch'),
     pullRequestUrl: pullRequest === null ? '' : trimmedValue(pullRequest, 'url'),
     pullRequestNumber: typeof pullRequestNumber === 'number' ? pullRequestNumber : null,
+    pullRequestProvider,
     pullRequestState: pullRequest === null ? '' : trimmedValue(pullRequest, 'state'),
     pullRequestChecks: pullRequest === null ? '' : trimmedValue(pullRequest, 'checks'),
     linearIssues,
@@ -231,6 +238,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     kind: trimmedValue(value, 'kind'),
     surface: trimmedValue(value, 'surface'),
     createdAt: trimmedValue(value, 'createdAt'),
+    forkedFromSessionId: trimmedValue(value, 'forkedFromSessionId') || undefined,
     isDraft: value.isDraft === true ? true : undefined,
     agentbox: parseAgentbox(value.agentbox),
     cloudBox: parseCloudBox(value.cloudBox),
@@ -255,6 +263,10 @@ export function parseSession(value: unknown): GhostexSession | null {
     isPinned: boolValue(value, 'isPinned', false) || value.isChief === true,
     isParked: boolValue(value, 'isParked', false),
     gitBranch: isObject(value.gitStatus) ? trimmedValue(value.gitStatus, 'branch') : '',
+    gitDirty:
+      isObject(value.gitStatus) &&
+      ((typeof value.gitStatus.additions === 'number' && value.gitStatus.additions > 0) ||
+        (typeof value.gitStatus.deletions === 'number' && value.gitStatus.deletions > 0)),
     work: parseSessionWork(value.work) ?? undefined,
     claudeCloud: parseClaudeCloud(value.claudeCloud),
     links: parseSessionLinks(value.links),
@@ -273,6 +285,7 @@ export function parseSession(value: unknown): GhostexSession | null {
     isCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator',
     isMainCoordinator: trimmedValue(value, 'coordinatorRole') === 'coordinator' && value.isMainCoordinator === true,
     isChief: value.isChief === true,
+    ...(value.startedByCoordinator === true ? { startedByCoordinator: true as const } : {}),
     ...(value.switchingHostMode === true ? { switchingHostMode: true } : {}),
     ...(value.nonCliMode === true ? { nonCliMode: true as const } : {}),
     gbotsChat: parseGbotsChat(value.gbotsChat),
@@ -311,6 +324,8 @@ export function parseSession(value: unknown): GhostexSession | null {
       quotaWaitState === 'blocked',
     blockedSince: trimmedValue(value, 'blockedSince') || undefined,
     blockedReason: trimmedValue(value, 'blockedSince') ? trimmedValue(value, 'blockedReason') || undefined : undefined,
+    blockedAlertedBy: trimmedValue(value, 'blockedAlertedBy') || undefined,
+    stuckHandledBy: trimmedValue(value, 'stuckHandledBy') || undefined,
     quotaResetsAt,
     quotaWaitState,
     snoozedUntil: trimmedValue(value, 'snoozedUntil'),

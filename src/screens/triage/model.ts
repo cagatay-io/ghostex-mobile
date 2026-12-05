@@ -47,6 +47,13 @@ export type TriageEntry =
       detail: string;
       /** The command the approval runs; empty when the chat shows the question `ask` instead. */
       command: string;
+      /**
+       * The chat core's display of the command (`ApprovalDisplay`: hidden characters as markers, a long one as its start, a
+       * counted gap and its end), drawn the way the chat's approval cards draw it; `command` is the fallback.
+       */
+      commandDisplay: unknown;
+      /** What the computer left out of the command before it reached the phone, said under it. */
+      commandCut: string;
       ask: string;
       tool: string;
       busy: boolean;
@@ -160,8 +167,11 @@ export function triageEntry(
       return {
         kind: 'approval',
         title: card.approvalTitle || APPROVAL_TITLE_FALLBACK,
-        detail: card.approvalDetail ?? '',
+        // Drawn as plain text, so it takes the core's text with its markers written out, as the notice path does.
+        detail: card.approvalDisplay?.detail?.fullText || (card.approvalDetail ?? ''),
         command,
+        commandDisplay: card.approvalDisplay?.command,
+        commandCut: card.approvalDisplay?.commandCut ?? '',
         ask: command.length > 0 ? '' : card.approvalAsk || APPROVAL_ASK_FALLBACK,
         tool: str(prompt, 'tool'),
         busy: card.busy,
@@ -196,12 +206,20 @@ export function triageEntry(
     const deny = obj(rows?.[1]);
     if (rows?.length === 2 && approve !== null && deny !== null) {
       const approval = obj(notice.approval);
-      const command = str(approval, 'codePreview') || str(approval, 'code') || str(notice, 'collapsedDetail');
+      const code = str(approval, 'code');
+      const command = code || str(notice, 'collapsedDetail');
+      // Titles and sources are drawn as plain text, so they take the core's text with its markers written out.
+      const visible = (display: unknown, fallback: string) => str(obj(display), 'fullText') || fallback;
       return {
         kind: 'approval',
-        title: str(approval, 'title') || str(notice, 'title'),
-        detail: str(approval, 'source'),
+        title:
+          approval !== null
+            ? visible(approval.titleDisplay, str(approval, 'title'))
+            : visible(notice.titleDisplay, str(notice, 'title')),
+        detail: visible(approval?.sourceDisplay, str(approval, 'source')),
         command,
+        commandDisplay: code.length > 0 ? approval?.codeDisplay : notice.collapsedDetailDisplay,
+        commandCut: code.length > 0 ? str(approval, 'codeCut') : '',
         ask: command.length > 0 ? '' : str(notice, 'detail'),
         tool: '',
         busy: card?.busy === true,

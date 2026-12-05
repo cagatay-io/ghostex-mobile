@@ -8,6 +8,7 @@ import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
 import CrashReportsPage from './CrashReportsPage';
 import ConnectionPage from './ConnectionPage';
+import CoordinatorsPage from './CoordinatorsPage';
 import DictateLanguagePage from './DictateLanguagePage';
 import SoundPickerPage from './SoundPickerPage';
 import KeyboardPage from './KeyboardPage';
@@ -29,7 +30,8 @@ import ThemePage, { ThemeResetHeaderButton } from './ThemePage';
 import ExperiencePage from './ExperiencePage';
 import UpdatesPage from './UpdatesPage';
 import VoicePage from './VoicePage';
-import { SettingsSearchFocusProvider, type SettingsSearchFocus } from './search/SettingsSearchAnchor';
+import { SettingsSearchFocusProvider } from './search/SettingsSearchAnchor';
+import type { SettingsSearchFocus } from './search/settingsSearchFocus';
 
 /** One Settings page, chosen by the `SettingsPage` route's `page` param; beside the list in two columns. */
 export default function SettingsPageScreen({ route }: NativeStackScreenProps<RootStackParamList, 'SettingsPage'>) {
@@ -88,6 +90,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ConnectionPage />;
     case 'sync':
       return <SyncPage />;
+    case 'coordinators':
+      return <CoordinatorsPage />;
     case 'autopilot':
       return <AutopilotPage />;
     case 'collab':

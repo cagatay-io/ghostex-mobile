@@ -20,6 +20,7 @@ import {
   SingleLineNumberTile,
   SingleLineTile,
   singleLinePressed,
+  singleLineOpenBody,
   singleLineShell,
 } from '../transcript/singleLineCard';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -85,7 +86,14 @@ export function AskCard({
     <View style={[styles.card, singleLine === true && singleLineShell(P), style]}>
       {head}
       {hasBody ? (
-        <View style={[styles.body, (singleLine === true || lined === true) && styles.singleLineBody, bodyStyle]}>
+        <View
+          style={[
+            styles.body,
+            (singleLine === true || lined === true) && styles.singleLineBody,
+            singleLine === true && [styles.singleLineOpenBody, singleLineOpenBody(P)],
+            bodyStyle,
+          ]}
+        >
           {children}
         </View>
       ) : null}
@@ -99,7 +107,7 @@ export function AskCard({
 /**
  * The head row: `lead` (a `SingleLineTile`), title over a muted detail line, then whatever trails
  * it. With `onPress` the whole row folds the card and lights edge to edge when pressed.
- * `singleLine` is the 44pt head of a card that folds to one line, led by the question-bubble tile
+ * `singleLine` is the one-line head of a card that folds to one line, led by the question-bubble tile
  * in the fold's title type (`singleLineCard.tsx`); `lined` puts the lead and title at the one-line
  * cards' x, in their title weight (the page answers).
  */
@@ -205,7 +213,6 @@ export function AskOption({
   multiple,
   keyLabel,
   recommended,
-  other,
   enabled,
   answered,
   onPress,
@@ -219,8 +226,6 @@ export function AskOption({
   multiple: boolean;
   keyLabel?: string;
   recommended?: boolean;
-  /** "Other / none of these": its label stays muted until it is picked. */
-  other?: boolean;
   enabled: boolean;
   /** The question was answered and sent: a pick reads green, like the answers card. */
   answered?: boolean;
@@ -263,7 +268,7 @@ export function AskOption({
       </View>
       <View style={styles.optionBody}>
         <View style={styles.optionLine}>
-          <Text style={[styles.optionLabel, { color: other === true && !picked ? P.cardMuted : P.foreground }]}>
+          <Text style={[styles.optionLabel, { color: P.foreground }]}>
             {label}
           </Text>
           {recommended === true ? <RecommendedMark /> : null}
@@ -464,6 +469,12 @@ const useStyles = themedStyles((P) => ({
   singleLineBody: {
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
     paddingBottom: SINGLE_LINE_CARD.paddingX,
+  },
+  // Opened, a one-line card's body sits indented under its head with the hairline on its left
+  // (`singleLineOpenBody`); desktop `single_line_ask_card`.
+  singleLineOpenBody: {
+    paddingLeft: 12,
+    paddingTop: 4,
   },
   footer: {
     flexDirection: 'row',

@@ -106,8 +106,13 @@ export function superwhisperCaption(superwhisper: SuperwhisperView | undefined, 
   return `Superwhisper on ${computer} transcribes, in the language, tone and vocabulary set in Superwhisper there.`;
 }
 
-/** Why the phone's dictation goes through the computer, so Hex there is what transcribes it. */
-export function phoneDictationNote(computer: string): string {
+/**
+ * Why the phone's dictation goes through the computer, so Hex there is what transcribes it; with Dictate on this
+ * phone on (`onPhone`), that the phone transcribes instead.
+ */
+export function phoneDictationNote(computer: string, onPhone = false): string {
+  if (onPhone)
+    return `Dictate on this phone is on, so this phone transcribes what you dictate, not ${computer}. Turn it off under This phone below.`;
   return `Dictating on this phone records here and ${computer} transcribes it with its engine, so with Hex the words come from Hex on ${computer}. Nothing to install on the phone.`;
 }
 
@@ -199,4 +204,42 @@ export function engineCaption(
     return `${computer} can't read its ${provider} key anymore. Paste it again in Ghostex Settings › Dictation there.`;
   if (key?.configured !== true) return `${computer} has no ${provider} key yet. Add it in Ghostex Settings › Dictation there.`;
   return `Recordings go to ${provider} with the key saved on ${computer}.`;
+}
+
+/** Codes that say the computer's engine is Hex 3 or Superwhisper and it isn't there. */
+const LOCAL_ENGINE_MISSING: ReadonlySet<string> = new Set([
+  'hexNotInstalled',
+  'hexUnsupported',
+  'superwhisperNotInstalled',
+  'superwhisperUnsupported',
+]);
+
+/** Codes that say the computer is set to a key it doesn't have; it may still have Hex or Superwhisper. */
+const KEY_MISSING: ReadonlySet<string> = new Set(['noKey', 'keyUnreadable']);
+
+/** Whether `engine`'s answer may lead to the dictation choices, so the computer's overview is worth asking for. */
+export function mightOfferDictationChoices(engine: Pick<DictateEngine, 'ready' | 'problem'>): boolean {
+  const code = engine.problem?.code ?? '';
+  return !engine.ready && (LOCAL_ENGINE_MISSING.has(code) || KEY_MISSING.has(code));
+}
+
+/**
+ * Whether the microphone offers the dictation choices (`PhoneDictationSheet.tsx`) for `engine`'s answer: the computer
+ * can't transcribe and has no Hex 3 or Superwhisper to do it with. `overview` (`readDictateSettings`, null when it
+ * couldn't be read) settles it when it says where Hex and Superwhisper stand; without it only a missing Hex counts. A
+ * Hex or Superwhisper that is there but not ready (closed, no model, a key typo) keeps the Dictate card that says what
+ * to do on the computer.
+ *
+ * CDXC:Dictate 2026-12-03 DECISION: User (Q5444): "no hex/superwhisper on pc when he clicks we give him the options".
+ */
+export function offersDictationChoices(
+  engine: Pick<DictateEngine, 'ready' | 'problem'>,
+  overview: Pick<DictateOverview, 'hex' | 'superwhisper'> | null,
+): boolean {
+  if (!mightOfferDictationChoices(engine)) return false;
+  const code = engine.problem?.code ?? '';
+  if (overview === null) return code === 'hexNotInstalled' || code === 'hexUnsupported';
+  const hexMissing =
+    overview.hex === undefined || overview.hex.state === 'notInstalled' || overview.hex.state === 'unsupported';
+  return hexMissing && overview.superwhisper?.available !== true;
 }

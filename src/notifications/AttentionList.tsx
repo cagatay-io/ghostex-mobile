@@ -1,16 +1,23 @@
 /**
  * The Notifications list, drawn as the desktop's Notifications panel (`titlebar_notifications_panel.rs` in the Ghostex
- * repo; the rules in `feedPanel.ts`, CDXC:Notifications 2026-11-12): one ⋯ button whose menu holds Mark all read
- * and Clear all; then the computer's feed rows in two groups, Unread and Read, newest first. A row is the desktop's
+ * repo; the rules in `feedPanel.ts`, CDXC:Notifications 2026-11-12): two icon buttons at the top right, Mark all
+ * read and Clear all; then the computer's feed rows in two groups, Unread and Read, newest first. A row is the desktop's
  * card: the agent's icon (or the kind's) in a square tile, the bold title followed by its computer's icon (with several
  * computers, as a session row ends with it) and the time, a two-line body, and "project · kind" as its footer, with
  * the blue accent wash while unread (red for an approval, a failure, a message not sent and an expiring reset), dimmed
  * once read.
  *
  * CDXC:Notifications 2026-11-12 DECISION: User, on the desktop panel's options page: "Yes" to the phone getting the
- * same change (Q2736). The two equal-width header actions became one ⋯ menu (Q2734 C), and the computer's name chip
- * became the computer's own icon right after the title (Q2735 B), on every row while several computers feed the list
- * (Q2741 B, the sidebar's rule). The computer's name stays in the card's VoiceOver label.
+ * same change (Q2736). The computer's name chip became the computer's own icon right after the title (Q2735 B), on
+ * every row while several computers feed the list (Q2741 B, the sidebar's rule). The computer's name stays in the
+ * card's VoiceOver label.
+ *
+ * CDXC:Notifications 2026-11-29 DECISION: User, of the desktop panel's ⋯ menu holding Mark all read and Clear all:
+ * "pls move these 2 menu items here to be 2 icon buttons on the top right of notitifcations instead of inside dropdown
+ * so we save a click", "also when i dismiss all please close it right away", and "phone too" (Q225). So the list's ⋯
+ * menu became two icon buttons, and Clear all also leaves the Notifications screen (`onCleared`). Its icon is
+ * `CLEAR_ALL_GLYPH`, the same as the desktop's; not an x (it reads as "close") and not a trash can (Q224). Supersedes
+ * the ⋯ menu (Q2734 C).
  *
  * Touch stands in for the desktop's hover and right click: the card's check is always shown (the desktop shows it on
  * hover): on an unread card it marks the card read, on a read card it clears it; an open approval has none, as on the
@@ -43,9 +50,10 @@ import {
 } from 'react-native';
 
 import { accountsDeepLink } from '../app/deepLinkHandler';
-import { openDeepLink } from '../app/deepLinks';
+import { navigationRef, openDeepLink } from '../app/deepLinks';
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import BottomSheet from '../components/common/BottomSheet';
+import { NoticeCard } from '../components/common/NoticeCard';
 import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../components/sessions/ContextMenu';
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
@@ -58,8 +66,10 @@ import { agentIconTint, resolveAgentIconId } from '../contract/mobileSummary';
 import { NotificationsCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { useSessionComputerIcon } from '../machines/computerIcons';
+import { UpdateComputerCard } from '../machines/UpdateComputerCard';
 import { enabledMachines, machineDisplayLabel, machineNameById, useMachinesStore } from '../machines/store';
 import type { PaneBarInset } from '../panes/geometry';
+import { reconnectMachine } from '../remote/connection';
 import type { ClosedSession } from '../sessions/sessionSearch';
 import { useSettingsStore } from '../settings/store';
 import {
@@ -95,7 +105,7 @@ import {
   restoreEndedSession,
   useAttentionFeedStore,
 } from './feedStore';
-import { CloudOffGlyph, feedKindGlyph, PanelGlyph } from './icons';
+import { feedKindGlyph, PanelGlyph, type PanelGlyphName } from './icons';
 import { useFeedPanel } from './useFeedPanel';
 
 /** What opening a row's session asks for. */
@@ -144,6 +154,8 @@ export function useAttentionInbox(): {
   notices: Notice[];
   loading: boolean;
   unreachable: string | null;
+  /** The computers that cannot be read now, for Try again. */
+  unreachableIds: string[];
 } {
   const feeds = useAttentionFeedStore((state) => state.feeds);
   const closed = useAttentionFeedStore((state) => state.closed);
@@ -172,7 +184,7 @@ export function useAttentionInbox(): {
       failing !== undefined && legacyIds.length + unreachableIds.length === enabled.length
         ? machineDisplayLabel(failing)
         : null;
-    return { inbox, notices, loading: loadingIds.length > 0, unreachable };
+    return { inbox, notices, loading: loadingIds.length > 0, unreachable, unreachableIds };
   }, [feeds, closed, machines, inventories, settingsLoaded, removedKeys]);
 }
 
@@ -421,55 +433,42 @@ const Row = memo(function Row({
   );
 });
 
-function EmptyState({
-  icon,
-  title,
-  text,
-  appearance,
-}: {
-  icon: ReactNode;
-  title: string;
-  text: string;
-  appearance: Appearance;
-}) {
-  return (
-    <View style={styles.empty}>
-      {icon}
-      <Text style={[styles.emptyTitle, { color: appearance.foreground }]}>{title}</Text>
-      <Text style={[styles.emptyText, { color: appearance.muted }]}>{text}</Text>
-    </View>
-  );
-}
+/** Clear all's icon: the desktop panel's (`NOTIFICATION_PANEL_CLEAR_ICON` in `titlebar_notifications_panel.rs`). */
+const CLEAR_ALL_GLYPH: PanelGlyphName = 'listX';
 
-/** The list's ⋯ (the desktop panel's header button): its menu holds Mark all read and Clear all. */
-function HeaderMenuButton({
+/** One of the list's header actions (the desktop panel's header buttons): an icon in the card-radius square. */
+function HeaderButton({
   appearance,
+  glyph,
+  label,
+  testID,
   enabled,
   onPress,
 }: {
   appearance: Appearance;
+  glyph: PanelGlyphName;
+  label: string;
+  testID: string;
   enabled: boolean;
-  onPress: (frame: MenuAnchor) => void;
+  onPress: () => void;
 }) {
-  const ref = useRef<ViewInstance>(null);
   const line = colorWithOpacity(appearance.foreground, 12);
   return (
     <Pressable
-      ref={ref}
       accessibilityRole="button"
-      accessibilityLabel={NotificationsCopy.feed.listMenu}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      testID="notifications-menu"
+      testID={testID}
       hitSlop={6}
-      onPress={() => measureInWindow(ref, onPress)}
+      onPress={onPress}
       style={({ pressed }) => [
-        styles.headerMenu,
+        styles.headerButton,
         { borderColor: line },
         pressed && { backgroundColor: colorWithOpacity(appearance.foreground, 14) },
       ]}
     >
-      <MoreGlyph size={17} color={colorWithOpacity(appearance.foreground, enabled ? 78 : 38)} />
+      <PanelGlyph name={glyph} size={17} color={colorWithOpacity(appearance.foreground, enabled ? 78 : 38)} />
     </Pressable>
   );
 }
@@ -605,9 +604,12 @@ type Section = { key: 'unread' | 'read'; title: string; data: PanelRow[] };
 
 export default function AttentionList({
   onOpenSession,
+  onCleared,
   pane,
 }: {
   onOpenSession: (target: OpenSessionTarget) => void;
+  /** After Clear all: the Notifications screen goes back; a pane keeps showing the (now empty) list. */
+  onCleared?: () => void;
   /** Shown in a pane: how far its rows stay off the body's edges to keep off a book fold. */
   pane?: { controlInset: PaneBarInset };
 }) {
@@ -622,12 +624,13 @@ export default function AttentionList({
   const edges = useScrollToBarEdges(styles.content, pane === undefined ? null : NO_BAR_INSETS);
   const laptopFold = useLaptopFold();
   const panel = useFeedPanel();
-  const { inbox, notices, loading, unreachable } = useAttentionInbox();
+  const { inbox, notices, loading, unreachable, unreachableIds } = useAttentionInbox();
+  const feeds = useAttentionFeedStore((state) => state.feeds);
+  const machines = useMachinesStore((state) => state.machines);
   const closed = useAttentionFeedStore((state) => state.closed);
   const questions = useMemo(() => questionKeys(inbox), [inbox]);
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState<{ row: PanelRow; frame: MenuAnchor } | null>(null);
-  const [listMenu, setListMenu] = useState<MenuAnchor | null>(null);
   const [endedTarget, setEndedTarget] = useState<EndedTarget | null>(null);
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
@@ -695,6 +698,29 @@ export default function AttentionList({
   const pull = useCallback(() => {
     setPulling(true);
     void refreshAttentionFeeds().finally(() => setPulling(false));
+  }, []);
+
+  /** Reconnects these computers (the same reset a computer's Retry runs), then reads every list again. */
+  const reconnect = useCallback(
+    (ids: readonly string[]) => {
+      setPulling(true);
+      const targets = machines.filter((machine) => ids.includes(machine.id));
+      void Promise.allSettled(targets.map((machine) => reconnectMachine(machine)))
+        .then(() => refreshAttentionFeeds())
+        .finally(() => setPulling(false));
+    },
+    [machines],
+  );
+  // The offline computers whose held-back rows the offline card is about.
+  const offlineIds = useMemo(
+    () =>
+      enabledMachines({ machines })
+        .filter((machine) => feeds[machine.id]?.status !== 'ready' && (feeds[machine.id]?.rows.length ?? 0) > 0)
+        .map((machine) => machine.id),
+    [feeds, machines],
+  );
+  const openNotificationSettings = useCallback(() => {
+    if (navigationRef.isReady()) navigationRef.navigate('SettingsPage', { page: 'notifications' });
   }, []);
 
   const onlineMachines = useMemo(
@@ -781,41 +807,17 @@ export default function AttentionList({
   }, [menu, open, change]);
 
   const nothing = panel.unread.length + panel.read.length === 0;
-  const listMenuItems = useMemo((): ContextMenuItem[] => {
-    const item = (
-      key: string,
-      label: string,
-      disabled: boolean,
-      run: () => void,
-      destructive = false,
-    ): ContextMenuItem => ({
-      kind: 'item',
-      key,
-      label,
-      destructive,
-      disabled,
-      onPress: () => {
-        setListMenu(null);
-        run();
-      },
-    });
-    return [
-      item('mark-all-read', NotificationsCopy.feed.markAllRead, panel.unreadCount === 0, () => {
-        keptUnreadKeysRef.current.clear();
-        report(changeEveryFeed(onlineMachines, 'markAllRead'));
-      }),
-      item(
-        'clear-all',
-        NotificationsCopy.feed.clearAll,
-        nothing,
-        () => {
-          keptUnreadKeysRef.current.clear();
-          report(changeEveryFeed(onlineMachines, 'clearAll'));
-        },
-        true,
-      ),
-    ];
-  }, [panel.unreadCount, nothing, onlineMachines, report]);
+  const markAllRead = useCallback(() => {
+    keptUnreadKeysRef.current.clear();
+    report(changeEveryFeed(onlineMachines, 'markAllRead'));
+  }, [onlineMachines, report]);
+  const clearAll = useCallback(() => {
+    keptUnreadKeysRef.current.clear();
+    report(changeEveryFeed(onlineMachines, 'clearAll'));
+    // The cleared rows are gone (the store drops them at once), so leaving marks none of them read.
+    unreadRef.current = unreadRef.current.filter((row) => row.awaitingApproval === true);
+    onCleared?.();
+  }, [onlineMachines, report, onCleared]);
   const sections: Section[] = [
     { key: 'unread' as const, title: NotificationsCopy.feed.unread, data: panel.unread },
     { key: 'read' as const, title: NotificationsCopy.feed.read, data: panel.read },
@@ -857,15 +859,21 @@ export default function AttentionList({
   const header = (
     <>
       {notices.map((notice) => (
-        <View key={notice.key} accessibilityRole="alert" style={[styles.notice, { backgroundColor: appearance.card }]}>
-          <CloudOffGlyph size={16} color={appearance.mutedGlyph} />
-          <Text style={[styles.noticeText, { color: appearance.muted }]}>{notice.text}</Text>
+        <View key={notice.key} style={styles.noticeCard}>
+          <UpdateComputerCard
+            machineId={notice.key}
+            detail={NotificationsCopy.tooOldDetail(machineNameById(notice.key))}
+          />
         </View>
       ))}
       {panel.offlineNotice !== null ? (
-        <Text style={[styles.offline, { color: colorWithOpacity(appearance.foreground, 50) }]}>
-          {panel.offlineNotice}
-        </Text>
+        <NoticeCard
+          icon="wifi-off"
+          title={offlineIds.length > 1 ? NotificationsCopy.feed.offlineManyTitle : NotificationsCopy.feed.offlineOneTitle}
+          detail={panel.offlineNotice}
+          action={{ label: NotificationsCopy.feed.reconnect, onPress: () => reconnect(offlineIds), busy: pulling }}
+          style={styles.noticeCard}
+        />
       ) : null}
       {failed ? (
         <Text accessibilityRole="alert" style={[styles.failed, { color: failedInk }]}>
@@ -876,20 +884,22 @@ export default function AttentionList({
   );
   const empty =
     nothing && unreachable !== null ? (
-      <EmptyState
-        icon={<CloudOffGlyph size={32} color={appearance.mutedGlyph} />}
+      <NoticeCard
+        icon="wifi-off"
         title={NotificationsCopy.cantLoadTitle}
-        text={NotificationsCopy.cantLoadText(unreachable)}
-        appearance={appearance}
+        detail={NotificationsCopy.cantLoadText(unreachable)}
+        action={{ label: NotificationsCopy.tryAgain, onPress: () => reconnect(unreachableIds), busy: pulling }}
+        style={styles.noticeCard}
       />
     ) : nothing && loading ? (
       <Text style={[styles.loading, { color: appearance.muted }]}>{NotificationsCopy.loading}</Text>
     ) : (
-      <EmptyState
-        icon={<PanelGlyph name="bell" size={32} color={colorWithOpacity(appearance.foreground, 35)} />}
+      <NoticeCard
+        icon="bell"
         title={NotificationsCopy.feed.emptyTitle}
-        text={NotificationsCopy.feed.emptyText}
-        appearance={appearance}
+        detail={NotificationsCopy.feed.emptyText}
+        action={{ label: NotificationsCopy.feed.notificationSettings, onPress: openNotificationSettings }}
+        style={styles.noticeCard}
       />
     );
 
@@ -908,7 +918,24 @@ export default function AttentionList({
               ]
         }
       >
-        <HeaderMenuButton appearance={appearance} enabled={!nothing} onPress={setListMenu} />
+        <View style={styles.headerButtons}>
+          <HeaderButton
+            appearance={appearance}
+            glyph="check"
+            label={NotificationsCopy.feed.markAllRead}
+            testID="notifications-mark-all-read"
+            enabled={panel.unreadCount > 0}
+            onPress={markAllRead}
+          />
+          <HeaderButton
+            appearance={appearance}
+            glyph={CLEAR_ALL_GLYPH}
+            label={NotificationsCopy.feed.clearAll}
+            testID="notifications-clear-all"
+            enabled={!nothing}
+            onPress={clearAll}
+          />
+        </View>
       </View>
       <FoldListFrame fold={pane === undefined ? laptopFold : null}>
         <SectionList
@@ -956,13 +983,6 @@ export default function AttentionList({
               }
         }
       />
-      <ContextMenu
-        visible={listMenu !== null}
-        title={NotificationsCopy.feed.listMenuTitle}
-        items={listMenuItems}
-        onClose={() => setListMenu(null)}
-        rowAnchor={listMenu ?? undefined}
-      />
       <EndedSheet target={endedTarget} onClose={() => setEndedTarget(null)} appearance={appearance} />
     </View>
   );
@@ -976,9 +996,9 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: 12, paddingBottom: 28, flexGrow: 1 },
   actionsFrame: { paddingHorizontal: 12, paddingTop: 4 },
-  // The ⋯ at the list's top right, the desktop header button's square on the card radius.
-  headerMenu: {
-    alignSelf: 'flex-end',
+  // Mark all read and Clear all at the list's top right, the desktop header buttons' squares on the card radius.
+  headerButtons: { flexDirection: 'row', alignSelf: 'flex-end', gap: 8 },
+  headerButton: {
     width: 40,
     height: 36,
     alignItems: 'center',
@@ -1045,20 +1065,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  empty: { flex: 1, minHeight: 260, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 24 },
-  emptyTitle: { marginTop: 4, fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  emptyText: { fontSize: 13, textAlign: 'center' },
   loading: { marginTop: 24, fontSize: 13, textAlign: 'center' },
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: GhostexRadii.card,
-    marginBottom: 8,
-  },
-  noticeText: { flex: 1, fontSize: 13 },
-  offline: { fontSize: 12.5, paddingHorizontal: 4, marginBottom: 8 },
+  noticeCard: { marginBottom: 8 },
   failed: { fontSize: 13, paddingHorizontal: 4, marginBottom: 8 },
   sheet: { gap: 10, paddingHorizontal: 4 },
   sheetTitle: { fontSize: 17, fontWeight: '600', textAlign: 'center' },

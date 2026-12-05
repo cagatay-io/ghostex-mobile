@@ -9,6 +9,7 @@
  * (server/src/work_mode/presentation.rs) through the mobile summary's `work`.
  */
 
+import { gitHostTerms, resolveGitHostProvider } from '../../contract/gitProvider';
 import type { GhostexSessionWork } from '../../contract/mobileSummary';
 import { SidebarPalette } from '../../theme/palette';
 
@@ -105,6 +106,12 @@ export function workChips(work: GhostexSessionWork | undefined, cleanupInBanner 
   if (work === undefined) return [];
   const chips: WorkChip[] = [];
   const prNumber = work.pullRequestNumber;
+  const prTerms = gitHostTerms(
+    resolveGitHostProvider({
+      provider: work.pullRequestProvider,
+      prUrl: work.pullRequestUrl,
+    }),
+  );
   if (prNumber !== null) {
     const state = PR_STATE[work.pullRequestState] ?? {
       glyph: 'pullRequest' as const,
@@ -116,10 +123,10 @@ export function workChips(work: GhostexSessionWork | undefined, cleanupInBanner 
       key: 'pr',
       glyph: state.glyph,
       glyphColor: state.color,
-      label: `#${prNumber}`,
+      label: `${prTerms.numberPrefix}${prNumber}`,
       trailing: checks === undefined ? undefined : { glyph: checks.glyph, color: checks.color },
       url: work.pullRequestUrl,
-      description: joinParts([`PR #${prNumber}`, state.label, checks?.label ?? '']),
+      description: joinParts([`${prTerms.short} ${prTerms.numberPrefix}${prNumber}`, state.label, checks?.label ?? '']),
     });
   }
   if (work.offerCleanup && !cleanupInBanner) {
@@ -130,7 +137,7 @@ export function workChips(work: GhostexSessionWork | undefined, cleanupInBanner 
       label: 'Clean up',
       url: '',
       cleanupAnswer: 'cleanUp',
-      description: `PR #${prNumber ?? ''} is merged. Remove this session's worktree and park the session.`,
+      description: `${prTerms.short} ${prTerms.numberPrefix}${prNumber ?? ''} is merged. Remove this session's worktree and park the session.`,
     });
     chips.push({
       key: 'keep',
@@ -139,7 +146,7 @@ export function workChips(work: GhostexSessionWork | undefined, cleanupInBanner 
       label: 'Keep',
       url: '',
       cleanupAnswer: 'keep',
-      description: "Keep this session and its worktree. Ghostex won't ask again for this PR.",
+      description: `Keep this session and its worktree. Ghostex won't ask again for this ${prTerms.short}.`,
     });
   }
   const firstLinear = work.linearIssues[0];

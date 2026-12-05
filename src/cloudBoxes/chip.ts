@@ -8,6 +8,12 @@
  * (Stop, Delete, Pull branch, Open PR) open on a long press, like a message's.
  */
 
+import {
+  extractRemoteHost,
+  isGitLabHost,
+  resolveGitHostProvider,
+  type GitHostProvider,
+} from '../contract/gitProvider';
 import { isReachable, isStarting, type CloudBox, type CloudBoxState } from './types';
 
 /** `42m`, `3h 05m`, from when the current run started. */
@@ -63,13 +69,25 @@ export function chipDetail(box: CloudBox): string {
   return lines.join(' · ');
 }
 
+/** The hosting provider of a Cloud Box's repository (`github` by default). */
+export function boxGitProvider(box: CloudBox): GitHostProvider {
+  return resolveGitHostProvider({ projectKey: box.projectKey });
+}
+
 /**
- * Open PR's address: GitHub's compare page for the box's branch. The project key of a GitHub
- * repository is `github.com/<owner>/<repo>`; other hosts have no such page.
+ * Open PR/MR's address: GitHub's compare page or GitLab's new-MR page for the box's branch.
+ * Other hosts have no such page.
  */
 export function openPrUrl(box: CloudBox, branch: string | null): string | null {
-  if (branch === null || branch.length === 0 || !box.projectKey.startsWith('github.com/')) return null;
-  return `https://${box.projectKey}/compare/${encodeURIComponent(branch)}?expand=1`;
+  if (branch === null || branch.length === 0) return null;
+  if (box.projectKey.startsWith('github.com/')) {
+    return `https://${box.projectKey}/compare/${encodeURIComponent(branch)}?expand=1`;
+  }
+  const host = extractRemoteHost(box.projectKey);
+  if (host !== null && isGitLabHost(host) && box.projectKey.includes('/')) {
+    return `https://${box.projectKey}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`;
+  }
+  return null;
 }
 
 /** The branch a box session works on: the session's own, else the box's first. */

@@ -131,6 +131,8 @@ const IGNORED_PLACEHOLDER_SESSION_TITLES: readonly string[] = [
   'kimi code session',
   'kiro session',
   'kiro cli session',
+  'muse session',
+  'muse code session',
   'omp session',
   'openclaude session',
   'open claude session',
@@ -164,6 +166,7 @@ const DEFAULT_SESSION_AGENT_TITLE_NAMES: readonly string[] = [
   'Hermes Agent',
   'Kimi Code',
   'Kiro CLI',
+  'Muse Code',
   'OMP',
   'OpenClaude',
   'OpenCode',
@@ -629,13 +632,84 @@ function wordRanges(text: string, words: readonly string[]): [number, number][] 
   return merged;
 }
 
-/** The query's words, lowercased, the way gxserver splits them. */
+/** The query's words and quoted phrases, lowercased, the way gxserver splits them. */
 function searchWords(query: string): string[] {
-  return query
-    .toLowerCase()
-    .replace(/[\u2018\u2019]/g, "'")
-    .split(/\s+/)
-    .filter((word) => word.length > 0);
+  const out: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  let pendingSpace = false;
+  const flush = (): void => {
+    if (current.length > 0) {
+      out.push(current.toLowerCase());
+      current = '';
+    }
+  };
+  for (const ch of query) {
+    const folded =
+      ch === '\u2018' || ch === '\u2019' ? "'" : ch === '\u201c' || ch === '\u201d' ? '"' : ch;
+    if (folded === '"') {
+      flush();
+      inQuotes = !inQuotes;
+      pendingSpace = false;
+      continue;
+    }
+    if (/\s/u.test(folded)) {
+      if (inQuotes) {
+        if (current.length > 0) pendingSpace = true;
+      } else {
+        flush();
+      }
+      continue;
+    }
+    if (inQuotes && pendingSpace) {
+      current += ' ';
+      pendingSpace = false;
+    }
+    current += folded;
+  }
+  flush();
+  return out;
+}
+
+/**
+ * The query string to hand to the chat's Find when opening a chat-text search result (mirrors
+ * gx-core `quick_access::sessions::chat_find_query`): quotes are stripped so Find matches the
+ * transcript text directly; when multiple separate words matched non-adjacently, picks the most
+ * specific matching term so Find lands on the message.
+ */
+export function chatFindQuery(query: string, chatLine: SessionSearchChatLine | null): string | null {
+  if (chatLine === null) return null;
+  const words = searchWords(query);
+  if (words.length === 0) return null;
+  const snippet = chatLine.text;
+  const snippetLower = snippet.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+  const highlightSlice = (): string | null => {
+    for (const [start, end] of chatLine.highlights) {
+      if (start >= 0 && start < end && end <= snippet.length) return snippet.slice(start, end);
+    }
+    return null;
+  };
+  const joined = words.join(' ');
+  if (words.length === 1) {
+    if (snippet.length === 0 || snippetLower.includes(joined)) return joined;
+    return highlightSlice() ?? joined;
+  }
+  if (snippet.length > 0 && snippetLower.includes(joined)) return joined;
+  let longestInSnippet: string | null = null;
+  for (const word of words) {
+    if (!snippetLower.includes(word)) continue;
+    if (longestInSnippet === null || Array.from(word).length > Array.from(longestInSnippet).length) {
+      longestInSnippet = word;
+    }
+  }
+  if (longestInSnippet !== null) return longestInSnippet;
+  const slice = highlightSlice();
+  if (slice !== null) return slice;
+  let longest = words[0]!;
+  for (const word of words) {
+    if (Array.from(word).length > Array.from(longest).length) longest = word;
+  }
+  return longest;
 }
 
 /**

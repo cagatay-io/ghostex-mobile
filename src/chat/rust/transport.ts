@@ -128,10 +128,29 @@ export function setHeldAnswerHandler(handler: HeldAnswerHandler | null): void {
 }
 
 /**
+ * A request that carries something typed into a box that must not go on a command line (a sign-in
+ * code, a secret) goes over the chat link only: the button that sent it, or `null` for any other.
+ */
+function linkOnlyButton(method: string, params: unknown): string | null {
+  if (method === 'agentSignInCode') return 'Finish';
+  // The Accounts screen's sign-in code (src/accounts/client.ts `sendSignInCode`).
+  if (method === 'agentAccounts') {
+    const operation =
+      typeof params === 'object' && params !== null ? (params as { operation?: unknown }).operation : undefined;
+    return operation === 'setupInput' ? 'Send' : null;
+  }
+  if (method !== 'answerSecretRequest') return null;
+  // Decline and dismiss carry no value (gx-chat-core extras/secret_requests.rs `answer`).
+  const answer = typeof params === 'object' && params !== null ? (params as { answer?: unknown }).answer : undefined;
+  const type = typeof answer === 'object' && answer !== null ? (answer as { type?: unknown }).type : undefined;
+  return type === 'dismiss' || type === 'decline' ? null : 'Save privately';
+}
+
+/**
  * Performs one gxserver chat request and answers in the core's terms: over the computer's warm
- * chat link when it has one (`machine-link.ts`), else as one SSH exec. Never throws: a transport
- * failure is a refusal too, because a request the core never hears back about keeps its lane in
- * flight for ever.
+ * chat link when it has one (`machine-link.ts`), else as one SSH exec (never for a
+ * `linkOnlyButton` request). Never throws: a transport failure is a refusal too, because a request the
+ * core never hears back about keeps its lane in flight for ever.
  */
 export async function sessionChatRpc(
   machine: MachineConnectionTarget,
@@ -148,6 +167,16 @@ export async function sessionChatRpc(
     if ((await link.route()) === 'socket') {
       const answer = await link.request(method, sent, timeoutMs);
       if (answer.kind === 'answered') return answer.answer;
+    }
+    const button = linkOnlyButton(method, sent);
+    if (button !== null) {
+      return {
+        error: {
+          code: 'unreachable',
+          message: `Reconnect to ${machineNameById(machine.id)}, then press ${button} again.`,
+          endpoint: `/api/${method}`,
+        },
+      };
     }
     return sessionChatRpcOverSsh(machine, method, sent, timeoutMs);
   };

@@ -6,34 +6,30 @@
 
 
 import type { ContextMenuItem } from '../components/sessions/ContextMenu';
+import { gitHostTerms } from '../contract/gitProvider';
 import { deleteBox, openBoxPullRequest, pullBoxBranch, stopBox, type BoxActionOutcome } from './actions';
-import { boxBranch, chipDetail } from './chip';
+import { boxBranch, boxGitProvider, chipDetail } from './chip';
 import type { CloudBoxEntry } from './store';
 import { cloudBoxStateLabel, isReachable } from './types';
 import { showAlert } from '../components/common/dialog/alert';
 
-function confirmDelete(entry: CloudBoxEntry, force: boolean, report: (outcome: BoxActionOutcome) => void): void {
-  showAlert(
-    force ? `Delete ${entry.box.name} anyway?` : `Delete ${entry.box.name}?`,
-    force
-      ? 'Its uncommitted and unpushed work is lost with it.'
-      : entry.box.snapshotId
-        ? 'The box and its disk are deleted. Its snapshot is kept.'
-        : 'The box and its disk are deleted.',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: force ? 'Delete anyway' : 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          void deleteBox(entry, force).then((outcome) => {
-            report(outcome);
-            if (!outcome.ok && outcome.unpushed === true) confirmDelete(entry, true, report);
-          });
-        },
-      },
-    ],
-  );
+/** Deletes the box; one the computer refuses for unpushed work asks again with Delete anyway. */
+function runDelete(entry: CloudBoxEntry, force: boolean, report: (outcome: BoxActionOutcome) => void): void {
+  void deleteBox(entry, force).then((outcome) => {
+    report(outcome);
+    if (!outcome.ok && outcome.unpushed === true) confirmForceDelete(entry, report);
+  });
+}
+
+/**
+ * Delete anyway keeps its sheet: it says what is lost (unpushed work), which a row's "Are you sure?"
+ * (common/confirmInPlace.ts) cannot.
+ */
+function confirmForceDelete(entry: CloudBoxEntry, report: (outcome: BoxActionOutcome) => void): void {
+  showAlert(`Delete ${entry.box.name} anyway?`, 'Its uncommitted and unpushed work is lost with it.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete anyway', style: 'destructive', onPress: () => runDelete(entry, true, report) },
+  ]);
 }
 
 /** The box's rows: what it is, then Stop, Pull branch, Open PR and Delete. */
@@ -73,7 +69,7 @@ export function cloudBoxMenuItems(
     {
       kind: 'item',
       key: 'cloudBox.openPr',
-      label: 'Open PR',
+      label: gitHostTerms(boxGitProvider(box)).openShort,
       disabled: branch === null,
       onPress: run(() => openBoxPullRequest(entry, sessionId)),
     },
@@ -81,11 +77,13 @@ export function cloudBoxMenuItems(
     {
       kind: 'item',
       key: 'cloudBox.delete',
-      label: unpushed ? 'Delete anyway (unpushed work)…' : 'Delete…',
+      label: unpushed ? 'Delete anyway (unpushed work)…' : 'Delete',
       destructive: true,
+      confirm: !unpushed,
       onPress: () => {
         close();
-        confirmDelete(entry, unpushed, report);
+        if (unpushed) confirmForceDelete(entry, report);
+        else runDelete(entry, false, report);
       },
     },
   ];

@@ -40,11 +40,14 @@ import {
   SingleLinePill,
   SingleLineTile,
   TITLE_ROW_GAP,
+  singleLineOpenBody,
   singleLineShell,
 } from './singleLineCard';
 import { ToolBody, ToolDescription } from './ToolBody';
+import { SearchResults } from './SearchResults';
 import { FoldChevron } from './foldChevron';
 import { useChatShown } from '../chatShown';
+import { chatTextSheet } from './chatText';
 
 /** How long a row takes to grow in and the header's words to settle (desktop `ENTER`). */
 const ENTER_MS = 320;
@@ -77,11 +80,11 @@ function successTone(light: boolean): string {
 
 /**
  * The card's surface, its border, and the opaque fill of the header's round tiles. A boxed card's
- * surface is the one-line cards' faint wash over the chat, made opaque for the tiles' rings.
+ * surface is the chat's own background, since the one-line cards have no fill (`singleLineShell`).
  */
 function cardColors(theme: TranscriptTheme, boxed = false) {
   const colors = palette(theme);
-  const surface = boxed ? mix(theme.background, theme.foreground, 0.025) : theme.input;
+  const surface = boxed ? theme.background : theme.input;
   return {
     surface,
     border: colors.border,
@@ -261,7 +264,7 @@ export function ToolCard({ message }: { message: ProjectedMessage }) {
       {open ? (
         <Animated.View
           entering={FadeIn.duration(ENTER_MS)}
-          style={line ? [styles.lineRows, { borderLeftColor: colors.border }] : [styles.rows, { borderTopColor: colors.hairline }]}
+          style={line ? [styles.lineRows, { borderLeftColor: colors.border }] : [styles.rows, singleLineOpenBody(theme)]}
         >
           {entries.map((entry, position) => (
             <CardRow key={position} message={message} entry={entry} animate={animate} />
@@ -451,9 +454,9 @@ const CardRow = memo(function CardRow({
 });
 
 /** The button under a long output Tool call lines cut short: "Show all 300 lines". */
-export function ShowAllLines({ count, onPress }: { count: number; onPress(): void }) {
+export function ShowAllLines({ count, label, onPress }: { count: number; label?: string; onPress(): void }) {
   const { theme } = useTranscriptEnv();
-  const showAllLabel = count === 1 ? 'Show 1 line' : `Show all ${count} lines`;
+  const showAllLabel = label ?? (count === 1 ? 'Show 1 line' : `Show all ${count} lines`);
   return (
     <Pressable
       onPress={onPress}
@@ -498,7 +501,13 @@ function CardToolDetail({
   const parts = [];
   // The full description first: the row's title above is cut to one line (`ToolDescription`).
   const description = str(tool, 'description');
-  if (input.length > 0) {
+  // A web or file search opens onto its results as rows (gx-chat-core `transcript/search_results.rs`).
+  const searchResults = obj(detail.searchResults);
+  if (searchResults !== null) {
+    parts.push(
+      <SearchResults key="results" results={searchResults} copyText={copyText} copyPending={copyPending} />,
+    );
+  } else if (input.length > 0) {
     parts.push(
       <ToolBody
         key="input"
@@ -510,7 +519,7 @@ function CardToolDetail({
       />,
     );
   }
-  if (output.length > 0) {
+  if (output.length > 0 && searchResults === null) {
     parts.push(
       <ToolBody
         key="output"
@@ -536,9 +545,9 @@ function CardToolDetail({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   // The one-line cards' border and header height ("Message to …", "Worked for 12s"), so a folded
-  // tool card beside one of them is the same 44pt (desktop `tool_card.rs`, CDXC:SessionChat 2026-11-08).
+  // tool card beside one of them is the same height (desktop `tool_card.rs`, CDXC:SessionChat 2026-11-08).
   card: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', minWidth: 0 },
   // Tool call lines: a tool row's height with no box, and the rail its rows hang from (desktop
   // `LINE_HEIGHT`, `LINE_RAIL_INSET`, `LINE_RAIL_GAP`).
@@ -573,7 +582,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 13.5, flexShrink: 1, minWidth: 0 },
   spacer: { flexGrow: 1 },
   meta: { fontSize: 12, flexShrink: 0, fontVariant: ['tabular-nums'] },
-  rows: { borderTopWidth: StyleSheet.hairlineWidth, padding: 4, gap: 1 },
+  rows: { padding: 4, gap: 1 },
   rowColumn: { minWidth: 0 },
   readImages: { paddingBottom: 6 },
   row: {

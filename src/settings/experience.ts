@@ -9,10 +9,10 @@
  * this phone's own settings, and the chat's Quiet View is this phone's own once Experience sets it (until then each
  * chat follows its computer, as before). The phone has no Maximize, its rows no git numbers, and the computer's hover
  * logos are this phone's agent icons; the rest matches the computer's tables.
- * CDXC:Experience 2026-11-24 DECISION:
- * Mirror desktop `packages/settings-catalog/src/experience.rs` (commit 7314415e6): Native Chat is the default for all
- * new users and onboarding never pitches terminal-based chat. Supersedes the terminal-based chat wording of Q3286 while
- * keeping the preset setting keys unchanged so existing users' saved preferences do not shift on update.
+ * CDXC:Experience 2026-12-02 DECISION:
+ * Mirror desktop `packages/settings-catalog/src/experience.rs` (Q5662 to Q5665), adapted only where the phone differs:
+ * no Maximize button in the chat box and no Power User Flags in Settings (Advanced adds the context ring in the chat
+ * box instead), without mentioning the Terminal button.
  * SEE-ALSO: src/screens/settings/ExperiencePage.tsx (the page), src/screens/sessions-screen/ExperienceCard.tsx (the
  * first-run card), src/chat/rust/boot.ts and host.ts (what the chat core is told).
  */
@@ -23,16 +23,23 @@ export type ExperiencePreset = 'chill' | 'regular' | 'advanced';
 export type ExperienceAreaId = 'chatBox' | 'chat' | 'sessionsList';
 
 export const EXPERIENCE_PRESETS: readonly { value: ExperiencePreset; label: string; description: string }[] = [
-  { value: 'chill', label: 'Chill', description: 'A simple chat box and a calm chat. Good for checking in on your agents.' },
+  {
+    value: 'chill',
+    label: 'Chill',
+    description:
+      'Minimal chat box in Auto mode, one-line status while agents work, and a clean sidebar with names only.',
+  },
   {
     value: 'regular',
     label: 'Regular',
-    description: 'Pick the model, mode and effort as you chat, with file attach ready in the chat box.',
+    description:
+      'Balanced default: mode picker in the chat box, live tool calls, and full sidebar icons without extra clutter.',
   },
   {
     value: 'advanced',
     label: 'Advanced',
-    description: 'Every chat box control and detail on screen, including the context ring and last-active times.',
+    description:
+      'Full control: everything in Regular, plus last-active times on sessions and the context ring in the chat box.',
   },
 ];
 
@@ -151,6 +158,20 @@ export function experiencePatch(preset: ExperiencePreset): AreaSettings {
   return Object.assign({}, ...EXPERIENCE_AREAS.map((area) => area.presets[preset]));
 }
 
+/**
+ * Whether a Native chat offers Switch to Terminal-based: not while the whole of Experience is on Regular.
+ *
+ * CDXC:Experience 2026-12-03 DECISION:
+ * User: "when user picks "Regular" experience please don't show this [Switch to Terminal-based] just show switching
+ * from terminal based to native, not other way around". The computer's rule (packages/settings-catalog/src/
+ * experience.rs `offers_switch_to_terminal_based`) on this phone's own Experience: on Regular the chat core drops a
+ * Native chat's Switch to Terminal-based row and its cards' Terminal view buttons, and the chat screen ignores a
+ * request that still asks (NativeChatScreen.tsx). Switch to Native stays; Chill and Advanced keep both.
+ */
+export function offersSwitchToTerminalBased(settings: GhostexSettings): boolean {
+  return overallPreset(settings) !== 'regular';
+}
+
 /** The chat core's `composerRow` switches (gx-chat-core `composer/row.rs`); the phone has no Maximize. */
 export function composerRowSettings(settings: GhostexSettings) {
   return {
@@ -158,5 +179,6 @@ export function composerRowSettings(settings: GhostexSettings) {
     terminalButton: settings.chatComposerTerminalButton,
     contextRing: settings.chatComposerContextRing,
     maximize: true,
+    switchToTerminalBased: offersSwitchToTerminalBased(settings),
   };
 }

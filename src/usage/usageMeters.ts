@@ -16,13 +16,13 @@ import { UsageCopy } from '../copy';
 /** The managed providers in `accounts` (Claude Swap, Codex Swap, CLIProxyAPI hubs). */
 const MANAGED_PROVIDERS = ['claude', 'codex'] as const;
 /** Known usage-only providers in `usageAccounts` (`server/src/accounts/usage_only/`). */
-const KNOWN_USAGE_ONLY_PROVIDERS = ['cursor', 'copilot'] as const;
+const KNOWN_USAGE_ONLY_PROVIDERS = ['antigravity', 'cursor', 'copilot'] as const;
 /**
- * Usage-only providers Ghostex retired (2026-11-27, `server/src/accounts/usage_only/retire.rs`): it reads no
- * Antigravity or Gemini usage, since Antigravity offers other apps only ACP, which has no usage yet. A computer
- * on an older Ghostex may still send them; the phone shows them nowhere.
+ * Usage-only providers Ghostex retired (`server/src/accounts/usage_only/retire.rs`): Gemini since 2026-11-26. A
+ * computer on an older Ghostex may still send it; the phone shows it nowhere. Antigravity came back on 2026-11-29
+ * (user, Q187 and Q189): its usage is read from the Antigravity CLI's own status line on the computer.
  */
-const RETIRED_USAGE_ONLY_PROVIDERS: ReadonlySet<string> = new Set(['antigravity', 'gemini']);
+const RETIRED_USAGE_ONLY_PROVIDERS: ReadonlySet<string> = new Set(['gemini']);
 export type UsageProvider =
   | (typeof MANAGED_PROVIDERS)[number]
   | (typeof KNOWN_USAGE_ONLY_PROVIDERS)[number]
@@ -75,6 +75,28 @@ export type UsageAccount = {
   readonly plan: string;
   /** Labelled details under a usage-only account's meters (Cursor Auto/API/spend, Copilot pools). */
   readonly details: readonly UsageDetail[];
+};
+
+/** One limit on a Limits card, as the chat core's `limitsCards` gives it (gx-chat-core `menus/limits_cards.rs`). */
+export type LimitBar = {
+  /** "5 hours", "Week", "Month", "Opus week". */
+  readonly name: string;
+  /** What is left, 0 to 100: the bar's length. */
+  readonly left: number;
+  /** "3%". */
+  readonly value: string;
+  /** 15% or less left: drawn warm. */
+  readonly low: boolean;
+  /** The bare countdown ("2h 36m", "due"), or null without a reset time. */
+  readonly resetIn: string | null;
+};
+
+/** An account on the Limits tab: its closest limit (the big number) and its others. */
+export type LimitsAccount = UsageAccount & {
+  readonly closest: LimitBar | null;
+  readonly others: readonly LimitBar[];
+  /** No limit could be read and Try again can read it again (the core's rule, the computer's too). */
+  readonly tryAgain: boolean;
 };
 
 const LIGHT_MONOCHROME_ICONS = new Set<AgentIconId>([
@@ -264,9 +286,9 @@ export function withHubAccounts(answer: unknown): unknown {
 }
 
 /**
- * The answer with each usage-only account (`usageAccounts`, e.g. Cursor, Copilot from
+ * The answer with each usage-only account (`usageAccounts`, e.g. Antigravity, Cursor, Copilot from
  * `server/src/accounts/usage_only/`) appended to `accounts` so the chat core projects its windows
- * alongside Claude and Codex, without the retired Antigravity and Gemini ones. Older computers that
+ * alongside Claude and Codex, without the retired Gemini one. Older computers that
  * omit `usageAccounts` pass through untouched.
  */
 export function withUsageAccounts(answer: unknown): unknown {
@@ -338,6 +360,43 @@ function needsSignIn(row: unknown): boolean {
 /** Needs a sign-in the user said it won't get on this computer (`signInIgnored`). */
 export function isSignInIgnored(row: unknown): boolean {
   return needsSignIn(row) && isTrue(row, 'signInIgnored');
+}
+
+/** The rows `buildUsageMeters` keeps, in its order: what the core's `limitsCards` is given. */
+export function savedAccountRows(answer: unknown): unknown[] {
+  return savedAccounts(answer).map(({ row }) => row);
+}
+
+/**
+ * The accounts in the order of the core's `limitsCards` (closest to a limit first, then the ones without a readable
+ * limit), each with its card's limits. `cards[i].index` is the account's position in `accounts`.
+ */
+export function orderByLimitsCards(accounts: readonly UsageAccount[], cards: unknown): LimitsAccount[] {
+  const ordered: LimitsAccount[] = [];
+  for (const card of arr(cards)) {
+    const account = accounts[num(card, 'index') ?? -1];
+    if (account === undefined) continue;
+    const closest = limitBar(obj(card)?.closest);
+    const others = arr(obj(card)?.others)
+      .map(limitBar)
+      .filter((bar): bar is LimitBar => bar !== null);
+    ordered.push({ ...account, closest, others, tryAgain: isTrue(card, 'tryAgain') });
+  }
+  return ordered;
+}
+
+function limitBar(value: unknown): LimitBar | null {
+  const left = num(value, 'left');
+  const name = str(value, 'name');
+  if (left === null || name.length === 0) return null;
+  const resetIn = str(value, 'resetIn');
+  return {
+    name,
+    left: Math.min(100, Math.max(0, left)),
+    value: str(value, 'value'),
+    low: isTrue(value, 'low'),
+    resetIn: resetIn.length > 0 ? resetIn : null,
+  };
 }
 
 /** Join by input position before filtering: the core includes rows with missing or duplicate account ids. */

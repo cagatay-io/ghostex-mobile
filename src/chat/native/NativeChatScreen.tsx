@@ -25,6 +25,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Keyboard,
   Linking,
   Platform,
@@ -38,7 +39,7 @@ import {
 
 import { DocsCopy } from '../../copy';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
-import { openComputerFile, phoneOpensFile } from '../../docs/openComputerFile';
+import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
 import { remotePathForChatFile } from '../../docs/openDoc';
 import GhostexImageIntakeView from '../../../modules/ghostex-native/src/GhostexImageIntakeView';
 import { useInventoryStore } from '../../inventory/store';
@@ -53,12 +54,16 @@ import { chatMachineLink } from '../rust/machine-link';
 import { machineIdOfGlobalRef } from '../rust/sessionDirectory';
 import { sessionChatRpc } from '../rust/transport';
 import { useRustChat, type RustChat } from '../rust/useRustChat';
+import { useSharedItemsDelivery } from '../../share/useSharedItemsDelivery';
+import { attachSessionKey } from '../../terminal/sessions';
 import { machineTargetFor } from '../../screens/terminal-screen/session-lookups';
 import { callVoiceAbout } from '../../voice/callAbout';
 import { useGbotOfChat } from '../../voice/gbotCall';
 import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
+import { offersSwitchToTerminalBased } from '../../settings/experience';
+import { useSettingsStore } from '../../settings/store';
 import GbotSettingsHost from '../../screens/sessions-screen/GbotSettingsHost';
 import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettingsSheet';
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
@@ -66,6 +71,7 @@ import { useArmedActions } from './armedActions';
 import { NativeChatCards, NativeChatOverlays, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
 import { ErrorLine } from './cards/ErrorLine';
 import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
+import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
 import { ChatPlacementProvider, type ChatPlacement } from './chatPlacement';
 import { PillMenuSheet } from './cards/ChatPills';
 import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
@@ -93,7 +99,14 @@ import { ModelMenuSheet } from './composer/ModelMenuSheet';
 import type { MenuRow } from './composer/MenuSheet';
 import { attachIntakeImages } from './composer/imageIntake';
 import { SavedPromptsSheet } from './composer/SavedPromptsSheet';
-import { openForkBranch, runCommandInTerminal, takeLaunchDraft } from './sessionShell';
+import {
+  onComposerInsert,
+  openForkBranch,
+  runCommandInTerminal,
+  takeComposerInsert,
+  takeLaunchDraft,
+  takeSessionChatSearch,
+} from './sessionShell';
 import {
   DictatedFormBoxes,
   NativeChatUiProvider,
@@ -103,7 +116,7 @@ import {
   useSubagentRowRenderer,
   useTranscriptTheme,
 } from './transcript';
-import { ForkFromMessageProvider } from './transcript/context';
+import { ForkFromMessageProvider, OpenAutopilotSettingsProvider } from './transcript/context';
 import { SaveMarkdownDialog } from './transcript/SaveMarkdownDialog';
 import { ChatToast, type Toast } from './ChatToast';
 import { TabSwipeView, type TabSwipe } from './TabSwipe';
@@ -190,6 +203,8 @@ export default function NativeChatScreen({
   style,
 }: NativeChatScreenProps) {
   const chat = useRustChat({ machine, projectId, sessionId });
+  // Share into Ghostex: what another app shared, once the chat picker chose this chat.
+  useSharedItemsDelivery(chat, attachSessionKey(machine.id, sessionId));
   const theme = useTranscriptTheme();
   const document = chat.state?.document ?? null;
   const [handoff, setHandoff] = useState<HandoffRequest | null>(null);
@@ -273,7 +288,7 @@ export default function NativeChatScreen({
     (hidden: HiddenPage) => useHiddenPagesStore.getState().remove(hiddenChat, hidden.pageId),
     [hiddenChat],
   );
-  const menuHost = useTranscriptMenuHost(machine.id, projectId, show);
+  const menuHost = useTranscriptMenuHost(machine.id, projectId, sessionId, show);
 
   // The session title the core names saved files after and shows in the context meter.
   const title = useInventoryStore(
@@ -313,6 +328,23 @@ export default function NativeChatScreen({
     const draft = takeLaunchDraft(machine.id, projectId, sessionId);
     if (draft !== null) composerInput.replace(draft);
   }, [composerInput, composerReady, machine.id, projectId, sessionId]);
+
+  // The links sheet's Fix and Resolve add a ready task under what the box already holds
+  // (`stageComposerInsert`); a parked chat leaves it for the one on screen.
+  const composerTextRef = useRef('');
+  composerTextRef.current = chat.state?.composer.text ?? '';
+  useEffect(() => {
+    if (!composerReady || composerInput === null || parked) return;
+    const take = () => {
+      const text = takeComposerInsert(machine.id, projectId, sessionId);
+      if (text === null) return;
+      const current = composerTextRef.current.trimEnd();
+      const next = current.length > 0 ? `${current}\n\n${text}` : text;
+      composerInput.replace(next, next.length);
+    };
+    take();
+    return onComposerInsert(take);
+  }, [composerInput, composerReady, parked, machine.id, projectId, sessionId]);
 
   // Armed Delayed Send / Close After Done on the working row; a tap opens Delayed Actions.
   const armed = useArmedActions(machine.id, sessionId);
@@ -508,6 +540,8 @@ export default function NativeChatScreen({
   const openSwitchToTerminal = useCallback(
     (fromSheet: boolean) => {
       if (switchingHostMode) return;
+      // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
+      if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
       if (fromSheet && Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), HANDOFF_OPEN_DELAY_MS);
       else setSwitchToTerminalAsked(true);
     },
@@ -657,6 +691,13 @@ export default function NativeChatScreen({
     handledSearch.current = openSearchRequestId;
     if (openSearchRequestId > 0) chat.dispatch({ type: 'searchOpen' });
   }, [chat, openSearchRequestId]);
+  // A chat-text result picked in Sessions search arms Find on the matched words; start it once
+  // this chat is shown (both on a fresh mount and when returning to a parked warm tab).
+  useEffect(() => {
+    if (!visible || !screenFocused || chat.state === null) return;
+    const pending = takeSessionChatSearch(machine.id, projectId, sessionId);
+    if (pending !== null) chat.dispatch({ type: 'searchOpen', query: pending });
+  }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
     if (openSessionNoteRequestId === handledNote.current) return;
@@ -749,6 +790,30 @@ export default function NativeChatScreen({
   const seenFocus = useRef<number | null | undefined>(undefined);
   // Before the chat has a document there is no tap to see yet; the first document's focus counts as seen.
   const hasDocument = document !== null;
+  // Screen reader announcements (gx-chat-core `announcements.rs`): speak each new `seq` once while
+  // this chat is open and not parked. The first document's seq counts as seen so opening a warm
+  // chat never re-speaks an earlier announcement.
+  const announcement = document?.announcement ?? null;
+  const announcementSeq = announcement?.seq ?? null;
+  const announcementText = announcement?.text ?? '';
+  const seenAnnouncementSeq = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    seenAnnouncementSeq.current = undefined;
+  }, [sessionId]);
+  useEffect(() => {
+    if (!hasDocument) return;
+    if (seenAnnouncementSeq.current === undefined) {
+      seenAnnouncementSeq.current = announcementSeq ?? 0;
+      return;
+    }
+    if (announcementSeq === null || announcementSeq <= seenAnnouncementSeq.current) {
+      return;
+    }
+    seenAnnouncementSeq.current = announcementSeq;
+    if (!parked && announcementText.length > 0) {
+      AccessibilityInfo.announceForAccessibility(announcementText);
+    }
+  }, [hasDocument, parked, announcementSeq, announcementText]);
   useEffect(() => {
     if (!hasDocument) return;
     if (seenFocus.current === undefined || focusSeq === null || focusSeq === seenFocus.current) {
@@ -796,6 +861,8 @@ export default function NativeChatScreen({
   // folds the dock to its bar.
   const keyboardUp = useKeyboardTop() !== null;
   const [composerFocused, setComposerFocused] = useState(false);
+  // A tap on the suggested prompt brings the keyboard up over the words it put in the chat box.
+  const [promptFocusRequests, setPromptFocusRequests] = useState(0);
   const dockCap =
     composerFrame.height < 0 || composerFrame.transcriptTop < 0
       ? undefined
@@ -829,6 +896,8 @@ export default function NativeChatScreen({
         : null,
     [hostActions, onHostAction],
   );
+  // The Autopilot card's "Open Autopilot log": Settings › Autopilot, as the Autopilot pill's settings row.
+  const openAutopilotSettings = useCallback(() => hostAction('autopilotSettings'), [hostAction]);
   const renderSubagentRow = useSubagentRowRenderer(chat);
   // While the subagent viewer is open its modal carries the transcript menu (see `TranscriptMenuSheet`).
   const subagentOpen = document?.subagent !== undefined && document.subagent !== null;
@@ -842,251 +911,269 @@ export default function NativeChatScreen({
       inView={visible && !parked && screenFocused}
     >
       <ForkFromMessageProvider value={forkFromMessage}>
-        <DictatedFormBoxes chat={chat} />
-        <ChatPlacementProvider value={placement}>
-          {/* An Expo view takes no `pointerEvents`, so the preloading chat's stays on the view inside. */}
-          <GhostexImageIntakeView
-            style={[styles.root, style, !visible && (parked ? styles.parked : styles.preloading)]}
-            dropTarget={visible && composerShown}
-            onImages={receiveImages}
-            onDropActive={(event) => setDropActive(event.nativeEvent.active)}
-          >
-            <View
-              style={[styles.root, { backgroundColor: theme.background, overflow: 'hidden' }]}
-              pointerEvents={visible ? 'auto' : 'none'}
-              onLayout={(event) => {
-                const { width, height } = event.nativeEvent.layout;
-                setComposerFrame((now) => ({ ...now, height }));
-                if (inPane)
-                  setPaneSize((now) => (now?.width === width && now.height === height ? now : { width, height }));
-              }}
+        <OpenAutopilotSettingsProvider value={openAutopilotSettings}>
+          <DictatedFormBoxes chat={chat} />
+          <ChatPlacementProvider value={placement}>
+            {/* An Expo view takes no `pointerEvents`, so the preloading chat's stays on the view inside. */}
+            <GhostexImageIntakeView
+              style={[styles.root, style, !visible && (parked ? styles.parked : styles.preloading)]}
+              dropTarget={visible && composerShown}
+              onImages={receiveImages}
+              onDropActive={(event) => setDropActive(event.nativeEvent.active)}
             >
-              <ScreenArtBackdrop baseColor={theme.background} area="chat" lightOverride={theme.light} />
-              {chat.state?.error ? <ErrorLine message={chat.state.error} style={styles.error} /> : null}
-              {document ? <SideChatBar chat={chat} document={document} /> : null}
-              <TranscriptSearchBar chat={chat} />
               <View
-                style={styles.transcript}
+                style={[styles.root, { backgroundColor: theme.background, overflow: 'hidden' }]}
+                pointerEvents={visible ? 'auto' : 'none'}
                 onLayout={(event) => {
-                  const { y, height } = event.nativeEvent.layout;
-                  setComposerFrame((now) => ({ ...now, transcriptTop: y, transcriptBottom: y + height }));
+                  const { width, height } = event.nativeEvent.layout;
+                  setComposerFrame((now) => ({ ...now, height }));
+                  if (inPane)
+                    setPaneSize((now) => (now?.width === width && now.height === height ? now : { width, height }));
                 }}
               >
-                <TabSwipeView swipe={tabSwipe} shown={!parked}>
-                  <NativeTranscript chat={chat} active={visible} />
-                  {/* Scroll-to-bottom, floating over the transcript's bottom edge. */}
-                  {document === null ? null : <LoneScrollBottom />}
-                </TabSwipeView>
-              </View>
-              {/* Error and connection banners sit above the Inbox dock and collapse it to its header
-                row while shown (`NativeChatErrorCards`, `ConnectionLostNotice`). The offline computer
-                is a row of the dock (gx-chat-core `extras/dock_stack.rs`), so "Reconnecting to …"
-                steps aside while it shows. */}
-              {document?.computerNotice != null ? null : (
-                <ConnectionLostNotice
-                  machine={machine}
-                  active={visible}
-                  document={document}
-                  gapBelow={errorCardsShown || belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
-                />
-              )}
-              <NativeChatErrorCards
-                chat={chat}
-                onHostAction={hostAction}
-                gapBelow={belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
-              />
-              {/* The dock: what needs the reader, under any error banners and over the working card
-                (`WorkCards.tsx`).
-
-                CDXC:Coordinators 2026-11-12 DECISION:
-                User, of the phone's stack over the chat box: "Worked for 24s: that card needs to be
-                below. That bar needs to be right above the composer. The Needs You part needs to be
-                above it." The gaps are the desktop's stack (`composer.rs` footer: 8 between members,
-                8 above the dock; `WORKING_CARD_GAP` 9 from the working card to the box). */}
-              <WorkDock
-                document={document}
-                chat={chat}
-                onHostAction={hostAction}
-                projectId={projectId}
-                sessionId={sessionId}
-                status={dockStatus}
-                onOpenWork={openWorkSheet}
-                onAskSettled={(title) => show(title, false)}
-                onUndoToast={showUndo}
-                typing={composerShown && composerFocused && keyboardUp}
-                errorShown={errorBannerShown}
-                {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
-                gapBelow={
-                  document === null
-                    ? STACK_GAP - COMPOSER_TOP_PADDING
-                    : dockStatus !== null
-                      ? // In the working card's place: its gap to what is under it.
-                        cardGap(document)
-                      : chatCardsShown(document)
-                        ? 0
-                        : STACK_GAP - COMPOSER_TOP_PADDING
-                }
-              />
-              {/* The working card in its own row right above the cards and the composer. */}
-              {document === null ? null : <WorkingCard document={document} hidden={dockShown || workedLineSpent} />}
-              <NativeChatCards chat={chat} onHostAction={hostAction} />
-              {switchingToTerminal ? (
-                <SpinnerNotice title="Switching to Terminal-based" gapBelow={STACK_GAP - COMPOSER_TOP_PADDING} />
-              ) : null}
-              {!composerShown ? null : (
+                <ScreenArtBackdrop baseColor={theme.background} area="chat" lightOverride={theme.light} />
+                {chat.state?.error ? <ErrorLine message={chat.state.error} style={styles.error} /> : null}
+                {document ? <SideChatBar chat={chat} document={document} /> : null}
+                <TranscriptSearchBar chat={chat} />
                 <View
+                  style={styles.transcript}
                   onLayout={(event) => {
-                    const { y: composerTop, height: composerHeight } = event.nativeEvent.layout;
-                    setComposerFrame((now) => ({ ...now, composerTop, composerHeight }));
+                    const { y, height } = event.nativeEvent.layout;
+                    setComposerFrame((now) => ({ ...now, transcriptTop: y, transcriptBottom: y + height }));
                   }}
                 >
-                  <NativeComposer
-                    projectId={projectId}
-                    sessionId={sessionId}
-                    chat={chat}
-                    onHostAction={hostAction}
-                    hostActions={composerHostActions}
-                    openAccountsRequestId={accountsRequestId}
-                    openModelRequestId={modelRequestId}
-                    focusRequestId={focusRequestId}
-                    onFocusChange={setComposerFocused}
-                    voiceCallTitle={title}
-                    voiceCallGbotName={chatGbot?.name}
-                    sleeping={sleeping}
-                    voiceAgent={voiceAgent}
-                    holdSend={switchingToTerminal}
-                    expanded={composerExpanded}
-                    onExpandedChange={setComposerExpanded}
-                    {...(composerRoom !== undefined ? { room: composerRoom } : {})}
-                    {...(document !== null
-                      ? {
-                          renderStrip: (draftToggles) => (
-                            <PillsStrip
-                              chat={chat}
-                              document={document}
-                              draftToggles={draftToggles}
-                              menu={pillMenu}
-                              onMenuChange={setPillMenu}
-                              armed={armed}
-                              links={links}
-                              hiddenPages={hiddenPages}
-                              {...(dockShown ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
-                              onShowPage={showHiddenPage}
-                              onClosePage={closeHiddenPage}
-                              onSessionDetailsPress={openDetails}
-                              onSwitchToNative={(offer) => openSwitchToNative(offer, false, 'pill')}
-                              onCancelSwitchToNative={cancelSwitchToNative}
-                              onDismissNativeSwitch={dismissNativeSwitch}
-                              // The where pill's Open folder: the screen's Files browser for this project
-                              // (the terminal menu's Files, `handleTerminalMenuAction('docs')`).
-                              {...(onHostAction !== undefined ? { onOpenFolder: () => onHostAction('docs', {}) } : {})}
-                              {...(sessionId.length > 0 && projectId.length > 0
-                                ? { onStashedPress: () => hostAction('stashedPrompts') }
-                                : {})}
-                              {...(openDelayedActions !== undefined ? { onArmedPress: openDelayedActions } : {})}
-                            />
-                          ),
-                        }
-                      : {})}
-                  />
+                  <TabSwipeView swipe={tabSwipe} shown={!parked}>
+                    <NativeTranscript chat={chat} active={visible} />
+                    {/* Scroll-to-bottom, floating over the transcript's bottom edge. */}
+                    {document === null ? null : <LoneScrollBottom />}
+                  </TabSwipeView>
                 </View>
-              )}
-              {composerShown || document === null ? null : (
-                <QuestionModelSheet chat={chat} document={document} openRequestId={modelRequestId} />
-              )}
-              {document !== null ? (
-                <PillMenuSheet
+                {/* Error and connection banners sit above the Inbox dock and collapse it to its header
+                  row while shown (`NativeChatErrorCards`, `ConnectionLostNotice`). The offline computer
+                  is a row of the dock (gx-chat-core `extras/dock_stack.rs`), so "Reconnecting to …"
+                  steps aside while it shows. */}
+                {document?.computerNotice != null ? null : (
+                  <ConnectionLostNotice
+                    machine={machine}
+                    active={visible}
+                    document={document}
+                    gapBelow={errorCardsShown || belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
+                  />
+                )}
+                <NativeChatErrorCards
+                  chat={chat}
+                  onHostAction={hostAction}
+                  gapBelow={belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
+                />
+                {/* Claude's guess at the next message, above the Inbox dock and the chat box
+                  (`SuggestedPromptPill.tsx`). */}
+                {composerShown ? (
+                  <SuggestedPromptPill
+                    document={document}
+                    dispatch={chat.dispatch}
+                    machine={machine}
+                    gapBelow={suggestedPromptGapBelow(dockShown)}
+                    onAccepted={() => setPromptFocusRequests((count) => count + 1)}
+                    onToast={(message, error) => show(message, error)}
+                  />
+                ) : null}
+                {/* The dock: what needs the reader, under any error banners and over the working card
+                  (`WorkCards.tsx`).
+
+                  CDXC:Coordinators 2026-11-12 DECISION:
+                  User, of the phone's stack over the chat box: "Worked for 24s: that card needs to be
+                  below. That bar needs to be right above the composer. The Needs You part needs to be
+                  above it." The gaps are the desktop's stack (`composer.rs` footer: 8 between members,
+                  8 above the dock; `WORKING_CARD_GAP` 9 from the working card to the box). */}
+                <WorkDock
+                  document={document}
+                  chat={chat}
+                  onHostAction={hostAction}
+                  projectId={projectId}
+                  sessionId={sessionId}
+                  status={dockStatus}
+                  onOpenWork={openWorkSheet}
+                  onAskSettled={(title) => show(title, false)}
+                  onUndoToast={showUndo}
+                  typing={composerShown && composerFocused && keyboardUp}
+                  errorShown={errorBannerShown}
+                  {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
+                  gapBelow={
+                    document === null
+                      ? STACK_GAP - COMPOSER_TOP_PADDING
+                      : dockStatus !== null
+                        ? // In the working card's place: its gap to what is under it.
+                          cardGap(document)
+                        : chatCardsShown(document)
+                          ? 0
+                          : STACK_GAP - COMPOSER_TOP_PADDING
+                  }
+                />
+                {/* The working card in its own row right above the cards and the composer. */}
+                {document === null ? null : <WorkingCard document={document} hidden={dockShown || workedLineSpent} />}
+                <NativeChatCards chat={chat} onHostAction={hostAction} />
+                {switchingToTerminal ? (
+                  <SpinnerNotice title="Switching to Terminal-based" gapBelow={STACK_GAP - COMPOSER_TOP_PADDING} />
+                ) : null}
+                {!composerShown ? null : (
+                  <View
+                    onLayout={(event) => {
+                      const { y: composerTop, height: composerHeight } = event.nativeEvent.layout;
+                      setComposerFrame((now) => ({ ...now, composerTop, composerHeight }));
+                    }}
+                  >
+                    <NativeComposer
+                      projectId={projectId}
+                      sessionId={sessionId}
+                      chat={chat}
+                      onHostAction={hostAction}
+                      hostActions={composerHostActions}
+                      openAccountsRequestId={accountsRequestId}
+                      openModelRequestId={modelRequestId}
+                      focusRequestId={focusRequestId + promptFocusRequests}
+                      onFocusChange={setComposerFocused}
+                      voiceCallTitle={title}
+                      voiceCallGbotName={chatGbot?.name}
+                      sleeping={sleeping}
+                      voiceAgent={voiceAgent}
+                      holdSend={switchingToTerminal}
+                      expanded={composerExpanded}
+                      onExpandedChange={setComposerExpanded}
+                      {...(composerRoom !== undefined ? { room: composerRoom } : {})}
+                      {...(document !== null
+                        ? {
+                            renderStrip: (draftToggles) => (
+                              <PillsStrip
+                                chat={chat}
+                                document={document}
+                                draftToggles={draftToggles}
+                                menu={pillMenu}
+                                onMenuChange={setPillMenu}
+                                armed={armed}
+                                links={links}
+                                hiddenPages={hiddenPages}
+                                {...(dockShown ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
+                                onShowPage={showHiddenPage}
+                                onClosePage={closeHiddenPage}
+                                onSessionDetailsPress={openDetails}
+                                onSwitchToNative={(offer) => openSwitchToNative(offer, false, 'pill')}
+                                onCancelSwitchToNative={cancelSwitchToNative}
+                                onDismissNativeSwitch={dismissNativeSwitch}
+                                // The where pill's Open folder: the screen's Files browser for this project
+                                // (the terminal menu's Files, `handleTerminalMenuAction('docs')`).
+                                {...(onHostAction !== undefined
+                                  ? { onOpenFolder: () => onHostAction('docs', {}) }
+                                  : {})}
+                                {...(sessionId.length > 0 && projectId.length > 0
+                                  ? { onStashedPress: () => hostAction('stashedPrompts') }
+                                  : {})}
+                                {...(openDelayedActions !== undefined ? { onArmedPress: openDelayedActions } : {})}
+                              />
+                            ),
+                          }
+                        : {})}
+                    />
+                  </View>
+                )}
+                {composerShown || document === null ? null : (
+                  <QuestionModelSheet chat={chat} document={document} openRequestId={modelRequestId} />
+                )}
+                {document !== null ? (
+                  <PillMenuSheet
+                    chat={chat}
+                    document={document}
+                    open={pillMenu}
+                    onClose={closePillMenu}
+                    onHost={hostAction}
+                    boardFocus={boardFocus}
+                  />
+                ) : null}
+                <RewindDialog chat={chat} />
+                <SaveMarkdownDialog chat={chat} />
+                <TranscriptMenuSheet chat={chat} host={menuHost} enabled={!subagentOpen} />
+                <SavedPromptsSheet
+                  visible={savedPromptsOpen}
+                  machine={machine}
+                  projectId={projectId}
+                  sessionId={sessionId}
+                  onClose={() => setSavedPromptsOpen(false)}
+                  onInsert={(content) => chat.composer?.replace(content)}
+                  onChanged={() => chat.dispatch({ type: 'refreshComposerChrome', sessionId })}
+                />
+                <SwitchToNativeSheet
+                  offer={switchToNativeOffer}
+                  working={document?.working === true}
+                  busy={switchToNativeBusy}
+                  onCancel={() => setSwitchToNativeOffer(null)}
+                  onConfirm={confirmSwitchToNative}
+                />
+                <SwitchToTerminalSheet
+                  visible={switchToTerminalAsked}
+                  working={document?.working === true}
+                  onCancel={() => setSwitchToTerminalAsked(false)}
+                  onConfirm={confirmSwitchToTerminal}
+                />
+                <HandoffSheet
+                  request={handoff}
+                  machine={machine}
+                  projectId={projectId}
+                  sessionId={sessionId}
+                  onClose={() => setHandoff(null)}
+                  onFailure={(failure, message) => show(message, true, failure)}
+                />
+                <NativeChatOverlays
+                  chat={chat}
+                  renderTranscriptItem={renderSubagentRow}
+                  subagentMenu={<TranscriptMenuSheet chat={chat} host={menuHost} />}
+                />
+                <PageSheet
+                  chat={chat}
+                  machine={machine}
+                  page={page}
+                  starredPages={document?.starredPages ?? []}
+                  onClose={closePage}
+                  {...(pageIdOfPath(page?.path ?? '') !== null ? { onHide: hidePage } : {})}
+                  onOpenLink={openPageLink}
+                />
+                <ResourceSheet chat={chat} document={document} />
+                <SessionDetailsSheet
                   chat={chat}
                   document={document}
-                  open={pillMenu}
-                  onClose={closePillMenu}
-                  onHost={hostAction}
-                  boardFocus={boardFocus}
+                  visible={detailsOpen}
+                  // The ring opens it, on the first tab scrolled to the Context card.
+                  focus="context"
+                  onClose={closeDetails}
+                  // The context meter's editor lives in the chat box, which a question replaces: no Choose details then.
+                  {...(composerShown ? { onChooseDetails: chooseDetails } : {})}
+                  onDismissed={detailsDismissed}
                 />
-              ) : null}
-              <RewindDialog chat={chat} />
-              <SaveMarkdownDialog chat={chat} />
-              <TranscriptMenuSheet chat={chat} host={menuHost} enabled={!subagentOpen} />
-              <SavedPromptsSheet
-                visible={savedPromptsOpen}
-                machine={machine}
-                projectId={projectId}
-                sessionId={sessionId}
-                onClose={() => setSavedPromptsOpen(false)}
-                onInsert={(content) => chat.composer?.replace(content)}
-                onChanged={() => chat.dispatch({ type: 'refreshComposerChrome', sessionId })}
-              />
-              <SwitchToNativeSheet
-                offer={switchToNativeOffer}
-                working={document?.working === true}
-                busy={switchToNativeBusy}
-                onCancel={() => setSwitchToNativeOffer(null)}
-                onConfirm={confirmSwitchToNative}
-              />
-              <SwitchToTerminalSheet
-                visible={switchToTerminalAsked}
-                working={document?.working === true}
-                onCancel={() => setSwitchToTerminalAsked(false)}
-                onConfirm={confirmSwitchToTerminal}
-              />
-              <HandoffSheet
-                request={handoff}
-                machine={machine}
-                projectId={projectId}
-                sessionId={sessionId}
-                onClose={() => setHandoff(null)}
-                onFailure={(failure, message) => show(message, true, failure)}
-              />
-              <NativeChatOverlays
-                chat={chat}
-                renderTranscriptItem={renderSubagentRow}
-                subagentMenu={<TranscriptMenuSheet chat={chat} host={menuHost} />}
-              />
-              <PageSheet
-                chat={chat}
-                machine={machine}
-                page={page}
-                starredPages={document?.starredPages ?? []}
-                onClose={closePage}
-                {...(pageIdOfPath(page?.path ?? '') !== null ? { onHide: hidePage } : {})}
-                onOpenLink={openPageLink}
-              />
-              <ResourceSheet chat={chat} document={document} />
-              <SessionDetailsSheet
-                chat={chat}
-                document={document}
-                visible={detailsOpen}
-                // The ring opens it, on the first tab scrolled to the Context card.
-                focus="context"
-                onClose={closeDetails}
-                // The context meter's editor lives in the chat box, which a question replaces: no Choose details then.
-                {...(composerShown ? { onChooseDetails: chooseDetails } : {})}
-                onDismissed={detailsDismissed}
-              />
-              {gbotSettings !== null ? (
-                <GbotSettingsHost
-                  target={machine}
-                  botId={gbotSettings.botId}
-                  name={gbotNameOn(machine.id, gbotSettings.botId)}
-                  initialTab={gbotSettings.tab}
-                  onClose={() => setGbotSettings(null)}
-                  onSaved={(name) => show('Chats opened from now on start with the changes.', false, `${name} saved`)}
-                />
-              ) : null}
-              <ChatToast toast={toast} />
-              {dropActive ? (
-                <View
-                  pointerEvents="none"
-                  style={[styles.dropHighlight, { borderColor: theme.ring, backgroundColor: theme.ringGlow }]}
-                >
-                  <Text style={[styles.dropLabel, { color: theme.foreground, backgroundColor: theme.cardBackground }]}>
-                    Drop to attach
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </GhostexImageIntakeView>
-        </ChatPlacementProvider>
+                {gbotSettings !== null ? (
+                  <GbotSettingsHost
+                    target={machine}
+                    botId={gbotSettings.botId}
+                    name={gbotNameOn(machine.id, gbotSettings.botId)}
+                    initialTab={gbotSettings.tab}
+                    onClose={() => setGbotSettings(null)}
+                    onSaved={(name) => show('Chats opened from now on start with the changes.', false, `${name} saved`)}
+                  />
+                ) : null}
+                <ChatToast toast={toast} />
+                {dropActive ? (
+                  <View
+                    pointerEvents="none"
+                    style={[styles.dropHighlight, { borderColor: theme.ring, backgroundColor: theme.ringGlow }]}
+                  >
+                    <Text
+                      style={[styles.dropLabel, { color: theme.foreground, backgroundColor: theme.cardBackground }]}
+                    >
+                      Drop to attach
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            </GhostexImageIntakeView>
+          </ChatPlacementProvider>
+        </OpenAutopilotSettingsProvider>
       </ForkFromMessageProvider>
     </NativeChatUiProvider>
   );
@@ -1200,6 +1287,18 @@ function useChatViewRequests(
             show('Copied', false);
             return;
           case 'toast':
+            if (request.action !== undefined) {
+              counter.current += 1;
+              setToast({
+                id: counter.current,
+                message: request.message,
+                error: request.level === 'error',
+                ...(request.title !== undefined ? { title: request.title } : {}),
+                action: request.action,
+                ...(request.durationMs !== undefined ? { durationMs: request.durationMs } : {}),
+              });
+              return;
+            }
             show(request.message, request.level === 'error', request.title);
             return;
           case 'open':
@@ -1478,6 +1577,7 @@ function projectPathFor(machineId: string, projectId: string): string {
 function useTranscriptMenuHost(
   machineId: string,
   projectId: string,
+  sessionId: string,
   show: (message: string, error: boolean, title?: string) => void,
 ): TranscriptMenuHost {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -1490,12 +1590,27 @@ function useTranscriptMenuHost(
           : null;
       return path !== null && phoneOpensFile(path) ? path : null;
     };
+    // A computer that hands out browser links (`browserLink`); an older one keeps today's menu.
+    const browserLinks = (): boolean => {
+      const machine = useMachinesStore.getState().machines.find((candidate) => candidate.id === machineId);
+      return machine !== undefined && chatMachineLink(machine).capabilities()?.includes('browserLinks') === true;
+    };
     return {
       serves: (command) => {
         const type = command.type;
         if (type === 'copyText') return true;
         if (type !== 'host') return false;
         if (command.action === 'openLink') return typeof command.url === 'string';
+        // Open in Browser (`openComputerFileInBrowser`): the Embedded row, relabelled in
+        // TranscriptMenu.tsx; the External row has no phone browser that reaches the computer.
+        if (command.action === 'openInBrowser')
+          return (
+            command.external !== true &&
+            typeof command.path === 'string' &&
+            projectId.length > 0 &&
+            sessionId.length > 0 &&
+            browserLinks()
+          );
         // "Open in Files", and "Open Image" (no `view`: the host picks where a picture opens).
         if (command.action === 'openFile')
           return (command.view === 'docs' || command.view === undefined) && filePath(command) !== null;
@@ -1528,10 +1643,14 @@ function useTranscriptMenuHost(
         if (command.action === 'openFile') {
           const path = filePath(command);
           if (path !== null) openComputerFile(navigation, machineId, path, { projectId, notify: show });
+          return;
+        }
+        if (command.action === 'openInBrowser' && typeof command.path === 'string') {
+          openComputerFileInBrowser(navigation, machineId, command.path, { projectId, sessionId, notify: show });
         }
       },
     };
-  }, [machineId, navigation, openMachineLink, projectId, show]);
+  }, [machineId, navigation, openMachineLink, projectId, sessionId, show]);
 }
 
 /** The transcript strip the composer leaves in view when its field has to give up lines. */

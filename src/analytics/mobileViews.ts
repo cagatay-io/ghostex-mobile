@@ -37,6 +37,7 @@ const VIEW_BY_ROUTE: Record<string, MobileView> = {
   Machines: 'mobile_machines',
   MachineForm: 'mobile_machines',
   MachineSection: 'mobile_machines',
+  LinkComputers: 'mobile_machines',
   Settings: 'mobile_settings',
   SettingsPage: 'mobile_settings',
   ExtraKeysEditor: 'mobile_settings',

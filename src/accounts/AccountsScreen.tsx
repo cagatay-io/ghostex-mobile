@@ -6,10 +6,13 @@
  *
  * Opened from the chat's Accounts & limits panel (Reconnect, Add account) on the session's own computer, with the
  * account to reconnect, and from a usage pane (Manage accounts) on its computer.
+ *
+ * The Antigravity entry gets Sign in when its computer takes the phone's sign-in (`signInFromPhone`): the card in
+ * AntigravitySignInCard.tsx follows the computer's one Antigravity sign-in (a chat's or Settings' too).
  */
 
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,8 +20,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { UsageRow } from '../chat/native/composer/AccountsPanel';
 import ActionSheet from '../components/common/ActionSheet';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { CornerDot } from '../components/sessions/StatusDotStack';
 import { AccountsCopy, UsageCopy } from '../copy';
+import { readComputerIcon, useComputerIconsStore } from '../machines/computerIcons';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -30,20 +35,25 @@ import {
   ACCOUNT_PROVIDERS,
   acknowledgeSignIn,
   asksForCode,
+  cancelAntigravitySignIn,
   cancelSignIn,
   isManagedProvider,
+  readAntigravitySignIn,
   readManagedAccounts,
   readSignIns,
+  sendAntigravityCode,
   sendSignInCode,
   signInRunning,
+  startAntigravitySignIn,
   startSignIn,
   type AccountProvider,
+  type AccountsAnswer,
+  type AntigravitySignIn,
   type ManagedAccount,
   type SignInJob,
 } from './client';
-
-/** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
-const NEEDS_SIGN_IN_AMBER = { dark: '#fcd34d', light: '#b45309' } as const;
+import { AgentReadsSection } from './AgentReadsSection';
+import { AntigravitySignInCard, NEEDS_SIGN_IN_AMBER, type AntigravityCardState } from './AntigravitySignInCard';
 
 /** How often a running sign-in is asked for its progress, as desktop Settings › Accounts does. */
 const POLL_MS = 2_000;
@@ -55,7 +65,12 @@ export type AccountsReading =
   | { kind: 'loading' }
   | { kind: 'unreachable' }
   | { kind: 'failed'; message: string }
-  | { kind: 'accounts'; accounts: readonly ManagedAccount[] };
+  | {
+      kind: 'accounts';
+      accounts: readonly ManagedAccount[];
+      /** What the computer's Add account offers of the usage-only kinds, null from an older computer (AddAccountFoot). */
+      usageProvidersOffered?: readonly string[] | null;
+    };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Accounts'>;
 
@@ -67,13 +82,26 @@ export default function AccountsScreen({ navigation, route }: Props) {
   const reconnectId = useRef<string | null>(route.params.reconnectAccountId ?? null);
   const record = machines.find((machine) => machine.id === machineId) ?? null;
   const computer = record === null ? machineId : machineDisplayLabel(record);
+  // The computer's system, which decides whether Add account offers Antigravity (AddAccountFoot).
+  const platform = useComputerIconsStore((state) => state.facts[machineId]?.platform ?? null);
   const [reading, setReading] = useState<AccountsReading>({ kind: 'loading' });
   const [job, setJob] = useState<SignInJob | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const [probes, setProbes] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState(false);
+  const [signInsDenied, setSignInsDenied] = useState(false);
   const ticket = useRef(0);
   const opened = useRef<string | null>(null);
+  // The computer's Antigravity sign-in: the card, the entry it signs in, and the sign-in it follows.
+  const [agy, setAgy] = useState<AntigravityCardState | null>(null);
+  const [agyError, setAgyError] = useState<string | null>(null);
+  const [agyReconnect, setAgyReconnect] = useState(false);
+  const [agySending, setAgySending] = useState(false);
+  const agyAccount = useRef<string | null>(null);
+  const agyFollow = useRef<string | null>(null);
+  const agyPressed = useRef(false);
+  const agyOpened = useRef<string | null>(null);
+  const agyLooked = useRef(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: AccountsCopy.title });
@@ -90,7 +118,13 @@ export default function AccountsScreen({ navigation, route }: Props) {
       }
       void readManagedAccounts(machine, refresh).then((answer) => {
         if (mine !== ticket.current) return;
-        if (answer.ok) setReading({ kind: 'accounts', accounts: answer.value });
+        if (answer.ok) {
+          setReading({
+            kind: 'accounts',
+            accounts: answer.value.accounts,
+            usageProvidersOffered: answer.value.usageProvidersOffered,
+          });
+        }
         else setReading(answer.unreachable ? { kind: 'unreachable' } : { kind: 'failed', message: answer.message });
       });
     },
@@ -102,8 +136,14 @@ export default function AccountsScreen({ navigation, route }: Props) {
     setReading({ kind: 'loading' });
     setJob(null);
     setJobError(null);
+    setAgy(null);
+    setAgyError(null);
+    agyFollow.current = null;
+    agyPressed.current = false;
+    agyLooked.current = false;
     read(false);
     const machine = machineTargetFor(machineId);
+    if (machine !== null) void readComputerIcon(machine);
     if (machine !== null) {
       void readSignIns(machine).then((answer) => {
         if (!answer.ok) return;
@@ -192,6 +232,125 @@ export default function AccountsScreen({ navigation, route }: Props) {
     read(false);
   }, [machineId, job, read]);
 
+  /** Where the computer's Antigravity sign-in stands, as the card shows it. */
+  const applyAntigravity = useCallback(
+    (answer: AccountsAnswer<AntigravitySignIn>) => {
+      if (!answer.ok) {
+        setAgyReconnect(false);
+        if (answer.unreachable) setReading({ kind: 'unreachable' });
+        else {
+          setAgyError(answer.message);
+          // A refused Sign in may have found it signed in some other way: the list reads it again.
+          read(true);
+        }
+        return;
+      }
+      const signIn = answer.value;
+      if (signIn.state === 'waiting' || signIn.state === 'checking') {
+        // A computer's Switch comes without an id (it stays on the computer): nothing to follow.
+        agyFollow.current = signIn.signInId.length > 0 ? signIn.signInId : null;
+        setAgy({ kind: 'signIn', signIn });
+        // `agy acp --login` opens no browser: the page opens on this phone once, when its own Sign in started it.
+        if (agyPressed.current && signIn.url.length > 0 && agyOpened.current !== signIn.url) {
+          agyOpened.current = signIn.url;
+          void Linking.openURL(signIn.url).catch(() => undefined);
+        }
+        return;
+      }
+      if (signIn.state === 'failed' && signIn.signInId.length > 0 && signIn.signInId === agyFollow.current) {
+        setAgy({ kind: 'signIn', signIn });
+        return;
+      }
+      // Ended: signed in (the sign-in this card followed), or cancelled on the computer.
+      const signedIn =
+        agyFollow.current !== null && agyFollow.current.length > 0 && signIn.signedInId === agyFollow.current;
+      agyFollow.current = null;
+      setAgy(signedIn ? { kind: 'connected' } : null);
+      read(signedIn);
+    },
+    [read],
+  );
+
+  const startAntigravity = useCallback(
+    (accountId: string) => {
+      const machine = machineTargetFor(machineId);
+      if (machine === null) return;
+      agyAccount.current = accountId;
+      agyPressed.current = true;
+      agyFollow.current = null;
+      setAgyError(null);
+      setAgyReconnect(false);
+      void startAntigravitySignIn(machine, accountId).then(applyAntigravity);
+    },
+    [machineId, applyAntigravity],
+  );
+
+  // A sign-in that already runs on the computer (a chat's, or Settings') shows once its entry is read.
+  useEffect(() => {
+    if (agyLooked.current || reading.kind !== 'accounts') return;
+    if (!reading.accounts.some((account) => account.signInFromPhone)) return;
+    agyLooked.current = true;
+    const machine = machineTargetFor(machineId);
+    if (machine === null) return;
+    void readAntigravitySignIn(machine).then((answer) => {
+      if (answer.ok && (answer.value.state === 'waiting' || answer.value.state === 'checking')) {
+        applyAntigravity(answer);
+      }
+    });
+  }, [reading, machineId, applyAntigravity]);
+
+  // While it runs: its progress every two seconds.
+  const agyRunning = agy?.kind === 'signIn' && (agy.signIn.state === 'waiting' || agy.signIn.state === 'checking');
+  useEffect(() => {
+    if (!agyRunning) return undefined;
+    const machine = machineTargetFor(machineId);
+    if (machine === null) return undefined;
+    const timer = setInterval(() => {
+      void readAntigravitySignIn(machine).then((answer) => {
+        // A lost answer while polling is tried again on the next tick, not shown as unreachable.
+        if (answer.ok) applyAntigravity(answer);
+      });
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [agyRunning, machineId, applyAntigravity]);
+
+  const onAntigravityFinish = useCallback(
+    async (code: string) => {
+      const machine = machineTargetFor(machineId);
+      const signInId = agy?.kind === 'signIn' ? agy.signIn.signInId : '';
+      if (machine === null || signInId.length === 0) return false;
+      setAgySending(true);
+      setAgyError(null);
+      setAgyReconnect(false);
+      const answer = await sendAntigravityCode(machine, signInId, code);
+      setAgySending(false);
+      if (!answer.ok) {
+        setAgyError(answer.message);
+        setAgyReconnect(answer.unreachable);
+        // Link down: the box keeps the code for Finish again. Any other refusal spent it.
+        return !answer.unreachable;
+      }
+      void readAntigravitySignIn(machine).then((next) => {
+        if (next.ok) applyAntigravity(next);
+      });
+      return true;
+    },
+    [machineId, agy, applyAntigravity],
+  );
+  const onAntigravityCancel = useCallback(() => {
+    const machine = machineTargetFor(machineId);
+    agyFollow.current = null;
+    setAgy(null);
+    setAgyError(null);
+    if (machine !== null) void cancelAntigravitySignIn(machine).then(() => read(false));
+  }, [machineId, read]);
+  const onAntigravityClose = useCallback(() => {
+    agyFollow.current = null;
+    setAgy(null);
+    setAgyError(null);
+    read(false);
+  }, [read]);
+
   // The switch's sheet says, for each computer, whether it answers and how many accounts it keeps.
   useEffect(() => {
     if (!picking) return undefined;
@@ -203,7 +362,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
         if (!live) return;
         setProbes((known) => ({
           ...known,
-          [machine.id]: answer.ok ? AccountsCopy.reachable(answer.value.length) : AccountsCopy.cantReachShort,
+          [machine.id]: answer.ok ? AccountsCopy.reachable(answer.value.accounts.length) : AccountsCopy.cantReachShort,
         }));
       });
     }
@@ -219,6 +378,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
     <SafeAreaView style={{ flex: 1, backgroundColor: appearance.background }} edges={['bottom']}>
       <AccountsBody
         computer={computer}
+        platform={platform}
         canPick={machines.length > 1}
         onPick={() => setPicking(true)}
         reading={reading}
@@ -231,14 +391,43 @@ export default function AccountsScreen({ navigation, route }: Props) {
         onReconnect={(account) => {
           if (!account.usageOnly && isManagedProvider(account.provider)) {
             start(account.provider, account.id);
+          } else if (account.signInFromPhone) {
+            startAntigravity(account.id);
           }
         }}
+        antigravity={
+          agy !== null && reading.kind !== 'unreachable' ? (
+            <AntigravitySignInCard
+              key={agy.kind === 'signIn' ? agy.signIn.signInId : 'connected'}
+              card={agy}
+              computer={computer}
+              sending={agySending}
+              error={agyError}
+              reconnect={agyReconnect}
+              onOpenPage={(url) => {
+                if (url.startsWith('https://')) void Linking.openURL(url).catch(() => undefined);
+              }}
+              onFinish={onAntigravityFinish}
+              onCancel={onAntigravityCancel}
+              onTryAgain={() => {
+                if (agyAccount.current !== null) startAntigravity(agyAccount.current);
+                else onAntigravityClose();
+              }}
+              onClose={onAntigravityClose}
+            />
+          ) : agyError !== null ? (
+            <Text style={{ color: appearance.muted, fontSize: 13, lineHeight: 18 }}>{agyError}</Text>
+          ) : null
+        }
+        antigravityBusy={agy !== null}
         onAdd={(provider) => start(provider, null)}
         onOpenPage={(url) => void Linking.openURL(url).catch(() => undefined)}
         onSendCode={onSendCode}
         onCancel={onCancel}
         onDone={onDone}
         onOpenCliProxy={() => navigation.navigate('CliProxyStatus', { machineId })}
+        agentReads={<AgentReadsSection machineId={machineId} onDeniedChange={setSignInsDenied} />}
+        signInsDenied={signInsDenied}
       />
       <ActionSheet
         visible={picking}
@@ -246,7 +435,8 @@ export default function AccountsScreen({ navigation, route }: Props) {
         subtitle={AccountsCopy.pickSubtitle}
         items={sorted.map((machine) => ({
           key: machine.id,
-          label: `${machine.id === machineId ? '✓ ' : ''}${machineDisplayLabel(machine)}`,
+          label: machineDisplayLabel(machine),
+          selected: machine.id === machineId,
           detail: probes[machine.id] ?? AccountsCopy.asking,
           onPress: () => {
             setPicking(false);
@@ -263,6 +453,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
 /** The screen's body as it draws one state: the computer switch, then the accounts or why they can't be shown. */
 export function AccountsBody({
   computer,
+  platform = null,
   canPick,
   onPick,
   reading,
@@ -276,8 +467,14 @@ export function AccountsBody({
   onCancel,
   onDone,
   onOpenCliProxy,
+  agentReads,
+  signInsDenied = false,
+  antigravity = null,
+  antigravityBusy = false,
 }: {
   computer: string;
+  /** The computer's system (`macos`, `windows`, `linux`), null while unknown. */
+  platform?: string | null;
   canPick: boolean;
   onPick: () => void;
   reading: AccountsReading;
@@ -291,12 +488,21 @@ export function AccountsBody({
   onCancel: () => void;
   onDone: () => void;
   onOpenCliProxy?: () => void;
+  /** What Ghostex reads (AgentReadsSection), first on the screen: it applies to every computer. */
+  agentReads?: ReactNode;
+  /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
+  signInsDenied?: boolean;
+  /** The Antigravity sign-in card (AntigravitySignInCard), or why its Sign in was refused. */
+  antigravity?: ReactNode;
+  /** The Antigravity card shows: no other sign-in starts meanwhile. */
+  antigravityBusy?: boolean;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const signingIn = job !== null && signInRunning(job);
+  const signingIn = (job !== null && signInRunning(job)) || antigravityBusy;
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {agentReads}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={AccountsCopy.computerLabel(computer)}
@@ -315,20 +521,20 @@ export function AccountsBody({
       </Pressable>
 
       {reading.kind === 'unreachable' ? (
-        <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.body}>{AccountsCopy.unreachable(computer)}</Text>
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={onRetry} style={styles.quietButton}>
-            <Text style={styles.quietLabel}>{AccountsCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          icon="wifi-off"
+          title={AccountsCopy.unreachableTitle(computer)}
+          detail={AccountsCopy.unreachableDetail(computer)}
+          action={{ label: AccountsCopy.tryAgain, onPress: onRetry }}
+        />
       ) : null}
       {reading.kind === 'failed' ? (
-        <View style={styles.card} accessibilityRole="alert">
-          <Text style={styles.body}>{reading.message}</Text>
-          <Pressable accessibilityRole="button" hitSlop={6} onPress={onRetry} style={styles.quietButton}>
-            <Text style={styles.quietLabel}>{AccountsCopy.tryAgain}</Text>
-          </Pressable>
-        </View>
+        <NoticeCard
+          tone="error"
+          title={AccountsCopy.readFailedTitle}
+          detail={reading.message}
+          action={{ label: AccountsCopy.tryAgain, onPress: onRetry }}
+        />
       ) : null}
       {reading.kind === 'loading' ? (
         <View style={styles.pending}>
@@ -349,11 +555,15 @@ export function AccountsBody({
         />
       ) : null}
       {job === null && jobError !== null ? <Text style={styles.paragraph}>{jobError}</Text> : null}
+      {reading.kind !== 'unreachable' ? antigravity : null}
 
       {reading.kind === 'accounts' ? (
         <AccountsListSection
+          signInsDenied={signInsDenied}
           accounts={reading.accounts}
           computer={computer}
+          platform={platform}
+          usageProvidersOffered={reading.usageProvidersOffered ?? null}
           signingIn={signingIn}
           onReconnect={onReconnect}
           onAdd={onAdd}
@@ -378,25 +588,31 @@ export function AccountsBody({
 }
 
 function AccountsListSection({
+  signInsDenied,
   accounts,
   computer,
+  platform,
+  usageProvidersOffered,
   signingIn,
   onReconnect,
   onAdd,
 }: {
+  /** Don't allow is chosen: no Claude or Codex account is read, so only Cursor and Copilot show. */
+  signInsDenied: boolean;
   accounts: readonly ManagedAccount[];
   computer: string;
+  platform: string | null;
+  usageProvidersOffered: readonly string[] | null;
   signingIn: boolean;
   onReconnect: (account: ManagedAccount) => void;
   onAdd: (provider: AccountProvider) => void;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const managedAccounts = accounts.filter((account) => !account.usageOnly);
+  const managedAccounts = signInsDenied ? [] : accounts.filter((account) => !account.usageOnly);
   const usageOnlyAccounts = accounts.filter((account) => account.usageOnly);
   return (
     <>
-      {accounts.length === 0 ? <Text style={styles.paragraph}>{AccountsCopy.noAccounts(computer)}</Text> : null}
       {managedAccounts.map((account) => (
         <AccountRow
           key={`${account.provider}:${account.id}`}
@@ -406,19 +622,6 @@ function AccountsListSection({
           onReconnect={() => onReconnect(account)}
         />
       ))}
-      <View style={styles.addRow}>
-        {ACCOUNT_PROVIDERS.map((provider) => (
-          <Pressable
-            key={provider}
-            accessibilityRole="button"
-            disabled={signingIn}
-            onPress={() => onAdd(provider)}
-            style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
-          >
-            <Text style={styles.neutralLabel}>{AccountsCopy.addAccount(AccountsCopy.provider[provider])}</Text>
-          </Pressable>
-        ))}
-      </View>
       {usageOnlyAccounts.length > 0 ? (
         <>
           <Text style={styles.sectionHeading} accessibilityRole="header">
@@ -430,12 +633,164 @@ function AccountsListSection({
               account={account}
               computer={computer}
               busy={signingIn}
-              onReconnect={null}
+              onReconnect={account.signInFromPhone ? () => onReconnect(account) : null}
             />
           ))}
         </>
       ) : null}
+      <AddAccountFoot
+        signInsDenied={signInsDenied}
+        accounts={accounts}
+        computer={computer}
+        platform={platform}
+        usageProvidersOffered={usageProvidersOffered}
+        signingIn={signingIn}
+        onAdd={onAdd}
+      />
     </>
+  );
+}
+
+/** The kinds Ghostex shows only the usage of. The phone can't add them: their sign-in runs in Settings on the computer. */
+const USAGE_ONLY_PROVIDERS = ['grok', 'cursor', 'antigravity', 'copilot'] as const;
+
+/**
+ * The usage-only kinds that computer's Settings › Accounts › Add account offers, so the phone never points at a row the
+ * computer doesn't have.
+ *
+ * CDXC:AgentProviders 2026-12-02 DECISION:
+ * User (Q248, "Yes, for new enough computers"): Antigravity's logo and pointer show for a Windows computer too, but only
+ * when that computer offers Antigravity in Add account. A computer that says what it offers (gxserver's
+ * `usageProvidersOffered`) is taken at its word; an older one keeps the earlier rule, Antigravity on macOS and Linux only
+ * (a Windows computer, or one whose system isn't known yet, gets no Antigravity pointer).
+ * SEE-ALSO: server/src/accounts/usage_only/mod.rs (`offered_here`) in Ghostex.
+ */
+function offeredUsageProviders(
+  platform: string | null,
+  usageProvidersOffered: readonly string[] | null,
+): readonly (typeof USAGE_ONLY_PROVIDERS)[number][] {
+  if (usageProvidersOffered !== null) {
+    return USAGE_ONLY_PROVIDERS.filter((provider) => usageProvidersOffered.includes(provider));
+  }
+  // A computer that doesn't say what it offers is older than Grok Build usage (2026-12-03), so it never offers it.
+  const older = USAGE_ONLY_PROVIDERS.filter((provider) => provider !== 'grok');
+  return platform === 'macos' || platform === 'linux' ? older : older.filter((provider) => provider !== 'antigravity');
+}
+
+/**
+ * The list's foot, as on the computer: a row of logos that fills the width (Claude and Codex always, Cursor, Antigravity
+ * where that computer offers it, and Copilot until one of that kind is added) over the one Add account button.
+ *
+ * CDXC:Settings 2026-12-01 DECISION:
+ * User (Q330): "we need to show icons for accounts they didn't add at bottom of liust of accounts and have button called
+ * Add account (ppl dont kno how to add an account)", then (Q335) "i want you to show claude and codex there above + add
+ * account and i want those icons to fill the width", and for the phone (Q338): "Yes, add both". Claude and Codex start
+ * their sign-in on the computer from here, as the Add Claude account and Add Codex account buttons this replaces did.
+ * Cursor, Antigravity and Copilot sign in only in Settings on the computer, so their logos say where instead of starting
+ * anything. SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/accounts/list.rs (`render_list_add`) in Ghostex.
+ */
+function AddAccountFoot({
+  signInsDenied,
+  accounts,
+  computer,
+  platform,
+  usageProvidersOffered,
+  signingIn,
+  onAdd,
+}: {
+  signInsDenied: boolean;
+  accounts: readonly ManagedAccount[];
+  computer: string;
+  platform: string | null;
+  usageProvidersOffered: readonly string[] | null;
+  signingIn: boolean;
+  onAdd: (provider: AccountProvider) => void;
+}) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const [picking, setPicking] = useState(false);
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const managed: readonly AccountProvider[] = signInsDenied ? [] : ACCOUNT_PROVIDERS;
+  const offered = offeredUsageProviders(platform, usageProvidersOffered);
+  const missing = offered.filter(
+    (provider) => !accounts.some((account) => account.usageOnly && account.provider === provider),
+  );
+  const logo = (provider: string, onPress: () => void, disabled: boolean) => {
+    const iconId = usageProviderIconId(provider);
+    const Icon = AGENT_ICONS[iconId];
+    const label = usageProviderLabel(provider);
+    return (
+      <Pressable
+        key={provider}
+        accessibilityRole="button"
+        accessibilityLabel={AccountsCopy.addProvider(label)}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [styles.logo, pressed && styles.neutralPressed, disabled && styles.dim]}
+      >
+        {Icon !== undefined ? (
+          <Icon size={18} color={usageProviderIconColor(iconId, appearance.light, appearance.foreground)} />
+        ) : (
+          <Text style={styles.neutralLabel}>{label}</Text>
+        )}
+      </Pressable>
+    );
+  };
+  if (managed.length === 0 && missing.length === 0) return null;
+  // No account yet: the list is one card whose button is the Add account button (shown once).
+  const empty = accounts.length === 0 && managed.length > 0;
+  return (
+    <View style={styles.foot}>
+      {empty ? (
+        <NoticeCard
+          icon="user"
+          title={AccountsCopy.noAccountsTitle}
+          detail={AccountsCopy.noAccountsDetail(computer)}
+          action={{ label: AccountsCopy.addAnAccount, onPress: () => setPicking(true), disabled: signingIn }}
+        />
+      ) : null}
+      <View style={styles.logos}>
+        {managed.map((provider) =>
+          logo(
+            provider,
+            () => {
+              setElsewhere(null);
+              onAdd(provider);
+            },
+            signingIn,
+          ),
+        )}
+        {missing.map((provider) =>
+          logo(provider, () => setElsewhere(AccountsCopy.addOnComputer(usageProviderLabel(provider), computer)), false),
+        )}
+      </View>
+      {elsewhere !== null ? <Text style={styles.paragraph}>{elsewhere}</Text> : null}
+      {managed.length > 0 && !empty ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={signingIn}
+          onPress={() => setPicking(true)}
+          style={({ pressed }) => [styles.addButton, pressed && styles.neutralPressed, signingIn && styles.dim]}
+        >
+          <Text style={styles.neutralLabel}>{AccountsCopy.addAccountButton}</Text>
+        </Pressable>
+      ) : null}
+      <ActionSheet
+        visible={picking}
+        title={AccountsCopy.addAccountTitle}
+        subtitle={AccountsCopy.addSheetSubtitle(computer, offered.map(usageProviderLabel))}
+        items={managed.map((provider) => ({
+          key: provider,
+          label: AccountsCopy.provider[provider],
+          onPress: () => {
+            setPicking(false);
+            setElsewhere(null);
+            onAdd(provider);
+          },
+        }))}
+        onClose={() => setPicking(false)}
+      />
+    </View>
   );
 }
 
@@ -480,7 +835,9 @@ function AccountRow({
         {Icon !== undefined ? (
           <View style={styles.icon}>
             <Icon size={16} color={iconColor} />
-            {amber !== null ? <CornerDot color={amber} ringColor={appearance.card} border={0} unit={(value) => value} /> : null}
+            {amber !== null ? (
+              <CornerDot color={amber} ringColor={appearance.card} border={0} unit={(value) => value} />
+            ) : null}
           </View>
         ) : null}
         <Text style={styles.name} numberOfLines={1}>
@@ -489,16 +846,18 @@ function AccountRow({
         <Text style={styles.email} numberOfLines={1}>
           {subtitle}
         </Text>
-        {account.needsSignIn && !account.usageOnly && onReconnect !== null ? (
+        {account.needsSignIn && (!account.usageOnly || account.signInFromPhone) && onReconnect !== null ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${displayName} ${AccountsCopy.reconnect}`}
+            accessibilityLabel={`${displayName} ${account.usageOnly ? AccountsCopy.signIn : AccountsCopy.reconnect}`}
             disabled={busy}
             hitSlop={8}
             onPress={onReconnect}
             style={busy ? styles.dim : null}
           >
-            <Text style={styles.action}>{AccountsCopy.reconnect}</Text>
+            <Text style={busy ? [styles.action, styles.muted] : styles.action}>
+              {account.usageOnly ? AccountsCopy.signIn : AccountsCopy.reconnect}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -508,7 +867,11 @@ function AccountRow({
       ) : null}
       {!account.disabled && account.usageError.length === 0 && account.needsSignIn ? (
         <Text style={styles.paragraph}>
-          {account.usageOnly ? AccountsCopy.reconnectOnComputer(computer) : AccountsCopy.needsSignIn}
+          {!account.usageOnly
+            ? AccountsCopy.needsSignIn
+            : account.signInFromPhone
+              ? AccountsCopy.signedOutOn(computer)
+              : AccountsCopy.reconnectOnComputer(computer)}
         </Text>
       ) : null}
       {!account.disabled && account.usageOnly ? (
@@ -522,6 +885,9 @@ function AccountRow({
           ) : null}
           {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
         </>
+      ) : null}
+      {account.usageOnly && account.provider === 'antigravity' ? (
+        <Text style={styles.paragraph}>{AccountsCopy.antigravityOneAccount}</Text>
       ) : null}
       {!account.disabled && !account.usageOnly && !account.needsSignIn && account.meters.length > 0 ? (
         <UsageRow columns={account.meters} resets appearance={meterAppearance} />
@@ -674,7 +1040,23 @@ const createStyles = (appearance: Appearance) =>
     name: { color: appearance.foreground, fontSize: 14, fontWeight: '600', flexShrink: 1 },
     email: { flex: 1, minWidth: 0, color: appearance.muted, fontSize: 12 },
     action: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
-    addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    muted: { color: appearance.muted },
+    foot: { gap: 8 },
+    logos: { flexDirection: 'row', gap: 6 },
+    logo: {
+      flex: 1,
+      minHeight: 40,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.neutralFill,
+    },
+    addButton: {
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.neutralFill,
+    },
     neutralButton: {
       alignSelf: 'flex-start',
       paddingHorizontal: 12,

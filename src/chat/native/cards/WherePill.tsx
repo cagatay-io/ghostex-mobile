@@ -7,6 +7,11 @@
  * packages/gx-chat-core/src/extras/where_pill.rs, where the user's decision lives). Desktop:
  * `where_pill.rs`.
  *
+ * While the computer offers it (`pill.branchMenu`), the branch half is a button of its own with a
+ * small arrow: a tap opens the folder's branch list in a sheet (`BranchSheet`), the list a new chat's
+ * bar opens, and a pick switches the chat's folder. The project half, and a long press on either,
+ * still open the details.
+ *
  * On the phone the strip scrolls horizontally, so the pill stays at its full tier and scrolls with
  * the rest of the pills rather than staying pinned or dropping the project name.
  *
@@ -21,10 +26,17 @@
  * there on the left". The pill no longer names the computer (its sheet still does); its icon is the
  * computer's own, as the computer tabs draw it (`machines/computerIcons.ts`), and today's plain icon
  * only while that is not known yet.
+ *
+ * CDXC:Git 2026-11-30 DECISION:
+ * User (W58 Q285, of the desktop's branch picker on this pill, issue #876: "Add on phone"): the
+ * phone switches a running chat's branch from the pill too. gx-chat-core builds the rows and asks the
+ * computer (`extras/branch_picker.rs`); the computer does the checks and the checkout, and what has
+ * to wait (the agent working, another chat in the folder, uncommitted changes, git refusing) comes
+ * back as a card above the chat box (`ComposerCards.tsx`), as on the desktop.
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import type { WherePill as WherePillState, WherePillButton } from '../../rust/document';
 import type { UserAction } from '../../rust/actions';
@@ -33,6 +45,7 @@ import { FlowerGlyph } from '../../../components/sessions/icons';
 import { computerIconDrawing, useComputerIconsStore } from '../../../machines/computerIcons';
 import { useServerMachineId } from '../transcript/mentionedSession';
 import { Glyph, type GlyphName } from '../composer/icons';
+import { MenuSheet, menuRows } from '../composer/MenuSheet';
 import { Sheet } from '../composer/Sheet';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 
@@ -97,16 +110,89 @@ export function WherePill({
   tier = 'full',
   open,
   onPress,
+  branchOpen = false,
+  onBranchPress,
 }: {
   pill: WherePillState;
   tier?: WhereTier;
   open: boolean;
   onPress?: () => void;
+  /** The branch list is open (or being read): the branch half draws pressed. */
+  branchOpen?: boolean;
+  /** Opens the branch list; the branch half is its own button while the pill offers one. */
+  onBranchPress?: () => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const caps = CAPS[tier];
   const drawing = useMachineDrawing(pill);
+  const menu = pill.branchMenu ?? null;
+  const place = (
+    <>
+      {pill.mainHub === true ? (
+        // Main Hub's flower stands for the session's place; its sheet names the computer.
+        <FlowerGlyph size={14} color={P.cardMuted} />
+      ) : drawing !== null ? (
+        <ComputerIconGlyph drawing={drawing} size={14} color={P.cardMuted} />
+      ) : (
+        <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
+      )}
+      {caps.project > 0 ? (
+        <Text style={[styles.text, { maxWidth: caps.project }]} numberOfLines={1}>
+          {pill.project}
+        </Text>
+      ) : null}
+    </>
+  );
+  const branch =
+    pill.branch !== null ? (
+      <>
+        {menu?.busy === true ? (
+          // A switch in flight shows on the half it started from.
+          <View style={styles.spinner}>
+            <ActivityIndicator size="small" color={P.cardMuted} style={styles.spinnerMark} />
+          </View>
+        ) : (
+          <Glyph name={pill.worktree ? 'git-fork' : 'git-branch'} size={14} color={P.cardMuted} />
+        )}
+        <Text style={[styles.text, { maxWidth: caps.branch }]} numberOfLines={1}>
+          {pill.branch}
+        </Text>
+      </>
+    ) : null;
+  if (branch !== null && menu !== null && onBranchPress !== undefined) {
+    return (
+      <View style={styles.pill}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={pill.ariaLabel}
+          accessibilityState={{ expanded: open }}
+          onPress={onPress}
+          onLongPress={onPress}
+          disabled={onPress === undefined}
+          hitSlop={{ top: 4, bottom: 4, left: 4 }}
+          style={({ pressed }) => [styles.half, styles.placeHalf, (pressed || open) && styles.pillPressed]}
+        >
+          {place}
+        </Pressable>
+        <View style={styles.hairline} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            pill.detached === true ? 'Pick a branch, the folder is on none' : `Switch branch, now on ${pill.branch}`
+          }
+          accessibilityState={{ expanded: branchOpen, busy: menu.busy }}
+          onPress={onBranchPress}
+          onLongPress={onPress}
+          hitSlop={{ top: 4, bottom: 4, right: 4 }}
+          style={({ pressed }) => [styles.half, styles.branchHalf, (pressed || branchOpen) && styles.pillPressed]}
+        >
+          {branch}
+          <Glyph name="chevron-down" size={12} color={P.cardMuted} />
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -118,33 +204,63 @@ export function WherePill({
       hitSlop={4}
       style={({ pressed }) => [styles.pill, (pressed || open) && styles.pillPressed]}
     >
-      <View style={styles.half}>
-        {pill.mainHub === true ? (
-          // Main Hub's flower stands for the session's place; its sheet names the computer.
-          <FlowerGlyph size={14} color={P.cardMuted} />
-        ) : drawing !== null ? (
-          <ComputerIconGlyph drawing={drawing} size={14} color={P.cardMuted} />
-        ) : (
-          <Glyph name={machineGlyph(pill)} size={14} color={P.cardMuted} />
-        )}
-        {caps.project > 0 ? (
-          <Text style={[styles.text, { maxWidth: caps.project }]} numberOfLines={1}>
-            {pill.project}
-          </Text>
-        ) : null}
-      </View>
-      {pill.branch !== null ? (
+      <View style={styles.half}>{place}</View>
+      {branch !== null ? (
         <>
           <View style={styles.hairline} />
-          <View style={styles.half}>
-            <Glyph name={pill.worktree ? 'git-fork' : 'git-branch'} size={14} color={P.cardMuted} />
-            <Text style={[styles.text, { maxWidth: caps.branch }]} numberOfLines={1}>
-              {pill.branch}
-            </Text>
-          </View>
+          <View style={styles.half}>{branch}</View>
         </>
       ) : null}
     </Pressable>
+  );
+}
+
+/**
+ * The branch list the pill's branch half opens: the sheet a new chat's bar opens for This folder's
+ * branch (Recent, Local and Remote, a search, "Create <name> from <current branch>"), with the core's
+ * rows. `askedAt` is the list's `revision` when the half was tapped, or null while the sheet is
+ * closed: the sheet opens at once and says it is reading until the computer's answer moves the
+ * revision on, so its rows are the folder's branches now. A row's command goes to the core as it is.
+ */
+export function BranchSheet({
+  pill,
+  askedAt,
+  onClose,
+  dispatch,
+}: {
+  pill: WherePillState | null | undefined;
+  askedAt: number | null;
+  onClose: () => void;
+  dispatch: (action: UserAction) => void;
+}) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const menu = pill?.branchMenu ?? null;
+  const revision = menu?.revision ?? 0;
+  const loaded = askedAt !== null && menu !== null && revision > askedAt;
+  // One list per answer, so what is typed in the search stays while the chat's other state moves.
+  const rows = useMemo(() => (loaded ? menuRows(menu?.rows) : []), [loaded, revision]);
+  // The pill stopped offering the list, or the read failed (the core said why in a toast).
+  const nothing = askedAt !== null && (menu === null || (loaded && rows.length === 0));
+  useEffect(() => {
+    if (nothing) onClose();
+  }, [nothing, onClose]);
+  return (
+    <MenuSheet
+      rows={askedAt === null || nothing ? null : rows}
+      title="Switch this folder to"
+      onClose={onClose}
+      onCommand={(command) => dispatch(command as UserAction)}
+      search={loaded ? { placeholder: 'Search branches', create: menu?.create ?? null } : null}
+      header={
+        loaded ? undefined : (
+          <View style={styles.reading} accessibilityRole="progressbar" accessibilityLabel="Reading branches">
+            <ActivityIndicator size="small" color={P.cardMuted} />
+            <Text style={styles.readingText}>Reading branches…</Text>
+          </View>
+        )
+      }
+    />
   );
 }
 
@@ -299,6 +415,39 @@ const useStyles = themedStyles((P) => ({
     gap: 5,
     paddingHorizontal: 8,
     paddingVertical: 2,
+  },
+  /** The halves as buttons of their own: each fills the pill's height and keeps its round end. */
+  placeHalf: {
+    alignSelf: 'stretch',
+    borderTopLeftRadius: 999,
+    borderBottomLeftRadius: 999,
+  },
+  branchHalf: {
+    alignSelf: 'stretch',
+    borderTopRightRadius: 999,
+    borderBottomRightRadius: 999,
+  },
+  /** A switch in flight, in the branch icon's place and size. */
+  spinner: {
+    width: 14,
+    height: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spinnerMark: {
+    transform: [{ scale: 0.7 }],
+  },
+  /** The branch sheet while the computer reads the list. */
+  reading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  readingText: {
+    color: P.cardMuted,
+    fontSize: 14,
   },
   /** The hairline between the halves, the pill's border colour, its full height. */
   hairline: {

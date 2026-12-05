@@ -34,6 +34,8 @@ export type RustChat = {
   setShown(shown: boolean): void;
   composer: RustChatHost['composerInput'] | null;
   attachFiles(files: readonly { uri: string; name?: string }[]): Promise<void>;
+  /** A paste past the long-paste limit goes in as a file (see `RustChatHost.attachLongPaste`). */
+  attachLongPaste(text: string, before: string, start: number, end: number): void;
   /** Removes a picture whose upload failed from the chat box (see `RustChatHost.dropFailedPicture`). */
   dropFailedPicture(key: number): void;
   /** Uploads files to the machine and answers their paths (see `RustChatHost.uploadFiles`). */
@@ -44,6 +46,8 @@ export type RustChat = {
    * on it computes again.
    */
   query(name: ChatCoreQuery, args: readonly unknown[]): unknown;
+  /** Whether `query` answers for good now (see `RustChatHost.queryAnswered`); true while no core runs. */
+  queryAnswered(name: ChatCoreQuery, args: readonly unknown[]): boolean;
   /** The same helper, awaited (for an action that needs the answer to go on). */
   queryAsync(name: ChatCoreQuery, args: readonly unknown[]): Promise<unknown>;
   /** Subscribe to view requests; returns the unsubscribe. Stable per chat. */
@@ -91,6 +95,10 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
     [host],
   );
   const dropFailedPicture = useCallback((key: number) => host?.dropFailedPicture(key), [host]);
+  const attachLongPaste = useCallback(
+    (text: string, before: string, start: number, end: number) => host?.attachLongPaste(text, before, start, end),
+    [host],
+  );
   const uploadFiles = useCallback(
     (files: readonly { uri: string; name?: string }[]) => host?.uploadFiles(files) ?? Promise.resolve([]),
     [host],
@@ -103,6 +111,10 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
   const query = useCallback(
     (name: ChatCoreQuery, args: readonly unknown[]) => (host ? host.query(name, args) : null),
     // `queryRevision` moves when a late answer arrives, so callers memoizing on `query` ask again.
+    [host, queryRevision], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const queryAnswered = useCallback(
+    (name: ChatCoreQuery, args: readonly unknown[]) => (host ? host.queryAnswered(name, args) : true),
     [host, queryRevision], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const queryAsync = useCallback(
@@ -119,9 +131,11 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       setShown,
       composer: host?.composerInput ?? null,
       attachFiles,
+      attachLongPaste,
       dropFailedPicture,
       uploadFiles,
       query,
+      queryAnswered,
       queryAsync,
       onViewRequest,
       machine,
@@ -134,9 +148,11 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
       setTitle,
       setShown,
       attachFiles,
+      attachLongPaste,
       dropFailedPicture,
       uploadFiles,
       query,
+      queryAnswered,
       queryAsync,
       onViewRequest,
       machine,

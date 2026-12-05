@@ -21,6 +21,8 @@ import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import BottomSheet from '../common/BottomSheet';
 
 const SEEN_STORAGE_KEY = 'ghostex.nativeModeAnnounceSeen.v1';
+// Cursor CLI is left out: it is no longer offered for new chats (CDXC:AgentLauncher 2026-12-03,
+// settings/agentSessionMode.ts).
 const NATIVE_FAMILIES = [
   'antigravity',
   'claude',
@@ -28,9 +30,9 @@ const NATIVE_FAMILIES = [
   'opencode',
   'grok',
   'hermes',
-  'cursor',
   'pi',
   'omp',
+  'muse',
 ] as const;
 
 type BulkSwitchSummary = {
@@ -272,7 +274,7 @@ export function NativeModeAnnounceSheet({
           <Text style={styles.title}>Meet Native mode</Text>
         </View>
         <Text style={styles.body}>
-          Claude Code, Codex, Antigravity, OpenCode, Pi, OMP, Hermes Agent, Cursor CLI and Grok Build now run natively for faster mobile chat and live approvals.
+          Claude Code, Codex, Antigravity, OpenCode, Pi, OMP, Hermes Agent and Grok Build now run natively for faster mobile chat and live approvals.
         </Text>
         <View style={styles.actions}>
           <Pressable

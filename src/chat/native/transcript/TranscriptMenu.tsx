@@ -28,12 +28,19 @@ import { Platform } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
+import { DocsCopy } from '../../../copy';
 import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import { arr, obj, str } from './json';
 import { MentionCard } from './MentionCard';
 import { dropReplyDrafts, keepReplyDraft, replyDraft, replyDraftScopeOf, SESSION_REPLY_ROW } from '../cards/replyDrafts';
 import { ReplySheet, type ReplyAction } from './ReplySheet';
 import { closeTranscriptMenu, replySelection, useTranscriptMenuStore } from './transcriptMenuStore';
+
+/**
+ * Rows the core runs itself: a sent quote pill's Go to message (its link, `openMarkdownLink`) and
+ * Expand text (`expandSentQuote`), CDXC:SessionChat 2026-11-28 in gx-chat-core `composer/quote_pills.rs`.
+ */
+const CORE_ROW_TYPES: ReadonlySet<string> = new Set(['openMarkdownLink', 'expandSentQuote']);
 
 /** What the screen answers for the menu's rows. */
 export type TranscriptMenuHost = {
@@ -76,7 +83,12 @@ export function TranscriptMenuSheet({
     const answer =
       request.href === null && selection.length === 0
         ? []
-        : arr(query('transcriptMenu', [{ href: request.href, selection, questionActive: active }]));
+        : arr(
+            query('transcriptMenu', [
+              // Only the user's own prompt offers Save as Boost (CDXC:Boosts 2026-12-03 in the core).
+              { href: request.href, selection, questionActive: active, agentText: !request.ownPrompt },
+            ]),
+          );
     const served = answer
       .map((row) => obj(row))
       .filter((row): row is MenuRow => {
@@ -84,9 +96,17 @@ export function TranscriptMenuSheet({
         const type = str(command, 'type');
         return (
           command !== null &&
-          (type === 'appendToDraft' || type === 'replyToSelection' || type === 'saveAsBoost' || host.serves(command))
+          (type === 'appendToDraft' ||
+            type === 'replyToSelection' ||
+            type === 'saveAsBoost' ||
+            CORE_ROW_TYPES.has(type) ||
+            host.serves(command))
         );
-      });
+      })
+      // The core's Open in Embedded Browser is the phone's one browser row (`openComputerFileInBrowser`).
+      .map((row) =>
+        str(obj(row.command), 'action') === 'openInBrowser' ? { ...row, label: DocsCopy.openInBrowser } : row,
+      );
     if (selectedOnly) return served.length > 0 ? served : null;
     // The message's own actions: the phone shows none of them until the message is held (desktop
     // shows them on hover).
@@ -189,6 +209,17 @@ export function TranscriptMenuSheet({
       if (str(command, 'type') === 'saveAsBoost') {
         const text = str(command, 'text');
         if (text.length > 0) chat.dispatch({ type: 'saveAsBoost', text });
+        return false;
+      }
+      // A sent quote pill's Go to message and Expand text (gx-chat-core `composer/quote_pills.rs`).
+      if (CORE_ROW_TYPES.has(str(command, 'type'))) {
+        const href = str(command, 'href');
+        if (href.length === 0) return false;
+        chat.dispatch(
+          str(command, 'type') === 'expandSentQuote'
+            ? { type: 'expandSentQuote', href }
+            : { type: 'openMarkdownLink', href, external: false },
+        );
         return false;
       }
       if (str(command, 'type') === 'replyToSelection') {

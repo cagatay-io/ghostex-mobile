@@ -35,6 +35,7 @@ import { arr, obj } from './json';
 import { MessageRow } from './MessageRow';
 import { SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
 import { GbotCards } from './GbotCard';
 import { FoldedCards, foldsCards, splitFolded } from './foldedCards';
 import { useDisclosure } from './state';
@@ -46,12 +47,14 @@ import {
   SingleLineTile,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { GroupedWorkRow } from './quietWorkRows';
 import { SummaryQuietRun } from './quietView';
 import { QuietTurnMark, useQuietTurn } from './quietTurn';
 import { StatPills, statGlyph } from './statPills';
 import { HiddenGroupedWorkRow } from './hiddenWork';
+import { chatTextSheet } from './chatText';
 
 /** The space between the parts of a finished turn at Message spacing Default (desktop `PART_GAP` in completed_work_row.rs); Compact shrinks it (`innerGapOf`). */
 const COMPLETED_PART_GAP = 10;
@@ -281,6 +284,7 @@ function CompletedWorkRow({ item }: { item: CompletedWorkItem }) {
         {/* A stack of one-line cards too: a row gap under the card above it (desktop `spaced_tail`). */}
         <GbotCards cards={item.gbotCards} aboveIsCard={foldAbove || hasQuestions || hasSent} columnGap={partGap} />
         <WorkflowCards ids={item.workflows} />
+        <PlanCards plans={item.plans} />
         {item.final !== undefined && item.final !== null ? <MessageRow message={item.final} /> : null}
       </FoldPlaceProvider>
     </View>
@@ -331,7 +335,7 @@ function WorkSummary({
         <StatPills stats={stats} />
       </Pressable>
       {pictures ? (
-        <View style={[styles.cardPictures, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+        <View style={[styles.cardPictures, singleLineOpenBody(theme)]}>
           <ReadImageStrip images={item.readImages} inset={0} edge={cardEdge(theme)} />
         </View>
       ) : null}
@@ -339,7 +343,7 @@ function WorkSummary({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { gap: SUMMARY_PART_GAP, minWidth: 0 },
   completedColumn: { gap: COMPLETED_PART_GAP, minWidth: 0 },
   // A "Then · 22s" mark sits 4pt over the turn's first row (desktop `FLAT_MARK_GAP`).
@@ -354,7 +358,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
   },
   cardPictures: {
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
     paddingVertical: 8,
   },

@@ -118,12 +118,15 @@ export function FolderRowContent({
   expanded,
   loading,
   error,
+  onRetry,
 }: {
   folder: BrowserFolder;
   depth: number;
   expanded: boolean;
   loading: boolean;
   error: string | null;
+  /** A failed folder's small Try again at the row's end (a full notice card would not fit in the tree). */
+  onRetry?: (path: string) => void;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
@@ -147,6 +150,19 @@ export function FolderRowContent({
       </View>
       {loading ? (
         <ActivityIndicator size="small" color={appearance.muted} accessibilityLabel={DocsCopy.folderLoading} />
+      ) : error !== null && onRetry !== undefined ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={DocsCopy.tryAgain}
+          hitSlop={6}
+          onPress={() => onRetry(folder.path)}
+          style={({ pressed }) => [
+            styles.retry,
+            { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+          ]}
+        >
+          <Text style={styles.retryLabel}>{DocsCopy.tryAgain}</Text>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -219,6 +235,7 @@ export const FolderRow = memo(function FolderRow({
   error,
   held,
   onToggle,
+  onRetry,
   onMenu,
   onHeldLayout,
   onCopyPath,
@@ -230,6 +247,7 @@ export const FolderRow = memo(function FolderRow({
   error: string | null;
   held: boolean;
   onToggle: (path: string) => void;
+  onRetry: (path: string) => void;
   onMenu: (folder: BrowserFolder, depth: number, expanded: boolean, anchor: MenuAnchor, measure: MeasureAnchor) => void;
   /** The row was laid out again while its menu is open (the native layout callback, not a timer). */
   onHeldLayout: () => void;
@@ -256,7 +274,14 @@ export const FolderRow = memo(function FolderRow({
       }}
       style={({ pressed }) => (pressed || held ? styles.pressed : null)}
     >
-      <FolderRowContent folder={folder} depth={depth} expanded={expanded} loading={loading} error={error} />
+      <FolderRowContent
+        folder={folder}
+        depth={depth}
+        expanded={expanded}
+        loading={loading}
+        error={error}
+        onRetry={onRetry}
+      />
     </Pressable>
   );
 });
@@ -270,4 +295,6 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   location: { color: appearance.muted, fontSize: FILE_LIST_DETAIL_SIZE, marginTop: 1 },
   meta: { color: appearance.muted, fontSize: FILE_LIST_DETAIL_SIZE },
   error: { color: appearance.danger, fontSize: FILE_LIST_DETAIL_SIZE, marginTop: 1 },
+  retry: { minHeight: 30, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' },
+  retryLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
 });

@@ -11,11 +11,13 @@ import type { GhostexSession } from './session';
 // ---------------------------------------------------------------------------
 
 export type AgentIconId =
+  | 'acp'
   | 'amp-cli'
   | 'antigravity-cli'
   | 'browser'
   | 'claude'
   | 'codebuddy'
+  | 'command-code'
   | 'cursor-cli'
   | 'codex'
   | 'copilot'
@@ -23,10 +25,12 @@ export type AgentIconId =
   | 'empryo'
   | 'factory-droid'
   | 'freebuff'
+  | 'fx'
   | 'gemini'
   | 'grok-build'
   | 'hermes-agent'
   | 'kiro'
+  | 'muse'
   | 'omp'
   | 'openclaude'
   | 'opencode'
@@ -38,11 +42,13 @@ export type AgentIconId =
 
 /** Brand tints mirror the desktop sidebar's AGENT_LOGO_COLORS map. */
 const AGENT_ICON_TINTS: Record<AgentIconId, string> = {
+  acp: '#FFFFFF',
   'amp-cli': '#FFFFFF',
   'antigravity-cli': '#749BFF',
   browser: '#82B7FF',
   claude: '#D97757',
   codebuddy: '#72D6FF',
+  'command-code': '#22D3EE',
   'cursor-cli': '#EDECEC',
   codex: '#FFFFFF',
   copilot: '#FFFFFF',
@@ -50,10 +56,12 @@ const AGENT_ICON_TINTS: Record<AgentIconId, string> = {
   empryo: '#1FA31D',
   'factory-droid': '#FF7A1A',
   freebuff: '#FFFFFF',
+  fx: '#FFFFFF',
   gemini: '#8B9AFF',
   'grok-build': '#FFFFFF',
   'hermes-agent': '#F3C46B',
   kiro: '#A6E3FF',
+  muse: '#0082FB',
   omp: '#C8FF62',
   openclaude: '#f0a68a',
   opencode: '#6D96C0',
@@ -100,7 +108,14 @@ export const AGENT_NAME_ALIASES: Readonly<Record<string, AgentIconId>> = {
   'hermes agent': 'hermes-agent',
   codebuddy: 'codebuddy',
   'code buddy': 'codebuddy',
+  commandcode: 'command-code',
+  'command code': 'command-code',
   kiro: 'kiro',
+  'kiro-cli': 'kiro',
+  'kiro cli': 'kiro',
+  muse: 'muse',
+  'muse code': 'muse',
+  'muse-code': 'muse',
   omp: 'omp',
   'oh my pi': 'omp',
   qoder: 'qoder',
@@ -116,10 +131,21 @@ export const AGENT_NAME_ALIASES: Readonly<Record<string, AgentIconId>> = {
   deepseek: 'dsh',
   'deepseek harness': 'dsh',
   browser: 'browser',
+  fx: 'fx',
+  acp: 'acp',
+  'any acp agent': 'acp',
 };
 
 function isKnownAgentIconId(value: string): value is AgentIconId {
   return Object.prototype.hasOwnProperty.call(AGENT_ICON_TINTS, value);
+}
+
+/**
+ * An Any ACP agent added with `ghostex acp-agents add` runs as `acp-<id>` and has no icon of its
+ * own, so its sessions arrive with that id as their icon; it draws the robot, as on the desktop.
+ */
+function isLocalAcpAgentId(value: string): boolean {
+  return value.startsWith('acp-') && value.length > 4;
 }
 
 /**
@@ -132,6 +158,7 @@ export function resolveAgentIconId(agentIcon?: string, agentName?: string): Agen
     if (isKnownAgentIconId(icon)) return icon;
     const aliased = AGENT_NAME_ALIASES[icon];
     if (aliased !== undefined) return aliased;
+    if (isLocalAcpAgentId(icon)) return 'acp';
   }
   const name = (agentName ?? '').trim().toLowerCase();
   if (name.length > 0) {
@@ -153,6 +180,7 @@ const AGENT_ICON_NAMES: Partial<Record<AgentIconId, string>> = {
   'antigravity-cli': 'Antigravity',
   claude: 'Claude',
   codebuddy: 'CodeBuddy',
+  'command-code': 'Command Code',
   'cursor-cli': 'Cursor CLI',
   codex: 'Codex',
   copilot: 'Copilot',
@@ -160,10 +188,12 @@ const AGENT_ICON_NAMES: Partial<Record<AgentIconId, string>> = {
   empryo: 'Empryo',
   'factory-droid': 'Factory Droid',
   freebuff: 'Freebuff',
+  fx: 'fx',
   gemini: 'Gemini',
   'grok-build': 'Grok Build',
   'hermes-agent': 'Hermes Agent',
   kiro: 'Kiro CLI',
+  muse: 'Muse Code',
   omp: 'OMP',
   openclaude: 'OpenClaude',
   opencode: 'OpenCode',

@@ -364,7 +364,7 @@ export function demoSummaryWire(): Record<string, unknown> {
         },
       ],
     },
-    capabilities: { awaitingAnswer: true, attentionNotificationId: true, globalQuickActions: false },
+    capabilities: { awaitingAnswer: true, attentionNotificationId: true, projectSessionOrder: true, globalQuickActions: false },
     builtInFeaturesOff: ['voiceAgent'],
     sidebarSessionLinks: 'badge',
   };
@@ -425,6 +425,12 @@ export function execDemoCommand(command: string): ExecResult {
     session.pendingQuestion = false;
     if (session.activity === 'attention') session.activity = 'idle';
     bump();
+  } else if (verb === 'mark-session-unread') {
+    if (session.activity !== 'working') {
+      session.attention = true;
+      session.activity = 'attention';
+      bump();
+    }
   } else if (verb === 'kill') {
     sessions = sessions.filter((entry) => entry.sessionId !== session.sessionId);
     bump();

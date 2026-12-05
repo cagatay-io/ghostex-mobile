@@ -8,12 +8,13 @@
  */
 
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
 import { RECONNECTING_NOTE, questionOptionAnswer } from './answers';
+import { ApprovalSpansText, hasApprovalSpans, hasShortApprovalDisplay } from './ApprovalText';
 import { Glyph } from './icons';
 import { arr, isTrue, obj, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -22,6 +23,7 @@ import { SingleLineTile } from '../transcript/singleLineCard';
 import { CardButton, CardHeader, StatusCard, useCardText } from './primitives';
 import { ApprovalCard } from './ApprovalCard';
 import { useEchoedText } from './useEchoedText';
+import { AutopilotLine } from './AutopilotLine';
 
 /**
  * The share of the window (of a chat in a pane: the chat's own height, `chatPlacement`) the cards band above the
@@ -81,6 +83,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
   const header = str(question, 'header');
   const promptKey = useMemo(() => JSON.stringify(prompt), [prompt]);
   const [collapsedKey, setCollapsedKey] = useState<string | null>(null);
+  const [questionExpanded, setQuestionExpanded] = useState(false);
   const collapsed = collapsedKey === promptKey;
 
   const reportText = useCallback((text: string) => dispatch({ type: 'questionText', text }), [dispatch]);
@@ -123,7 +126,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
             submitBehavior="submit"
             returnKeyType="send"
             onSubmitEditing={() => dispatch({ type: 'questionNext' })}
-            placeholder="Or write your own answer…"
+            placeholder={draft.indices.length > 0 ? 'Add a note (optional)' : 'Or type your own answer'}
             placeholderTextColor={P.placeholder}
           />
         </View>
@@ -144,7 +147,28 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
       {collapsed ? null : (
         <View style={[styles.body, styles.shrinks]}>
           <ScrollView style={styles.questionScroll} nestedScrollEnabled>
-            <Text style={styles.question}>{str(question, 'question')}</Text>
+            {hasApprovalSpans(obj(question)?.questionDisplay) ? (
+              <View style={{ gap: 4 }}>
+                <ApprovalSpansText
+                  display={obj(question)?.questionDisplay}
+                  fallback={str(question, 'question')}
+                  expanded={questionExpanded}
+                  style={styles.question}
+                  selectable
+                />
+                {hasShortApprovalDisplay(obj(question)?.questionDisplay) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    hitSlop={6}
+                    onPress={() => setQuestionExpanded((was) => !was)}
+                  >
+                    <Text style={cardText.hint}>{questionExpanded ? 'Show less' : 'Show all'}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={styles.question}>{str(question, 'question')}</Text>
+            )}
           </ScrollView>
           {multi ? <Text style={[cardText.hint, styles.multiHint]}>Select one or more options.</Text> : null}
           <ScrollView
@@ -190,6 +214,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
           {card.reconnecting === true ? <Text style={cardText.hint}>{RECONNECTING_NOTE}</Text> : null}
         </View>
       )}
+      <AutopilotLine line={card.autopilot} dispatch={dispatch} />
     </AskCard>
   );
 }

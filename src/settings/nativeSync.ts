@@ -15,6 +15,7 @@ import { Appearance } from 'react-native';
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import type { TerminalRuntimeSettings } from '../../modules/ghostex-native/src/GhostexNative.types';
 import { useTerminalStore } from '../terminal/sessions';
+import { systemIsLightNow, useSetupPreviewStore } from '../theme/setupPreview';
 import { terminalColours } from '../theme/terminalColours';
 import { useSettingsStore, type GhostexSettings } from './store';
 
@@ -64,10 +65,12 @@ export function initSettingsNativeSync(): void {
   const apply = (): void => {
     const state = useSettingsStore.getState();
     if (!state.hydrated) return;
-    syncRuntimeSettings(state.settings, Appearance.getColorScheme() === 'light');
+    syncRuntimeSettings(state.settings, systemIsLightNow());
     syncDefaultFontSize(state.settings);
   };
   useSettingsStore.subscribe(apply);
+  // The Themes page's preview of the other setup draws the terminals in it too (theme/setupPreview.ts).
+  useSetupPreviewStore.subscribe(apply);
   Appearance.addChangeListener(apply);
   apply();
 }

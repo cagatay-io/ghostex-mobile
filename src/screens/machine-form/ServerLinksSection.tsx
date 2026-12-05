@@ -16,12 +16,13 @@ import { Switch, Text, View } from 'react-native';
 
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
-import { EditMachineCopy } from '../../copy';
+import { EditMachineCopy } from '../../copy/machines';
 import { chatMachineLink } from '../../chat/rust/machine-link';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import { useAppearance } from '../../theme/useAppearance';
 import { useFormStyles } from './styles';
 import { showAlert } from '../../components/common/dialog/alert';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 const REFRESH_MS = 10_000;
 const RPC_TIMEOUT_MS = 15_000;
@@ -116,16 +117,12 @@ export default function ServerLinksSection({ machine, reachable }: { machine: Ma
     [machine],
   );
 
+  // Remove asks "Are you sure?" on its own button first (components/common/confirmInPlace.ts).
+  const confirm = useConfirmInPlace();
   const confirmRemove = (row: ServerLinkRow): void => {
-    showAlert(copy.removeTitle(row.name), copy.removeDetail(row.name, machineDisplayLabel(machine)), [
-      { text: copy.cancel, style: 'cancel' },
-      {
-        text: copy.remove,
-        style: 'destructive',
-        onPress: () =>
-          void send(row.serverId, { op: 'remove', serverId: row.serverId }, REMOVE_TIMEOUT_MS, copy.removeFailed),
-      },
-    ]);
+    confirm.press(`remove:${row.serverId}`, () => {
+      void send(row.serverId, { op: 'remove', serverId: row.serverId }, REMOVE_TIMEOUT_MS, copy.removeFailed);
+    });
   };
 
   if (rows === null || rows.length === 0) return null;
@@ -171,7 +168,12 @@ export default function ServerLinksSection({ machine, reachable }: { machine: Ma
                 <View style={formStyles.row}>{main}</View>
               )}
               <View style={[formStyles.row, { justifyContent: 'flex-end' }]}>
-                <SetupButton small label={copy.remove} disabled={busy !== null} onPress={() => confirmRemove(row)} />
+                <SetupButton
+                  small
+                  label={confirm.label(`remove:${row.serverId}`, copy.remove)}
+                  disabled={busy !== null}
+                  onPress={() => confirmRemove(row)}
+                />
               </View>
             </View>
           );

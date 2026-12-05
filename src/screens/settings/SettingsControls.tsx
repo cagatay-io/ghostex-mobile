@@ -18,7 +18,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Glyph } from '../../chat/native/cards/icons';
-import { SwitchRow } from '../../components/common/SwitchRow';
+import ActionSheet from '../../components/common/ActionSheet';
+import { SwitchRow, type SwitchRowAccessibility } from '../../components/common/SwitchRow';
 import SteppedSlider from '../../components/common/SteppedSlider';
 import { FoldListFrame } from '../../components/common/foldGap';
 import KeyboardAwareScrollView from '../../components/common/keyboard/KeyboardAwareScrollView';
@@ -30,6 +31,7 @@ import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { normalizeHexColor } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { useAppearanceHeader } from './useAppearanceHeader';
+import { t } from '../../i18n';
 import { SettingsSearchAnchor, SettingsSearchAnchorsProvider, useSettingsSearchLanding } from './search/SettingsSearchAnchor';
 
 export type BooleanSettingKey = {
@@ -161,8 +163,10 @@ function createSettingsStyles(appearance: Appearance) {
       borderLeftWidth: GhostexStrokeWidth,
       borderLeftColor: appearance.border,
     },
+    // The picked segment is a neutral wash of the ink, as desktop `segmented` (foreground at 13%), never the theme's
+    // selection colour: some themes tint that, and buttons are never accent-coloured.
     segmentOn: {
-      backgroundColor: appearance.cardActive,
+      backgroundColor: appearance.neutralFillPressed,
     },
     segmentText: {
       color: appearance.muted,
@@ -323,7 +327,7 @@ export function SettingsScreenLayout({ intro, children }: { intro?: string; chil
         keyboardShouldPersistTaps="handled"
       >
         <SettingsSearchAnchorsProvider anchors={landing.anchors}>
-          {shownIntro !== undefined ? <Text style={styles.intro}>{shownIntro}</Text> : null}
+          {shownIntro !== undefined ? <Text style={styles.intro}>{t(shownIntro)}</Text> : null}
           {children}
         </SettingsSearchAnchorsProvider>
       </SettingsPageScrollView>
@@ -335,106 +339,45 @@ export function SectionHeader({ title }: { title: string }) {
   const styles = useSettingsStyles();
   return (
     <SettingsSearchAnchor kind="header" label={title}>
-      <Text style={styles.sectionHeader}>{title}</Text>
+      <Text style={styles.sectionHeader}>{t(title)}</Text>
     </SettingsSearchAnchor>
   );
 }
 
 export function Caption({ children }: { children: ReactNode }) {
   const styles = useSettingsStyles();
-  return <Text style={styles.caption}>{children}</Text>;
+  return <Text style={styles.caption}>{typeof children === 'string' ? t(children) : children}</Text>;
 }
 
-export type NoticeAction = { label: string; onPress: () => void };
-
 /**
- * The one place a Settings page says something went wrong, or that something is still on its way: a
- * calm card in the page's own card style (themed fill and hairline, no tinted wall): an icon (only the
- * icon carries the red), a one-line title, a short detail, and the action where there is one (Retry,
- * Copy details). `tone="info"` is for what is expected and not a failure. Say a message once: a page
- * does not repeat it in a second card or a status line.
+ * The one place a Settings page says something went wrong, is off or is still on its way: the phone's
+ * shared notice card (components/common/NoticeCard.tsx), whose first action is the main button.
  *
  * CDXC:Settings 2026-11-19 DECISION: User (phone Updates page): "don't repeat the error here and make
  * errors here and in settings pages appear in nice cards". Errors on Settings pages are this card, not loose red or
  * grey text.
  */
-export function NoticeCard({
-  tone = 'error',
-  title,
-  detail,
-  actions,
-}: {
-  tone?: 'error' | 'info';
-  title: string;
-  detail?: string;
-  actions?: NoticeAction[];
-}) {
-  const styles = useSettingsStyles();
-  const appearance = useAppearance();
-  const iconColor = tone === 'error' ? appearance.danger : appearance.accent;
-  return (
-    <View accessibilityRole={tone === 'error' ? 'alert' : undefined} style={[styles.card, noticeStyles.card]}>
-      <View style={noticeStyles.head}>
-        <View style={noticeStyles.icon}>
-          <Glyph name={tone === 'error' ? 'alert-circle' : 'info-circle'} size={20} color={iconColor} />
-        </View>
-        <View style={noticeStyles.text}>
-          <Text style={styles.linkTitle}>{title}</Text>
-          {detail !== undefined && detail.length > 0 ? (
-            <Text selectable style={[styles.linkDescription, noticeStyles.detail]}>
-              {detail}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-      {actions !== undefined && actions.length > 0 ? (
-        <View style={noticeStyles.actions}>
-          {actions.map((action) => (
-            <Pressable
-              key={action.label}
-              accessibilityRole="button"
-              accessibilityLabel={action.label}
-              style={({ pressed }) => [
-                noticeStyles.button,
-                { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
-              ]}
-              onPress={action.onPress}
-            >
-              <Text style={styles.cardLabel}>{action.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-const noticeStyles = StyleSheet.create({
-  card: { gap: 10 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  icon: { width: 20, height: 22, justifyContent: 'center', alignItems: 'center' },
-  text: { flex: 1, gap: 3 },
-  detail: { lineHeight: 17 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: {
-    minHeight: 36,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: GhostexRadii.row,
-  },
-});
+export { NoticeCard, type NoticeAction } from '../../components/common/NoticeCard';
 
 export function ToggleRow({
   label,
   detail,
   value,
   onValueChange,
+  icon,
+  accessibilityActions,
+  onAccessibilityAction,
 }: {
   label: string;
   /** A muted second line under the label. */
   detail?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  /** A symbol before the label (a Session Tags status entry's). */
+  icon?: ReactNode;
+  /** VoiceOver's actions on the row besides its switch (a Session Tags entry's Move Up and Move Down). */
+  accessibilityActions?: SwitchRowAccessibility['accessibilityActions'];
+  onAccessibilityAction?: SwitchRowAccessibility['onAccessibilityAction'];
 }) {
   const styles = useSettingsStyles();
   const appearance = useAppearance();
@@ -446,13 +389,16 @@ export function ToggleRow({
         label={label}
         style={styles.row}
         pressedStyle={styles.rowPressed}
+        accessibilityActions={accessibilityActions}
+        onAccessibilityAction={onAccessibilityAction}
       >
+        {icon}
         {detail === undefined ? (
-          <Text style={styles.rowLabel}>{label}</Text>
+          <Text style={styles.rowLabel}>{t(label)}</Text>
         ) : (
           <View style={styles.rowText}>
-            <Text style={styles.cardLabel}>{label}</Text>
-            <Text style={styles.linkDescription}>{detail}</Text>
+            <Text style={styles.cardLabel}>{t(label)}</Text>
+            <Text style={styles.linkDescription}>{t(detail)}</Text>
           </View>
         )}
         <Switch
@@ -490,7 +436,7 @@ export function SegmentedRow<Value extends string>({
               key={option.value}
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={option.label}
+              accessibilityLabel={t(option.label)}
               onPress={() => {
                 if (!on) onChange(option.value);
               }}
@@ -502,7 +448,7 @@ export function SegmentedRow<Value extends string>({
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
               >
-                {option.label}
+                {t(option.label)}
               </Text>
             </Pressable>
           );
@@ -536,7 +482,7 @@ export function BoolChoiceRow({
   return (
     <SettingsSearchAnchor label={label}>
       <View style={styles.card}>
-        <Text style={styles.cardLabel}>{label}</Text>
+        <Text style={styles.cardLabel}>{t(label)}</Text>
         <SegmentedRow
           label={label}
           options={options}
@@ -577,7 +523,7 @@ export function ChoiceRow({ label, selected, onPress }: { label: string; selecte
   return (
     <SettingsSearchAnchor label={label}>
       <Pressable accessibilityRole="radio" accessibilityState={{ selected }} style={styles.row} onPress={onPress}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
           {selected && <View style={styles.radioInner} />}
         </View>
@@ -585,6 +531,77 @@ export function ChoiceRow({ label, selected, onPress }: { label: string; selecte
     </SettingsSearchAnchor>
   );
 }
+
+/**
+ * A setting that is one of a few choices: the row shows the current one, and a tap opens the shared pick-one sheet
+ * (`ActionSheet`) with a radio row per choice.
+ *
+ * CDXC:Settings 2026-12-01 DECISION: user (Q345, after Settings › Autopilot's choices moved to bottom sheets): "for
+ * all dropdowns the same pls". Every list of choices that sat open on a page as radio rows under a header is one
+ * row that opens this sheet, and the older sheets that marked the choice with a tick in its label mark it with the
+ * sheet's radio. Segmented controls, the screens that are a list to pick from, and picture grids and swatches are
+ * no dropdowns and stay as they are.
+ */
+export function PickerRow<Value extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  sheetTitle,
+  subtitle,
+}: {
+  label: string;
+  /** The current choice; `null` (or a value no option has) shows none. */
+  value: Value | null;
+  options: readonly { value: Value; label: string; detail?: string }[];
+  onChange: (value: Value) => void;
+  /** The sheet's title where the row's label alone reads poorly there (a row called "Style"). */
+  sheetTitle?: string;
+  subtitle?: string;
+}) {
+  const styles = useSettingsStyles();
+  const [open, setOpen] = useState(false);
+  const current = t(options.find((option) => option.value === value)?.label ?? '');
+  return (
+    <SettingsSearchAnchor label={label}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t(label)}: ${current}`}
+        accessibilityHint="Opens the choices"
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        onPress={() => setOpen(true)}
+      >
+        <Text style={styles.rowLabel}>{t(label)}</Text>
+        <Text style={[styles.value, pickerStyles.value]} numberOfLines={1}>
+          {current}
+        </Text>
+        <Text style={[styles.chevron, pickerStyles.chevron]}>›</Text>
+      </Pressable>
+      <ActionSheet
+        visible={open}
+        title={t(sheetTitle ?? label)}
+        {...(subtitle !== undefined ? { subtitle: t(subtitle) } : {})}
+        items={options.map((option) => ({
+          key: String(option.value),
+          label: t(option.label),
+          ...(option.detail !== undefined ? { detail: t(option.detail) } : {}),
+          selected: option.value === value,
+          onPress: () => {
+            setOpen(false);
+            if (option.value !== value) onChange(option.value);
+          },
+        }))}
+        onClose={() => setOpen(false)}
+      />
+    </SettingsSearchAnchor>
+  );
+}
+
+const pickerStyles = StyleSheet.create({
+  /** The choice may be long (a computer's name): it gives way to the label, never the other way round. */
+  value: { flexShrink: 1 },
+  chevron: { transform: [{ rotate: '90deg' }] },
+});
 
 export function StepperRow({
   label,
@@ -605,7 +622,7 @@ export function StepperRow({
   return (
     <SettingsSearchAnchor label={label}>
       <View style={[styles.row, disabled && styles.rowDisabled]}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <View style={styles.stepper}>
           <Pressable
             accessibilityRole="button"
@@ -632,13 +649,17 @@ export function StepperRow({
   );
 }
 
-/** A row that opens another screen; `description` is the one-line summary under the title. */
+/**
+ * A row that opens another screen; `description` is the one-line summary under the title. `external` rows open a
+ * web page in the browser instead and end in an arrow out of the app rather than the chevron.
+ */
 export function LinkRow({
   title,
   description,
   descriptionAccent = false,
   selected,
   accessibilityLabel,
+  external = false,
   onPress,
 }: {
   title: string;
@@ -648,13 +669,15 @@ export function LinkRow({
   selected?: boolean;
   /** What VoiceOver says instead of the title, where the title alone reads poorly (a crash report's time). */
   accessibilityLabel?: string;
+  external?: boolean;
   onPress: () => void;
 }) {
   const styles = useSettingsStyles();
+  const appearance = useAppearance();
   return (
     <SettingsSearchAnchor label={title}>
       <Pressable
-        accessibilityRole="button"
+        accessibilityRole={external ? 'link' : 'button'}
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={description}
         // Only a list beside its page (two columns) has a selected row; a plain list reports no selection.
@@ -663,12 +686,18 @@ export function LinkRow({
         onPress={onPress}
       >
         <View style={styles.linkText}>
-          <Text style={description !== undefined ? styles.linkTitle : styles.cardLabel}>{title}</Text>
+          <Text style={description !== undefined ? styles.linkTitle : styles.cardLabel}>{t(title)}</Text>
           {description !== undefined ? (
-            <Text style={[styles.linkDescription, descriptionAccent && styles.linkDescriptionAccent]}>{description}</Text>
+            <Text style={[styles.linkDescription, descriptionAccent && styles.linkDescriptionAccent]}>
+              {t(description)}
+            </Text>
           ) : null}
         </View>
-        <Text style={styles.chevron}>›</Text>
+        {external ? (
+          <Glyph name="arrow-up-right" size={18} color={appearance.mutedGlyph} />
+        ) : (
+          <Text style={styles.chevron}>›</Text>
+        )}
       </Pressable>
     </SettingsSearchAnchor>
   );
@@ -680,7 +709,7 @@ export function ValueRow({ label, value }: { label: string; value: string }) {
   return (
     <SettingsSearchAnchor label={label}>
       <View style={styles.row}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <Text style={styles.value}>{value}</Text>
       </View>
     </SettingsSearchAnchor>
@@ -725,7 +754,7 @@ export function HexColourField({
           importantForAccessibility="no-hide-descendants"
           style={[styles.hexSwatch, value === '' ? null : { backgroundColor: value }]}
         />
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowLabel}>{t(label)}</Text>
         <TextInput
           accessibilityLabel={`${label}, hex colour`}
           autoCapitalize="characters"

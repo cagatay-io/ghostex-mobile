@@ -45,11 +45,12 @@ export type UnifiedCrew = {
   /** Its "N older threads" / "Hide older threads" row is drawn after its threads. */
   olderRow: boolean;
   badge: CoordinatorBadge;
-  /** While it is not open: the dots of every session under it, with its own. */
+  /** While it is not open: `teamStatus`. */
   foldedStatus: FoldedStatus;
   /**
-   * Open or not: the dots of every session under it, with its own (`RowNesting.teamStatus`; CDXC:Coordinators
-   * 2026-11-15, issue #618 Q3275). Not part of gx-core's port: the phone draws it on an unfolded crew.
+   * Open or not: what it draws in place of its own dot (`RowNesting.teamStatus`): a coordinator only the red dot while
+   * a worker under it waits on the user alone, a lead its linked sessions with its own (CDXC:Coordinators 2026-12-04
+   * in gx-core view.rs `SessionRow::is_worker`).
    */
   teamStatus: FoldedStatus;
   /** The focused session is under it and not drawn. */
@@ -144,9 +145,8 @@ function addFolded(status: FoldedStatus, session: UnifiedSessionInput): void {
 }
 
 /** gx-core `RowNesting::coordinator_badge`. */
-function badgeOf(tally: { total: number; waiting: number; working: number; approval: number }): CoordinatorBadge {
+function badgeOf(tally: { total: number; working: number; approval: number }): CoordinatorBadge {
   if (tally.approval > 0) return { count: tally.approval, tone: 'approval' };
-  if (tally.waiting > 0) return { count: tally.waiting, tone: 'waiting' };
   if (tally.working > 0) return { count: tally.working, tone: 'working' };
   return { count: tally.total, tone: 'idle' };
 }
@@ -282,7 +282,7 @@ export function nestUnifiedRows<S>(
     // the row itself leaves its fold alone (gx-core tree.rs `lay_out`).
     const forced = !narrowed && query && !unfolded && matchBelow;
     const open = narrowed ? matchBelow : unfolded || forced;
-    const tally = { total: 0, waiting: 0, working: 0, approval: 0 };
+    const tally = { total: 0, working: 0, approval: 0 };
     const banner = {
       finished: 0,
       cleanupOffers: 0,
@@ -309,7 +309,6 @@ export function nestUnifiedRows<S>(
         if (work.autoCleaned) banner.autoCleanedUndo += 1;
       }
       tally.total += 1;
-      if (child.session.threadState === 'waiting') tally.waiting += 1;
       if (child.session.threadState === 'working') tally.working += 1;
       const listedChild = child.shown;
       child.shown = narrowed || forced
@@ -324,14 +323,35 @@ export function nestUnifiedRows<S>(
       question: false,
       approval: false,
     };
+    // Never a worker's own dot, only the red one while it waits on the user alone (gx-core unified_sidebar/tree.rs).
     const teamStatus: FoldedStatus = { ...foldedStatus };
-    const stack: UnifiedRow<S>[] = [row];
+    let linked = false;
+    let workersNeedYou = false;
+    let workersWorking = false;
+    const stack: UnifiedRow<S>[] = [...row.threads];
     for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
-      if (next === row || next.session.threadState !== 'done') {
-        addFolded(teamStatus, next.session);
+      const thread = next.session;
+      if (thread.threadState !== 'done') {
+        if (staysUnderCoordinator(thread) && thread.isBrowser !== true) {
+          workersNeedYou ||= thread.needsUserOnly === true;
+          workersWorking ||= thread.threadState === 'working' || thread.activity === 'working';
+        } else {
+          addFolded(teamStatus, thread);
+          linked = true;
+        }
       }
       stack.push(...next.threads);
     }
+    if (linked) addFolded(teamStatus, row.session);
+    else if (workersWorking && !workersNeedYou) {
+      // The yellow dot while a worker under it works, unless its own dot is red or pink (gx-core
+      // `SessionRow::crew_working_dot`, CDXC:Coordinators 2026-12-05).
+      const own: FoldedStatus = { ...foldedStatus };
+      addFolded(own, row.session);
+      teamStatus.working = !own.approval && !own.question;
+    }
+    // No red dot while the crew badge is red: it says a worker waits for approval already (Q477).
+    teamStatus.approval ||= workersNeedYou && tally.approval === 0;
     if (!open) Object.assign(foldedStatus, teamStatus);
     row.crew = {
       key,
@@ -431,7 +451,7 @@ export function drawnLines<S>(card: UnifiedRow<S>): UnifiedTreeLine<S>[] {
   layOutTree(card, TREE_ROOT, threadsOf, (step) => {
     if (step.kind === 'row' && step.node !== card) {
       lines.push({ kind: 'thread', row: step.node, nesting: nestingAt(step.node, step.spot) });
-    } else if (step.kind === 'done' && step.node.crew !== null && (step.node.crew.olderRow || crewHasBanner(step.node.crew))) {
+    } else if (step.kind === 'done' && step.node.crew !== null && step.node.crew.olderRow) {
       lines.push({ kind: 'older', coordinator: step.node, nesting: nestingAt(step.node, step.spot) });
     }
   });

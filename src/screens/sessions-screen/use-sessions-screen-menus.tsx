@@ -8,7 +8,6 @@
  */
 
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
-import { plural } from '../../plural';
 import { unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
 import { snoozeWakeAt } from '../../contract/unified/snooze';
 import { useCallback, useRef, useState } from 'react';
@@ -37,6 +36,7 @@ import {
   ChevronDownGlyph,
   ClockGlyph,
   CrewGlyph,
+  DownloadGlyph,
   ExitGlyph,
   EyeOffGlyph,
   InfoGlyph,
@@ -107,7 +107,17 @@ import {
   type GhostexAgentLauncher,
   type GhostexSession,
 } from '../../contract/mobileSummary';
-import { AutomationsCopy, ConnectionsCopy, DocsCopy, FeedbackCopy, LinksCopy, ProgressCopy, StripCopy, WebPreviewCopy } from '../../copy';
+import {
+  AutomationsCopy,
+  ConnectionsCopy,
+  DocsCopy,
+  FeedbackCopy,
+  ImportChatsCopy,
+  LinksCopy,
+  ProgressCopy,
+  StripCopy,
+  WebPreviewCopy,
+} from '../../copy';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
 import { useInventoryStore } from '../../inventory/store';
 import {
@@ -134,11 +144,14 @@ import type { ExportedTranscript } from '../terminal-screen/session-lookups';
 import {
   cancelDelayedSendSessionAction,
   closeAfterDoneSessionAction,
+  closeSessionAction,
   closeSessionActionFrom,
   lifecycleSessionAction,
   NONE,
   parkSessionAction,
+  markUnreadSessionAction,
   pinSessionAction,
+  pinnedOrderAction,
   reloadSessionAction,
   sessionTitle,
   tagSessionAction,
@@ -150,7 +163,6 @@ import {
   type ProjectContext,
   type SessionContext,
 } from './session-actions';
-import { coordinatorsClosingLine } from './close-confirm';
 import { NEW_ORCHESTRATOR_BENEFITS, coordinatorAgentWarnings, type NewCoordinatorPick } from './NewCoordinatorSheet';
 import type { CreationRefusal } from './use-sessions-screen-actions';
 import {
@@ -160,16 +172,17 @@ import {
 } from './CoordinatorDetailsSheet';
 import { parseWorkLinkCandidates, type WorkLinkCandidates } from './work-link-picker';
 import { sidebarMenuView } from './sidebar-menu-view';
+import { pinnedMovesOf, planPinnedMove, writesPinnedOrder, type PinnedPeer } from './pinned-move';
 import { useSessionMenuLayout } from '../../session-menu/layout';
 import {
   COORDINATOR_UPDATED_NOTICE,
   COPY_NOTICES,
   copyWithNotice,
   makeCoordinator as makeCoordinatorWith,
-  makeCoordinatorConfirm,
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
+  bringBackFork as bringBackForkWith,
   unlinkLead as unlinkLeadWith,
   type SessionMenuFeedback,
 } from './session-menu-actions';
@@ -260,6 +273,12 @@ export type SessionsScreenMenusDeps = {
   ) => Promise<void>;
   sessionsForProject: (target: MachineRecord, header: ProjectHeaderItem) => GhostexSession[];
   setOverlay: (overlay: Overlay) => void;
+  /**
+   * Closes the long-press session menu, then runs `work` once the menu has gone (iOS; at once on Android), for a row
+   * whose work presents a modal of its own; dropped with a notice if the menu does not report that it has gone in
+   * time (SessionsScreen.tsx `afterSessionMenu`).
+   */
+  closeSessionMenuThen: (work: () => void) => void;
   setTransientStatus: (message: string | null, options?: { title?: string }) => void;
   /** The Unified list's Snooze (a wake time) and Unsnooze (`null`), through gxserver. */
   snoozeSession?: (target: MachineRecord, session: GhostexSession, wakeAt: Date | null) => Promise<void>;
@@ -287,6 +306,7 @@ export function useSessionsScreenMenus({
   runSessionCommand,
   sessionsForProject,
   setOverlay,
+  closeSessionMenuThen,
   setTransientStatus,
   snoozeSession,
   workChipActions,
@@ -377,10 +397,6 @@ export function useSessionsScreenMenus({
     summaryFor(machineId)?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
 
   /** A session a menu command names, which must still be on the machine. */
-  /** Every session the phone lists for a computer, for the Close dialogs' thread counts. */
-  const machineSessions = (machine: MachineRecord): GhostexSession[] =>
-    useInventoryStore.getState().inventoriesByMachineId[machine.id]?.summary?.sessions ?? [];
-
   const menuSession = (machine: MachineRecord, sessionId: string): GhostexSession => {
     const session = sessionById(machine.id, sessionId);
     if (session === null) throw new Error('That session is no longer on the computer.');
@@ -427,6 +443,69 @@ export function useSessionsScreenMenus({
     return [];
   };
 
+  /**
+   * The pinned rows drawn with a pinned row, in order, which its Move rows place it among (./pinned-move.ts): the
+   * Unified card's own (`pinnedPeers`), or in the Project list the pinned rows of its group in its project, as the
+   * desktop's Pinned drag renumbers them. None while Pinned order is Most recently updated or the computer can't
+   * write the order.
+   */
+  const pinnedPeersFor = (ctx: SessionContext): readonly PinnedPeer[] => {
+    if (ctx.unified === true) return ctx.pinnedPeers ?? [];
+    const summary = summaryFor(ctx.machine.id);
+    if (!ctx.item.session.isPinned || summary?.pinnedSessionOrder === 'recent' || !writesPinnedOrder(summary)) return [];
+    const peer = (session: GhostexSession): PinnedPeer => ({
+      machineId: ctx.machine.id,
+      sessionId: session.sessionId,
+      sidebarOrder: session.sidebarOrder,
+    });
+    for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
+      const block = entries[blockIndex];
+      if (block.machineId !== ctx.machine.id) continue;
+      if (block.kind === 'row') {
+        if (block.item.key !== ctx.item.key) continue;
+        // The run of session rows this one is drawn in.
+        const inRun = (index: number): boolean => {
+          const other = entries[index];
+          return (
+            other !== undefined &&
+            other.kind === 'row' &&
+            other.machineId === ctx.machine.id &&
+            (other.item.type === 'SESSION' ||
+              other.item.type === 'SESSION_KIND_LABEL' ||
+              other.item.type === 'COORDINATOR_OLDER')
+          );
+        };
+        let first = blockIndex;
+        while (inRun(first - 1)) first--;
+        let last = blockIndex;
+        while (inRun(last + 1)) last++;
+        return entries.slice(first, last + 1).flatMap((other) =>
+          other.kind === 'row' && other.item.type === 'SESSION' && other.item.session.isPinned
+            ? [peer(other.item.session)]
+            : [],
+        );
+      }
+      const cards = block.kind === 'project' ? [block.card] : block.projects;
+      for (const card of cards) {
+        if (!card.children.some((child) => child.key === ctx.item.key)) continue;
+        const segments: { session: GhostexSession; segment: string | null; pressed: boolean }[] = [];
+        let segment: string | null = null;
+        for (const child of card.children) {
+          if (child.type === 'GROUP_HEADER') segment = child.groupId;
+          else if (child.type === 'SESSION_KIND_LABEL') segment = null;
+          else if (child.type === 'SESSION') {
+            segments.push({ session: child.session, segment, pressed: child.key === ctx.item.key });
+          }
+        }
+        const pressedSegment = segments.find((entry) => entry.pressed)?.segment ?? null;
+        return segments
+          .filter((entry) => entry.segment === pressedSegment && entry.session.isPinned)
+          .map((entry) => peer(entry.session));
+      }
+    }
+    return [];
+  };
+
   /** One session-scoped message as the CLI action that performs it. */
   const sessionMessageAction = (machine: MachineRecord, message: SidebarMenuMessage): BulkSessionAction => {
     switch (message.type) {
@@ -434,6 +513,8 @@ export function useSessionsScreenMenus({
         return lifecycleSessionAction(menuSession(machine, message.sessionId), message.sleeping);
       case 'setSessionPinned':
         return pinSessionAction(menuSession(machine, message.sessionId), message.pinned);
+      case 'markSessionUnread':
+        return markUnreadSessionAction(menuSession(machine, message.sessionId));
       case 'setSessionParked':
         return parkSessionAction(menuSession(machine, message.sessionId), message.parked);
       case 'setSessionTag':
@@ -614,20 +695,21 @@ export function useSessionsScreenMenus({
       if (scope.project === undefined) throw new Error(`Menu message ${message.type} needs a project.`);
       return scope.project;
     };
+    // Close, Close Below, Close Inactive, Remove Worktree and Make Coordinator asked "Are you sure?" on their own
+    // row already (./confirm-commands.ts), so they act at once.
     switch (message.type) {
-      case 'closeSession':
-        setOverlay({ kind: 'closeConfirm', ctx: requireSession() });
-        return;
-      case 'closeSessions': {
-        const ctx = requireSession();
-        const sessions = message.sessionIds.map((sessionId) => menuSession(machine, sessionId));
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close sessions below?',
-          body: `This stops ${plural(sessions.length, 'session', 'sessions')} below ${sessionTitle(ctx.item.session)} on the connected machine.${coordinatorsClosingLine(sessions, machineSessions(machine))}`,
-          confirmLabel: 'Close',
-          run: () => void runBulkSessionActions(machine, sessions.map(closeSessionActionFrom('phone.closeBelow'))),
+      case 'closeSession': {
+        const action = closeSessionAction(requireSession().item.session, 'phone.sessionMenu');
+        void runSessionCommand(machine, action.command, {
+          closeWarmSessionId: action.sessionId,
+          optimisticChange: action.optimisticChange,
         });
+        return;
+      }
+      case 'closeSessions': {
+        requireSession();
+        const sessions = message.sessionIds.map((sessionId) => menuSession(machine, sessionId));
+        void runBulkSessionActions(machine, sessions.map(closeSessionActionFrom('phone.closeBelow')));
         return;
       }
       case 'setSessionsSleeping':
@@ -643,16 +725,16 @@ export function useSessionsScreenMenus({
           ProgressCopy.creatingTerminal(requireSession().item.projectTitle),
         );
         return;
+      case 'bringBackFork':
+        void bringBackForkWith(machine, requireSession().item.session, menuFeedback);
+        return;
       case 'exportSessionTranscript':
         void exportTranscript(requireSession());
         return;
       case 'makeCoordinator': {
         const { session } = requireSession().item;
-        setOverlay({
-          kind: 'confirmAction',
-          ...makeCoordinatorConfirm(session),
-          run: () => void makeCoordinator(machine, session),
-        });
+        setOverlay(NONE);
+        void makeCoordinator(machine, session);
         return;
       }
       case 'sleepInactiveCoordinatorThreads':
@@ -680,13 +762,7 @@ export function useSessionsScreenMenus({
       }
       case 'removeWorkspaceProjectForGroup': {
         const { header } = requireProject();
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Remove worktree?',
-          body: `This removes the ${header.title} project from Ghostex on the computer. Its folder is not deleted.`,
-          confirmLabel: 'Remove',
-          run: () => void runSessionCommand(machine, removeProjectCommand(header.projectId)),
-        });
+        void runSessionCommand(machine, removeProjectCommand(header.projectId));
         return;
       }
       case 'wakeProjectSleepingSessions': {
@@ -722,13 +798,7 @@ export function useSessionsScreenMenus({
       case 'closeInactiveProjectSessions': {
         const { header } = requireProject();
         const inactive = sessionsForProject(machine, header).filter(isInactiveSession);
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close inactive sessions?',
-          body: `This stops ${plural(inactive.length, 'inactive session', 'inactive sessions')} in ${header.title} on the connected machine.${coordinatorsClosingLine(inactive, machineSessions(machine))}`,
-          confirmLabel: 'Close',
-          run: () => void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive'))),
-        });
+        void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive')));
         return;
       }
       default: {
@@ -782,6 +852,25 @@ export function useSessionsScreenMenus({
           if (ctx === undefined) throw new Error('Clean up needs a session.');
           setOverlay(NONE);
           workChipActions(machine, ctx.item.session)?.answerCleanup(menuCommand.answer);
+          return;
+        }
+        case 'movePinned': {
+          const ctx = scope.session;
+          if (ctx === undefined) throw new Error('Moving needs a session.');
+          const writes = planPinnedMove(pinnedPeersFor(ctx), machine.id, menuCommand.sessionId, menuCommand.move);
+          setOverlay(NONE);
+          // Each row's place is written on its own computer, as the desktop's pinned drag does.
+          const computers = useMachinesStore.getState().machines;
+          for (const machineId of new Set(writes.map((write) => write.machineId))) {
+            const target = computers.find((entry) => entry.id === machineId);
+            if (target === undefined) continue;
+            void runBulkSessionActions(
+              target,
+              writes
+                .filter((write) => write.machineId === machineId)
+                .map((write) => pinnedOrderAction(write.sessionId, write.sidebarOrder)),
+            );
+          }
           return;
         }
         case 'moveToProject': {
@@ -866,8 +955,7 @@ export function useSessionsScreenMenus({
             return;
           }
           if (menuCommand.action === 'makeMain') {
-            setOverlay(NONE);
-            void makeMainCoordinator(machine, ctx.item.session);
+            closeSessionMenuThen(() => void makeMainCoordinator(machine, ctx.item.session));
             return;
           }
           if (menuCommand.action === 'unlinkLead' || menuCommand.action === 'stopLeading') {
@@ -942,6 +1030,7 @@ export function useSessionsScreenMenus({
         snooze: true,
         tagListItems: summaryFor(ctx.machine.id)?.sessionTagListItems,
         parking: summaryFor(ctx.machine.id)?.enableSessionParking !== false,
+        pinnedMoves: pinnedMovesOf(pinnedPeersFor(ctx), ctx.machine.id, ctx.item.session.sessionId),
         actionsIcon:
           actionsEntry === null ? undefined : actionsEntry.action.actionType === 'browser' ? 'world' : 'player-play',
       },
@@ -1215,14 +1304,8 @@ export function useSessionsScreenMenus({
       label: 'Delete group',
       icon: <TrashGlyph size={14} color={dangerIconColor} />,
       destructive: true,
-      onPress: () =>
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Delete group?',
-          body: `This removes the ${ctx.header.title} group. Its projects stay in the sidebar.`,
-          confirmLabel: 'Delete',
-          run: () => runCollectionsUpdate(ctx.machine, stateWithoutCollection(state, ctx.header.collectionId)),
-        }),
+      confirm: true,
+      onPress: () => runCollectionsUpdate(ctx.machine, stateWithoutCollection(state, ctx.header.collectionId)),
     });
     items.push({
       kind: 'item',
@@ -1231,14 +1314,8 @@ export function useSessionsScreenMenus({
       icon: <XGlyph size={14} color={dangerIconColor} />,
       destructive: true,
       disabled: sessions.length === 0,
-      onPress: () =>
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close all sessions?',
-          body: `This stops ${plural(sessions.length, 'session', 'sessions')} in ${ctx.header.title} on the connected machine.${coordinatorsClosingLine(sessions, machineSessions(ctx.machine))}`,
-          confirmLabel: 'Close',
-          run: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeAll'))),
-        }),
+      confirm: true,
+      onPress: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeAll'))),
     });
     return items;
   };
@@ -1314,14 +1391,8 @@ export function useSessionsScreenMenus({
       icon: <XGlyph size={14} color={dangerIconColor} />,
       destructive: true,
       disabled: sessions.length === 0,
-      onPress: () =>
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close group?',
-          body: `This stops ${plural(sessions.length, 'session', 'sessions')} in ${ctx.item.title} on the connected machine.${coordinatorsClosingLine(sessions, machineSessions(ctx.machine))}`,
-          confirmLabel: 'Close Group',
-          run: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeGroup'))),
-        }),
+      confirm: true,
+      onPress: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeGroup'))),
     });
     return items;
   };
@@ -1367,14 +1438,8 @@ export function useSessionsScreenMenus({
         icon: <XGlyph size={14} color={dangerIconColor} />,
         destructive: true,
         disabled: parked.length === 0,
-        onPress: () =>
-          setOverlay({
-            kind: 'confirmAction',
-            title: 'Close parked sessions?',
-            body: `This stops ${plural(parked.length, 'parked session', 'parked sessions')} on the connected machine.`,
-            confirmLabel: 'Close',
-            run: () => void runBulkSessionActions(ctx.machine, parked.map(closeSessionActionFrom('phone.closeParked'))),
-          }),
+        confirm: true,
+        onPress: () => void runBulkSessionActions(ctx.machine, parked.map(closeSessionActionFrom('phone.closeParked'))),
       },
     ];
   };
@@ -1622,6 +1687,20 @@ export function useSessionsScreenMenus({
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       });
     }
+    // CDXC:ChatImport 2026-12-04 DECISION: the user picked "after recent projects" for the phone's Import from
+    // computer row (Q6017), shown only while a computer is picked, since the import runs on that computer.
+    if (target !== null) {
+      items.push({
+        kind: 'item',
+        key: 'import-chats',
+        label: ImportChatsCopy.menuLabel,
+        icon: <DownloadGlyph size={14} color={menuIconColor} />,
+        onPress: () => {
+          setOverlay(NONE);
+          navigation.navigate('ImportChats', { machineId: target.id });
+        },
+      });
+    }
     // CDXC:Sidebar 2026-11-22 SEE-ALSO: src/links/links.ts; the desktop's links stand in its sidebar ⋯ menu, the phone's here.
     items.push({
       kind: 'item',
@@ -1668,14 +1747,8 @@ export function useSessionsScreenMenus({
         label: 'Logout',
         icon: <ExitGlyph size={14} color={menuIconColor} />,
         destructive: true,
-        onPress: () =>
-          setOverlay({
-            kind: 'confirmAction',
-            title: 'Quit Ghostex?',
-            body: 'This fully closes Ghostex and all active mobile terminal connections.',
-            confirmLabel: 'Quit',
-            run: () => void GhostexNative.quitApp(),
-          }),
+        confirm: true,
+        onPress: () => void GhostexNative.quitApp(),
       });
     }
     return items;

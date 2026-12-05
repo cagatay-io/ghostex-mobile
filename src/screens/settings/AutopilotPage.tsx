@@ -9,9 +9,10 @@
 
 import { pluralWord } from '../../plural';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { openDeepLink } from '../../app/deepLinks';
+import { openAddComputer } from './openAddComputer';
 import { sessionDeepLink } from '../../app/deepLinkHandler';
 import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-link';
 import {
@@ -21,14 +22,16 @@ import {
   useMachinesStore,
   type MachineRecord,
 } from '../../machines/store';
+import ActionSheet from '../../components/common/ActionSheet';
 import { useAppearance } from '../../theme/useAppearance';
 import { AutopilotSupervisorRows, type SupervisorLabels } from './AutopilotSupervisorRows';
 import { SettingsSection } from './SectionBoundary';
+import { SettingsSearchAnchor, useSettingsSearchFocus } from './search/SettingsSearchAnchor';
 import {
   Caption,
   NoticeCard,
-  ChoiceRow,
   LinkRow,
+  PickerRow,
   SectionHeader,
   SegmentedRow,
   SettingsScreenLayout,
@@ -57,6 +60,17 @@ type Config = {
    * so the computer lets it turn the switch on.
    */
   useLimitResets?: boolean;
+  /**
+   * Removals Claude's own safety check flags as dangerous (server/src/autopilot/config.rs `flagged_removals`):
+   * left for the user, or approved only after Autopilot's supervisor checks them. Absent on a computer whose Ghostex
+   * predates it, which hides the row. Only the user turns the supervisor option on; the phone is the user's device.
+   */
+  flaggedRemovals?: 'leaveForMe' | 'askSupervisor';
+  /**
+   * "GitHub commands" (server/src/autopilot/config.rs `GhCommands`): what Autopilot does with the gh commands that
+   * change something on GitHub. Absent on a computer whose Ghostex predates it, which hides the row.
+   */
+  ghCommands?: 'allowAll' | 'checkSupervisor' | 'holdRisky';
   /** The old two choices, still saved alongside `supervisorPick` (`custom` for any other pick). */
   supervisor: 'opusMedium' | 'solHigh' | 'custom';
   sweepSeconds: number;
@@ -87,7 +101,18 @@ type View_ = {
   supervisor?: { projectId?: string; sessionId?: string } | null;
   /** The two supervisor rows' picks; absent on a computer whose Ghostex predates any-model picks (#765). */
   supervisorLabels?: SupervisorLabels;
+  /**
+   * The question waits the computer takes, 0 (Right away) among them; absent on a computer whose Ghostex predates
+   * Autopilot without the timer, which still waits a minute before an approval and has no Right away.
+   */
+  answerWaits?: number[];
 };
+
+/** The two supervisor choices a computer has whose Ghostex predates the model picker. */
+const SUPERVISOR_CHOICES: readonly { value: 'opusMedium' | 'solHigh'; label: string }[] = [
+  { value: 'opusMedium', label: 'Claude Opus 5.5 · Medium' },
+  { value: 'solHigh', label: 'Codex GPT 6.1 Sol · High' },
+];
 
 /** The check-up's choices, as the desktop lists them (server/src/autopilot/config.rs, `CHECKUP_MINUTES`). */
 const CHECKUP_CHOICES: readonly { minutes: number; label: string }[] = [
@@ -97,6 +122,46 @@ const CHECKUP_CHOICES: readonly { minutes: number; label: string }[] = [
   { minutes: 30, label: 'Every 30 minutes' },
   { minutes: 60, label: 'Every hour' },
 ];
+
+/*
+ * CDXC:Autopilot 2026-12-01 DECISION: user (Q332, the phone), "Yes, add it": the desktop's "GitHub commands" choice
+ * on the phone, with the same three choices and the same words (the user's Q316, Q327 and Q328 answers are in
+ * server/src/autopilot/config.rs `GhCommands`). It reads and sets the computer's own setting. User (Q340), shown
+ * the choices as a fold: "show it as a bottom sheet for the dropdown choices pls (like we do in other places)", so
+ * the row opens the shared pick-one sheet (`ActionSheet`), each choice with its line under it.
+ */
+const GH_COMMANDS: readonly {
+  value: NonNullable<Config['ghCommands']>;
+  label: string;
+  short: string;
+  detail: string;
+}[] = [
+  {
+    value: 'allowAll',
+    label: 'Allow all',
+    short: 'Allow all',
+    detail:
+      'Autopilot approves the other gh commands: closing or editing pull requests and issues, gists, runs, workflows, secrets, repository settings, deleting.',
+  },
+  {
+    value: 'checkSupervisor',
+    label: 'Check them with the supervisor',
+    short: 'Supervisor checks',
+    detail:
+      "The supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you.",
+  },
+  {
+    value: 'holdRisky',
+    label: 'Hold the risky ones',
+    short: 'Hold the risky ones',
+    detail:
+      'Autopilot declines gh commands that are hard to undo or touch access: deleting anything, creating, renaming, archiving, transferring or editing a repository, secrets and variables, SSH and GPG keys, signing out. It approves the rest.',
+  },
+];
+
+/** What no choice changes, said once at the top of the sheet. */
+const GH_COMMANDS_NOTE =
+  'Merging, creating pull requests and comments, releases and running workflows follow the switches under Hard limits it may cross.';
 
 /** The hard limits, as the desktop page lists them. */
 const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
@@ -117,6 +182,18 @@ const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
     label: 'Delete outside the project',
     detail: 'Delete files outside the project and its work folders.',
   },
+  /*
+   * CDXC:Autopilot 2026-11-30 DECISION: user (Q292, "Add a switch"): file changes outside the project get a
+   * switch with the same shape as the other hard limits, on the computer and on the phone. A computer that
+   * does not know the limit yet sends no `writeOutsideProject`, so the row is left out there (`knownLimits`).
+   * User (Q310, "short"): its line is exactly "Edit files outside the project. Never keys or settings files."
+   * The exception for what Claude itself flags in a Native Claude chat is not on the row; Ghostex Help explains it.
+   */
+  {
+    key: 'writeOutsideProject',
+    label: 'Change files outside the project',
+    detail: 'Edit files outside the project. Never keys or settings files.',
+  },
   { key: 'postPublicly', label: 'Post publicly', detail: 'Post on Discord or X, comment on GitHub, or send email.' },
 ];
 
@@ -129,13 +206,14 @@ const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
  * server/src/autopilot/config.rs (`Tier`).
  */
 type Preset = 'off' | 'careful' | 'full' | 'custom';
-type QuestionChoice = 'wait' | '5' | '10' | '15';
+type QuestionChoice = 'wait' | '0' | '5' | '10' | '15';
 type PermissionChoice = 'wait' | 'safe' | 'all';
 
 /** When it asks a question; an old saved Heal level answers nothing (the computer reads it that way too). */
 function questionChoice(config: Config): QuestionChoice {
   if (!config.answerQuestions || config.tier === 'heal') return 'wait';
-  return config.answerAfterMinutes === 5 ? '5' : config.answerAfterMinutes === 15 ? '15' : '10';
+  const minutes = config.answerAfterMinutes;
+  return minutes === 0 ? '0' : minutes === 5 ? '5' : minutes === 15 ? '15' : '10';
 }
 
 function permissionChoice(config: Config): PermissionChoice {
@@ -173,29 +251,54 @@ function presetPatch(preset: Preset): Partial<Config> {
 }
 
 const PRESET_LINE: Record<Exclude<Preset, 'off'>, string> = {
-  careful: 'Careful: answers questions after 15 minutes and approves safe steps after a minute.',
-  full: 'Full: answers questions after 10 minutes and approves anything that is not a hard limit after a minute.',
+  careful: 'Careful: answers questions after 15 minutes and approves safe steps at once.',
+  full: 'Full: answers questions after 10 minutes and approves anything that is not a hard limit at once.',
   custom: 'Custom: your own choices below.',
 };
 
 const PERMISSION_LINE: Record<PermissionChoice, string> = {
   wait: 'Permission prompts, Connectors cards and folder trust wait for you.',
-  safe: 'After a minute without your answer, it approves reads, builds, tests, edits and local commits inside the project; anything else waits for you, and hard limits are declined.',
-  all: 'After a minute without your answer, it approves anything that is not a hard limit below and declines the rest.',
+  safe: 'As soon as it asks, it approves reads, builds, tests, edits and local commits inside the project; anything else waits for you, and hard limits are declined.',
+  all: 'As soon as it asks, it approves anything that is not a hard limit below and declines the rest.',
 };
+
+/** Whether the computer answers at once (Autopilot without the timer); an older one waits a minute first. */
+function answersAtOnce(view: View_ | null): boolean {
+  return Array.isArray(view?.answerWaits);
+}
+
+/**
+ * The approval lines a computer whose Ghostex predates Autopilot without the timer needs, as whole sentences so each
+ * has its own translation: it still waits a minute for you before it answers.
+ */
+const MINUTE_FIRST: Record<string, string> = {
+  [PRESET_LINE.careful]: 'Careful: answers questions after 15 minutes and approves safe steps after a minute.',
+  [PRESET_LINE.full]:
+    'Full: answers questions after 10 minutes and approves anything that is not a hard limit after a minute.',
+  [PERMISSION_LINE.safe]:
+    'After a minute without your answer, it approves reads, builds, tests, edits and local commits inside the project; anything else waits for you, and hard limits are declined.',
+  [PERMISSION_LINE.all]:
+    'After a minute without your answer, it approves anything that is not a hard limit below and declines the rest.',
+  "The supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you.":
+    "After a minute without your answer, the supervisor checks each gh command that changes something on GitHub: it approves it, or declines it and tells the agent what to do instead. If the supervisor can't answer, the card waits for you.",
+  "The supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you.":
+    "After a minute without your answer, the supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you.",
+};
+
+/** A line about approvals in the words of the computer: an older one still waits a minute first. */
+function minuteFirst(line: string, atOnce: boolean): string {
+  return atOnce ? line : (MINUTE_FIRST[line] ?? line);
+}
 
 /**
  * The read-only sentence of that line. A computer that sends `readOnlyLeavePlan` has the new behaviour
  * (CDXC:Autopilot 2026-11-18 in server/src/autopilot/config.rs); one that does not still leaves a
  * read-only thread's cards for you, so its words stay true.
  */
-function permissionLine(choice: PermissionChoice, config: Config): string {
-  if (choice === 'wait') return PERMISSION_LINE.wait;
-  return `${PERMISSION_LINE[choice]} ${
-    config.readOnlyLeavePlan === undefined
-      ? "A read-only thread's cards always wait for you."
-      : 'A read-only thread stays in plan mode: its reads are approved, the rest declined.'
-  }`;
+function readOnlyLine(config: Config): string {
+  return config.readOnlyLeavePlan === undefined
+    ? "A read-only thread's cards always wait for you."
+    : 'A read-only thread stays in plan mode: its reads are approved, the rest declined.';
 }
 
 async function call(
@@ -274,7 +377,12 @@ export default function AutopilotPage() {
   if (machine === null)
     return (
       <SettingsScreenLayout>
-        <Caption>Connect a computer first: Autopilot runs on your computer.</Caption>
+        <NoticeCard
+          icon="device-desktop"
+          title="No computer yet"
+          detail="Autopilot runs on your computer. Add one to set it up."
+          action={{ label: 'Add a computer', onPress: openAddComputer }}
+        />
       </SettingsScreenLayout>
     );
 
@@ -292,24 +400,26 @@ export default function AutopilotPage() {
     <SettingsScreenLayout intro="Keeps your sessions going while you are away, on the computer below, until you turn it off.">
       {machines.length > 1 ? (
         <SettingsSection name="settings:autopilot:computer">
-          <SectionHeader title="Computer" />
-          {machines.map((entry) => (
-            <ChoiceRow
-              key={entry.id}
-              label={machineDisplayLabel(entry)}
-              selected={entry.id === machine.id}
-              onPress={() => setPickedId(entry.id)}
-            />
-          ))}
+          <PickerRow
+            label="Computer"
+            options={machines.map((entry) => ({ value: entry.id, label: machineDisplayLabel(entry) }))}
+            value={machine.id}
+            onChange={setPickedId}
+          />
         </SettingsSection>
       ) : null}
-      {error !== null ? <NoticeCard title="Autopilot didn't go through" detail={error} /> : null}
+      {error !== null ? (
+        <NoticeCard
+          tone="error"
+          title="Autopilot didn't go through"
+          detail={error}
+          action={view === null ? { label: 'Try again', onPress: () => void send({ op: 'read' }) } : null}
+        />
+      ) : null}
       {view === null ? (
         error === null ? (
           <Caption>Reading Autopilot…</Caption>
-        ) : (
-          <LinkRow title="Try again" onPress={() => void send({ op: 'read' })} />
-        )
+        ) : null
       ) : (
         <AutopilotBody
           machine={machine}
@@ -328,6 +438,86 @@ export default function AutopilotPage() {
     </SettingsScreenLayout>
   );
 }
+
+/** The sections of the page that fold, at most one open at a time. */
+type Fold = 'sessions' | 'limits' | 'supervisor' | 'log';
+
+/**
+ * The rows that pick one of a few choices open the shared pick-one sheet (`ActionSheet`), one at a time.
+ *
+ * CDXC:Autopilot 2026-12-01 DECISION: user (Q343, "Use the bottom sheet for the screen's other choices too?"):
+ * "yes". "When it asks a question", "When it asks permission" and "Removals Claude flags as dangerous" open the
+ * sheet like "GitHub commands"; the two switches that sat in the permission fold are rows of their own under it.
+ * "Which sessions", "Hard limits it may cross", "Supervisor and sweep" and "Log" hold lists and switches and stay
+ * folds.
+ */
+type Sheet = 'questions' | 'permission' | 'flagged' | 'ghCommands';
+
+/** The fold a Settings search result lands in, so it opens there. */
+function foldOf(section: string, label: string | undefined): Fold | null {
+  switch (section) {
+    case 'settings:autopilot:switch':
+      return label === 'Which sessions' ? 'sessions' : null;
+    case 'settings:autopilot:limits':
+      return 'limits';
+    case 'settings:autopilot:advanced':
+      return 'supervisor';
+    case 'settings:autopilot:log':
+      return 'log';
+    default:
+      return null;
+  }
+}
+
+/** A folded section's row: its title and current choice; a tap opens or closes it. */
+function FoldRow({
+  title,
+  value,
+  open,
+  onPress,
+}: {
+  title: string;
+  value: string;
+  open: boolean;
+  onPress: () => void;
+}) {
+  const styles = useSettingsStyles();
+  return (
+    <SettingsSearchAnchor label={title}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}: ${value}`}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        onPress={onPress}
+      >
+        <Text style={styles.rowLabel}>{title}</Text>
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
+        <Text style={[styles.chevron, { transform: [{ rotate: open ? '-90deg' : '90deg' }] }]}>›</Text>
+      </Pressable>
+    </SettingsSearchAnchor>
+  );
+}
+
+const QUESTION_VALUE: Record<QuestionChoice, string> = {
+  wait: 'Wait for me',
+  '0': 'Right away',
+  '5': '5 min',
+  '10': '10 min',
+  '15': '15 min',
+};
+const PERMISSION_VALUE: Record<PermissionChoice, string> = {
+  wait: 'Wait for me',
+  safe: 'Safe steps',
+  all: 'All but limits',
+};
+const SCOPE_VALUE: Record<Config['scope'], string> = {
+  all: 'Every session',
+  projects: 'Projects I pick',
+  sessions: 'Sessions I pick',
+};
 
 function AutopilotBody({
   machine,
@@ -349,11 +539,38 @@ function AutopilotBody({
   logLimit: number;
 }) {
   const { config } = view;
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  /*
+   * CDXC:Autopilot 2026-11-30 DECISION: User, on the phone Autopilot layouts page (Q274), picked "D. Sections that
+   * fold" for this screen being "very text heavy": the mode stays on top, then one row per setting showing its
+   * current choice; a tap opens it in place with its controls and full wording, one section open at a time.
+   * Supersedes the phone half of Q3038 ("the phone the same as the desktop") for this layout; the desktop keeps its
+   * own page until the user decides.
+   */
+  const focus = useSettingsSearchFocus();
+  const [open, setOpen] = useState<Fold | null>(() =>
+    focus === null ? null : foldOf(focus.section, focus.target?.label)
+  );
+  useEffect(() => {
+    if (focus === null) return;
+    const landed = foldOf(focus.section, focus.target?.label);
+    if (landed !== null) setOpen(landed);
+  }, [focus]);
+  const toggle = (fold: Fold) => setOpen((current) => (current === fold ? null : fold));
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  /** A sheet row's press: close the sheet, then save the pick when it differs. */
+  const pick = (changed: boolean, patch: Partial<Config>) => {
+    setSheet(null);
+    if (changed) set(patch);
+  };
   const minutes = Math.round(config.sweepSeconds / 60);
   const preset = presetOf(config);
   const question = questionChoice(config);
   const permission = permissionChoice(config);
+  const atOnce = answersAtOnce(view);
+  // Right away only on a computer that has it; an older one would save 10 minutes instead.
+  const questionChoices: readonly QuestionChoice[] = atOnce
+    ? ['wait', '0', '5', '10', '15']
+    : ['wait', '5', '10', '15'];
   const supervisorSession =
     typeof view.supervisor?.sessionId === 'string' &&
     view.supervisor.sessionId.length > 0 &&
@@ -370,6 +587,12 @@ function AutopilotBody({
       : config.scope === 'all'
         ? view.projects.filter((project) => !project.in)
         : [];
+  // Only the limits this computer knows: an older one has no switch for a newer limit.
+  const knownLimits = HARD_LIMITS.filter((limit) => limit.key in config.limits);
+  const allowedLimits = knownLimits.filter((limit) => config.limits[limit.key] === true).length;
+  const supervisorValue =
+    view.supervisorLabels?.supervisor.label ??
+    (config.supervisor === 'solHigh' ? 'GPT 6.1 Sol · High' : config.supervisor === 'opusMedium' ? 'Opus 5.5 · Medium' : 'Custom');
   return (
     <>
       <SettingsSection name="settings:autopilot:switch">
@@ -388,112 +611,128 @@ function AutopilotBody({
         <Caption>
           {preset === 'off'
             ? 'Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit. Careful and Full also answer for you.'
-            : `${PRESET_LINE[preset]} On since ${when(config.enabledAt)}, keeping ${view.watching.covered === 1 ? '1 session' : `${view.watching.covered} sessions`} going.`}
+            : `${preset === 'custom' ? PRESET_LINE[preset] : minuteFirst(PRESET_LINE[preset], atOnce)} On since ${when(config.enabledAt)}, keeping ${view.watching.covered === 1 ? '1 session' : `${view.watching.covered} sessions`} going.`}
         </Caption>
         {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): while Autopilot is off its page is
             this choice (and what it did); every choice under it shows once it is on. */}
         {config.enabled ? (
           <>
-            <SegmentedRow
-              label="Which sessions"
-              options={[
-                { value: 'all', label: 'Every session' },
-                { value: 'projects', label: 'Projects I pick' },
-                { value: 'sessions', label: 'Sessions I pick' },
-              ]}
-              value={config.scope}
-              onChange={(scope) => set({ scope })}
+            <SectionHeader title="Choices" />
+            <FoldRow
+              title="Which sessions"
+              value={SCOPE_VALUE[config.scope]}
+              open={open === 'sessions'}
+              onPress={() => toggle('sessions')}
             />
-            {projectRows.map((project) => (
-              <ToggleRow
-                key={project.projectId}
-                label={project.name}
-                detail={
-                  nameCount(project.name) > 1
-                    ? project.path
-                    : config.scope === 'all'
-                      ? 'Left out, with its worktrees. Switch on to put it back.'
-                      : undefined
-                }
-                value={project.in}
-                onValueChange={(on) => void send({ op: 'setProject', projectId: project.projectId, on })}
-              />
-            ))}
-            {view.sessions.map((session) => (
-              <ToggleRow
-                key={`${session.projectId}:${session.sessionId}`}
-                label={session.title}
-                detail={
-                  config.scope === 'all' && !session.on
-                    ? `${session.project}. Left out from its chat's Autopilot pill.`
-                    : session.project
-                }
-                value={session.on}
-                onValueChange={(on) =>
-                  void send({ op: 'setSession', projectId: session.projectId, sessionId: session.sessionId, on })
-                }
-              />
-            ))}
-            {config.scope === 'sessions' && view.sessions.length === 0 ? (
-              <Caption>Put a session in with the Autopilot pill in its chat.</Caption>
+            {open === 'sessions' ? (
+              <>
+                <SegmentedRow
+                  label="Which sessions"
+                  options={[
+                    { value: 'all', label: 'Every session' },
+                    { value: 'projects', label: 'Projects I pick' },
+                    { value: 'sessions', label: 'Sessions I pick' },
+                  ]}
+                  value={config.scope}
+                  onChange={(scope) => set({ scope })}
+                />
+                {projectRows.map((project) => (
+                  <ToggleRow
+                    key={project.projectId}
+                    label={project.name}
+                    detail={
+                      nameCount(project.name) > 1
+                        ? project.path
+                        : config.scope === 'all'
+                          ? 'Left out, with its worktrees. Switch on to put it back.'
+                          : undefined
+                    }
+                    value={project.in}
+                    onValueChange={(on) => void send({ op: 'setProject', projectId: project.projectId, on })}
+                  />
+                ))}
+                {view.sessions.map((session) => (
+                  <ToggleRow
+                    key={`${session.projectId}:${session.sessionId}`}
+                    label={session.title}
+                    detail={
+                      config.scope === 'all' && !session.on
+                        ? `${session.project}. Left out from its chat's Autopilot pill.`
+                        : session.project
+                    }
+                    value={session.on}
+                    onValueChange={(on) =>
+                      void send({ op: 'setSession', projectId: session.projectId, sessionId: session.sessionId, on })
+                    }
+                  />
+                ))}
+                {config.scope === 'sessions' && view.sessions.length === 0 ? (
+                  <Caption>Put a session in with the Autopilot pill in its chat.</Caption>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}
       </SettingsSection>
-      {config.enabled || view.log.length > 0 ? <Summary view={view} /> : null}
       {config.enabled ? (
         <>
-          <SettingsSection name="settings:autopilot:allowed">
-            <SectionHeader title="What it does" />
-            <Caption>
-              Stuck sessions: it carries on, interrupts a hung command, reloads, switches account and restarts an ended
-              terminal. Always.
-            </Caption>
-          </SettingsSection>
           <SettingsSection name="settings:autopilot:questions">
-            <SectionHeader title="When it asks a question" />
-            <SegmentedRow
-              label="When it asks a question"
-              options={[
-                { value: 'wait', label: 'Wait for me' },
-                { value: '5', label: '5 min' },
-                { value: '10', label: '10 min' },
-                { value: '15', label: '15 min' },
-              ]}
-              value={question}
-              onChange={(next) =>
-                set(
-                  next === 'wait'
-                    ? { answerQuestions: false }
-                    : { answerQuestions: true, answerAfterMinutes: Number(next) },
-                )
-              }
+            <FoldRow
+              title="When it asks a question"
+              value={QUESTION_VALUE[question]}
+              open={false}
+              onPress={() => setSheet('questions')}
             />
-            <Caption>
-              {question === 'wait'
-                ? 'Questions wait for you.'
-                : `After ${question} ${pluralWord(Number(question), 'minute', 'minutes')} without your answer, it picks each question's recommended choice. A question with none goes to the supervisor.`}
-            </Caption>
+            <ActionSheet
+              visible={sheet === 'questions'}
+              title="When it asks a question"
+              subtitle="After the time you pick without your answer, it picks each question's recommended choice. A question with none goes to the supervisor."
+              items={questionChoices.map((value) => ({
+                key: value,
+                label: QUESTION_VALUE[value],
+                ...(value === 'wait'
+                  ? { detail: 'Questions wait for you.' }
+                  : value === '0'
+                    ? { detail: 'As soon as a question shows.' }
+                    : {}),
+                selected: question === value,
+                onPress: () =>
+                  pick(
+                    question !== value,
+                    value === 'wait'
+                      ? { answerQuestions: false }
+                      : { answerQuestions: true, answerAfterMinutes: Number(value) },
+                  ),
+              }))}
+              onClose={() => setSheet(null)}
+            />
           </SettingsSection>
           <SettingsSection name="settings:autopilot:permission">
-            <SectionHeader title="When it asks permission" />
-            <SegmentedRow
-              label="When it asks permission"
-              options={[
-                { value: 'wait', label: 'Wait for me' },
-                { value: 'safe', label: 'Safe steps' },
-                { value: 'all', label: 'All but limits' },
-              ]}
-              value={permission}
-              onChange={(next) =>
-                set(
-                  next === 'wait'
-                    ? { answerApprovals: false }
-                    : { answerApprovals: true, tier: next === 'safe' ? 'decide' : 'everything' },
-                )
-              }
+            <FoldRow
+              title="When it asks permission"
+              value={PERMISSION_VALUE[permission]}
+              open={false}
+              onPress={() => setSheet('permission')}
             />
-            <Caption>{permissionLine(permission, config)}</Caption>
+            <ActionSheet
+              visible={sheet === 'permission'}
+              title="When it asks permission"
+              subtitle={readOnlyLine(config)}
+              items={(['wait', 'safe', 'all'] as const).map((value) => ({
+                key: value,
+                label: PERMISSION_VALUE[value],
+                detail: minuteFirst(PERMISSION_LINE[value], atOnce),
+                selected: permission === value,
+                onPress: () =>
+                  pick(
+                    permission !== value,
+                    value === 'wait'
+                      ? { answerApprovals: false }
+                      : { answerApprovals: true, tier: value === 'safe' ? 'decide' : 'everything' },
+                  ),
+              }))}
+              onClose={() => setSheet(null)}
+            />
             {/* Hidden while permission prompts wait for you (AGENTS.md, Q3107), and on a computer that
                 does not send the field yet. */}
             {permission !== 'wait' && config.readOnlyLeavePlan !== undefined ? (
@@ -513,24 +752,148 @@ function AutopilotBody({
               />
             ) : null}
           </SettingsSection>
+          {/* CDXC:Autopilot 2026-11-30 DECISION: user (Q258), "Yes, add it": the desktop's "Removals Claude flags as
+              dangerous" row on the phone, with its wording. Only All but limits hands these to the supervisor, so
+              the row shows only there, and only on a computer that sends the field. */}
+          {permission === 'all' && config.flaggedRemovals !== undefined ? (
+            <SettingsSection name="settings:autopilot:flagged">
+              <FoldRow
+                title="Removals Claude flags as dangerous"
+                value={config.flaggedRemovals === 'askSupervisor' ? 'Supervisor checks' : 'Leave for me'}
+                open={false}
+                onPress={() => setSheet('flagged')}
+              />
+              <ActionSheet
+                visible={sheet === 'flagged'}
+                title="Removals Claude flags as dangerous"
+                items={[
+                  {
+                    key: 'leaveForMe',
+                    label: 'Leave for me',
+                    detail: "Commands like rm -rf . that Claude's own safety check stops always wait for you.",
+                    selected: config.flaggedRemovals !== 'askSupervisor',
+                    onPress: () => pick(config.flaggedRemovals === 'askSupervisor', { flaggedRemovals: 'leaveForMe' }),
+                  },
+                  {
+                    key: 'askSupervisor',
+                    label: 'Approve dangerous commands after checking with supervisor model',
+                    detail: minuteFirst(
+                      "The supervisor checks the whole command first: it approves it, or declines it and tells the agent to do it another way. If the supervisor can't answer, the card waits for you.",
+                      atOnce,
+                    ),
+                    selected: config.flaggedRemovals === 'askSupervisor',
+                    onPress: () =>
+                      pick(config.flaggedRemovals !== 'askSupervisor', { flaggedRemovals: 'askSupervisor' }),
+                  },
+                ]}
+                onClose={() => setSheet(null)}
+              />
+            </SettingsSection>
+          ) : null}
           {/* The hard limits show and count only with All but limits (Q3033). */}
           {permission === 'all' ? (
             <SettingsSection name="settings:autopilot:limits">
-              <SectionHeader title="Hard limits it may cross" />
-              {HARD_LIMITS.map((limit) => (
-                <ToggleRow
-                  key={limit.key}
-                  label={limit.label}
-                  detail={limit.detail}
-                  value={config.limits[limit.key] === true}
-                  onValueChange={(on) => set({ limits: { [limit.key]: on } })}
-                />
-              ))}
-              <Caption>
-                Signing in, 2FA, identity checks and payments are never done: Autopilot leaves them for you with a note.
-              </Caption>
+              <FoldRow
+                title="Hard limits it may cross"
+                value={allowedLimits === 0 ? 'None' : `${allowedLimits} allowed`}
+                open={open === 'limits'}
+                onPress={() => toggle('limits')}
+              />
+              {open === 'limits' ? (
+                <>
+                  {knownLimits.map((limit) => (
+                    <ToggleRow
+                      key={limit.key}
+                      label={limit.label}
+                      detail={limit.detail}
+                      value={config.limits[limit.key] === true}
+                      onValueChange={(on) => set({ limits: { [limit.key]: on } })}
+                    />
+                  ))}
+                  <Caption>
+                    Signing in, 2FA, identity checks and payments are never done: Autopilot leaves them for you with a
+                    note.
+                  </Caption>
+                </>
+              ) : null}
             </SettingsSection>
           ) : null}
+          {/* Shown, like the hard limits above it, only with All but limits, and only on a computer that sends the
+              choice (CDXC:Autopilot 2026-12-01 at `GH_COMMANDS`). */}
+          {permission === 'all' && config.ghCommands !== undefined ? (
+            <SettingsSection name="settings:autopilot:gh-commands">
+              <FoldRow
+                title="GitHub commands"
+                value={GH_COMMANDS.find((choice) => choice.value === config.ghCommands)?.short ?? ''}
+                open={false}
+                onPress={() => setSheet('ghCommands')}
+              />
+              <ActionSheet
+                visible={sheet === 'ghCommands'}
+                title="GitHub commands"
+                subtitle={GH_COMMANDS_NOTE}
+                items={GH_COMMANDS.map((choice) => ({
+                  key: choice.value,
+                  label: choice.label,
+                  detail: minuteFirst(choice.detail, atOnce),
+                  selected: config.ghCommands === choice.value,
+                  onPress: () => pick(choice.value !== config.ghCommands, { ghCommands: choice.value }),
+                }))}
+                onClose={() => setSheet(null)}
+              />
+            </SettingsSection>
+          ) : null}
+          <SettingsSection name="settings:autopilot:advanced">
+            <FoldRow
+              title="Supervisor and sweep"
+              value={supervisorValue}
+              open={open === 'supervisor'}
+              onPress={() => toggle('supervisor')}
+            />
+            {open === 'supervisor' ? (
+              <>
+                {view.supervisorLabels !== undefined ? (
+                  <AutopilotSupervisorRows
+                    machine={machine}
+                    labels={view.supervisorLabels}
+                    limit={logLimit}
+                    onView={onView}
+                    onError={onError}
+                  />
+                ) : (
+                  <PickerRow
+                    label="Supervisor model"
+                    options={SUPERVISOR_CHOICES}
+                    value={config.supervisor === 'custom' ? null : config.supervisor}
+                    onChange={(value) => set({ supervisor: value })}
+                  />
+                )}
+                <Caption>The supervisor wakes only for judgment calls, on whichever of your accounts has room.</Caption>
+                {/* Only a computer that sends checkupMinutes has the check-up. */}
+                {config.checkupMinutes !== undefined ? (
+                  <>
+                    <PickerRow
+                      label="Supervisor check-up"
+                      options={CHECKUP_CHOICES.map((choice) => ({ value: choice.minutes, label: choice.label }))}
+                      value={config.checkupMinutes}
+                      onChange={(minutes) => set({ checkupMinutes: minutes })}
+                    />
+                    <Caption>
+                      Ghostex looks for sessions that seem stuck in ways its rules don't settle, and wakes the
+                      supervisor only when it finds one.
+                    </Caption>
+                  </>
+                ) : null}
+                <StepperRow
+                  label={`Look at every session every ${minutes} min`}
+                  value={`${minutes}`}
+                  canDecrease={minutes > 1}
+                  canIncrease={minutes < 10}
+                  onStep={(delta) => set({ sweepSeconds: (minutes + delta) * 60 })}
+                />
+              </>
+            ) : null}
+          </SettingsSection>
         </>
       ) : null}
       {/* Open supervisor: only once the computer reports a supervisor session; before that the desktop says
@@ -539,73 +902,20 @@ function AutopilotBody({
         <SettingsSection name="settings:autopilot:supervisor">
           <LinkRow
             title="Open supervisor"
-            description="Its chat, under Autopilot in Ghostex AI."
+            description="Its chat, also under the Autopilot tile next to your Spaces."
             onPress={() => openDeepLink(sessionDeepLink({ machineId: machine.id, sessionId: supervisorSession }))}
           />
         </SettingsSection>
       ) : null}
+      <SectionHeader title="Activity" />
       {config.enabled ? (
-        <SettingsSection name="settings:autopilot:advanced">
-          <SectionHeader title="Advanced" />
-          <LinkRow
-            title={advancedOpen ? 'Hide the supervisor and the sweep' : 'Supervisor and sweep'}
-            onPress={() => setAdvancedOpen((open) => !open)}
-          />
-          {advancedOpen ? (
-            <>
-              {view.supervisorLabels !== undefined ? (
-                <AutopilotSupervisorRows
-                  machine={machine}
-                  labels={view.supervisorLabels}
-                  limit={logLimit}
-                  onView={onView}
-                  onError={onError}
-                />
-              ) : (
-                <>
-                  <ChoiceRow
-                    label="Claude Opus 5.5 · Medium"
-                    selected={config.supervisor === 'opusMedium'}
-                    onPress={() => set({ supervisor: 'opusMedium' })}
-                  />
-                  <ChoiceRow
-                    label="Codex GPT 6.1 Sol · High"
-                    selected={config.supervisor === 'solHigh'}
-                    onPress={() => set({ supervisor: 'solHigh' })}
-                  />
-                </>
-              )}
-              <Caption>The supervisor wakes only for judgment calls, on whichever of your accounts has room.</Caption>
-              {/* Only a computer that sends checkupMinutes has the check-up. */}
-              {config.checkupMinutes !== undefined ? (
-                <>
-                  <SectionHeader title="Supervisor check-up" />
-                  {CHECKUP_CHOICES.map((choice) => (
-                    <ChoiceRow
-                      key={choice.minutes}
-                      label={choice.label}
-                      selected={config.checkupMinutes === choice.minutes}
-                      onPress={() => set({ checkupMinutes: choice.minutes })}
-                    />
-                  ))}
-                  <Caption>
-                    Ghostex looks for sessions that seem stuck in ways its rules don't settle, and wakes the supervisor
-                    only when it finds one.
-                  </Caption>
-                </>
-              ) : null}
-              <StepperRow
-                label={`Look at every session every ${minutes} min`}
-                value={`${minutes}`}
-                canDecrease={minutes > 1}
-                canIncrease={minutes < 10}
-                onStep={(delta) => set({ sweepSeconds: (minutes + delta) * 60 })}
-              />
-            </>
-          ) : null}
-        </SettingsSection>
+        <Caption>
+          Stuck sessions: it carries on, interrupts a hung command, reloads, switches account and restarts an ended
+          terminal. Always.
+        </Caption>
       ) : null}
-      <Log view={view} onMore={onMore} logLimit={logLimit} />
+      {config.enabled || view.log.length > 0 ? <Summary view={view} /> : null}
+      <Log view={view} onMore={onMore} logLimit={logLimit} open={open === 'log'} onToggle={() => toggle('log')} />
     </>
   );
 }
@@ -621,7 +931,6 @@ function Summary({ view }: { view: View_ }) {
   ];
   return (
     <SettingsSection name="settings:autopilot:summary">
-      <SectionHeader title="Summary" />
       <View style={[styles.row, { flexDirection: 'row', justifyContent: 'space-between' }]}>
         {tiles.map(([value, label]) => (
           <View key={label} style={{ alignItems: 'center', flex: 1 }}>
@@ -634,17 +943,28 @@ function Summary({ view }: { view: View_ }) {
   );
 }
 
-function Log({ view, onMore, logLimit }: { view: View_; onMore: () => void; logLimit: number }) {
+function Log({
+  view,
+  onMore,
+  logLimit,
+  open,
+  onToggle,
+}: {
+  view: View_;
+  onMore: () => void;
+  logLimit: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const styles = useSettingsStyles();
   const appearance = useAppearance();
   return (
     <SettingsSection name="settings:autopilot:log">
-      <SectionHeader title="Log" />
-      <Caption>Kept 30 days.</Caption>
-      {view.log.length === 0 ? (
+      <FoldRow title="Log" value="Kept 30 days" open={open} onPress={onToggle} />
+      {open && view.log.length === 0 ? (
         <Caption>Nothing yet. Each time Autopilot acts on a session, or leaves one for you, it shows here.</Caption>
       ) : null}
-      {view.log.map((entry, index) => (
+      {(open ? view.log : []).map((entry, index) => (
         <View key={`${entry.at}-${index}`} style={styles.row}>
           <View style={styles.linkText}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -666,7 +986,7 @@ function Log({ view, onMore, logLimit }: { view: View_; onMore: () => void; logL
           </View>
         </View>
       ))}
-      {view.log.length >= logLimit ? <LinkRow title="Show more" onPress={onMore} /> : null}
+      {open && view.log.length >= logLimit ? <LinkRow title="Show more" onPress={onMore} /> : null}
     </SettingsSection>
   );
 }

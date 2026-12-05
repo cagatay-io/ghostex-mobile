@@ -49,6 +49,7 @@ import GhostexSelectionMenuView from '../../modules/ghostex-native/src/GhostexSe
 import { IconPill } from '../chat/native/cards/ChatPills';
 import { MESSAGE_TEXT_SELECTABLE } from '../chat/native/transcript/messageSelection';
 import { useTranscriptTheme } from '../chat/native/transcript/theme';
+import ActionSheet from '../components/common/ActionSheet';
 import BottomSheet from '../components/common/BottomSheet';
 import KeyboardAvoidingContainer from '../components/common/keyboard/KeyboardAvoidingContainer';
 import { useKeyboardTop } from '../components/common/keyboard/keyboardFrame';
@@ -310,74 +311,53 @@ function VoicePickerSheet({ visible, onClose }: { visible: boolean; onClose: () 
   );
 }
 
-/** The speed list: 1× to 2×, the current one checked; picking one plays faster at once and saves it. */
+/**
+ * The speed list: 1× to 2×, the current one checked; picking one plays faster at once and saves it. The shared
+ * pick-one sheet, like every other list of a few choices (CDXC:Settings 2026-12-01 DECISION at `PickerRow` in
+ * screens/settings/SettingsControls.tsx). The voice list above keeps its own sheet: it opens scrolled to the
+ * current voice (CDXC:VoiceMode 2026-11-08 in voice/voiceList.ts), which the shared sheet does not do.
+ */
 function VoiceSpeedSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const appearance = useAppearance();
-  const styles = useMemo(() => createStyles(appearance), [appearance]);
   const current = useVoiceStore((state) => state.speed);
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
-      <Text style={styles.sheetTitle}>Speaking speed</Text>
-      {VOICE_SPEEDS.map((speed) => {
-        const checked = Math.abs(speed - current) < 0.01;
-        return (
-          <Pressable
-            key={speed}
-            accessibilityRole="radio"
-            accessibilityLabel={`${speedLabel(speed)} speed`}
-            accessibilityState={{ checked }}
-            style={({ pressed }) => [styles.sheetRow, pressed && styles.controlPressed]}
-            onPress={() => {
-              onClose();
-              setVoiceSpeed(speed);
-            }}
-          >
-            <View style={styles.sheetCheck}>
-              {checked ? <CheckGlyph size={18} color={appearance.foreground} strokeWidth={2.4} /> : null}
-            </View>
-            <Text style={styles.sheetRowLabel}>{speedLabel(speed)}</Text>
-          </Pressable>
-        );
-      })}
-    </BottomSheet>
+    <ActionSheet
+      visible={visible}
+      title="Speaking speed"
+      items={VOICE_SPEEDS.map((speed) => ({
+        key: String(speed),
+        label: speedLabel(speed),
+        selected: Math.abs(speed - current) < 0.01,
+        onPress: () => {
+          onClose();
+          setVoiceSpeed(speed);
+        },
+      }))}
+      onClose={onClose}
+    />
   );
 }
 
 /** The gear's sheet: the computer's call mode (`voiceAgentCallMode`), with each mode's pricing. */
 function VoiceSettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const appearance = useAppearance();
-  const styles = useMemo(() => createStyles(appearance), [appearance]);
   const current = useVoiceStore((state) => state.callMode);
   const live = useVoiceStore((state) => state.callModeLive);
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
-      <Text style={styles.sheetTitle}>Call mode</Text>
-      {VOICE_CALL_MODES.map((choice) => {
-        const checked = choice.mode === current;
-        return (
-          <Pressable
-            key={choice.mode}
-            accessibilityRole="radio"
-            accessibilityLabel={`${choice.label}. ${choice.detail}`}
-            accessibilityState={{ checked }}
-            style={({ pressed }) => [styles.sheetRow, styles.sheetRowTall, pressed && styles.controlPressed]}
-            onPress={() => {
-              onClose();
-              setCallMode(choice.mode);
-            }}
-          >
-            <View style={styles.sheetCheck}>
-              {checked ? <CheckGlyph size={18} color={appearance.foreground} strokeWidth={2.4} /> : null}
-            </View>
-            <View style={styles.sheetRowText}>
-              <Text style={styles.sheetChoiceLabel}>{choice.label}</Text>
-              <Text style={styles.sheetRowDetail}>{choice.detail}</Text>
-            </View>
-          </Pressable>
-        );
-      })}
-      <Text style={styles.sheetNote}>{voiceCallModeNote(live)}</Text>
-    </BottomSheet>
+    <ActionSheet
+      visible={visible}
+      title="Call mode"
+      subtitle={voiceCallModeNote(live)}
+      items={VOICE_CALL_MODES.map((choice) => ({
+        key: choice.mode,
+        label: choice.label,
+        detail: choice.detail,
+        selected: choice.mode === current,
+        onPress: () => {
+          onClose();
+          setCallMode(choice.mode);
+        },
+      }))}
+      onClose={onClose}
+    />
   );
 }
 

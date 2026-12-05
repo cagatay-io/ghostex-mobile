@@ -5,6 +5,11 @@ domain by its author under **CC0 1.0 Universal** (https://creativecommons.org/pu
 its OpenGameArt page. CC0 asks for no attribution; the app names the authors in Settings › Voice anyway (the Bossa Town
 page asks for credit).
 
+Only `calm-loop.m4a` is built into the app. The other five stay here as the source of the files phones download the
+first time a piece plays (Q5945, 2026-12-03): `downloads.json` lists each one's SHA-256 and size, the app checks a
+download against it, and the release tooling (`tooling/release-mobile/ota-export.sh`, `ota-publish.mjs` in the Ghostex
+repo) uploads these files to the update server from it. Change a file here and its entry there together.
+
 Pages and files read and downloaded on 2026-11-26. The licence is the uploader's statement on the page. The Bossa Town
 and Coffee House Bump pages were read again before their files were used: each page's "License(s)" field shows CC0
 alone, linked to the CC0 1.0 deed, for the one file the page offers.

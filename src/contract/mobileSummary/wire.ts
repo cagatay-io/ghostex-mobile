@@ -75,6 +75,8 @@ export type MobileSummaryWireSession = {
   coordinatorProjectId?: string;
   coordinatorSessionId?: string;
   coordinatorThreadState?: string;
+  /** A coordinator started it as a thread, also one on another computer (gxserver coordinators/user_lists.rs). */
+  startedByCoordinator?: boolean;
   /** On a coordinator: its threads on other computers (server/src/coordinators/remote_threads.rs); absent when none. */
   coordinatorRemoteThreads?: Array<{ serverId?: string; projectId?: string; sessionId?: string; threadState?: string }>;
   /** On a session linked to a lead (server/src/agents/lead_links): the lead's ids; absent otherwise. */
@@ -128,8 +130,8 @@ export type MobileSummaryWireSession = {
     app?: string;
     message?: string;
   };
-  /** Branch of the session's cwd; Copy Branch reads it (`GxserverPresentationSessionGitStatus`). */
-  gitStatus?: { branch?: string | null };
+  /** Branch and diff counts of the session's cwd (`GxserverPresentationSessionGitStatus`). */
+  gitStatus?: { branch?: string | null; additions?: number | null; deletions?: number | null };
   /** What a work-mode session is linked to (`GxserverPresentationSessionWork`); absent outside work mode. */
   work?: unknown;
   /** A Claude cloud session's record (`PresentationClaudeCloud`); absent for every other session. */
@@ -148,6 +150,10 @@ export type MobileSummaryWireSession = {
   blockedSince?: string;
   /** Why it is blocked, in the user's words; absent while it is not blocked. */
   blockedReason?: string;
+  /** Who handles the blocked red dot instead of the user (`coordinator`, the memory guard); absent while it alerts the user. */
+  blockedAlertedBy?: string;
+  /** Who heals the stuck red dot instead of the user (`coordinator`, Autopilot); absent while it is the user's. */
+  stuckHandledBy?: string;
   /** When an active usage quota resets (RFC3339, e.g. Antigravity CLI or Autopilot pool wait); absent otherwise. */
   quotaResetsAt?: string | number | null;
   /** Active quota wait state (`blocked` or `waiting`); absent otherwise. */

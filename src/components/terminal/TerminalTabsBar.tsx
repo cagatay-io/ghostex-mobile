@@ -9,7 +9,9 @@
  * one at its end), so the neighbour always peeks in (`stripScrollOffset`); that
  * happens on tap and after a close, so the track re-clamps immediately instead
  * of leaving a gap. One tab fills the strip, however narrow. Open tabs show no
- * status dot; only opening/failed/closed states get one.
+ * status dot; only opening/failed/closed states get one. Every tab shows its
+ * close button, so a tab closes without being switched to first; its title
+ * truncates to make room.
  *
  * Given the screen's tab drag (`drag`, `dragBar`) a tab held for a moment lifts and drags: to another place in this bar, to the
  * other side's bar, or onto the chat (`tabDrag/`). The other tabs slide to make room; the strip does not scroll while
@@ -77,10 +79,7 @@ function statusDotColor(state: TerminalTabState): string | null {
 type TabButtonProps = {
   tab: TerminalTab;
   selected: boolean;
-  /**
-   * Fills the track (equal-width tabs), else this many points wide. A scrolling strip shows the close
-   * button on the active tab only, so a tab peeking in at its edge shows its title, not a lone "x".
-   */
+  /** Fills the track (equal-width tabs), else this many points wide. */
   fill: boolean;
   width?: number;
   /** The ink over the header the strip stands in. */
@@ -109,7 +108,6 @@ function TabButton({
   slotRef,
 }: TabButtonProps) {
   const dotColor = statusDotColor(tab.state);
-  const showClose = fill || selected;
   const draggable = drag !== null && dragBar !== undefined;
   const held = drag?.held?.key === tab.sessionKey;
   const shifts = dragBar === undefined ? null : (drag?.shiftsFor(dragBar) ?? null);
@@ -151,11 +149,7 @@ function TabButton({
       <Pressable
         accessibilityRole="tab"
         accessibilityState={{ selected }}
-        style={[
-          styles.tab,
-          selected && { backgroundColor: colorWithOpacity(chrome.ink, 18) },
-          showClose ? null : styles.tabNoClose,
-        ]}
+        style={[styles.tab, selected && { backgroundColor: colorWithOpacity(chrome.ink, 18) }]}
         onPress={() => onSelect(tab.sessionKey)}
       >
         {dotColor !== null && <View style={[styles.statusDot, { backgroundColor: dotColor }]} />}
@@ -163,23 +157,22 @@ function TabButton({
           {tab.title}
         </Text>
       </Pressable>
-      {showClose ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Close ${tab.title}`}
-          hitSlop={6}
-          style={[
-            styles.closeButton,
-            {
-              backgroundColor: colorWithOpacity(chrome.ink, selected ? 16 : 12),
-              borderColor: colorWithOpacity(chrome.ink, 12),
-            },
-          ]}
-          onPress={() => onClose(tab.sessionKey)}
-        >
-          <CloseIcon size={11} color={colorWithOpacity(chrome.ink, 92)} strokeWidth={3} />
-        </Pressable>
-      ) : null}
+      {/* Every tab's close button, the active one's or not: a tap closes that tab where it is, without switching to it. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Close ${tab.title}`}
+        hitSlop={6}
+        style={[
+          styles.closeButton,
+          {
+            backgroundColor: colorWithOpacity(chrome.ink, selected ? 16 : 12),
+            borderColor: colorWithOpacity(chrome.ink, 12),
+          },
+        ]}
+        onPress={() => onClose(tab.sessionKey)}
+      >
+        <CloseIcon size={11} color={colorWithOpacity(chrome.ink, 92)} strokeWidth={3} />
+      </Pressable>
     </Animated.View>
   );
   return draggable ? <GestureDetector gesture={pan}>{slot}</GestureDetector> : slot;
@@ -442,10 +435,6 @@ const styles = StyleSheet.create({
     borderRadius: TAB_HEIGHT / 2,
     paddingLeft: 14,
     paddingRight: 32,
-  },
-  /** No close button on this tab (a scrolling strip's inactive tab): the title takes its room. */
-  tabNoClose: {
-    paddingRight: 14,
   },
   statusDot: {
     width: 6,

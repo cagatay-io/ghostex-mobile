@@ -15,9 +15,9 @@
  */
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import type { ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
+import type { Json, ProjectedMessage, QuietAnswers, QuietStretch, TranscriptItem } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
 import { WorkCardStack } from '../cards/WorkCards';
 import { SentAgentMessageCards } from './AgentMessageCards';
@@ -25,6 +25,8 @@ import { useNativeChatUi, useTranscriptEnv } from './context';
 import { DisclosureBody, FoldPlaceProvider } from './Disclosure';
 import { Glyph } from './icons';
 import { MessageRow } from './MessageRow';
+import { PlanCards } from './PlanCard';
+import { WorkflowCards } from './WorkflowCard';
 import { foldPart, keptParts, lineCards, type QuietLines } from './quietLines';
 import { QuietTurnContext } from './quietTurn';
 import { QuietLine, QuietStatusMark, type QuietSegment } from './quietWork';
@@ -33,6 +35,7 @@ import { AnswersUnderQuietLine } from './PageAnswersCard';
 import { useDisclosure } from './state';
 import { BoxedToolCards, InWorkingLine } from './ToolCard';
 import { TranscriptItemView } from './TranscriptItemRow';
+import { chatTextSheet } from './chatText';
 
 /** The space between a shut line and the reply that ends it (desktop `LINE_TO_REPLY`). */
 export const LINE_TO_REPLY = 8;
@@ -206,6 +209,8 @@ function KeptTail({ item, tail }: { item: TranscriptItem; tail: NonNullable<Quie
                 <QuestionExchangeCards exchanges={turn.questions} />
               )}
               <SentAgentMessageCards cards={turn.sent} />
+              <WorkflowCards ids={turn.helpers} />
+              <PlanCards plans={turn.plans as Json} />
               {turn.reply !== null ? <MessageRow message={turn.reply} /> : null}
             </View>
           );
@@ -327,6 +332,6 @@ function AnswersLine({ card, children }: { card: QuietAnswers; children: ReactNo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { minWidth: 0 },
 });

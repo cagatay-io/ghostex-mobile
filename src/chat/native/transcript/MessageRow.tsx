@@ -28,7 +28,7 @@ import { FOLDED_CALLS_INSET, ImageRow, ReadImageStrip, WithLoadingPictures } fro
 import { arr, obj, str } from './json';
 import { MessageLongPressContext } from './markdown/blockLongPress';
 import { messageMenuSelection } from './messageCopy';
-import { quietLineLift, useCardStackGap, useInnerGap } from './messageSpacing';
+import { RAIL_ROW_GAP, quietLineLift, useCardStackGap, useInnerGap } from './messageSpacing';
 import { ignoreHold, MESSAGE_TEXT_SELECTABLE, MessageSelection, messageMenuAccessibility } from './messageSelection';
 import { Markdown } from './markdown/Markdown';
 import {
@@ -47,8 +47,10 @@ import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
 import { InterAgentCard, SentAgentMessageCards } from './AgentMessageCards';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { estimatedLines, StartupDelivery, SuppressedRow, SystemCard } from './SystemRows';
+import { useChatGlassFills } from './glassFills';
 import { MESSAGE_PART_GAP, MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
 import { SideQuestionRow } from './SideQuestionRow';
 import { BoxedToolCards, InWorkingLine } from './ToolCard';
@@ -70,7 +72,9 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
+import { chatTextSheet } from './chatText';
 
 /** The gap below an agent's thinking at Message spacing Default (desktop `THINKING_GAP`). */
 const THINKING_GAP = 13;
@@ -146,6 +150,7 @@ function ApiErrorRow({ message }: { message: ProjectedMessage }) {
 function useMessageMenu(
   message: ProjectedMessage,
   actions: MessageMenuAction[] = [],
+  ownPrompt = false,
 ): ((selectedWords?: string) => void) | undefined {
   const selection = messageMenuSelection(message);
   return selection !== null
@@ -154,6 +159,7 @@ function useMessageMenu(
           selection,
           actions,
           message: true,
+          ownPrompt,
           ...(selectedWords !== undefined ? { selectedWords } : {}),
         })
     : undefined;
@@ -161,6 +167,7 @@ function useMessageMenu(
 
 function UserMessage({ message }: { message: ProjectedMessage }) {
   const { theme } = useTranscriptEnv();
+  const fills = useChatGlassFills(theme);
   const { chatTextStrength, chatLook, attaching } = useTranscriptFlags();
   // Your messages Band: brighter text than the agent's prose (`userMessageLook.tsx`).
   const textColor =
@@ -173,7 +180,8 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
   const collapsed = typeof message.collapsedText === 'string' ? message.collapsedText : '';
   const [open, toggle] = useDisclosure(disclosures, `prompt:${message.id}`);
   const shortened = collapsed.length > 0 && !open;
-  const openMenu = useMessageMenu(message, useUserMenuActions(message));
+  // The user's own words keep Save as Boost; a reply's do not (CDXC:Boosts 2026-12-03).
+  const openMenu = useMessageMenu(message, useUserMenuActions(message), true);
   // A slash command reads as one, in the chat's monospace (core `is_slash_command_line`).
   const prose = message.slashCommand === true ? (
     <Text
@@ -225,9 +233,9 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
           <DeliveryIndicator message={message} />
           {hasBody ? (
             openMenu === undefined ? (
-              <View style={[styles.bubble, { backgroundColor: theme.userBubble }]}>{content}</View>
+              <View style={[styles.bubble, { backgroundColor: fills.userBubble }]}>{content}</View>
             ) : (
-              <MessageSelection openMenu={openMenu} style={[styles.bubble, { backgroundColor: theme.userBubble }]}>
+              <MessageSelection openMenu={openMenu} style={[styles.bubble, { backgroundColor: fills.userBubble }]}>
                 <MessageLongPressContext.Provider value={openMenu}>{content}</MessageLongPressContext.Provider>
               </MessageSelection>
             )
@@ -416,7 +424,15 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
       ) : (
         <>
           {filesCard ? <MessageFiles message={message} /> : null}
-          {!toolsRendered ? <ToolRows message={message} /> : null}
+          {/* On an opened Quiet View line the files card and the calls' card sit the rail's gap
+              apart, as every other card there (desktop `transcript.rs`, `RAIL_ROW_GAP`). */}
+          {toolsRendered ? null : filesCard && boxedRows ? (
+            <View style={{ marginTop: RAIL_ROW_GAP - MESSAGE_PART_GAP }}>
+              <ToolRows message={message} />
+            </View>
+          ) : (
+            <ToolRows message={message} />
+          )}
         </>
       )}
       {/* Inside a turn's work fold the answered cards are hoisted onto the turn instead. Two one-line
@@ -445,6 +461,19 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
           }}
         >
           <WorkflowCards ids={message.workflows} />
+        </View>
+      ) : null}
+      {!inWorkFold && arr(message.plans).length > 0 ? (
+        <View
+          style={{
+            marginTop: cardStackMargin(
+              callsCard || questionCards || sentCards || gbotCards || arr(message.workflows).length > 0,
+              MESSAGE_PART_GAP,
+              cardGap,
+            ),
+          }}
+        >
+          <PlanCards plans={message.plans} />
         </View>
       ) : null}
       {hasReplyActions(message, flags.finalIds) ? <ReplyActions message={message} flush={flush} work={work} /> : null}
@@ -599,7 +628,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
       {open ? (
         <Animated.View
           entering={reduceMotion ? undefined : FadeIn.duration(FOLD_MS)}
-          style={[styles.boxedThoughtBody, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}
+          style={[styles.boxedThoughtBody, singleLineOpenBody(theme)]}
         >
           <View style={styles.boxedThoughtProse}>
             <NestedVerticalScroll
@@ -741,7 +770,7 @@ function PendingRow({ user }: { user: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   answersWithText: { gap: 8 },
   message: { gap: MESSAGE_PART_GAP, minWidth: 0 },
   afterWorkLine: { marginTop: -MESSAGE_PART_GAP },
@@ -783,7 +812,7 @@ const styles = StyleSheet.create({
   boxedThoughtHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   boxedThoughtLabel: { flexShrink: 0 },
   boxedThoughtPreview: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE, lineHeight: 20 },
-  boxedThoughtBody: { borderTopWidth: StyleSheet.hairlineWidth, minWidth: 0 },
+  boxedThoughtBody: { minWidth: 0 },
   boxedThoughtProse: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingTop: 10, paddingBottom: 11, minWidth: 0 },
   boxedThoughtPictures: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingBottom: 8 },
   promptColumn: { gap: 8 },

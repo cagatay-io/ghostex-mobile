@@ -7,7 +7,7 @@
  */
 
 import { Fragment, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { GroupedTurn, GroupedWorkItem, ProjectedMessage } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
@@ -35,6 +35,8 @@ import { QuietTurnMark, useQuietTurn } from './quietTurn';
 import { useDisclosure } from './state';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { WorkflowCards } from './WorkflowCard';
+import { PlanCards } from './PlanCard';
+import { chatTextSheet } from './chatText';
 
 /** The space between the parts of a finished turn's tail at Message spacing Default (desktop `PART_GAP` in completed_work_row.rs); Compact shrinks it (`innerGapOf`). */
 const PART_GAP = 10;
@@ -45,7 +47,7 @@ const HIDE_FILES = { inWorkFold: false, hideFileChanges: true };
 /** What a finished turn keeps out of its fold (desktop `WorkTail`). */
 export type WorkTail = Pick<
   GroupedTurn,
-  'id' | 'questions' | 'sentMessages' | 'gbotCards' | 'workflows' | 'artifacts' | 'final'
+  'id' | 'questions' | 'sentMessages' | 'gbotCards' | 'workflows' | 'plans' | 'artifacts' | 'final'
 >;
 
 /**
@@ -219,6 +221,9 @@ export function QuietTail({ tails, firstGap }: { tails: readonly WorkTail[]; fir
     if (arr(tail.workflows).some((id) => typeof id === 'string' && obj(workflowCards[id]) !== null)) {
       parts.push({ key: `workflows:${tail.id}`, node: <WorkflowCards ids={tail.workflows} />, card: false });
     }
+    if (arr(tail.plans).length > 0) {
+      parts.push({ key: `plans:${tail.id}`, node: <PlanCards plans={tail.plans} />, card: false });
+    }
     if (obj(tail.final) !== null) parts.push(row(tail.final!));
   }
   let aboveIsCard = false;
@@ -242,7 +247,7 @@ export function QuietTail({ tails, firstGap }: { tails: readonly WorkTail[]; fir
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { minWidth: 0 },
   groupedFiles: { paddingTop: 4, paddingBottom: 2 },
   groupedPictures: { paddingTop: 4 },

@@ -8,7 +8,7 @@
  * (server/src/session_links/) through the mobile summary's `links`.
  */
 
-import type { GhostexSessionLink, GhostexSessionLinks } from '../../contract/mobileSummary';
+import type { GhostexSession, GhostexSessionLink, GhostexSessionLinks } from '../../contract/mobileSummary';
 import type { WorkChipGlyph } from '../../components/sessions/workChipModel';
 import { SidebarPalette } from '../../theme/palette';
 
@@ -118,8 +118,52 @@ export function sessionLinkDetailLine(link: GhostexSessionLink): string {
         : link.review === 'changesRequested'
           ? 'Changes requested'
           : '';
+  const conflicts = link.conflicts && !link.finished ? `Conflicts with ${link.base.length > 0 ? link.base : 'its base'}` : '';
   const closedBy = link.source === 'closes' ? link.sourceLabel : '';
-  return [checks, review, closedBy].filter((part) => part.length > 0).join(' · ');
+  return [checks, conflicts, review, closedBy].filter((part) => part.length > 0).join(' · ');
+}
+
+/** Whether the second line is something to fix (failing checks or a conflict), drawn red (gx-core `detail_is_bad`). */
+export function sessionLinkDetailIsBad(link: GhostexSessionLink): boolean {
+  return !link.finished && (link.checks === 'failing' || link.conflicts);
+}
+
+function openPullRequest(link: GhostexSessionLink): boolean {
+  return link.kind === 'pullRequest' && !link.finished && !link.loading;
+}
+
+/**
+ * The PR buttons a links row offers (gx-core `offers_fix`, `offers_resolve`, `offers_merge_button`
+ * and `offers_pull_request_actions`; the two must agree).
+ *
+ * CDXC:SessionLinks 2026-12-03 DECISION:
+ * User (3 Dec options page, Q5915 "Phone": "Same on the phone now"). The phone's links sheet offers
+ * what the desktop's links list does: Fix and Resolve on the row (Q5910 "Buttons on the row"), a
+ * Merge button for a PR that is ready plus Merge or Ready, Close and Watch in the long-press menu
+ * (Q5911 "Merge button plus menu", Q5912 Watch "In the menu").
+ */
+export function sessionLinkPullRequestOffers(link: GhostexSessionLink): {
+  fix: boolean;
+  resolve: boolean;
+  merge: boolean;
+  actions: boolean;
+  draft: boolean;
+} {
+  const open = openPullRequest(link);
+  const draft = link.state === 'draft';
+  return {
+    fix: open && link.checks === 'failing',
+    resolve: open && link.conflicts,
+    merge:
+      open &&
+      !draft &&
+      !link.conflicts &&
+      link.checks !== 'failing' &&
+      link.checks !== 'pending' &&
+      link.review !== 'changesRequested',
+    actions: open,
+    draft,
+  };
 }
 
 /**
@@ -189,7 +233,7 @@ export function mostPressingLinkColor(links: readonly GhostexSessionLink[]): str
 
 /** How pressing an open link is, lowest first, and its colour (gx-core `SessionLink::pressing_rank`). */
 function pressingRank(link: GhostexSessionLink): { rank: number; color: string } {
-  return link.checks === 'failing' || link.review === 'changesRequested'
+  return link.checks === 'failing' || link.conflicts || link.review === 'changesRequested'
     ? { rank: 0, color: SidebarPalette.WORK_CLOSED }
     : link.review === 'reviewRequired' || link.checks === 'pending'
       ? { rank: 1, color: SidebarPalette.WORK_PENDING }
@@ -438,4 +482,88 @@ export function linkChipsThatFit(
     if (chips + pill <= available) return shown;
   }
   return 0;
+}
+
+/** One merged worktree belonging to a coordinator's thread, shown in the Links sheet (Q5672 Option B). */
+export type CoordinatorMergedWorktree = {
+  sessionId: string;
+  projectId: string;
+  branch: string;
+  prNumber: number | null;
+  keptReason: string | null;
+};
+
+/** A coordinator's merged worktrees waiting for Clean up / Keep, plus any auto-cleaned count for Undo. */
+export type CoordinatorMergedWorktrees = {
+  items: CoordinatorMergedWorktree[];
+  autoCleaned: number;
+  autoCleanedUndo: number;
+};
+
+const KEPT_REASON_WORDS: Record<string, string> = {
+  uncommitted: 'uncommitted changes',
+  ignored: 'ignored files',
+  hidden: 'hidden changes',
+  unmerged: 'unmerged commits',
+};
+
+/** Second line of a merged worktree row in the Links sheet: "#PR merged · Safe to remove" or "#PR merged · Kept: <reason>". */
+export function mergedWorktreeDetailLine(item: CoordinatorMergedWorktree): string {
+  const status =
+    item.keptReason !== null
+      ? `Kept: ${KEPT_REASON_WORDS[item.keptReason] ?? 'other reasons'}`
+      : 'Safe to remove';
+  return item.prNumber !== null ? `#${item.prNumber} merged · ${status}` : status;
+}
+
+/**
+ * A coordinator's merged worktrees on its computer, following the same rules as the desktop's
+ * `PresentationStore::coordinator_merged_worktrees` (`offerCleanup && offerCleanupAll`).
+ */
+export function coordinatorMergedWorktrees(
+  coordinator: GhostexSession,
+  machineSessions: readonly GhostexSession[],
+): CoordinatorMergedWorktrees {
+  const items: CoordinatorMergedWorktree[] = [];
+  let autoCleaned = 0;
+  let autoCleanedUndo = 0;
+  for (const session of machineSessions) {
+    if (session.sessionId === coordinator.sessionId && session.projectId === coordinator.projectId) continue;
+    if (
+      session.coordinatorProjectId !== coordinator.projectId ||
+      session.coordinatorSessionId !== coordinator.sessionId
+    ) {
+      continue;
+    }
+    const work = session.work;
+    if (work === undefined) continue;
+    if (work.offerCleanup && work.offerCleanupAll) {
+      const branch =
+        work.branch.trim() ||
+        (session.gitBranch ?? '').trim() ||
+        session.displayTitle.trim() ||
+        session.title.trim() ||
+        session.sessionId;
+      const keptReason = work.autoKept ?? (session.gitDirty === true ? 'uncommitted' : null);
+      items.push({
+        sessionId: session.sessionId,
+        projectId: session.projectId,
+        branch,
+        prNumber: work.pullRequestNumber,
+        keptReason,
+      });
+    }
+    if (work.autoCleaned !== null) {
+      autoCleaned += 1;
+      if (work.autoCleaned) autoCleanedUndo += 1;
+    }
+  }
+  items.sort((left, right) => {
+    const leftPr = left.prNumber ?? -1;
+    const rightPr = right.prNumber ?? -1;
+    if (leftPr !== rightPr) return rightPr - leftPr;
+    const branchCmp = left.branch.localeCompare(right.branch);
+    return branchCmp !== 0 ? branchCmp : left.sessionId.localeCompare(right.sessionId);
+  });
+  return { items, autoCleaned, autoCleanedUndo };
 }

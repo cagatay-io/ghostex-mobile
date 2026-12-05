@@ -509,6 +509,7 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
     quickActionsByProject: parseQuickActionsByProject(root.quickActionsByProject),
     globalQuickActions: globalQuickActionsSupported ? parseQuickActions(root.globalQuickActions) : [],
     globalQuickActionsSupported,
+    pinnedSidebarOrderSupported: isObject(root.capabilities) && root.capabilities.pinnedSidebarOrder === true,
     workspaceGroups,
     projectCollections: parseProjectCollections(root.sidebarProjectCollections),
     projectCollectionsState: isObject(root.sidebarProjectCollections) ? root.sidebarProjectCollections : null,
@@ -532,6 +533,7 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
     sidebarView: root.sidebarView === 'unified' ? 'unified' : 'project',
     unifiedWorkingSection: root.unifiedWorkingSection !== false,
     unifiedGroupByProject: root.unifiedGroupByProject === true,
+    groupSessionsByTags: root.groupSessionsByTags === true,
     unifiedProjectOrder: Array.isArray(root.unifiedProjectOrder)
       ? root.unifiedProjectOrder.filter((key): key is string => typeof key === 'string')
       : [],
@@ -552,6 +554,12 @@ function normalizeRoot(root: JsonObject): GhostexMobileSummary {
       root.unifiedSessionOrder === 'alphabetical' || root.unifiedSessionOrder === 'created'
         ? root.unifiedSessionOrder
         : 'recent',
+    projectSessionOrder:
+      root.projectSessionOrder === 'alphabetical' ||
+      root.projectSessionOrder === 'created' ||
+      root.projectSessionOrder === 'manual'
+        ? root.projectSessionOrder
+        : 'recent',
     capabilities: parseCapabilities(root.capabilities),
   };
 }
@@ -562,6 +570,7 @@ function parseCapabilities(value: unknown): GhostexSummaryCapabilities {
   return {
     awaitingAnswer: boolValue(flags, 'awaitingAnswer', false),
     attentionNotificationId: boolValue(flags, 'attentionNotificationId', false),
+    projectSessionOrder: boolValue(flags, 'projectSessionOrder', false),
   };
 }
 

@@ -259,6 +259,14 @@ const GLYPHS = {
   },
   'switch-horizontal': { paths: ['M16 3l4 4l-4 4', 'M10 7l10 0', 'M8 13l-4 4l4 4', 'M4 17l9 0'] },
   refresh: { paths: ['M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4'] },
+  /** Save to Markdown on a plan card (desktop `titlebar/device-floppy.svg`). */
+  'device-floppy': {
+    paths: [
+      'M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2',
+      'M12 14m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M14 4l0 4l-6 0l0 -4',
+    ],
+  },
   copy: {
     paths: [
       'M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666',
@@ -267,6 +275,8 @@ const GLYPHS = {
   },
   /** The Autopilot pill (desktop `titlebar/plane.svg`). */
   plane: { paths: ['M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2 -7h-4l-2 2h-3l2 -4l-2 -4h3l2 2h4l-2 -7h3z'] },
+  /** What Autopilot declined or left for you (desktop `titlebar/ban.svg`). */
+  ban: { paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M5.7 5.7l12.6 12.6'] },
   /** A GitHub PR or issue on a work item card (desktop `titlebar/brand-github.svg`). */
   'brand-github': {
     paths: [
@@ -550,6 +560,13 @@ const GLYPHS = {
   moon: {
     paths: ['M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008'],
   },
+  sun: {
+    paths: [
+      'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
+      'M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7',
+    ],
+  },
+  search: { paths: ['M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M21 21l-6 -6'] },
   'mail-check': {
     paths: [
       'M11 19h-6a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v6',

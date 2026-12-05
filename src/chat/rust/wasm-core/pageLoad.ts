@@ -65,6 +65,39 @@ export function pageFromUpdate(
   return localAssets[pages[0].key] ?? null;
 }
 
+/** expo-asset names the copies it makes in the cache folder `ExponentAsset-<md5>.<type>` (Android and iOS). */
+const EXPO_ASSET_CACHE_PREFIX = 'ExponentAsset-';
+
+/**
+ * True when `uri` is expo-asset's copy in the cache folder, which the system may delete while the
+ * app runs (pageFile.ts keeps its own copy of such a page). A page from a downloaded update or the
+ * iOS app bundle is named otherwise and loads where it is.
+ */
+export function pageIsCacheCopy(uri: string): boolean {
+  return uri.startsWith('file:') && uriBasename(uri).startsWith(EXPO_ASSET_CACHE_PREFIX);
+}
+
+/**
+ * The kept copy's file name for expo-asset's cache copy `uri`: `chat-core-<md5>.html`, the same
+ * hash expo-asset named its copy by (the page's content hash), so a new page never reuses an old copy.
+ */
+export function keptPageName(uri: string): string {
+  const id = uriBasename(uri).slice(EXPO_ASSET_CACHE_PREFIX.length).replace(/\.html?$/i, '');
+  return `chat-core-${id.replace(/[^A-Za-z0-9_-]/g, '') || 'page'}.html`;
+}
+
+/**
+ * True when a failed load says the file is not there: Chromium's net::ERR_FILE_NOT_FOUND (Android
+ * reports it as code -1, or as WebViewClient.ERROR_FILE_NOT_FOUND, -14) or WebKit's
+ * NSURLErrorFileDoesNotExist (-1100).
+ */
+export function isFileNotFoundError(error: PageLoadError | null | undefined): boolean {
+  if (error == null) return false;
+  if (typeof error.description === 'string' && error.description.includes('ERR_FILE_NOT_FOUND')) return true;
+  if (error.code === -14 && error.domain !== 'NSURLErrorDomain') return true;
+  return error.code === -1100 && error.domain === 'NSURLErrorDomain';
+}
+
 /** One line for the log and the chat: "error -1101 (NSURLErrorDomain: …) loading <name>, a folder". */
 export function describeLoadError(error: PageLoadError | null | undefined, uri: string, kind: PagePathKind): string {
   const parts: string[] = [];
@@ -118,10 +151,21 @@ export class PageRestarts {
   }
 }
 
-/** What a chat draws when the chat core's page could not start, with the reason it gave. */
-export function coreUnavailableMessage(reason: string | null | undefined): string {
+/**
+ * The ChatCoreError code for a page the app could not copy into its documents folder (pageFile.ts):
+ * closing the chat cannot help there, so its message asks for an app restart.
+ */
+export const PAGE_COPY_FAILED_CODE = 'pageCopyFailed';
+
+/**
+ * What a chat draws when the chat core's page could not start, with the reason it gave. With
+ * `restartApp` (the page's file could not be copied) it asks for an app restart instead.
+ */
+export function coreUnavailableMessage(
+  reason: string | null | undefined,
+  { restartApp = false }: { restartApp?: boolean } = {},
+): string {
   const detail = reason?.trim();
-  return detail
-    ? `The chat engine couldn't start. ${detail} Close the chat and open it again.`
-    : "The chat engine couldn't start. Close the chat and open it again.";
+  const next = restartApp ? 'Restart the app: swipe it away and open it again.' : 'Close the chat and open it again.';
+  return detail ? `The chat engine couldn't start. ${detail} ${next}` : `The chat engine couldn't start. ${next}`;
 }

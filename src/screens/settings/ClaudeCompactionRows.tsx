@@ -14,9 +14,27 @@
  * Ghostex compacts at before carrying a session on (server/src/carry_on_compaction.rs). A computer whose Ghostex is older answers `notFound`: the section says to update it.
  * SEE-ALSO: server/src/agents/claude_idle_compaction.rs (where the user's decision is),
  * apps/desktop/src/app/window/settings_modal/tabs/agents/claude_context.rs.
+ *
+ * CDXC:AgentProviders 2026-11-30 DECISION:
+ * User (W58 Q283, "Add on phone"): the Compact idle chats switches of the agents Ghostex compacts
+ * itself (Antigravity, OpenCode, Grok Build: `antigravityIdleCompaction`, `opencodeIdleCompaction`,
+ * `grokIdleCompaction`) sit under the Claude Code rows, for the same computer, read from the same
+ * endpoint and saved the same way. A computer whose Ghostex predates them does not return them, and
+ * the group is not shown for it.
+ * SEE-ALSO: server/src/agents/idle_compaction.rs (where the user's decision is),
+ * apps/desktop/src/app/window/settings_modal/tabs/agents/idle_compaction.rs.
+ *
+ * CDXC:AgentProviders 2026-11-30 DECISION:
+ * User (W58 Q303, "Phone too", after Q290 on the desktop: "it's not clear that this setting is global
+ * ... we need to do "inherit (200k)" for example by default and then you can change it for each
+ * agent"): the shared Compact chats above has its own Every agent group above the Claude Code rows,
+ * and each agent that compacts idle chats (Claude Code, Antigravity, OpenCode, Grok Build) has its
+ * own size under its switch, Inherit first with the shared size beside it. An agent's size is hidden
+ * while its Compact idle chats is off, and not shown for a computer whose Ghostex does not return
+ * it. Supersedes the shared size sitting under the Claude Code header (Q3239).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import ActionSheet from '../../components/common/ActionSheet';
@@ -32,13 +50,13 @@ import {
 import { useAppearance } from '../../theme/useAppearance';
 import {
   Caption,
-  LinkRow,
   NoticeCard,
   SectionHeader,
   SegmentedRow,
   ToggleRow,
   useSettingsStyles,
 } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -54,6 +72,9 @@ const ONLY_ABOVE_OPTIONS = [
 
 type OnlyAbove = (typeof ONLY_ABOVE_OPTIONS)[number]['value'];
 
+/** An agent's own size: the shared one, or one of the sizes. */
+type OwnAbove = 'inherit' | OnlyAbove;
+
 type Values = {
   claudeIdleCompaction: boolean;
   claudeIdleCompactAbove: OnlyAbove;
@@ -62,24 +83,63 @@ type Values = {
   claudeOneHourPromptCache: boolean;
   /** Null: the computer's Ghostex predates the switch, so the row is not shown. */
   compactWorkersBeforeReturn: boolean | null;
+  /** Null: the computer's Ghostex predates the switch, so the row is not shown. */
+  antigravityIdleCompaction: boolean | null;
+  opencodeIdleCompaction: boolean | null;
+  grokIdleCompaction: boolean | null;
+  /** Null: the computer's Ghostex predates the agent's own size, so the row is not shown. */
+  claudeCodeIdleCompactAbove: OwnAbove | null;
+  /** Suggested prompts (`claudePromptSuggestions`). Null: the computer's Ghostex predates it, so the row is not shown. */
+  claudePromptSuggestions: boolean | null;
+  antigravityIdleCompactAbove: OwnAbove | null;
+  opencodeIdleCompactAbove: OwnAbove | null;
+  grokIdleCompactAbove: OwnAbove | null;
 };
 
-type Loaded = { kind: 'loading' } | { kind: 'values'; values: Values } | { kind: 'failed'; message: string };
+/** The agents Ghostex compacts itself, in the desktop's order, with their desktop row titles. */
+const OTHER_AGENT_SWITCHES = [
+  {
+    key: 'antigravityIdleCompaction',
+    label: 'Compact idle Antigravity chats',
+    sizeKey: 'antigravityIdleCompactAbove',
+    sizeLabel: 'Compact Antigravity chats above',
+  },
+  {
+    key: 'opencodeIdleCompaction',
+    label: 'Compact idle OpenCode chats',
+    sizeKey: 'opencodeIdleCompactAbove',
+    sizeLabel: 'Compact OpenCode chats above',
+  },
+  {
+    key: 'grokIdleCompaction',
+    label: 'Compact idle Grok Build chats',
+    sizeKey: 'grokIdleCompactAbove',
+    sizeLabel: 'Compact Grok Build chats above',
+  },
+] as const;
+
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'values'; values: Values }
+  | { kind: 'outdated' }
+  | { kind: 'failed'; message: string };
 
 function onlyAbove(value: unknown): OnlyAbove {
   return ONLY_ABOVE_OPTIONS.find((option) => option.value === String(value))?.value ?? '200000';
 }
 
+/** An agent's own size as the computer returns it; null when it returns none. */
+function ownAbove(value: unknown): OwnAbove | null {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  return ONLY_ABOVE_OPTIONS.find((option) => option.value === String(value))?.value ?? 'inherit';
+}
+
 async function readValues(machine: MachineRecord): Promise<Loaded> {
   const answer = await chatMachineLink(machine).rpc('readClaudeCompaction', {}, CALL_TIMEOUT_MS);
   if (answer.error !== null) {
-    return {
-      kind: 'failed',
-      message:
-        answer.error.code === 'notFound'
-          ? `Update Ghostex on ${machineDisplayLabel(machine)} to change these from the phone.`
-          : answer.error.message,
-    };
+    // A computer whose Ghostex predates these settings: an update card, not a read error (Try again can't help).
+    if (answer.error.code === 'notFound') return { kind: 'outdated' };
+    return { kind: 'failed', message: answer.error.message };
   }
   const result = (answer.result ?? {}) as Record<string, unknown>;
   return {
@@ -92,6 +152,16 @@ async function readValues(machine: MachineRecord): Promise<Loaded> {
       claudeOneHourPromptCache: result.oneHourPromptCache === true,
       compactWorkersBeforeReturn:
         typeof result.compactWorkersBeforeReturn === 'boolean' ? result.compactWorkersBeforeReturn : null,
+      antigravityIdleCompaction:
+        typeof result.antigravityIdleCompaction === 'boolean' ? result.antigravityIdleCompaction : null,
+      opencodeIdleCompaction:
+        typeof result.opencodeIdleCompaction === 'boolean' ? result.opencodeIdleCompaction : null,
+      grokIdleCompaction: typeof result.grokIdleCompaction === 'boolean' ? result.grokIdleCompaction : null,
+      claudeCodeIdleCompactAbove: ownAbove(result.claudeCodeIdleCompactAbove),
+      claudePromptSuggestions: typeof result.promptSuggestions === 'boolean' ? result.promptSuggestions : null,
+      antigravityIdleCompactAbove: ownAbove(result.antigravityIdleCompactAbove),
+      opencodeIdleCompactAbove: ownAbove(result.opencodeIdleCompactAbove),
+      grokIdleCompactAbove: ownAbove(result.grokIdleCompactAbove),
     },
   };
 }
@@ -158,29 +228,40 @@ export function ClaudeCompactionRows() {
     });
   };
 
+  const sharedLabel =
+    loaded.kind === 'values'
+      ? (ONLY_ABOVE_OPTIONS.find((option) => option.value === loaded.values.claudeIdleCompactAbove)?.label ?? '200K')
+      : '200K';
+
   return (
     <>
-      <SectionHeader title="Claude Code" />
+      <SectionHeader title="Every agent" />
       {machines.length > 1 ? <ComputerRow machine={machine} machines={machines} onPick={setPickedId} /> : null}
       {loaded.kind === 'loading' ? <Caption>Reading {machineDisplayLabel(machine)}'s settings…</Caption> : null}
+      {loaded.kind === 'outdated' ? (
+        <UpdateComputerCard
+          machineId={machine.id}
+          detail={`Ghostex on ${machineName(machine)} is too old to change these from the phone.`}
+        />
+      ) : null}
       {loaded.kind === 'failed' ? (
-        <>
-          <Caption>{loaded.message}</Caption>
-          <LinkRow title="Try again" onPress={() => load()} />
-        </>
+        <NoticeCard
+          tone="error"
+          title="Couldn't read these settings"
+          detail={loaded.message}
+          action={{ label: 'Try again', onPress: () => load() }}
+        />
       ) : null}
       {loaded.kind === 'values' ? (
         <>
-          <ToggleRow
-            label="Compact idle chats before the prompt cache expires"
-            value={loaded.values.claudeIdleCompaction}
-            onValueChange={(next) => change({ claudeIdleCompaction: next })}
-          />
-          {/* Shown always: the size also decides which sessions Ghostex compacts before carrying them on
-              (CDXC:AgentProviders 2026-11-14 in server/src/carry_on_compaction.rs, Q3239). */}
+          {/* The caption comes first: the sizes have no label of their own on screen. */}
           <Caption>
-            Compact chats above: the size at which Claude Code compacts an idle chat, and Ghostex offers to compact
-            before sending or compacts a session before carrying it on after a restart or a usage-limit reset.
+            Compact chats above: the size at which a chat counts as long, for every agent. An idle chat is compacted,
+            and Ghostex offers to compact before sending or compacts a session before carrying it on after a restart
+            or a usage-limit reset.
+            {loaded.values.claudeCodeIdleCompactAbove !== null
+              ? ' An agent below can have its own size for its idle compaction; Inherit follows this one.'
+              : ''}
           </Caption>
           <SegmentedRow
             label="Compact chats above"
@@ -188,6 +269,20 @@ export function ClaudeCompactionRows() {
             value={loaded.values.claudeIdleCompactAbove}
             onChange={(next) => change({ claudeIdleCompactAbove: next })}
           />
+          <SectionHeader title="Claude Code" />
+          <ToggleRow
+            label="Compact idle chats before the prompt cache expires"
+            value={loaded.values.claudeIdleCompaction}
+            onValueChange={(next) => change({ claudeIdleCompaction: next })}
+          />
+          {loaded.values.claudeCodeIdleCompactAbove !== null && loaded.values.claudeIdleCompaction ? (
+            <OwnSizeRow
+              label="Compact Claude Code chats above"
+              value={loaded.values.claudeCodeIdleCompactAbove}
+              sharedLabel={sharedLabel}
+              onChange={(next) => change({ claudeCodeIdleCompactAbove: next })}
+            />
+          ) : null}
           {/* CDXC:SessionChat 2026-11-22 DECISION in packages/gx-chat-core/src/composer/compact_prompt.rs: on by default (Q4396). */}
           {loaded.values.offerCompactBeforeSending !== null ? (
             <ToggleRow
@@ -219,9 +314,115 @@ export function ClaudeCompactionRows() {
             cache has expired offers to compact it first to save usage. Saved on {machineDisplayLabel(machine)};
             applies to Claude sessions started or resumed after you change it.
           </Caption>
+          {/* CDXC:SessionChat 2026-12-03 DECISION in server/src/agents/claude_prompt_suggestions.rs (Q5936): on by default,
+              and Ghostex's value wins over Claude Code's own setting. The pill's Disable suggested prompts saves the same key
+              (chat/native/cards/SuggestedPromptPill.tsx). */}
+          {loaded.values.claudePromptSuggestions !== null ? (
+            <>
+              <ToggleRow
+                label="Suggested prompts"
+                value={loaded.values.claudePromptSuggestions}
+                onValueChange={(next) => change({ claudePromptSuggestions: next })}
+              />
+              <Caption>
+                After each reply in a Native Claude chat, Claude guesses your next message and the chat shows it as a pill
+                above the chat box: tap it to put it in the box, swipe it away, or hold it for options. Ghostex turns them
+                on or off whatever Claude Code's own setting says. Saved on {machineDisplayLabel(machine)}; turning it off
+                hides them within about half a minute, turning it on applies to Claude sessions started or resumed after
+                you change it.
+              </Caption>
+            </>
+          ) : null}
+          {OTHER_AGENT_SWITCHES.some((row) => loaded.values[row.key] !== null) ? (
+            <>
+              <SectionHeader title="Other agents" />
+              {OTHER_AGENT_SWITCHES.map((row) => {
+                const value = loaded.values[row.key];
+                const size = loaded.values[row.sizeKey];
+                return value === null ? null : (
+                  <Fragment key={row.key}>
+                    <ToggleRow
+                      label={row.label}
+                      value={value}
+                      onValueChange={(next) => change({ [row.key]: next } as Partial<Values>)}
+                    />
+                    {size !== null && value ? (
+                      <OwnSizeRow
+                        label={row.sizeLabel}
+                        value={size}
+                        sharedLabel={sharedLabel}
+                        onChange={(next) => change({ [row.sizeKey]: next } as Partial<Values>)}
+                      />
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+              <Caption>
+                Antigravity, OpenCode and Grok Build don't compact an idle chat themselves, so Ghostex does it: a
+                chat at or above its Compact chats above that has been idle for 25 minutes is compacted once, so
+                your next message doesn't re-read the whole chat. Auto Sleep waits for it. Saved on{' '}
+                {machineDisplayLabel(machine)}.
+              </Caption>
+            </>
+          ) : null}
         </>
       ) : null}
     </>
+  );
+}
+
+/** An agent's own Compact chats above: its value on the row, and a sheet with Inherit and the sizes. */
+function OwnSizeRow({
+  label,
+  value,
+  sharedLabel,
+  onChange,
+}: {
+  label: string;
+  value: OwnAbove;
+  /** The shared size as its segment reads ("200K"), shown beside Inherit. */
+  sharedLabel: string;
+  onChange: (value: OwnAbove) => void;
+}) {
+  const styles = useSettingsStyles();
+  const appearance = useAppearance();
+  const [open, setOpen] = useState(false);
+  const options: readonly { value: OwnAbove; label: string }[] = [
+    { value: 'inherit', label: `Inherit (${sharedLabel})` },
+    ...ONLY_ABOVE_OPTIONS,
+  ];
+  const current = options.find((option) => option.value === value)?.label ?? options[0].label;
+  return (
+    <SettingsSearchAnchor label={label}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${current}`}
+        accessibilityHint="Picks another size"
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.row, local.computer, pressed && styles.rowPressed]}
+      >
+        {/* The weight of a switch row with a second line, so it reads as part of the switch above it. */}
+        <View style={styles.rowText}>
+          <Text style={styles.cardLabel}>{label}</Text>
+          <Text style={styles.linkDescription}>{current}</Text>
+        </View>
+        <Text style={[styles.chevron, { color: appearance.muted }]}>⌄</Text>
+      </Pressable>
+      <ActionSheet
+        visible={open}
+        title={label}
+        items={options.map((option) => ({
+          key: option.value,
+          label: option.label,
+          selected: option.value === value,
+          onPress: () => {
+            setOpen(false);
+            if (option.value !== value) onChange(option.value);
+          },
+        }))}
+        onClose={() => setOpen(false)}
+      />
+    </SettingsSearchAnchor>
   );
 }
 
@@ -242,7 +443,7 @@ function ComputerRow({
     <SettingsSearchAnchor label="Claude Code computer">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Claude Code settings for ${machineDisplayLabel(machine)}`}
+        accessibilityLabel={`Settings for ${machineDisplayLabel(machine)}`}
         accessibilityHint="Picks another computer"
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.row, local.computer, pressed && styles.rowPressed]}
@@ -251,16 +452,17 @@ function ComputerRow({
           <Text style={styles.linkTitle}>{machineDisplayLabel(machine)}</Text>
           <Text
             style={styles.linkDescription}
-          >{`The Claude Code settings below are saved on ${machineName(machine)}`}</Text>
+          >{`The settings below are saved on ${machineName(machine)}`}</Text>
         </View>
         <Text style={[styles.chevron, { color: appearance.muted }]}>⌄</Text>
       </Pressable>
       <ActionSheet
         visible={open}
-        title="Change Claude Code settings on"
+        title="Change settings on"
         items={machines.map((entry) => ({
           key: entry.id,
-          label: `${entry.id === machine.id ? '✓ ' : ''}${machineDisplayLabel(entry)}`,
+          label: machineDisplayLabel(entry),
+          selected: entry.id === machine.id,
           onPress: () => {
             setOpen(false);
             onPick(entry.id);

@@ -106,6 +106,16 @@ const GLYPHS = {
     ],
   },
   'arrow-up': { paths: ['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6'] },
+  // A question's Reply in chat box (transcript/ReplySheet.tsx), Tabler `message-plus` as `cards/icons.tsx` has it.
+  'message-plus': {
+    paths: [
+      'M8 9h8',
+      'M8 13h6',
+      'M12.01 18.594l-4.01 2.406v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v5.5',
+      'M16 19h6',
+      'M19 16v6',
+    ],
+  },
   'player-stop-filled': {
     paths: ['M17 4h-10a3 3 0 0 0 -3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3 -3v-10a3 3 0 0 0 -3 -3z'],
     filled: true,
@@ -336,6 +346,13 @@ const GLYPHS = {
   },
   moon: { paths: ['M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008'] },
   'switch-horizontal': { paths: ['M16 3l4 4l-4 4', 'M10 7l10 0', 'M8 13l-4 4l4 4', 'M4 17l9 0'] },
+  rocket: {
+    paths: [
+      'M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3',
+      'M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3',
+      'M14 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0',
+    ],
+  },
   maximize: {
     paths: [
       'M4 8v-2a2 2 0 0 1 2 -2h2',

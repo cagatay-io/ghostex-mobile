@@ -28,6 +28,7 @@ import { resolveAgentIconId, type GhostexAgentLauncher, type GhostexSession } fr
 import { SessionCopy } from '../../copy';
 import { decodeBase64Utf8, readRemoteFiles } from '../../docs/remoteFiles';
 import { ensureConnected } from '../../inventory/client';
+import { saveTerminalView } from '../../terminal/terminalHold';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { execRemoteScript } from '../../remote/commands';
@@ -64,7 +65,12 @@ export function sessionTitle(machineId: string, sessionId: string): string {
 }
 
 /** Opens (or re-selects) a session's tab, which puts that session's chat on screen. */
-export async function openSessionTab(machine: MachineConnectionTarget, sessionId: string, projectId: string): Promise<void> {
+export async function openSessionTab(
+  machine: MachineConnectionTarget,
+  sessionId: string,
+  projectId: string,
+  terminal = false,
+): Promise<void> {
   const record = machineRecordFor(machine.id);
   if (record !== null) await useInventoryStore.getState().refreshMachine(record);
   const title = sessionRecord(machine.id, sessionId)?.displayTitle;
@@ -73,6 +79,7 @@ export async function openSessionTab(machine: MachineConnectionTarget, sessionId
     projectId,
     ...(title !== undefined && title.length > 0 ? { title } : {}),
   });
+  if (terminal) saveTerminalView(sessionKey);
   useTerminalStore.getState().selectTab(sessionKey);
 }
 
@@ -88,7 +95,9 @@ export async function openForkBranch(machine: MachineConnectionTarget, params: u
   const sessionId = text('sessionId');
   if (projectId.length === 0 || sessionId.length === 0) throw new Error('The branch has no session.');
   if (text('lifecycleState') === 'stopped') await runGhostexCli(machine, wakeSessionCommand(sessionId, projectId));
-  await openSessionTab(machine, sessionId, projectId);
+  // A relayed card's Open terminal (`view: 'terminal'`, gx-chat-core extras/relayed_approvals.rs) opens the thread on
+  // its terminal, where its approval is typed.
+  await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal');
 }
 
 /**
@@ -429,6 +438,59 @@ export function takeLaunchDraft(machineId: string, projectId: string, sessionId:
   const draft = launchDrafts.get(key) ?? null;
   launchDrafts.delete(key);
   return draft;
+}
+
+/** Text a sheet added to a chat's box from outside it, by `[machineId, projectId, sessionId]`. */
+const composerInserts = new Map<string, string>();
+const composerInsertListeners = new Set<() => void>();
+
+/**
+ * Adds `text` to a session's chat box: the open chat takes it at once, a closed one when it next
+ * opens (desktop's `append_to_session_chat_composer`). Nothing is sent; the person reads it and
+ * presses Send.
+ *
+ * CDXC:SessionLinks 2026-12-03 DECISION:
+ * User (28 Nov chat features page, Q5403 "Fix failing checks and Resolve conflicts in one click",
+ * Build now; 3 Dec Q5910 "Buttons on the row", Q5915 "Same on the phone now"). The links sheet's
+ * Fix and Resolve put a ready task in that chat's box for the person to send, as on the desktop.
+ */
+export function stageComposerInsert(machineId: string, projectId: string, sessionId: string, text: string): void {
+  const key = launchDraftKey(machineId, projectId, sessionId);
+  const before = composerInserts.get(key);
+  composerInserts.set(key, before === undefined ? text : `${before}\n\n${text}`);
+  composerInsertListeners.forEach((listener) => listener());
+}
+
+/** The text staged for this chat's box, handed out once. */
+export function takeComposerInsert(machineId: string, projectId: string, sessionId: string): string | null {
+  const key = launchDraftKey(machineId, projectId, sessionId);
+  const text = composerInserts.get(key) ?? null;
+  composerInserts.delete(key);
+  return text;
+}
+
+/** Calls `listener` whenever text is staged for some chat's box; returns the unsubscribe. */
+export function onComposerInsert(listener: () => void): () => void {
+  composerInsertListeners.add(listener);
+  return () => composerInsertListeners.delete(listener);
+}
+
+/** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
+const pendingChatSearches = new Map<string, string>();
+
+/** Arms Find on `query` for the next time this session's chat opens (desktop's `request_open_chat_search`). */
+export function armSessionChatSearch(machineId: string, projectId: string, sessionId: string, query: string): void {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) return;
+  pendingChatSearches.set(launchDraftKey(machineId, projectId, sessionId), trimmed);
+}
+
+/** Takes the pending Find query armed for this chat, if any. */
+export function takeSessionChatSearch(machineId: string, projectId: string, sessionId: string): string | null {
+  const key = launchDraftKey(machineId, projectId, sessionId);
+  const query = pendingChatSearches.get(key) ?? null;
+  pendingChatSearches.delete(key);
+  return query;
 }
 
 /** Whether a new session of `agent` opens in Chat: the phone's Default Agent View, for an agent that has a chat. */

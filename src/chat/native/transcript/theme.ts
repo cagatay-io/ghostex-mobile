@@ -12,15 +12,7 @@
  */
 
 import { useMemo } from 'react';
-import {
-  Appearance,
-  type ImageStyle,
-  Platform,
-  StyleSheet,
-  type TextStyle,
-  useColorScheme,
-  type ViewStyle,
-} from 'react-native';
+import { type ImageStyle, Platform, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore, type GhostexSettings } from '../../../settings/store';
@@ -35,6 +27,7 @@ import {
   type SidebarThemeSetting,
   type ThemeColourSettings,
 } from '../../../theme/sidebarAppearance';
+import { systemIsLightNow, useSystemIsLight } from '../../../theme/setupPreview';
 import { resolveRoleCss, resolveRoleOverBase, rolesForAppearance } from '../../../theme/themeRoles';
 import { themeColourSettings } from '../../../theme/useAppearance';
 
@@ -58,6 +51,13 @@ export type TranscriptTheme = {
    * background"; the user picked stronger headings plus a soft blue bubble for their own messages.
    */
   userBubble: string;
+  /**
+   * Your bubble and the chat box as see-through fills (the Your messages and Chat box colours with their own opacity),
+   * drawn instead of `userBubble` and `composerBackground` while the theme's artwork shows behind the chat
+   * (`useChatGlassFills`). The opaque ones stay for the contrast maths.
+   */
+  userBubbleGlass: string;
+  composerGlass: string;
   cardBackground: string;
   error: string;
   /** Inline code chips. */
@@ -79,6 +79,8 @@ export type TranscriptTheme = {
     /** A question pointed at (`questionRef`, the answer pills' pink) and a Live page (`pageRef`, a message's blue). */
     questionRef: string;
     pageRef: string;
+    /** Words quoted from a message (`quote`, the file pills' colour; core `composer/quote_pills.rs`). */
+    quote: string;
   };
   alert: { note: string; tip: string; important: string; warning: string; caution: string };
   diff: { added: string; removed: string; addedRow: string; removedRow: string; rail: string; border: string };
@@ -189,7 +191,7 @@ type ChatSurfaceKey =
   | 'floatingTile'
   | 'markCard';
 
-type ChatRoles = Omit<TranscriptTheme, ChatSurfaceKey>;
+type ChatRoles = Omit<TranscriptTheme, ChatSurfaceKey | 'userBubbleGlass' | 'composerGlass'>;
 
 const DARK: ChatRoles = {
   light: false,
@@ -213,6 +215,7 @@ const DARK: ChatRoles = {
     boost: '#fbbf24',
     questionRef: '#f472b6',
     pageRef: '#7dd3fc',
+    quote: '#9dbcf0',
   },
   alert: { note: '#51a2ff', tip: '#00d492', important: '#c27aff', warning: '#fe9a00', caution: '#ff6467' },
   diff: {
@@ -272,6 +275,7 @@ const DARK: ChatRoles = {
     // A question and a Live page pointed at (`questionRef`, `pageRef` in reference-visual.json's `transcript`).
     questionRef: '#f472b6',
     pageRef: '#7dd3fc',
+    quote: '#9dbcf0',
   },
   meterTrack: 'rgba(158,158,158,0.24)',
   meterFill: '#b9b9b9',
@@ -301,6 +305,7 @@ const LIGHT: ChatRoles = {
     boost: '#a16207',
     questionRef: '#be185d',
     pageRef: '#0369a1',
+    quote: '#3f6aa8',
   },
   alert: { note: '#1447e6', tip: '#009966', important: '#9810fa', warning: '#e17100', caution: '#e7000b' },
   diff: {
@@ -351,6 +356,7 @@ const LIGHT: ChatRoles = {
     boost: '#a16207',
     questionRef: '#be185d',
     pageRef: '#0369a1',
+    quote: '#3f6aa8',
   },
   meterTrack: 'rgba(85,85,92,0.24)',
   meterFill: '#8b8b8b',
@@ -530,6 +536,8 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
     theme = {
       ...roles,
       ...surfaces,
+      userBubbleGlass: roleCss(activeRoles.userMessage) ?? surfaces.userBubble,
+      composerGlass: roleCss(activeRoles.chatBox) ?? surfaces.composerBackground,
       foreground,
       accent,
       send,
@@ -557,6 +565,7 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
         boost: text(roles.link.boost),
         questionRef: text(roles.link.questionRef),
         pageRef: text(customAccent ?? roles.link.pageRef),
+        quote: text(roles.link.quote),
       },
       alert: {
         note: text(customLink ?? roles.alert.note),
@@ -582,11 +591,7 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
 
 /** Whether the chat draws light now, outside React (the page links opened from the chat follow it). */
 export function chatIsLightNow(): boolean {
-  return contentIsLight(
-    useSettingsStore.getState().settings,
-    'sessionChatTheme',
-    Appearance.getColorScheme() === 'light',
-  );
+  return contentIsLight(useSettingsStore.getState().settings, 'sessionChatTheme', systemIsLightNow());
 }
 
 /** The current chat theme, read outside React hooks (for safe fallbacks outside a transcript provider). */
@@ -597,7 +602,7 @@ export function currentTranscriptTheme(): TranscriptTheme {
 /** The chat theme for the current settings: Chat theme (Follow app, System, Light, Dark) over the app's colours. */
 export function useTranscriptTheme(): TranscriptTheme {
   const settings = useSettingsStore(useShallow(({ settings }) => chatThemeSettings(settings)));
-  const light = contentIsLight(settings, 'sessionChatTheme', useColorScheme() === 'light');
+  const light = contentIsLight(settings, 'sessionChatTheme', useSystemIsLight());
   return useMemo(() => transcriptThemeFor(settings, light), [settings, light]);
 }
 

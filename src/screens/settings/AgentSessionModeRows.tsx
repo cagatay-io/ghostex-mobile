@@ -36,12 +36,12 @@ import { SetupPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 import {
   Caption,
-  LinkRow,
   NoticeCard,
   SectionHeader,
   SegmentedRow,
   useSettingsStyles,
 } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 type Loaded = { kind: 'loading' } | ReadSessionModesResult;
@@ -114,12 +114,19 @@ export function AgentSessionModeRows() {
       </SettingsSearchAnchor>
       {machines.length > 1 ? <ComputerRow machine={machine} machines={machines} onPick={setPickedId} /> : null}
       {loaded.kind === 'loading' ? <Caption>Reading {machineDisplayLabel(machine)}'s settings…</Caption> : null}
-      {loaded.kind === 'unsupported' ? <Caption>{loaded.message}</Caption> : null}
+      {loaded.kind === 'unsupported' ? (
+        <UpdateComputerCard
+          machineId={machine.id}
+          detail={`Ghostex on ${machineName(machine)} is too old to change Session mode from the phone.`}
+        />
+      ) : null}
       {loaded.kind === 'failed' ? (
-        <>
-          <Caption>{loaded.message}</Caption>
-          <LinkRow title="Try again" onPress={() => load()} />
-        </>
+        <NoticeCard
+          tone="error"
+          title="Couldn't read Session mode"
+          detail={loaded.message}
+          action={{ label: 'Try again', onPress: () => load() }}
+        />
       ) : null}
       {loaded.kind === 'values' ? (
         <>
@@ -218,7 +225,8 @@ function ComputerRow({
         onClose={() => setOpen(false)}
         items={machines.map((entry) => ({
           key: entry.id,
-          label: `${entry.id === machine.id ? '✓ ' : ''}${machineDisplayLabel(entry)}`,
+          label: machineDisplayLabel(entry),
+          selected: entry.id === machine.id,
           onPress: () => {
             setOpen(false);
             onPick(entry.id);

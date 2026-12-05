@@ -6281,8 +6281,7 @@
             "badgeTone": "working",
             "containsActive": false,
             "folded": [
-              "working",
-              "question"
+              "working"
             ],
             "heldOpen": false,
             "key": "local|p|lead",
@@ -6296,11 +6295,9 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -6612,11 +6609,9 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -6940,11 +6935,9 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -7270,7 +7263,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [],
             "heldOpen": false,
@@ -7600,7 +7593,7 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
             "folded": [],
             "heldOpen": true,
@@ -8272,11 +8265,9 @@
           },
           "local|sub-lead": {
             "badgeCount": 1,
-            "badgeTone": "waiting",
+            "badgeTone": "idle",
             "containsActive": false,
-            "folded": [
-              "question"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|sub-lead",
             "listed": 1,
@@ -8542,9 +8533,7 @@
             "badgeCount": 4,
             "badgeTone": "idle",
             "containsActive": true,
-            "folded": [
-              "approval"
-            ],
+            "folded": [],
             "heldOpen": false,
             "key": "local|p|boss",
             "listed": 4,

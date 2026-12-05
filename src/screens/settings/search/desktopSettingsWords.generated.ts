@@ -31,9 +31,34 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "do not track"
     ]
   },
+  "antigravityIdleCompactAbove": {
+    "title": "Compact Antigravity chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Antigravity chat. Inherit follows Compact chats above under Defaults. In Antigravity's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
+  "antigravityIdleCompaction": {
+    "title": "Compact idle Antigravity chats",
+    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
+    "options": [],
+    "keywords": []
+  },
   "attentionAlertsFor": {
     "title": "Alert me for",
-    "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the finished sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
+    "subtitle": "A red dot (an approval, a stuck or blocked session) always alerts. All plays the sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
     "options": [
       "All",
       "all",
@@ -50,25 +75,37 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "autopilotAnswerQuestions": {
     "title": "When it asks a question",
-    "subtitle": "Wait for me, or after 5, 10 or 15 minutes without your answer pick each question's recommended choice (a question with none goes to the supervisor).",
+    "subtitle": "Wait for me, Right away, or after 5, 10 (the default) or 15 minutes without your answer pick each question's recommended choice (a question with none goes to the supervisor).",
     "options": [],
     "keywords": []
   },
   "autopilotApprovals": {
     "title": "When it asks permission",
-    "subtitle": "Permission prompts, Connectors cards and folder trust: Wait for me, Safe steps (after a minute, approve reads, builds, tests, edits and local commits inside the project; anything else waits for you) or All but limits (after a minute, approve anything that is not a hard limit). A read-only thread stays in plan mode: its reads are approved, a request to stop planning gets \"No, keep planning\", and its edits and commands are declined.",
+    "subtitle": "Permission prompts, Connectors cards and folder trust: Wait for me, Safe steps (as soon as one shows, approve reads, builds, tests, edits and local commits inside the project; anything else waits for you) or All but limits (as soon as one shows, approve anything that is not a hard limit). A read-only thread stays in plan mode: its reads are approved, a request to stop planning gets \"No, keep planning\", and its edits and commands are declined.",
     "options": [],
     "keywords": []
   },
   "autopilotEnabled": {
     "title": "Autopilot",
-    "subtitle": "Off, Careful, Full or Custom. It keeps sessions going while you are away: carries on a session that stopped mid-task or while its background job finished, interrupts one stuck on a hung command, reloads one that stays frozen, moves one at a usage limit to an account with room, restarts one whose terminal ended. Careful also answers questions after 15 minutes and approves safe steps; Full answers questions after 10 minutes and approves anything that is not a hard limit. Stays on until you turn it off. Also from a coordinator's chat (its Autopilot pill) and ghostex autopilot on|off.",
+    "subtitle": "Off, Careful, Full or Custom. It keeps sessions going while you are away: carries on a session that stopped mid-task or while its background job finished, interrupts one stuck on a hung command, reloads one that stays frozen, moves one at a usage limit to an account with room, restarts one whose terminal ended. Careful also answers questions after 15 minutes and approves safe steps at once; Full answers questions after 10 minutes and approves anything that is not a hard limit at once. While it looks at a card, the card says so, with Leave it to keep that one card for yourself. Stays on until you turn it off. Also from a coordinator's chat (its Autopilot pill) and ghostex autopilot on|off.",
+    "options": [],
+    "keywords": []
+  },
+  "autopilotFlaggedRemovals": {
+    "title": "Removals Claude flags as dangerous",
+    "subtitle": "Leave for me (the default) or Approve dangerous commands after checking with supervisor model. Commands like rm -rf . that Claude's own safety check stops are never approved by Autopilot's rules. With the supervisor option, the supervisor checks the whole command, the folder it runs in and Claude's warning, then approves it or declines it and tells the agent to do it another way; if the supervisor can't answer, the card waits for you. Hard limits are still declined first. Only you can turn the supervisor option on, and only you or the supervisor can approve these cards. Shows on All but limits; on Safe steps these always wait for you. Also ghostex autopilot flagged-removals leave|supervisor.",
+    "options": [],
+    "keywords": []
+  },
+  "autopilotGhCommands": {
+    "title": "GitHub commands",
+    "subtitle": "With All but limits only. What Autopilot does with the GitHub CLI (gh) commands that change something on GitHub: Allow all (the default), Check them with the supervisor (the supervisor checks each one, approves it or declines it and tells the agent what to do instead; if it can't answer, the card waits for you; Native chats only) or Hold the risky ones (deleting anything, creating, renaming, archiving, transferring or editing a repository, secrets and variables, SSH and GPG keys, signing out; the rest are approved). A held command is declined and the agent carries on without it. Merging, creating pull requests and comments, releases and running workflows are hard limits of their own. Also ghostex autopilot gh-commands allow-all|supervisor|hold-risky.",
     "options": [],
     "keywords": []
   },
   "autopilotHardLimits": {
     "title": "Hard limits it may cross",
-    "subtitle": "With All but limits only. Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, post publicly. Sign-ins, 2FA, identity checks and payments are never done.",
+    "subtitle": "With All but limits only. Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, change files outside the project, post publicly. Sign-ins, 2FA, identity checks and payments are never done.",
     "options": [],
     "keywords": []
   },
@@ -132,9 +169,28 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "claudeCodeIdleCompactAbove": {
+    "title": "Compact Claude Code chats above",
+    "subtitle": "The size at and above which Claude Code compacts an idle chat. Inherit follows Compact chats above under Defaults. In Claude Code's row, shown while its Compact idle chats is on. Applies to Claude sessions started or resumed after you change it.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
   "claudeIdleCompactAbove": {
     "title": "Compact chats above",
-    "subtitle": "The size at and above which Claude Code compacts an idle chat, and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. Claude Code's default is 200K.",
+    "subtitle": "The size at and above which a chat counts as long, for every agent: an idle chat is compacted, and Ghostex offers to compact before sending or compacts before carrying a session on after a restart or a usage-limit reset. An agent's row can set its own size for its idle compaction; Inherit there follows this one.",
     "options": [
       "100K",
       "100000",
@@ -158,6 +214,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "claudeOneHourPromptCache": {
     "title": "Use a 1-hour prompt cache",
     "subtitle": "Ask for Claude's 1-hour prompt cache on an API key, Bedrock, Vertex or Foundry, which otherwise get 5 minutes, so idle compaction runs there too. 1-hour cache writes cost more than 5-minute ones. A subscription already gets 1 hour.",
+    "options": [],
+    "keywords": []
+  },
+  "claudePromptSuggestions": {
+    "title": "Suggested prompts",
+    "subtitle": "After each reply in a Native chat, Claude guesses your next message: the empty chat box shows it as faint text (Tab puts it in the box), and the phone shows it as a pill above the chat box. Ghostex turns them on or off for its Claude chats, whatever Claude Code's own setting says. Turning it off hides them right away; turning it on applies to Claude sessions started or resumed after you change it.",
     "options": [],
     "keywords": []
   },
@@ -199,7 +261,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "completionSound": {
     "title": "Agent finished sound",
-    "subtitle": "The sound when an agent finishes a task or needs you, or Off.",
+    "subtitle": "The sound when an agent finishes a task, or Off.",
     "options": [
       "Off",
       "off",
@@ -270,6 +332,48 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Flawless Victory",
       "flawless-victory"
     ],
+    "keywords": []
+  },
+  "coordinatorComputers": {
+    "title": "Computers threads may run on",
+    "subtitle": "This computer and every connected computer whose agents are shared, each with a switch.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorLowUsage": {
+    "title": "When an agent runs low",
+    "subtitle": "Switch agent, Ask me or Wait for reset: what new threads do once every account of the agent they use has little room left.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorRules": {
+    "title": "Your coordinators",
+    "subtitle": "Each coordinator with its project and whether it follows the newest rules. Tell it to re-read sends one that is behind a message to read them again.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWeeklyCap": {
+    "title": "Keep every account under",
+    "subtitle": "No cap, or a share of the weekly limit no new thread starts above (85% of weekly and the like). Also ghostex coordinator setup weekly-cap.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-focused": {
+    "title": "Hard, focused work",
+    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-large": {
+    "title": "Large and complex work",
+    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Also ghostex coordinator start-thread --work large.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-simple": {
+    "title": "Simple work",
+    "subtitle": "The agent, model and effort for simple work. Also ghostex coordinator start-thread --work simple.",
+    "options": [],
     "keywords": []
   },
   "customSidebarTitlebarBackgroundTintColor": {
@@ -375,7 +479,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "experiencePreset": {
     "title": "Experience",
-    "subtitle": "How many buttons and details Ghostex shows. Chill: a simple chat box and a calm chat. Regular: pick the model, the mode and the effort as you chat. Advanced: for people who use terminals more, and it shows the Power User Flags at the bottom of Settings pages. Pick one to try it in the preview first; nothing changes until Apply. Each area below follows it; change one and it says Custom.",
+    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box in Auto mode, one-line status while agents work, and a clean sidebar with names only. Regular: mode picker and Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
     "options": [
       "Chill",
       "chill",
@@ -403,11 +507,86 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "grokIdleCompactAbove": {
+    "title": "Compact Grok Build chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle Grok Build chat. Inherit follows Compact chats above under Defaults. In Grok Build's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
+  "grokIdleCompaction": {
+    "title": "Compact idle Grok Build chats",
+    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
+    "options": [],
+    "keywords": []
+  },
+  "groupSessionsByTags": {
+    "title": "Group sessions by tags",
+    "subtitle": "Group the Unified sidebar by the Session Tags order: Needs you, Question, Error, Finished (not yet read), Working and Idle, across every project, with Drafts and Pinned above the groups and Snoozed and Parked below. Change the order in Session Tags, on a computer or on the phone. Also in the sidebar's Sort & Filter menu. Shown while the Unified sidebar is selected.",
+    "options": [],
+    "keywords": []
+  },
   "groupWorkingSessions": {
     "title": "Group working sessions",
     "subtitle": "Move sessions into a collapsed Working section under their project while their agent works; they return to Sessions when it stops or needs you. Also in the sidebar's Sort & Filter menu.",
     "options": [],
     "keywords": []
+  },
+  "language": {
+    "title": "Language",
+    "subtitle": "The language of Ghostex's own menus and settings. Chats and what agents write stay as they are. Default: English.",
+    "options": [
+      "English",
+      "en",
+      "Bahasa Indonesia",
+      "id",
+      "Русский",
+      "ru",
+      "简体中文",
+      "zh-CN",
+      "日本語",
+      "ja",
+      "Français",
+      "fr",
+      "Deutsch",
+      "de",
+      "Português (Brasil)",
+      "pt-BR",
+      "Español",
+      "es",
+      "Polski",
+      "pl",
+      "Türkçe",
+      "tr"
+    ],
+    "keywords": [
+      "translate",
+      "translation",
+      "locale",
+      "indonesian",
+      "russian",
+      "chinese",
+      "japanese",
+      "french",
+      "german",
+      "portuguese",
+      "brazilian",
+      "spanish",
+      "polish",
+      "turkish"
+    ]
   },
   "lightThemePreset": {
     "title": "Light mode colour",
@@ -487,6 +666,37 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "opencodeIdleCompactAbove": {
+    "title": "Compact OpenCode chats above",
+    "subtitle": "The size at and above which Ghostex compacts an idle OpenCode chat. Inherit follows Compact chats above under Defaults. In OpenCode's row, shown while its Compact idle chats is on.",
+    "options": [
+      "Inherit",
+      "inherit",
+      "100K",
+      "100000",
+      "200K",
+      "200000",
+      "300K",
+      "300000",
+      "400K",
+      "400000",
+      "500K",
+      "500000"
+    ],
+    "keywords": []
+  },
+  "opencodeIdleCompaction": {
+    "title": "Compact idle OpenCode chats",
+    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
+    "options": [],
+    "keywords": []
+  },
+  "orchestratorPlaybook": {
+    "title": "Coordinator playbook",
+    "subtitle": "How your coordinators work: Ghostex's playbook, then your overrides, which they follow over it.",
+    "options": [],
+    "keywords": []
+  },
   "pinnedSessionOrder": {
     "title": "Pinned order",
     "subtitle": "Keep pinned sessions in the order you drag them into, or put the pinned session that came back to you last (started, sent a message, or finished a turn) first. With Most recently updated, pinned sessions can't be dragged to rearrange them. Applies to both sidebars and the phone. Also in the sidebar's Sort & Filter menu.",
@@ -506,6 +716,21 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "terminal",
       "Chat",
       "chat"
+    ],
+    "keywords": []
+  },
+  "projectSessionOrder": {
+    "title": "Session order (Project sidebar)",
+    "subtitle": "Order the Project sidebar's Working and Sessions sections by recent activity (a session moves up when it needs you, starts working or you send it a message), alphabetically by title, or by when each was created, newest first. Alphabetical and Created never move a session when it works, finishes or you open it. Manual never moves one on its own either: drag sessions to arrange them, and a new session appears at the top. With Group working sessions on, a session still moves between Working and Sessions when it starts or stops working; the order within each section stays fixed. Pinned, Drafts, Parked and Snoozed sessions keep their own order. Applies to the phone too. Also in the sidebar's Sort & Filter menu. Shown while the Project sidebar is selected.",
+    "options": [
+      "Recent activity",
+      "recent",
+      "Alphabetical",
+      "alphabetical",
+      "Created (newest first)",
+      "created",
+      "Manual (drag to rearrange)",
+      "manual"
     ],
     "keywords": []
   },
@@ -619,8 +844,20 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "sidebarSessionTagListItems": {
     "title": "Tag filter list",
-    "subtitle": "Add your own tags, then reorder, hide, disable, or delete tags and their separators for the sidebar and the Tag as menu.",
+    "subtitle": "Add your own tags, then reorder, hide, disable, or delete tags and their separators for the sidebar and the Tag as menu. While Group sessions by tags is on, the list also holds the six status entries (Needs you, Question, Error, Finished (not yet read), Working and Idle), which follow each agent and are never offered in Tag as; the first enabled entry that applies sets a session's group.",
     "options": [
+      "Needs you",
+      "status-needs-you",
+      "Question",
+      "status-question",
+      "Error",
+      "status-error",
+      "Finished (not yet read)",
+      "status-finished",
+      "Working",
+      "status-working",
+      "Idle",
+      "status-idle",
       "Favorite",
       "favorite",
       "High Priority",
@@ -671,14 +908,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "sidebarTheme": {
-    "title": "Appearance",
-    "subtitle": "Follow the system appearance by default, or choose Light or Dark.",
+    "title": "Ghostex uses",
+    "subtitle": "Dark shows the Dark setup, Light the Light setup, and Auto follows your computer's light or dark mode.",
     "options": [
       "Dark",
       "dark-2",
       "Light",
       "plain-light",
-      "System",
+      "Auto",
       "system"
     ],
     "keywords": []
@@ -1818,7 +2055,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "unifiedGroupByProject": {
     "title": "Group by project",
-    "subtitle": "Put every machine's sessions of one repository under one header, with its Moving, Snoozed and Parked sections inside it. Drag the headers to arrange them. Drafts stay above the groups. Also in the sidebar's Sort & Filter menu. Shown while the Unified sidebar is selected.",
+    "subtitle": "Put every machine's sessions of one repository under one header, with its Moving, Snoozed and Parked sections inside it. Drag the headers to arrange them. Drafts stay above the groups. While Group sessions by tags is on, each group lists its sessions under their projects' headings instead, and Pinned, Snoozed and Parked stay above and below the groups. Also in the sidebar's Sort & Filter menu. Shown while the Unified sidebar is selected.",
     "options": [],
     "keywords": []
   },
@@ -1837,7 +2074,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "unifiedWorkingSection": {
     "title": "Group busy sessions in a Moving section",
-    "subtitle": "In the Unified sidebar, move sessions whose agent is currently working (or running background tasks) into a collapsible Moving section at the bottom, so the top stays focused on sessions that need you. They jump back up when done or waiting for you. Shown while the Unified sidebar is selected.",
+    "subtitle": "In the Unified sidebar, move sessions whose agent is currently working (or running background tasks) into a collapsible Moving section at the bottom, so the top stays focused on sessions that need you. They jump back up when done or waiting for you. Not shown while Group sessions by tags is on, which lists them in its Working group; the setting is kept. Shown while the Unified sidebar is selected.",
     "options": [],
     "keywords": []
   },
@@ -1862,6 +2099,74 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Language",
     "subtitle": "The language the voice agent speaks and listens for, English by default. Same as the calling device follows the language of the phone or computer that starts the call, and English when that language isn't one the agent speaks. A change applies to your next call.",
     "options": [],
+    "keywords": []
+  },
+  "voiceAgentReadCode": {
+    "title": "Code",
+    "subtitle": "Summarize: the agent describes code in a few words and never reads it out. Omit: it only says there is code. The provider still gets the text the code is in.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadCommands": {
+    "title": "Commands",
+    "subtitle": "Summarize: the agent says in a few words what an approval's command does. Omit: Ghostex doesn't send an approval's command to the voice provider, and the agent says it is hidden. Where the approval can be answered by voice, you can still approve or deny it without hearing it; some approvals can only be answered in the terminal. Chat text still reaches the provider and can contain the command: a session's own messages, which the agent reads when you ask and, in a call about one session, at its start.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadDiffs": {
+    "title": "Diffs",
+    "subtitle": "Summarize: the agent says in a few words what an approval would change. Omit: Ghostex doesn't send an approval's change to the voice provider, and the agent says it is hidden. Where the approval can be answered by voice, you can still approve or deny it without hearing it; some approvals can only be answered in the terminal. Chat text still reaches the provider and can contain the change: a session's own messages, which the agent reads when you ask and, in a call about one session, at its start.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadLongAnswers": {
+    "title": "Long answers",
+    "subtitle": "Summarize: the agent retells a long message in its own words. Omit: it only says the message is long, and you read it in the app. The provider still gets the message.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadPaths": {
+    "title": "File paths",
+    "subtitle": "Summarize: the agent names files and folders in a few words and never reads a path out. Omit: it leaves them out. The provider still gets the text the paths are in.",
+    "options": [
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
+    "keywords": []
+  },
+  "voiceAgentReadQuestions": {
+    "title": "Questions and options",
+    "subtitle": "Whole: the agent says a question and every option in plain words, summarizing code, paths, commands and links inside them. Summarize: the gist in a few words. Omit: it only says that a question waits; you answer by the option's number or in the app. The provider still gets the question's text. Long questions and options can be shortened. What a session waits on, as the agent lists it, can carry a question's words in full.",
+    "options": [
+      "Whole",
+      "whole",
+      "Summarize",
+      "summarize",
+      "Omit",
+      "omit"
+    ],
     "keywords": []
   },
   "voiceAgentTurnWords": {

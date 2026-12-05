@@ -131,19 +131,13 @@ export type RowNesting = {
    * `RowNesting::contains_active_session`, the user's 2026-10-22 decision there).
    */
   containsActive: boolean;
-  /**
-   * On a coordinator row whose threads are folded: the status dots of the threads the fold hides,
-   * with the coordinator's own, drawn as one overlapping stack in the trailing slot (gx-core
-   * `RowNesting::folded_status`, the user's 2026-10-24 decision there: "show 2 dots (yellow and
-   * blue) in this case (they need to be overlapping dots pls)"). Absent when nothing has a dot.
-   */
+  /** On a row with threads whose threads are folded: `teamStatus`. */
   foldedStatus?: FoldedStatus;
   /**
-   * On a coordinator row with threads under it, folded or not: the status dots of its whole team (itself, its
-   * threads and theirs, at any depth), absent when none has a dot. An unfolded coordinator draws them in its status
-   * slot, so a coordinator with sub-coordinators under it still says its team works or needs you.
-   * CDXC:Coordinators 2026-11-15 DECISION (issue #618, Q3275): the user wants coloured status dots on each
-   * coordinator, no bold; a folded coordinator keeps `foldedStatus`, the same dots.
+   * On a row with threads, folded or not: the dots it draws in place of its own (gx-core `RowNesting::team_status`): a
+   * coordinator only the red dot while a worker under it waits on the user alone, a lead its linked sessions' stack
+   * with its own; absent when neither applies (CDXC:Coordinators 2026-12-04 in gx-core view.rs
+   * `SessionRow::is_worker`, which replaces the 2026-10-24 folded stack and the 2026-11-15 team dots).
    */
   teamStatus?: FoldedStatus;
 };
@@ -193,15 +187,33 @@ function addFoldedStatus(
     session.backgroundWorkDetectedAt.length > 0 && session.activity !== 'working' && session.activity !== 'attention';
 }
 
-export type CoordinatorBadgeTone = 'idle' | 'working' | 'waiting' | 'approval';
+/**
+ * Sets `status` to the yellow working dot a coordinator draws in place of its own while a worker under it works and none
+ * waits on the user, unless its own dot is red or pink; says whether it did (gx-core `SessionRow::crew_working_dot`).
+ *
+ * CDXC:Coordinators 2026-12-05 SEE-ALSO: the user's decision on gx-core `SessionRow::is_worker` in
+ * packages/gx-core/src/sidebar_view/view.rs ("this one should also show yellow dot not white one when it has workers
+ * working").
+ */
+function crewWorkingDot(
+  status: FoldedStatus,
+  coordinator: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+): boolean {
+  const own: FoldedStatus = { working: false, attention: false, backgroundWork: false, question: false, approval: false };
+  addFoldedStatus(own, coordinator, capabilities);
+  if (own.approval || own.question) return false;
+  status.working = true;
+  return true;
+}
+
+export type CoordinatorBadgeTone = 'idle' | 'working' | 'approval';
 
 /**
  * The coordinator row's badge: the crew icon and one number: the sessions under it (at any depth)
- * waiting for approval, else the threads waiting on the user, else the threads working, else the
- * threads it lists by default (working, waiting or active in the last two hours). The tint follows
- * the number: red for approval, light blue for waiting, orange for working, neutral otherwise
- * (gx-core `coordinator_badge`, the user's 2026-10-27 decision there: "Light blue (waiting), then
- * orange (working)" under the red).
+ * waiting for approval, else the threads working, else the threads it lists by default (working,
+ * waiting or active in the last two hours). The tint follows the number: red for approval, orange
+ * for working, neutral otherwise (gx-core `coordinator_badge`, CDXC:Coordinators 2026-12-02 Q5654).
  */
 export type CoordinatorBadge = { count: number; tone: CoordinatorBadgeTone };
 
@@ -210,7 +222,8 @@ export function coordinatorRowKey(session: Pick<GhostexSession, 'projectId' | 's
   return JSON.stringify([session.projectId, session.sessionId]);
 }
 
-function parentKey(session: GhostexSession): string | null {
+/** The coordinatorRowKey() of the row a session nests under (its coordinator, else its lead), or `null`. */
+export function parentKey(session: GhostexSession): string | null {
   if ((session.coordinatorProjectId ?? '').length > 0 && (session.coordinatorSessionId ?? '').length > 0) {
     return JSON.stringify([session.coordinatorProjectId, session.coordinatorSessionId]);
   }
@@ -244,6 +257,34 @@ export function staysUnderCoordinator(session: {
     (session.coordinatorSessionId ?? '').length > 0 &&
     session.kind !== 'browser' &&
     session.surface !== 'browser'
+  );
+}
+
+/**
+ * A coordinator's worker (its thread, at any depth): its row draws no status dot, and the computer tabs, Spaces and
+ * headers count it only while it waits on something only the user can fix (`needsUserOnly`), which its coordinator's
+ * row draws as the red dot instead (gx-core `SessionRow::is_worker`).
+ *
+ * CDXC:Coordinators 2026-12-04 SEE-ALSO: the user's decision on gx-core `SessionRow::is_worker` in
+ * packages/gx-core/src/sidebar_view/view.rs ("the status dots of the worker threads don't matter and shouldn't be ever
+ * surfaced to the user in the sidebar"; worker rows draw no dot, the coordinator turns red while a worker waits on the
+ * user alone, tabs and Spaces stop counting workers, and the phone does the same).
+ */
+export function isWorker(session: Parameters<typeof staysUnderCoordinator>[0]): boolean {
+  return staysUnderCoordinator(session);
+}
+
+/**
+ * Waits on something only the user can fix, which notifies them even for a worker: an approval, or a red dot
+ * (blocked or stuck) nobody else handles (gx-core `SessionRow::needs_user_only`, alert_rule.rs `blocked_alerts` and
+ * `stuck_alerts`). A computer that predates `blockedAlertedBy` and `stuckHandledBy` makes every blocked or stuck
+ * worker count.
+ */
+export function needsUserOnly(session: GhostexSession): boolean {
+  return (
+    session.awaitingApproval ||
+    ((session.blockedSince ?? '').length > 0 && (session.blockedAlertedBy ?? '').length === 0) ||
+    ((session.stuckSince ?? '').length > 0 && (session.stuckHandledBy ?? '').length === 0)
   );
 }
 
@@ -302,22 +343,17 @@ function offerInBanner(thread: GhostexSession, coordinator: GhostexSession): boo
 }
 
 /**
- * The state a thread counts as on its coordinator's crew badge (gx-core threads.rs `tallied_state`). A session
- * linked to a lead has no coordinator thread state, so its own activity stands in: working while it works, waiting
- * while it waits on an approval or question (matching coordinator `"waiting"`, never an unread finished turn).
+ * Whether a thread counts as working on its coordinator's crew badge (gx-core threads.rs `counts_as_working`). A
+ * session linked to a lead has no coordinator thread state, so its own activity stands in.
  */
-function talliedState(session: GhostexSession, capabilities: GhostexSummaryCapabilities): string | undefined {
+function countsAsWorking(session: GhostexSession): boolean {
   const state = session.coordinatorThreadState ?? undefined;
   const leadLinked =
     !((session.coordinatorProjectId ?? '').length > 0 && (session.coordinatorSessionId ?? '').length > 0) &&
     (session.leadProjectId ?? '').length > 0 &&
     (session.leadSessionId ?? '').length > 0;
-  if ((state !== undefined && state.length > 0) || !leadLinked) return state;
-  if (session.activity === 'working') return 'working';
-  const waiting =
-    session.awaitingApproval ||
-    hasQuestion(session.pendingQuestionCount, capabilities.awaitingAnswer && session.awaitingAnswer);
-  return waiting ? 'waiting' : undefined;
+  if ((state !== undefined && state.length > 0) || !leadLinked) return state === 'working';
+  return session.activity === 'working';
 }
 
 /**
@@ -348,10 +384,10 @@ export function coordinatorBadges(
   nowMs: number = Date.now(),
 ): Map<string, CoordinatorBadge> {
   const seen = new Set<string>();
-  type Tally = { total: number; waiting: number; working: number; approval: number };
+  type Tally = { total: number; working: number; approval: number };
   const tallies = new Map<string, Tally>();
   const tallyOf = (key: string): Tally => {
-    const tally = tallies.get(key) ?? { total: 0, waiting: 0, working: 0, approval: 0 };
+    const tally = tallies.get(key) ?? { total: 0, working: 0, approval: 0 };
     tallies.set(key, tally);
     return tally;
   };
@@ -367,9 +403,7 @@ export function coordinatorBadges(
     if (session.coordinatorThreadState !== 'done' && session.awaitingApproval) approvals.push(parent);
     const tally = tallyOf(parent);
     if (isRecentThread(session, nowMs, capabilities)) tally.total += 1;
-    const state = talliedState(session, capabilities);
-    if (state === 'waiting') tally.waiting += 1;
-    if (state === 'working') tally.working += 1;
+    if (countsAsWorking(session)) tally.working += 1;
   }
   // A session waiting for approval counts on every orchestrator above it (gx-core `tally_threads`); the walk stops at
   // a loop or past any real depth.
@@ -387,11 +421,9 @@ export function coordinatorBadges(
       key,
       tally.approval > 0
         ? { count: tally.approval, tone: 'approval' }
-        : tally.waiting > 0
-          ? { count: tally.waiting, tone: 'waiting' }
-          : tally.working > 0
-            ? { count: tally.working, tone: 'working' }
-            : { count: tally.total, tone: 'idle' },
+        : tally.working > 0
+          ? { count: tally.working, tone: 'working' }
+          : { count: tally.total, tone: 'idle' },
     );
   }
   return badges;
@@ -477,6 +509,10 @@ export function nestCoordinatorThreads<S>(
       (session.isCoordinator || session.isLead === true) &&
       !expandedCoordinators.has(keys[index]),
   );
+  // What a row with threads draws in place of its own dot: a lead's linked sessions with its own, and the red dot
+  // while a worker under it waits on the user alone; never a worker's own dot (gx-core threads.rs, `isWorker`). No red
+  // dot while a worker waits for approval: the crew badge is red then and says it already (Q477). A coordinator draws
+  // the yellow dot while a worker under it works and none waits on the user (`crewWorkingDot`).
   const teamStatus = (index: number): FoldedStatus | undefined => {
     if (!children.has(index)) return undefined;
     const status: FoldedStatus = {
@@ -486,13 +522,30 @@ export function nestCoordinatorThreads<S>(
       question: false,
       approval: false,
     };
-    const stack = [index];
+    let linked = false;
+    let workersNeedYou = false;
+    let workersWorking = false;
+    let badgeIsRed = false;
+    const stack = [...(children.get(index) ?? [])];
     for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
-      if (next === index || sessions[next].coordinatorThreadState !== 'done') {
-        addFoldedStatus(status, sessions[next], capabilities);
+      const thread = sessions[next];
+      if (thread.coordinatorThreadState !== 'done') {
+        if (isWorker(thread)) {
+          workersNeedYou ||= needsUserOnly(thread);
+          workersWorking ||= thread.coordinatorThreadState === 'working' || thread.activity === 'working';
+          badgeIsRed ||= thread.awaitingApproval;
+        } else {
+          addFoldedStatus(status, thread, capabilities);
+          linked = true;
+        }
       }
       stack.push(...(children.get(next) ?? []));
     }
+    if (linked) addFoldedStatus(status, sessions[index], capabilities);
+    else if (workersWorking && !workersNeedYou && crewWorkingDot(status, sessions[index], capabilities)) {
+      return status;
+    }
+    status.approval ||= workersNeedYou && !badgeIsRed;
     return status.working || status.attention || status.backgroundWork || status.question || status.approval
       ? status
       : undefined;
