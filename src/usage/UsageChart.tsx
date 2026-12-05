@@ -13,16 +13,15 @@ import { UsageCopy } from '../copy';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { GhostexRadii } from '../theme/palette';
 
-import { bucketLabel, figure, sumValue, type CostView, type UsageAgent, type UsageMetric } from './costSummary';
+import { bucketLabel, figure, sumValue, type CostView, type UsageAgentInfo, type UsageMetric } from './costSummary';
 
 const HEIGHT = 150;
 const READOUT_WIDTH = 132;
 
-/** The computer's Usage line colours (usage_window/render.rs, `Ink`). */
-export function agentLineColor(agent: UsageAgent, light: boolean): string {
-  if (agent === 'codex') return light ? '#285b8c' : '#8cbbe8';
-  if (agent === 'antigravity') return light ? '#2f8a4e' : '#5bbf7a';
-  return light ? '#b85a3a' : '#d97757';
+/** An agent's line colour, as its computer sent it (`UsageAgentInfo.color`); an agent with none takes `muted`. */
+export function agentLineColor(agent: UsageAgentInfo, light: boolean, muted: string): string {
+  if (agent.color === null) return muted;
+  return light ? agent.color.light : agent.color.dark;
 }
 
 export default function UsageChart({
@@ -98,10 +97,10 @@ export default function UsageChart({
           ))}
           {series.map((s) => (
             <Polyline
-              key={s.agent}
+              key={s.agent.id}
               points={s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}
               fill="none"
-              stroke={agentLineColor(s.agent, appearance.light)}
+              stroke={agentLineColor(s.agent, appearance.light, appearance.muted)}
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -112,11 +111,11 @@ export default function UsageChart({
               <Line x1={x(shown)} x2={x(shown)} y1={0} y2={HEIGHT} stroke={appearance.muted} strokeWidth={1} />
               {series.map((s) => (
                 <Circle
-                  key={s.agent}
+                  key={s.agent.id}
                   cx={x(shown)}
                   cy={y(s.values[shown] ?? 0)}
                   r={4}
-                  fill={agentLineColor(s.agent, appearance.light)}
+                  fill={agentLineColor(s.agent, appearance.light, appearance.muted)}
                   stroke={appearance.card}
                   strokeWidth={2}
                 />
@@ -129,9 +128,11 @@ export default function UsageChart({
         <View pointerEvents="none" style={[styles.readout, { left: readoutLeft }]}>
           <Text style={styles.readoutTitle}>{bucketLabel(view.buckets[shown] ?? '')}</Text>
           {series.map((s) => (
-            <View key={s.agent} style={styles.readoutRow}>
-              <View style={[styles.dot, { backgroundColor: agentLineColor(s.agent, appearance.light) }]} />
-              <Text style={styles.readoutName}>{UsageCopy.agent[s.agent]}</Text>
+            <View key={s.agent.id} style={styles.readoutRow}>
+              <View
+                style={[styles.dot, { backgroundColor: agentLineColor(s.agent, appearance.light, appearance.muted) }]}
+              />
+              <Text style={styles.readoutName}>{s.agent.name}</Text>
               <Text style={styles.readoutValue}>{figure(s.values[shown] ?? 0, metric)}</Text>
             </View>
           ))}

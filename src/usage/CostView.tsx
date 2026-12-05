@@ -37,13 +37,13 @@ import {
   sumTokens,
   sumValue,
   tokens,
-  USAGE_AGENTS,
   USAGE_PERIODS,
   type ComputerAnswer,
   type CostView as CostViewModel,
   type ModelRow,
   type PriceEntry,
   type UsageAgent,
+  type UsageAgentInfo,
   type UsageComputer,
   type UsageMetric,
   type UsagePeriod,
@@ -85,7 +85,8 @@ export default function CostView({
   const [answers, setAnswers] = useState<Record<string, ComputerAnswer>>({});
   // Null: every computer (and one paired later).
   const [onlyComputer, setOnlyComputer] = useState<string | null>(null);
-  const [agents, setAgents] = useState<ReadonlySet<UsageAgent>>(new Set(USAGE_AGENTS));
+  // Null: every agent (and one a computer starts sending later).
+  const [onlyAgent, setOnlyAgent] = useState<UsageAgent | null>(null);
   const [breakdown, setBreakdown] = useState<Breakdown>('model');
   const [slot, setSlot] = useState<number | null>(null);
   const [sheet, setSheet] = useState<{ model: string; agent: UsageAgent; editing: boolean } | null>(null);
@@ -151,10 +152,15 @@ export default function CostView({
       ),
     [onlyComputer, paired],
   );
-  const view = useMemo(() => buildCostView(computers, chosen, agents, metric), [computers, chosen, agents, metric]);
+  const view = useMemo(
+    () => buildCostView(computers, chosen, onlyAgent, metric),
+    [computers, chosen, onlyAgent, metric],
+  );
   const total = sumValue(view.total, metric);
   const model =
-    sheet === null ? null : (view.models.find((row) => row.model === sheet.model && row.agent === sheet.agent) ?? null);
+    sheet === null
+      ? null
+      : (view.models.find((row) => row.model === sheet.model && row.agent.id === sheet.agent) ?? null);
 
   const savePrice = useCallback(
     async (name: string, price: PriceEntry | null) => {
@@ -238,11 +244,9 @@ export default function CostView({
             style={({ pressed }) => [styles.pick, pressed && styles.pressed]}
           >
             <Text style={styles.pickLabel} numberOfLines={1}>
-              {agents.size === USAGE_AGENTS.length
+              {onlyAgent === null
                 ? UsageCopy.allAgents
-                : USAGE_AGENTS.filter((agent) => agents.has(agent))
-                    .map((agent) => UsageCopy.agent[agent])
-                    .join(', ')}
+                : (view.catalog.find((agent) => agent.id === onlyAgent)?.name ?? UsageCopy.allAgents)}
             </Text>
             <Text style={styles.chevron}>▾</Text>
           </Pressable>
@@ -266,7 +270,7 @@ export default function CostView({
                   accessibilityRole="button"
                   onPress={() => {
                     const first = view.models.find((row) => !row.priced);
-                    if (first !== undefined) setSheet({ model: first.model, agent: first.agent, editing: true });
+                    if (first !== undefined) setSheet({ model: first.model, agent: first.agent.id, editing: true });
                   }}
                 >
                   <Text style={[styles.note, styles.flush]}>
@@ -280,9 +284,14 @@ export default function CostView({
               <View style={styles.cardHead}>
                 <Text style={styles.cardTitle}>{UsageCopy.chartTitle(metric, view.hourly)}</Text>
                 {view.agents.map((row) => (
-                  <View key={row.agent} style={styles.legend}>
-                    <View style={[styles.dot, { backgroundColor: agentLineColor(row.agent, appearance.light) }]} />
-                    <Text style={styles.legendLabel}>{UsageCopy.agent[row.agent]}</Text>
+                  <View key={row.agent.id} style={styles.legend}>
+                    <View
+                      style={[
+                        styles.dot,
+                        { backgroundColor: agentLineColor(row.agent, appearance.light, appearance.muted) },
+                      ]}
+                    />
+                    <Text style={styles.legendLabel}>{row.agent.name}</Text>
                   </View>
                 ))}
               </View>
@@ -305,10 +314,10 @@ export default function CostView({
                   metric === 'tokens' ? money(sumCost(row.sum)) : UsageCopy.tokenCount(tokens(sumTokens(row.sum)));
                 return (
                   <ListRow
-                    key={row.agent}
+                    key={row.agent.id}
                     first={index === 0}
                     icon={<AgentLogo agent={row.agent} />}
-                    name={UsageCopy.agent[row.agent]}
+                    name={row.agent.name}
                     meta={`${share(value, total)} · ${other} · ${UsageCopy.sessions(row.sessions)}`}
                     value={figure(value, metric)}
                     styles={styles}
@@ -377,7 +386,7 @@ export default function CostView({
               metric={metric}
               breakdown={breakdown}
               computers={computers.filter((computer) => chosen.has(computer.id))}
-              onModel={(row) => setSheet({ model: row.model, agent: row.agent, editing: false })}
+              onModel={(row) => setSheet({ model: row.model, agent: row.agent.id, editing: false })}
               styles={styles}
             />
           </>
@@ -424,14 +433,14 @@ export default function CostView({
         title={UsageCopy.agentsHead}
         onClose={() => setPicker(null)}
         items={[
-          { key: 'all', agents: USAGE_AGENTS, label: UsageCopy.allAgents },
-          ...USAGE_AGENTS.map((agent) => ({ key: agent, agents: [agent], label: UsageCopy.agent[agent] })),
+          { key: 'all', agent: null, label: UsageCopy.allAgents },
+          ...view.catalog.map((agent) => ({ key: `agent:${agent.id}`, agent: agent.id, label: agent.name })),
         ].map((choice) => ({
           key: choice.key,
           label: choice.label,
-          selected: choice.agents.length === agents.size && choice.agents.every((agent) => agents.has(agent)),
+          selected: choice.agent === onlyAgent,
           onPress: () => {
-            setAgents(new Set(choice.agents));
+            setOnlyAgent(choice.agent);
             setPicker(null);
           },
         }))}
@@ -440,9 +449,12 @@ export default function CostView({
   );
 }
 
-function AgentLogo({ agent }: { agent: UsageAgent }) {
+/** Claude, Codex and Antigravity keep the logo Limits draws them with; any other agent takes the icon its computer sent. */
+const LIMITS_LOGOS = new Set(['claude', 'codex', 'antigravity']);
+
+function AgentLogo({ agent }: { agent: UsageAgentInfo }) {
   const appearance = useAppearance();
-  const id = usageProviderIconId(agent);
+  const id = usageProviderIconId(LIMITS_LOGOS.has(agent.id) ? agent.id : agent.icon);
   const Icon = AGENT_ICONS[id];
   return Icon === undefined ? null : (
     <Icon size={15} color={usageProviderIconColor(id, appearance.light, appearance.foreground)} />
@@ -475,7 +487,7 @@ function Breakdowns({
           const count = sumTokens(row.sum);
           return (
             <Pressable
-              key={`${row.agent}:${row.model}`}
+              key={`${row.agent.id}:${row.model}`}
               accessibilityRole="button"
               onPress={() => onModel(row)}
               style={({ pressed }) => [styles.row, index > 0 && styles.divided, pressed && styles.pressed]}
@@ -516,7 +528,7 @@ function Breakdowns({
     return (
       <View style={styles.list}>
         {view.days.map((day, index) => {
-          const parts = view.agents.map((row) => [row.agent, day.byAgent[row.agent]] as const);
+          const parts = view.agents.map((row) => [row.agent, day.byAgent[row.agent.id]] as const);
           const sum = parts.reduce((acc, [, s]) => acc + (s === undefined ? 0 : sumValue(s, metric)), 0);
           const other = parts.reduce(
             (acc, [, s]) => acc + (s === undefined ? 0 : metric === 'tokens' ? sumCost(s) : sumTokens(s)),
@@ -528,10 +540,7 @@ function Breakdowns({
                 <Text style={styles.rowName}>{bucketLabel(day.bucket)}</Text>
                 <Text style={styles.rowMeta} numberOfLines={1}>
                   {parts
-                    .map(
-                      ([agent, s]) =>
-                        `${UsageCopy.agent[agent]} ${figure(s === undefined ? 0 : sumValue(s, metric), metric)}`,
-                    )
+                    .map(([agent, s]) => `${agent.name} ${figure(s === undefined ? 0 : sumValue(s, metric), metric)}`)
                     .join(' · ')}
                 </Text>
               </View>
