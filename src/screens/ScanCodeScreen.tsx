@@ -222,6 +222,7 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
             if (granted && systemScanner.active) systemScanner.open();
           }}
           onPaste={pasteAfterFailure}
+          onUseSshDetails={() => navigation.navigate('SshDetailsForm')}
         />
       ) : (
         <ScrollView style={edges.scroll} contentContainerStyle={[styles.content, edges.content]}>
