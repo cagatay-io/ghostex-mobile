@@ -26,6 +26,7 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { Glyph } from '../cards/icons';
 import { useDisclosure } from './state';
@@ -80,7 +81,7 @@ export function SideQuestionRow({ message }: { message: ProjectedMessage }) {
           {time.length > 0 ? <Text style={[styles.time, { color: theme.muted }]}>{time}</Text> : null}
         </Pressable>
         {open ? (
-          <View style={[styles.body, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+          <View style={[styles.body, singleLineOpenBody(theme)]}>
             {answer.length > 0 ? (
               <SideAnswer
                 dispatch={dispatch}
@@ -108,6 +109,6 @@ const styles = chatTextSheet({
   },
   question: { flex: 1, minWidth: 0 },
   time: { flexShrink: 0, fontSize: 12, lineHeight: 16 },
-  body: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
+  body: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
   note: { fontSize: 13 },
 });

@@ -137,7 +137,6 @@ function rowBlock(machineId: string, item: DrawerItem): DrawerBlock {
 function isProjectChild(item: DrawerItem): boolean {
   return (
     item.type === 'PROJECT_EMPTY' ||
-    item.type === 'HOME_NEW_CHAT' ||
     item.type === 'GROUP_HEADER' ||
     item.type === 'SESSION' ||
     item.type === 'SESSION_KIND_LABEL' ||

@@ -23,6 +23,7 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { useDisclosure } from './state';
 import { openTranscriptMenu } from './transcriptMenuStore';
@@ -95,7 +96,7 @@ function PlanCard({ plan }: { plan: JsonRecord }) {
         <FoldChevron open={open} size={12} color={theme.muted} />
       </Pressable>
       {open ? (
-        <View style={[styles.body, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+        <View style={[styles.body, singleLineOpenBody(theme)]}>
           <Markdown text={str(plan, 'markdown')} references={plan.references} color={theme.prose} />
         </View>
       ) : null}
@@ -114,5 +115,5 @@ const styles = chatTextSheet({
   },
   title: { flex: 1, minWidth: 0 },
   action: { width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  body: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
+  body: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 },
 });

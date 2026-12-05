@@ -1154,6 +1154,12 @@ export type QueuedPrompt = {
   /** The popup a tap on the row opens: its title and the whole message (core `queue_row_detail`). */
   detailTitle?: string;
   detailText?: string;
+  /** `detailText` marked as a sent prompt's bubble is, so a picture written into it draws as its thumbnail (core `queue_row_detail_markdown`); absent from an older core. */
+  detailMarkdown?: string;
+  /** `detailMarkdown`'s reference pills, a message's `markdownReferences` shape. */
+  detailReferences?: unknown[];
+  /** The sheet's picture tiles: `images` without those `detailMarkdown` already draws. */
+  detailImages?: QueuedPicture[];
   /** The row's controls are held while it is mid-flight. */
   busy: boolean;
   [key: string]: unknown;

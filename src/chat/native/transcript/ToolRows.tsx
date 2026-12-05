@@ -28,6 +28,7 @@ import {
   SINGLE_LINE_TITLE,
   SingleLineTile,
   singleLineShell,
+  singleLineOpenBody,
   singleLinePressed,
 } from './singleLineCard';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
@@ -135,7 +136,7 @@ export function BoxedCardToolRows({ message }: { message: ProjectedMessage }) {
     );
   if (visible.length === 0) return null;
   return (
-    <View style={[styles.cardBody, styles.column, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}>
+    <View style={[styles.cardBody, styles.column, singleLineOpenBody(theme)]}>
       {visible.map((index) => (
         <ToolRow key={index} messageId={message.id} index={index} tool={tools[index]!} />
       ))}
@@ -262,7 +263,7 @@ function ToolRunRows({ message, boxed = false }: { message: ProjectedMessage; bo
           // and take its full width; every other open tool group keeps its `DisclosureBody` rail.
           // SEE-ALSO: the desktop's `unboxed_tool_rows` in native_chat/tool_run.rs.
           <View
-            style={[styles.cardBody, styles.column, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}
+            style={[styles.cardBody, styles.column, singleLineOpenBody(theme)]}
           >
             {rows(visible)}
           </View>
@@ -796,8 +797,8 @@ function errorWash(error: string): string {
 
 const styles = chatTextSheet({
   column: { gap: ROW_GAP, minWidth: 0 },
-  // The rows' own 8pt inset plus 4 puts their words 12pt in, the "Message to" card's padding; a
-  // single row in it is that card's 44pt.
+  // The rows' own 8pt inset puts their tiles where the "Message to" card's is; a single row in it
+  // is that card's height.
   // Never shorter than that card, a folded "2 tool calls" heading too.
   // A lone call or a group's heading fills the card (`ToolRunRows`).
   boxedFlush: { minWidth: 0 },
@@ -811,7 +812,7 @@ const styles = chatTextSheet({
     minWidth: 0,
   },
   cardHeaderText: { flexShrink: 1, minWidth: 0 },
-  cardBody: { borderTopWidth: StyleSheet.hairlineWidth, padding: 4 },
+  cardBody: { padding: 4 },
   cardPictures: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingBottom: 8 },
   flushTrigger: {
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
@@ -823,7 +824,7 @@ const styles = chatTextSheet({
   flushDetail: { marginLeft: SINGLE_LINE_CARD.paddingX - ROW_PAD_X },
   boxed: {
     paddingHorizontal: SINGLE_LINE_CARD.paddingX - ROW_PAD_X,
-    paddingVertical: 5.5,
+    paddingVertical: 1,
     minHeight: SINGLE_LINE_CARD.height,
     justifyContent: 'center',
     minWidth: 0,
