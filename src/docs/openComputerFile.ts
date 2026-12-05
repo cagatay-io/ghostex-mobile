@@ -24,7 +24,7 @@ import { Platform } from 'react-native';
 import { DocsCopy } from '../copy';
 import { useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { gxserverComputerPort, type ComputerAddress } from '../webPreview/machineLinks';
+import { gxserverComputerPort, gxserverPhoneOrigin, type ComputerAddress } from '../webPreview/machineLinks';
 import {
   computerBrowserLinkPath,
   computerFileLinkPath,
@@ -173,10 +173,20 @@ export function openComputerFileInBrowser(
 ): void {
   const machine = useMachinesStore.getState().machines.find((candidate) => candidate.id === machineId);
   if (machine === undefined) return;
-  // Android's Web preview can't draw a PDF: it downloads and opens in the phone's PDF app, as a
+  // Android's Web preview can't draw a PDF: it downloads through the same browser link (which
+  // resolves a project or `~/` path and keeps the chat rule) and opens in the phone's PDF app, as a
   // tap on it does.
   if (Platform.OS === 'android' && openerForPath(normalizeRemotePath(path)) === 'pdf') {
-    openComputerFile(navigation, machineId, path, { projectId: options.projectId, notify: options.notify });
+    void (async () => {
+      options.notify(DocsCopy.openingPdf, false);
+      const [linkPath, origin] = await Promise.all([
+        computerBrowserLinkPath(machine, path, options.projectId, options.sessionId),
+        gxserverPhoneOrigin(machine),
+      ]);
+      await openPdfInPhoneApp(`${origin}${linkPath}`, path);
+    })().catch((error: unknown) => {
+      options.notify(error instanceof Error ? error.message : String(error), true, DocsCopy.openFailed);
+    });
     return;
   }
   void (async () => {

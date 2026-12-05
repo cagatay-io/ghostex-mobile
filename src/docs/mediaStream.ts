@@ -103,6 +103,9 @@ export async function computerBrowserLinkPath(
     projectId,
     sessionId,
     path,
+    // The phone keeps the chat rule for files outside the project, even when it calls with the
+    // computer's own token over SSH (server/src/project_docs/browser_link.rs in the main repo).
+    chatOnly: true,
     requestId: `mobile-browser-${Date.now()}`,
   });
   const result = (answer.result ?? {}) as Record<string, unknown>;
