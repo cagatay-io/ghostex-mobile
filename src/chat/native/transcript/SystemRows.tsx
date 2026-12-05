@@ -529,6 +529,8 @@ const TONE_COLORS: { [tone: string]: string | null } = { ok: '#34d399', error: '
 function subjectGlyph(subject: string): GlyphName {
   if (subject === 'compaction') return 'arrows-diagonal-minimize';
   if (subject === 'command') return 'terminal-2';
+  // A message a watched PR sent the agent (gx-chat-core `transcript/pr_watch.rs`).
+  if (subject === 'prWatch') return 'eye';
   return 'adjustments-horizontal';
 }
 

@@ -118,8 +118,52 @@ export function sessionLinkDetailLine(link: GhostexSessionLink): string {
         : link.review === 'changesRequested'
           ? 'Changes requested'
           : '';
+  const conflicts = link.conflicts && !link.finished ? `Conflicts with ${link.base.length > 0 ? link.base : 'its base'}` : '';
   const closedBy = link.source === 'closes' ? link.sourceLabel : '';
-  return [checks, review, closedBy].filter((part) => part.length > 0).join(' · ');
+  return [checks, conflicts, review, closedBy].filter((part) => part.length > 0).join(' · ');
+}
+
+/** Whether the second line is something to fix (failing checks or a conflict), drawn red (gx-core `detail_is_bad`). */
+export function sessionLinkDetailIsBad(link: GhostexSessionLink): boolean {
+  return !link.finished && (link.checks === 'failing' || link.conflicts);
+}
+
+function openPullRequest(link: GhostexSessionLink): boolean {
+  return link.kind === 'pullRequest' && !link.finished && !link.loading;
+}
+
+/**
+ * The PR buttons a links row offers (gx-core `offers_fix`, `offers_resolve`, `offers_merge_button`
+ * and `offers_pull_request_actions`; the two must agree).
+ *
+ * CDXC:SessionLinks 2026-12-03 DECISION:
+ * User (3 Dec options page, Q5915 "Phone": "Same on the phone now"). The phone's links sheet offers
+ * what the desktop's links list does: Fix and Resolve on the row (Q5910 "Buttons on the row"), a
+ * Merge button for a PR that is ready plus Merge or Ready, Close and Watch in the long-press menu
+ * (Q5911 "Merge button plus menu", Q5912 Watch "In the menu").
+ */
+export function sessionLinkPullRequestOffers(link: GhostexSessionLink): {
+  fix: boolean;
+  resolve: boolean;
+  merge: boolean;
+  actions: boolean;
+  draft: boolean;
+} {
+  const open = openPullRequest(link);
+  const draft = link.state === 'draft';
+  return {
+    fix: open && link.checks === 'failing',
+    resolve: open && link.conflicts,
+    merge:
+      open &&
+      !draft &&
+      !link.conflicts &&
+      link.checks !== 'failing' &&
+      link.checks !== 'pending' &&
+      link.review !== 'changesRequested',
+    actions: open,
+    draft,
+  };
 }
 
 /**
@@ -189,7 +233,7 @@ export function mostPressingLinkColor(links: readonly GhostexSessionLink[]): str
 
 /** How pressing an open link is, lowest first, and its colour (gx-core `SessionLink::pressing_rank`). */
 function pressingRank(link: GhostexSessionLink): { rank: number; color: string } {
-  return link.checks === 'failing' || link.review === 'changesRequested'
+  return link.checks === 'failing' || link.conflicts || link.review === 'changesRequested'
     ? { rank: 0, color: SidebarPalette.WORK_CLOSED }
     : link.review === 'reviewRequired' || link.checks === 'pending'
       ? { rank: 1, color: SidebarPalette.WORK_PENDING }
