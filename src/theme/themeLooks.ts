@@ -72,8 +72,8 @@ export type ThemeLook = {
 const ART_SHARED_ROLES: ThemeRoleMap = {
   border: '8%',
   divider: '6%',
-  userMessage: 'base+7%',
-  chatBox: 'base+3%/80%',
+  userMessage: 'base+10%/45%',
+  chatBox: 'base+5%/45%',
   surface: 'base+4%/80%',
   control: 'base+6%/80%',
   menu: 'base+4%/95%',
@@ -87,8 +87,8 @@ const ART_SHARED_ROLES: ThemeRoleMap = {
 const STILL_ART_LOOK_SHARED_ROLES: ThemeRoleMap = {
   border: '8%',
   divider: '6%',
-  userMessage: 'base+12%',
-  chatBox: 'base+6%/80%',
+  userMessage: 'base+12%/45%',
+  chatBox: 'base+6%/45%',
   surface: 'base+8%/80%',
   control: 'base+10%/80%',
   menu: 'base+6%/95%',

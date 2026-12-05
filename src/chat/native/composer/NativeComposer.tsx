@@ -92,6 +92,7 @@ import type { UnifiedProjectChoice } from '../../../contract/unified/choices';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../../machines/store';
 import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
+import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { QueueList } from './QueueList';
 import { createDraftReferenceParser, type ComposerReference } from './references';
@@ -318,6 +319,7 @@ export function NativeComposer({
 }: NativeComposerProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
+  const glassFills = useChatGlassFills(P);
   // A chat in a pane slot: the compact form (see the head of this file).
   const compact = useChatPlacement().inPane;
   const serves = useCallback(
@@ -1381,7 +1383,11 @@ export function NativeComposer({
             KeyboardLiftedView hands over as `bottom`), so nothing floats. What the box holds is unchanged.
           */}
           <View
-            style={[styles.dock, focused ? styles.dockFocused : null, { paddingBottom: bottom }]}
+            style={[
+              styles.dock,
+              focused ? styles.dockFocused : null,
+              { paddingBottom: bottom, backgroundColor: glassFills.composerBackground },
+            ]}
             onLayout={(event: LayoutChangeEvent) => measureFrame('cardTop', event.nativeEvent.layout.y)}
           >
             <View style={styles.card}>

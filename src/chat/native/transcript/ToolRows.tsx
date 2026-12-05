@@ -45,6 +45,7 @@ import {
   QuietWorkLine,
   successTone,
 } from './quietWork';
+import { useChatGlassFills } from './glassFills';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE } from './theme';
 import { userBandFill } from './userMessageLook';
 import { FoldChevron } from './foldChevron';
@@ -373,7 +374,8 @@ export function ShellCommandCard({ message }: { message: ProjectedMessage }) {
   const look = useChatLook();
   const band = look.userStyle === 'band';
   const left = look.messageLayout === 'left';
-  const frame = band ? [styles.shellBand, { backgroundColor: userBandFill(theme) }] : { backgroundColor: theme.userBubble };
+  const fills = useChatGlassFills(theme);
+  const frame = band ? [styles.shellBand, { backgroundColor: userBandFill(theme) }] : { backgroundColor: fills.userBubble };
   const { disclosures } = useNativeChatUi();
   const card = obj(message.shellCard);
   const hasBody = card?.hasBody === true;
