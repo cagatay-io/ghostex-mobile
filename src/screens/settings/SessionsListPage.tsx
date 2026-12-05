@@ -9,6 +9,7 @@ import {
   useSidebarOrganization,
   type SidebarOrganization,
 } from '../../settingsSync/sidebarOrganization';
+import { useSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { SettingsSection } from './SectionBoundary';
 import { BoolChoiceRow, Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
@@ -49,6 +50,8 @@ export default function SessionsListPage() {
   const selectedSummary = useInventoryStore((state) =>
     selectedMachineId === null ? null : (state.inventoriesByMachineId[selectedMachineId]?.serverSummary ?? null),
   );
+  // The main computer when one is picked, else the open one (settingsSync/sessionOrderComputer.ts).
+  const orderComputer = useSessionOrderComputer(selectedMachineId);
   const organization = useSidebarOrganization(selectedSummary);
   const syncing = useSyncedEntriesStore((state) =>
     Object.values(state.categoriesByMachine).some((categories) => categories.includes('spaces')),
@@ -140,7 +143,7 @@ export default function SessionsListPage() {
             {/* CDXC:Sidebar 2026-12-05 DECISION (settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`):
                 the same four orders as the computer, synced with it; a computer with an older Ghostex gets one line
                 saying to update it instead. */}
-            {takesProjectSessionOrder(selectedSummary) ? (
+            {takesProjectSessionOrder(orderComputer?.summary ?? null) ? (
               <>
                 <SegmentedRow
                   label="Session order"
@@ -153,9 +156,9 @@ export default function SessionsListPage() {
                   into on a computer. A to Z, Created and Manual keep a session in place when it works or finishes.
                 </Caption>
               </>
-            ) : selectedMachineId !== null && selectedSummary !== null ? (
+            ) : orderComputer !== null && orderComputer.summary !== null ? (
               <Caption>
-                Session order: update Ghostex on {machineNameById(selectedMachineId)} to change it from this phone.
+                Session order: update Ghostex on {machineNameById(orderComputer.machineId)} to change it from this phone.
               </Caption>
             ) : null}
             <BoolChoiceRow

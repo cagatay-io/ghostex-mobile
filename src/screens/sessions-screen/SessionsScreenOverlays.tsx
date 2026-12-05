@@ -55,7 +55,8 @@ import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
 import { renameInitialTitle, runSessionCommand as runSessionCommandOnMachine } from '../../sessions/sessionCommands';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
-import { takesProjectSessionOrder } from '../../settingsSync/sidebarOrganization';
+import { currentSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
+import { currentSidebarOrganization, takesProjectSessionOrder } from '../../settingsSync/sidebarOrganization';
 import type { Appearance } from '../../theme/useAppearance';
 import { closeConfirmCopy } from './close-confirm';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
@@ -113,6 +114,8 @@ function sortFilterItems(
   { summary, hideProjects, offeredTagFilters, tagFilters, tagLabel }: SortFilterInputs,
   unifiedOn: boolean,
   setOverlay: (overlay: Overlay) => void,
+  /** The main computer, else the open one, takes the Project sidebar's Session order (sessionOrderComputer.ts). */
+  takesSessionOrder: boolean,
 ): ContextMenuItem[] {
   const pinnedOrder = summary?.pinnedSessionOrder === 'recent' ? 'recent' : 'manual';
   const items: ContextMenuItem[] = [
@@ -191,8 +194,9 @@ function sortFilterItems(
     );
     // The Project sidebar's Session order, as the desktop's Sort & Filter lists it; none for a computer with an
     // older Ghostex (CDXC:Sidebar 2026-12-05 in settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`).
-    if (takesProjectSessionOrder(summary)) {
-      const projectOrder = summary?.projectSessionOrder ?? 'recent';
+    if (takesSessionOrder) {
+      // The synced value: the open computer may be older than the main one and list by recent activity.
+      const projectOrder = currentSidebarOrganization(summary).projectSessionOrder;
       items.push({ kind: 'heading', key: 'project-session-order-heading', label: 'Session order' });
       for (const [value, label] of [
         ['recent', 'Recent activity'],
@@ -617,7 +621,12 @@ export function SessionsScreenOverlays({
           visible
           title="Sort & Filter"
           subtitle={tagFilters.length > 0 ? `Showing ${tagFilters.map(tagLabel).join(' or ')}` : undefined}
-          items={sortFilterItems(sortFilter, unified.on, setOverlay)}
+          items={sortFilterItems(
+            sortFilter,
+            unified.on,
+            setOverlay,
+            takesProjectSessionOrder(currentSessionOrderComputer(machine?.id ?? null)?.summary ?? null),
+          )}
           onClose={() => setOverlay(NONE)}
         />
       ) : null}

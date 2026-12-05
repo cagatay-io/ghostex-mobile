@@ -14,6 +14,9 @@ export type SyncedEntriesState = {
    * primary computer was picked from one written since (primary.ts). */
   hlcs: Record<string, string>;
   categoriesByMachine: Record<string, string[]>;
+  /** Each computer's settings sync id (its `serverId`) by the phone's computer id, from its last exchange, to tell
+   * which saved computer is the primary (sessionOrderComputer.ts). */
+  serverIdByMachine: Record<string, string>;
 };
 
 export const useSyncedEntriesStore = create<SyncedEntriesState>(() => ({
@@ -22,4 +25,5 @@ export const useSyncedEntriesStore = create<SyncedEntriesState>(() => ({
   origins: {},
   hlcs: {},
   categoriesByMachine: {},
+  serverIdByMachine: {},
 }));

@@ -129,7 +129,7 @@ function phoneOwnValues(settings: GhostexSettings): Partial<SidebarOrganization>
  *
  * CDXC:Sidebar 2026-12-05 DECISION:
  * User (Q507, "A, hide"): against a computer that cannot take the Session order, the phone keeps recent activity, Settings shows one line saying which computer to update, and the Sort & Filter menu shows no Session order rows. The computer asked is the main computer when one is picked, else the computer the phone has open; callers pass that computer's summary.
- * SEE-ALSO: server/src/presentation/snapshot.rs (`capabilities.projectSessionOrder`), screens/settings/SessionsListPage.tsx, screens/sessions-screen/SessionsScreenOverlays.tsx (`sortFilterItems`).
+ * SEE-ALSO: server/src/presentation/snapshot.rs (`capabilities.projectSessionOrder`), settingsSync/sessionOrderComputer.ts (which computer), screens/settings/SessionsListPage.tsx, screens/sessions-screen/SessionsScreenOverlays.tsx (`sortFilterItems`).
  */
 export function takesProjectSessionOrder(summary: GhostexMobileSummary | null): boolean {
   return summary?.capabilities.projectSessionOrder === true;
