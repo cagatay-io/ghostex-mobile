@@ -50,13 +50,13 @@ import {
 import { useAppearance } from '../../theme/useAppearance';
 import {
   Caption,
-  LinkRow,
   NoticeCard,
   SectionHeader,
   SegmentedRow,
   ToggleRow,
   useSettingsStyles,
 } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -89,6 +89,8 @@ type Values = {
   grokIdleCompaction: boolean | null;
   /** Null: the computer's Ghostex predates the agent's own size, so the row is not shown. */
   claudeCodeIdleCompactAbove: OwnAbove | null;
+  /** Suggested prompts (`claudePromptSuggestions`). Null: the computer's Ghostex predates it, so the row is not shown. */
+  claudePromptSuggestions: boolean | null;
   antigravityIdleCompactAbove: OwnAbove | null;
   opencodeIdleCompactAbove: OwnAbove | null;
   grokIdleCompactAbove: OwnAbove | null;
@@ -116,7 +118,11 @@ const OTHER_AGENT_SWITCHES = [
   },
 ] as const;
 
-type Loaded = { kind: 'loading' } | { kind: 'values'; values: Values } | { kind: 'failed'; message: string };
+type Loaded =
+  | { kind: 'loading' }
+  | { kind: 'values'; values: Values }
+  | { kind: 'outdated' }
+  | { kind: 'failed'; message: string };
 
 function onlyAbove(value: unknown): OnlyAbove {
   return ONLY_ABOVE_OPTIONS.find((option) => option.value === String(value))?.value ?? '200000';
@@ -131,13 +137,9 @@ function ownAbove(value: unknown): OwnAbove | null {
 async function readValues(machine: MachineRecord): Promise<Loaded> {
   const answer = await chatMachineLink(machine).rpc('readClaudeCompaction', {}, CALL_TIMEOUT_MS);
   if (answer.error !== null) {
-    return {
-      kind: 'failed',
-      message:
-        answer.error.code === 'notFound'
-          ? `Update Ghostex on ${machineDisplayLabel(machine)} to change these from the phone.`
-          : answer.error.message,
-    };
+    // A computer whose Ghostex predates these settings: an update card, not a read error (Try again can't help).
+    if (answer.error.code === 'notFound') return { kind: 'outdated' };
+    return { kind: 'failed', message: answer.error.message };
   }
   const result = (answer.result ?? {}) as Record<string, unknown>;
   return {
@@ -156,6 +158,7 @@ async function readValues(machine: MachineRecord): Promise<Loaded> {
         typeof result.opencodeIdleCompaction === 'boolean' ? result.opencodeIdleCompaction : null,
       grokIdleCompaction: typeof result.grokIdleCompaction === 'boolean' ? result.grokIdleCompaction : null,
       claudeCodeIdleCompactAbove: ownAbove(result.claudeCodeIdleCompactAbove),
+      claudePromptSuggestions: typeof result.promptSuggestions === 'boolean' ? result.promptSuggestions : null,
       antigravityIdleCompactAbove: ownAbove(result.antigravityIdleCompactAbove),
       opencodeIdleCompactAbove: ownAbove(result.opencodeIdleCompactAbove),
       grokIdleCompactAbove: ownAbove(result.grokIdleCompactAbove),
@@ -235,11 +238,19 @@ export function ClaudeCompactionRows() {
       <SectionHeader title="Every agent" />
       {machines.length > 1 ? <ComputerRow machine={machine} machines={machines} onPick={setPickedId} /> : null}
       {loaded.kind === 'loading' ? <Caption>Reading {machineDisplayLabel(machine)}'s settings…</Caption> : null}
+      {loaded.kind === 'outdated' ? (
+        <UpdateComputerCard
+          machineId={machine.id}
+          detail={`Ghostex on ${machineName(machine)} is too old to change these from the phone.`}
+        />
+      ) : null}
       {loaded.kind === 'failed' ? (
-        <>
-          <Caption>{loaded.message}</Caption>
-          <LinkRow title="Try again" onPress={() => load()} />
-        </>
+        <NoticeCard
+          tone="error"
+          title="Couldn't read these settings"
+          detail={loaded.message}
+          action={{ label: 'Try again', onPress: () => load() }}
+        />
       ) : null}
       {loaded.kind === 'values' ? (
         <>
@@ -303,6 +314,25 @@ export function ClaudeCompactionRows() {
             cache has expired offers to compact it first to save usage. Saved on {machineDisplayLabel(machine)};
             applies to Claude sessions started or resumed after you change it.
           </Caption>
+          {/* CDXC:SessionChat 2026-12-03 DECISION in server/src/agents/claude_prompt_suggestions.rs (Q5936): on by default,
+              and Ghostex's value wins over Claude Code's own setting. The pill's Disable suggested prompts saves the same key
+              (chat/native/cards/SuggestedPromptPill.tsx). */}
+          {loaded.values.claudePromptSuggestions !== null ? (
+            <>
+              <ToggleRow
+                label="Suggested prompts"
+                value={loaded.values.claudePromptSuggestions}
+                onValueChange={(next) => change({ claudePromptSuggestions: next })}
+              />
+              <Caption>
+                After each reply in a Native Claude chat, Claude guesses your next message and the chat shows it as a pill
+                above the chat box: tap it to put it in the box, swipe it away, or hold it for options. Ghostex turns them
+                on or off whatever Claude Code's own setting says. Saved on {machineDisplayLabel(machine)}; turning it off
+                hides them within about half a minute, turning it on applies to Claude sessions started or resumed after
+                you change it.
+              </Caption>
+            </>
+          ) : null}
           {OTHER_AGENT_SWITCHES.some((row) => loaded.values[row.key] !== null) ? (
             <>
               <SectionHeader title="Other agents" />

@@ -1,19 +1,24 @@
 /**
- * Settings > Updates: what runs now and what is waiting, each said once.
+ * Settings > Updates: what runs now first, then where the release notes are, then the details.
  *
- * App: the installed app's version and build, where it came from (GitHub, Google Play, TestFlight,
- * App Store) and, when there is one, the newer app with the right action for that install
- * (Download and install for the GitHub APK, the store page for the others).
- * Over-the-air update: the JavaScript running now (the app's own, "Built in", or an update with its
- * date in the phone's time zone, its short id, the main and phone commits and its what's new, when
- * the update carries them), then a newer update downloading or ready with Restart to update.
- * Check for updates asks the update server and the app's source at once and says what it found.
- * A build without the update server (development) shows only the app.
+ * The top card names the Ghostex version the phone really runs (the over-the-air update's, else the app's own),
+ * when it last checked, and the one button that fits: Check for updates, Restart to update (a newer update is
+ * downloaded), or the newer app's action (Download and install for the GitHub APK, the store page for the others).
+ * Under it, Release notes on GitHub opens the releases page in the browser. Details lists the app build, where it
+ * came from, and the running update's date, id, commits and what's new. A build without the update server
+ * (development) shows the app only.
  *
  * CDXC:Updates 2026-11-12 DECISION: the user, on the GitHub APK 11.4.0 with two updates applied:
  * "I can't see the actual OTA update version here. I see the same version three times. This is
  * useless." The page names the running update (date, id, commits, what's new) instead of repeating
  * the app version, and offers the action that fits where the app came from.
+ *
+ * CDXC:Updates 2026-12-04 DECISION: the user, on the GitHub APK 12.5.0 running the 12.9.0 update, read "you have
+ * the newest update and app" while GitHub had 12.9.0: "Why is it not telling me about newer ghostex versions?" and
+ * "please make this page link to the github of ghostex (releases page) so i can see the changelog there". They
+ * picked design B (Q382, "what you run, first"): the top card says the version really running and, when a newer
+ * release came over the air, that there is no app to reinstall; a Release notes on GitHub row sits right under
+ * it; no accent-coloured text.
  * SEE-ALSO: src/updates/updateNotice.ts (the Sessions screen's Update button),
  * tooling/release-mobile/ota-publish.mjs (what an update carries in `extra.ghostex`).
  */
@@ -21,18 +26,18 @@
 import * as Application from 'expo-application';
 import { useUpdates } from 'expo-updates';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
-import { SetupPalette } from '../../theme/palette';
-import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance } from '../../theme/useAppearance';
-import { formatByteSize, installedAppVersion } from '../../updates/androidSelfUpdate';
+import { formatByteSize, GITHUB_REPO, isNewerVersion } from '../../updates/androidSelfUpdate';
 import {
   availableUpdate,
   checksForNewApp,
   useAppUpdateStore,
   type CheckForUpdatesResult,
+  type NewApp,
+  type UpdateCheckState,
   type UpdateDownloadState,
 } from '../../updates/appUpdateStore';
 import { InstallSourceCopy, StoreButtonCopy } from '../../updates/installSource';
@@ -44,25 +49,45 @@ import {
   type UpdateDetails,
 } from '../../updates/overTheAir';
 import { SettingsSection } from './SectionBoundary';
-import { NoticeCard, SectionHeader, SettingsScreenLayout, useSettingsStyles } from './SettingsControls';
+import { LinkRow, NoticeCard, SectionHeader, SettingsScreenLayout, useSettingsStyles } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
+/** Every Ghostex release and its changes, on GitHub. */
+export const RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
+
 const UpdatesCopy = {
-  appHeader: 'App',
-  versionLabel: 'Version',
+  current: (version: string) => (version === '' ? 'Ghostex' : `Ghostex ${version}`),
+  readyTitle: (version: string | null) =>
+    version === null ? 'A newer update is ready' : `Ghostex ${version} is ready`,
+  readyDetail: (current: string) =>
+    current === ''
+      ? 'Downloaded over the air. It runs when you restart.'
+      : `Downloaded over the air. You're on ${current} until you restart.`,
+  newAppTitle: (version: string) => `Ghostex ${version} needs a new app`,
+  newAppDetail: (current: string) =>
+    current === ''
+      ? "Its changes can't arrive over the air."
+      : `Its changes can't arrive over the air. You're on ${current}.`,
+  newest: 'The newest version.',
+  cameOverTheAir: "It came over the air, so there's no app to reinstall.",
+  rollback: 'The app goes back to its built-in code at the next start.',
+  checked: (when: string) => `Checked ${when}.`,
+  checking: 'Checking the update server and for a newer app…',
+  downloading: (percent: number | null) =>
+    percent === null ? 'Downloading a newer update…' : `Downloading a newer update… ${percent}%`,
+  releasesTitle: 'Release notes on GitHub',
+  releasesDetail: 'What changed in each version of Ghostex',
+  detailsHeader: 'Details',
+  appBuildLabel: 'App build',
   sourceLabel: 'Installed from',
-  updateHeader: 'Over-the-air update',
-  runningLabel: 'Running',
+  updateLabel: 'Update',
   builtIn: 'Built in',
   builtInHint: 'The code inside the app. An update replaces it on the next start.',
-  update: (at: Date | null) => (at === null ? 'An update' : `Update of ${formatDateTime(at)}`),
+  update: (at: Date | null) => (at === null ? 'An update' : formatDateTime(at)),
   idLabel: 'Update id',
   commitsLabel: 'Built from',
   whatsNew: "What's new",
   noServer: 'This build has no update server: it runs the code it was built with.',
-  downloading: (percent: number | null) =>
-    percent === null ? 'Downloading a newer update…' : `Downloading a newer update… ${percent}%`,
-  ready: (details: UpdateDetails) => `${UpdatesCopy.update(details.createdAt)} is ready.`,
   restartButton: 'Restart to update',
   updateErrorTitle: "Couldn't check for updates",
   updateErrorDetail: (message: string | null) => message ?? 'The update server did not answer.',
@@ -73,14 +98,12 @@ const UpdatesCopy = {
   installErrorTitle: "Couldn't start the installer",
   storeErrorTitle: "Couldn't open the store",
   retry: 'Retry',
-  newApp: (version: string) => `Ghostex ${version} needs a new app: its changes cannot arrive over the air.`,
-  downloadButton: (version: string, size: number) => `Download and install Ghostex ${version} (${formatByteSize(size)})`,
+  downloadButton: (size: number) => `Download and install (${formatByteSize(size)})`,
   downloadingApp: (percent: number) => `Downloading… ${percent}%`,
   cancelButton: 'Cancel download',
   installButton: (version: string) => `Install Ghostex ${version}`,
   installHint: 'Android asks once to allow installs from Ghostex, then shows the installer.',
   checkButton: 'Check for updates',
-  checking: 'Checking the update server and for a newer app…',
 } as const;
 
 function formatDateTime(at: Date): string {
@@ -115,45 +138,93 @@ function hasError(error: unknown): boolean {
   return error !== null && error !== undefined && error !== false;
 }
 
-/**
- * The one plain line Check for updates leaves. It says what was found, never a failure or its
- * message: those are cards (the OTA card, the App card) and are said once there. A newer app still
- * being published is the App card's note too, so it adds nothing here.
- */
-function checkSummary(result: CheckForUpdatesResult): { text: string; tone: Tone } {
-  const parts: string[] = [];
-  let tone: Tone = 'muted';
-  const { overTheAir, app } = result;
-  if (overTheAir.kind === 'downloaded') {
-    parts.push('a newer update is ready');
-    tone = 'accent';
-  } else if (overTheAir.kind === 'rollback') {
-    parts.push('the app goes back to its built-in code at the next start');
-  } else if (overTheAir.kind === 'none') {
-    parts.push('no newer update');
+/** `candidate` is newer than `installed`; a version that isn't MAJOR.MINOR.PATCH counts as not newer. */
+function newerVersion(candidate: string, installed: string): boolean {
+  try {
+    return isNewerVersion(candidate, installed);
+  } catch {
+    return false;
   }
-  if (app.kind === 'newApp') {
-    parts.push(`Ghostex ${app.version} needs a new app`);
-    tone = 'accent';
-  } else if (app.kind === 'none') {
-    parts.push('no newer app');
-  }
-  const checked = `Checked ${formatRelativeTime(result.at)}`;
-  if (parts.length === 0) return { text: `${checked}.`, tone };
-  const allClear = tone === 'muted' && parts.every((part) => part.startsWith('no newer'));
-  if (allClear && parts.length > 1) return { text: `${checked}: you have the newest update and app.`, tone };
-  return { text: `${checked}: ${parts.join(', and ')}.`, tone };
 }
 
-type Tone = 'muted' | 'accent';
+/** What the page reads from expo-updates; a build without the update server reads nothing. */
+type OverTheAirView = {
+  running: { builtIn: boolean; details: UpdateDetails } | null;
+  ready: UpdateDetails | null;
+  /** Percent of a newer update downloading now (null while the size is unknown), or undefined when none is. */
+  downloading: number | null | undefined;
+  error: unknown;
+};
 
-function StatusText({ text, tone }: { text: string; tone: Tone }) {
-  const appearance = useAppearance();
-  const color =
-    tone === 'muted'
-      ? appearance.muted
-      : readableSecondaryText(SetupPalette.ACCENT, appearance.foreground, [appearance.background]);
-  return <Text style={[styles.status, { color }]}>{text}</Text>;
+const NO_OVER_THE_AIR: OverTheAirView = { running: null, ready: null, downloading: undefined, error: null };
+
+/** Reads expo-updates, which can throw: only called inside a SettingsSection of a build with the update server. */
+function useOverTheAirView(): OverTheAirView {
+  const { isDownloading, downloadProgress, checkError, downloadError } = useUpdates();
+  const running = useRunningUpdate();
+  const ready = useDownloadedUpdate();
+  return {
+    running,
+    ready,
+    downloading: isDownloading
+      ? typeof downloadProgress === 'number'
+        ? Math.round(downloadProgress * 100)
+        : null
+      : undefined,
+    error: hasError(downloadError) ? downloadError : checkError,
+  };
+}
+
+/** The Ghostex version running now: the update's, or the app's own. */
+function currentVersion(view: OverTheAirView): string {
+  return view.running?.details.version ?? Application.nativeApplicationVersion ?? '';
+}
+
+function lastCheckedAt(check: UpdateCheckState): number | null {
+  return check.phase === 'checked' || check.phase === 'publishing' || check.phase === 'error' ? check.checkedAt : null;
+}
+
+/**
+ * The top card's lines under the version when nothing waits: what the latest checks found and when. Each side has one
+ * source: the newer app is the store's live `check`, whichever ran it (Check for updates, Retry on its notice, or the
+ * automatic check), and the update server is the last Check for updates (`result`, the only thing that asks it).
+ * "The newest version" needs both: a fresh `check` without errors and a Check for updates whose server answer was
+ * fine. Failures are the notice cards below and a still-publishing app is its own card, so neither is repeated here.
+ */
+function statusLines(
+  result: CheckForUpdatesResult | null,
+  check: UpdateCheckState,
+  current: string,
+  view: OverTheAirView,
+  appChecks: boolean,
+): string[] {
+  if (view.downloading !== undefined) return [UpdatesCopy.downloading(view.downloading)];
+  const times = [lastCheckedAt(check), result?.at ?? null].filter((at): at is number => at !== null);
+  if (times.length === 0) return [];
+  const checked = UpdatesCopy.checked(formatRelativeTime(Math.max(...times)));
+  if (result === null) return [checked];
+  if (result.overTheAir.kind === 'rollback') return [`${UpdatesCopy.rollback} ${checked}`];
+  if (result.overTheAir.kind === 'error' || (appChecks && check.phase !== 'checked')) return [checked];
+  const lines = [`${UpdatesCopy.newest} ${checked}`];
+  if (check.phase === 'checked' && check.overTheAir !== null && !newerVersion(check.overTheAir, current)) {
+    lines.push(UpdatesCopy.cameOverTheAir);
+  }
+  return lines;
+}
+
+/** No details yet: Check for updates just downloaded an update and expo-updates hasn't marked it pending. */
+const JUST_DOWNLOADED: UpdateDetails = {
+  id: null,
+  createdAt: null,
+  version: null,
+  mainSha: null,
+  phoneSha: null,
+  whatsNew: [],
+};
+
+function Card({ children, style }: { children: ReactNode; style?: object }) {
+  const settings = useSettingsStyles();
+  return <View style={[settings.card, style]}>{children}</View>;
 }
 
 /** One label and value inside a card. */
@@ -173,9 +244,10 @@ function Line({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function Card({ children }: { children: ReactNode }) {
-  const settings = useSettingsStyles();
-  return <View style={settings.card}>{children}</View>;
+/** A muted line: on the page it lines up with the section headers, inside a card with the card's text. */
+function Muted({ text, inCard = false }: { text: string; inCard?: boolean }) {
+  const appearance = useAppearance();
+  return <Text style={[styles.status, inCard ? null : styles.statusOnPage, { color: appearance.muted }]}>{text}</Text>;
 }
 
 function WhatsNew({ lines }: { lines: string[] }) {
@@ -207,34 +279,41 @@ function downloadPercent(download: UpdateDownloadState): number {
   return Math.min(100, Math.floor((download.bytesWritten / download.totalBytes) * 100));
 }
 
-/** The newer app and its action. What went wrong, or is still on its way, is `AppNotices`, below the card. */
-function NewAppActions() {
+/** The top card: a title, the lines under it, then its one action. */
+function StatusCardFrame({ title, lines, children }: { title: string; lines: string[]; children?: ReactNode }) {
   const appearance = useAppearance();
+  return (
+    <Card style={styles.statusCard}>
+      <View>
+        <Text style={[styles.statusTitle, { color: appearance.foreground }]}>{title}</Text>
+        {lines.map((line) => (
+          <Text key={line} style={[styles.statusLine, { color: appearance.muted }]}>
+            {line}
+          </Text>
+        ))}
+      </View>
+      {children}
+    </Card>
+  );
+}
+
+/** The newer app's action: download and install for the GitHub APK, the store page for the others. */
+function NewAppActions({ newApp }: { newApp: NewApp }) {
   const source = useAppUpdateStore((state) => state.source);
-  const check = useAppUpdateStore((state) => state.check);
   const download = useAppUpdateStore((state) => state.download);
   const takeNewApp = useAppUpdateStore((state) => state.takeNewApp);
   const cancelDownload = useAppUpdateStore((state) => state.cancelDownload);
   const installUpdate = useAppUpdateStore((state) => state.installUpdate);
-  const newApp = availableUpdate(check);
-
-  if (newApp === null) return null;
 
   if (source !== 'github') {
     const label = source === 'development' ? null : StoreButtonCopy[source];
-    return (
-      <View style={styles.actions}>
-        <StatusText text={UpdatesCopy.newApp(newApp.version)} tone="accent" />
-        {label !== null ? (
-          <SetupButton variant="primary" label={label} accessibilityLabel={label} onPress={() => void takeNewApp()} />
-        ) : null}
-      </View>
+    return label === null ? null : (
+      <SetupButton variant="primary" label={label} accessibilityLabel={label} onPress={() => void takeNewApp()} />
     );
   }
 
   return (
     <View style={styles.actions}>
-      <StatusText text={UpdatesCopy.newApp(newApp.version)} tone="accent" />
       {download.phase === 'ready' ? (
         <SetupButton
           variant="primary"
@@ -255,98 +334,165 @@ function NewAppActions() {
       ) : newApp.apk !== null ? (
         <SetupButton
           variant="primary"
-          label={UpdatesCopy.downloadButton(newApp.version, newApp.apk.size)}
-          accessibilityLabel={UpdatesCopy.downloadButton(newApp.version, newApp.apk.size)}
+          label={UpdatesCopy.downloadButton(newApp.apk.size)}
+          accessibilityLabel={UpdatesCopy.downloadButton(newApp.apk.size)}
           onPress={() => void takeNewApp()}
         />
       ) : null}
-      <Text style={[styles.status, { color: appearance.muted }]}>{UpdatesCopy.installHint}</Text>
+      <Muted inCard text={UpdatesCopy.installHint} />
     </View>
   );
 }
 
-/** Each thing the app side has to say besides the newer app itself, as one card each, once. */
-function AppNotices() {
+function CheckButton() {
+  const running = useAppUpdateStore((state) => state.manualCheck.running);
+  const checkEverything = useAppUpdateStore((state) => state.checkEverything);
+  return (
+    <SettingsSearchAnchor label={UpdatesCopy.checkButton}>
+      <SetupButton
+        label={UpdatesCopy.checkButton}
+        accessibilityLabel={UpdatesCopy.checkButton}
+        busy={running}
+        onPress={() => void checkEverything()}
+      />
+    </SettingsSearchAnchor>
+  );
+}
+
+/** Each thing besides the top card's own words, as one card each, once: what went wrong, or is still on its way. */
+function Notices({ view }: { view: OverTheAirView }) {
+  const source = useAppUpdateStore((state) => state.source);
   const check = useAppUpdateStore((state) => state.check);
   const download = useAppUpdateStore((state) => state.download);
   const storeError = useAppUpdateStore((state) => state.storeError);
+  const checked = useAppUpdateStore((state) => state.manualCheck.result);
   const checkForUpdates = useAppUpdateStore((state) => state.checkForUpdates);
   const takeNewApp = useAppUpdateStore((state) => state.takeNewApp);
+  const app = checksForNewApp(source);
+  // What Check for updates just heard from the update server, when expo-updates kept no error of its own.
+  const checkedProblem = checked?.overTheAir.kind === 'error' ? checked.overTheAir.message : null;
+  const showUpdateError =
+    view.ready === null && view.downloading === undefined && (hasError(view.error) || checkedProblem !== null);
   return (
     <>
-      {check.phase === 'publishing' ? (
+      {showUpdateError ? (
+        <NoticeCard
+          title={UpdatesCopy.updateErrorTitle}
+          detail={UpdatesCopy.updateErrorDetail(errorText(view.error) ?? checkedProblem)}
+        />
+      ) : null}
+      {app && check.phase === 'publishing' ? (
         <NoticeCard
           tone="info"
           title={UpdatesCopy.publishingTitle(check.version)}
           detail={UpdatesCopy.publishingDetail}
         />
       ) : null}
-      {check.phase === 'error' ? (
+      {app && check.phase === 'error' ? (
         <NoticeCard
           title={UpdatesCopy.appErrorTitle}
           detail={check.message}
           actions={[{ label: UpdatesCopy.retry, onPress: () => void checkForUpdates() }]}
         />
       ) : null}
-      {download.phase === 'error' ? (
+      {app && download.phase === 'error' ? (
         <NoticeCard
           title={UpdatesCopy.downloadErrorTitle}
           detail={download.message}
           actions={[{ label: UpdatesCopy.retry, onPress: () => void takeNewApp() }]}
         />
       ) : null}
-      {download.phase === 'ready' && download.installError !== null ? (
+      {app && download.phase === 'ready' && download.installError !== null ? (
         <NoticeCard title={UpdatesCopy.installErrorTitle} detail={download.installError} />
       ) : null}
-      {storeError !== null ? <NoticeCard title={UpdatesCopy.storeErrorTitle} detail={storeError} /> : null}
+      {app && storeError !== null ? <NoticeCard title={UpdatesCopy.storeErrorTitle} detail={storeError} /> : null}
     </>
   );
 }
 
-function AppSection() {
+/** The version running now and the one action that fits, then any notice. */
+function StatusSection({ view }: { view: OverTheAirView }) {
+  const source = useAppUpdateStore((state) => state.source);
+  const check = useAppUpdateStore((state) => state.check);
+  const manual = useAppUpdateStore((state) => state.manualCheck);
+  const current = currentVersion(view);
+  const newApp = checksForNewApp(source) ? availableUpdate(check) : null;
+  const canCheck = OTA_ENABLED || checksForNewApp(source);
+  // A downloaded update counts as ready at once, so "The newest version" never flashes before expo-updates flips it.
+  const ready = view.ready ?? (manual.result?.overTheAir.kind === 'downloaded' ? JUST_DOWNLOADED : null);
+
+  let card: ReactNode;
+  if (ready !== null) {
+    card = (
+      <StatusCardFrame title={UpdatesCopy.readyTitle(ready.version)} lines={[UpdatesCopy.readyDetail(current)]}>
+        <WhatsNew lines={ready.whatsNew} />
+        <SetupButton
+          variant="primary"
+          label={UpdatesCopy.restartButton}
+          accessibilityLabel={UpdatesCopy.restartButton}
+          onPress={() => void restartToApplyUpdate()}
+        />
+      </StatusCardFrame>
+    );
+  } else if (newApp !== null) {
+    card = (
+      <StatusCardFrame title={UpdatesCopy.newAppTitle(newApp.version)} lines={[UpdatesCopy.newAppDetail(current)]}>
+        <NewAppActions newApp={newApp} />
+      </StatusCardFrame>
+    );
+  } else {
+    const lines = manual.running
+      ? [UpdatesCopy.checking]
+      : statusLines(manual.result, check, current, view, checksForNewApp(source));
+    card = (
+      <StatusCardFrame title={UpdatesCopy.current(current)} lines={lines}>
+        {canCheck ? <CheckButton /> : null}
+      </StatusCardFrame>
+    );
+  }
+  return (
+    <>
+      {card}
+      <Notices view={view} />
+    </>
+  );
+}
+
+function StatusSectionWithUpdates() {
+  return <StatusSection view={useOverTheAirView()} />;
+}
+
+function ReleaseNotesRow() {
+  return (
+    <LinkRow
+      external
+      title={UpdatesCopy.releasesTitle}
+      description={UpdatesCopy.releasesDetail}
+      onPress={() => void Linking.openURL(RELEASES_URL).catch(() => undefined)}
+    />
+  );
+}
+
+/** The app build, where it came from, and the update it runs. */
+function DetailsSection({ view }: { view: OverTheAirView }) {
   const source = useAppUpdateStore((state) => state.source);
   const buildNumber = Application.nativeBuildVersion;
-  const version = installedAppVersion();
+  const appBuild = [Application.nativeApplicationVersion, buildNumber === null ? null : `(${buildNumber})`]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' ');
+  const running = view.running;
+  const commits = running === null ? null : commitsText(running.details);
   return (
     <>
-      <SectionHeader title={UpdatesCopy.appHeader} />
+      <SectionHeader title={UpdatesCopy.detailsHeader} />
       <Card>
-        <Line label={UpdatesCopy.versionLabel} value={buildNumber === null ? version : `${version} (${buildNumber})`} />
+        {appBuild !== '' ? <Line label={UpdatesCopy.appBuildLabel} value={appBuild} /> : null}
         <Line label={UpdatesCopy.sourceLabel} value={InstallSourceCopy[source]} />
-        {checksForNewApp(source) ? <NewAppActions /> : null}
-      </Card>
-      {checksForNewApp(source) ? <AppNotices /> : null}
-    </>
-  );
-}
-
-/** The update running now, and a newer one downloading or ready. Reads expo-updates, which can throw. */
-function OverTheAirSection() {
-  const { isDownloading, downloadProgress, checkError, downloadError } = useUpdates();
-  const running = useRunningUpdate();
-  const ready = useDownloadedUpdate();
-  const installed = Application.nativeApplicationVersion;
-  const runningVersion =
-    running.details.version !== null && running.details.version !== installed ? ` (Ghostex ${running.details.version})` : '';
-  const commits = commitsText(running.details);
-  const error = hasError(downloadError) ? downloadError : checkError;
-  const percent = typeof downloadProgress === 'number' ? Math.round(downloadProgress * 100) : null;
-  // What Check for updates just heard from the update server, when expo-updates kept no error of its own.
-  const checked = useAppUpdateStore((state) => state.manualCheck.result);
-  const checkedProblem = checked?.overTheAir.kind === 'error' ? checked.overTheAir.message : null;
-
-  return (
-    <>
-      <SectionHeader title={UpdatesCopy.updateHeader} />
-      <Card>
-        {running.builtIn ? (
-          <Line label={UpdatesCopy.runningLabel} value={UpdatesCopy.builtIn} hint={UpdatesCopy.builtInHint} />
+        {running === null ? null : running.builtIn ? (
+          <Line label={UpdatesCopy.updateLabel} value={UpdatesCopy.builtIn} hint={UpdatesCopy.builtInHint} />
         ) : (
           <>
-            <Line
-              label={UpdatesCopy.runningLabel}
-              value={`${UpdatesCopy.update(running.details.createdAt)}${runningVersion}`}
-            />
+            <Line label={UpdatesCopy.updateLabel} value={UpdatesCopy.update(running.details.createdAt)} />
             {running.details.id !== null ? (
               <Line label={UpdatesCopy.idLabel} value={running.details.id.slice(0, 8)} />
             ) : null}
@@ -355,79 +501,53 @@ function OverTheAirSection() {
           </>
         )}
       </Card>
-      {ready !== null ? (
-        <Card>
-          <StatusText text={UpdatesCopy.ready(ready)} tone="accent" />
-          {commitsText(ready) !== null ? <Line label={UpdatesCopy.commitsLabel} value={commitsText(ready) ?? ''} /> : null}
-          <WhatsNew lines={ready.whatsNew} />
-          <SetupButton
-            variant="primary"
-            label={UpdatesCopy.restartButton}
-            accessibilityLabel={UpdatesCopy.restartButton}
-            onPress={() => void restartToApplyUpdate()}
-          />
-        </Card>
-      ) : isDownloading ? (
-        <StatusText text={UpdatesCopy.downloading(percent)} tone="muted" />
-      ) : hasError(error) || checkedProblem !== null ? (
-        <NoticeCard
-          title={UpdatesCopy.updateErrorTitle}
-          detail={UpdatesCopy.updateErrorDetail(errorText(error) ?? checkedProblem)}
-        />
-      ) : null}
+      {OTA_ENABLED ? null : <Muted text={UpdatesCopy.noServer} />}
     </>
   );
 }
 
-function CheckForUpdates() {
-  const running = useAppUpdateStore((state) => state.manualCheck.running);
-  const result = useAppUpdateStore((state) => state.manualCheck.result);
-  const checkEverything = useAppUpdateStore((state) => state.checkEverything);
-  const summary = running ? { text: UpdatesCopy.checking, tone: 'muted' as Tone } : result === null ? null : checkSummary(result);
-  return (
-    <SettingsSearchAnchor label={UpdatesCopy.checkButton}>
-      <View style={styles.actions}>
-        <SetupButton
-          label={UpdatesCopy.checkButton}
-          accessibilityLabel={UpdatesCopy.checkButton}
-          busy={running}
-          onPress={() => void checkEverything()}
-        />
-        {summary !== null ? <StatusText text={summary.text} tone={summary.tone} /> : null}
-      </View>
-    </SettingsSearchAnchor>
-  );
+function DetailsSectionWithUpdates() {
+  return <DetailsSection view={useOverTheAirView()} />;
 }
 
 export default function UpdatesPage() {
-  const source = useAppUpdateStore((state) => state.source);
   return (
     <SettingsScreenLayout>
-      <SettingsSection name="settings:updates:app">
-        <AppSection />
+      <SettingsSection name="settings:updates:check">
+        {OTA_ENABLED ? <StatusSectionWithUpdates /> : <StatusSection view={NO_OVER_THE_AIR} />}
       </SettingsSection>
 
-      {OTA_ENABLED ? (
-        <SettingsSection name="settings:updates:ota">
-          <OverTheAirSection />
-        </SettingsSection>
-      ) : (
-        <StatusText text={UpdatesCopy.noServer} tone="muted" />
-      )}
+      <SettingsSection name="settings:updates:releases">
+        <ReleaseNotesRow />
+      </SettingsSection>
 
-      {OTA_ENABLED || checksForNewApp(source) ? (
-        <SettingsSection name="settings:updates:check">
-          <CheckForUpdates />
-        </SettingsSection>
-      ) : null}
+      <SettingsSection name="settings:updates:app">
+        {OTA_ENABLED ? <DetailsSectionWithUpdates /> : <DetailsSection view={NO_OVER_THE_AIR} />}
+      </SettingsSection>
     </SettingsScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  statusCard: {
+    gap: 12,
+    paddingTop: 14,
+  },
+  statusTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    lineHeight: 26,
+  },
+  statusLine: {
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 2,
+  },
   status: {
     fontSize: 12.5,
     lineHeight: 18,
+  },
+  statusOnPage: {
     paddingHorizontal: 4,
   },
   actions: {

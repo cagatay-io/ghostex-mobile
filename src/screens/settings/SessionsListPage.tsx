@@ -1,13 +1,31 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
 import { SessionGroupsCopy } from '../../copy';
+import type { RootStackParamList } from '../../navigation/types';
 import { useInventoryStore } from '../../inventory/store';
-import { useMachinesStore } from '../../machines/store';
+import { machineNameById, useMachinesStore } from '../../machines/store';
 import { useSettingsStore } from '../../settings/store';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
-import { useSidebarOrganization, type SidebarOrganization } from '../../settingsSync/sidebarOrganization';
+import {
+  takesProjectSessionOrder,
+  useSidebarOrganization,
+  type SidebarOrganization,
+} from '../../settingsSync/sidebarOrganization';
+import { useSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
 import { useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { SettingsSection } from './SectionBoundary';
-import { BoolChoiceRow, Caption, SectionHeader, SegmentedRow, SettingsScreenLayout, ToggleRow } from './SettingsControls';
+import {
+  BoolChoiceRow,
+  Caption,
+  NoticeCard,
+  SectionHeader,
+  SegmentedRow,
+  SettingsScreenLayout,
+  ToggleRow,
+} from './SettingsControls';
+import { FromPrimaryLine } from './FromPrimaryLine';
 import { SessionTagsSection } from './SessionTagsSection';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 
@@ -27,17 +45,30 @@ const SESSION_ORDER_OPTIONS: { value: SidebarOrganization['unifiedSessionOrder']
   { value: 'created', label: 'Created' },
 ];
 
+const PROJECT_SESSION_ORDER_OPTIONS: { value: SidebarOrganization['projectSessionOrder']; label: string }[] = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'alphabetical', label: 'A to Z' },
+  { value: 'created', label: 'Created' },
+  { value: 'manual', label: 'Manual' },
+];
+
 /**
  * Settings › Sidebar & Sessions: the desktop's Sidebar organization settings, under the desktop's names and in its
  * sections (packages/settings-catalog general/sidebar.rs, layout.rs), synced with the computers
  * (settingsSync/sidebarOrganization.ts). How the list looks stays the phone's own (Theme, Advanced).
  */
 export default function SessionsListPage() {
-  const selectedSummary = useInventoryStore((state) => {
-    const machineId = useMachinesStore.getState().selectedMachineId;
-    return machineId === null ? null : (state.inventoriesByMachineId[machineId]?.serverSummary ?? null);
-  });
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const selectedMachineId = useMachinesStore((state) => state.selectedMachineId);
+  const selectedSummary = useInventoryStore((state) =>
+    selectedMachineId === null ? null : (state.inventoriesByMachineId[selectedMachineId]?.serverSummary ?? null),
+  );
+  // The main computer when one is picked, else the open one (settingsSync/sessionOrderComputer.ts).
+  const orderComputer = useSessionOrderComputer(selectedMachineId);
   const organization = useSidebarOrganization(selectedSummary);
+  // The Session order shown comes from the computer that decides whether it shows: the main one can be newer than
+  // the open one, which then lists by recent activity.
+  const orderOrganization = useSidebarOrganization(orderComputer?.summary ?? selectedSummary);
   const syncing = useSyncedEntriesStore((state) =>
     Object.values(state.categoriesByMachine).some((categories) => categories.includes('spaces')),
   );
@@ -56,6 +87,7 @@ export default function SessionsListPage() {
     <SettingsScreenLayout>
       <SettingsSection name="settings:sessions-list:sidebar">
         <SectionHeader title="Layout" />
+        <FromPrimaryLine category="spaces" />
         <SegmentedRow
           label="Sidebar"
           options={VIEW_OPTIONS}
@@ -124,6 +156,27 @@ export default function SessionsListPage() {
               'Hide projects without sessions',
               'A Show all projects row at the end brings them back.',
             )}
+            {/* CDXC:Sidebar 2026-12-05 DECISION (settingsSync/sidebarOrganization.ts `takesProjectSessionOrder`):
+                the same four orders as the computer, synced with it; a computer with an older Ghostex gets one line
+                saying to update it instead. */}
+            {takesProjectSessionOrder(orderComputer?.summary ?? null) ? (
+              <>
+                <SegmentedRow
+                  label="Session order"
+                  options={PROJECT_SESSION_ORDER_OPTIONS}
+                  value={orderOrganization.projectSessionOrder}
+                  onChange={(next) => setSidebarSetting('projectSessionOrder', next)}
+                />
+                <Caption>
+                  Session order: recent activity, alphabetical by title, newest first, or the order you dragged them
+                  into on a computer. A to Z, Created and Manual keep a session in place when it works or finishes.
+                </Caption>
+              </>
+            ) : orderComputer !== null && orderComputer.summary !== null ? (
+              <Caption>
+                Session order: update Ghostex on {machineNameById(orderComputer.machineId)} to change it from this phone.
+              </Caption>
+            ) : null}
             <BoolChoiceRow
               label="Worktree sessions"
               choices={[
@@ -185,13 +238,20 @@ export default function SessionsListPage() {
         />
       ) : null}
       <SettingsSection name="settings:sessions-list:sync">
-        <Caption>
-          {!carrying
-            ? 'Carry settings between computers is off (Settings › Sync): these stay as they are on this phone.'
-            : syncing
+        {!carrying ? (
+          <NoticeCard
+            icon="refresh"
+            title="Carrying settings is off"
+            detail="Carry settings between computers is off, so these stay as they are on this phone."
+            action={{ label: 'Open Sync settings', onPress: () => navigation.navigate('SettingsPage', { page: 'sync' }) }}
+          />
+        ) : (
+          <Caption>
+            {syncing
               ? 'These follow Sidebar organization sync: a change here reaches your computers, and a change there shows here.'
               : 'None of your computers syncs Sidebar organization yet: changes here stay on this phone. Turn on Sidebar organization in Settings › Sync on a computer.'}
-        </Caption>
+          </Caption>
+        )}
       </SettingsSection>
     </SettingsScreenLayout>
   );

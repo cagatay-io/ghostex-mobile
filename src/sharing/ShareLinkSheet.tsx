@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NoticeCard } from '../components/common/NoticeCard';
 import { SwitchRow } from '../components/common/SwitchRow';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { useAppearance } from '../theme/useAppearance';
@@ -243,24 +244,16 @@ export function ShareLinkSheet({
             </View>
           ) : !enabled && !activeShare ? (
             <View style={styles.section}>
-              <View style={[styles.noteBox, { backgroundColor: panelBg, borderColor: hairline }]}>
-                <Text style={[styles.noteText, { color: appearance.muted }]}>
-                  Sharing is turned off on this computer. Turn it on to create public tunnel links.
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={() => void enableSharing()}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  { backgroundColor: primaryBg, opacity: busy || pressed ? 0.75 : 1 },
-                ]}
-              >
-                <Text style={[styles.primaryBtnText, { color: primaryFg }]}>
-                  {busy ? 'Turning on…' : 'Turn on Sharing'}
-                </Text>
-              </Pressable>
+              <NoticeCard
+                icon="link"
+                title="Sharing is off"
+                detail="Turn it on to make public links to pages on this computer."
+                action={{
+                  label: busy ? 'Turning on…' : 'Turn on Sharing',
+                  onPress: () => void enableSharing(),
+                  busy,
+                }}
+              />
             </View>
           ) : activeShare ? (
             <View style={styles.section}>

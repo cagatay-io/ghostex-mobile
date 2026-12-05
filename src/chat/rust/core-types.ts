@@ -73,7 +73,14 @@ export type ChatCoreEvent =
         title: string | null;
         toolCards?: boolean;
         detailedDefault?: boolean;
-        composerRow?: { modePicker: boolean; terminalButton: boolean; contextRing: boolean; maximize: boolean };
+        composerRow?: {
+          modePicker: boolean;
+          terminalButton: boolean;
+          contextRing: boolean;
+          maximize: boolean;
+          /** False on Regular: a Native chat offers no Switch to Terminal-based (`offersSwitchToTerminalBased`). */
+          switchToTerminalBased: boolean;
+        };
         quietView?: { coordinators: boolean; chats: boolean; expandLast: boolean; calm: boolean };
         /** The computer's Chat Status Line extension (`chat/statusLineSwitch.ts`); false hides the line. */
         statusLine?: boolean;

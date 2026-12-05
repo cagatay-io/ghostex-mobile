@@ -491,9 +491,9 @@ export default function ContextMenu({
                   <View style={styles.itemCheck}>
                     <CheckGlyph color={appearance.foreground} />
                   </View>
-                ) : item.submenu === true ? (
-                  <Text style={styles.itemChevron}>›</Text>
                 ) : null}
+                {/* A ticked submenu row keeps its chevron, as the desktop draws both (Show only tagged). */}
+                {item.submenu === true ? <Text style={styles.itemChevron}>›</Text> : null}
               </Pressable>
             );
             return (

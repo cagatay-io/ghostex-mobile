@@ -25,7 +25,16 @@ import type { RootStackParamList } from '../../navigation/types';
 import { useAppearance } from '../../theme/useAppearance';
 import { MemoryGuardRows } from './MemoryGuardRows';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
-import { Caption, LinkRow, SectionHeader, SettingsScreenLayout, SettingToggle, useSettingsStyles } from './SettingsControls';
+import { openAddComputer } from './openAddComputer';
+import {
+  Caption,
+  LinkRow,
+  NoticeCard,
+  SectionHeader,
+  SettingsScreenLayout,
+  SettingToggle,
+  useSettingsStyles,
+} from './SettingsControls';
 
 export default function ConnectionPage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -43,7 +52,14 @@ export default function ConnectionPage() {
   return (
     <SettingsScreenLayout>
       <SectionHeader title={ConnectionsCopy.computers} />
-      {entries.length === 0 ? <Caption>{ConnectionsCopy.noComputers}</Caption> : null}
+      {entries.length === 0 ? (
+        <NoticeCard
+          icon="device-desktop"
+          title={ConnectionsCopy.noComputers}
+          detail={ConnectionsCopy.noComputersDetail}
+          action={{ label: ConnectionsCopy.addComputer, onPress: openAddComputer }}
+        />
+      ) : null}
       {entries.map((entry) => {
         const color = linkStatusColor(entry.status, appearance);
         const detail =

@@ -45,7 +45,7 @@ export const HOME_LABEL = 'Ghostex AI';
  */
 export const MAIN_HUB_EXPLANATION = [
   'The agent that sees and steers every Ghostex agent on this computer, and talks to Ghostex AI on your other computers. Each computer has its own row.',
-  'Autopilot and GBots live here too. Chats, terminals and coordinators started without a project are under No project.',
+  'GBots live here too; Autopilot has its own tile next to your Spaces. Chats, terminals and coordinators started without a project are under No project.',
 ] as const;
 
 /** The one dot a Chief's row draws, in the session card's order. */

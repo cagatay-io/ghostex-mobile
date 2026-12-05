@@ -28,6 +28,7 @@ import { resolveAgentIconId, type GhostexAgentLauncher, type GhostexSession } fr
 import { SessionCopy } from '../../copy';
 import { decodeBase64Utf8, readRemoteFiles } from '../../docs/remoteFiles';
 import { ensureConnected } from '../../inventory/client';
+import { saveTerminalView } from '../../terminal/terminalHold';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { execRemoteScript } from '../../remote/commands';
@@ -64,7 +65,12 @@ export function sessionTitle(machineId: string, sessionId: string): string {
 }
 
 /** Opens (or re-selects) a session's tab, which puts that session's chat on screen. */
-export async function openSessionTab(machine: MachineConnectionTarget, sessionId: string, projectId: string): Promise<void> {
+export async function openSessionTab(
+  machine: MachineConnectionTarget,
+  sessionId: string,
+  projectId: string,
+  terminal = false,
+): Promise<void> {
   const record = machineRecordFor(machine.id);
   if (record !== null) await useInventoryStore.getState().refreshMachine(record);
   const title = sessionRecord(machine.id, sessionId)?.displayTitle;
@@ -73,6 +79,7 @@ export async function openSessionTab(machine: MachineConnectionTarget, sessionId
     projectId,
     ...(title !== undefined && title.length > 0 ? { title } : {}),
   });
+  if (terminal) saveTerminalView(sessionKey);
   useTerminalStore.getState().selectTab(sessionKey);
 }
 
@@ -88,7 +95,9 @@ export async function openForkBranch(machine: MachineConnectionTarget, params: u
   const sessionId = text('sessionId');
   if (projectId.length === 0 || sessionId.length === 0) throw new Error('The branch has no session.');
   if (text('lifecycleState') === 'stopped') await runGhostexCli(machine, wakeSessionCommand(sessionId, projectId));
-  await openSessionTab(machine, sessionId, projectId);
+  // A relayed card's Open terminal (`view: 'terminal'`, gx-chat-core extras/relayed_approvals.rs) opens the thread on
+  // its terminal, where its approval is typed.
+  await openSessionTab(machine, sessionId, projectId, text('view') === 'terminal');
 }
 
 /**

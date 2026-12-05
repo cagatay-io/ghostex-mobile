@@ -39,7 +39,8 @@ export type NewApp = { version: string; apk: { url: string; size: number } | nul
 export type UpdateCheckState =
   | { phase: 'idle' }
   | { phase: 'checking' }
-  | { phase: 'checked'; newApp: NewApp | null; checkedAt: number }
+  /** `overTheAir`: the newest release, newer than this app, whose JavaScript the update server serves this app instead. */
+  | { phase: 'checked'; newApp: NewApp | null; overTheAir: string | null; checkedAt: number }
   /** A newer app that needs installing exists, but its Android APK is not on the release yet: information, not a failure. */
   | { phase: 'publishing'; version: string; checkedAt: number }
   | { phase: 'error'; message: string; checkedAt: number };
@@ -109,14 +110,18 @@ async function newestApp(source: InstallSource): Promise<NewApp | null> {
  * `publishing` is the version of a newer GitHub release whose APK is not attached yet (right after a
  * release, while the APK builds): the page says so as information.
  */
-async function findNewApp(source: InstallSource): Promise<{ newApp: NewApp | null; publishing: string | null }> {
+async function findNewApp(
+  source: InstallSource,
+): Promise<{ newApp: NewApp | null; publishing: string | null; overTheAir: string | null }> {
   const newest = await newestApp(source);
-  if (newest === null || !isNewerVersion(newest.version, installedAppVersion())) return { newApp: null, publishing: null };
+  if (newest === null || !isNewerVersion(newest.version, installedAppVersion())) {
+    return { newApp: null, publishing: null, overTheAir: null };
+  }
   const served = await overTheAirReleaseVersion();
   const arrivesOverTheAir = served !== null && !isNewerVersion(newest.version, served);
-  if (arrivesOverTheAir) return { newApp: null, publishing: null };
-  if (source === 'github' && newest.apk === null) return { newApp: null, publishing: newest.version };
-  return { newApp: newest, publishing: null };
+  if (arrivesOverTheAir) return { newApp: null, publishing: null, overTheAir: newest.version };
+  if (source === 'github' && newest.apk === null) return { newApp: null, publishing: newest.version, overTheAir: null };
+  return { newApp: newest, publishing: null, overTheAir: null };
 }
 
 let checkInFlight: Promise<void> | null = null;
@@ -140,11 +145,11 @@ export const useAppUpdateStore = create<AppUpdateState>()((set, get) => ({
       set({ check: { phase: 'checking' } });
       const checkedAt = Date.now();
       try {
-        const { newApp, publishing } = await findNewApp(get().source);
+        const { newApp, publishing, overTheAir } = await findNewApp(get().source);
         set({
           check:
             publishing === null
-              ? { phase: 'checked', newApp, checkedAt }
+              ? { phase: 'checked', newApp, overTheAir, checkedAt }
               : { phase: 'publishing', version: publishing, checkedAt },
           storeError: null,
         });

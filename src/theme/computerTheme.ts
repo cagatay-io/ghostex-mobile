@@ -65,12 +65,15 @@ const FALLBACK_THEME_KEYS: readonly string[] = [
   'customSidebarTitlebarBackgroundDarknessPercent',
   'customSidebarTitlebarLightBackgroundLightnessPercent',
   'themeSidebarContrast',
+  'themeSidebarContrastLight',
   'themeWorkAreaContrast',
+  'themeWorkAreaContrastLight',
   'themeContrast',
   'themeRoles',
   'windowArt',
   'windowArtLight',
   'windowArtDim',
+  'windowArtDimLight',
   'windowGlass',
   'windowGlassSource',
   'windowGlassLiveStyleDark',
@@ -79,7 +82,9 @@ const FALLBACK_THEME_KEYS: readonly string[] = [
   'terminalGhosttyTheme',
   'terminalGhosttyLightTheme',
   'terminalBackgroundMode',
+  'terminalBackgroundModeLight',
   'workspaceBackgroundColor',
+  'workspaceBackgroundColorLight',
 ];
 
 export type ComputerThemePreview = {
@@ -197,6 +202,13 @@ export function parseComputerThemeSettings(
   const themeWorkAreaContrast = roundThemeContrastPoints(
     parseNumber(raw.themeWorkAreaContrast) ?? legacyContrastPoints,
   );
+  // The Light setup's twins (./setups.ts); a computer from before the setups has one value for both.
+  const themeSidebarContrastLight = roundThemeContrastPoints(
+    parseNumber(raw.themeSidebarContrastLight) ?? themeSidebarContrast,
+  );
+  const themeWorkAreaContrastLight = roundThemeContrastPoints(
+    parseNumber(raw.themeWorkAreaContrastLight) ?? themeWorkAreaContrast,
+  );
 
   // Desktop `theme_roles.rs` falls back to catalog default `themeRoles` when `themeRoles` is absent.
   const themeRoles = Object.prototype.hasOwnProperty.call(raw, 'themeRoles')
@@ -210,6 +222,7 @@ export function parseComputerThemeSettings(
     ? sanitizeWindowArt(raw.windowArtLight, 'none')
     : 'gm-light';
   const windowArtDim = Math.max(0, Math.min(100, Math.round(parseNumber(raw.windowArtDim) ?? 45)));
+  const windowArtDimLight = Math.max(0, Math.min(100, Math.round(parseNumber(raw.windowArtDimLight) ?? windowArtDim)));
 
   // Desktop Live fallback only when no still artwork is active.
   const rawWindowGlass = nonEmptyString(raw.windowGlass)?.toLowerCase();
@@ -227,7 +240,12 @@ export function parseComputerThemeSettings(
     oneOf(raw.terminalColorScheme, CONTENT_COLOR_SCHEMES) ?? defaults.terminalColorScheme;
   const terminalBackgroundMode: TerminalBackgroundMode =
     oneOf(raw.terminalBackgroundMode, TERMINAL_BACKGROUND_MODES) ?? defaults.terminalBackgroundMode;
+  const terminalBackgroundModeLight: TerminalBackgroundMode =
+    oneOf(raw.terminalBackgroundModeLight, TERMINAL_BACKGROUND_MODES) ?? terminalBackgroundMode;
   const workspaceBackgroundColor = normalizeHexColor(raw.workspaceBackgroundColor, '');
+  const workspaceBackgroundColorLight = Object.prototype.hasOwnProperty.call(raw, 'workspaceBackgroundColorLight')
+    ? normalizeHexColor(raw.workspaceBackgroundColorLight, '')
+    : workspaceBackgroundColor;
   const terminalGhosttyTheme = nonEmptyString(raw.terminalGhosttyTheme);
   const terminalGhosttyLightTheme = nonEmptyString(raw.terminalGhosttyLightTheme);
 
@@ -241,15 +259,20 @@ export function parseComputerThemeSettings(
     customSidebarTitlebarLightBackgroundLightnessPercent: lightDepth,
     themeSidebarContrast,
     themeWorkAreaContrast,
+    themeSidebarContrastLight,
+    themeWorkAreaContrastLight,
     themeRoles,
     windowArt,
     windowArtLight,
     windowArtDim,
+    windowArtDimLight,
     windowLiveStyle,
     sessionChatTheme,
     terminalColorScheme,
     terminalBackgroundMode,
+    terminalBackgroundModeLight,
     ...(workspaceBackgroundColor !== '' ? { workspaceBackgroundColor } : {}),
+    ...(workspaceBackgroundColorLight !== '' ? { workspaceBackgroundColorLight } : {}),
     ...(terminalGhosttyTheme !== undefined ? { terminalGhosttyTheme } : {}),
     ...(terminalGhosttyLightTheme !== undefined ? { terminalGhosttyLightTheme } : {}),
   };
@@ -264,6 +287,8 @@ export function parseComputerThemeSettings(
     customSidebarTitlebarLightBackgroundLightnessPercent: lightDepth,
     themeSidebarContrast,
     themeWorkAreaContrast,
+    themeSidebarContrastLight,
+    themeWorkAreaContrastLight,
     themeRoles,
   };
   const areas = resolveThemeAreas(colourInput, previewLight);
@@ -280,7 +305,6 @@ export function parseComputerThemeSettings(
     themeSidebarContrast,
     themeWorkAreaContrast,
     windowArt,
-    windowArtLight,
     windowLiveStyle,
     themeRoles,
   };
@@ -291,7 +315,11 @@ export function parseComputerThemeSettings(
     const activeSquareId = previewLight ? lightThemePreset : darkThemePreset;
     if (activeSquareId === 'custom') {
       themeName = darkTint.toLowerCase() === DESKTOP_DEFAULT_DARK_TINT && !previewLight ? 'Polar Night' : 'Custom';
-    } else if (activeSquareId === 'gray' && themeSidebarContrast === 0 && themeWorkAreaContrast === 0) {
+    } else if (
+      activeSquareId === 'gray' &&
+      (previewLight ? themeSidebarContrastLight : themeSidebarContrast) === 0 &&
+      (previewLight ? themeWorkAreaContrastLight : themeWorkAreaContrast) === 0
+    ) {
       themeName = 'Default';
     } else {
       const sq = themeSquares(previewLight).find((item) => item.id === activeSquareId);

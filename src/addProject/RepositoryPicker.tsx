@@ -13,6 +13,8 @@ import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { navigationRef } from '../app/deepLinks';
+import { NoticeCard } from '../components/common/NoticeCard';
 import { LockGlyph } from '../components/onboarding/SetupIcons';
 import { GitForkGlyph } from '../components/sessions/icons';
 import { AddProjectCopy } from '../copy';
@@ -252,10 +254,13 @@ function useDelayedFlag(active: boolean, delayMs: number): boolean {
 /** What the list says above its rows: loading, updating, sign in, CLI missing, or a quiet failure. */
 export function RepositoryListNotice({
   list,
+  machineId,
   machineLabel,
   noMatches,
 }: {
   list: GithubRepositoryList;
+  /** The computer the list is read from: GitHub CLI missing opens its tools. */
+  machineId: string;
   machineLabel: string;
   noMatches: boolean;
 }): ReactElement | null {
@@ -270,36 +275,37 @@ export function RepositoryListNotice({
     case 'signedOut':
       return <GithubSignInCard list={list} machineLabel={machineLabel} />;
     case 'missing':
-      return <MutedText>{AddProjectCopy.githubCliMissing(machineLabel)}</MutedText>;
+      // GitHub CLI is one of the tools a computer's page installs (Tools); Check again reads the list once it's in.
+      return (
+        <NoticeCard
+          testID="add-project-github-cli-missing"
+          icon="brand-github"
+          title={AddProjectCopy.githubCliMissing(machineLabel)}
+          detail={AddProjectCopy.githubCliMissingDetail(machineLabel)}
+          action={{
+            label: AddProjectCopy.githubCliInstall(machineLabel),
+            onPress: () => {
+              if (navigationRef.isReady()) navigationRef.navigate('MachineSection', { machineId, section: 'tools' });
+            },
+          }}
+          secondaryAction={{ label: AddProjectCopy.githubCliCheckAgain, onPress: list.retry }}
+        />
+      );
     case 'failed':
       return (
-        <View style={noticeStyles.failedRow}>
-          <View style={noticeStyles.failedText}>
-            <MutedText>{answer.detail.length > 0 ? answer.detail : AddProjectCopy.repositoryListFailed}</MutedText>
-          </View>
-          <InlineActionButton
-            testID="add-project-repository-list-retry"
-            label={AddProjectCopy.repositoryListRetry}
-            onPress={list.retry}
-          />
-        </View>
+        <NoticeCard
+          testID="add-project-repository-list-retry"
+          tone="error"
+          title={AddProjectCopy.repositoryListFailed}
+          detail={answer.detail.length > 0 ? answer.detail : null}
+          action={{ label: AddProjectCopy.repositoryListRetry, onPress: list.retry }}
+        />
       );
     case 'ready':
       if (view.refreshing) return <PendingRow label={AddProjectCopy.repositoryListUpdating} />;
       return noMatches ? <MutedText>{AddProjectCopy.repositoryListNoMatches}</MutedText> : null;
   }
 }
-
-const noticeStyles = StyleSheet.create({
-  failedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  failedText: {
-    flex: 1,
-  },
-});
 
 function GithubSignInCard({ list, machineLabel }: { list: GithubRepositoryList; machineLabel: string }): ReactElement {
   const appearance = useAppearance();

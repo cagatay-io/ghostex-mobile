@@ -5,8 +5,8 @@
  * page from the same row (apps/desktop/src/app/window/coordinator_details_modal.rs).
  *
  * CDXC:Coordinators 2026-11-09 WHY: the user: "i still don't know how a user can see the
- * coordinator playbook". Overrides stay a computer-side edit (Settings > Chat > Coordinator
- * playbook), so this sheet only reads.
+ * coordinator playbook". The overrides are edited in Settings > Coordinators (the computer's, or
+ * the phone's CoordinatorsPage.tsx), so this sheet only reads.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -70,8 +70,7 @@ export default function CoordinatorPlaybookSheet({ load, computer, onClose }: Co
           <Text style={styles.title}>Coordinator playbook</Text>
           <Text style={styles.body}>
             What this coordinator follows: Ghostex&apos;s playbook and your reply format, then your overrides, which it
-            follows over the playbook. Edit your overrides on the computer, in Settings &gt; Chat &gt; Coordinator
-            playbook.
+            follows over the playbook. Edit your overrides in Settings &gt; Coordinators.
           </Text>
           {guide === null && error === null ? (
             <ActivityIndicator style={styles.loading} color={appearance.muted} />

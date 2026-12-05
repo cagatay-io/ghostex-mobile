@@ -45,6 +45,7 @@ import { dottedUnderline } from './LinkWords';
 import { obj, str, type JsonRecord } from './json';
 import { useComputerIconDrawing, useMentionedSession, type MentionTarget } from './mentionedSession';
 import { openTranscriptMenu } from './transcriptMenuStore';
+import { chatTextSheet } from './chatText';
 
 /** The gap between a name and its marks (`styles.pill`). */
 const MARK_GAP = 4;
@@ -256,7 +257,7 @@ export function SessionPill({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

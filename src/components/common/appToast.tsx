@@ -18,9 +18,9 @@ let notice: Notice | null = null;
 let nextId = 1;
 const listeners = new Set<() => void>();
 
-export function showToast(message: string, { error = false }: { error?: boolean } = {}): void {
+export function showToast(message: string, { error = false, title }: { error?: boolean; title?: string } = {}): void {
   if (message.length === 0) return;
-  notice = { id: nextId++, message, error, announce: true };
+  notice = { id: nextId++, title, message, error, announce: true };
   for (const listener of listeners) listener();
 }
 

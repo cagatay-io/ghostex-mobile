@@ -5,13 +5,14 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 
 import { useTranscriptEnv } from './context';
 import { Glyph } from './icons';
 import { CODE_LINE, CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE } from './theme';
+import { chatTextSheet } from './chatText';
 
 /**
  * One labelled block of a tool's detail: verbatim monospaced text in a height-capped box, selectable
@@ -126,7 +127,7 @@ export function ToolDescription({ text }: { text: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   bodyGroup: { gap: 4, minWidth: 0 },
   bodyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 },
   bodyLabel: { fontSize: 12.25, flexShrink: 1 },
