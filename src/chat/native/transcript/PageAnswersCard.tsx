@@ -20,6 +20,7 @@ import {
   SINGLE_LINE_TITLE,
   SingleLineTile,
   singleLinePressed,
+  singleLineOpenBody,
   singleLineShell,
 } from './singleLineCard';
 import { FoldChevron } from './foldChevron';
@@ -367,9 +368,9 @@ function SinglePageAnswersCard({
         {outside ? (
           <View
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
+              width: SINGLE_LINE_CARD.tile.size,
+              height: SINGLE_LINE_CARD.tile.size,
+              borderRadius: SINGLE_LINE_CARD.tile.radius,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: theme.light ? 'rgba(5, 150, 105, 0.14)' : 'rgba(52, 211, 153, 0.18)',
@@ -377,7 +378,7 @@ function SinglePageAnswersCard({
               borderColor: outsideBorder,
             }}
           >
-            <Glyph name="user" size={15} color={outsideAccent} />
+            <Glyph name="user" size={SINGLE_LINE_CARD.tile.glyphSize} color={outsideAccent} />
           </View>
         ) : (
           <SingleLineTile glyph="question" badge="check" />
@@ -402,7 +403,7 @@ function SinglePageAnswersCard({
           </Pressable>
         ) : null}
       </Pressable>
-      {hasBody ? <View style={styles.body}>{body}</View> : null}
+      {hasBody ? <View style={[styles.body, singleLineOpenBody(theme)]}>{body}</View> : null}
     </View>
   );
 }
@@ -492,7 +493,7 @@ const styles = chatTextSheet({
   title: { flex: 1, minWidth: 0 },
   count: { flexShrink: 0, fontSize: 12.5, lineHeight: 18 },
   openPage: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
-  body: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingBottom: 10 },
+  body: { paddingLeft: 12, paddingRight: SINGLE_LINE_CARD.paddingX, paddingTop: 4, paddingBottom: 8 },
   lined: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingBottom: 10 },
   rows: { minWidth: 0 },
   rowsBodyOnly: { paddingTop: 2 },

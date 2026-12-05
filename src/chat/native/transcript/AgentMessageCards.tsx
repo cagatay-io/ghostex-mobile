@@ -1,6 +1,6 @@
 /**
  * The cards for messages between agents (desktop `inter_agent_message.rs`): one another agent sent
- * this session, one this session's agent sent another, and a subagent's reply. Each is one 44pt row
+ * this session, one this session's agent sent another, and a subagent's reply. Each is one 36pt row
  * (the agent's logo, one sentence such as `Message from "<session>"` that reads the same collapsed and
  * opened, the time and the status as a pill, no chevron) that opens to the whole message. Everything a card says is the core's
  * `card` object (`agent_message_card.rs`; the user's pick is the `CDXC:SessionChat 2026-10-12 DECISION` there);
@@ -35,6 +35,7 @@ import {
   SingleLineTileBox,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
   useSingleLineTitleFit,
 } from './singleLineCard';
 import { useDisclosure } from './state';
@@ -123,7 +124,6 @@ const AgentCard = memo(function AgentCard({
   const retry = typeof card.retryPromptId === 'string' ? card.retryPromptId : null;
   const remove = typeof card.removePromptId === 'string' ? card.removePromptId : null;
   const time = str(card, 'time');
-  const hairline = theme.ink(theme.light ? 0.08 : 0.05);
   const recipients = arr(card.recipients)
     .map((recipient) => obj(recipient))
     .filter((recipient): recipient is JsonRecord => recipient !== null);
@@ -180,7 +180,7 @@ const AgentCard = memo(function AgentCard({
         ) : null}
       </Pressable>
       {open ? (
-        <View style={[styles.opened, { borderTopColor: hairline }]}>
+        <View style={[styles.opened, singleLineOpenBody(theme)]}>
           {recipients.length > 0 ? (
             <View style={styles.recipients}>
               {recipients.map((recipient, index) => {
@@ -234,7 +234,7 @@ const AgentCard = memo(function AgentCard({
         </View>
       ) : null}
       {footer.length > 0 ? (
-        <View style={[styles.failure, { borderTopColor: hairline }]}>
+        <View style={[styles.failure, singleLineOpenBody(theme)]}>
           <Text style={[styles.small, styles.failureText, { color: theme.muted }]}>{footer}</Text>
           {retry !== null ? (
             <>
@@ -378,7 +378,7 @@ const styles = chatTextSheet({
   // The name keeps at least a few letters (`SINGLE_LINE_CARD.nameMin`) and ends in "…".
   pillName: { flexDirection: 'row', flexShrink: 1, minWidth: SINGLE_LINE_CARD.nameMin },
   small: { fontSize: 12, lineHeight: 16 },
-  opened: { borderTopWidth: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 6 },
+  opened: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 6 },
   recipients: { gap: 4, paddingBottom: 4 },
   recipient: {
     flexDirection: 'row',

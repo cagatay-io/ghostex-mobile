@@ -28,7 +28,7 @@ import { FOLDED_CALLS_INSET, ImageRow, ReadImageStrip, WithLoadingPictures } fro
 import { arr, obj, str } from './json';
 import { MessageLongPressContext } from './markdown/blockLongPress';
 import { messageMenuSelection } from './messageCopy';
-import { quietLineLift, useCardStackGap, useInnerGap } from './messageSpacing';
+import { RAIL_ROW_GAP, quietLineLift, useCardStackGap, useInnerGap } from './messageSpacing';
 import { ignoreHold, MESSAGE_TEXT_SELECTABLE, MessageSelection, messageMenuAccessibility } from './messageSelection';
 import { Markdown } from './markdown/Markdown';
 import {
@@ -72,6 +72,7 @@ import {
   TITLE_ROW_GAP,
   singleLinePressed,
   singleLineShell,
+  singleLineOpenBody,
 } from './singleLineCard';
 import { chatTextSheet } from './chatText';
 
@@ -423,7 +424,15 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
       ) : (
         <>
           {filesCard ? <MessageFiles message={message} /> : null}
-          {!toolsRendered ? <ToolRows message={message} /> : null}
+          {/* On an opened Quiet View line the files card and the calls' card sit the rail's gap
+              apart, as every other card there (desktop `transcript.rs`, `RAIL_ROW_GAP`). */}
+          {toolsRendered ? null : filesCard && boxedRows ? (
+            <View style={{ marginTop: RAIL_ROW_GAP - MESSAGE_PART_GAP }}>
+              <ToolRows message={message} />
+            </View>
+          ) : (
+            <ToolRows message={message} />
+          )}
         </>
       )}
       {/* Inside a turn's work fold the answered cards are hoisted onto the turn instead. Two one-line
@@ -619,7 +628,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
       {open ? (
         <Animated.View
           entering={reduceMotion ? undefined : FadeIn.duration(FOLD_MS)}
-          style={[styles.boxedThoughtBody, { borderTopColor: theme.ink(SINGLE_LINE_CARD.borderAlpha) }]}
+          style={[styles.boxedThoughtBody, singleLineOpenBody(theme)]}
         >
           <View style={styles.boxedThoughtProse}>
             <NestedVerticalScroll
@@ -803,7 +812,7 @@ const styles = chatTextSheet({
   boxedThoughtHead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   boxedThoughtLabel: { flexShrink: 0 },
   boxedThoughtPreview: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE, lineHeight: 20 },
-  boxedThoughtBody: { borderTopWidth: StyleSheet.hairlineWidth, minWidth: 0 },
+  boxedThoughtBody: { minWidth: 0 },
   boxedThoughtProse: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingTop: 10, paddingBottom: 11, minWidth: 0 },
   boxedThoughtPictures: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingBottom: 8 },
   promptColumn: { gap: 8 },
