@@ -78,6 +78,7 @@ export function ProjectPickerSheet({
         onChangeText={setQuery}
         autoCorrect={false}
         autoCapitalize="none"
+        underlineColorAndroid="transparent"
         style={styles.search}
       />
       <FlatList
@@ -154,10 +155,16 @@ export function ProjectPickerSheet({
 }
 
 const useStyles = themedStyles((P) => ({
+  /**
+   * CDXC:Sidebar 2026-12-06 WHY: Android's text field draws its own underline and adds its own top and bottom padding
+   * unless told otherwise; in a 36pt field that cut the placeholder in half and ran a dark line through it (user's
+   * Android screenshot of Move to project). `paddingVertical: 0` and `underlineColorAndroid` turn both off.
+   */
   search: {
     marginHorizontal: 12,
     marginBottom: 8,
     paddingHorizontal: 10,
+    paddingVertical: 0,
     height: 36,
     borderRadius: 8,
     borderWidth: 1,
