@@ -216,6 +216,11 @@ export const PairingCopy = localized({
       title: (computer: string) => `Can't reach ${computer}`,
       body: 'Keep Ghostex open on the computer and check that both have internet, then scan again.',
     },
+    notFinished: {
+      title: (computer: string) => `Lost touch with ${computer}`,
+      body: (computer: string) =>
+        `If you approved this phone there, ${computer} couldn't be reached to finish. Try Add a computer > Use SSH details.`,
+    },
     rejected: { title: (computer: string) => `Couldn't pair with ${computer}` },
   },
   /** The line on top of Sessions once a new computer answers: pairing ends in the sessions list. */
