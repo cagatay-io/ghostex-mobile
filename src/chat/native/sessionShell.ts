@@ -440,6 +440,41 @@ export function takeLaunchDraft(machineId: string, projectId: string, sessionId:
   return draft;
 }
 
+/** Text a sheet added to a chat's box from outside it, by `[machineId, projectId, sessionId]`. */
+const composerInserts = new Map<string, string>();
+const composerInsertListeners = new Set<() => void>();
+
+/**
+ * Adds `text` to a session's chat box: the open chat takes it at once, a closed one when it next
+ * opens (desktop's `append_to_session_chat_composer`). Nothing is sent; the person reads it and
+ * presses Send.
+ *
+ * CDXC:SessionLinks 2026-12-03 DECISION:
+ * User (28 Nov chat features page, Q5403 "Fix failing checks and Resolve conflicts in one click",
+ * Build now; 3 Dec Q5910 "Buttons on the row", Q5915 "Same on the phone now"). The links sheet's
+ * Fix and Resolve put a ready task in that chat's box for the person to send, as on the desktop.
+ */
+export function stageComposerInsert(machineId: string, projectId: string, sessionId: string, text: string): void {
+  const key = launchDraftKey(machineId, projectId, sessionId);
+  const before = composerInserts.get(key);
+  composerInserts.set(key, before === undefined ? text : `${before}\n\n${text}`);
+  composerInsertListeners.forEach((listener) => listener());
+}
+
+/** The text staged for this chat's box, handed out once. */
+export function takeComposerInsert(machineId: string, projectId: string, sessionId: string): string | null {
+  const key = launchDraftKey(machineId, projectId, sessionId);
+  const text = composerInserts.get(key) ?? null;
+  composerInserts.delete(key);
+  return text;
+}
+
+/** Calls `listener` whenever text is staged for some chat's box; returns the unsubscribe. */
+export function onComposerInsert(listener: () => void): () => void {
+  composerInsertListeners.add(listener);
+  return () => composerInsertListeners.delete(listener);
+}
+
 /** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
 const pendingChatSearches = new Map<string, string>();
 

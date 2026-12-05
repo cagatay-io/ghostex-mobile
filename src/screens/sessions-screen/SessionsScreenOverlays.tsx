@@ -24,7 +24,6 @@ import {
   removeProjectCommand,
 } from '../../commands/ghostexCli';
 import ActionSheet, { type ActionSheetItem } from '../../components/common/ActionSheet';
-import ConfirmDialog from '../../components/common/ConfirmDialog';
 import type { Notice } from '../../components/common/NoticeToast';
 import DetailsSheet from '../../components/common/DetailsSheet';
 import LogsSheet from '../../components/common/LogsSheet';
@@ -298,7 +297,6 @@ export function SessionsScreenOverlays({
     submitRename,
     submitSessionNote,
     restoreRecentProject,
-    runProjectSessionsAction,
   } = actions;
   const {
     summaryFor,
@@ -423,6 +421,8 @@ export function SessionsScreenOverlays({
             setOverlay(NONE);
             navigation.navigate('WebPreview', { machineId, url });
           }}
+          // Fix and Resolve put a task in this session's chat box: open the chat to show it.
+          onTaskStaged={() => void attach(overlay.ctx.machine, overlay.ctx.item.session)}
         />
       ) : null}
       {overlay.kind === 'delayedSend' ? (
@@ -812,18 +812,6 @@ export function SessionsScreenOverlays({
           subtitle="Quick actions"
           items={actionsMenuItems(overlay.ctx)}
           onClose={() => setOverlay(NONE)}
-        />
-      ) : null}
-
-      {overlay.kind === 'projectKillConfirm' ? (
-        <ConfirmDialog
-          visible
-          title="Kill project sessions?"
-          body={`This stops ${overlay.ctx.header.sessionCount} Ghostex sessions in this project on the connected machine.`}
-          confirmLabel="Kill"
-          destructive
-          onConfirm={() => void runProjectSessionsAction(overlay.ctx, 'kill')}
-          onCancel={() => setOverlay(NONE)}
         />
       ) : null}
 

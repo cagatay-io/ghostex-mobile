@@ -167,6 +167,8 @@ export type RunSessionCommandOptions = {
   optimisticChange?: OptimisticInventoryChange;
   /** Already-summarized failure text; callers render it in their own status UI. */
   onError?: (message: string) => void;
+  /** How long the command may run, over the usual inventory limit (a PR merge, a Fix task). */
+  timeoutMs?: number;
 };
 
 /**
@@ -195,7 +197,11 @@ export async function runSessionCommand(
       if (options?.closeWarmSessionId !== undefined) {
         await useTerminalStore.getState().closeWarmSessionFor(target.id, options.closeWarmSessionId);
       }
-      result = await runGhostexCli(target, command);
+      result = await runGhostexCli(
+        target,
+        command,
+        options?.timeoutMs === undefined ? undefined : { timeoutMs: options.timeoutMs },
+      );
       if (mutationIds.length > 0) {
         useInventoryStore.getState().commitOptimisticMutations(target.id, mutationIds);
       }
