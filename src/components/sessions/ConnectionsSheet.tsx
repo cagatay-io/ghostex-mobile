@@ -18,7 +18,7 @@ import { ConnectionsCopy } from '../../copy';
 import { recentDropCount, latestRoundTrip } from '../../machines/connectionHealthModel';
 import { machineName } from '../../machines/store';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexPalette, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useFoldSheetMaxHeight } from '../common/foldAvoidance';
 import { useVerticalBarSpace } from '../common/verticalBar/VerticalBarArea';
 import { SetupButton } from '../onboarding/SetupPrimitives';
@@ -50,6 +50,23 @@ export function linkStatusColor(status: LinkStatus, appearance: Appearance): str
       return appearance.working;
     case 'connected':
       return appearance.connected;
+    default:
+      return appearance.muted;
+  }
+}
+
+/**
+ * The dot on a computer's icon in the sheet: the status hue itself (`dangerHue`, the working and connected dots), not
+ * the text colours `linkStatusColor` lightens until they read as text, which leave a dot this small near white.
+ */
+function linkDotColor(status: LinkStatus, appearance: Appearance): string {
+  switch (status) {
+    case 'failed':
+      return appearance.dangerHue;
+    case 'slow':
+      return GhostexPalette.STATUS_WORKING;
+    case 'connected':
+      return GhostexPalette.STATUS_CONNECTED;
     default:
       return appearance.muted;
   }
@@ -156,7 +173,7 @@ export default function ConnectionsSheet({
       <View style={styles.icon}>
         <LinkIcon entry={entry} size={20} color={appearance.foreground} />
         <View
-          style={[styles.dot, { backgroundColor: linkStatusColor(entry.status, appearance), borderColor: dotBorder }]}
+          style={[styles.dot, { backgroundColor: linkDotColor(entry.status, appearance), borderColor: dotBorder }]}
         />
       </View>
     );
