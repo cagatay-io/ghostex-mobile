@@ -110,6 +110,8 @@ import {
   ToggleRow,
   useSettingsStyles,
 } from './SettingsControls';
+import { SETTINGS_PAGE_ORDER } from './pages';
+import { useAppUpdateStore } from '../../updates/appUpdateStore';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { computerName, useVoiceComputer } from './voiceComputer';
 import { isDemoMachine } from '../../demo/identity';
@@ -1085,10 +1087,18 @@ function WaitingMusicSection() {
           icon="download"
           title="Update the app for waiting music"
           detail="This phone's Ghostex app is too old to play waiting music in calls."
-          action={{
-            label: 'Check for app updates',
-            onPress: () => navigation.navigate('SettingsPage', { page: 'updates' }),
-          }}
+          // Only builds that update themselves have Settings › Updates (an App Store build updates from the store).
+          action={
+            SETTINGS_PAGE_ORDER.includes('updates')
+              ? {
+                  label: 'Check for app updates',
+                  onPress: () => {
+                    void useAppUpdateStore.getState().checkForUpdates();
+                    navigation.navigate('SettingsPage', { page: 'updates' });
+                  },
+                }
+              : null
+          }
         />
       ) : !loaded ? null : (
         <>

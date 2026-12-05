@@ -82,12 +82,21 @@ export function UpdateComputerCard({
       setInstallWhenFound(true);
       runAppUpdateOp(machine, 'check');
     };
+    // Updating: the user pressed Update, or the computer is checking, downloading or installing. A plain status
+    // read (the one this card starts when it opens) is not an update.
+    const updating =
+      installWhenFound ||
+      update?.following === true ||
+      UPDATING_PHASES.includes(typeof update?.status?.phase === 'string' ? update.status.phase : '');
     if (view === null) {
       // Not read yet (the read starts above): pressing checks, then installs what it finds.
       action = { label, onPress: checkThenInstall };
-    } else if (view.busy || installWhenFound) {
+    } else if (updating) {
       action = { label: `Updating ${computer}`, onPress: () => undefined, busy: true };
       status = view.detail;
+    } else if (view.busy) {
+      // Reading what the computer runs and whether an update is out.
+      action = { label, onPress: () => undefined, busy: true };
     } else if (view.updateAvailable && view.action?.op === 'install') {
       action = { label, onPress: () => runAppUpdateOp(machine, 'install'), disabled: !view.action.enabled };
     } else if (view.action?.op === 'check') {
@@ -118,6 +127,8 @@ export function UpdateComputerCard({
     </NoticeCard>
   );
 }
+
+const UPDATING_PHASES = ['checking', 'downloading', 'installing', 'restarting'];
 
 const styles = StyleSheet.create({
   status: { fontSize: 12, lineHeight: 17, marginTop: 8 },
