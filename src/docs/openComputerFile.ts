@@ -173,6 +173,12 @@ export function openComputerFileInBrowser(
 ): void {
   const machine = useMachinesStore.getState().machines.find((candidate) => candidate.id === machineId);
   if (machine === undefined) return;
+  // Android's Web preview can't draw a PDF: it downloads and opens in the phone's PDF app, as a
+  // tap on it does.
+  if (Platform.OS === 'android' && openerForPath(normalizeRemotePath(path)) === 'pdf') {
+    openComputerFile(navigation, machineId, path, { projectId: options.projectId, notify: options.notify });
+    return;
+  }
   void (async () => {
     const [linkPath, remotePort] = await Promise.all([
       computerBrowserLinkPath(machine, path, options.projectId, options.sessionId),
