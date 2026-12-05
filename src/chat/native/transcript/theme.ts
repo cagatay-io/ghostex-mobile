@@ -51,6 +51,13 @@ export type TranscriptTheme = {
    * background"; the user picked stronger headings plus a soft blue bubble for their own messages.
    */
   userBubble: string;
+  /**
+   * Your bubble and the chat box as see-through fills (the Your messages and Chat box colours with their own opacity),
+   * drawn instead of `userBubble` and `composerBackground` while the theme's artwork shows behind the chat
+   * (`useChatGlassFills`). The opaque ones stay for the contrast maths.
+   */
+  userBubbleGlass: string;
+  composerGlass: string;
   cardBackground: string;
   error: string;
   /** Inline code chips. */
@@ -184,7 +191,7 @@ type ChatSurfaceKey =
   | 'floatingTile'
   | 'markCard';
 
-type ChatRoles = Omit<TranscriptTheme, ChatSurfaceKey>;
+type ChatRoles = Omit<TranscriptTheme, ChatSurfaceKey | 'userBubbleGlass' | 'composerGlass'>;
 
 const DARK: ChatRoles = {
   light: false,
@@ -529,6 +536,8 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
     theme = {
       ...roles,
       ...surfaces,
+      userBubbleGlass: roleCss(activeRoles.userMessage) ?? surfaces.userBubble,
+      composerGlass: roleCss(activeRoles.chatBox) ?? surfaces.composerBackground,
       foreground,
       accent,
       send,

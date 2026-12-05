@@ -50,6 +50,7 @@ import { WorkflowCards } from './WorkflowCard';
 import { PlanCards } from './PlanCard';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { estimatedLines, StartupDelivery, SuppressedRow, SystemCard } from './SystemRows';
+import { useChatGlassFills } from './glassFills';
 import { MESSAGE_PART_GAP, MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
 import { SideQuestionRow } from './SideQuestionRow';
 import { BoxedToolCards, InWorkingLine } from './ToolCard';
@@ -165,6 +166,7 @@ function useMessageMenu(
 
 function UserMessage({ message }: { message: ProjectedMessage }) {
   const { theme } = useTranscriptEnv();
+  const fills = useChatGlassFills(theme);
   const { chatTextStrength, chatLook, attaching } = useTranscriptFlags();
   // Your messages Band: brighter text than the agent's prose (`userMessageLook.tsx`).
   const textColor =
@@ -230,9 +232,9 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
           <DeliveryIndicator message={message} />
           {hasBody ? (
             openMenu === undefined ? (
-              <View style={[styles.bubble, { backgroundColor: theme.userBubble }]}>{content}</View>
+              <View style={[styles.bubble, { backgroundColor: fills.userBubble }]}>{content}</View>
             ) : (
-              <MessageSelection openMenu={openMenu} style={[styles.bubble, { backgroundColor: theme.userBubble }]}>
+              <MessageSelection openMenu={openMenu} style={[styles.bubble, { backgroundColor: fills.userBubble }]}>
                 <MessageLongPressContext.Provider value={openMenu}>{content}</MessageLongPressContext.Provider>
               </MessageSelection>
             )
