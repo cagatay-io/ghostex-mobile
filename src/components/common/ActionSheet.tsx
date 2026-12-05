@@ -5,6 +5,7 @@
  * scrolls inside.
  */
 
+import { useConfirmInPlace } from './confirmInPlace';
 import { HostedDialogSheet } from './dialog/AlertHost';
 import { DialogMessage, DialogRow, DialogRows, DialogTitle } from './dialog/DialogParts';
 
@@ -21,6 +22,11 @@ export type ActionSheetItem = {
   recommended?: boolean;
   /** Set on every row of a sheet that picks one choice: the row is a radio button, on when true. */
   selected?: boolean;
+  /**
+   * The row asks "Are you sure?" in its own place before it acts (./confirmInPlace.ts): the first tap changes its
+   * label and keeps the sheet open, a second tap at least 200 ms later runs `onPress`.
+   */
+  confirm?: boolean;
   onPress: () => void;
 };
 
@@ -33,6 +39,7 @@ export type ActionSheetProps = {
 };
 
 export default function ActionSheet({ visible, title, subtitle, items, onClose }: ActionSheetProps) {
+  const confirm = useConfirmInPlace(visible);
   return (
     <HostedDialogSheet visible={visible} onDismiss={onClose} accessibilityLabel={title}>
       <DialogTitle>{title}</DialogTitle>
@@ -41,14 +48,20 @@ export default function ActionSheet({ visible, title, subtitle, items, onClose }
         {items.map((item) => (
           <DialogRow
             key={item.key}
-            label={item.label}
+            label={confirm.label(item.key, item.label)}
             {...(item.detail !== undefined ? { detail: item.detail } : {})}
             destructive={item.destructive === true}
             disabled={item.disabled === true}
             recommended={item.recommended === true}
             detailOneLine={item.detailOneLine === true}
             {...(item.selected !== undefined ? { selected: item.selected } : {})}
-            onPress={item.onPress}
+            onPress={() => {
+              if (item.confirm === true) confirm.press(item.key, item.onPress);
+              else {
+                confirm.disarm();
+                item.onPress();
+              }
+            }}
           />
         ))}
       </DialogRows>

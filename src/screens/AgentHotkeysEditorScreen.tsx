@@ -30,6 +30,7 @@ import { SettingsColumnsFrame } from './settings/SettingsColumns';
 import { SettingsPageScrollView } from './settings/SettingsControls';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 import { showAlert } from '../components/common/dialog/alert';
+import { useConfirmInPlace } from '../components/common/confirmInPlace';
 
 function makeHotkeyId(agentId: ConfigurableAgentId): string {
   return `${agentId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -131,22 +132,14 @@ export default function AgentHotkeysEditorScreen() {
     if (error !== null) showAlert('Cannot Move Hotkey', error);
   };
 
+  // Restore defaults asks "Are you sure?" on its own button first (components/common/confirmInPlace.ts); the key
+  // names the agent, so picking another agent does not carry the question over.
+  const confirm = useConfirmInPlace();
   const handleReset = (): void => {
-    showAlert(
-      `Restore ${AGENT_NAMES[agentId]} Defaults?`,
-      `Only ${AGENT_NAMES[agentId]}'s hotkeys will be replaced.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Restore',
-          style: 'destructive',
-          onPress: () => {
-            resetAgent(agentId);
-            clearEditor();
-          },
-        },
-      ],
-    );
+    confirm.press(`reset:${agentId}`, () => {
+      resetAgent(agentId);
+      clearEditor();
+    });
   };
 
   return (
@@ -272,7 +265,9 @@ export default function AgentHotkeysEditorScreen() {
             style={({ pressed }) => [styles.resetButton, pressed && styles.resetButtonPressed]}
             onPress={handleReset}
           >
-            <Text style={styles.resetButtonLabel}>Restore {AGENT_NAMES[agentId]} defaults</Text>
+            <Text style={styles.resetButtonLabel}>
+              {confirm.label(`reset:${agentId}`, `Restore ${AGENT_NAMES[agentId]} defaults`)}
+            </Text>
           </Pressable>
         </SettingsPageScrollView>
 

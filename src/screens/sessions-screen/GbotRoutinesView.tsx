@@ -14,6 +14,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { gbotRoutineRunStatus, type GbotRoutine } from '../../contract/gbotRoutines';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { useGbotFormStyles } from './GbotFormParts';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 export type GbotRoutineVerb = 'pause' | 'resume' | 'run-now' | 'remove';
 
@@ -84,7 +85,7 @@ export default function GbotRoutinesView(props: GbotRoutinesViewProps): ReactEle
   const [routines, setRoutines] = useState<GbotRoutine[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const confirm = useConfirmInPlace();
 
   useEffect(() => {
     let cancelled = false;
@@ -103,16 +104,10 @@ export default function GbotRoutinesView(props: GbotRoutinesViewProps): ReactEle
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const act = useCallback(
+  const run = useCallback(
     (verb: GbotRoutineVerb, id: string) => {
-      if (busy) return;
-      if (verb === 'remove' && confirmRemove !== id) {
-        setConfirmRemove(id);
-        return;
-      }
       setBusy(true);
       setError(null);
-      setConfirmRemove(null);
       props.act(verb, id).then(
         (after) => {
           setRoutines(after);
@@ -124,7 +119,20 @@ export default function GbotRoutinesView(props: GbotRoutinesViewProps): ReactEle
         },
       );
     },
-    [busy, confirmRemove, props],
+    [props],
+  );
+  /** Remove asks "Are you sure?" on its own button first (common/confirmInPlace.ts); the others act at once. */
+  const act = useCallback(
+    (verb: GbotRoutineVerb, id: string) => {
+      if (busy) return;
+      if (verb === 'remove') {
+        confirm.press(`remove:${id}`, () => run(verb, id));
+        return;
+      }
+      confirm.disarm();
+      run(verb, id);
+    },
+    [busy, confirm, run],
   );
 
   if (routines === null) {
@@ -167,7 +175,7 @@ export default function GbotRoutinesView(props: GbotRoutinesViewProps): ReactEle
               <View style={styles.buttons}>
                 {routine.paused ? button(routine, 'resume', 'Resume') : button(routine, 'pause', 'Pause')}
                 {button(routine, 'run-now', 'Run now')}
-                {button(routine, 'remove', confirmRemove === routine.id ? 'Remove?' : 'Remove')}
+                {button(routine, 'remove', confirm.label(`remove:${routine.id}`, 'Remove'))}
               </View>
             </View>
           ))}

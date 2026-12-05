@@ -24,7 +24,6 @@ import {
   removeProjectCommand,
 } from '../../commands/ghostexCli';
 import ActionSheet, { type ActionSheetItem } from '../../components/common/ActionSheet';
-import ConfirmDialog from '../../components/common/ConfirmDialog';
 import type { Notice } from '../../components/common/NoticeToast';
 import DetailsSheet from '../../components/common/DetailsSheet';
 import LogsSheet from '../../components/common/LogsSheet';
@@ -43,10 +42,10 @@ import { folderAskAiPrompt, folderFixedWords, type FolderProblemView } from '../
 import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { recentProjectsWithoutGbots } from '../../contract/gbotsFilter';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
-import { NO_SUMMARY_CAPABILITIES, type GhostexMobileSummary } from '../../contract/mobileSummary';
+import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
-import { ProgressCopy, RenameCopy, SessionCopy, SessionGroupsCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
-import { useInventoryStore, type MachineInventory } from '../../inventory/store';
+import { ProgressCopy, RenameCopy, SessionGroupsCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
+import type { MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
@@ -58,19 +57,15 @@ import { setSidebarSetting } from '../../settingsSync/settingsSync';
 import { currentSessionOrderComputer } from '../../settingsSync/sessionOrderComputer';
 import { currentSidebarOrganization, takesProjectSessionOrder } from '../../settingsSync/sidebarOrganization';
 import type { Appearance } from '../../theme/useAppearance';
-import { closeConfirmCopy } from './close-confirm';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
 import { moveChatToProject, moveToProjectChoicesNow } from './move-to-project';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
-  closePutsSessionToSleep,
-  closeSessionAction,
   NONE,
   sessionTitle,
   type Overlay,
-  type SessionContext,
 } from './session-actions';
 import type { useSessionsScreenActions } from './use-sessions-screen-actions';
 import type { useSessionsScreenMenus } from './use-sessions-screen-menus';
@@ -81,20 +76,6 @@ import WorkLinkPicker from './work-link-picker';
 export function tileCountsLine(counts: TileStatusCounts | undefined): string | undefined {
   const lines = counts === undefined ? [] : tileStatusLines(counts);
   return lines.length > 0 ? lines.join(' · ') : undefined;
-}
-
-/** The Close dialog's words: a coordinator or a busy agent names what closes (close-confirm.ts). */
-function closeDialogCopy(ctx: SessionContext): { title: string; body: string } {
-  const session = ctx.item.session;
-  if (closePutsSessionToSleep(session)) return { title: 'Close session?', body: SessionCopy.claudeCloudCloseSleeps };
-  const summary = useInventoryStore.getState().inventoriesByMachineId[ctx.machine.id]?.summary;
-  const sessions = summary?.sessions ?? [];
-  return (
-    closeConfirmCopy(session, sessions, summary?.capabilities ?? NO_SUMMARY_CAPABILITIES) ?? {
-      title: 'Close session?',
-      body: 'This closes the selected Ghostex session on the connected machine.',
-    }
-  );
 }
 
 /** What the Sort & Filter menu reads: the selected computer's organized summary and the Project list's tag filter. */
@@ -316,7 +297,6 @@ export function SessionsScreenOverlays({
     submitRename,
     submitSessionNote,
     restoreRecentProject,
-    runProjectSessionsAction,
   } = actions;
   const {
     summaryFor,
@@ -475,25 +455,6 @@ export function SessionsScreenOverlays({
           }}
           onToggleCloseAfterDone={async () => {
             await runSessionCommand(overlay.ctx.machine, closeAfterDoneCommand(overlay.ctx.item.session.sessionId));
-          }}
-          onCancel={() => setOverlay(NONE)}
-        />
-      ) : null}
-
-      {overlay.kind === 'closeConfirm' ? (
-        <ConfirmDialog
-          visible
-          title={closeDialogCopy(overlay.ctx).title}
-          body={closeDialogCopy(overlay.ctx).body}
-          targetLine={`${overlay.ctx.item.session.alias} · ${sessionTitle(overlay.ctx.item.session)}`}
-          confirmLabel="Close Session"
-          destructive
-          onConfirm={() => {
-            const action = closeSessionAction(overlay.ctx.item.session, 'phone.sessionMenu');
-            void runSessionCommand(overlay.ctx.machine, action.command, {
-              closeWarmSessionId: action.sessionId,
-              optimisticChange: action.optimisticChange,
-            });
           }}
           onCancel={() => setOverlay(NONE)}
         />
@@ -715,18 +676,6 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
-      {overlay.kind === 'confirmAction' ? (
-        <ConfirmDialog
-          visible
-          title={overlay.title}
-          body={overlay.body}
-          confirmLabel={overlay.confirmLabel}
-          destructive
-          onConfirm={overlay.run}
-          onCancel={() => setOverlay(NONE)}
-        />
-      ) : null}
-
       {unified.overlays}
 
       {phoneBoxStart !== null ? (
@@ -866,18 +815,6 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
-      {overlay.kind === 'projectKillConfirm' ? (
-        <ConfirmDialog
-          visible
-          title="Kill project sessions?"
-          body={`This stops ${overlay.ctx.header.sessionCount} Ghostex sessions in this project on the connected machine.`}
-          confirmLabel="Kill"
-          destructive
-          onConfirm={() => void runProjectSessionsAction(overlay.ctx, 'kill')}
-          onCancel={() => setOverlay(NONE)}
-        />
-      ) : null}
-
       {overlay.kind === 'folderProblem' && overlay.ctx.header.folderProblem !== undefined
         ? (() => {
             // CDXC:Projects 2026-11-20 DECISION: the sheet of one project whose folder is missing (Q4244, contract/
@@ -926,14 +863,11 @@ export function SessionsScreenOverlays({
             }
             items.push({
               key: 'remove',
-              label: overlay.confirmRemove ? `Remove ${header.title} from Ghostex` : 'Remove project',
-              detail: overlay.confirmRemove ? 'Tap again to remove it. Its folder on disk is not touched.' : undefined,
+              label: 'Remove project',
+              detail: 'Its folder on disk is not touched.',
               destructive: true,
+              confirm: true,
               onPress: () => {
-                if (!overlay.confirmRemove) {
-                  setOverlay({ ...overlay, confirmRemove: true });
-                  return;
-                }
                 setOverlay(NONE);
                 void runSessionCommand(machine, removeProjectCommand(header.projectId));
               },
