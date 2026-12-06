@@ -15,16 +15,34 @@ import { useEffect, useState } from 'react';
 
 import { chatMachineLink } from '../chat/rust/machine-link';
 import type { MachineConnectionTarget } from '../machines/credentials';
+import { pairingDeviceName } from '../machines/pairing';
 
 /** gxserver's capability for the remote screen calls. */
 export const REMOTE_SCREEN_CAPABILITY = 'remoteScreen';
 /** About 1080p: a 16:9 screen streams 1920x1080, other shapes the same number of pixels. */
 export const PHONE_MAX_PIXELS = 1920 * 1080;
 const STATUS_TIMEOUT_MS = 15_000;
-/** Starting the helper waits up to 15 s on the computer for its first frame. */
-const START_TIMEOUT_MS = 30_000;
+/**
+ * CDXC:RemoteScreen 2026-12-06 WHY: a phone the computer has not allowed yet waits in
+ * `/api/remoteScreenStart` for its ask-once prompt (up to 60 s, server/src/remote_screen/approvals.rs),
+ * then up to 15 s for the helper's first frame. The request keeps waiting (`waitForApproval` stays on)
+ * because an Allow once answer reaches only a request that is still waiting.
+ */
+const START_TIMEOUT_MS = 80_000;
+const DISPLAYS_TIMEOUT_MS = 15_000;
 
 export type RemoteScreenStart = { kind: 'ready'; uri: string } | { kind: 'failed'; code: string; message: string };
+
+/** What the computer's `/api/remoteScreenStatus` says, as far as the viewer cares. */
+export type RemoteScreenStatus = {
+  /** The computer's lock screen is up, so the stream shows nothing until it is unlocked. */
+  locked: boolean;
+  /** Screen requests that wait on the computer's ask-once prompt (any device's). */
+  pendingApprovals: number;
+};
+
+export type RemoteScreenDisplay = { id: number; name: string };
+export type RemoteScreenDisplays = { selected: number | null; available: RemoteScreenDisplay[] };
 
 /** Whether this computer has the remote screen switched on (false while unknown or unreachable). */
 export async function readRemoteScreenEnabled(machine: MachineConnectionTarget): Promise<boolean> {
@@ -59,7 +77,11 @@ export async function startRemoteScreen(machine: MachineConnectionTarget): Promi
   const link = chatMachineLink(machine);
   const gxserver = await link.gxserverLink();
   if (gxserver === null) return { kind: 'failed', code: 'unreachable', message: '' };
-  const answer = await link.rpc('remoteScreenStart', { maxPixels: PHONE_MAX_PIXELS }, START_TIMEOUT_MS);
+  const answer = await link.rpc(
+    'remoteScreenStart',
+    { maxPixels: PHONE_MAX_PIXELS, deviceName: pairingDeviceName(), waitForApproval: true },
+    START_TIMEOUT_MS,
+  );
   if (answer.error !== null) {
     return { kind: 'failed', code: answer.error.code ?? 'failed', message: answer.error.message };
   }
@@ -73,4 +95,40 @@ export async function startRemoteScreen(machine: MachineConnectionTarget): Promi
 /** Ends the computer's screen session; the stream stops for every viewer. */
 export async function stopRemoteScreen(machine: MachineConnectionTarget): Promise<void> {
   await chatMachineLink(machine).rpc('remoteScreenStop', {}, STATUS_TIMEOUT_MS);
+}
+
+/** The computer's screen status, `null` when it doesn't answer (an older computer answers no `locked`). */
+export async function readRemoteScreenStatus(machine: MachineConnectionTarget): Promise<RemoteScreenStatus | null> {
+  const answer = await chatMachineLink(machine).rpc('remoteScreenStatus', {}, STATUS_TIMEOUT_MS);
+  if (answer.error !== null) return null;
+  const result = (answer.result ?? {}) as { locked?: unknown; pendingApprovals?: unknown };
+  return {
+    locked: result.locked === true,
+    pendingApprovals: Array.isArray(result.pendingApprovals) ? result.pendingApprovals.length : 0,
+  };
+}
+
+function readDisplays(value: unknown): RemoteScreenDisplays {
+  const result = (value ?? {}) as { selected?: unknown; available?: unknown };
+  const available = Array.isArray(result.available)
+    ? result.available.flatMap((entry: unknown) => {
+        const display = (entry ?? {}) as { id?: unknown; name?: unknown };
+        if (typeof display.id !== 'number' || !Number.isInteger(display.id) || display.id < 0) return [];
+        return [{ id: display.id, name: typeof display.name === 'string' ? display.name : '' }];
+      })
+    : [];
+  return { selected: typeof result.selected === 'number' ? result.selected : null, available };
+}
+
+/** The computer's displays while its screen is open; empty when it can't say (one display, or an older computer). */
+export async function listRemoteScreenDisplays(machine: MachineConnectionTarget): Promise<RemoteScreenDisplays> {
+  const answer = await chatMachineLink(machine).rpc('remoteScreenDisplays', {}, DISPLAYS_TIMEOUT_MS);
+  if (answer.error !== null) return { selected: null, available: [] };
+  return readDisplays(answer.result);
+}
+
+/** Shows display `id` to every viewer; `false` when the computer refused. */
+export async function switchRemoteScreenDisplay(machine: MachineConnectionTarget, id: number): Promise<boolean> {
+  const answer = await chatMachineLink(machine).rpc('remoteScreenDisplays', { id }, DISPLAYS_TIMEOUT_MS);
+  return answer.error === null;
 }

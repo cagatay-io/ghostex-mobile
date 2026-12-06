@@ -3,9 +3,14 @@
  * computer's screen helper's own page (voxl), reached through the computer's gxserver on the same
  * loopback forward the chat uses; WebCodecs decodes it, which needs the page's `http://127.0.0.1`
  * origin (a secure context). CDXC:RemoteScreen 2026-11-26 in remoteScreen/api.ts.
+ *
+ * CDXC:RemoteScreen 2026-12-06 DECISION: the user asked for the phone to catch up with the computer's
+ * remote screen (Q672, over the air): "Waiting for approval" while the computer's ask-once prompt is up,
+ * a notice over the screen while the computer is locked, and switching between its displays. All of it
+ * is drawn here in React Native over the viewer page, so it ships without a new app build.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -14,12 +19,27 @@ import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTyp
 import { RemoteScreenCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { startRemoteScreen, stopRemoteScreen, type RemoteScreenStart } from '../remoteScreen/api';
+import {
+  listRemoteScreenDisplays,
+  readRemoteScreenStatus,
+  startRemoteScreen,
+  stopRemoteScreen,
+  switchRemoteScreenDisplay,
+  type RemoteScreenDisplays,
+  type RemoteScreenStart,
+} from '../remoteScreen/api';
 import { useAppearance } from '../theme/useAppearance';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RemoteScreen'>;
 
 type State = { kind: 'starting' } | RemoteScreenStart;
+
+/** How long a start may take before the phone asks whether the computer's prompt is holding it. */
+const WAITING_CHECK_AFTER_MS = 1_000;
+/** How often the waiting start and the open viewer read the computer's status. */
+const STATUS_POLL_MS = 3_000;
+
+const NO_DISPLAYS: RemoteScreenDisplays = { selected: null, available: [] };
 
 export default function RemoteScreenScreen({ navigation, route }: Props) {
   const { machineId } = route.params;
@@ -28,12 +48,19 @@ export default function RemoteScreenScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<State>({ kind: 'starting' });
   const [attempt, setAttempt] = useState(0);
+  /** The start is held by the computer's ask-once prompt. */
+  const [waiting, setWaiting] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [displays, setDisplays] = useState<RemoteScreenDisplays>(NO_DISPLAYS);
+  const [picking, setPicking] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
   const name = machine === null ? '' : machineDisplayLabel(machine);
 
   useEffect(() => {
     if (machine === null) return;
     let live = true;
     setState({ kind: 'starting' });
+    setWaiting(false);
     void startRemoteScreen(machine).then((answer) => {
       if (live) setState(answer);
     });
@@ -42,6 +69,49 @@ export default function RemoteScreenScreen({ navigation, route }: Props) {
     };
     // A new attempt (Try again) or another computer starts it again; the record's identity does not.
   }, [machineId, attempt]);
+
+  // While the start has not answered, the computer's status says whether its prompt holds it.
+  useEffect(() => {
+    if (machine === null || state.kind !== 'starting') return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = () => {
+      void readRemoteScreenStatus(machine).then((status) => {
+        if (!live) return;
+        if (status !== null) setWaiting(status.pendingApprovals > 0);
+        timer = setTimeout(check, STATUS_POLL_MS);
+      });
+    };
+    timer = setTimeout(check, WAITING_CHECK_AFTER_MS);
+    return () => {
+      live = false;
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [machineId, state.kind]);
+
+  // While the screen shows: the lock screen notice, and the displays to pick from.
+  useEffect(() => {
+    if (machine === null || state.kind !== 'ready') return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const poll = () => {
+      void readRemoteScreenStatus(machine).then((status) => {
+        if (!live) return;
+        if (status !== null) setLocked(status.locked);
+        timer = setTimeout(poll, STATUS_POLL_MS);
+      });
+    };
+    poll();
+    void listRemoteScreenDisplays(machine).then((answer) => {
+      if (live) setDisplays(answer);
+    });
+    return () => {
+      live = false;
+      if (timer !== null) clearTimeout(timer);
+      setLocked(false);
+      setDisplays(NO_DISPLAYS);
+    };
+  }, [machineId, state.kind]);
 
   // Leaving the screen ends the stream on the computer, so it never keeps capturing unwatched.
   useEffect(() => {
@@ -53,11 +123,31 @@ export default function RemoteScreenScreen({ navigation, route }: Props) {
 
   const close = useCallback(() => navigation.goBack(), [navigation]);
 
+  const pickDisplay = useCallback(
+    (id: number) => {
+      setPicking(false);
+      if (machine === null || id === displays.selected) return;
+      setSwitchFailed(false);
+      void switchRemoteScreenDisplay(machine, id).then(async (switched) => {
+        if (!switched) {
+          setSwitchFailed(true);
+          return;
+        }
+        setDisplays(await listRemoteScreenDisplays(machine));
+      });
+    },
+    // The machine record changes identity on every store write; its id is what matters here.
+    [machineId, displays.selected],
+  );
+
   // The viewer stays on its own page: anything else it tries to open is refused.
   const shouldStartLoad = useCallback(
     (request: ShouldStartLoadRequest) => state.kind === 'ready' && request.url.startsWith(state.uri),
     [state],
   );
+
+  const card = stateCard(state, waiting, name);
+  const cardStyle = [styles.card, { backgroundColor: appearance.card, borderColor: appearance.border }];
 
   return (
     <View style={styles.page}>
@@ -79,58 +169,174 @@ export default function RemoteScreenScreen({ navigation, route }: Props) {
         />
       ) : (
         <View style={styles.state}>
-          <Text style={[styles.stateTitle, { color: appearance.foreground }]}>
-            {state.kind === 'starting' ? RemoteScreenCopy.starting(name) : RemoteScreenCopy.failedTitle(name)}
-          </Text>
-          {state.kind === 'failed' ? (
-            <>
-              <Text style={[styles.stateBody, { color: appearance.muted }]}>
-                {RemoteScreenCopy.failedBody(state.code, state.message, name)}
-              </Text>
+          <View style={cardStyle}>
+            <Text style={[styles.cardTitle, { color: appearance.foreground }]}>{card.title}</Text>
+            {card.body !== '' ? <Text style={[styles.cardBody, { color: appearance.muted }]}>{card.body}</Text> : null}
+            {card.retry ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setAttempt((n) => n + 1)}
-                style={[styles.retry, { borderColor: appearance.muted }]}
+                style={({ pressed }) => [
+                  styles.button,
+                  { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+                ]}
               >
-                <Text style={{ color: appearance.foreground }}>{RemoteScreenCopy.tryAgain}</Text>
+                <Text style={[styles.buttonText, { color: appearance.foreground }]}>{RemoteScreenCopy.tryAgain}</Text>
               </Pressable>
-            </>
-          ) : null}
+            ) : null}
+          </View>
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={RemoteScreenCopy.close}
-        onPress={close}
-        hitSlop={10}
-        style={[styles.close, { top: insets.top + 8 }]}
-      >
-        <Text style={styles.closeText}>{RemoteScreenCopy.close}</Text>
-      </Pressable>
+      {state.kind === 'ready' && locked ? (
+        <View style={styles.lockedLayer} pointerEvents="none">
+          <View style={cardStyle}>
+            <Text style={[styles.cardTitle, { color: appearance.foreground }]}>{RemoteScreenCopy.lockedTitle}</Text>
+            <Text style={[styles.cardBody, { color: appearance.muted }]}>{RemoteScreenCopy.lockedBody}</Text>
+          </View>
+        </View>
+      ) : null}
+      <View style={[styles.topBar, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={RemoteScreenCopy.close}
+          onPress={close}
+          hitSlop={10}
+          style={styles.pill}
+        >
+          <Text style={styles.pillText}>{RemoteScreenCopy.close}</Text>
+        </Pressable>
+        {state.kind === 'ready' && displays.available.length >= 2 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={RemoteScreenCopy.displays}
+            onPress={() => setPicking(true)}
+            hitSlop={10}
+            style={styles.pill}
+          >
+            <Text style={styles.pillText}>{RemoteScreenCopy.displays}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {switchFailed ? (
+        <View style={[styles.toast, { bottom: insets.bottom + 16 }]} pointerEvents="none">
+          <Text style={styles.pillText}>{RemoteScreenCopy.displaySwitchFailed}</Text>
+        </View>
+      ) : null}
+      <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setPicking(false)}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: appearance.card,
+                borderColor: appearance.border,
+                paddingBottom: insets.bottom + 12,
+              },
+            ]}
+          >
+            <Text style={[styles.sheetTitle, { color: appearance.muted }]}>{RemoteScreenCopy.displays}</Text>
+            {displays.available.map((display, index) => {
+              const selected = display.id === displays.selected;
+              return (
+                <Pressable
+                  key={display.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => pickDisplay(display.id)}
+                  style={({ pressed }) => [
+                    styles.sheetRow,
+                    pressed || selected ? { backgroundColor: appearance.neutralFill } : null,
+                  ]}
+                >
+                  <Text style={[styles.sheetRowText, { color: appearance.foreground }]}>
+                    {RemoteScreenCopy.displayLabel(display.name, index)}
+                  </Text>
+                  {selected ? <Text style={[styles.sheetRowText, { color: appearance.muted }]}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
+}
+
+/** The card shown in place of the screen while it isn't showing. */
+function stateCard(state: State, waiting: boolean, name: string): { title: string; body: string; retry: boolean } {
+  if (state.kind === 'starting') {
+    return waiting
+      ? { title: RemoteScreenCopy.waitingTitle, body: RemoteScreenCopy.waitingBody(name), retry: false }
+      : { title: RemoteScreenCopy.starting(name), body: '', retry: false };
+  }
+  if (state.kind === 'failed' && state.code === 'remoteScreenDeclined') {
+    return { title: RemoteScreenCopy.declinedTitle, body: RemoteScreenCopy.declinedBody(name), retry: false };
+  }
+  if (state.kind === 'failed' && state.code === 'remoteScreenApprovalTimeout') {
+    return { title: RemoteScreenCopy.timeoutTitle(name), body: RemoteScreenCopy.timeoutBody, retry: true };
+  }
+  if (state.kind === 'failed') {
+    return {
+      title: RemoteScreenCopy.failedTitle(name),
+      body: RemoteScreenCopy.failedBody(state.code, state.message, name),
+      retry: true,
+    };
+  }
+  return { title: '', body: '', retry: false };
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#000' },
   webview: { flex: 1, backgroundColor: '#000' },
-  state: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 12 },
-  stateTitle: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
-  stateBody: { fontSize: 14, textAlign: 'center' },
-  retry: {
-    marginTop: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 8,
+  state: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  card: {
+    width: '100%',
+    maxWidth: 360,
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  close: {
-    position: 'absolute',
-    left: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+  cardTitle: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
+  cardBody: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  button: { marginTop: 8, paddingHorizontal: 18, paddingVertical: 9, borderRadius: 8 },
+  buttonText: { fontSize: 15, fontWeight: '600' },
+  lockedLayer: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
   },
-  closeText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
+  pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.55)' },
+  pillText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  toast: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+  },
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: {
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingTop: 14,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  sheetTitle: { fontSize: 13, fontWeight: '600', paddingHorizontal: 10, paddingBottom: 6 },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  sheetRowText: { fontSize: 16 },
 });

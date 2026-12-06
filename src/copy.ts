@@ -2650,7 +2650,9 @@ export const RemoteScreenCopy = localized({
   /** While the computer's ask-once prompt holds the start (`/api/remoteScreenStart` waits up to 60 s). */
   waitingTitle: 'Waiting for approval',
   waitingBody: (computer: string) =>
-    computer === '' ? 'Allow this phone on the computer to see its screen.' : `Allow this phone on ${computer} to see its screen.`,
+    computer === ''
+      ? 'Allow this phone on the computer to see its screen.'
+      : `Allow this phone on ${computer} to see its screen.`,
   declinedTitle: 'Screen sharing declined',
   declinedBody: (computer: string) =>
     `${computer === '' ? 'The computer' : computer} said no. Ask again from the computer's page.`,
