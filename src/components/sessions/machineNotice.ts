@@ -26,6 +26,8 @@ import type { MachineTabConnectionState } from './MachineTabs';
 
 export type MachineNotice =
   | { kind: 'connecting'; title: string }
+  /** Connected, but its round trips are long or its link keeps dropping (connectionHealthModel.ts `slowSince`). */
+  | { kind: 'slow'; title: string }
   | {
       kind: 'failure';
       /** Short, with the computer named: "Can't reach MacBook". */
@@ -73,6 +75,7 @@ export function machineNotice(
   machineName: string,
   inventory: MachineInventory | undefined,
   connectionState: MachineTabConnectionState,
+  slow = false,
 ): MachineNotice | null {
   if (inventory?.lastError != null) {
     const failureKey = inventory.lastErrorCode ?? 'unknown';
@@ -88,6 +91,7 @@ export function machineNotice(
   if (connectionState === 'busy') {
     return { kind: 'connecting', title: MachineNoticeCopy.connecting(machineName) };
   }
+  if (slow && connectionState === 'connected') return { kind: 'slow', title: MachineNoticeCopy.slow(machineName) };
   return null;
 }
 
@@ -103,9 +107,9 @@ export function agoText(since: number, now: number): string {
 
 export type NoticeEntry = { machineId: string; notice: MachineNotice };
 
-/** The one line for the shown notices: failures first, then a connecting computer. */
+/** The one line for the shown notices: failures first, then a slow computer, then a connecting one. */
 export function noticeLine(entries: readonly NoticeEntry[], now: number): {
-  kind: 'connecting' | 'failure';
+  kind: 'connecting' | 'slow' | 'failure';
   text: string;
 } | null {
   const failures = entries.flatMap(({ notice }) => (notice.kind === 'failure' ? [notice] : []));
@@ -115,6 +119,9 @@ export function noticeLine(entries: readonly NoticeEntry[], now: number): {
     const stale = failure.staleSince === null ? '' : ` · ${MachineNoticeCopy.staleShort(agoText(failure.staleSince, now))}`;
     return { kind: 'failure', text: `${failure.title}${stale}` };
   }
+  const slow = entries.flatMap(({ notice }) => (notice.kind === 'slow' ? [notice] : []));
+  if (slow.length > 1) return { kind: 'slow', text: MachineNoticeCopy.severalSlow(slow.length) };
+  if (slow[0] !== undefined) return { kind: 'slow', text: slow[0].title };
   const connecting = entries.find(({ notice }) => notice.kind === 'connecting');
   return connecting === undefined ? null : { kind: 'connecting', text: connecting.notice.title };
 }

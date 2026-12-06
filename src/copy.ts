@@ -668,9 +668,6 @@ export const ConnectionsCopy = localized({
   tailscale: 'Tailscale',
   demo: 'Sample, on this phone',
   roundTrip: (ms: number) => `${ms} ms`,
-  /** A computer icon's VoiceOver label. */
-  iconLabel: (name: string, status: string) => `${name}, ${status}`,
-  iconHint: "Shows every computer's connection",
   /** Settings › Connection. */
   computers: 'Computers',
   noComputers: 'No computers yet',
@@ -1074,17 +1071,20 @@ export const MachineNoticeCopy = localized({
   cannotReach: (name: string) => `Can't reach ${name}`,
   cannotSignIn: (name: string) => `Can't sign in to ${name}`,
   setupNeeded: (name: string) => `${name} needs remote setup`,
+  /** Connected, but its connection is slow or keeps dropping. */
+  slow: (name: string) => `${name} is slow to answer`,
   reconnecting: (name: string) => `Waiting for Ghostex on ${name}`,
   busy: (name: string) => `Ghostex is busy on ${name}`,
   /** Unified, more than one computer not connected. */
   several: (count: number) => (count === 1 ? "1 computer isn't connected" : `${count} computers aren't connected`),
+  severalSlow: (count: number) => `${count} computers are slow to answer`,
   /** After the title while the list is the copy read before the failure. */
   staleShort: (ago: string) => `list from ${ago}`,
   justNow: 'a moment ago',
   minutesAgo: (minutes: number) => `${minutes} min ago`,
   hoursAgo: (hours: number) => `${hours} h ago`,
   daysAgo: (days: number) => `${days} d ago`,
-  /** The line's hint while a failure shows: a tap opens or closes the details. */
+  /** The line's hint: a tap opens the Connections sheet. */
   detailsHint: "Shows every computer's connection",
 } as const);
 

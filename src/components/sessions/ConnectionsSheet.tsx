@@ -1,8 +1,8 @@
 /**
  * The Connections sheet: every computer's link, problems first. Computers with the same problem share one box that
  * names it and says what to do once (src/components/sessions/connectionProblems.ts); each computer is a slim row with
- * its live route; the computers that are fine sit in a quiet list below. Opened from a computer's icon on the
- * Sessions screen (or the status line of a failure); Logs and Connection settings sit at its foot.
+ * its live route; the computers that are fine sit in a quiet list below. Opened from the Sessions screen's line about
+ * a computer with a problem, or from a computer tab that has one; Logs and Connection settings sit at its foot.
  *
  * CDXC:RemoteMachines 2026-11-12 DECISION:
  * User (Q2740, Q2742): a computer that can't connect shows its own icon red, "and when they click we show the panel
@@ -42,28 +42,11 @@ export type ConnectionsSheetProps = {
 };
 
 /**
- * The colour a computer's icon is drawn in for its link (the Sessions screen's icons, Settings › Connection). Can't
- * connect is the red itself (`dangerHue`): `danger` is lightened until it reads as text, which left the icon near white
- * on dark themes, against CDXC:RemoteMachines 2026-11-12 at the top of this file (its own icon red).
+ * The colour of a computer's link: the dot on its icon in the sheet and its icon in Settings › Connection. The status
+ * hue itself (`dangerHue`, the working and connected greens), not the text colours (`danger`, `working`, `connected`)
+ * that are lightened until they read as text, which left icons and dots near white on dark art themes.
  */
 export function linkStatusColor(status: LinkStatus, appearance: Appearance): string {
-  switch (status) {
-    case 'failed':
-      return appearance.dangerHue;
-    case 'slow':
-      return appearance.working;
-    case 'connected':
-      return appearance.connected;
-    default:
-      return appearance.muted;
-  }
-}
-
-/**
- * The dot on a computer's icon in the sheet: the status hue itself (`dangerHue`, the working and connected dots), not
- * the text colours `linkStatusColor` lightens until they read as text, which leave a dot this small near white.
- */
-function linkDotColor(status: LinkStatus, appearance: Appearance): string {
   switch (status) {
     case 'failed':
       return appearance.dangerHue;
@@ -177,7 +160,7 @@ export default function ConnectionsSheet({
       <View style={styles.icon}>
         <LinkIcon entry={entry} size={20} color={appearance.foreground} />
         <View
-          style={[styles.dot, { backgroundColor: linkDotColor(entry.status, appearance), borderColor: dotBorder }]}
+          style={[styles.dot, { backgroundColor: linkStatusColor(entry.status, appearance), borderColor: dotBorder }]}
         />
       </View>
     );
