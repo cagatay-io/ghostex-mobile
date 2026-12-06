@@ -81,20 +81,40 @@ export type UsageAccount = {
 export type LimitBar = {
   /** "5 hours", "Week", "Month", "Opus week". */
   readonly name: string;
-  /** What is left, 0 to 100: the bar's length. */
-  readonly left: number;
-  /** "3%". */
+  /** What is used, 0 to 100: how far the bar fills. */
+  readonly used: number;
+  /** "31%", or "Used up". */
   readonly value: string;
-  /** 15% or less left: drawn warm. */
-  readonly low: boolean;
+  /** Fully used. */
+  readonly usedUp: boolean;
+  /** 85% or more used (also when used up): a full-strength bar and a bold number. */
+  readonly nearlyUsedUp: boolean;
   /** The bare countdown ("2h 36m", "due"), or null without a reset time. */
   readonly resetIn: string | null;
 };
 
-/** An account on the Limits tab: its closest limit (the big number) and its others. */
+/** One of an account's limit resets, as the chat core's `limitsCards` gives it. */
+export type LimitReset = {
+  /** "<id>#<n>": tells apart the resets of one grant. */
+  readonly key: string;
+  /** What `redeemReset` takes as `creditId`. */
+  readonly id: string;
+  /** When it expires (RFC 3339), or null. */
+  readonly expiresAt: string | null;
+  /** The bare countdown to its expiry ("2d 4h"), or null. */
+  readonly expiresIn: string | null;
+  /** Why it may not work now, or null. */
+  readonly note: string | null;
+  /** The body of its "Use this reset now?": what it clears and how many resets are left after it. */
+  readonly confirm: string;
+};
+
+/** An account on the Limits tab: its limits, every one the same row, and the resets it can use. */
 export type LimitsAccount = UsageAccount & {
-  readonly closest: LimitBar | null;
-  readonly others: readonly LimitBar[];
+  /** In the order the computer lists them; empty when none could be read. */
+  readonly limits: readonly LimitBar[];
+  /** Soonest expiring first; empty when the computer sent no details. */
+  readonly limitResets: readonly LimitReset[];
   /** No limit could be read and Try again can read it again (the core's rule, the computer's too). */
   readonly tryAgain: boolean;
 };
@@ -376,25 +396,43 @@ export function orderByLimitsCards(accounts: readonly UsageAccount[], cards: unk
   for (const card of arr(cards)) {
     const account = accounts[num(card, 'index') ?? -1];
     if (account === undefined) continue;
-    const closest = limitBar(obj(card)?.closest);
-    const others = arr(obj(card)?.others)
+    const limits = arr(obj(card)?.limits)
       .map(limitBar)
       .filter((bar): bar is LimitBar => bar !== null);
-    ordered.push({ ...account, closest, others, tryAgain: isTrue(card, 'tryAgain') });
+    const limitResets = arr(obj(card)?.resets)
+      .map(limitReset)
+      .filter((reset): reset is LimitReset => reset !== null);
+    ordered.push({ ...account, limits, limitResets, tryAgain: isTrue(card, 'tryAgain') });
   }
   return ordered;
 }
 
+function limitReset(value: unknown): LimitReset | null {
+  const key = str(value, 'key');
+  const id = str(value, 'id');
+  if (key.length === 0 || id.length === 0) return null;
+  const orNull = (text: string) => (text.length > 0 ? text : null);
+  return {
+    key,
+    id,
+    expiresAt: orNull(str(value, 'expiresAt')),
+    expiresIn: orNull(str(value, 'expiresIn')),
+    note: orNull(str(value, 'note')),
+    confirm: str(value, 'confirm'),
+  };
+}
+
 function limitBar(value: unknown): LimitBar | null {
-  const left = num(value, 'left');
+  const used = num(value, 'used');
   const name = str(value, 'name');
-  if (left === null || name.length === 0) return null;
+  if (used === null || name.length === 0) return null;
   const resetIn = str(value, 'resetIn');
   return {
     name,
-    left: Math.min(100, Math.max(0, left)),
+    used: Math.min(100, Math.max(0, used)),
     value: str(value, 'value'),
-    low: isTrue(value, 'low'),
+    usedUp: isTrue(value, 'usedUp'),
+    nearlyUsedUp: isTrue(value, 'nearlyUsedUp'),
     resetIn: resetIn.length > 0 ? resetIn : null,
   };
 }

@@ -1790,15 +1790,11 @@ export const UsageCopy = localized({
     `${name} ${value}${resetIn.length > 0 ? `, resets in ${resetIn}` : ''}`,
   /** The countdown under a meter's bar. */
   resetIn: (resetIn: string) => `↻ ${resetIn}`,
-  /** Beside a Limits card's big number: what is left of the account's closest limit, and that limit's name. */
-  leftOf: (limit: string) => `left · ${limit}`,
-  /** A Limits card's other limits: the percent left. */
-  otherLeft: (value: string) => `${value} left`,
-  /** Under the big number's bar. */
-  resetsIn: (resetIn: string) => (resetIn === 'due' ? 'resets now' : `resets in ${resetIn}`),
-  /** A limit for VoiceOver: its name, what is left and when it resets. */
-  limitLeft: (limit: string, value: string, resetIn: string | null) =>
-    `${limit}: ${value} left${resetIn === null ? '' : resetIn === 'due' ? ', resets now' : `, resets in ${resetIn}`}`,
+  /** A Limits row's reset time, after its reset icon: the bare countdown, or "now" under a minute. */
+  resetTime: (resetIn: string) => (resetIn === 'due' ? 'now' : resetIn),
+  /** A limit for VoiceOver: its name, what is used and when it resets. */
+  limitUsed: (limit: string, value: string, usedUp: boolean, resetIn: string | null) =>
+    `${limit}: ${usedUp ? 'used up' : `${value} used`}${resetIn === null ? '' : resetIn === 'due' ? ', resets now' : `, resets in ${resetIn}`}`,
   /** An account whose limits could not be read, above its Try again. */
   couldNotRead: 'Could not read its limits.',
   tryAgain: 'Try again',
@@ -1810,6 +1806,19 @@ export const UsageCopy = localized({
    */
   resetsLeft: (count: number) =>
     count === 0 ? 'No limit resets left' : `${count} limit ${count === 1 ? 'reset' : 'resets'} left`,
+  /** The chevron beside it, for VoiceOver: opens and closes the account's list of resets. */
+  showResets: 'Show limit resets',
+  hideResets: 'Hide limit resets',
+  /** A reset in that list: when it expires, and its button. */
+  resetExpiresIn: (expiresIn: string) => `Expires in ${expiresIn}`,
+  resetNoExpiry: 'No expiry reported',
+  useReset: 'Use',
+  /** Use's in-place "Are you sure?", its buttons, and the claim while it runs. */
+  useResetTitle: 'Use this reset now?',
+  confirmReset: 'Reset',
+  cancelReset: 'Cancel',
+  resetting: 'Resetting your usage…',
+  resetFailed: "Couldn't use the reset. Please try again.",
   /** Known provider display names for Home Screen widget bars and fallbacks. */
   provider: {
     claude: 'Claude',

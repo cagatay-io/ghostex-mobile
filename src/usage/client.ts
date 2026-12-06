@@ -51,6 +51,33 @@ export async function readAccountUsageNow(machine: MachineConnectionTarget, acco
 }
 
 /**
+ * Uses one of an account's limit resets (`redeemReset`, the one the computer's account pop-up and `ghostex accounts
+ * use-reset` use), after the person confirmed it on its Limits card. `requestId` is kept for that reset's retries so a
+ * retried claim never spends a second one. The computer reads the account's usage again before it answers.
+ *
+ * SEE-ALSO: server/src/accounts/reset_claim.rs (`redeem`), server/src/server/accounts_http.rs (who may use one)
+ */
+export async function redeemLimitReset(
+  machine: MachineConnectionTarget,
+  accountId: string,
+  creditId: string,
+  requestId: string,
+): Promise<{ outcome: string; message: string }> {
+  const answer = await sessionChatRpc(
+    machine,
+    'agentAccounts',
+    { operation: 'redeemReset', id: accountId, creditId, requestId },
+    90_000,
+  );
+  if (answer.error !== null) throw new Error(answer.error.message);
+  const result = (answer.result ?? {}) as { outcome?: unknown; message?: unknown };
+  return {
+    outcome: typeof result.outcome === 'string' ? result.outcome : 'failed',
+    message: typeof result.message === 'string' ? result.message : '',
+  };
+}
+
+/**
  * "Don't use on <computer>" and its Undo (`setSignInIgnored`): the computer keeps it on the account, so its desktop
  * sidebar and this pane both stop warning that the account is signed out there, until it signs in there again.
  *
@@ -72,7 +99,7 @@ export async function setSignInIgnored(
 
 /**
  * The accounts with core-projected meters at the time of the answer, for the usage pane's Limits: in the core's
- * `limitsCards` order (closest to a limit first), each with its closest limit and its others.
+ * `limitsCards` order (closest to a limit first), each with its limits.
  */
 export async function readAccountUsage(machine: MachineConnectionTarget, refresh: boolean): Promise<LimitsAccount[]> {
   // The computer's CLIProxyAPI hub accounts and usage-only accounts (Cursor, Copilot, etc.)
