@@ -85,6 +85,8 @@ import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView }
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltRow, BeingBuiltSheet, dockBeingBuilt } from './BeingBuilt';
+import { StatusCount, StatusesSection, dockStatusCount, dockStatuses } from './InboxStatuses';
+import { CatchUpButton, CatchUpSheet, CatchUpStrip, dockCatchUp, dockCatchUpButton, useCatchUpRun } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { IdleLine, WorkingLine } from './WorkingCard';
@@ -360,8 +362,8 @@ export function WorkDock({
   useDropWaitingReply(replyAfterDismiss);
   /**
    * CDXC:Coordinators 2026-12-04 DECISION: User, of the Needs you dock: "pls animate
-   * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a page
-   * bundle, a row's sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
+   * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a row's
+   * sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
    * turns (`FoldChevron`), as the desktop's dock does (`native_chat/work_cards.rs` `dock_fold`).
    */
   const [all, setAll] = useState(false);
@@ -434,6 +436,12 @@ export function WorkDock({
   const recent = dockRecent(document);
   // The Live pages the user asked for that are not shown yet (BeingBuilt.tsx).
   const beingBuilt = dockBeingBuilt(document);
+  // The pages that ask nothing, in their own section under the asks (InboxStatuses.tsx).
+  const statuses = dockStatuses(document);
+  // Catch up: its header button and the run it starts (InboxCatchUp.tsx); an ask it reaches opens
+  // in the dock's sheet.
+  const catchUp = dockCatchUp(document);
+  useCatchUpRun(catchUp, chat.dispatch, setSheetKey);
   // The rows the drawer shows before "See all answers" (gx-chat-core extras/recent_answers.rs).
   const recentShownValue = obj(document?.workDock)?.recentShown;
   const recentShown = typeof recentShownValue === 'number' ? recentShownValue : recent.length;
@@ -493,7 +501,8 @@ export function WorkDock({
     return null;
   }
   // With nothing docked the bar is one line: no chevron, nothing to open.
-  const collapsible = rows.length > 0 || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
+  const collapsible =
+    rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = isTrue(dock, 'hidden');
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
@@ -517,10 +526,14 @@ export function WorkDock({
     <TranscriptFlagsProvider value={flags}>
       <TranscriptEnvProvider value={env}>
         <View style={[styles.dockColumn, { paddingBottom: gapBelow }]}>
+          <CatchUpStrip value={catchUp} dispatch={dispatch} />
           <View style={styles.dockSurface}>
             <DockHeader
               rows={rows}
               board={board}
+              statusCount={dockStatusCount(document)}
+              catchUp={dockCatchUpButton(document)}
+              onCatchUp={(command) => dispatch(command as never)}
               status={status}
               working={document.workingCard?.working === true}
               collapsible={collapsible}
@@ -560,12 +573,9 @@ export function WorkDock({
                   const rowSnooze = arr(row.snooze)
                     .map(obj)
                     .filter((choice): choice is JsonRecord => choice !== null);
-                  const rowContent =
-                    str(row, 'kind') === 'pageBundle' ? (
-                      <DockPageBundleRow row={row} chat={chat} />
-                    ) : (
-                      <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
-                    );
+                  const rowContent = (
+                    <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
+                  );
                   // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
                   // Seen on a page, Not needed on a to-do, All seen on a group, Dismiss on a question.
                   const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
@@ -604,6 +614,30 @@ export function WorkDock({
                       </Text>
                     </Pressable>
                   </View>
+                ) : null}
+                {statuses !== null ? (
+                  <StatusesSection
+                    value={statuses}
+                    dispatch={dispatch}
+                    wrapRow={(row, content) => {
+                      // The same swipe as a page's row: Seen to the left, Snooze to the right.
+                      const dismissCmd = obj(row.dismiss);
+                      const rowSnooze = arr(row.snooze).filter((choice) => obj(choice) !== null);
+                      return (
+                        <SwipeableInboxRow
+                          canDismiss={dismissCmd !== null}
+                          dismissLabel={str(row, 'dismissLabel') || 'Seen'}
+                          canSnooze={rowSnooze.length > 0}
+                          onDismiss={() => {
+                            if (dismissCmd !== null) dispatch(dismissCmd as never);
+                          }}
+                          onSnooze={() => setSwipeSnoozeRow(row)}
+                        >
+                          {content}
+                        </SwipeableInboxRow>
+                      );
+                    }}
+                  />
                 ) : null}
                 {beingBuilt !== null ? <BeingBuiltRow value={beingBuilt} dispatch={dispatch} /> : null}
                 {snoozed.length > 0 ? (
@@ -701,6 +735,7 @@ export function WorkDock({
           ) : null}
         </Sheet>
         <BeingBuiltSheet value={beingBuilt} dispatch={dispatch} />
+        <CatchUpSheet value={catchUp} dispatch={dispatch} />
         <RecentSheet view={recentView} recent={recent} chat={chat} show={setRecentView} />
         <Sheet
           visible={swipeSnoozeRow !== null && swipeSnoozeChoices.length > 0}
@@ -829,9 +864,11 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   const dock = obj(document.workDock);
   if (
     dockRows(document).length > 0 ||
+    dockStatuses(document) !== null ||
     dockSnoozed(document).length > 0 ||
     dockRecent(document).length > 0 ||
-    dockBeingBuilt(document) !== null
+    dockBeingBuilt(document) !== null ||
+    dockCatchUp(document) !== null
   ) {
     return true;
   }
@@ -947,86 +984,6 @@ function SwipeableInboxRow({
   );
 }
 
-/** Bundled same-turn page burst row on phone (Q4683 A). */
-function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
-  const styles = useStyles();
-  const P = useTranscriptTheme();
-  const body = useBodyColor();
-  const [open, setOpenState] = useState(false);
-  // The pages open and shut with the chat's fold motion (`foldMotion.ts`).
-  const toggle = () => {
-    animateNextFold();
-    setOpenState((was) => !was);
-  };
-  const unread = isTrue(row, 'unread');
-  const pages = arr(row.bundlePages)
-    .map(obj)
-    .filter((p): p is JsonRecord => p !== null);
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={toggle}
-        style={({ pressed }) => [styles.dockPress, pressed && { backgroundColor: P.ink(0.04) }]}
-      >
-        <View style={styles.dockRow}>
-          <View style={styles.dockIcon}>
-            <Glyph name="stack" size={14} color={STATUS_COLOR.needs} />
-          </View>
-          <View style={styles.dockMain}>
-            <Text
-              numberOfLines={1}
-              style={[styles.dockTitle, { color: unread ? P.foreground : P.cardMuted }]}
-            >
-              {str(row, 'title')}
-            </Text>
-          </View>
-          <View style={styles.bundleActions}>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={toggle}
-              style={({ pressed }) => [styles.bundleButton, pressed && { backgroundColor: P.ink(0.09) }]}
-            >
-              <Text style={styles.bundleButtonText}>{open ? 'Collapse' : 'Expand'}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.subRowsWrap}>
-          {pages.map((page, idx) => {
-            const pageOpen = obj(page.open);
-            const isRead = isTrue(page, 'opened');
-            return (
-              <Pressable
-                key={`${str(page, 'key')}:${idx}`}
-                accessibilityRole="button"
-                onPress={() => (pageOpen !== null ? chat.dispatch(pageOpen as never) : undefined)}
-                style={({ pressed }) => [
-                  styles.subRow,
-                  pressed && { backgroundColor: P.ink(0.04) },
-                ]}
-              >
-                <Glyph
-                  name="file"
-                  size={12}
-                  color={STATUS_COLOR.needs}
-                />
-                <Text style={[styles.subRowText, { color: isRead ? P.cardMuted : P.foreground }]} numberOfLines={1}>
-                  {str(page, 'title')}
-                </Text>
-                {str(page, 'age').length > 0 ? <Text style={styles.foldTime}>{str(page, 'age')}</Text> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 /**
  * The Inbox header (Q4680 B + E, Q4688 A): `[inbox icon] Inbox [tappable ghost count chips]`
  * plus Work button and chevron.
@@ -1034,6 +991,9 @@ function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
 function DockHeader({
   rows,
   board,
+  statusCount = 0,
+  catchUp = null,
+  onCatchUp,
   status,
   working,
   collapsible,
@@ -1046,6 +1006,11 @@ function DockHeader({
 }: {
   rows: JsonRecord[];
   board: JsonRecord | null;
+  /** The unread statuses: a gray number of its own beside the pings, never among them (Q648). */
+  statusCount?: number;
+  /** The Catch up button (InboxCatchUp.tsx), there whether the Inbox is open or folded. */
+  catchUp?: JsonRecord | null;
+  onCatchUp?: (command: JsonRecord) => void;
   status: WorkingCardValue | null;
   /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
   working: boolean;
@@ -1071,7 +1036,7 @@ function DockHeader({
   const statusWidth = 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
   const inboxLabelWidth = 18 + INBOX_NAME.length * 7.6 + 10;
   const room =
-    width - 24 - 12 - 5 - (board !== null ? 32 : 0) - (onMore !== undefined ? 32 : 0) - (collapsible ? 30 : 0) - 16 - statusWidth;
+    width - 24 - 12 - 5 - (catchUp !== null ? 92 : 0) - (board !== null ? 32 : 0) - (onMore !== undefined ? 32 : 0) - (collapsible ? 30 : 0) - 16 - statusWidth;
   const showInboxLabel = room >= inboxLabelWidth + 80;
   const named =
     (showInboxLabel ? inboxLabelWidth : 22) +
@@ -1107,7 +1072,10 @@ function DockHeader({
         {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
       </View>
       <View style={styles.dockCountsBeside}>
-        <View style={[styles.inboxTitleSlot, counts.length > 0 && styles.inboxTitleGap]}>
+        {catchUp !== null && onCatchUp !== undefined ? (
+          <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
+        ) : null}
+        <View style={[styles.inboxTitleSlot, (counts.length > 0 || statusCount > 0) && styles.inboxTitleGap]}>
           <Glyph name="inbox" size={14} color={P.foreground} />
           {showInboxLabel ? <Text style={styles.inboxTitleText}>{INBOX_NAME}</Text> : null}
         </View>
@@ -1154,6 +1122,7 @@ function DockHeader({
             </View>
           );
         })}
+        <StatusCount count={statusCount} named={named && counts.length === 0} />
       </View>
       {board !== null ? (
         <Pressable
@@ -2679,16 +2648,6 @@ const useStyles = themedStyles((P) => ({
     borderLeftColor: P.ink(0.10),
   },
   subRowText: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE - 1, lineHeight: PROSE_LINE - 2 },
-  bundleActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
-  bundleButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: P.ink(0.10),
-    backgroundColor: P.ink(0.04),
-  },
-  bundleButtonText: { fontSize: PROSE_SIZE - 1.5, color: P.foreground },
   swipeContainer: { position: 'relative', overflow: 'hidden', borderRadius: 8 },
   swipeBackdrop: {
     position: 'absolute',
