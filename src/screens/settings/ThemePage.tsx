@@ -1,19 +1,21 @@
 /**
  * Settings > Themes: full desktop-matching Themes screen.
  *
- * Order matches desktop Settings > Themes (commits 8ac98a01d, 5ce4a5f7d, 67eb86437), with the Dark and Light setups:
- * 1. Ghostex uses (Dark / Light / Auto, `sidebarTheme`)
- * 2. The setup's title, "Dark setup" or "Light setup", with the sun/moon button in Auto only
- * 3. Compact live mini-chat preview (with dimmed still artwork backdrop behind the card)
- * 4. Use <computer>'s look: one tap copies the selected computer's colours (UseComputerLookRow); Other computer…
+ * Order matches desktop Settings > Themes (the 2026-12-06 redesign), with the Dark and Light setups:
+ * 1. Design any theme with AI (ThemeAiCard: Ghostex AI designs a theme on the connected computer)
+ * 2. Ghostex uses (Dark / Light / Auto, `sidebarTheme`)
+ * 3. The setup's title, "Dark setup" or "Light setup", with the sun/moon button in Auto only
+ * 4. Compact live mini-chat preview (with dimmed still artwork backdrop behind the card)
+ * 5. Use <computer>'s look: one tap copies the selected computer's colours (UseComputerLookRow); Other computer…
  *    opens the Copy sheet (live swatch preview over chatMachineLink + SSH fallback)
- * 5. Themes library (the setup's own themes, one row at a time)
- * 6. Artwork strip (None + 32 on-demand artworks) + Show artwork toggle + Dimming slider
- * 7. The setup's subtle OKLCH colour swatches + uncapped Custom hex + Colourfulness
- * 8. Fine-tune accents & fills (all 18 desktop themeRoles, uncapped)
- * 9. Chat theme, Terminal theme (shared), the setup's terminal palette, Import Ghostty theme, and Reset to default
+ * 6. Themes library: Built-in, Community and Your themes, one row at a time, with the trial bar under the cards
+ * 7. Artwork: None and the artworks one row at a time, the Show artwork toggle and the Dimming slider
+ * 8. Customize this look: Colours, Chat colours, Fine-tune colours and Terminal colours, each a row that opens in
+ *    place
+ * 9. Reset to default
  *
- * Window transparency stays desktop-only.
+ * Desktop-only, so not here: Window transparency, the Theme editor button (it opens a floating editor over the
+ * desktop app), Your image and Animated artwork, and Submit to Community themes (it needs the desktop's window picture).
  *
  * CDXC:Theming 2026-12-03 DECISION: User: "let's completely separate this into 2. light mode and dark mode ...
  * basically i wanna work just on light and just on dark fully separate ... i dont wanna show light mode themes when i'm
@@ -32,10 +34,10 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { Glyph } from '../../chat/native/cards/icons';
+import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import { useTranscriptTheme } from '../../chat/native/transcript/theme';
 import { useTwoColumns } from '../../components/common/verticalBar/VerticalBarArea';
 import type { RootStackParamList } from '../../navigation/types';
@@ -94,6 +96,7 @@ import {
 } from '../../theme/themeRoles';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../../theme/useAppearance';
 import { CopyComputerThemeSheet } from './CopyComputerThemeSheet';
+import { ThemeAiCard } from './ThemeAiCard';
 import { ThemeLibrarySection } from './ThemeLibrary';
 import { UseComputerLookRow } from './UseComputerLookRow';
 import { SettingsSection } from './SectionBoundary';
@@ -111,7 +114,8 @@ import {
   ValueRow,
 } from './SettingsControls';
 import { FromPrimaryLine } from './FromPrimaryLine';
-import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
+import { SettingsSearchAnchor, useSettingsSearchFocus } from './search/SettingsSearchAnchor';
+import type { SettingsSearchFocus } from './search/settingsSearchFocus';
 import { showAlert } from '../../components/common/dialog/alert';
 import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
@@ -239,6 +243,11 @@ function LiveMiniChatPreview({ light }: { light: boolean }) {
 
 type ArtworkStripItem = { kind: 'none' } | { kind: 'art'; artwork: ThemeArtwork };
 
+/** A tile's narrowest width, the gap between tiles, and a thumbnail's height to its width. */
+const ARTWORK_TILE_MIN = 68;
+const ARTWORK_TILE_GAP = 10;
+const ARTWORK_THUMB_RATIO = 46 / 72;
+
 const ARTWORK_STRIP_ITEMS: readonly ArtworkStripItem[] = [
   { kind: 'none' },
   ...THEME_ARTWORKS.map((artwork): ArtworkStripItem => ({ kind: 'art', artwork })),
@@ -247,16 +256,20 @@ const ARTWORK_STRIP_ITEMS: readonly ArtworkStripItem[] = [
 function ArtworkTile({
   item,
   selected,
+  width,
   appearance,
   onPress,
 }: {
   item: ArtworkStripItem;
   selected: boolean;
+  width: number;
   appearance: Appearance;
   onPress: () => void;
 }) {
   const gradId = useId().replace(/[^a-zA-Z0-9_-]/gu, '');
   const thumbBorder = selected ? appearance.accent : colorWithOpacity(appearance.foreground, 14);
+  const tileSize = { width };
+  const thumbSize = { width, height: Math.round(width * ARTWORK_THUMB_RATIO) };
 
   if (item.kind === 'none') {
     return (
@@ -264,12 +277,13 @@ function ArtworkTile({
         accessibilityRole="button"
         accessibilityLabel="No artwork"
         accessibilityState={{ selected }}
-        style={styles.lookTile}
+        style={[styles.lookTile, tileSize]}
         onPress={onPress}
       >
         <View
           style={[
             styles.lookThumb,
+            thumbSize,
             styles.artworkNoneThumb,
             {
               borderColor: thumbBorder,
@@ -304,12 +318,13 @@ function ArtworkTile({
       accessibilityRole="button"
       accessibilityLabel={`${artwork.name} artwork`}
       accessibilityState={{ selected }}
-      style={styles.lookTile}
+      style={[styles.lookTile, tileSize]}
       onPress={onPress}
     >
       <View
         style={[
           styles.lookThumb,
+          thumbSize,
           {
             borderColor: thumbBorder,
             borderWidth: selected ? 2 : 1.5,
@@ -348,12 +363,22 @@ function ArtworkTile({
   );
 }
 
-/** The setup's Artwork strip (None + 32 on-demand artworks), local screen toggle, and Dimming slider. */
+/**
+ * The setup's Artwork row: None first, then the artworks one row at a time with arrows and "N / M" in the header,
+ * opening at the page holding the picked one; then the local screen toggle and the Dimming slider.
+ *
+ * CDXC:Theming 2026-12-06 DECISION: User, on the Themes page redesign, picked the Paged row for Artwork (Q699): "None
+ * first, the artworks paged with arrows and N / M in the header", and "same stuff on phone please also" (Q702). The
+ * desktop ends the row with Your image and Animated; the phone has neither (a computer's own picture stays on it, and
+ * the phone draws no animated backdrops), so its row ends with the last artwork.
+ * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/theme/artwork.rs (the desktop's row).
+ */
 function ArtworkPickerSection({ light }: { light: boolean }) {
   const settings = useSettingsStore((state) => state.settings);
   const setSetting = useSettingsStore((state) => state.setSetting);
   const settingsStyles = useSettingsStyles();
   const appearance = useAppearance();
+  const [width, setWidth] = useState(0);
 
   const artKey = light ? 'windowArtLight' : 'windowArt';
   const dimKey = setupKey('windowArtDim', light);
@@ -364,6 +389,21 @@ function ArtworkPickerSection({ light }: { light: boolean }) {
   const hasArt = currentArt !== undefined;
   const modeLabel = light ? 'Light mode' : 'Dark mode';
 
+  const columns = width > 0 ? Math.max(3, Math.floor((width + ARTWORK_TILE_GAP) / (ARTWORK_TILE_MIN + ARTWORK_TILE_GAP))) : 4;
+  const tileWidth = width > 0 ? Math.floor((width - ARTWORK_TILE_GAP * (columns - 1)) / columns) : ARTWORK_TILE_MIN;
+  const pages = Math.max(1, Math.ceil(ARTWORK_STRIP_ITEMS.length / columns));
+  const pickedIndex = Math.max(
+    0,
+    ARTWORK_STRIP_ITEMS.findIndex((item) =>
+      item.kind === 'none' ? !hasArt : currentArt !== undefined && item.artwork.id === currentArt.id,
+    ),
+  );
+  const [page, setPage] = useState<number | null>(null);
+  // The page holding the picked artwork until an arrow is used, and again for the other setup.
+  const shownPage = Math.min(page ?? Math.floor(pickedIndex / columns), pages - 1);
+  useEffect(() => setPage(null), [light]);
+  const row = ARTWORK_STRIP_ITEMS.slice(shownPage * columns, shownPage * columns + columns);
+
   const selectArtwork = (id: string): void => {
     patchThemeSettings({
       [artKey]: id,
@@ -371,43 +411,62 @@ function ArtworkPickerSection({ light }: { light: boolean }) {
     });
   };
 
+  const arrow = (direction: -1 | 1) => {
+    const disabled = direction < 0 ? shownPage === 0 : shownPage >= pages - 1;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={direction < 0 ? 'Previous artworks' : 'Next artworks'}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        hitSlop={6}
+        onPress={() => setPage(Math.max(0, Math.min(pages - 1, shownPage + direction)))}
+        style={({ pressed }) => [
+          styles.pageArrow,
+          { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+          disabled && styles.pageArrowOff,
+        ]}
+      >
+        <Glyph name={direction < 0 ? 'chevron-left' : 'chevron-right'} size={15} color={appearance.foreground} />
+      </Pressable>
+    );
+  };
+
   return (
     <>
       <SettingsSearchAnchor label="Artwork">
         <View style={settingsStyles.card}>
-          <View style={styles.colourHeader}>
-            <Text style={settingsStyles.cardLabel}>Artwork</Text>
-            <Text style={[styles.readout, { color: appearance.muted }]}>
-              {currentArt !== undefined
-                ? `${currentArt.name} · ${modeLabel}`
-                : isYourImage
-                  ? `Custom (computer) · ${modeLabel}`
-                  : `None · ${modeLabel}`}
+          <View style={styles.artworkHeader}>
+            <Text style={[settingsStyles.cardLabel, styles.artworkTitle]}>Artwork</Text>
+            {arrow(-1)}
+            <Text
+              accessibilityLabel={`Page ${shownPage + 1} of ${pages}`}
+              style={[styles.pageCount, { color: appearance.muted }]}
+            >
+              {`${shownPage + 1} / ${pages}`}
             </Text>
+            {arrow(1)}
           </View>
-          <FlatList
-            horizontal
-            data={ARTWORK_STRIP_ITEMS}
-            keyExtractor={(item) => (item.kind === 'none' ? 'none' : item.artwork.id)}
+          <View
             accessibilityLabel="Artwork backgrounds"
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.lookStrip}
-            initialNumToRender={7}
-            maxToRenderPerBatch={8}
-            windowSize={5}
-            renderItem={({ item }) => (
+            style={styles.artworkRow}
+            onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
+          >
+            {row.map((item) => (
               <ArtworkTile
+                key={item.kind === 'none' ? 'none' : item.artwork.id}
                 item={item}
                 selected={
                   item.kind === 'none'
                     ? !hasArt
                     : currentArt !== undefined && currentArt.id === item.artwork.id
                 }
+                width={tileWidth}
                 appearance={appearance}
                 onPress={() => selectArtwork(item.kind === 'none' ? 'none' : item.artwork.id)}
               />
-            )}
-          />
+            ))}
+          </View>
           {isYourImage ? (
             <Caption>
               Your computer uses a local custom image for {modeLabel.toLowerCase()}. Pick an artwork above to show one on this phone.
@@ -940,16 +999,18 @@ function ContentSchemeRows({
   caption: string;
 }) {
   const value = useSettingsStore((state) => state.settings[settingKey]);
+  // Its group's row names it, so no header shows; a search for it still lands here.
   return (
     <>
-      <SectionHeader title={title} />
-      <PickerRow
-        label={rowLabel}
-        sheetTitle={title}
-        options={CONTENT_COLOR_SCHEMES.map((scheme) => ({ value: scheme, label: CONTENT_SCHEME_LABELS[scheme] }))}
-        value={value}
-        onChange={(scheme) => patchThemeSettings({ [settingKey]: scheme })}
-      />
+      <SettingsSearchAnchor kind="header" label={title}>
+        <PickerRow
+          label={rowLabel}
+          sheetTitle={title}
+          options={CONTENT_COLOR_SCHEMES.map((scheme) => ({ value: scheme, label: CONTENT_SCHEME_LABELS[scheme] }))}
+          value={value}
+          onChange={(scheme) => patchThemeSettings({ [settingKey]: scheme })}
+        />
+      </SettingsSearchAnchor>
       <Caption>{caption}</Caption>
     </>
   );
@@ -1052,6 +1113,140 @@ function TerminalPaletteRows({ light: lightSetup }: { light: boolean }) {
   );
 }
 
+type Fold = 'colours' | 'chat' | 'fineTune' | 'terminal';
+
+const FOLD_TITLES: Readonly<Record<Fold, string>> = {
+  colours: 'Colours',
+  chat: 'Chat colours',
+  fineTune: 'Fine-tune colours',
+  terminal: 'Terminal colours',
+};
+
+const FOLD_ICONS: Readonly<Record<Fold, GlyphName>> = {
+  colours: 'circle-half',
+  chat: 'messages',
+  fineTune: 'settings',
+  terminal: 'terminal-2',
+};
+
+/** Which groups are open, kept for the rest of this app run (like the desktop's). */
+const rememberedFolds = new Set<Fold>();
+
+/** The group a Settings search result lands in. */
+function foldForFocus(focus: SettingsSearchFocus | null): Fold | null {
+  if (focus === null) return null;
+  switch (focus.section) {
+    case 'settings:theme:colours':
+      return 'colours';
+    case 'settings:theme:fine-tune':
+      return 'fineTune';
+    case 'settings:theme:chat-terminal':
+      return focus.target?.label === 'Chat theme' ? 'chat' : 'terminal';
+    default:
+      return null;
+  }
+}
+
+/** "Follow app" as a group's summary says it. */
+function followsApp(value: ContentColorScheme): string {
+  return value === 'app' ? 'Follows the app' : CONTENT_SCHEME_LABELS[value];
+}
+
+/** What a closed group's row says it is set to, for the shown setup. */
+function foldSummary(fold: Fold, settings: GhostexSettings, light: boolean): string {
+  switch (fold) {
+    case 'colours': {
+      const preset = light ? settings.lightThemePreset : settings.darkThemePreset;
+      const colour =
+        preset === 'custom' ? 'Custom' : (themeSquares(light).find((square) => square.id === preset)?.label ?? preset);
+      const step = colourfulnessStepIndex(settings, light);
+      const strength = step === null ? 'set per area' : colourfulnessName(colourfulnessPoints(step)).toLowerCase();
+      return `${colour}, ${strength}`;
+    }
+    case 'chat':
+      return followsApp(settings.sessionChatTheme);
+    case 'fineTune': {
+      const count = countThemeRoleOverrides(settings.themeRoles, light);
+      return count === 0 ? 'The theme\u2019s own colours' : count === 1 ? '1 colour set' : `${count} colours set`;
+    }
+    case 'terminal':
+      return `${followsApp(settings.terminalColorScheme)}, ${terminalPaletteLabel(
+        light ? settings.terminalGhosttyLightTheme : settings.terminalGhosttyTheme,
+      )}`;
+  }
+}
+
+/**
+ * Customize this look: one row per group (Colours, Chat colours, Fine-tune colours, Terminal colours) with its icon,
+ * title, what it is set to and a chevron; a tap opens it in place.
+ *
+ * CDXC:Theming 2026-12-06 DECISION: User, on the Themes page redesign, picked Folded groups for the settings under the
+ * themes (Q700): "Each group is one row with a summary that opens in place", under a "Customize this look" heading,
+ * and "same stuff on phone please also" (Q702). The groups start closed and stay as they were left for the rest of the
+ * app run; a Settings search opens the one it lands in. The desktop's Window transparency group stays desktop-only.
+ * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/theme/customize.rs (the desktop's groups).
+ */
+function FoldRow({
+  fold,
+  light,
+  open,
+  onToggle,
+}: {
+  fold: Fold;
+  light: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const settings = useSettingsStore((state) => state.settings);
+  const settingsStyles = useSettingsStyles();
+  const appearance = useAppearance();
+  const title = FOLD_TITLES[fold];
+  return (
+    <SettingsSearchAnchor kind="header" label={title}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}, ${foldSummary(fold, settings, light)}`}
+        onPress={onToggle}
+        style={({ pressed }) => [settingsStyles.row, styles.foldRow, pressed && settingsStyles.rowPressed]}
+      >
+        <View style={[styles.foldIcon, { backgroundColor: appearance.neutralFill }]}>
+          <Glyph name={FOLD_ICONS[fold]} size={16} color={appearance.foreground} />
+        </View>
+        <View style={styles.foldText}>
+          <Text style={[styles.foldTitle, { color: appearance.foreground }]}>{title}</Text>
+          <Text numberOfLines={1} style={[styles.foldSummary, { color: appearance.muted }]}>
+            {foldSummary(fold, settings, light)}
+          </Text>
+        </View>
+        <Glyph name={open ? 'chevron-up' : 'chevron-down'} size={16} color={appearance.mutedGlyph} />
+      </Pressable>
+    </SettingsSearchAnchor>
+  );
+}
+
+/** Which groups are open: as remembered, plus the one a Settings search lands in. */
+function useFolds(): { isOpen: (fold: Fold) => boolean; toggle: (fold: Fold) => void } {
+  const focus = useSettingsSearchFocus();
+  const [open, setOpen] = useState<ReadonlySet<Fold>>(() => {
+    const landed = foldForFocus(focus);
+    if (landed !== null) rememberedFolds.add(landed);
+    return new Set(rememberedFolds);
+  });
+  useEffect(() => {
+    const landed = foldForFocus(focus);
+    if (landed === null) return;
+    rememberedFolds.add(landed);
+    setOpen(new Set(rememberedFolds));
+  }, [focus]);
+  const toggle = (fold: Fold): void => {
+    if (rememberedFolds.has(fold)) rememberedFolds.delete(fold);
+    else rememberedFolds.add(fold);
+    setOpen(new Set(rememberedFolds));
+  };
+  return { isOpen: (fold) => open.has(fold), toggle };
+}
+
 /**
  * What the header Reset button (single & two-column Duo) and the bottom Reset row do once they asked "Are you sure?"
  * in place (components/common/confirmInPlace.ts): the shown setup (`light`, or the Dark setup) back to Ghostex's
@@ -1114,6 +1309,7 @@ export default function ThemePage() {
   useEffect(() => () => setSetupPreview(null), []);
 
   const confirm = useConfirmInPlace();
+  const folds = useFolds();
 
   useLayoutEffect(() => {
     if (route.name !== 'SettingsPage' || twoColumns) return;
@@ -1127,6 +1323,10 @@ export default function ThemePage() {
 
   return (
     <SettingsScreenLayout>
+      <SettingsSection name="settings:theme:ai">
+        <ThemeAiCard />
+      </SettingsSection>
+
       <SettingsSection name="settings:theme:appearance">
         <AppearanceRow />
         <SetupTitle
@@ -1151,38 +1351,61 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:artwork">
-        <FromPrimaryLine category="appearance" />
         <ArtworkPickerSection light={setupLight} />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:colours">
-        <SectionHeader title="Colours" />
+        <SectionHeader title="Customize this look" />
         <FromPrimaryLine category="appearance" />
-        <ColourRow dark={!setupLight} />
-        <ColourfulnessRows key={setupLight ? 'light' : 'dark'} light={setupLight} />
-      </SettingsSection>
-
-      <SettingsSection name="settings:theme:fine-tune">
-        <SectionHeader title="Fine-tune" />
-        <FromPrimaryLine category="appearance" />
-        <FineTuneSection key={setupLight ? 'light' : 'dark'} light={setupLight} />
+        <FoldRow fold="colours" light={setupLight} open={folds.isOpen('colours')} onToggle={() => folds.toggle('colours')} />
+        {folds.isOpen('colours') ? (
+          <>
+            <ColourRow dark={!setupLight} />
+            <ColourfulnessRows key={setupLight ? 'light' : 'dark'} light={setupLight} />
+          </>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection name="settings:theme:chat-terminal">
-        <FromPrimaryLine category="appearance" />
-        <ContentSchemeRows
-          settingKey="sessionChatTheme"
-          title="Chat theme"
-          rowLabel="Chat appearance"
-          caption="Follow the app theme, or choose a separate appearance for chat."
+        <FoldRow fold="chat" light={setupLight} open={folds.isOpen('chat')} onToggle={() => folds.toggle('chat')} />
+        {folds.isOpen('chat') ? (
+          <ContentSchemeRows
+            settingKey="sessionChatTheme"
+            title="Chat theme"
+            rowLabel="Chat appearance"
+            caption="Follow the app theme, or choose a separate appearance for chat."
+          />
+        ) : null}
+      </SettingsSection>
+
+      <SettingsSection name="settings:theme:fine-tune">
+        <FoldRow
+          fold="fineTune"
+          light={setupLight}
+          open={folds.isOpen('fineTune')}
+          onToggle={() => folds.toggle('fineTune')}
         />
-        <ContentSchemeRows
-          settingKey="terminalColorScheme"
-          title="Terminal theme"
-          rowLabel="Terminal appearance"
-          caption="Follow the app theme, or choose a separate appearance for terminals."
+        {folds.isOpen('fineTune') ? <FineTuneSection key={setupLight ? 'light' : 'dark'} light={setupLight} /> : null}
+      </SettingsSection>
+
+      <SettingsSection name="settings:theme:chat-terminal">
+        <FoldRow
+          fold="terminal"
+          light={setupLight}
+          open={folds.isOpen('terminal')}
+          onToggle={() => folds.toggle('terminal')}
         />
-        <TerminalPaletteRows light={setupLight} />
+        {folds.isOpen('terminal') ? (
+          <>
+            <ContentSchemeRows
+              settingKey="terminalColorScheme"
+              title="Terminal theme"
+              rowLabel="Terminal appearance"
+              caption="Follow the app theme, or choose a separate appearance for terminals."
+            />
+            <TerminalPaletteRows light={setupLight} />
+          </>
+        ) : null}
       </SettingsSection>
 
       <SettingsSection name="settings:theme:reset">
@@ -1317,17 +1540,61 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 14,
   },
-  lookStrip: {
-    gap: 10,
-    paddingVertical: 2,
+  artworkHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  artworkTitle: {
+    flex: 1,
+  },
+  artworkRow: {
+    flexDirection: 'row',
+    gap: ARTWORK_TILE_GAP,
+  },
+  pageArrow: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageArrowOff: {
+    opacity: 0.4,
+  },
+  pageCount: {
+    minWidth: 38,
+    textAlign: 'center',
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
+  },
+  foldRow: {
+    justifyContent: 'flex-start',
+    minHeight: 56,
+  },
+  foldIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  foldText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  foldTitle: {
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  foldSummary: {
+    fontSize: 12,
   },
   lookTile: {
-    width: 72,
     gap: 5,
   },
   lookThumb: {
-    width: 72,
-    height: 46,
     borderRadius: 8,
     overflow: 'hidden',
     position: 'relative',

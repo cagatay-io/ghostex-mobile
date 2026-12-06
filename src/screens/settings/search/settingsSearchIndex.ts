@@ -78,6 +78,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Themes (formerly Interface)
   {
     page: 'theme',
+    section: 'settings:theme:ai',
+    title: 'Design any theme with AI',
+    description: 'Ghostex AI on your computer paints the artwork and sets the colours for a look you describe.',
+    keywords: ['ai', 'design a theme', 'make a theme', 'new theme', 'generate theme', 'codex', 'gemini', 'ghostex ai'],
+  },
+  {
+    page: 'theme',
     section: 'settings:theme:copy-computer',
     title: "Use a computer's look",
     description: "One tap copies your computer's colours to this phone; fonts and text size stay. Other computer… picks another.",
@@ -88,7 +95,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:gallery',
     title: 'Themes',
     description: 'Default, Moonwater, Polar, Glasshouse, Red Earth, Deep Current, Night Garden, Nocturne Canyon, Firefly Forest, Ember Forge, Synthwave, Inkstone, and Orchid Dusk.',
-    keywords: ['interface', 'art', 'polar', 'polar night', 'moonwater', 'glasshouse', 'synthwave', 'firefly', 'ember', 'inkstone', 'orchid', 'looks'],
+    keywords: ['interface', 'art', 'polar', 'polar night', 'moonwater', 'glasshouse', 'synthwave', 'firefly', 'ember', 'inkstone', 'orchid', 'looks', 'your themes', 'saved themes', 'save this look', 'community themes'],
   },
   {
     page: 'theme',
