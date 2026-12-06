@@ -35,6 +35,7 @@ export type SettingsPageId =
   | 'connection'
   | 'sync'
   | 'coordinators'
+  | 'permissions'
   | 'autopilot'
   | 'collab'
   | 'advanced'
@@ -78,6 +79,7 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
     title: 'Coordinators',
     description: 'What threads start on, when usage runs low, the playbook and your coordinators.',
   },
+  permissions: { title: 'Permissions', description: 'How agents ask before acting on each computer.' },
   autopilot: { title: 'Autopilot', description: 'Keep sessions going while you are away, and what it did.' },
   collab: { title: 'Collab', description: 'An extension: share a chat through a link that opens it in a browser.' },
   advanced: { title: 'Advanced', description: 'Older settings most people never change.' },
@@ -116,6 +118,7 @@ export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
   'connection',
   'sync',
   'coordinators',
+  'permissions',
   'autopilot',
   'collab',
   'advanced',

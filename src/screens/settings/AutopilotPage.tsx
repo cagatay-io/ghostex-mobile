@@ -11,7 +11,8 @@ import { pluralWord } from '../../plural';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { openDeepLink } from '../../app/deepLinks';
+import { navigationRef, openDeepLink } from '../../app/deepLinks';
+import { PERMISSION_LEVELS_CAPABILITY } from '../../settings/permissionLevel';
 import { openAddComputer } from './openAddComputer';
 import { sessionDeepLink } from '../../app/deepLinkHandler';
 import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-link';
@@ -424,6 +425,7 @@ export default function AutopilotPage() {
         <AutopilotBody
           machine={machine}
           view={view}
+          slim={chatMachineLink(machine).capabilities()?.includes(PERMISSION_LEVELS_CAPABILITY) === true}
           set={set}
           send={send}
           onView={(next) => {
@@ -528,9 +530,15 @@ function AutopilotBody({
   onError,
   onMore,
   logLimit,
+  slim,
 }: {
   machine: MachineRecord;
   view: View_;
+  /**
+   * The computer has permission levels (`permissionLevels`): approvals, read-only threads, flagged removals, hard
+   * limits and GitHub commands are on its Settings > Permissions, so this page keeps only the while-away choices.
+   */
+  slim: boolean;
   set: (patch: Partial<Config>) => void;
   send: (params: Record<string, unknown>) => Promise<void>;
   onView: (view: unknown) => void;
@@ -596,23 +604,48 @@ function AutopilotBody({
   return (
     <>
       <SettingsSection name="settings:autopilot:switch">
-        <SectionHeader title="Mode" />
-        <SegmentedRow
-          label="Autopilot"
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'careful', label: 'Careful' },
-            { value: 'full', label: 'Full' },
-            { value: 'custom', label: 'Custom' },
-          ]}
-          value={preset}
-          onChange={(next) => set(presetPatch(next))}
-        />
-        <Caption>
-          {preset === 'off'
-            ? 'Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit. Careful and Full also answer for you.'
-            : `${preset === 'custom' ? PRESET_LINE[preset] : minuteFirst(PRESET_LINE[preset], atOnce)} On since ${when(config.enabledAt)}, keeping ${view.watching.covered === 1 ? '1 session' : `${view.watching.covered} sessions`} going.`}
-        </Caption>
+        {slim ? (
+          <>
+            <SectionHeader title="While you are away" />
+            <ToggleRow
+              label="Autopilot"
+              value={config.enabled}
+              onValueChange={(on) => set({ enabled: on })}
+            />
+            <Caption>
+              {config.enabled
+                ? `On since ${when(config.enabledAt)}, keeping ${view.watching.covered === 1 ? '1 session' : `${view.watching.covered} sessions`} going.`
+                : 'Turn it on when you go to sleep or step away. It carries on stopped sessions, interrupts hung commands, reloads frozen ones and switches account at a limit.'}
+            </Caption>
+            <LinkRow
+              title="Permissions"
+              description="What agents may do without asking is set per computer in Settings › Permissions."
+              onPress={() => {
+                if (navigationRef.isReady()) navigationRef.navigate('SettingsPage', { page: 'permissions' });
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <SectionHeader title="Mode" />
+            <SegmentedRow
+              label="Autopilot"
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'careful', label: 'Careful' },
+                { value: 'full', label: 'Full' },
+                { value: 'custom', label: 'Custom' },
+              ]}
+              value={preset}
+              onChange={(next) => set(presetPatch(next))}
+            />
+            <Caption>
+              {preset === 'off'
+                ? 'Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit. Careful and Full also answer for you.'
+                : `${preset === 'custom' ? PRESET_LINE[preset] : minuteFirst(PRESET_LINE[preset], atOnce)} On since ${when(config.enabledAt)}, keeping ${view.watching.covered === 1 ? '1 session' : `${view.watching.covered} sessions`} going.`}
+            </Caption>
+          </>
+        )}
         {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): while Autopilot is off its page is
             this choice (and what it did); every choice under it shows once it is on. */}
         {config.enabled ? (
@@ -708,40 +741,44 @@ function AutopilotBody({
             />
           </SettingsSection>
           <SettingsSection name="settings:autopilot:permission">
-            <FoldRow
-              title="When it asks permission"
-              value={PERMISSION_VALUE[permission]}
-              open={false}
-              onPress={() => setSheet('permission')}
-            />
-            <ActionSheet
-              visible={sheet === 'permission'}
-              title="When it asks permission"
-              subtitle={readOnlyLine(config)}
-              items={(['wait', 'safe', 'all'] as const).map((value) => ({
-                key: value,
-                label: PERMISSION_VALUE[value],
-                detail: minuteFirst(PERMISSION_LINE[value], atOnce),
-                selected: permission === value,
-                onPress: () =>
-                  pick(
-                    permission !== value,
-                    value === 'wait'
-                      ? { answerApprovals: false }
-                      : { answerApprovals: true, tier: value === 'safe' ? 'decide' : 'everything' },
-                  ),
-              }))}
-              onClose={() => setSheet(null)}
-            />
-            {/* Hidden while permission prompts wait for you (AGENTS.md, Q3107), and on a computer that
-                does not send the field yet. */}
-            {permission !== 'wait' && config.readOnlyLeavePlan !== undefined ? (
-              <ToggleRow
-                label="Let read-only threads leave plan mode"
-                detail="Autopilot approves a read-only helper's request to stop planning and start changing files, instead of keeping it in plan mode. Its edits and commands are then judged like any other session's."
-                value={config.readOnlyLeavePlan}
-                onValueChange={(on) => set({ readOnlyLeavePlan: on })}
-              />
+            {!slim ? (
+              <>
+                <FoldRow
+                  title="When it asks permission"
+                  value={PERMISSION_VALUE[permission]}
+                  open={false}
+                  onPress={() => setSheet('permission')}
+                />
+                <ActionSheet
+                  visible={sheet === 'permission'}
+                  title="When it asks permission"
+                  subtitle={readOnlyLine(config)}
+                  items={(['wait', 'safe', 'all'] as const).map((value) => ({
+                    key: value,
+                    label: PERMISSION_VALUE[value],
+                    detail: minuteFirst(PERMISSION_LINE[value], atOnce),
+                    selected: permission === value,
+                    onPress: () =>
+                      pick(
+                        permission !== value,
+                        value === 'wait'
+                          ? { answerApprovals: false }
+                          : { answerApprovals: true, tier: value === 'safe' ? 'decide' : 'everything' },
+                      ),
+                  }))}
+                  onClose={() => setSheet(null)}
+                />
+                {/* Hidden while permission prompts wait for you (AGENTS.md, Q3107), and on a computer that
+                    does not send the field yet. */}
+                {permission !== 'wait' && config.readOnlyLeavePlan !== undefined ? (
+                  <ToggleRow
+                    label="Let read-only threads leave plan mode"
+                    detail="Autopilot approves a read-only helper's request to stop planning and start changing files, instead of keeping it in plan mode. Its edits and commands are then judged like any other session's."
+                    value={config.readOnlyLeavePlan}
+                    onValueChange={(on) => set({ readOnlyLeavePlan: on })}
+                  />
+                ) : null}
+              </>
             ) : null}
             {config.useLimitResets !== undefined ? (
               <ToggleRow
@@ -755,7 +792,7 @@ function AutopilotBody({
           {/* CDXC:Autopilot 2026-11-30 DECISION: user (Q258), "Yes, add it": the desktop's "Removals Claude flags as
               dangerous" row on the phone, with its wording. Only All but limits hands these to the supervisor, so
               the row shows only there, and only on a computer that sends the field. */}
-          {permission === 'all' && config.flaggedRemovals !== undefined ? (
+          {!slim && permission === 'all' && config.flaggedRemovals !== undefined ? (
             <SettingsSection name="settings:autopilot:flagged">
               <FoldRow
                 title="Removals Claude flags as dangerous"
@@ -791,7 +828,7 @@ function AutopilotBody({
             </SettingsSection>
           ) : null}
           {/* The hard limits show and count only with All but limits (Q3033). */}
-          {permission === 'all' ? (
+          {!slim && permission === 'all' ? (
             <SettingsSection name="settings:autopilot:limits">
               <FoldRow
                 title="Hard limits it may cross"
@@ -820,7 +857,7 @@ function AutopilotBody({
           ) : null}
           {/* Shown, like the hard limits above it, only with All but limits, and only on a computer that sends the
               choice (CDXC:Autopilot 2026-12-01 at `GH_COMMANDS`). */}
-          {permission === 'all' && config.ghCommands !== undefined ? (
+          {!slim && permission === 'all' && config.ghCommands !== undefined ? (
             <SettingsSection name="settings:autopilot:gh-commands">
               <FoldRow
                 title="GitHub commands"
