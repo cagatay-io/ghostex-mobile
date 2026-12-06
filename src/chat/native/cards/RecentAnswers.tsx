@@ -144,7 +144,14 @@ export function RecentSheet({
     <Sheet
       visible={view !== null && (view.mode === 'history' || answer !== null)}
       onClose={() => show(null)}
-      title={view?.mode === 'history' ? 'Answered in the last 24 hours' : answer !== null ? 'Answered' : undefined}
+      title={
+        view?.mode === 'history'
+          ? 'Answered in the last 24 hours'
+          : answer !== null
+            ? // A seen status says "Seen" (gx-chat-core `settledWord`).
+              str(answer, 'settledWord') || 'Answered'
+            : undefined
+      }
       subtitle={
         view?.mode === 'history'
           ? recent.length === 1

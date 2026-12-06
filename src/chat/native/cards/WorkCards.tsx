@@ -481,9 +481,14 @@ export function WorkDock({
   // CDXC:Coordinators 2026-11-14 DECISION:
   // User: "when question is marked as answered give a toast at least that it has been answered",
   // then yes to the same toast on the phone (Q3109).
+  // The Statuses section's to-do style statuses open in the sheet too.
+  const statusRows = arr(statuses?.rows)
+    .map(obj)
+    .filter((row): row is JsonRecord => row !== null);
   const sheetGone =
     sheetKey !== null &&
     !rows.some((row) => str(row, 'key') === sheetKey) &&
+    !statusRows.some((row) => str(row, 'key') === sheetKey) &&
     !snoozed.some((row) => str(row, 'key') === sheetKey) &&
     !recent.some((row) => str(row, 'key') === sheetKey);
   const settledValue = document?.workAsksSettled;
@@ -516,7 +521,7 @@ export function WorkDock({
   const sheetRow =
     sheetKey === null
       ? null
-      : ([...rows, ...snoozed, ...recent].find((row) => str(row, 'key') === sheetKey) ?? null);
+      : ([...rows, ...statusRows, ...snoozed, ...recent].find((row) => str(row, 'key') === sheetKey) ?? null);
   const swipeSnoozeChoices = swipeSnoozeRow === null
     ? []
     : arr(swipeSnoozeRow.snooze)
@@ -616,28 +621,9 @@ export function WorkDock({
                   </View>
                 ) : null}
                 {statuses !== null ? (
-                  <StatusesSection
-                    value={statuses}
-                    dispatch={dispatch}
-                    wrapRow={(row, content) => {
-                      // The same swipe as a page's row: Seen to the left, Snooze to the right.
-                      const dismissCmd = obj(row.dismiss);
-                      const rowSnooze = arr(row.snooze).filter((choice) => obj(choice) !== null);
-                      return (
-                        <SwipeableInboxRow
-                          canDismiss={dismissCmd !== null}
-                          dismissLabel={str(row, 'dismissLabel') || 'Seen'}
-                          canSnooze={rowSnooze.length > 0}
-                          onDismiss={() => {
-                            if (dismissCmd !== null) dispatch(dismissCmd as never);
-                          }}
-                          onSnooze={() => setSwipeSnoozeRow(row)}
-                        >
-                          {content}
-                        </SwipeableInboxRow>
-                      );
-                    }}
-                  />
+                  // No swipe on a status: its Seen is the check at its end (InboxStatuses.tsx, Q706).
+                  // A to-do style status opens in the dock's sheet, as a to-do does.
+                  <StatusesSection value={statuses} dispatch={dispatch} onShow={setSheetKey} />
                 ) : null}
                 {beingBuilt !== null ? <BeingBuiltRow value={beingBuilt} dispatch={dispatch} /> : null}
                 {snoozed.length > 0 ? (
@@ -1383,6 +1369,9 @@ function DockRow({
               <Glyph name="alert-triangle" size={14} color={STATUS_COLOR.moving} />
             ) : kind === 'thread' && str(row, 'agentIcon').length > 0 ? (
               <AgentMark icon={str(row, 'agentIcon')} size={13} />
+            ) : isTrue(row, 'note') ? (
+              // A to-do style status: the to-do's checkbox, gray as the Statuses marks are.
+              <Glyph name="checkbox" size={14} color={P.cardMuted} />
             ) : markStatus === 'page' ? (
               <Glyph name="file" size={14} color={STATUS_COLOR.needs} />
             ) : markStatus === 'form' ? (

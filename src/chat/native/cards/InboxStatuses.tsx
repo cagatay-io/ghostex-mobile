@@ -1,16 +1,16 @@
 /**
  * The Inbox's Statuses section (gx-chat-core `extras::inbox_statuses`, the dock's `statuses`): the
- * Live pages that ask nothing, under the asks, each with a gray page mark, its title and when it
- * was sent. Its header folds it (the core keeps the fold); a tap opens the page, which moves it to
- * Recent; "N more" shows the rest in place; Mark all read clears them all with the Inbox's Undo
- * toast. The phone only lays out what the core gives; an older core sends no `statuses` and
- * nothing is drawn.
+ * Live pages that ask nothing and the to-do style statuses, under the asks, each with a gray mark
+ * (a page, or a to-do's checkbox), its title, when it was sent and a small Seen check at its end
+ * (no swipe). Its header folds it (the core keeps the fold); a tap opens the page, which moves it
+ * to Recent, or a to-do style status in the dock's sheet with Seen in place of Done; "N more" shows
+ * the rest in place; Mark all read clears them all with the Inbox's Undo toast. The phone only
+ * lays out what the core gives; an older core sends no `statuses` (or no `seen`) and draws less.
  *
  * CDXC:Coordinators 2026-12-06 SEE-ALSO: the user's decision lives in the main repo's
  * packages/gx-chat-core/src/extras/inbox_statuses.rs; the desktop draws the same section
  * (apps/desktop/src/app/native_chat/inbox_statuses.rs).
  */
-import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CountBadge } from '../../../components/common/CountBadge';
@@ -50,16 +50,16 @@ export function StatusCount({ count, named }: { count: number; named: boolean })
 
 /**
  * The section: its header (page mark, "Statuses", count, Mark all read while open, chevron), then
- * while open its rows and "N more". `wrapRow` lets the dock give each row its swipe (Seen, Snooze).
+ * while open its rows and "N more". `onShow` opens a to-do style status in the dock's sheet.
  */
 export function StatusesSection({
   value,
   dispatch,
-  wrapRow,
+  onShow,
 }: {
   value: JsonRecord;
   dispatch: (action: never) => void;
-  wrapRow: (row: JsonRecord, content: ReactNode) => ReactNode;
+  onShow: (key: string) => void;
 }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
@@ -116,26 +116,40 @@ export function StatusesSection({
       {open
         ? rows.map((row) => {
             const openCommand = obj(row.open);
+            const seenCommand = obj(row.seen);
+            const note = isTrue(row, 'note');
+            const key = str(row, 'key');
             const sent = str(row, 'sent');
+            const seenLabel = str(row, 'seenLabel') || 'Seen';
             return (
-              <View key={str(row, 'key')}>
-                {wrapRow(
-                  row,
+              <View key={key} style={styles.rowLine}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={sent.length > 0 ? `${str(row, 'title')}, ${sent}` : str(row, 'title')}
+                  style={({ pressed }) => [styles.row, pressed && { backgroundColor: P.ink(0.04) }]}
+                  onPress={() => {
+                    if (note) onShow(key);
+                    else if (openCommand !== null) dispatch(openCommand as never);
+                  }}
+                >
+                  <Glyph name={note ? 'checkbox' : 'file'} size={13} color={P.cardMuted} />
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {str(row, 'title')}
+                  </Text>
+                  {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
+                </Pressable>
+                {/* Seen, at the row's end: the phone has no hover, so it always shows (Q706). */}
+                {seenCommand !== null ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={sent.length > 0 ? `${str(row, 'title')}, ${sent}` : str(row, 'title')}
-                    style={({ pressed }) => [styles.row, pressed && { backgroundColor: P.ink(0.04) }]}
-                    onPress={() => {
-                      if (openCommand !== null) dispatch(openCommand as never);
-                    }}
+                    accessibilityLabel={`${seenLabel}: ${str(row, 'title')}`}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.seen, pressed && { backgroundColor: P.ink(0.08) }]}
+                    onPress={() => dispatch(seenCommand as never)}
                   >
-                    <Glyph name="file" size={13} color={P.cardMuted} />
-                    <Text style={styles.rowTitle} numberOfLines={1}>
-                      {str(row, 'title')}
-                    </Text>
-                    {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
-                  </Pressable>,
-                )}
+                    <Glyph name="check" size={14} color={P.cardMuted} />
+                  </Pressable>
+                ) : null}
               </View>
             );
           })
@@ -169,7 +183,10 @@ const useStyles = themedStyles((P) => ({
   headMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   headLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   markAll: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
+  rowLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   row: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -177,6 +194,7 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: 8,
     borderRadius: 8,
   },
+  seen: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 7, flexShrink: 0 },
   rowTitle: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.foreground },
   rowSent: { flexShrink: 0, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted, fontVariant: ['tabular-nums'] },
   more: { paddingLeft: 31, paddingRight: 8, paddingTop: 2, paddingBottom: 6, fontSize: PROSE_SIZE, color: P.muted },
