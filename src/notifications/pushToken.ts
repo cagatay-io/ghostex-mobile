@@ -510,14 +510,16 @@ export class PushTokenRegistration {
       hideProjectNames: this.deps.hideProjectNames?.() ?? false,
       quietWhileActive: this.deps.quietWhileActive?.() ?? true,
       /*
-      CDXC:Notifications 2026-11-27 DECISION: the computer learns the Sound, Silent or Off choice of each kind with
+      CDXC:Notifications 2026-11-11 DECISION: the computer learns the Sound, Silent or Off choice of each kind with
       the registration, so it sends nothing the phone would drop and a Silent kind without its sound; a thread's
-      turn under a coordinator reaches the phone only where its choice is not Off. A computer whose endpoint lists
-      `pushSeparateNeedsYou` takes the Approvals, Questions and Waiting choices and the Include worker questions
-      switch one by one; one that lists only `pushAlertChoices` takes one Needs you choice for all three, the most
-      alerting of them (Sound before Silent before Off); one that lists neither refuses the field and keeps the
-      finished, waiting and error switches (`kinds`). This replaces the 2026-11-11 entry, where a computer that took
-      choices got one Needs you choice for approvals, questions and waits.
+      turn under a coordinator reaches the phone only where its choice is not Off. A computer whose endpoint does not
+      list `pushAlertChoices` refuses the field and keeps the finished, waiting and error switches (`kinds`).
+      */
+      /*
+      CDXC:Notifications 2026-11-27 WHY: a computer whose endpoint lists `pushSeparateNeedsYou` takes the Approvals,
+      Questions and Waiting choices and the Include worker questions switch one by one; one that lists only
+      `pushAlertChoices` refuses the extra fields, so it takes one Needs you choice for all three, the most alerting
+      of them (Sound before Silent before Off).
       */
       ...(alerts !== undefined ? { alerts } : {}),
       /*

@@ -489,10 +489,15 @@ async function notifyHostEvents(
 }
 
 /*
-CDXC:Notifications 2026-12-04 DECISION: a wait can turn out to be a question only once the session list shows the
+CDXC:Notifications 2026-12-01 DECISION: User picked, for a question whose details reach the phone after the 5 s a new
+event waits for the session list: notify it late once its question facts arrive ("notify late, cleanly"; option
+"notify again on later question facts"), not a longer wait. With Waiting Off and Questions not Off such a question
+would otherwise never notify.
+*/
+/*
+CDXC:Notifications 2026-12-04 WHY: a wait can turn out to be a question only once the session list shows the
 question: the list answered later than the 5 s a new event waits for it, or the question came with a later read.
-With Waiting Off and Questions not Off that question would never notify, so a needs-input event that an Off choice
-kept quiet is held while the app runs and mapped again after each finished, successful read of its computer's session
+So a needs-input event that an Off choice kept quiet is held while the app runs and mapped again after each finished, successful read of its computer's session
 list, with the facts that read brought and its feed row's approval card as the feed shows it then. Only new facts
 notify late: a held event that was no question and now maps to one goes through the same gate as a new event and
 notifies once when Questions lets it. A changed choice alone notifies nothing late, as on `main`: a held question stays
