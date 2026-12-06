@@ -72,7 +72,6 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
           paddingHorizontal: 12,
           paddingVertical: 6,
         },
-        danger: { borderColor: '#ef4444' },
         label: { color: appearance.foreground, fontSize: 13 },
         dangerLabel: { color: '#ef4444' },
         disabled: { opacity: 0.5 },
@@ -164,7 +163,6 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
       onPress={onPress}
       style={[
         styles.button,
-        options?.danger === true ? styles.danger : null,
         busy || options?.off === true ? styles.disabled : null,
       ]}
     >
