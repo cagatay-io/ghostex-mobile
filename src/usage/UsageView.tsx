@@ -1,8 +1,8 @@
 /**
  * The usage of a computer's accounts, in a usage pane and full screen: the chat Accounts panel's head ("Accounts &
  * limits on <computer>" and Refresh) and a card per saved account, closest to a limit first (the chat core's
- * `limitsCards`): its logo, name and email, what is left of its closest limit as a big number over its bar and reset,
- * and its other limits small below. An account whose limits could not be read says so with Try again; a login without
+ * `limitsCards`): its logo, name and email, then every limit as the same row (name, a bar filled with what is used, the
+ * % used and when it resets), and how many limit resets are left. An account whose limits could not be read says so with Try again; a login without
  * usage says "Usage is unavailable for this login." instead.
  *
  * The usage is read when the view opens, again every 30 seconds while it stays open (the chat's accounts poll; the
@@ -59,8 +59,6 @@ import {
 
 /** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
 const NEEDS_SIGN_IN_AMBER = { dark: '#fcd34d', light: '#b45309' } as const;
-/** A limit with 15% or less left: the computer's Limits warm (usage_window/render.rs `Ink::warm`). */
-const LOW_LEFT_WARM = { dark: '#e2a03f', light: '#a8650f' } as const;
 
 /** How often the usage is read again while the view is open: the chat Accounts panel's poll. */
 const READ_EVERY_MS = 30_000;
@@ -323,7 +321,7 @@ function AccountSection({
   // which reads that account again (its Refresh now); the card then shows no refresh icon of its own, so the action
   // shows once.
   const unread =
-    account.closest === null &&
+    account.limits.length === 0 &&
     account.usageError.trim().length > 0 &&
     account.status !== 'loading' &&
     !account.signedOut;
@@ -425,8 +423,8 @@ function AccountSection({
         )}
       </View>
       {account.usageError.length > 0 && !unread ? <Text style={styles.paragraph}>{account.usageError}</Text> : null}
-      {account.closest !== null ? (
-        <LimitsBody closest={account.closest} others={account.others} />
+      {account.limits.length > 0 ? (
+        <LimitsList limits={account.limits} />
       ) : account.status === 'loading' ? (
         <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
       ) : unread ? (
@@ -454,68 +452,67 @@ function AccountSection({
         <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
       )}
       {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
-      {account.resets !== null ? <Text style={styles.paragraph}>{UsageCopy.resetsLeft(account.resets)}</Text> : null}
-    </View>
-  );
-}
-
-/**
- * A Limits card's limits (CDXC:AgentProviders 2026-12-04 in gx-chat-core `menus/limits_cards.rs`): what is left of the
- * closest one as a big number over its bar and reset, the others small below. Bars are as long as what is left, grey,
- * warm at 15% or less left, as on the computer.
- */
-function LimitsBody({ closest, others }: { closest: LimitBar; others: readonly LimitBar[] }) {
-  const appearance = useAppearance();
-  const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const warm = appearance.light ? LOW_LEFT_WARM.light : LOW_LEFT_WARM.dark;
-  return (
-    <View>
-      <View
-        style={styles.bigLine}
-        accessible
-        accessibilityLabel={UsageCopy.limitLeft(closest.name, closest.value, closest.resetIn)}
-      >
-        <Text style={[styles.bigValue, { color: closest.low ? warm : appearance.foreground }]}>{closest.value}</Text>
-        <Text style={styles.bigName} numberOfLines={1}>
-          {UsageCopy.leftOf(closest.name)}
-        </Text>
-      </View>
-      <LimitMeter bar={closest} height={6} warm={warm} />
-      {closest.resetIn !== null ? <Text style={styles.resetLine}>{UsageCopy.resetsIn(closest.resetIn)}</Text> : null}
-      {others.length > 0 ? (
-        <View style={[styles.others, { borderTopColor: appearance.border }]}>
-          {others.map((bar, index) => (
-            <View
-              key={`${index}:${bar.name}`}
-              style={styles.otherRow}
-              accessible
-              accessibilityLabel={UsageCopy.limitLeft(bar.name, bar.value, bar.resetIn)}
-            >
-              <Text style={styles.otherName} numberOfLines={1}>
-                {bar.name}
-              </Text>
-              <View style={styles.otherMeter}>
-                <LimitMeter bar={bar} height={5} warm={warm} />
-              </View>
-              <Text style={[styles.otherValue, bar.low && { color: warm }]}>{UsageCopy.otherLeft(bar.value)}</Text>
-            </View>
-          ))}
-        </View>
+      {account.resets !== null ? (
+        <Text style={[styles.foot, { borderTopColor: appearance.border }]}>{UsageCopy.resetsLeft(account.resets)}</Text>
       ) : null}
     </View>
   );
 }
 
-function LimitMeter({ bar, height, warm }: { bar: LimitBar; height: number; warm: string }) {
+/**
+ * A Limits card's limits (CDXC:AgentProviders 2026-12-06 in gx-chat-core `menus/limits_cards.rs`, Q687): every limit the
+ * same row in fixed columns, so the bars start and end at the same x, the numbers sit right-aligned in one column and
+ * the reset time in the same place on every row, as on the computer. A bar fills with what is used; a nearly used-up
+ * limit has a full-strength bar and a bold number, and a used-up one also a bold name. No colour.
+ */
+function LimitsList({ limits }: { limits: readonly LimitBar[] }) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  return (
+    <View style={styles.limits}>
+      {limits.map((bar, index) => (
+        <View
+          key={`${index}:${bar.name}`}
+          style={styles.limitRow}
+          accessible
+          accessibilityLabel={UsageCopy.limitUsed(bar.name, bar.value, bar.usedUp, bar.resetIn)}
+        >
+          <Text style={[styles.limitName, bar.usedUp && styles.limitNameUsedUp]} numberOfLines={1}>
+            {bar.name}
+          </Text>
+          <View style={styles.limitMeter}>
+            <LimitMeter bar={bar} />
+          </View>
+          <Text style={[styles.limitValue, bar.nearlyUsedUp && styles.limitValueHigh]} numberOfLines={1}>
+            {bar.value}
+          </Text>
+          <View style={styles.limitReset}>
+            {bar.resetIn !== null ? (
+              <>
+                <COMMAND_ICONS.refresh size={11} color={appearance.muted} />
+                <Text style={styles.limitResetText} numberOfLines={1}>
+                  {UsageCopy.resetTime(bar.resetIn)}
+                </Text>
+              </>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A bar filled with what is used: muted, full-strength once nearly used up. */
+function LimitMeter({ bar }: { bar: LimitBar }) {
   const appearance = useAppearance();
   return (
-    <View style={{ height, borderRadius: height / 2, backgroundColor: appearance.control, overflow: 'hidden' }}>
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: appearance.control, overflow: 'hidden' }}>
       <View
         style={{
-          width: `${bar.left}%`,
-          height,
-          borderRadius: height / 2,
-          backgroundColor: bar.low ? warm : appearance.muted,
+          width: `${bar.used}%`,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: bar.nearlyUsedUp ? appearance.foreground : appearance.muted,
         }}
       />
     </View>
@@ -577,15 +574,28 @@ const createStyles = (appearance: Appearance) =>
       backgroundColor: appearance.neutralFill,
     },
     manageLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
-    bigLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 2 },
-    bigValue: { fontSize: 30, lineHeight: 34, fontWeight: '600', fontVariant: ['tabular-nums'] },
-    bigName: { flexShrink: 1, color: appearance.muted, fontSize: 13 },
-    resetLine: { marginTop: 6, color: appearance.muted, fontSize: 12 },
-    others: { marginTop: 12, paddingTop: 8, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
-    otherRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    otherName: { width: 92, color: appearance.muted, fontSize: 12 },
-    otherMeter: { flex: 1 },
-    otherValue: { minWidth: 64, textAlign: 'right', color: appearance.foreground, fontSize: 12 },
+    limits: { gap: 10, marginTop: 2 },
+    limitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    limitName: { width: 84, color: appearance.muted, fontSize: 13 },
+    limitNameUsedUp: { color: appearance.foreground, fontWeight: '600' },
+    limitMeter: { flex: 1, minWidth: 0 },
+    limitValue: {
+      width: 58,
+      textAlign: 'right',
+      color: appearance.foreground,
+      fontSize: 13,
+      fontVariant: ['tabular-nums'],
+    },
+    limitValueHigh: { fontWeight: '700' },
+    limitReset: { width: 70, flexDirection: 'row', alignItems: 'center', gap: 4 },
+    limitResetText: { flexShrink: 1, color: appearance.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+    foot: {
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      color: appearance.muted,
+      fontSize: 12,
+      lineHeight: 16,
+    },
     unread: { gap: 10, alignItems: 'flex-start' },
     unreadLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     unreadDot: { width: 6, height: 6, borderRadius: 3 },

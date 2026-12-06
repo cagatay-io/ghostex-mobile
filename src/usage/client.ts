@@ -72,7 +72,7 @@ export async function setSignInIgnored(
 
 /**
  * The accounts with core-projected meters at the time of the answer, for the usage pane's Limits: in the core's
- * `limitsCards` order (closest to a limit first), each with its closest limit and its others.
+ * `limitsCards` order (closest to a limit first), each with its limits.
  */
 export async function readAccountUsage(machine: MachineConnectionTarget, refresh: boolean): Promise<LimitsAccount[]> {
   // The computer's CLIProxyAPI hub accounts and usage-only accounts (Cursor, Copilot, etc.)

@@ -81,20 +81,22 @@ export type UsageAccount = {
 export type LimitBar = {
   /** "5 hours", "Week", "Month", "Opus week". */
   readonly name: string;
-  /** What is left, 0 to 100: the bar's length. */
-  readonly left: number;
-  /** "3%". */
+  /** What is used, 0 to 100: how far the bar fills. */
+  readonly used: number;
+  /** "31%", or "Used up". */
   readonly value: string;
-  /** 15% or less left: drawn warm. */
-  readonly low: boolean;
+  /** Fully used. */
+  readonly usedUp: boolean;
+  /** 85% or more used (also when used up): a full-strength bar and a bold number. */
+  readonly nearlyUsedUp: boolean;
   /** The bare countdown ("2h 36m", "due"), or null without a reset time. */
   readonly resetIn: string | null;
 };
 
-/** An account on the Limits tab: its closest limit (the big number) and its others. */
+/** An account on the Limits tab: its limits, every one the same row. */
 export type LimitsAccount = UsageAccount & {
-  readonly closest: LimitBar | null;
-  readonly others: readonly LimitBar[];
+  /** In the order the computer lists them; empty when none could be read. */
+  readonly limits: readonly LimitBar[];
   /** No limit could be read and Try again can read it again (the core's rule, the computer's too). */
   readonly tryAgain: boolean;
 };
@@ -376,25 +378,25 @@ export function orderByLimitsCards(accounts: readonly UsageAccount[], cards: unk
   for (const card of arr(cards)) {
     const account = accounts[num(card, 'index') ?? -1];
     if (account === undefined) continue;
-    const closest = limitBar(obj(card)?.closest);
-    const others = arr(obj(card)?.others)
+    const limits = arr(obj(card)?.limits)
       .map(limitBar)
       .filter((bar): bar is LimitBar => bar !== null);
-    ordered.push({ ...account, closest, others, tryAgain: isTrue(card, 'tryAgain') });
+    ordered.push({ ...account, limits, tryAgain: isTrue(card, 'tryAgain') });
   }
   return ordered;
 }
 
 function limitBar(value: unknown): LimitBar | null {
-  const left = num(value, 'left');
+  const used = num(value, 'used');
   const name = str(value, 'name');
-  if (left === null || name.length === 0) return null;
+  if (used === null || name.length === 0) return null;
   const resetIn = str(value, 'resetIn');
   return {
     name,
-    left: Math.min(100, Math.max(0, left)),
+    used: Math.min(100, Math.max(0, used)),
     value: str(value, 'value'),
-    low: isTrue(value, 'low'),
+    usedUp: isTrue(value, 'usedUp'),
+    nearlyUsedUp: isTrue(value, 'nearlyUsedUp'),
     resetIn: resetIn.length > 0 ? resetIn : null,
   };
 }
