@@ -93,10 +93,28 @@ export type LimitBar = {
   readonly resetIn: string | null;
 };
 
-/** An account on the Limits tab: its limits, every one the same row. */
+/** One of an account's limit resets, as the chat core's `limitsCards` gives it. */
+export type LimitReset = {
+  /** "<id>#<n>": tells apart the resets of one grant. */
+  readonly key: string;
+  /** What `redeemReset` takes as `creditId`. */
+  readonly id: string;
+  /** When it expires (RFC 3339), or null. */
+  readonly expiresAt: string | null;
+  /** The bare countdown to its expiry ("2d 4h"), or null. */
+  readonly expiresIn: string | null;
+  /** Why it may not work now, or null. */
+  readonly note: string | null;
+  /** The body of its "Use this reset now?": what it clears and how many resets are left after it. */
+  readonly confirm: string;
+};
+
+/** An account on the Limits tab: its limits, every one the same row, and the resets it can use. */
 export type LimitsAccount = UsageAccount & {
   /** In the order the computer lists them; empty when none could be read. */
   readonly limits: readonly LimitBar[];
+  /** Soonest expiring first; empty when the computer sent no details. */
+  readonly limitResets: readonly LimitReset[];
   /** No limit could be read and Try again can read it again (the core's rule, the computer's too). */
   readonly tryAgain: boolean;
 };
@@ -381,9 +399,27 @@ export function orderByLimitsCards(accounts: readonly UsageAccount[], cards: unk
     const limits = arr(obj(card)?.limits)
       .map(limitBar)
       .filter((bar): bar is LimitBar => bar !== null);
-    ordered.push({ ...account, limits, tryAgain: isTrue(card, 'tryAgain') });
+    const limitResets = arr(obj(card)?.resets)
+      .map(limitReset)
+      .filter((reset): reset is LimitReset => reset !== null);
+    ordered.push({ ...account, limits, limitResets, tryAgain: isTrue(card, 'tryAgain') });
   }
   return ordered;
+}
+
+function limitReset(value: unknown): LimitReset | null {
+  const key = str(value, 'key');
+  const id = str(value, 'id');
+  if (key.length === 0 || id.length === 0) return null;
+  const orNull = (text: string) => (text.length > 0 ? text : null);
+  return {
+    key,
+    id,
+    expiresAt: orNull(str(value, 'expiresAt')),
+    expiresIn: orNull(str(value, 'expiresIn')),
+    note: orNull(str(value, 'note')),
+    confirm: str(value, 'confirm'),
+  };
 }
 
 function limitBar(value: unknown): LimitBar | null {

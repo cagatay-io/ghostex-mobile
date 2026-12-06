@@ -1806,6 +1806,19 @@ export const UsageCopy = localized({
    */
   resetsLeft: (count: number) =>
     count === 0 ? 'No limit resets left' : `${count} limit ${count === 1 ? 'reset' : 'resets'} left`,
+  /** The chevron beside it, for VoiceOver: opens and closes the account's list of resets. */
+  showResets: 'Show limit resets',
+  hideResets: 'Hide limit resets',
+  /** A reset in that list: when it expires, and its button. */
+  resetExpiresIn: (expiresIn: string) => `Expires in ${expiresIn}`,
+  resetNoExpiry: 'No expiry reported',
+  useReset: 'Use',
+  /** Use's in-place "Are you sure?", its buttons, and the claim while it runs. */
+  useResetTitle: 'Use this reset now?',
+  confirmReset: 'Reset',
+  cancelReset: 'Cancel',
+  resetting: 'Resetting your usage…',
+  resetFailed: "Couldn't use the reset. Please try again.",
   /** Known provider display names for Home Screen widget bars and fallbacks. */
   provider: {
     claude: 'Claude',
