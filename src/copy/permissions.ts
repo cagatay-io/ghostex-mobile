@@ -18,7 +18,7 @@ export const PermissionsCopy = localized({
   customNote: (computer: string) =>
     `Some switches on ${computer} no longer match this level. Pick a level to set them all again.`,
   footer:
-    'Pairing and Collab approvals always ask. Delete checks, folder trust and project levels are on the computer, in Settings > Permissions.',
+    'Pairing and Collab approvals always ask. Delete checks, folder trust and project levels are on the computer, in Settings › Permissions.',
   noComputers: 'Pair a computer to set how its agents ask.',
   saving: 'Saving…',
   failed: 'Level not changed',
