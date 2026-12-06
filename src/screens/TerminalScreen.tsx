@@ -66,7 +66,6 @@ import CommandPadLayer from '../components/terminal/CommandPadLayer';
 import EdgeSwipeZones from '../components/terminal/EdgeSwipeZones';
 import ExportTranscriptSheet from '../components/terminal/ExportTranscriptSheet';
 import KeyBarDock from '../components/terminal/KeyBarDock';
-import PromptEditorSheet from '../components/terminal/PromptEditorSheet';
 import TerminalBottomBar from '../components/terminal/TerminalBottomBar';
 import TerminalFloatingControls from '../components/terminal/TerminalFloatingControls';
 import TerminalKeyBar from '../components/terminal/TerminalKeyBar';
@@ -211,7 +210,6 @@ const COORDINATOR_CHAT_HOST_ACTIONS: readonly string[] = [...NATIVE_CHAT_HOST_AC
  * user's decision): each served only where the top bar menu enabled it, on the selected session's tab.
  */
 function chatShellActions({
-  agentActions,
   project,
   session,
 }: {
@@ -220,7 +218,6 @@ function chatShellActions({
   session: boolean;
 }): string[] {
   return [
-    ...(agentActions ? ['promptEditor'] : []),
     ...(project ? ['docs', 'changes'] : []),
     'newTerminal',
     ...(session ? ['killSession'] : []),
@@ -1052,9 +1049,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
     cancelDelayedSend,
     toggleCloseAfterDone,
     startTranscriptConversation,
-    promptEditorDraft,
-    pushPromptEditorDraft,
-    submitPromptEditor,
     promptAttachmentSource,
     handleRefresh,
     handleMenuAction,
@@ -1980,22 +1974,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
               onPick={pickSkill}
               onConfigure={configureSkills}
               onClose={() => setAgentOverlay(AGENT_OVERLAY_NONE)}
-            />
-          ) : null}
-          {agentOverlay.kind === 'promptEditor' ? (
-            <PromptEditorSheet
-              visible
-              sessionTitle={agentSessionTitle}
-              destination={chatModeActive ? 'chat' : 'terminal'}
-              busy={agentOverlay.sending}
-              initialText={promptEditorDraft?.supported === true ? promptEditorDraft.content : undefined}
-              onSubmit={(text) => void submitPromptEditor(text)}
-              onCancel={(text) => {
-                // Closing without sending publishes the draft rather than
-                // dropping it: this sheet is the session's composer right now.
-                pushPromptEditorDraft(text);
-                setAgentOverlay(AGENT_OVERLAY_NONE);
-              }}
             />
           ) : null}
         </>

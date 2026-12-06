@@ -1302,6 +1302,7 @@ export function NativeComposer({
           />
           <ProjectPickerSheet
             visible={projectChoices !== null}
+            title="Choose a project"
             choices={projectChoices ?? []}
             onClose={() => setProjectChoices(null)}
             onPick={(choice, machineIndex) => {

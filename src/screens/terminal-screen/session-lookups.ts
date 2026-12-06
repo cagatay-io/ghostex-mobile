@@ -19,7 +19,6 @@ export type AgentOverlay =
   | { kind: 'none' }
   | { kind: 'rename'; error: string | null }
   | { kind: 'delayedSend' }
-  | { kind: 'promptEditor'; sending: boolean }
   /** The ⋯ menu's Skills list; `rows` is null while gxserver's skill read runs. */
   | { kind: 'skills'; rows: TerminalSkillRow[] | null; error: string | null };
 

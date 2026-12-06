@@ -192,15 +192,17 @@ function RecentHistory({
   let lastDay = '';
   return (
     <View style={styles.history}>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search answers"
-        placeholderTextColor={P.muted}
-        style={styles.search}
-        autoCorrect={false}
-        accessibilityLabel="Search answers"
-      />
+      <View style={styles.search}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search answers"
+          placeholderTextColor={P.muted}
+          style={styles.searchInput}
+          autoCorrect={false}
+          accessibilityLabel="Search answers"
+        />
+      </View>
       <ScrollView style={styles.historyList} keyboardShouldPersistTaps="handled">
         {shown.map((row, index) => {
           const at = typeof row.at === 'number' ? row.at : null;
@@ -323,15 +325,18 @@ const useStyles = themedStyles((P) => ({
   },
   rowAge: { flexShrink: 0, fontSize: PROSE_SIZE - 1, color: P.muted },
   history: { paddingHorizontal: 8, paddingBottom: 8, gap: 8 },
+  /**
+   * CDXC:Sidebar 2026-12-06 SEE-ALSO: the border is on this wrapper and the field inside is bare, because an Android
+   * text field with its own border keeps the system underline (composer/ProjectPickerSheet.tsx explains it).
+   */
   search: {
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: P.ink(0.1),
-    color: P.foreground,
-    fontSize: PROSE_SIZE,
   },
+  searchInput: { paddingVertical: 0, color: P.foreground, fontSize: PROSE_SIZE },
   historyList: { flexGrow: 0 },
   day: { paddingHorizontal: 8, paddingTop: 10, paddingBottom: 4, fontSize: PROSE_SIZE - 2, color: P.muted },
   empty: { paddingHorizontal: 8, paddingVertical: 6, color: P.muted, fontSize: PROSE_SIZE - 0.5 },

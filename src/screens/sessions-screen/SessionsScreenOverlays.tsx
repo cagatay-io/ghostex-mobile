@@ -312,6 +312,7 @@ export function SessionsScreenOverlays({
     parkedMenuItems,
     machineMenuItems,
     appMenuItems,
+    appMenuMoreItems,
     agentMenuItems,
     placeItems,
     openAgentMenuAt,
@@ -557,8 +558,18 @@ export function SessionsScreenOverlays({
               submenu: true,
               onPress: () => setOverlay({ kind: 'sortFilter' }),
             },
-            ...appMenuItems(machine),
+            ...appMenuItems(machine, overlay.anchor),
           ]}
+          onClose={() => setOverlay(NONE)}
+          anchor={appMenuAnchor}
+        />
+      ) : null}
+
+      {overlay.kind === 'appMenuMore' ? (
+        <ContextMenu
+          visible
+          title="More"
+          items={appMenuMoreItems(machine)}
           onClose={() => setOverlay(NONE)}
           anchor={appMenuAnchor}
         />

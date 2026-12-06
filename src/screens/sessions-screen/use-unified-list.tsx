@@ -963,18 +963,20 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   const filterButtonRef = useRef<ViewInstance | null>(null);
   const header: ReactElement | null = on ? (
     <View style={styles.header}>
-      <TextInput
-        accessibilityLabel="Search sessions"
-        placeholder="Search sessions"
-        placeholderTextColor={ink.muted}
-        value={filter.query ?? ''}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        autoCapitalize="none"
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-        style={styles.search}
-      />
+      <View style={styles.search}>
+        <TextInput
+          accessibilityLabel="Search sessions"
+          placeholder="Search sessions"
+          placeholderTextColor={ink.muted}
+          value={filter.query ?? ''}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          autoCapitalize="none"
+          clearButtonMode="while-editing"
+          returnKeyType="search"
+          style={styles.searchInput}
+        />
+      </View>
       <Pressable
         ref={filterButtonRef}
         accessibilityRole="button"
@@ -1132,18 +1134,19 @@ const unifiedListStyles = inkStyleSheets((ink) =>
       alignItems: 'center',
       gap: ds(2),
     },
+    /** The border is on this wrapper so Android draws no underline in the field (see `searchInput`). */
     search: {
       flex: 1,
       minWidth: 0,
       height: ds(28),
       paddingHorizontal: ds(8),
-      paddingVertical: 0,
       borderRadius: ds(6),
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: inkWash(ink, 0.12),
-      color: ink.text,
-      fontSize: ds(13),
+      justifyContent: 'center',
     },
+    /** CDXC:Sidebar 2026-12-06 SEE-ALSO: composer/ProjectPickerSheet.tsx, why an Android field with its own border keeps an underline. */
+    searchInput: { flex: 1, paddingVertical: 0, color: ink.text, fontSize: ds(13) },
     filterOn: { backgroundColor: inkWash(ink, 0.07) },
     iconButton: {
       width: ds(26),

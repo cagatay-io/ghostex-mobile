@@ -1,14 +1,9 @@
 /**
  * The phone's Session Chat plumbing that sits outside the Rust chat core: which agents have a chat
- * view, the upload route for chat attachments, and the synced composer draft the Prompt Editor
- * sheet shares with the chat. Every call goes to the machine over its SSH channel; the phone has no
+ * view and the upload route for chat attachments. Every call goes to the machine over its SSH channel; the phone has no
  * HTTP path to gxserver.
  */
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-import { readSessionChatQueueCommand, setSessionChatDraftCommand } from '../commands/ghostexCli';
-import { runGhostexCli } from '../components/sessions/cli';
 import {
   localPathFromUri,
   logUploadFailure,
@@ -46,7 +41,6 @@ export function isSessionChatSupportedAgent(agentId: string): boolean {
   return SESSION_CHAT_AGENT_IDS.has(transcriptAgentId);
 }
 
-const SESSION_CHAT_ACTION_TIMEOUT_MS = 20000;
 /** Filename used when a non-image attachment arrives without one. */
 const ATTACHMENT_FALLBACK_NAME = 'attachment.bin';
 
@@ -113,95 +107,3 @@ export async function uploadSessionChatLocalFile(
   }
 }
 
-/*
- * ---------------------------------------------------------------------------
- * Synced composer draft, for the app's own chrome
- * ---------------------------------------------------------------------------
- * The Prompt Editor sheet is a second composer for the same session, so it
- * takes over the session's synced draft while it is open: it seeds from
- * whatever the last client wrote and publishes whatever the user leaves
- * behind. It writes under its OWN client id, which is the honest description
- * of what it is: the chat screen's composer is a different buffer on the same
- * device, and marking these writes as the chat's own echo would make the chat
- * ignore text the user actually typed.
- */
-
-const PROMPT_EDITOR_CLIENT_ID_STORAGE_KEY = 'sessionChat.promptEditorClient.v1';
-let promptEditorClientId: string | null = null;
-
-/**
- * Stable per-install id for Prompt Editor draft writes. Persisted, because a
- * fresh id per app run would make this device's own previous draft look like a
- * different client every time.
- */
-async function resolvePromptEditorClientId(): Promise<string> {
-  if (promptEditorClientId !== null) return promptEditorClientId;
-  try {
-    const stored = await AsyncStorage.getItem(PROMPT_EDITOR_CLIENT_ID_STORAGE_KEY);
-    if (stored !== null && stored.trim().length > 0) {
-      promptEditorClientId = stored.trim();
-      return promptEditorClientId;
-    }
-  } catch {
-    // An unreadable store just means a fresh id for this app run.
-  }
-  const generated = `gx-mobile-editor-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  promptEditorClientId = generated;
-  void AsyncStorage.setItem(PROMPT_EDITOR_CLIENT_ID_STORAGE_KEY, generated).catch(() => undefined);
-  return generated;
-}
-
-export type SessionChatSyncedDraft = {
-  /**
-   * False when this machine's Ghostex predates the queue/draft endpoints. The
-   * caller then leaves the draft alone entirely rather than writing back into
-   * a verb that does not exist.
-   */
-  supported: boolean;
-  content: string;
-};
-
-/**
- * Read the session's synced composer draft. Never throws: a machine without
- * the verb, or an unreachable one, answers "unsupported" and the Prompt Editor
- * simply opens empty instead of blocking on an SSH round trip.
- */
-export async function readSessionChatSyncedDraft(
-  machine: MachineConnectionTarget,
-  projectId: string,
-  sessionId: string,
-): Promise<SessionChatSyncedDraft> {
-  if (projectId.trim().length === 0 || sessionId.trim().length === 0) {
-    return { content: '', supported: false };
-  }
-  try {
-    const result = await runGhostexCli(machine, readSessionChatQueueCommand(sessionId, projectId), {
-      timeoutMs: SESSION_CHAT_ACTION_TIMEOUT_MS,
-    });
-    const draft = (result.json as { draft?: unknown } | null)?.draft;
-    const content =
-      typeof draft === 'object' && draft !== null && !Array.isArray(draft)
-        ? (draft as { content?: unknown }).content
-        : undefined;
-    return { content: typeof content === 'string' ? content : '', supported: true };
-  } catch {
-    return { content: '', supported: false };
-  }
-}
-
-/**
- * Publish `content` as the session's synced draft. Throws on failure so the
- * caller can tell the user their words did not leave the phone — silently
- * swallowing this would lose a long prompt.
- */
-export async function writeSessionChatSyncedDraft(
-  machine: MachineConnectionTarget,
-  projectId: string,
-  sessionId: string,
-  content: string,
-): Promise<void> {
-  const clientId = await resolvePromptEditorClientId();
-  await runGhostexCli(machine, setSessionChatDraftCommand(sessionId, projectId, content, clientId), {
-    timeoutMs: SESSION_CHAT_ACTION_TIMEOUT_MS,
-  });
-}

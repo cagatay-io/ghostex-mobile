@@ -357,6 +357,8 @@ const CHAT_MENU_MAKE: SessionMenuMake<MenuRow> = {
   separator: () => ({ separator: true }),
   tiles: (tiles) => ({ tiles }),
   more: (label, icon, children) => ({ label, iconPath: iconPathOf(icon), children }),
+  // A group of More (Write, Files and code, Chat): a heading over a grid of tiles (MenuSheet `grid`).
+  group: (label, rows) => ({ group: label, grid: rows }),
   isSeparator: (row) => row.separator === true,
 };
 
@@ -590,10 +592,6 @@ export function moreActionsRows({
           ),
         ];
       }
-      case 'promptEditor':
-        // Prompt Editor writes the next message in a full-screen sheet; the core leaves it out of this menu for the
-        // desktop, whose chat box has its own button, which the phone's has not.
-        return hostRow(id);
       case 'catchUp':
         /**
          * CDXC:SessionChat 2026-10-17 DECISION:
