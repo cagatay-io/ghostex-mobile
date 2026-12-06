@@ -195,7 +195,11 @@ import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBa
 import { clearDialBackoff } from '../remote/dialBackoff';
 import { NONE, type Overlay } from './sessions-screen/session-actions';
 import { SessionList } from './sessions-screen/session-list';
-import { SessionsBottomBar } from './sessions-screen/BottomBar';
+import {
+  BOTTOM_BAR_LABEL_MAX_SCALE,
+  SessionsBottomBar,
+  useSessionsBottomBarClearance,
+} from './sessions-screen/BottomBar';
 import { SESSIONS_HEADER_HEIGHT, styles } from './sessions-screen/styles';
 import { useSessionsScreenActions } from './sessions-screen/use-sessions-screen-actions';
 import { useSessionsScreenMenus } from './sessions-screen/use-sessions-screen-menus';
@@ -1462,6 +1466,9 @@ export default function SessionsScreen({ navigation }: Props) {
   const contentTop = useContentTop();
   // The session list reaches under the iPhone Duo's side bar, its rows keep clear of it.
   const listEdges = useScrollToBarEdges(styles.listContent);
+  // The list runs to the bottom screen edge behind the floating bottom bar; its last row and the toast stay above it.
+  const bottomBarClearance = useSessionsBottomBarClearance();
+  const listBottom = useMemo(() => ({ paddingBottom: bottomBarClearance + 24 }), [bottomBarClearance]);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
     overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
@@ -1565,9 +1572,9 @@ export default function SessionsScreen({ navigation }: Props) {
         // In the side bar's poses the title row starts below the system's top margin.
         inRail ? { paddingTop: contentTop } : null,
       ]}
-      // iOS leaves the bottom safe area to the bottom bar, whose background runs to the screen edge; Android
-      // keeps it here as before, so its navigation bar area shows the screen's background, not the bar's.
-      edges={inRail ? [] : Platform.OS === 'ios' ? ['top'] : ['top', 'bottom']}
+      // The bottom safe area belongs to the floating bottom bar on both platforms: the artwork and the list run to
+      // the bottom screen edge, and the bar floats just above the gesture handle or home indicator.
+      edges={inRail ? [] : ['top']}
     >
       <ScreenArtBackdrop baseColor={sidebarAppearance.background} area="sidebar" lightOverride={sidebarAppearance.light} />
       <View
@@ -1850,7 +1857,7 @@ export default function SessionsScreen({ navigation }: Props) {
         }}
         // Only where the Space row shows above the list: the classic list of a computer with Spaces.
         enabled={machine !== null && !extensionPanels.active && !unified.on && spaceItems.length > 0}
-        style={styles.listArea}
+        style={[styles.listArea, styles.listAreaToBottomEdge]}
         onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
       >
         {/* A sidebar extension's own mode takes the list's place, as on the desktop. */}
@@ -1865,7 +1872,7 @@ export default function SessionsScreen({ navigation }: Props) {
                     keyExtractor: unified.keyExtractor,
                     renderItem: unified.renderItem,
                     style: [styles.list, listEdges.scroll],
-                    contentContainerStyle: [styles.listContent, listEdges.content],
+                    contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
                     refreshControl: listRefreshControl,
                     ListHeaderComponent: triageHeader,
                     ListFooterComponent: listFooter,
@@ -1877,7 +1884,7 @@ export default function SessionsScreen({ navigation }: Props) {
               keyExtractor: (entry) => entry.listKey,
               renderItem: renderBlock,
               style: [styles.list, listEdges.scroll],
-              contentContainerStyle: [styles.listContent, listEdges.content],
+              contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
               refreshControl: listRefreshControl,
               ListHeaderComponent: (
                 <>
@@ -1911,15 +1918,15 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} bottom={12} />
+        <NoticeToast notice={notice} bottom={bottomBarClearance + 8} />
       </SpaceSwipe>
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.
       */}
       {/*
-        On iOS the bar's background runs to the bottom screen edge as iOS tab bars do; this screen
-        leaves the bottom safe area to it (SafeAreaView edges), and its items stay above the home indicator.
+        The bar floats over the list's bottom (SessionsBottomBar); its labels are one line and grow with the phone's
+        text size only up to BOTTOM_BAR_LABEL_MAX_SCALE, so none touches the bar's edge on a 360 pt phone.
       */}
       <SessionsBottomBar>
         <VoiceButton
@@ -1930,6 +1937,7 @@ export default function SessionsScreen({ navigation }: Props) {
           activeFill={false}
           label="Voice"
           labelStyle={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+          labelMaxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
         />
         <Pressable
           accessibilityRole="button"
@@ -1938,7 +1946,13 @@ export default function SessionsScreen({ navigation }: Props) {
           onPress={() => setSessionSearch({ kind: 'all' })}
         >
           <SearchGlyph size={20} color={sidebarAppearance.foreground} />
-          <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Search</Text>
+          <Text
+            style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+          >
+            Search
+          </Text>
         </Pressable>
         {/*
           Web Preview forwards a port from the selected machine, so it is
@@ -1954,7 +1968,13 @@ export default function SessionsScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('WebPreviewPorts', { machineId: machine.id })}
           >
             <WorldGlyph size={20} color={sidebarAppearance.foreground} />
-            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Web</Text>
+            <Text
+              style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+            >
+              Web
+            </Text>
           </Pressable>
         ) : null}
         {/*
@@ -1971,7 +1991,11 @@ export default function SessionsScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Usage', { machineId: machine.id })}
           >
             <GaugeGlyph size={20} color={sidebarAppearance.foreground} />
-            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]} numberOfLines={1}>
+            <Text
+              style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+            >
               {PanesCopy.usageType}
             </Text>
           </Pressable>
@@ -1983,7 +2007,14 @@ export default function SessionsScreen({ navigation }: Props) {
           onPress={() => navigation.navigate('Machines')}
         >
           <MachinesGlyph size={20} color={sidebarAppearance.foreground} />
-          <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Computers</Text>
+          {/* The button opens Computers (its spoken name stays that); the short label fits the floating bar (Q701). */}
+          <Text
+            style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+          >
+            Devices
+          </Text>
         </Pressable>
       </SessionsBottomBar>
       <ProgressOverlay visible={progress !== null} message={progress ?? ''} />

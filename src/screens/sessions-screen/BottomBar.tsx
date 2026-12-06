@@ -1,46 +1,141 @@
-import { useMemo, type ReactNode } from 'react';
-import { useAppearance, type Appearance } from '../../theme/useAppearance';
-
-import { Platform, StyleSheet, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Image, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
+
+import { useSettingsStore } from '../../settings/store';
+import { isKnownArtworkId, useArtworkSource } from '../../theme/artworks';
+import { combineArtTint } from '../../theme/ScreenArtBackdrop';
+import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 /** The height of the bar's items (58 pt). */
 export const BOTTOM_BAR_ITEMS_HEIGHT = 58;
 
 /**
- * The Sessions screen's bottom bar. On iOS, like iOS's own tab bars, its background runs to the bottom screen
- * edge: the screen leaves the bottom safe area to the bar, which adds the inset as padding below its items,
- * so the buttons and labels stay above the home indicator and no black strip shows under the bar. Android
- * keeps the bar as it was, above the screen's own bottom inset. Without an inset the bar is the 58 pt it was.
+ * How far a bar label may grow with the phone's text size. Five labels share a 336 pt bar on a 360 pt phone, so the
+ * longest ("Devices", about 41 pt at 11 pt) still fits its 67 pt slot with room at 1.4 times; past that a label would
+ * touch the bar's edge, as tab bars on both platforms keep their labels near their own size.
+ */
+export const BOTTOM_BAR_LABEL_MAX_SCALE = 1.4;
+
+/** The bar's gap to the screen's sides. */
+const SIDE_GAP = 12;
+const RADIUS = 22;
+/** Same blur as the Live page header's fallback (PageSheet), on the screen's own artwork. */
+const ART_BLUR = Platform.OS === 'ios' ? 30 : 25;
+
+/** The bar's distance from the bottom screen edge: just above the gesture handle or home indicator, 12 pt without one. */
+function barBottom(inset: number): number {
+  return Math.max(inset + 6, SIDE_GAP);
+}
+
+/** From the bottom screen edge to the bar's top: the room a list keeps free below its last row, and toasts start above. */
+export function useSessionsBottomBarClearance(): number {
+  return barBottom(useSafeAreaInsets().bottom) + BOTTOM_BAR_ITEMS_HEIGHT;
+}
+
+/**
+ * The Sessions screen's bottom bar: a rounded bar floating over the screen, inset from its sides and just above the
+ * gesture handle (Android) or home indicator (iPhone), while the screen's artwork runs on around and under it to every
+ * edge and the list scrolls behind it.
+ *
+ * CDXC:Sessions 2026-12-06 DECISION: The user picked option C, "Floating bar", of the phone bottom bar page (Q701),
+ * after "It's black when the rest of the screen is not black ... and I don't like how it's showing the theme background
+ * below the bar at the bottom". It supersedes the edge-to-edge bar (solid, above Android's bottom inset). Over an
+ * artwork the bar paints the artwork's blurred copy lined up with the screen's own, then its own colour (the theme's
+ * card colour with the artwork's dimming), as the desktop's floating pieces do (`floating_glass_backdrop`); without an
+ * artwork it is the solid card colour. Never a faint fill the list shows through. With the note "computers is too long
+ * ... let's make it shorter so doesn't touch", the Computers button reads "Devices".
  */
 export function SessionsBottomBar({ children }: { children: ReactNode }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  // Android: the screen keeps the bottom inset itself (SessionsScreen's safe area edges), as it always has.
-  const inset = useSafeAreaInsets().bottom;
-  const bottom = Platform.OS === 'ios' ? inset : 0;
+  const bottom = barBottom(useSafeAreaInsets().bottom);
+  const glass = useBarGlass(appearance);
+  // The screen's size, from the bar's own frame in it, so the blurred artwork lines up with the screen's artwork.
+  const [frame, setFrame] = useState<{ x: number; y: number; screenWidth: number; screenHeight: number } | null>(null);
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { x, y, width, height } = event.nativeEvent.layout;
+    const next = { x, y, screenWidth: x + width + SIDE_GAP, screenHeight: y + height + bottom };
+    setFrame((prev) =>
+      prev !== null &&
+      prev.x === next.x &&
+      prev.y === next.y &&
+      prev.screenWidth === next.screenWidth &&
+      prev.screenHeight === next.screenHeight
+        ? prev
+        : next,
+    );
+  };
   return (
-    <View
-      testID="sessions-bottom-bar"
-      style={[styles.bar, { height: BOTTOM_BAR_ITEMS_HEIGHT + bottom, paddingBottom: bottom }]}
-    >
-      {children}
+    <View testID="sessions-bottom-bar" style={[styles.bar, { bottom }]} onLayout={onLayout}>
+      <View style={styles.clip}>
+        {glass !== null && frame !== null ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Image
+              source={glass.source}
+              resizeMode="cover"
+              blurRadius={ART_BLUR}
+              fadeDuration={0}
+              style={{
+                position: 'absolute',
+                // The clip sits inside the bar's 1 pt border.
+                left: -frame.x - 1,
+                top: -frame.y - 1,
+                width: frame.screenWidth,
+                height: frame.screenHeight,
+              }}
+            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: glass.tint }]} />
+          </View>
+        ) : null}
+        {children}
+      </View>
     </View>
   );
 }
 
-const createStyles = (appearance: Appearance) => StyleSheet.create({
-  /*
-   * Option E's bottom bar (top-bar-buttons.html `.tb-bottom-bar`): 58pt of items, a hairline on top, #121212,
-   * edge to edge under the list (it reaches through the screen's 12pt padding, also at the bottom).
-   */
-  bar: {
-    flexDirection: 'row',
-    marginHorizontal: -12,
-    marginBottom: -12,
-    marginTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: appearance.border,
-    backgroundColor: appearance.background,
-  },
-});
+/** The screen's artwork and the bar's tint over it, or `null` without an artwork (the bar is then its solid colour). */
+function useBarGlass(appearance: Appearance) {
+  const light = appearance.light;
+  const art = useSettingsStore(
+    useShallow(({ settings }) => ({
+      enabled: settings.showHeaderArtworkBackdrop,
+      artId: light ? settings.windowArtLight : settings.windowArt,
+      dim: light ? settings.windowArtDimLight : settings.windowArtDim,
+    })),
+  );
+  const activeArtId = art.enabled && isKnownArtworkId(art.artId) ? art.artId : null;
+  const source = useArtworkSource(activeArtId);
+  const tint = useMemo(
+    () => combineArtTint(appearance.card, art.dim, light, 'sidebar'),
+    [appearance.card, art.dim, light],
+  );
+  return activeArtId !== null && source !== null ? { source, tint } : null;
+}
+
+const createStyles = (appearance: Appearance) =>
+  StyleSheet.create({
+    bar: {
+      position: 'absolute',
+      left: SIDE_GAP,
+      right: SIDE_GAP,
+      height: BOTTOM_BAR_ITEMS_HEIGHT,
+      borderRadius: RADIUS,
+      borderWidth: 1,
+      borderColor: appearance.border,
+      // Solid under the glass too, so the bar never lets the list show through while the artwork loads.
+      backgroundColor: appearance.card,
+      shadowColor: '#000000',
+      shadowOpacity: appearance.light ? 0.12 : 0.35,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 8,
+    },
+    clip: {
+      flex: 1,
+      flexDirection: 'row',
+      borderRadius: RADIUS - 1,
+      overflow: 'hidden',
+    },
+  });
