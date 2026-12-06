@@ -45,11 +45,12 @@ export type UnifiedCrew = {
   /** Its "N older threads" / "Hide older threads" row is drawn after its threads. */
   olderRow: boolean;
   badge: CoordinatorBadge;
-  /** While it is not open: the dots of every session under it, with its own. */
+  /** While it is not open: `teamStatus`. */
   foldedStatus: FoldedStatus;
   /**
-   * Open or not: the dots of every session under it, with its own (`RowNesting.teamStatus`; CDXC:Coordinators
-   * 2026-11-15, issue #618 Q3275). Not part of gx-core's port: the phone draws it on an unfolded crew.
+   * Open or not: what it draws in place of its own dot (`RowNesting.teamStatus`): a coordinator only the red dot while
+   * a worker under it waits on the user alone, a lead its linked sessions with its own (CDXC:Coordinators 2026-12-04
+   * in gx-core view.rs `SessionRow::is_worker`).
    */
   teamStatus: FoldedStatus;
   /** The focused session is under it and not drawn. */
@@ -322,14 +323,35 @@ export function nestUnifiedRows<S>(
       question: false,
       approval: false,
     };
+    // Never a worker's own dot, only the red one while it waits on the user alone (gx-core unified_sidebar/tree.rs).
     const teamStatus: FoldedStatus = { ...foldedStatus };
-    const stack: UnifiedRow<S>[] = [row];
+    let linked = false;
+    let workersNeedYou = false;
+    let workersWorking = false;
+    const stack: UnifiedRow<S>[] = [...row.threads];
     for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
-      if (next === row || next.session.threadState !== 'done') {
-        addFolded(teamStatus, next.session);
+      const thread = next.session;
+      if (thread.threadState !== 'done') {
+        if (staysUnderCoordinator(thread) && thread.isBrowser !== true) {
+          workersNeedYou ||= thread.needsUserOnly === true;
+          workersWorking ||= thread.threadState === 'working' || thread.activity === 'working';
+        } else {
+          addFolded(teamStatus, thread);
+          linked = true;
+        }
       }
       stack.push(...next.threads);
     }
+    if (linked) addFolded(teamStatus, row.session);
+    else if (workersWorking && !workersNeedYou) {
+      // The yellow dot while a worker under it works, unless its own dot is red or pink (gx-core
+      // `SessionRow::crew_working_dot`, CDXC:Coordinators 2026-12-05).
+      const own: FoldedStatus = { ...foldedStatus };
+      addFolded(own, row.session);
+      teamStatus.working = !own.approval && !own.question;
+    }
+    // No red dot while the crew badge is red: it says a worker waits for approval already (Q477).
+    teamStatus.approval ||= workersNeedYou && tally.approval === 0;
     if (!open) Object.assign(foldedStatus, teamStatus);
     row.crew = {
       key,

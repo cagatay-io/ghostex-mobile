@@ -52,13 +52,10 @@ import { trackUntouchedDraft } from '../../chat/native/untouchedDrafts';
 import { sessionOpensInChatView } from '../terminal-screen/session-lookups';
 import { cloudBoxOpenTarget } from '../../cloudBoxes/open';
 import {
-  killSessionAction,
-  lifecycleSessionAction,
   NONE,
   sessionTitle,
   type BulkSessionAction,
   type Overlay,
-  type ProjectContext,
   type SessionContext,
 } from './session-actions';
 
@@ -551,21 +548,6 @@ export function useSessionsScreenActions({
     return summary.sessions.filter((session) => projectKeyForSession(session) === header.projectKey);
   }, []);
 
-  const runProjectSessionsAction = useCallback(
-    async (ctx: ProjectContext, action: 'wake' | 'sleep' | 'kill'): Promise<void> => {
-      const sessions = sessionsForProject(ctx.machine, ctx.header);
-      await runBulkSessionActions(
-        ctx.machine,
-        sessions.map((session) =>
-          action === 'kill'
-            ? killSessionAction(session, 'phone.projectKillAll')
-            : lifecycleSessionAction(session, action === 'sleep'),
-        ),
-      );
-    },
-    [runBulkSessionActions, sessionsForProject],
-  );
-
   return {
     attach,
     attachCreated,
@@ -579,6 +561,5 @@ export function useSessionsScreenActions({
     runQuickAction,
     restoreRecentProject,
     sessionsForProject,
-    runProjectSessionsAction,
   };
 }

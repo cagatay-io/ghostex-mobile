@@ -34,8 +34,10 @@ import {
   type TextInputSelectionChangeEvent,
 } from 'react-native';
 
+import GhostexHardwareKeyView from '../../../../modules/ghostex-native/src/GhostexHardwareKeyView';
 import GhostexImageIntakeView from '../../../../modules/ghostex-native/src/GhostexImageIntakeView';
 import type { ComposerModelState } from '../../rust/composer';
+import { insertedRun, isLongPaste, LONG_PASTE_BYTES } from '../../rust/longPaste';
 import { uploadTokenOfPath, type UploadTokenState } from '../../rust/uploadTokens';
 import type { RustChat } from '../../rust/useRustChat';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -138,8 +140,17 @@ export const ComposerInput = forwardRef<
     onCaret: (caret: number) => void;
     /** Images the keyboard inserted or Paste put in (`GhostexImageIntakeView`, Android). */
     onImages: (event: { nativeEvent: unknown }) => void;
+    /** Whether a hardware keyboard's Return sends (false: Cmd/Ctrl+Return sends, Return adds a line). */
+    enterSends?: boolean;
+    /** Fired when the user presses the hardware keyboard send chord while this input is focused. */
+    onHardwareSend?: () => void;
     /** A quote pill was held (its words selected by a long press): its menu opens. */
     onHoldQuote?: (reference: ComposerReference) => void;
+    /**
+     * One edit put in text past the long-paste limit (`longPaste.ts`): `text` replaced `[start, end)` of `before`,
+     * the draft before it. The host takes it out again and attaches it as a file.
+     */
+    onLongPaste?: (text: string, before: string, start: number, end: number) => void;
   }
 >(function ComposerInput(
   {
@@ -156,7 +167,10 @@ export const ComposerInput = forwardRef<
     onTextChange,
     onCaret,
     onImages,
+    enterSends = true,
+    onHardwareSend,
     onHoldQuote,
+    onLongPaste,
   },
   ref,
 ) {
@@ -366,6 +380,17 @@ export const ComposerInput = forwardRef<
     onTextChange(result.text.draft);
     input.edited(result.text.draft, caretInDraft);
     onCaret(result.draftCaret);
+    // A paste past the long-paste limit (no keyboard types 32 KB in one edit): the host swaps it for a file.
+    if (onLongPaste !== undefined && result.text.draft.length - before.draft.length > LONG_PASTE_BYTES / 4) {
+      const run = insertedRun(before.draft, result.text.draft);
+      if (run !== null && isLongPaste(run.inserted)) {
+        const draftBefore = before.draft;
+        // After this edit has rendered: a replace made inside the text field's own change event is dropped by the
+        // field, which then keeps showing the pasted text although the draft holds the file's reference (seen on
+        // Android, a system Paste of 40 KB).
+        setTimeout(() => onLongPaste(run.inserted, draftBefore, run.start, run.end), 0);
+      }
+    }
   };
 
   const onSelectionChange = (event: TextInputSelectionChangeEvent): void => {
@@ -461,32 +486,34 @@ export const ComposerInput = forwardRef<
   // the hint shortens instead of wrapping or growing the box (the phone's "Hold the send or mic button for more...").
   const collapsedHint = draft.length === 0 ? (placeholder.split('\n')[0] ?? '') : null;
   const field_ = (
-    <GhostexImageIntakeView onImages={onImages}>
-      <TextInput
-        ref={field}
-        accessibilityLabel="Message composer"
-        multiline
-        scrollEnabled
-        {...(children === null ? { value: text.shown } : {})}
-        {...(forced !== undefined ? { selection: forced } : {})}
-        onChangeText={onChangeText}
-        onSelectionChange={onSelectionChange}
-        onFocus={() => input.focused()}
-        onBlur={() => input.blurred()}
-        placeholder=""
-        placeholderTextColor={P.placeholder}
-        keyboardAppearance={P.light ? 'light' : 'dark'}
-        autoCapitalize="sentences"
-        textAlignVertical="top"
-        style={[
-          styles.input,
-          collapsed ? styles.collapsed : { maxHeight, ...(minHeight !== undefined ? { minHeight } : {}) },
-        ]}
-        {...TEXT_DROPS}
-      >
-        {children}
-      </TextInput>
-    </GhostexImageIntakeView>
+    <GhostexHardwareKeyView enterSends={enterSends} onHardwareSend={onHardwareSend}>
+      <GhostexImageIntakeView onImages={onImages}>
+        <TextInput
+          ref={field}
+          accessibilityLabel="Message composer"
+          multiline
+          scrollEnabled
+          {...(children === null ? { value: text.shown } : {})}
+          {...(forced !== undefined ? { selection: forced } : {})}
+          onChangeText={onChangeText}
+          onSelectionChange={onSelectionChange}
+          onFocus={() => input.focused()}
+          onBlur={() => input.blurred()}
+          placeholder=""
+          placeholderTextColor={P.placeholder}
+          keyboardAppearance={P.light ? 'light' : 'dark'}
+          autoCapitalize="sentences"
+          textAlignVertical="top"
+          style={[
+            styles.input,
+            collapsed ? styles.collapsed : { maxHeight, ...(minHeight !== undefined ? { minHeight } : {}) },
+          ]}
+          {...TEXT_DROPS}
+        >
+          {children}
+        </TextInput>
+      </GhostexImageIntakeView>
+    </GhostexHardwareKeyView>
   );
   // The wrapper stays whether or not the hint shows, so typing the first character never remounts the field.
   return (

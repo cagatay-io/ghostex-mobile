@@ -159,14 +159,31 @@ export type ThemeColourSettings = {
   customSidebarTitlebarLightBackgroundTintColor: string;
   customSidebarTitlebarBackgroundDarknessPercent: number;
   customSidebarTitlebarLightBackgroundLightnessPercent: number;
+  /** Colourfulness of the Dark setup's sidebar and work area. */
   themeSidebarContrast: number;
   themeWorkAreaContrast: number;
+  /** The Light setup's own Colourfulness (the twins in ./setups.ts). */
+  themeSidebarContrastLight: number;
+  themeWorkAreaContrastLight: number;
   /** Optional per-appearance theme role overrides (Stage 1 `themeRoles`). */
   themeRoles?: ThemeRolesByAppearance;
 };
 
 type Channels = [number, number, number];
 const f32 = Math.fround;
+
+/** One setup's Colourfulness points: the sidebar's and the work area's (CDXC:Theming 2026-12-03 in ./setups.ts). */
+export function setupContrasts(
+  settings: Pick<
+    ThemeColourSettings,
+    'themeSidebarContrast' | 'themeWorkAreaContrast' | 'themeSidebarContrastLight' | 'themeWorkAreaContrastLight'
+  >,
+  light: boolean,
+): { sidebar: number; workArea: number } {
+  return light
+    ? { sidebar: settings.themeSidebarContrastLight, workArea: settings.themeWorkAreaContrastLight }
+    : { sidebar: settings.themeSidebarContrast, workArea: settings.themeWorkAreaContrast };
+}
 
 /** Rust `f64::round`: half away from zero (JS `Math.round` rounds half toward +infinity). */
 function roundAway(value: number): number {
@@ -440,7 +457,7 @@ function rawControls(settings: ThemeColourSettings, light: boolean): { depth: nu
       };
     }
     const square = LIGHT_SQUARES.find(([id]) => id === settings.lightThemePreset) ?? LIGHT_SQUARES[0];
-    return { depth: square[1] + depthPoints(settings.themeSidebarContrast), tint: square[2] };
+    return { depth: square[1] + depthPoints(settings.themeSidebarContrastLight), tint: square[2] };
   }
   if (settings.darkThemePreset === 'custom') {
     return {
@@ -492,10 +509,11 @@ export type ThemeAreaColours = {
 export function resolveThemeAreas(settings: ThemeColourSettings, light: boolean): ThemeAreaColours {
   const { depth, tint } = rawControls(settings, light);
   const clampArea = light ? clampLightThemeDepth : clampDarkThemeDepth;
-  const delta = depthPoints(settings.themeWorkAreaContrast) - depthPoints(settings.themeSidebarContrast);
+  const contrasts = setupContrasts(settings, light);
+  const delta = depthPoints(contrasts.workArea) - depthPoints(contrasts.sidebar);
   const isCustom = light ? settings.lightThemePreset === 'custom' : settings.darkThemePreset === 'custom';
-  const sidebarFade = fullColourFade(settings.themeSidebarContrast);
-  const workFade = fullColourFade(settings.themeWorkAreaContrast);
+  const sidebarFade = fullColourFade(contrasts.sidebar);
+  const workFade = fullColourFade(contrasts.workArea);
   const sidebar = isCustom
     ? chromeTowardFull(light, clampArea(depth), tint, sidebarFade)
     : chromeTowardFullSubtle(light, clampArea(depth), tint, sidebarFade, SUBTLE_SIDEBAR_MAX_CHROMA);
@@ -588,44 +606,6 @@ export function themeSquares(light: boolean): readonly ThemeSquare[] {
   });
 }
 
-/** `paired_preset`: the matching square in the other appearance (Black and White swap); Custom has none. */
-export function pairedThemeSquare(fromDark: boolean, preset: string): string | null {
-  if (preset === 'custom') return null;
-  if (fromDark && preset === 'black') return 'white';
-  if (!fromDark && preset === 'white') return 'black';
-  return preset;
-}
-
-/** Whether the other appearance still shows the matching square of this one's. */
-export function themeColoursPaired(settings: ThemeColourSettings, dark: boolean): boolean {
-  const own = dark ? settings.darkThemePreset : settings.lightThemePreset;
-  const other = dark ? settings.lightThemePreset : settings.darkThemePreset;
-  return own !== 'custom' && pairedThemeSquare(dark, own) === other;
-}
-
-/**
- * `select_preset`: picking `preset` (a square or `custom`) for one appearance, and the matching square for the other
- * while it still follows: it matched, and its colour was not picked on purpose on the page (`otherPicked`).
- */
-export function themeColourPatch(
-  settings: ThemeColourSettings,
-  dark: boolean,
-  preset: DarkThemePreset | LightThemePreset,
-  otherPicked: boolean,
-): Pick<Partial<ThemeColourSettings>, 'darkThemePreset' | 'lightThemePreset'> {
-  const follow = !otherPicked && themeColoursPaired(settings, dark) ? pairedThemeSquare(dark, preset) : null;
-  if (dark) {
-    return {
-      darkThemePreset: preset as DarkThemePreset,
-      ...(follow !== null ? { lightThemePreset: follow as LightThemePreset } : {}),
-    };
-  }
-  return {
-    lightThemePreset: preset as LightThemePreset,
-    ...(follow !== null ? { darkThemePreset: follow as DarkThemePreset } : {}),
-  };
-}
-
 /** The contrast points Colourfulness position `position` sets (0 Subtle ... 56 Full). */
 export function colourfulnessPoints(position: number): number {
   return THEME_CONTRAST_MAX_POINTS - clamp(Math.round(position), 0, COLOURFULNESS_LAST_POSITION) * 0.5;
@@ -643,10 +623,11 @@ export function colourfulnessDisplayStep(points: number): number {
   return clamp(roundAway((THEME_CONTRAST_MAX_POINTS - points) / 0.5), 0, COLOURFULNESS_LAST_POSITION);
 }
 
-/** `colourfulnessStepIndex`: the one position both areas share, or null once they are set apart. */
-export function colourfulnessStepIndex(settings: ThemeColourSettings): number | null {
-  if (settings.themeSidebarContrast !== settings.themeWorkAreaContrast) return null;
-  return colourfulnessStepForPoints(settings.themeSidebarContrast);
+/** `colourfulnessStepIndex`: the one position both areas of the `light` setup share, or null once they are set apart. */
+export function colourfulnessStepIndex(settings: ThemeColourSettings, light: boolean): number | null {
+  const { sidebar, workArea } = setupContrasts(settings, light);
+  if (sidebar !== workArea) return null;
+  return colourfulnessStepForPoints(sidebar);
 }
 
 /** The named points (`COLOURFULNESS`). */
@@ -671,33 +652,50 @@ export function colourfulnessName(points: number): string {
 export type ColourfulnessPatch = {
   themeSidebarContrast?: number;
   themeWorkAreaContrast?: number;
+  themeSidebarContrastLight?: number;
+  themeWorkAreaContrastLight?: number;
   customSidebarTitlebarBackgroundDarknessPercent?: number;
   customSidebarTitlebarLightBackgroundLightnessPercent?: number;
 };
 
-/** `colourfulness_patch`: both contrasts, and both custom depths moved in step from the default 96 (Vivid at most). */
-export function colourfulnessPatch(position: number): Required<ColourfulnessPatch> {
+/**
+ * `colourfulness_patch` for the `light` setup or the dark one: that setup's two contrasts, and its custom depth moved
+ * in step from the default 96 (Vivid at most). The other setup is left as it is (CDXC:Theming 2026-12-03 in
+ * ./setups.ts).
+ */
+export function colourfulnessPatch(position: number, light: boolean): ColourfulnessPatch {
   const points = colourfulnessPoints(position);
   const step = depthPoints(points);
   const half = (value: number, min: number): number => clamp(roundAway(value * 2) / 2, min, MAX_THEME_DEPTH);
-  return {
-    themeSidebarContrast: points,
-    themeWorkAreaContrast: points,
-    customSidebarTitlebarBackgroundDarknessPercent: half(DEFAULT_THEME_DEPTH + step, MIN_DARK_THEME_DEPTH),
-    customSidebarTitlebarLightBackgroundLightnessPercent: half(DEFAULT_THEME_DEPTH + step, MIN_LIGHT_THEME_DEPTH),
-  };
+  return light
+    ? {
+        themeSidebarContrastLight: points,
+        themeWorkAreaContrastLight: points,
+        customSidebarTitlebarLightBackgroundLightnessPercent: half(DEFAULT_THEME_DEPTH + step, MIN_LIGHT_THEME_DEPTH),
+      }
+    : {
+        themeSidebarContrast: points,
+        themeWorkAreaContrast: points,
+        customSidebarTitlebarBackgroundDarknessPercent: half(DEFAULT_THEME_DEPTH + step, MIN_DARK_THEME_DEPTH),
+      };
 }
 
 /**
- * `area_colourfulness_patch`, the two separate sliders: the sidebar's writes its contrast and both custom depths, the
- * work area's only its contrast. Joining them again writes `colourfulnessPatch`.
+ * `area_colourfulness_patch`, the two separate sliders of one setup: the sidebar's writes its contrast and the setup's
+ * custom depth, the work area's only its contrast. Joining them again writes `colourfulnessPatch`.
  */
 export function areaColourfulnessPatch(
-  key: 'themeSidebarContrast' | 'themeWorkAreaContrast',
+  area: 'sidebar' | 'workArea',
   position: number,
+  light: boolean,
 ): ColourfulnessPatch {
-  if (key === 'themeWorkAreaContrast') return { themeWorkAreaContrast: colourfulnessPoints(position) };
-  const { themeWorkAreaContrast: _work, ...sidebar } = colourfulnessPatch(position);
+  const points = colourfulnessPoints(position);
+  if (area === 'workArea') return light ? { themeWorkAreaContrastLight: points } : { themeWorkAreaContrast: points };
+  const {
+    themeWorkAreaContrast: _work,
+    themeWorkAreaContrastLight: _workLight,
+    ...sidebar
+  } = colourfulnessPatch(position, light);
   return sidebar;
 }
 

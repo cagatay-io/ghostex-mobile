@@ -14,7 +14,8 @@ export type ScanFailure = {
   waitedMs?: number;
 };
 
-export type FailureText = { title: string; body: string; details: string | null };
+/** `sshDetails`: the screen also offers Use SSH details (PairingFailureView). */
+export type FailureText = { title: string; body: string; details: string | null; sshDetails?: boolean };
 
 export function failureText(failure: ScanFailure): FailureText {
   const copy = PairingCopy.failure;
@@ -40,6 +41,13 @@ export function failureText(failure: ScanFailure): FailureText {
       return { title: copy.computerTooOld.title, body: message, details: null };
     case 'unreachable':
       return { title: copy.unreachable.title(computer), body: copy.unreachable.body, details: message };
+    case 'notFinished':
+      return {
+        title: copy.notFinished.title(computer),
+        body: copy.notFinished.body(computer),
+        details: message,
+        sshDetails: true,
+      };
     case 'rejected':
       // gxserver's refusals (too many tries, a declined administrator prompt) are written for the person.
       return { title: copy.rejected.title(computer), body: message, details: null };

@@ -17,6 +17,7 @@ import {
   type SessionMenuLayout,
   type SessionMenuMake,
 } from '../../../session-menu/layout';
+import { commandConfirmsInPlace } from '../../../screens/sessions-screen/confirm-commands';
 import type { SidebarMenuItem } from '../../../screens/sessions-screen/sidebar-menus';
 
 /** The toolbar controls in desktop's order, which is also the order they fold into More actions
@@ -343,7 +344,11 @@ export function sessionMenuRows(
     if (command.type === 'coordinatorSessionAction' && command.action === 'viewPlaybook') {
       return { ...row, command: { type: 'host', action: 'viewPlaybook' } };
     }
-    return { ...row, command: { type: 'host', action: 'sessionMenu', menuCommand: command, ...target } };
+    return {
+      ...row,
+      ...(commandConfirmsInPlace(command) ? { confirm: true } : {}),
+      command: { type: 'host', action: 'sessionMenu', menuCommand: command, ...target },
+    };
   });
 }
 
@@ -352,6 +357,8 @@ const CHAT_MENU_MAKE: SessionMenuMake<MenuRow> = {
   separator: () => ({ separator: true }),
   tiles: (tiles) => ({ tiles }),
   more: (label, icon, children) => ({ label, iconPath: iconPathOf(icon), children }),
+  // A group of More (Write, Files and code, Chat): a heading over a grid of tiles (MenuSheet `grid`).
+  group: (label, rows) => ({ group: label, grid: rows }),
   isSeparator: (row) => row.separator === true,
 };
 
@@ -585,10 +592,6 @@ export function moreActionsRows({
           ),
         ];
       }
-      case 'promptEditor':
-        // Prompt Editor writes the next message in a full-screen sheet; the core leaves it out of this menu for the
-        // desktop, whose chat box has its own button, which the phone's has not.
-        return hostRow(id);
       case 'catchUp':
         /**
          * CDXC:SessionChat 2026-10-17 DECISION:
@@ -601,8 +604,10 @@ export function moreActionsRows({
       case 'files':
       case 'changes':
       case 'newTerminal':
-      case 'killSession':
         return hostRow(id);
+      case 'killSession':
+        // Asks "Are you sure?" on its own row (MenuSheet's `confirm`), then the screen kills at once.
+        return hostRow(id, { confirm: true });
       case 'stashPrompt': {
         // Stash Prompt stashes the draft, or opens Saved prompts from an empty chat box (actions.rs
         // `stash_menu_row`). The stash count is the row's `badge`, a circle after the label (user, 2026-10-22).

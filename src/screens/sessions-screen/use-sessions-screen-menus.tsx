@@ -8,7 +8,6 @@
  */
 
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
-import { plural } from '../../plural';
 import { unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
 import { snoozeWakeAt } from '../../contract/unified/snooze';
 import { useCallback, useRef, useState } from 'react';
@@ -24,7 +23,7 @@ import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { isSessionChatSupportedAgent } from '../../chat/session-chat-helpers';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { loadCoordinatorPlaybook as loadPlaybook } from './CoordinatorPlaybookSheet';
-import { type ContextMenuItem } from '../../components/sessions/ContextMenu';
+import { type ContextMenuItem, type MenuAnchor } from '../../components/sessions/ContextMenu';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
@@ -37,6 +36,7 @@ import {
   ChevronDownGlyph,
   ClockGlyph,
   CrewGlyph,
+  DownloadGlyph,
   ExitGlyph,
   EyeOffGlyph,
   InfoGlyph,
@@ -44,6 +44,7 @@ import {
   LinkGlyph,
   ListGlyph,
   MessageCircleGlyph,
+  MoreGlyph,
   MessagePlusGlyph,
   NoteGlyph,
   PaletteGlyph,
@@ -60,6 +61,7 @@ import {
   WorldGlyph,
   XGlyph,
 } from '../../components/sessions/icons';
+import { agentDefaultsFor } from '../../agents/agentDefaults';
 import { resolveAgentChoice, type AgentChoiceContext, type AgentChoices } from '../../components/sessions/agentChoice';
 import { useLauncherStore, lastActionKey } from '../../components/sessions/launcherStore';
 import {
@@ -107,7 +109,17 @@ import {
   type GhostexAgentLauncher,
   type GhostexSession,
 } from '../../contract/mobileSummary';
-import { AutomationsCopy, ConnectionsCopy, DocsCopy, FeedbackCopy, LinksCopy, ProgressCopy, StripCopy, WebPreviewCopy } from '../../copy';
+import {
+  AutomationsCopy,
+  ConnectionsCopy,
+  DocsCopy,
+  FeedbackCopy,
+  ImportChatsCopy,
+  LinksCopy,
+  ProgressCopy,
+  StripCopy,
+  WebPreviewCopy,
+} from '../../copy';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
 import { useInventoryStore } from '../../inventory/store';
 import {
@@ -134,6 +146,7 @@ import type { ExportedTranscript } from '../terminal-screen/session-lookups';
 import {
   cancelDelayedSendSessionAction,
   closeAfterDoneSessionAction,
+  closeSessionAction,
   closeSessionActionFrom,
   lifecycleSessionAction,
   NONE,
@@ -152,7 +165,6 @@ import {
   type ProjectContext,
   type SessionContext,
 } from './session-actions';
-import { coordinatorsClosingLine } from './close-confirm';
 import { NEW_ORCHESTRATOR_BENEFITS, coordinatorAgentWarnings, type NewCoordinatorPick } from './NewCoordinatorSheet';
 import type { CreationRefusal } from './use-sessions-screen-actions';
 import {
@@ -169,7 +181,6 @@ import {
   COPY_NOTICES,
   copyWithNotice,
   makeCoordinator as makeCoordinatorWith,
-  makeCoordinatorConfirm,
   makeMainCoordinator as makeMainCoordinatorWith,
   resolveCoordinatorThread as resolveCoordinatorThreadWith,
   sleepInactiveCoordinatorThreads as sleepInactiveCoordinatorThreadsWith,
@@ -388,10 +399,6 @@ export function useSessionsScreenMenus({
     summaryFor(machineId)?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
 
   /** A session a menu command names, which must still be on the machine. */
-  /** Every session the phone lists for a computer, for the Close dialogs' thread counts. */
-  const machineSessions = (machine: MachineRecord): GhostexSession[] =>
-    useInventoryStore.getState().inventoriesByMachineId[machine.id]?.summary?.sessions ?? [];
-
   const menuSession = (machine: MachineRecord, sessionId: string): GhostexSession => {
     const session = sessionById(machine.id, sessionId);
     if (session === null) throw new Error('That session is no longer on the computer.');
@@ -690,20 +697,21 @@ export function useSessionsScreenMenus({
       if (scope.project === undefined) throw new Error(`Menu message ${message.type} needs a project.`);
       return scope.project;
     };
+    // Close, Close Below, Close Inactive, Remove Worktree and Make Coordinator asked "Are you sure?" on their own
+    // row already (./confirm-commands.ts), so they act at once.
     switch (message.type) {
-      case 'closeSession':
-        setOverlay({ kind: 'closeConfirm', ctx: requireSession() });
-        return;
-      case 'closeSessions': {
-        const ctx = requireSession();
-        const sessions = message.sessionIds.map((sessionId) => menuSession(machine, sessionId));
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close sessions below?',
-          body: `This stops ${plural(sessions.length, 'session', 'sessions')} below ${sessionTitle(ctx.item.session)} on the connected machine.${coordinatorsClosingLine(sessions, machineSessions(machine))}`,
-          confirmLabel: 'Close',
-          run: () => void runBulkSessionActions(machine, sessions.map(closeSessionActionFrom('phone.closeBelow'))),
+      case 'closeSession': {
+        const action = closeSessionAction(requireSession().item.session, 'phone.sessionMenu');
+        void runSessionCommand(machine, action.command, {
+          closeWarmSessionId: action.sessionId,
+          optimisticChange: action.optimisticChange,
         });
+        return;
+      }
+      case 'closeSessions': {
+        requireSession();
+        const sessions = message.sessionIds.map((sessionId) => menuSession(machine, sessionId));
+        void runBulkSessionActions(machine, sessions.map(closeSessionActionFrom('phone.closeBelow')));
         return;
       }
       case 'setSessionsSleeping':
@@ -727,11 +735,8 @@ export function useSessionsScreenMenus({
         return;
       case 'makeCoordinator': {
         const { session } = requireSession().item;
-        setOverlay({
-          kind: 'confirmAction',
-          ...makeCoordinatorConfirm(session),
-          run: () => void makeCoordinator(machine, session),
-        });
+        setOverlay(NONE);
+        void makeCoordinator(machine, session);
         return;
       }
       case 'sleepInactiveCoordinatorThreads':
@@ -759,13 +764,7 @@ export function useSessionsScreenMenus({
       }
       case 'removeWorkspaceProjectForGroup': {
         const { header } = requireProject();
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Remove worktree?',
-          body: `This removes the ${header.title} project from Ghostex on the computer. Its folder is not deleted.`,
-          confirmLabel: 'Remove',
-          run: () => void runSessionCommand(machine, removeProjectCommand(header.projectId)),
-        });
+        void runSessionCommand(machine, removeProjectCommand(header.projectId));
         return;
       }
       case 'wakeProjectSleepingSessions': {
@@ -801,13 +800,7 @@ export function useSessionsScreenMenus({
       case 'closeInactiveProjectSessions': {
         const { header } = requireProject();
         const inactive = sessionsForProject(machine, header).filter(isInactiveSession);
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close inactive sessions?',
-          body: `This stops ${plural(inactive.length, 'inactive session', 'inactive sessions')} in ${header.title} on the connected machine.${coordinatorsClosingLine(inactive, machineSessions(machine))}`,
-          confirmLabel: 'Close',
-          run: () => void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive'))),
-        });
+        void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive')));
         return;
       }
       default: {
@@ -1097,10 +1090,6 @@ export function useSessionsScreenMenus({
   const runProjectOwn = (ctx: ProjectContext, action: ProjectOwnAction): void => {
     const { header } = ctx;
     switch (action) {
-      case 'newTerminal':
-        setOverlay(NONE);
-        createProjectTerminal(ctx);
-        return;
       case 'projectActions':
         setOverlay({ kind: 'actionsMenu', ctx });
         return;
@@ -1145,7 +1134,7 @@ export function useSessionsScreenMenus({
    * `buildProjectMenu`), with the phone's own rows in their places.
    *
    * CDXC:Sessions 2026-10-08 DECISION:
-   * User: "move almost all of the buttons that appear next to an expanded project into the 3 dots menu; just keep the agent picker one and the new agent one." The project's quick actions and New Terminal used to be header buttons; since Q4313 (2026-11-20, gx-core sidebar_menu/layout.rs) they are this menu's tiles. (Its Show fewer sessions row went with the compact list on 2026-10-13, CDXC:Projects in contract/grouping.ts.)
+   * User: "move almost all of the buttons that appear next to an expanded project into the 3 dots menu; just keep the agent picker one and the new agent one." The project's quick actions used to be header buttons; they are this menu's Actions… row. New Terminal stays the header's own button and is not in this menu (CDXC:ContextMenus 2026-12-06 in gx-core sidebar_menu/layout.rs: "Remove terminal button from here please"). (Its Show fewer sessions row went with the compact list on 2026-10-13, CDXC:Projects in contract/grouping.ts.)
    */
   const projectMenuView = (
     ctx: ProjectContext,
@@ -1180,7 +1169,6 @@ export function useSessionsScreenMenus({
     // Ghostex AI's project options start no work in the home folder (Q5299, gx-core sidebar_menu/header.rs).
     const home = header.isHome === true;
     const own: ProjectOwnAction[] = ['projectDetails', 'moveProjectUp', 'moveProjectDown', 'refreshSessions'];
-    if (!home) own.unshift('newTerminal');
     if (!home && actionsEntryOf(ctx) !== null) own.push('projectActions');
     if (header.projectId.length > 0 && header.projectPath.length > 0) own.push('files');
     if (header.projectId.length > 0) own.push('automations');
@@ -1313,14 +1301,8 @@ export function useSessionsScreenMenus({
       label: 'Delete group',
       icon: <TrashGlyph size={14} color={dangerIconColor} />,
       destructive: true,
-      onPress: () =>
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Delete group?',
-          body: `This removes the ${ctx.header.title} group. Its projects stay in the sidebar.`,
-          confirmLabel: 'Delete',
-          run: () => runCollectionsUpdate(ctx.machine, stateWithoutCollection(state, ctx.header.collectionId)),
-        }),
+      confirm: true,
+      onPress: () => runCollectionsUpdate(ctx.machine, stateWithoutCollection(state, ctx.header.collectionId)),
     });
     items.push({
       kind: 'item',
@@ -1329,14 +1311,8 @@ export function useSessionsScreenMenus({
       icon: <XGlyph size={14} color={dangerIconColor} />,
       destructive: true,
       disabled: sessions.length === 0,
-      onPress: () =>
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close all sessions?',
-          body: `This stops ${plural(sessions.length, 'session', 'sessions')} in ${ctx.header.title} on the connected machine.${coordinatorsClosingLine(sessions, machineSessions(ctx.machine))}`,
-          confirmLabel: 'Close',
-          run: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeAll'))),
-        }),
+      confirm: true,
+      onPress: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeAll'))),
     });
     return items;
   };
@@ -1412,14 +1388,8 @@ export function useSessionsScreenMenus({
       icon: <XGlyph size={14} color={dangerIconColor} />,
       destructive: true,
       disabled: sessions.length === 0,
-      onPress: () =>
-        setOverlay({
-          kind: 'confirmAction',
-          title: 'Close group?',
-          body: `This stops ${plural(sessions.length, 'session', 'sessions')} in ${ctx.item.title} on the connected machine.${coordinatorsClosingLine(sessions, machineSessions(ctx.machine))}`,
-          confirmLabel: 'Close Group',
-          run: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeGroup'))),
-        }),
+      confirm: true,
+      onPress: () => void runBulkSessionActions(ctx.machine, sessions.map(closeSessionActionFrom('phone.closeGroup'))),
     });
     return items;
   };
@@ -1465,14 +1435,8 @@ export function useSessionsScreenMenus({
         icon: <XGlyph size={14} color={dangerIconColor} />,
         destructive: true,
         disabled: parked.length === 0,
-        onPress: () =>
-          setOverlay({
-            kind: 'confirmAction',
-            title: 'Close parked sessions?',
-            body: `This stops ${plural(parked.length, 'parked session', 'parked sessions')} on the connected machine.`,
-            confirmLabel: 'Close',
-            run: () => void runBulkSessionActions(ctx.machine, parked.map(closeSessionActionFrom('phone.closeParked'))),
-          }),
+        confirm: true,
+        onPress: () => void runBulkSessionActions(ctx.machine, parked.map(closeSessionActionFrom('phone.closeParked'))),
       },
     ];
   };
@@ -1665,13 +1629,17 @@ export function useSessionsScreenMenus({
   };
 
   /**
-   * Header hamburger menu: app-level actions and Recent Projects, which moved
-   * here from its full-width sessions-list button. Machine-scoped actions are
-   * available only when the selected machine has the required data. Logout
-   * closes the app and its live connections, which only Android lets an app do.
+   * Header hamburger menu: the everyday rows, then More and Logout. Machine-scoped
+   * actions are available only when the selected machine has the required data.
+   * Logout closes the app and its live connections, which only Android lets an app do.
+   *
+   * CDXC:RemoteMachines 2026-12-06 DECISION:
+   * User (phone menus survey, Q669 B): "six everyday rows, the rest under More, then Logout". Sort & Filter (with
+   * Computers when every computer shows), Search Prompts, Add Project, Recent Projects and Settings stay on top; More
+   * holds Automations, Import from computer, Links, Send Bug / Feedback and Logs (`appMenuMoreItems`). The user chose
+   * knowingly to move Import from computer into More, superseding its place after Recent Projects (Q6017).
    */
-  const appMenuItems = (target: MachineRecord | null): ContextMenuItem[] => {
-    const automationsTarget = target ?? enabledMachines(useMachinesStore.getState())[0] ?? null;
+  const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [
       {
         kind: 'item',
@@ -1683,18 +1651,6 @@ export function useSessionsScreenMenus({
           if (target === null) return;
           setOverlay(NONE);
           navigation.navigate('FindPrompts', { machineId: target.id });
-        },
-      },
-      {
-        kind: 'item',
-        key: 'automations',
-        label: AutomationsCopy.menuLabel,
-        icon: <ClockGlyph size={14} color={menuIconColor} />,
-        disabled: automationsTarget === null,
-        onPress: () => {
-          if (automationsTarget === null) return;
-          setOverlay(NONE);
-          navigation.navigate('Automations', { machineId: automationsTarget.id });
         },
       },
     ];
@@ -1720,15 +1676,6 @@ export function useSessionsScreenMenus({
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       });
     }
-    // CDXC:Sidebar 2026-11-22 SEE-ALSO: src/links/links.ts; the desktop's links stand in its sidebar ⋯ menu, the phone's here.
-    items.push({
-      kind: 'item',
-      key: 'links',
-      label: LinksCopy.menuLabel,
-      icon: <LinkGlyph size={14} color={menuIconColor} />,
-      submenu: true,
-      onPress: () => setOverlay({ kind: 'links' }),
-    });
     items.push({
       kind: 'item',
       key: 'settings',
@@ -1739,6 +1686,70 @@ export function useSessionsScreenMenus({
         navigation.navigate('Settings');
       },
     });
+    items.push({
+      kind: 'item',
+      key: 'more',
+      label: 'More',
+      icon: <MoreGlyph size={14} color={menuIconColor} />,
+      submenu: true,
+      onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
+    });
+    if (Platform.OS === 'android') {
+      items.push({ kind: 'separator', key: 'sep-1' });
+      items.push({
+        kind: 'item',
+        key: 'logout',
+        label: 'Logout',
+        icon: <ExitGlyph size={14} color={menuIconColor} />,
+        destructive: true,
+        confirm: true,
+        onPress: () => void GhostexNative.quitApp(),
+      });
+    }
+    return items;
+  };
+
+  /** The ☰ menu's More (Q669 B, see `appMenuItems`): the rows used less often. */
+  const appMenuMoreItems = (target: MachineRecord | null): ContextMenuItem[] => {
+    const automationsTarget = target ?? enabledMachines(useMachinesStore.getState())[0] ?? null;
+    const items: ContextMenuItem[] = [
+      {
+        kind: 'item',
+        key: 'automations',
+        label: AutomationsCopy.menuLabel,
+        icon: <ClockGlyph size={14} color={menuIconColor} />,
+        disabled: automationsTarget === null,
+        onPress: () => {
+          if (automationsTarget === null) return;
+          setOverlay(NONE);
+          navigation.navigate('Automations', { machineId: automationsTarget.id });
+        },
+      },
+    ];
+    // CDXC:ChatImport 2026-12-06 DECISION: Import from computer is in the ☰ menu's More (Q669 B, chosen knowingly over
+    // its place after Recent Projects, Q6017), shown only while a computer is picked, since the import runs on that computer.
+    if (target !== null) {
+      items.push({
+        kind: 'item',
+        key: 'import-chats',
+        label: ImportChatsCopy.menuLabel,
+        icon: <DownloadGlyph size={14} color={menuIconColor} />,
+        onPress: () => {
+          setOverlay(NONE);
+          navigation.navigate('ImportChats', { machineId: target.id });
+        },
+      });
+    }
+    // CDXC:Sidebar 2026-11-22 SEE-ALSO: src/links/links.ts; the desktop's links stand in its sidebar ⋯ menu, the phone's here.
+    items.push({
+      kind: 'item',
+      key: 'links',
+      label: LinksCopy.menuLabel,
+      icon: <LinkGlyph size={14} color={menuIconColor} />,
+      submenu: true,
+      onPress: () => setOverlay({ kind: 'links' }),
+    });
+    items.push({ kind: 'separator', key: 'sep-help' });
     // CDXC:Feedback 2026-10-16 SEE-ALSO: the phone's place for Send Bug / Feedback (src/screens/FeedbackScreen.tsx).
     items.push({
       kind: 'item',
@@ -1750,7 +1761,7 @@ export function useSessionsScreenMenus({
         navigation.navigate('Feedback', target === null ? undefined : { machineId: target.id });
       },
     });
-    // CDXC:RemoteMachines 2026-11-12 DECISION: the user put Logs in the ☰ menu too (Q2737), once the Sessions status line that opened them went.
+    // CDXC:RemoteMachines 2026-11-12 DECISION: the user put Logs in the ☰ menu too (Q2737), once the Sessions status line that opened them went. Since Q669 B it is one level down, under More.
     items.push({
       kind: 'item',
       key: 'logs',
@@ -1758,34 +1769,19 @@ export function useSessionsScreenMenus({
       icon: <ListGlyph size={14} color={menuIconColor} />,
       onPress: () => setOverlay({ kind: 'logs' }),
     });
-    if (Platform.OS === 'android') {
-      items.push({ kind: 'separator', key: 'sep-1' });
-      items.push({
-        kind: 'item',
-        key: 'logout',
-        label: 'Logout',
-        icon: <ExitGlyph size={14} color={menuIconColor} />,
-        destructive: true,
-        onPress: () =>
-          setOverlay({
-            kind: 'confirmAction',
-            title: 'Quit Ghostex?',
-            body: 'This fully closes Ghostex and all active mobile terminal connections.',
-            confirmLabel: 'Quit',
-            run: () => void GhostexNative.quitApp(),
-          }),
-      });
-    }
     return items;
   };
 
   // Desktop agent split-button + actions button menus -----------------------
 
-  /** The agent a project's button starts: its remembered pick while offered, else the last pick, else the first agent. */
+  /**
+   * The agent a project's button starts: its remembered pick while offered, else the last pick, else the computer's
+   * default agent, then Claude (src/agents/agentDefaults.ts).
+   */
   const resolvePrimaryAgent = useCallback(
     (header: ProjectHeaderItem): GhostexAgentLauncher | null => {
       const { scope, place } = agentChoiceContext(header.machineId, header.projectId);
-      return resolveAgentChoice(header.agents, agentChoices, scope, place);
+      return resolveAgentChoice(header.agents, agentChoices, scope, place, agentDefaultsFor(header.machineId));
     },
     [agentChoiceContext, agentChoices],
   );
@@ -1937,6 +1933,37 @@ export function useSessionsScreenMenus({
     } else {
       setOverlay({ kind: 'agentMenu', ctx: resolved });
     }
+    return true;
+  };
+
+  /**
+   * After pairing (use-pairing-landing.ts): an empty Native Chat draft on that computer only, in its No project, else
+   * its top project, on the agent New session would pick. It starts nothing and opens no menu: false (stay on
+   * Sessions) when the computer has no project to start in, no agent to start, or the agent would open in a terminal.
+   */
+  const openPairingChat = (machineId: string): boolean => {
+    const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId) ?? null;
+    const inventory = useInventoryStore.getState().inventoriesByMachineId[machineId];
+    const summary = inventory?.summary ?? null;
+    if (machine === null || summary === null || (inventory?.lastError ?? null) !== null) return false;
+    const headerOf = (projectId: string): ProjectHeaderItem | null =>
+      projectHeaderOf(machineId, summary, projectId, { throughCollections: true });
+    const homeId = noProjectIdIn(summary);
+    let header = homeId === null ? null : headerOf(homeId);
+    if (header === null) {
+      const target = unifiedNewSessionTarget({ repos: [] }, projectChoicesNow(machineId), null);
+      if (target === null || target.machineId !== machineId) return false;
+      header = headerOf(target.projectId);
+    }
+    if (header === null || header.projectId.length === 0) return false;
+    const agent = resolvePrimaryAgent(header);
+    if (agent === null) return false;
+    const agentName = agent.name !== undefined && agent.name.length > 0 ? agent.name : agent.agentId;
+    const opensInChat =
+      useSettingsStore.getState().settings.preferredAgentInterface === 'chat' &&
+      isSessionChatSupportedAgent(resolveAgentIconId(agent.icon, agentName));
+    if (!opensInChat) return false;
+    launchAgent(machine, header, agent);
     return true;
   };
 
@@ -2101,7 +2128,7 @@ export function useSessionsScreenMenus({
     ];
   };
 
-  /** A new terminal session in the project: the header's New Terminal button and the project menu's Create Terminal row. */
+  /** A new terminal session in the project: the header's New Terminal button and the agent menu's Terminal row. */
   const createProjectTerminal = (ctx: ProjectContext): void => {
     const { header } = ctx;
     // As an agent launch does: the project's machine and Recent, and a Unified filter that would hide the terminal gains it.
@@ -2260,12 +2287,14 @@ export function useSessionsScreenMenus({
     parkedMenuItems,
     machineMenuItems,
     appMenuItems,
+    appMenuMoreItems,
     resolvePrimaryAgent,
     launchAgent,
     createProjectTerminal,
     agentMenuItems,
     placeItems,
     openAgentMenuAt,
+    openPairingChat,
     openNewSessionMenu,
     closeAgentMenuThen,
     onAgentMenuDismissed,

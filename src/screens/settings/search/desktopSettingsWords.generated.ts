@@ -13,6 +13,12 @@ export type DesktopSettingWords = {
 };
 
 export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords>> = {
+  "agentPermissionLevel": {
+    "title": "Permission level",
+    "subtitle": "How every agent on this computer asks before acting. Ask for everything: agents ask before edits, commands and leaving plan mode. Ask for risky things (the default): agents edit, build and test in the project and trust its folders; risky commands still ask. Skip permissions: agents do everything without asking, delete commands are checked by the supervisor model first, and turning it on shows a notice and asks for Touch ID, Windows Hello or your password once. Changing a switch below shows Custom. Pairing, Easy Connect, Collab and private secret cards always ask. Agents can lower the level but never raise it.",
+    "options": [],
+    "keywords": []
+  },
   "agentSessionMode": {
     "title": "Session mode",
     "subtitle": "Choose Native (faster, with live approvals; the default on new Chat-first installs; switching a chat to Terminal-based asks first and interrupts any active turn) or Terminal-based (the agent's own app in a terminal, with instant switching between Chat and Terminal). Applies to sessions started or resumed after you change it.",
@@ -75,37 +81,25 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "autopilotAnswerQuestions": {
     "title": "When it asks a question",
-    "subtitle": "Wait for me, or after 5, 10 or 15 minutes without your answer pick each question's recommended choice (a question with none goes to the supervisor).",
-    "options": [],
-    "keywords": []
-  },
-  "autopilotApprovals": {
-    "title": "When it asks permission",
-    "subtitle": "Permission prompts, Connectors cards and folder trust: Wait for me, Safe steps (after a minute, approve reads, builds, tests, edits and local commits inside the project; anything else waits for you) or All but limits (after a minute, approve anything that is not a hard limit). A read-only thread stays in plan mode: its reads are approved, a request to stop planning gets \"No, keep planning\", and its edits and commands are declined.",
+    "subtitle": "Wait for me, Right away, or after 5, 10 (the default) or 15 minutes without your answer pick each question's recommended choice (a question with none goes to the supervisor).",
     "options": [],
     "keywords": []
   },
   "autopilotEnabled": {
     "title": "Autopilot",
-    "subtitle": "Off, Careful, Full or Custom. It keeps sessions going while you are away: carries on a session that stopped mid-task or while its background job finished, interrupts one stuck on a hung command, reloads one that stays frozen, moves one at a usage limit to an account with room, restarts one whose terminal ended. Careful also answers questions after 15 minutes and approves safe steps; Full answers questions after 10 minutes and approves anything that is not a hard limit. Stays on until you turn it off. Also from a coordinator's chat (its Autopilot pill) and ghostex autopilot on|off.",
-    "options": [],
-    "keywords": []
-  },
-  "autopilotFlaggedRemovals": {
-    "title": "Removals Claude flags as dangerous",
-    "subtitle": "Leave for me (the default) or Approve dangerous commands after checking with supervisor model. Commands like rm -rf . that Claude's own safety check stops are never approved by Autopilot's rules. With the supervisor option, after a minute without your answer the supervisor checks the whole command, the folder it runs in and Claude's warning, then approves it or declines it and tells the agent to do it another way; if the supervisor can't answer, the card waits for you. Hard limits are still declined first. Only you can turn the supervisor option on, and only you or the supervisor can approve these cards. Shows on All but limits; on Safe steps these always wait for you. Also ghostex autopilot flagged-removals leave|supervisor.",
+    "subtitle": "On or off. Turn it on when you go to sleep or step away. It keeps sessions going while you are away: carries on a session that stopped mid-task or while its background job finished, interrupts one stuck on a hung command, reloads one that stays frozen, moves one at a usage limit to an account with room, restarts one whose terminal ended. While it looks at a card, the card says so, with Leave it to keep that one card for yourself. Stays on until you turn it off. Also from a coordinator's chat (its Autopilot pill) and ghostex autopilot on|off.",
     "options": [],
     "keywords": []
   },
   "autopilotGhCommands": {
     "title": "GitHub commands",
-    "subtitle": "With All but limits only. What Autopilot does with the GitHub CLI (gh) commands that change something on GitHub: Allow all (the default), Check them with the supervisor (after a minute without your answer the supervisor checks each one, approves it or declines it and tells the agent what to do instead; if it can't answer, the card waits for you; Native chats only) or Hold the risky ones (deleting anything, creating, renaming, archiving, transferring or editing a repository, secrets and variables, SSH and GPG keys, signing out; the rest are approved). A held command is declined and the agent carries on without it. Merging, creating pull requests and comments, releases and running workflows are hard limits of their own. Also ghostex autopilot gh-commands allow-all|supervisor|hold-risky.",
+    "subtitle": "What Autopilot does with GitHub CLI (gh) commands that change something on GitHub: Allow all (the default), Check them with the supervisor, or Hold the risky ones. Also ghostex autopilot gh-commands allow-all|supervisor|hold-risky.",
     "options": [],
     "keywords": []
   },
   "autopilotHardLimits": {
-    "title": "Hard limits it may cross",
-    "subtitle": "With All but limits only. Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, change files outside the project, post publicly. Sign-ins, 2FA, identity checks and payments are never done.",
+    "title": "Hard limits",
+    "subtitle": "Each off until you turn it on: push a branch, finish a release you asked for, push main, merge pull requests, delete outside the project, change files outside the project, post publicly. They count while Autopilot answers permission cards. Sign-ins, 2FA, identity checks and payments are never done.",
     "options": [],
     "keywords": []
   },
@@ -141,7 +135,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatComposerModePicker": {
     "title": "Mode in the chat box",
-    "subtitle": "Show the mode picker (Auto, Plan, Full permissions and the like) in the chat box. Off, sessions run in Auto, or in Full permissions while Agent approvals is set to Full permissions. The phone has its own switch.",
+    "subtitle": "Show the mode picker (Auto, Plan, Full permissions and the like) in the chat box. Off, new chats follow the permission level in Settings > Permissions. The phone has its own switch.",
     "options": [],
     "keywords": []
   },
@@ -150,6 +144,21 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "Show the Terminal View button in the chat box. Off, Terminal View is in the ••• menu, and the ••• button turns red with the reason when the terminal has a problem.",
     "options": [],
     "keywords": []
+  },
+  "chatEnterSends": {
+    "title": "Send with",
+    "subtitle": "Enter: Enter sends your message and Shift+Enter adds a new line. Cmd+Enter (Ctrl+Enter on Linux and Windows): Cmd+Enter sends and Enter adds a new line. Also applies to a hardware keyboard on the phone.",
+    "options": [],
+    "keywords": [
+      "enter sends",
+      "return sends",
+      "cmd+enter",
+      "ctrl+enter",
+      "shift+enter",
+      "newline",
+      "new line",
+      "hardware keyboard"
+    ]
   },
   "chatQuietViewCalm": {
     "title": "Calm Quiet View",
@@ -214,6 +223,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "claudeOneHourPromptCache": {
     "title": "Use a 1-hour prompt cache",
     "subtitle": "Ask for Claude's 1-hour prompt cache on an API key, Bedrock, Vertex or Foundry, which otherwise get 5 minutes, so idle compaction runs there too. 1-hour cache writes cost more than 5-minute ones. A subscription already gets 1 hour.",
+    "options": [],
+    "keywords": []
+  },
+  "claudePromptSuggestions": {
+    "title": "Suggested prompts",
+    "subtitle": "After each reply in a Native chat, Claude guesses your next message: the empty chat box shows it as faint text (Tab puts it in the box), and the phone shows it as a pill above the chat box. Ghostex turns them on or off for its Claude chats, whatever Claude Code's own setting says. Turning it off hides them right away; turning it on applies to Claude sessions started or resumed after you change it.",
     "options": [],
     "keywords": []
   },
@@ -326,6 +341,48 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Flawless Victory",
       "flawless-victory"
     ],
+    "keywords": []
+  },
+  "coordinatorComputers": {
+    "title": "Computers threads may run on",
+    "subtitle": "This computer and every connected computer whose agents are shared, each with a switch.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorLowUsage": {
+    "title": "When an agent runs low",
+    "subtitle": "Switch agent, Ask me or Wait for reset: what new threads do once every account of the agent they use has little room left.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorRules": {
+    "title": "Your coordinators",
+    "subtitle": "Each coordinator with its project and whether it follows the newest rules. Tell it to re-read sends one that is behind a message to read them again.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWeeklyCap": {
+    "title": "Keep every account under",
+    "subtitle": "No cap, or a share of the weekly limit no new thread starts above (85% of weekly and the like). Also ghostex coordinator setup weekly-cap.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-focused": {
+    "title": "Hard, focused work",
+    "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-large": {
+    "title": "Large and complex work",
+    "subtitle": "The agent, model and effort a coordinator starts a thread on for large work. Also ghostex coordinator start-thread --work large.",
+    "options": [],
+    "keywords": []
+  },
+  "coordinatorWork-simple": {
+    "title": "Simple work",
+    "subtitle": "The agent, model and effort for simple work. Also ghostex coordinator start-thread --work simple.",
+    "options": [],
     "keywords": []
   },
   "customSidebarTitlebarBackgroundTintColor": {
@@ -496,6 +553,50 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "language": {
+    "title": "Language",
+    "subtitle": "The language of Ghostex's own menus and settings. Chats and what agents write stay as they are. Default: English.",
+    "options": [
+      "English",
+      "en",
+      "Bahasa Indonesia",
+      "id",
+      "Русский",
+      "ru",
+      "简体中文",
+      "zh-CN",
+      "日本語",
+      "ja",
+      "Français",
+      "fr",
+      "Deutsch",
+      "de",
+      "Português (Brasil)",
+      "pt-BR",
+      "Español",
+      "es",
+      "Polski",
+      "pl",
+      "Türkçe",
+      "tr"
+    ],
+    "keywords": [
+      "translate",
+      "translation",
+      "locale",
+      "indonesian",
+      "russian",
+      "chinese",
+      "japanese",
+      "french",
+      "german",
+      "portuguese",
+      "brazilian",
+      "spanish",
+      "polish",
+      "turkish"
+    ]
+  },
   "lightThemePreset": {
     "title": "Light mode colour",
     "subtitle": "The colour of the sidebar and window in light mode: one of sixteen colour squares, or the + square for a custom colour.",
@@ -599,6 +700,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "orchestratorPlaybook": {
+    "title": "Coordinator playbook",
+    "subtitle": "How your coordinators work: Ghostex's playbook, then your overrides, which they follow over it.",
+    "options": [],
+    "keywords": []
+  },
   "pinnedSessionOrder": {
     "title": "Pinned order",
     "subtitle": "Keep pinned sessions in the order you drag them into, or put the pinned session that came back to you last (started, sent a message, or finished a turn) first. With Most recently updated, pinned sessions can't be dragged to rearrange them. Applies to both sidebars and the phone. Also in the sidebar's Sort & Filter menu.",
@@ -619,6 +726,27 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Chat",
       "chat"
     ],
+    "keywords": []
+  },
+  "projectSessionOrder": {
+    "title": "Session order (Project sidebar)",
+    "subtitle": "Order the Project sidebar's Working and Sessions sections by recent activity (a session moves up when it needs you, starts working or you send it a message), alphabetically by title, or by when each was created, newest first. Alphabetical and Created never move a session when it works, finishes or you open it. Manual never moves one on its own either: drag sessions to arrange them, and a new session appears at the top. With Group working sessions on, a session still moves between Working and Sessions when it starts or stops working; the order within each section stays fixed. Pinned, Drafts, Parked and Snoozed sessions keep their own order. Applies to the phone too. Also in the sidebar's Sort & Filter menu. Shown while the Project sidebar is selected.",
+    "options": [
+      "Recent activity",
+      "recent",
+      "Alphabetical",
+      "alphabetical",
+      "Created (newest first)",
+      "created",
+      "Manual (drag to rearrange)",
+      "manual"
+    ],
+    "keywords": []
+  },
+  "quietPhoneWhileActive": {
+    "title": "Quiet the phone while I'm at a computer",
+    "subtitle": "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.",
+    "options": [],
     "keywords": []
   },
   "readAloudRate": {
@@ -795,14 +923,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "sidebarTheme": {
-    "title": "Appearance",
-    "subtitle": "Follow the system appearance by default, or choose Light or Dark.",
+    "title": "Ghostex uses",
+    "subtitle": "Dark shows the Dark setup, Light the Light setup, and Auto follows your computer's light or dark mode.",
     "options": [
       "Dark",
       "dark-2",
       "Light",
       "plain-light",
-      "System",
+      "Auto",
       "system"
     ],
     "keywords": []

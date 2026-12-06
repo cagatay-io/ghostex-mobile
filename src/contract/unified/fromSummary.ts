@@ -10,6 +10,7 @@ import {
   type GhostexSession,
   type GhostexSummaryCapabilities,
 } from '../mobileSummary';
+import { needsUserOnly } from '../coordinatorTree';
 import { withoutGbots } from '../gbotsFilter';
 import { effectiveSessionTag } from '../sessionTags';
 import { collectionIdByProjectId, orderedSpaces } from '../../spaces/spaceFilter';
@@ -113,6 +114,7 @@ export function unifiedSessionInput(
     attentionNeedsInput: session.attentionKind === 'needsInput',
     isCoordinator: session.isCoordinator,
     stuck: session.stuckSince.length > 0,
+    needsUserOnly: needsUserOnly(session) || sideChats?.approval === true,
     quotaWaitState: session.quotaWaitState,
     quotaResetsAt: session.quotaResetsAt,
     globalRef: session.globalRef,

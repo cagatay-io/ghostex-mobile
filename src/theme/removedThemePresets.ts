@@ -46,11 +46,14 @@ export type RemovedThemePresetKey =
   | 'customSidebarTitlebarBackgroundDarknessPercent'
   | 'customSidebarTitlebarLightBackgroundLightnessPercent'
   | 'themeSidebarContrast'
+  | 'themeSidebarContrastLight'
   | 'themeWorkAreaContrast'
+  | 'themeWorkAreaContrastLight'
   | 'themeRoles'
   | 'terminalGhosttyTheme'
   | 'terminalGhosttyLightTheme'
-  | 'terminalBackgroundMode';
+  | 'terminalBackgroundMode'
+  | 'terminalBackgroundModeLight';
 
 type Colours = Pick<GhostexSettings, RemovedThemePresetKey>;
 
@@ -66,8 +69,8 @@ function matchesRemovedPreset(mode: 'dark' | 'light', square: string, tint: stri
 
 /**
  * The settings that put `colours` back on the default look where they still hold a removed preset, per appearance;
- * an empty patch when neither appearance does. The shared Colourfulness and terminal background, which every preset
- * wrote, go back with either.
+ * an empty patch when neither appearance does. Colourfulness and the terminal background, which every preset wrote
+ * when they were one value for both, go back in both setups with either (theme/setups.ts).
  */
 export function removedThemePresetReset(colours: Colours, defaults: Colours): Partial<Colours> {
   const dark = matchesRemovedPreset(
@@ -100,8 +103,11 @@ export function removedThemePresetReset(colours: Colours, defaults: Colours): Pa
         }
       : {}),
     themeSidebarContrast: defaults.themeSidebarContrast,
+    themeSidebarContrastLight: defaults.themeSidebarContrastLight,
     themeWorkAreaContrast: defaults.themeWorkAreaContrast,
+    themeWorkAreaContrastLight: defaults.themeWorkAreaContrastLight,
     terminalBackgroundMode: defaults.terminalBackgroundMode,
+    terminalBackgroundModeLight: defaults.terminalBackgroundModeLight,
     themeRoles: {
       ...colours.themeRoles,
       ...(dark ? { dark: { ...DEFAULT_DARK_THEME_ROLES } } : {}),

@@ -1,14 +1,16 @@
 /**
  * The phone's project list (`draft_project_picker.rs` and the New thread picker's project list on
- * desktop): one row per repository, with its computers as small chips while there is more than
- * one computer, the one it starts on (the last used for it) marked. Tapping the row takes the
- * project on that computer; tapping a chip takes that computer; a computer that isn't connected is
- * dimmed and can't be tapped. Recent projects come first; a project with no open session says so.
- * The composer's tray and the Sessions list's agent menu both open it. Each opening starts with an
- * empty search.
+ * desktop): Move to project, the composer's tray and the Sessions list's agent menu open it. With
+ * one computer it is the list of projects, Recent first; a project with no open session says so.
+ * Each opening starts with an empty search.
  *
- * CDXC:Sidebar 2026-11-04 DECISION:
- * User (Q1224, randomsand: with a project on 3 computers "the computer chips push the project name out of view"; "project name on top, the computers below it"): a row that lists computers, or says which repository it is (`detail`: `owner/repo` or "no remote", when two rows share a name), puts the name on its own line and those under it, so the name always has the row's width. Searching a computer's name next to the project's marks that computer (`filterProjectChoices`).
+ * CDXC:Sidebar 2026-12-06 DECISION:
+ * User (phone menus survey, Q668 B): "pick the computer first". With more than one computer a segmented strip under the
+ * search picks the computer (the chat's own, else the one the most recent project starts on), and the list shows that computer's projects
+ * only, one line each, with no computer names in the rows. A computer that isn't connected stays in the strip and says
+ * so instead of a list. Searching looks on every computer: matches on the picked computer first, then "On other
+ * computers" with the computer's name at the right of each row; tapping one takes the project on that computer.
+ * Supersedes 2026-11-04 (Q1224), the computers as chips under each project's name, which made rows tall.
  * SEE-ALSO: CDXC:Sidebar 2026-11-03 in components/sessions/NewSessionPlace.tsx (why the computers
  * moved here).
  */
@@ -16,17 +18,42 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 
+import SegmentedStrip from '../../../components/common/SegmentedStrip';
 import { MessageGlyph } from '../../../components/sessions/icons';
-import { filterProjectChoices, type UnifiedProjectChoice } from '../../../contract/unified/choices';
+import { type UnifiedProjectChoice } from '../../../contract/unified/choices';
 import { projectPickerRows } from '../../../contract/unified/projectList';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Sheet } from './Sheet';
+
+type Computer = { machineId: string; label: string; connected: boolean };
+
+type PickerRow =
+  | { kind: 'heading'; key: string; label: string }
+  /** `place`: the computer's name at the row's right, for a match on another computer. */
+  | { kind: 'project'; key: string; choice: UnifiedProjectChoice; place?: string };
+
+/** Every word of the search is in the project's name or its `owner/repo`. */
+function nameMatches(choice: UnifiedProjectChoice, query: string): boolean {
+  const name = `${choice.label}\n${choice.detail ?? ''}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/u)
+    .filter((word) => word.length > 0)
+    .every((word) => name.includes(word));
+}
+
+/** The choice on `machineId` (that computer selected), or null when the project isn't there. */
+function onComputer(choice: UnifiedProjectChoice, machineId: string): UnifiedProjectChoice | null {
+  const index = choice.machines.findIndex((machine) => machine.machineId === machineId);
+  return index < 0 ? null : { ...choice, selected: index };
+}
 
 export function ProjectPickerSheet({
   visible,
   choices,
   title = 'Move to project',
   newChat = null,
+  computer: startComputer = null,
   onClose,
   onDismissed,
   onPick,
@@ -36,9 +63,11 @@ export function ProjectPickerSheet({
   title?: string;
   /**
    * The New session sheet's first row, "New Chat" (new-session-place.ts `newSessionSheetChoicesNow`): drawn above the
-   * projects with the message icon, its computers as chips like a project's.
+   * projects with the message icon, on the picked computer like a project.
    */
   newChat?: UnifiedProjectChoice | null;
+  /** The computer the strip starts on (the chat's own), when it is one of the choices' computers. */
+  computer?: string | null;
   onClose: () => void;
   /** iOS: the sheet finished going away (`Sheet`). */
   onDismissed?: () => void;
@@ -48,112 +77,166 @@ export function ProjectPickerSheet({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [query, setQuery] = useState('');
-  // Each opening starts with an empty search (issue #558: the last search stayed typed in). Reset
-  // while rendering the opening, so the old filter never shows for a frame.
+  const [pickedComputer, setPickedComputer] = useState<string | null>(null);
+  // Each opening starts with an empty search (issue #558: the last search stayed typed in) on the default computer.
+  // Reset while rendering the opening, so the old filter never shows for a frame.
   const [shownOpen, setShownOpen] = useState(visible);
   if (visible !== shownOpen) {
     setShownOpen(visible);
-    if (visible) setQuery('');
+    if (visible) {
+      setQuery('');
+      setPickedComputer(null);
+    }
   }
-  const rows = useMemo(() => {
-    const projects = projectPickerRows(choices, query);
-    if (newChat === null || filterProjectChoices([newChat], query).length === 0) return projects;
-    return [{ kind: 'project' as const, key: newChat.repoKey, choice: newChat }, ...projects];
-  }, [choices, newChat, query]);
-  // Chips only mean something with more than one computer.
-  const chips = useMemo(
-    () => {
-      const all = newChat === null ? choices : [...choices, newChat];
-      return new Set(all.flatMap((choice) => choice.machines.map((machine) => machine.machineId))).size > 1;
-    },
-    [choices, newChat],
-  );
+  const computers = useMemo(() => {
+    const seen = new Map<string, Computer>();
+    for (const choice of newChat === null ? choices : [newChat, ...choices]) {
+      for (const machine of choice.machines) {
+        if (!seen.has(machine.machineId)) {
+          seen.set(machine.machineId, {
+            machineId: machine.machineId,
+            label: machine.label,
+            connected: machine.connected,
+          });
+        }
+      }
+    }
+    return [...seen.values()];
+  }, [choices, newChat]);
+  // The chat's own computer, else the one the most recent project starts on, else the first connected one.
+  const defaultComputer = useMemo(() => {
+    if (startComputer !== null && computers.some((item) => item.machineId === startComputer)) return startComputer;
+    const first = choices[0]?.machines[choices[0].selected];
+    if (first !== undefined) return first.machineId;
+    return (computers.find((computer) => computer.connected) ?? computers[0])?.machineId ?? null;
+  }, [choices, computers, startComputer]);
+  const several = computers.length > 1;
+  const shownComputer = several ? (pickedComputer ?? defaultComputer) : null;
+  const computer = computers.find((item) => item.machineId === shownComputer) ?? null;
+  const rows = useMemo((): PickerRow[] => {
+    if (shownComputer === null) {
+      const projects: PickerRow[] = projectPickerRows(choices, query);
+      if (newChat === null || !nameMatches(newChat, query)) return projects;
+      return [{ kind: 'project', key: newChat.repoKey, choice: newChat }, ...projects];
+    }
+    if (computer !== null && !computer.connected) return [];
+    const here = choices.flatMap((choice) => onComputer(choice, shownComputer) ?? []);
+    const newChatHere = newChat === null ? null : onComputer(newChat, shownComputer);
+    const lead: PickerRow[] =
+      newChatHere !== null && nameMatches(newChatHere, query)
+        ? [{ kind: 'project', key: newChatHere.repoKey, choice: newChatHere }]
+        : [];
+    if (query.trim().length === 0) return [...lead, ...projectPickerRows(here, '')];
+    const found: PickerRow[] = here
+      .filter((choice) => nameMatches(choice, query))
+      .map((choice) => ({ kind: 'project', key: choice.repoKey, choice }));
+    const elsewhere: PickerRow[] = choices.flatMap((choice) =>
+      nameMatches(choice, query)
+        ? choice.machines.flatMap((machine, index): PickerRow[] =>
+            machine.machineId === shownComputer
+              ? []
+              : [
+                  {
+                    kind: 'project',
+                    key: `${choice.repoKey}@${machine.machineId}`,
+                    choice: { ...choice, selected: index },
+                    place: machine.connected ? machine.label : `${machine.label}, not connected`,
+                  },
+                ],
+          )
+        : [],
+    );
+    return [
+      ...lead,
+      ...found,
+      ...(elsewhere.length > 0
+        ? [{ kind: 'heading' as const, key: 'heading:elsewhere', label: 'On other computers' }, ...elsewhere]
+        : []),
+    ];
+  }, [choices, computer, newChat, query, shownComputer]);
+  const away = computer !== null && !computer.connected;
   return (
     <Sheet visible={visible} onClose={onClose} onDismissed={onDismissed} title={title} maxHeight="70%">
-      <TextInput
-        accessibilityLabel="Search projects"
-        placeholder="Search projects"
-        placeholderTextColor={P.muted}
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        autoCapitalize="none"
-        style={styles.search}
-      />
+      <View style={styles.search}>
+        <TextInput
+          accessibilityLabel="Search projects"
+          placeholder="Search projects"
+          placeholderTextColor={P.muted}
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          autoCapitalize="none"
+          style={styles.searchInput}
+        />
+      </View>
+      {several && shownComputer !== null ? (
+        <View style={styles.computers}>
+          <SegmentedStrip
+            accessibilityLabel="Computer"
+            items={computers.map((item) => ({ key: item.machineId, label: item.label }))}
+            selected={shownComputer}
+            onSelect={setPickedComputer}
+          />
+        </View>
+      ) : null}
       <FlatList
         data={rows}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(row) => row.key}
-        ListEmptyComponent={<Text style={styles.empty}>No projects match</Text>}
-        renderItem={({ item }) =>
-          item.kind === 'heading' ? (
-            <Text style={styles.heading}>{item.label}</Text>
-          ) : (
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            {away && query.trim().length === 0 ? `${computer.label} isn't connected` : 'No projects match'}
+          </Text>
+        }
+        renderItem={({ item }) => {
+          if (item.kind === 'heading') return <Text style={styles.heading}>{item.label}</Text>;
+          const machine = item.choice.machines[item.choice.selected];
+          const disabled = machine !== undefined && !machine.connected;
+          return (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={item.choice.label}
+              accessibilityLabel={item.place !== undefined ? `${item.choice.label} on ${item.place}` : item.choice.label}
+              accessibilityState={{ disabled }}
+              disabled={disabled}
               onPress={() => onPick(item.choice, item.choice.selected)}
-              style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+              style={({ pressed }) => [styles.row, pressed ? styles.pressed : null, disabled ? styles.away : null]}
             >
-              <View style={styles.body}>
-                {/* The tile sits on the name's line, not centred on a two-line row ("keep the icon of the project aligned with it's name"). */}
-                <View style={styles.nameLine}>
-                  {item.choice === newChat ? (
-                    <View style={styles.iconTile}>
-                      <MessageGlyph size={16} color={P.muted} />
-                    </View>
-                  ) : (
-                    <View style={styles.tile}>
-                      <Text style={styles.tileText}>{item.choice.label.slice(0, 1).toUpperCase()}</Text>
-                    </View>
-                  )}
-                  <Text numberOfLines={1} style={styles.label}>
-                    {item.choice.label}
-                  </Text>
-                  {item.choice.hasSessions ? null : <Text style={styles.note}>No sessions</Text>}
+              {item.choice === newChat || item.choice.repoKey === newChat?.repoKey ? (
+                <View style={styles.iconTile}>
+                  <MessageGlyph size={16} color={P.muted} />
                 </View>
-                {chips || item.choice.detail !== null ? (
-                  <View style={styles.placeLine}>
-                    {item.choice.detail !== null ? (
-                      <Text numberOfLines={1} style={styles.detail}>
-                        {item.choice.detail}
-                      </Text>
-                    ) : null}
-                    {chips
-                      ? item.choice.machines.map((machine, index) => {
-                          const on = index === item.choice.selected;
-                          return (
-                            <Pressable
-                              key={machine.machineId}
-                              accessibilityRole="button"
-                              accessibilityLabel={
-                                machine.connected ? `${item.choice.label} on ${machine.label}` : `${machine.label}, not connected`
-                              }
-                              accessibilityState={{ selected: on, disabled: !machine.connected }}
-                              disabled={!machine.connected}
-                              hitSlop={4}
-                              onPress={() => onPick(item.choice, index)}
-                              style={[styles.chip, on ? styles.chipOn : null, machine.connected ? null : styles.chipAway]}
-                            >
-                              <Text numberOfLines={1} style={[styles.chipText, on ? styles.chipTextOn : null]}>
-                                {machine.label}
-                              </Text>
-                            </Pressable>
-                          );
-                        })
-                      : null}
-                  </View>
-                ) : null}
-              </View>
+              ) : (
+                <View style={styles.tile}>
+                  <Text style={styles.tileText}>{item.choice.label.slice(0, 1).toUpperCase()}</Text>
+                </View>
+              )}
+              <Text numberOfLines={1} style={styles.label}>
+                {item.choice.label}
+                {item.choice.detail !== null ? <Text style={styles.detail}>{`  ${item.choice.detail}`}</Text> : null}
+              </Text>
+              {item.place !== undefined ? (
+                <Text numberOfLines={1} style={styles.place}>
+                  {item.place}
+                </Text>
+              ) : item.choice.hasSessions ? null : (
+                <Text style={styles.note}>No sessions</Text>
+              )}
             </Pressable>
-          )
-        }
+          );
+        }}
       />
     </Sheet>
   );
 }
 
 const useStyles = themedStyles((P) => ({
+  /**
+   * CDXC:Sidebar 2026-12-06 WHY: on Android a text field that carries its own border (and no background colour) keeps
+   * the system's dark underline, and its own top and bottom padding pushed the placeholder out of a 36pt field (user's
+   * Android screenshot of Move to project). So the border lives on this wrapper and the field inside is bare with no
+   * vertical padding, as the Sessions and Settings search fields do. `underlineColorAndroid="transparent"` alone was
+   * tried on the emulator and the line stayed.
+   */
   search: {
     marginHorizontal: 12,
     marginBottom: 8,
@@ -162,9 +245,9 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: P.border,
-    color: P.primary,
-    fontSize: 14,
+    justifyContent: 'center',
   },
+  searchInput: { flex: 1, paddingVertical: 0, color: P.primary, fontSize: 14 },
   row: {
     minHeight: 44,
     paddingHorizontal: 12,
@@ -173,11 +256,10 @@ const useStyles = themedStyles((P) => ({
     alignItems: 'center',
     gap: 10,
   },
-  body: { flex: 1, minWidth: 0, gap: 4 },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  // Under the name: past the tile (20) and its gap (10).
-  placeLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, paddingLeft: 30 },
-  detail: { color: P.muted, fontSize: 12, marginRight: 4, flexShrink: 1 },
+  computers: { marginBottom: 6 },
+  detail: { color: P.muted, fontSize: 12 },
+  place: { color: P.muted, fontSize: 12, maxWidth: 160 },
+  away: { opacity: 0.45 },
   pressed: { backgroundColor: P.border },
   label: { flex: 1, minWidth: 0, color: P.primary, fontSize: 14 },
   tile: {
@@ -192,20 +274,6 @@ const useStyles = themedStyles((P) => ({
   tileText: { color: P.muted, fontSize: 11, fontWeight: '600' },
   iconTile: { width: 20, height: 20, marginRight: 2, alignItems: 'center', justifyContent: 'center' },
   note: { color: P.muted, fontSize: 12 },
-  chip: {
-    maxWidth: 96,
-    height: 24,
-    paddingHorizontal: 7,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: P.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipOn: { backgroundColor: P.border },
-  chipAway: { opacity: 0.45 },
-  chipText: { color: P.muted, fontSize: 12 },
-  chipTextOn: { color: P.primary, fontWeight: '600' },
   heading: {
     paddingHorizontal: 12,
     paddingTop: 10,

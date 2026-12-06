@@ -19,8 +19,11 @@ import { Platform } from 'react-native';
 
 import { GhostexNative } from '../../../../modules/ghostex-native/src';
 
-/** The exported answers are at most this long (the core refuses longer). */
-const ANSWERS_MAX_BYTES = 256 * 1024;
+/**
+ * The exported answers are at most this long: gx-chat-core's `EXPORTED_MAX_BYTES` (`questions/page_import.rs`) and
+ * gxserver's `EXPORTED_ANSWERS_MAX_BYTES` (`server/src/visual_pages/import.rs`), which refuse longer.
+ */
+const ANSWERS_MAX_BYTES = 2 * 1024 * 1024;
 const EXPORT_FOLDER = 'page-export';
 
 /** What `pageExported` carries. */

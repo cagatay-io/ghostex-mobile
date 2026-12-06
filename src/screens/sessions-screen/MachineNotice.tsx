@@ -1,8 +1,15 @@
 /**
- * The Sessions screen's line about a computer that is not connected (`machineNotice` and `noticeLine` in
- * src/components/sessions/machineNotice.ts hold the rule). It sits in the screen's flow above the search row, so the
- * list moves down for it and nothing ever covers its rows; its tap opens the Connections sheet
+ * The Sessions screen's line about a computer that can't connect, is slow, or is still connecting after 5 s
+ * (`machineNotice` and `noticeLine` in src/components/sessions/machineNotice.ts hold the rule). It is the only thing
+ * above the tabs about computers, and only while one has a problem. It sits in the screen's flow, so the list moves
+ * down for it and nothing ever covers its rows; its tap opens the Connections sheet
  * (src/components/sessions/ConnectionsSheet.tsx), which has the full reason, the fix, Retry and Logs.
+ *
+ * CDXC:RemoteMachines 2026-12-06 DECISION:
+ * User: "I dont like seeing the machine icons on the top right here", then (Q717) "Show only on a problem": "Hide the
+ * row completely while all computers are connected. If one goes offline, turns slow, or stalls while connecting, show
+ * a single quiet alert line above the tabs that opens Connections on tap." Supersedes the 2026-11-12 row of computer
+ * icons (Q2739) and the 2026-11-15 rule that left this line out while those icons showed.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -13,12 +20,12 @@ import { SpinningLoader } from '../../components/sessions/MachineTabs';
 import { WarningTriangleIcon } from '../../components/terminal/icons';
 import { MachineNoticeCopy } from '../../copy';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
-import { SetupPalette } from '../../theme/palette';
+import { GhostexPalette, SetupPalette } from '../../theme/palette';
 
 /** A computer connecting this long is said on the line; a quicker connect says nothing. */
 const CONNECTING_SHOWN_AFTER_MS = 5_000;
 
-const FAILURE_LINE_HEIGHT = 17;
+const LINE_HEIGHT = 17;
 
 /**
  * `entries` with each connecting computer left out until it has been connecting for 5 s.
@@ -59,7 +66,7 @@ export function useNoticeClock(ticking: boolean): number {
   return now;
 }
 
-/** The status row's text while a computer is connecting or failing; null when there is nothing to say. */
+/** The status row's line while a computer is failing, slow or connecting; null when there is nothing to say. */
 export function MachineNoticeLine({
   entries,
   now,
@@ -73,16 +80,7 @@ export function MachineNoticeLine({
 }) {
   const line = noticeLine(entries, now);
   if (line === null) return null;
-  if (line.kind === 'connecting') {
-    return (
-      <View accessibilityLiveRegion="polite" style={styles.line}>
-        <SpinningLoader color={appearance.mutedGlyph} size={12} />
-        <Text numberOfLines={1} style={[styles.lineText, { color: appearance.muted }]}>
-          {line.text}
-        </Text>
-      </View>
-    );
-  }
+  const failure = line.kind === 'failure';
   return (
     <Pressable
       accessibilityRole="button"
@@ -91,14 +89,25 @@ export function MachineNoticeLine({
       accessibilityLiveRegion="polite"
       hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [styles.line, styles.failureLine, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.line, pressed ? styles.pressed : null]}
     >
       {/* The mark sits in a box as tall as the first text line, centred in it, so it shares the text's centre line. */}
-      <View style={styles.failureMark}>
-        <WarningTriangleIcon size={13} color={SetupPalette.ERROR} />
+      <View style={styles.mark}>
+        {line.kind === 'connecting' ? (
+          <SpinningLoader color={appearance.mutedGlyph} size={12} />
+        ) : (
+          <WarningTriangleIcon size={13} color={failure ? SetupPalette.ERROR : GhostexPalette.STATUS_WORKING} />
+        )}
       </View>
       {/* Two lines at most: in the flow it may wrap, so a long computer name never cuts the message. */}
-      <Text numberOfLines={2} style={[styles.lineText, styles.failureText, { color: appearance.foreground }]}>
+      <Text
+        numberOfLines={2}
+        style={[
+          styles.lineText,
+          failure ? styles.failureText : null,
+          { color: failure ? appearance.foreground : appearance.muted },
+        ]}
+      >
         {line.text}
       </Text>
     </Pressable>
@@ -106,11 +115,10 @@ export function MachineNoticeLine({
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20, minWidth: 0 },
-  failureLine: { alignItems: 'flex-start', paddingVertical: 2 },
-  lineText: { fontSize: 12, flexShrink: 1 },
-  failureMark: { height: FAILURE_LINE_HEIGHT, justifyContent: 'center' },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, minHeight: 20, minWidth: 0, paddingVertical: 2 },
   // `includeFontPadding: false` (Android) stops the font's built-in padding pushing the text below its line's centre.
-  failureText: { fontSize: 13, lineHeight: FAILURE_LINE_HEIGHT, fontWeight: '600', includeFontPadding: false },
+  lineText: { fontSize: 13, lineHeight: LINE_HEIGHT, flexShrink: 1, includeFontPadding: false },
+  mark: { height: LINE_HEIGHT, justifyContent: 'center' },
+  failureText: { fontWeight: '600' },
   pressed: { opacity: 0.6 },
 });

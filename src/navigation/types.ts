@@ -77,6 +77,8 @@ export type RootStackParamList = {
   FindPrompts: { machineId: string };
   /** One Find result in full, addressed by its stable prompt key. */
   FindPrompt: { machineId: string; promptKey: string };
+  /** A computer's screen, seen and driven from the phone (CDXC:RemoteScreen 2026-11-26 in remoteScreen/api.ts). */
+  RemoteScreen: { machineId: string };
   /** Web preview opening screen: enter an address or select a listening port. */
   WebPreviewPorts: { machineId: string };
   /** Browse a computer-side port through SSH, or an ordinary website directly. */
@@ -158,11 +160,14 @@ export type RootStackParamList = {
   SettingsPage: { page: SettingsPageId; listOffset?: number; focus?: SettingsSearchFocus };
   /** Notifications: the attention list, what needs the user on every computer (the bell on the Sessions screen). */
   AttentionList: undefined;
+  /** Share into Ghostex: the chat picker for what another app shared (`share/shareInbox.ts`). */
+  ShareToChat: undefined;
   /**
    * Usage: the usage meters of a computer's Claude and Codex accounts, full screen (a usage pane's content when the
    * Duo folds).
    */
-  Usage: { machineId: string };
+  /** `paneKey`: the usage pane it was opened from, whose tab it keeps. */
+  Usage: { machineId: string; paneKey?: string };
   /**
    * Accounts: a computer's saved Claude and Codex accounts and their sign-ins, with a computer switch at the top
    * (src/accounts/). `reconnectAccountId`: the account whose sign-in starts once the accounts are read (the chat
@@ -173,6 +178,8 @@ export type RootStackParamList = {
   CliProxyStatus: { machineId?: string } | undefined;
   /** Approvals (GitHub #495): the requests waiting on a computer for its owner, approved with Face ID / fingerprint. */
   Approvals: { machineId: string };
+  /** Import from computer: that computer's Import Chats, run from the phone (src/screens/ImportChatsScreen.tsx). */
+  ImportChats: { machineId: string };
   /** Connect to another computer: the computer page's last More row, a Connect for each other computer on this phone. */
   LinkComputers: { machineId: string };
   ExtraKeysEditor: undefined;

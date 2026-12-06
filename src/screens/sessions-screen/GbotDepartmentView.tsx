@@ -5,6 +5,11 @@
  *
  * CDXC:GBots 2026-11-09 SEE-ALSO: the DECISION in apps/desktop/src/app/window/gbot_settings_modal/department.rs (the
  * desktop's same tab), server/src/gbots/departments.rs (who may change departments: you and Chief of Staff).
+ *
+ * CDXC:GBots 2026-12-06 DECISION:
+ * User (Q663): Remove Department asks "Are you sure?" on its own button (common/confirmInPlace.ts: 200 ms, 4 s), as the
+ * desktop's does, and once it is gone the tab says "<Name> removed. Its GBots stay, in no department." until the next
+ * change, the line the desktop's tab shows.
  */
 
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
@@ -14,6 +19,7 @@ import { SwitchRow } from '../../components/common/SwitchRow';
 import { departmentDetail, type GbotDepartment } from '../../contract/gbotDepartments';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { GbotChoiceChips, GbotTextField, useGbotFormStyles } from './GbotFormParts';
+import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 /** The tab's read: the departments, and where this GBot sits. */
 export type GbotDepartmentState = {
@@ -66,7 +72,6 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
           paddingHorizontal: 12,
           paddingVertical: 6,
         },
-        danger: { borderColor: '#ef4444' },
         label: { color: appearance.foreground, fontSize: 13 },
         dangerLabel: { color: '#ef4444' },
         disabled: { opacity: 0.5 },
@@ -75,8 +80,11 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
   );
   const [state, setState] = useState<GbotDepartmentState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // "<Name> removed. Its GBots stay, in no department." after a removal, until the next change.
+  const [removed, setRemoved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  // Remove Department asks "Are you sure?" on its own button first (common/confirmInPlace.ts).
+  const confirm = useConfirmInPlace();
   const [name, setName] = useState('');
   const [instructions, setInstructions] = useState('');
   const [newName, setNewName] = useState('');
@@ -111,10 +119,16 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
       if (busy) return;
       setBusy(true);
       setError(null);
-      setConfirmRemove(false);
+      setRemoved(null);
+      confirm.disarm();
+      const removedName =
+        action.kind === 'remove'
+          ? state?.departments.find((department) => department.departmentId === action.departmentId)?.name
+          : undefined;
       props.act(action).then(
         (after) => {
           show(after);
+          if (removedName !== undefined) setRemoved(`${removedName} removed. Its GBots stay, in no department.`);
           setBusy(false);
         },
         (actError: unknown) => {
@@ -123,7 +137,7 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
         },
       );
     },
-    [busy, props, show],
+    [busy, confirm, props, show, state],
   );
 
   if (state === null) {
@@ -149,7 +163,6 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
       onPress={onPress}
       style={[
         styles.button,
-        options?.danger === true ? styles.danger : null,
         busy || options?.off === true ? styles.disabled : null,
       ]}
     >
@@ -167,6 +180,7 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
   return (
     <View>
       {error !== null ? <Text style={form.error}>{error}</Text> : null}
+      {error === null && removed !== null ? <Text style={form.hint}>{removed}</Text> : null}
       <View style={form.field}>
         <Text style={form.fieldLabel}>In department</Text>
         <GbotChoiceChips
@@ -211,14 +225,8 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
             )}
             {button(
               'remove',
-              confirmRemove ? 'Remove? Its GBots stay' : 'Remove Department',
-              () => {
-                if (!confirmRemove) {
-                  setConfirmRemove(true);
-                  return;
-                }
-                act({ kind: 'remove', departmentId: current.departmentId });
-              },
+              confirm.label('remove', 'Remove Department'),
+              () => confirm.press('remove', () => act({ kind: 'remove', departmentId: current.departmentId })),
               { danger: true },
             )}
           </View>

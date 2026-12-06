@@ -16,6 +16,7 @@ import {
   CommandPadCopy,
   LiveActivityCopy,
   NotificationChoicesCopy,
+  NotificationSoundsCopy,
   NotificationsCopy,
   SessionGroupsCopy,
 } from '../../../copy';
@@ -23,6 +24,7 @@ import { CrashReportsSettingsCopy } from '../../../copy/crashReports';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../../feedback/crashReports';
 import { LIVE_ACTIVITY_PUSH_SUPPORTED } from '../../../notifications/liveActivityPushStore';
 import { NOTIFICATIONS_SUPPORTED } from '../../../notifications/notificationCentre';
+import { BUNDLED_SOUNDS } from '../../../notifications/sounds';
 import { ANALYTICS_PURPOSE_COPY, ANALYTICS_TOGGLE_TITLE } from '../../../copy/privacy';
 import type { SidebarOrganization } from '../../../settingsSync/sidebarOrganization';
 import { WAITING_MUSIC_PIECES } from '../../../voice/waitingMusic';
@@ -76,6 +78,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Themes (formerly Interface)
   {
     page: 'theme',
+    section: 'settings:theme:ai',
+    title: 'Design any theme with AI',
+    description: 'Ghostex AI on your computer paints the artwork and sets the colours for a look you describe.',
+    keywords: ['ai', 'design a theme', 'make a theme', 'new theme', 'generate theme', 'codex', 'gemini', 'ghostex ai'],
+  },
+  {
+    page: 'theme',
     section: 'settings:theme:copy-computer',
     title: "Use a computer's look",
     description: "One tap copies your computer's colours to this phone; fonts and text size stay. Other computer… picks another.",
@@ -86,7 +95,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:gallery',
     title: 'Themes',
     description: 'Default, Moonwater, Polar, Glasshouse, Red Earth, Deep Current, Night Garden, Nocturne Canyon, Firefly Forest, Ember Forge, Synthwave, Inkstone, and Orchid Dusk.',
-    keywords: ['interface', 'art', 'polar', 'polar night', 'moonwater', 'glasshouse', 'synthwave', 'firefly', 'ember', 'inkstone', 'orchid', 'looks'],
+    keywords: ['interface', 'art', 'polar', 'polar night', 'moonwater', 'glasshouse', 'synthwave', 'firefly', 'ember', 'inkstone', 'orchid', 'looks', 'your themes', 'saved themes', 'save this look', 'community themes'],
   },
   {
     page: 'theme',
@@ -105,18 +114,19 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'theme',
     section: 'settings:theme:appearance',
-    title: 'Appearance',
-    description: 'System follows your phone’s light or dark mode.',
+    title: 'Ghostex uses',
+    description: 'Dark, Light, or Auto, which follows your phone’s light or dark mode.',
     catalog: 'sidebarTheme',
-    options: ['System', 'Dark', 'Light'],
-    keywords: ['dark mode', 'light mode', 'interface'],
+    options: ['Dark', 'Light', 'Auto'],
+    keywords: ['appearance', 'dark mode', 'light mode', 'system', 'interface', 'dark setup', 'light setup'],
   },
   {
     page: 'theme',
     section: 'settings:theme:colours',
     group: 'Colours',
     title: 'Dark mode colour',
-    description: 'The colour of the app in dark mode.',
+    description: 'The colour of the app in dark mode (the Dark setup).',
+    anchor: header('Colours'),
     catalog: 'darkThemePreset',
   },
   {
@@ -124,7 +134,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:colours',
     group: 'Colours',
     title: 'Light mode colour',
-    description: 'The colour of the app in light mode.',
+    description: 'The colour of the app in light mode (the Light setup).',
+    anchor: header('Colours'),
     catalog: 'lightThemePreset',
   },
   {
@@ -178,7 +189,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'theme',
     section: 'settings:theme:reset',
     title: 'Reset to default',
-    description: 'Restores default colours, artwork settings, and fine-tune overrides on this phone.',
+    description: 'Restores the shown setup’s default colours, artwork settings, and fine-tune overrides on this phone.',
     keywords: ['reset theme', 'default theme'],
   },
   {
@@ -202,6 +213,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:chat-terminal',
     group: 'Terminal palettes',
     title: 'Terminal palette in dark mode',
+    anchor: header('Terminal palettes'),
     catalog: 'terminalGhosttyTheme',
   },
   {
@@ -209,6 +221,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:theme:chat-terminal',
     group: 'Terminal palettes',
     title: 'Terminal palette in light mode',
+    anchor: header('Terminal palettes'),
     catalog: 'terminalGhosttyLightTheme',
   },
   {
@@ -310,6 +323,17 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:sessions-list:sidebar',
     group: 'Layout',
     formerGroup: 'Sidebar',
+    title: 'Session order',
+    description:
+      'Project sidebar: recent activity, alphabetical by title, newest first, or the order you dragged them into on a computer.',
+    catalog: 'projectSessionOrder',
+    options: ['Recent', 'A to Z', 'Created', 'Manual'],
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:sidebar',
+    group: 'Layout',
+    formerGroup: 'Sidebar',
     title: 'Worktree sessions',
     description: "In their repository (under the repository's project, with the worktree's branch on the row), or Own project.",
     catalog: 'worktreeSessionsInProject',
@@ -378,6 +402,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Chat
   {
     page: 'chat',
+    section: 'settings:chat:text',
+    group: 'Text',
+    title: 'Text size',
+    description: "How big the chat's messages and code are on this phone. The phone's own text size applies on top.",
+    keywords: ['font size', 'zoom', 'bigger text', 'smaller text', 'chat font', 'larger'],
+  },
+  {
+    page: 'chat',
     section: 'settings:chat:default-agent-view',
     title: 'Default agent view',
     anchor: header('Default agent view'),
@@ -407,6 +439,17 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Tool call lines (experimental)',
     description: "Draw each run of an agent's tool calls as one quiet line that says what it is doing or did.",
     catalog: 'chatToolCallLines',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:keyboard',
+    group: 'Hardware keyboard',
+    title: 'Send with',
+    description:
+      'With a hardware keyboard in the chat box, choose whether Return sends and Shift+Return adds a line, or Cmd+Return / Ctrl+Return sends and Return adds a line.',
+    catalog: 'chatEnterSends',
+    options: ['Return', 'Cmd+Return', 'Ctrl+Return'],
+    keywords: ['enter sends', 'return sends', 'hardware keyboard', 'shift+return', 'cmd+return', 'ctrl+return'],
   },
   {
     page: 'chat',
@@ -447,9 +490,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:chat:session-mode',
     group: 'Session mode',
     title: 'Session mode',
-    description: 'Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Cursor CLI, Pi Agent, and OMP.',
+    description: 'Choose Terminal-based or Native mode per agent for Claude Code, Codex, Antigravity, OpenCode, Grok Build, Hermes Agent, Pi Agent, and OMP.',
     catalog: 'agentSessionMode',
-    keywords: ['native', 'terminal-based', 'terminal', 'claude', 'codex', 'antigravity', 'opencode', 'grok', 'hermes', 'cursor', 'pi', 'omp', 'session mode'],
+    keywords: ['native', 'terminal-based', 'terminal', 'claude', 'codex', 'antigravity', 'opencode', 'grok', 'hermes', 'pi', 'omp', 'session mode'],
   },
   {
     page: 'chat',
@@ -501,6 +544,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Use a 1-hour prompt cache',
     description: "Ask for Claude's 1-hour prompt cache on an API key, Bedrock, Vertex or Foundry.",
     catalog: 'claudeOneHourPromptCache',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:claude-code',
+    group: 'Claude Code',
+    title: 'Suggested prompts',
+    description: "Claude's guess at your next message, as a pill above the chat box after each reply.",
+    catalog: 'claudePromptSuggestions',
   },
   {
     page: 'chat',
@@ -836,6 +887,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
           page: 'notifications',
           section: '',
           group: NotificationsCopy.settings.sectionAgents,
+          title: NotificationsCopy.settings.quietWhileAtComputerToggle,
+          description: NotificationsCopy.settings.quietWhileAtComputerCaption,
+          catalog: 'quietPhoneWhileActive',
+          keywords: ['quiet', 'pause', 'mute', 'computer', 'desktop', 'active', 'away', 'push'],
+        } as const,
+        {
+          page: 'notifications',
+          section: '',
+          group: NotificationsCopy.settings.sectionAgents,
           title: NotificationsCopy.settings.hideProjectNamesToggle,
           description: NotificationsCopy.settings.hideProjectNamesCaption,
           keywords: ['project names', 'hide project', 'folder', 'privacy', 'live activity', 'push'],
@@ -848,7 +908,29 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     group: NotificationsCopy.settings.sectionSound,
     title: NotificationsCopy.settings.sound,
     description: NotificationsCopy.settings.soundDetail,
+    keywords: ['attention sound', 'done sound', 'chime'],
+  },
+  {
+    page: 'notifications',
+    section: '',
+    group: NotificationsCopy.settings.sectionSound,
+    title: NotificationSoundsCopy.finished,
+    description: NotificationSoundsCopy.finishedDescription,
     catalog: 'completionSound',
+    options: [NotificationSoundsCopy.standard, ...BUNDLED_SOUNDS.map((sound) => sound.label)],
+  },
+  {
+    page: 'notifications',
+    section: '',
+    group: NotificationsCopy.settings.sectionSound,
+    title: NotificationSoundsCopy.needsYou,
+    description: NotificationSoundsCopy.needsYouDescription,
+    keywords: ['needs you sound', 'question sound', 'approval sound', 'waiting sound', 'attention sound'],
+    options: [
+      NotificationSoundsCopy.sameAsFinished,
+      NotificationSoundsCopy.standard,
+      ...BUNDLED_SOUNDS.map((sound) => sound.label),
+    ],
   },
   {
     page: 'notifications',
@@ -953,6 +1035,101 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'This phone keeps a copy of Spaces and synced settings and passes changes on to each computer.',
     keywords: ['sync settings'],
   },
+  {
+    page: 'sync',
+    section: '',
+    group: 'Primary computer',
+    title: 'Use settings from',
+    description: 'The computer whose settings this phone and your other computers use. Picked on a computer.',
+    keywords: ['primary computer', 'main computer', 'settings from'],
+  },
+
+  // Coordinators
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:models',
+    group: 'Thread models',
+    title: 'Large and complex work',
+    description: 'The agent, model and effort a coordinator starts a thread on for large work.',
+    catalog: 'coordinatorWork-large',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:models',
+    group: 'Thread models',
+    title: 'Hard, focused work',
+    description: 'The agent, model and effort a coordinator starts a thread on for hard, focused work.',
+    catalog: 'coordinatorWork-focused',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:models',
+    group: 'Thread models',
+    title: 'Simple work',
+    description: 'The agent, model and effort a coordinator starts a thread on for simple work.',
+    catalog: 'coordinatorWork-simple',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:low-usage',
+    group: 'When usage runs low',
+    title: 'When an agent runs low',
+    description: 'Switch agent, Ask me, or Wait for reset.',
+    catalog: 'coordinatorLowUsage',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:low-usage',
+    group: 'When usage runs low',
+    title: 'Keep every account under',
+    description: 'A new thread never starts on an account that has used this much of its weekly limit.',
+    catalog: 'coordinatorWeeklyCap',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:computers',
+    title: 'Where threads run',
+    description: 'Computers a coordinator may start threads on.',
+    catalog: 'coordinatorComputers',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:playbook',
+    group: 'Playbook',
+    title: 'View playbook',
+    description: "How your coordinators work: Ghostex's playbook, then your overrides.",
+    catalog: 'orchestratorPlaybook',
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:playbook',
+    group: 'Playbook',
+    title: 'Edit overrides',
+    description: 'Your own rules, which coordinators follow over the playbook.',
+    keywords: ['playbook', 'overrides', 'instructions'],
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:yours',
+    title: 'Your coordinators',
+    description: 'Whether each coordinator read its newest rules, and telling it to re-read them.',
+    catalog: 'coordinatorRules',
+  },
+  // Permissions
+  {
+    page: 'permissions',
+    section: 'settings:permissions:computer',
+    title: 'Computer',
+    description: 'Which computer the level below is for.',
+  },
+  {
+    page: 'permissions',
+    section: 'settings:permissions:level',
+    title: 'Permission level',
+    description: 'Ask for everything, Ask for risky things, or Skip permissions: how agents ask before acting.',
+    catalog: 'agentPermissionLevel',
+    keywords: ['approvals', 'full permissions', 'skip permissions', 'yolo', 'agent approvals'],
+  },
 
   // Autopilot
   {
@@ -962,7 +1139,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     formerGroup: 'Autopilot',
     title: 'Autopilot',
     description:
-      'Off, Careful, Full or Custom. Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit.',
+      'On or off. Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit.',
     catalog: 'autopilotEnabled',
   },
   {
@@ -986,14 +1163,12 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:autopilot:permission',
     title: 'When it asks permission',
     description: 'Permission prompts, Connectors cards and folder trust: Wait for me, Safe steps or All but limits.',
-    catalog: 'autopilotApprovals',
   },
   {
     page: 'autopilot',
     section: 'settings:autopilot:flagged',
     title: 'Removals Claude flags as dangerous',
     description: 'Leave for me, or Approve dangerous commands after checking with supervisor model.',
-    catalog: 'autopilotFlaggedRemovals',
   },
   {
     page: 'autopilot',
@@ -1085,6 +1260,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   // Experience
   {
     page: 'experience',
+    section: 'settings:experience:language',
+    title: 'Language',
+    description: "The language of Ghostex's own menus and settings.",
+    catalog: 'language',
+    options: ['English', 'Bahasa Indonesia', 'Русский', '简体中文', '日本語', 'Français', 'Deutsch', 'Português (Brasil)', 'Español', 'Polski', 'Türkçe'],
+  },
+  {
+    page: 'experience',
     section: 'settings:experience:preset',
     title: 'Experience',
     anchor: null,
@@ -1156,10 +1339,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'updates',
-    section: 'settings:updates:ota',
+    section: 'settings:updates:check',
     title: 'Over-the-air update',
     anchor: null,
-    description: 'The update the app runs, and the one waiting for a restart.',
+    description: 'The Ghostex version the app runs, and the update waiting for a restart.',
   },
   {
     page: 'updates',
@@ -1167,6 +1350,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Check for updates',
     description: 'Looks for a new app and a new over-the-air update.',
     catalog: 'updatesCheckNow',
+  },
+  {
+    page: 'updates',
+    section: 'settings:updates:releases',
+    title: 'Release notes on GitHub',
+    description: 'What changed in each version of Ghostex, on GitHub.',
+    keywords: ['changelog', 'releases', "what's new"],
   },
 
   // Advanced
@@ -1381,6 +1571,7 @@ function rank(
 const PAGE_SEARCH_ALIASES: Partial<Record<SettingsPageId, readonly string[]>> = {
   theme: ['Interface', 'Appearance'],
   privacy: ['Analytics', 'Telemetry', 'Anonymous', 'Do Not Track'],
+  coordinators: ['Orchestrators', 'Playbook', 'Threads'],
 };
 
 /**

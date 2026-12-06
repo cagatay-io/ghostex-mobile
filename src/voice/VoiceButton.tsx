@@ -101,9 +101,20 @@ type Props = {
   /** A label under the glyph (the Sessions screen's bottom bar). */
   label?: string;
   labelStyle?: StyleProp<TextStyle>;
+  /** How far the label grows with the phone's text size (the bottom bar keeps its labels inside their slots). */
+  labelMaxFontSizeMultiplier?: number;
 };
 
-export function VoiceButton({ machine, style, color, size = 22, activeFill = true, label, labelStyle }: Props) {
+export function VoiceButton({
+  machine,
+  style,
+  color,
+  size = 22,
+  activeFill = true,
+  label,
+  labelStyle,
+  labelMaxFontSizeMultiplier,
+}: Props) {
   const appearance = useAppearance();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const capable = useVoiceCapability(machine);
@@ -130,7 +141,13 @@ export function VoiceButton({ machine, style, color, size = 22, activeFill = tru
         color={active ? (activeFill ? appearance.foreground : appearance.accent) : color}
       />
       {label !== undefined ? (
-        <Text style={[labelStyle, active && !activeFill ? { color: appearance.accent } : null]}>{label}</Text>
+        <Text
+          style={[labelStyle, active && !activeFill ? { color: appearance.accent } : null]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={labelMaxFontSizeMultiplier}
+        >
+          {label}
+        </Text>
       ) : null}
     </Pressable>
   );

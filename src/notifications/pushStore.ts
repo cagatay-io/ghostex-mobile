@@ -46,7 +46,8 @@ import {
   watchPushToken,
 } from './notificationCentre';
 import { PUSH_NOTIFICATIONS_CAPABILITY, REGISTER_PUSH_TOKEN_METHOD } from './pushMessage';
-import { PushTokenRegistration, type PushTokenParams, type PushTokenSendOutcome } from './pushToken';
+import { PushTokenRegistration, type PushSounds, type PushTokenParams, type PushTokenSendOutcome } from './pushToken';
+import { effectiveSound, notificationSoundName } from './sounds';
 import { updateWidgets } from './widgets';
 
 const PUSH_TOKEN_REQUEST_TIMEOUT_MS = 10_000;
@@ -91,6 +92,25 @@ function offersSeparateNeedsYou(machineId: string): boolean {
   return chatMachineLink(machine).capabilities()?.includes(PUSH_SEPARATE_NEEDS_YOU_CAPABILITY) ?? false;
 }
 
+/** gxserver's capability for `sounds` (the notification sound file of each kind) in `/api/registerPushToken`. */
+const PUSH_SOUNDS_CAPABILITY = 'pushSounds';
+
+/** Whether the computer's endpoint lists `pushSounds`; false while its link has settled no endpoint. */
+function offersSounds(machineId: string): boolean {
+  const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
+  if (machine === undefined) return false;
+  return chatMachineLink(machine).capabilities()?.includes(PUSH_SOUNDS_CAPABILITY) ?? false;
+}
+
+/** The push sound files the Agent finished and Agent needs you sounds chose. */
+function pushSounds(): PushSounds {
+  const settings = useSettingsStore.getState().settings;
+  return {
+    finished: notificationSoundName(effectiveSound('finished', settings)),
+    needsYou: notificationSoundName(effectiveSound('needsYou', settings)),
+  };
+}
+
 /** Whether the computer's endpoint lists `pushSessionNames`; false while its link has settled no endpoint. */
 function offersSessionNames(machineId: string): boolean {
   const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
@@ -133,6 +153,24 @@ async function sendPushToken(
     answer.error !== null &&
     answer.error.code === 'badRequest' &&
     params.action === 'register' &&
+    params.quietWhileActive !== undefined
+  ) {
+    // Older gxserver builds reject unknown registerPushToken fields with badRequest; retry without quietWhileActive first.
+    const { quietWhileActive: _quietOmitted, ...withoutQuiet } = params;
+    answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, withoutQuiet, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+    if (
+      answer.error !== null &&
+      answer.error.code === 'badRequest' &&
+      withoutQuiet.hideProjectNames !== undefined
+    ) {
+      // Even older gxserver builds also reject hideProjectNames; retry without both newer fields.
+      const { hideProjectNames: _hideOmitted, ...legacyParams } = withoutQuiet;
+      answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, legacyParams, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+    }
+  } else if (
+    answer.error !== null &&
+    answer.error.code === 'badRequest' &&
+    params.action === 'register' &&
     params.hideProjectNames !== undefined
   ) {
     // Older gxserver builds reject unknown registerPushToken fields with badRequest; retry without hideProjectNames.
@@ -161,9 +199,12 @@ const registration = new PushTokenRegistration({
   offersPush,
   offersSessionNames,
   offersAlertChoices,
+  offersSounds,
+  sounds: pushSounds,
   offersSeparateNeedsYou,
   sessionNames: () => useSettingsStore.getState().settings.liveActivitySessionNames,
   hideProjectNames: () => useSettingsStore.getState().settings.hideProjectNames,
+  quietWhileActive: () => useSettingsStore.getState().settings.quietPhoneWhileActive,
   send: sendPushToken,
   accepted: pushAccepted,
   splitSupported: setPushSplitSupported,
@@ -238,13 +279,19 @@ export function initPushNotifications(): void {
   let switches = useSettingsStore.getState().settings.notifications;
   let sessionNames = useSettingsStore.getState().settings.liveActivitySessionNames;
   let hideProjectNames = useSettingsStore.getState().settings.hideProjectNames;
+  let quietPhoneWhileActive = useSettingsStore.getState().settings.quietPhoneWhileActive;
+  let sounds = `${useSettingsStore.getState().settings.finishedSound}\t${useSettingsStore.getState().settings.needsYouSound}`;
   useSettingsStore.subscribe((state) => {
     const next = state.settings.notifications;
     const nextNames = state.settings.liveActivitySessionNames;
     const nextHideProjectNames = state.settings.hideProjectNames;
+    const nextQuietPhoneWhileActive = state.settings.quietPhoneWhileActive;
+    const nextSounds = `${state.settings.finishedSound}\t${state.settings.needsYouSound}`;
     if (
+      nextSounds === sounds &&
       nextNames === sessionNames &&
       nextHideProjectNames === hideProjectNames &&
+      nextQuietPhoneWhileActive === quietPhoneWhileActive &&
       next.choices === switches.choices &&
       next.workerQuestions === switches.workerQuestions &&
       next.enabled === switches.enabled &&
@@ -258,6 +305,8 @@ export function initPushNotifications(): void {
     switches = next;
     sessionNames = nextNames;
     hideProjectNames = nextHideProjectNames;
+    quietPhoneWhileActive = nextQuietPhoneWhileActive;
+    sounds = nextSounds;
     sync();
   });
   // The enabled computers and their pairing device ids: a re-pair sends the new id with a new registration.

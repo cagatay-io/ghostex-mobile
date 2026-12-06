@@ -133,6 +133,12 @@ export function setHeldAnswerHandler(handler: HeldAnswerHandler | null): void {
  */
 function linkOnlyButton(method: string, params: unknown): string | null {
   if (method === 'agentSignInCode') return 'Finish';
+  // The Accounts screen's sign-in code (src/accounts/client.ts `sendSignInCode`).
+  if (method === 'agentAccounts') {
+    const operation =
+      typeof params === 'object' && params !== null ? (params as { operation?: unknown }).operation : undefined;
+    return operation === 'setupInput' ? 'Send' : null;
+  }
   if (method !== 'answerSecretRequest') return null;
   // Decline and dismiss carry no value (gx-chat-core extras/secret_requests.rs `answer`).
   const answer = typeof params === 'object' && params !== null ? (params as { answer?: unknown }).answer : undefined;

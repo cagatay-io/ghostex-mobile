@@ -1,21 +1,37 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import type { RootStackParamList } from '../../navigation/types';
 import {
+  CHAT_TEXT_SCALE_MAX,
+  CHAT_TEXT_SCALE_MIN,
+  CHAT_TEXT_SCALE_STEP,
+  normalizeChatTextScale,
   READ_ALOUD_RATES,
   useSettingsStore,
   type MarkedHandoversStyle,
   type PreferredAgentInterface,
 } from '../../settings/store';
+import { setChatEnterSends, useChatEnterSends } from '../../settingsSync/chatEnterSends';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { readAloudVoices, useReadAloudOnAnywhere } from '../../voice/readAloud';
 import { AgentSessionModeRows } from './AgentSessionModeRows';
 import { ClaudeCompactionRows } from './ClaudeCompactionRows';
+// Text size's stepper, imported apart from the other controls.
+import { StepperRow } from './SettingsControls';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
-import { Caption, LinkRow, PickerRow, SectionHeader, SettingsScreenLayout, SettingToggle } from './SettingsControls';
+import {
+  BoolChoiceRow,
+  Caption,
+  LinkRow,
+  PickerRow,
+  SectionHeader,
+  SettingsScreenLayout,
+  SettingToggle,
+} from './SettingsControls';
 
 /** Same option order as the desktop app's Default Agent View control. */
 const PREFERRED_AGENT_INTERFACE_ROWS: { value: PreferredAgentInterface; label: string }[] = [
@@ -31,13 +47,37 @@ const MARKED_HANDOVERS_STYLE_ROWS: { value: MarkedHandoversStyle; label: string 
   { value: 'plain', label: 'Plain text' },
 ];
 
+/**
+ * Text size: how big the chat's messages and code are on this phone, in steps of 10% from 80% to 150%, like the
+ * terminal's font size row (the user's decision is on `chat/native/transcript/chatText.ts`).
+ */
+function TextSizeSection() {
+  const scale = useSettingsStore((state) => state.settings.chatTextScale);
+  const setSetting = useSettingsStore((state) => state.setSetting);
+  return (
+    <SettingsSection name="settings:chat:text">
+      <SectionHeader title="Text" />
+      <StepperRow
+        label="Text size"
+        value={`${scale}%`}
+        canDecrease={scale > CHAT_TEXT_SCALE_MIN}
+        canIncrease={scale < CHAT_TEXT_SCALE_MAX}
+        onStep={(delta) => setSetting('chatTextScale', normalizeChatTextScale(scale + delta * CHAT_TEXT_SCALE_STEP))}
+      />
+      <Caption>How big the chat's messages and code are on this phone. The phone's own text size applies on top.</Caption>
+    </SettingsSection>
+  );
+}
+
 export default function ChatPage() {
   const preferredAgentInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
   const setSetting = useSettingsStore((state) => state.setSetting);
+  const chatEnterSends = useChatEnterSends();
 
   return (
     <SettingsScreenLayout>
+      <TextSizeSection />
       {/* CDXC:SessionChat 2026-11-24 DECISION:
           Native Chat is the default for all new users and terminal-based chat is never offered to new installs or
           users already on Chat. Keep this section visible only while an existing user's saved preference is still
@@ -71,6 +111,23 @@ export default function ChatPage() {
           Draw each run of an agent's tool calls as one quiet line that says what it is doing or did, with the calls as
           rows under it. Detailed view opens the lines, Simple keeps them shut. Off keeps the tool rows. When the computer's
           Agent work is Reduced or Quiet, that look replaces these lines here too.
+        </Caption>
+      </SettingsSection>
+      <SettingsSection name="settings:chat:keyboard">
+        <SectionHeader title="Hardware keyboard" />
+        <BoolChoiceRow
+          label="Send with"
+          choices={[
+            ['Return', true],
+            [Platform.OS === 'ios' ? 'Cmd+Return' : 'Ctrl+Return', false],
+          ]}
+          value={chatEnterSends}
+          onChange={setChatEnterSends}
+        />
+        <Caption>
+          {Platform.OS === 'ios'
+            ? 'With a hardware keyboard in the chat box, Return sends and Shift+Return adds a line, or Cmd+Return sends and Return adds a line. Syncs with your computers. The on-screen keyboard is unchanged.'
+            : 'With a hardware keyboard in the chat box, Return sends and Shift+Return adds a line, or Ctrl+Return sends and Return adds a line. Syncs with your computers. The on-screen keyboard is unchanged.'}
         </Caption>
       </SettingsSection>
       <SettingsSection name="settings:chat:marked-sections">

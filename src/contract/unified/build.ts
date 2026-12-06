@@ -16,6 +16,7 @@
 
 import type { GhostexAttentionKind } from '../mobileSummary';
 import { ACTIVE_SPACE_LABEL, sessionKeepsActive } from '../../spaces/activeProjects';
+import { isWorker } from '../coordinatorTree';
 import { mergedRepoIdentities, repoIdentity, type RepoIdentity } from './repo';
 import {
   NO_UNIFIED_FOLDS,
@@ -82,6 +83,8 @@ export type UnifiedSessionInput = {
   isCoordinator?: boolean;
   /** Working with no output for long enough to count as stuck. */
   stuck?: boolean;
+  /** Waits on something only the user can fix (coordinatorTree.ts `needsUserOnly`): a worker's coordinator draws it as its red dot. */
+  needsUserOnly?: boolean;
   /** Active quota wait state (`blocked` or `waiting`); absent otherwise. */
   quotaWaitState?: 'blocked' | 'waiting';
   /** RFC3339 timestamp when an active quota limit resets; absent otherwise. */
@@ -252,6 +255,18 @@ export type UnifiedView<S = unknown> = {
   /** When a nested thread stops being recent or a snoozed one wakes, so the list is built again then. */
   deadlineMs: number | null;
 };
+
+/**
+ * The status a row shows and a folded header counts: `unifiedStatus`, but a coordinator's worker's only while it waits
+ * on the user alone, as its red dot, also when it is drawn as its own card (its coordinator in another Space or
+ * filtered out), as the Project sidebar's worker rows (gx-core build.rs `unified_row_status`, coordinatorTree.ts
+ * `isWorker`).
+ */
+export function unifiedRowStatus(session: UnifiedSessionInput): UnifiedStatus | null {
+  if (!isWorker(session) || session.isBrowser) return unifiedStatus(session);
+  if (session.needsUserOnly !== true) return null;
+  return session.awaitingApproval ? 'Approval' : 'Failed';
+}
 
 /** The status a session shows, most urgent first, in the order the desktop row's dots use. */
 export function unifiedStatus(session: UnifiedSessionInput): UnifiedStatus | null {
@@ -474,7 +489,7 @@ export function buildUnifiedList<S>(
             spaceKey,
             projectActive: activeProjectIds.has(project.projectId),
             shelf: unifiedShelf(session, settings, nowMs),
-            status: unifiedStatus(session),
+            status: unifiedRowStatus(session),
             cameBackMs: cameBackMs(session),
             noSourceControl: noSourceControl(project, session),
             repos: project.repos,

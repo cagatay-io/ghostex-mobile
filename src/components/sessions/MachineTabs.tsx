@@ -135,7 +135,7 @@ function ConnectionGlyph({ item }: { item: MachineTabItem }) {
       </View>
     );
   }
-  // A connected computer's glyph is green, yellow while slow (CDXC:RemoteMachines 2026-11-12, ComputerStatusIcons.tsx).
+  // A connected computer's glyph is green, yellow while slow (CDXC:RemoteMachines 2026-11-12 Q2739).
   const color =
     item.connectionState === 'connected'
       ? item.slow === true

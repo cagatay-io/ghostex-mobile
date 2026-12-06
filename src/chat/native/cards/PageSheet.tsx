@@ -57,7 +57,7 @@ import { ImageViewerModal, type ImageViewerList } from './ImageViewer';
 import { CardMoreMenu, pageMenuRows } from './CardMoreMenu';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
-import { keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
+import { forgetUnsavedDraft, keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
 import { PAGE_DICTATION_SCRIPT, usePageDictation } from './pageDictation';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
 import {
@@ -67,6 +67,7 @@ import {
   pageIdOfPath,
   readPageMessage,
   resendScript,
+  setThemeScript,
 } from './pageSheetScript';
 import { AlertOutlet, closeOrCancelAlert } from '../../../components/common/dialog/AlertHost';
 import { showAlert } from '../../../components/common/dialog/alert';
@@ -79,6 +80,8 @@ const SOURCE_CHECK_TIMEOUT_MS = 10_000;
 const REFRESH_TIMEOUT_MS = 30_000;
 /** How long the page has to hand over the draft it had not saved, when it closes or moves port. */
 const PENDING_DRAFT_TIMEOUT_MS = 800;
+/** The page's answer to `PENDING_DRAFT_SCRIPT`: its unsaved draft and the time of its last edit. */
+type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | null };
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
 /** Minimum height of the sheet's top bar (`styles.bar.minHeight`), used before its first `onLayout`. */
@@ -133,13 +136,26 @@ const withoutFragment = (url: string): string => url.split('#')[0] ?? url;
 const PAGE_LINK_PATH = /^\/visual\/[0-9a-f]{32}\/link\?/u;
 
 /**
+ * `path` asking the page for no Dark / Light switch of its own, which the sheet's ⋯ menu holds
+ * (`?gx-theme-menu=1`, server/src/visual_pages/serve.rs `THEME_MENU_QUERY`). A gxserver from
+ * before it ignores the query and keeps the switch on the page.
+ */
+function withThemeMenuQuery(path: string): string {
+  const hash = path.indexOf('#');
+  const base = hash < 0 ? path : path.slice(0, hash);
+  const fragment = hash < 0 ? '' : path.slice(hash);
+  if (/[?&]gx-theme-menu=1(&|$)/u.test(base)) return path;
+  return `${base}${base.includes('?') ? '&' : '?'}gx-theme-menu=1${fragment}`;
+}
+
+/**
  * The page through the phone's forward on `localPort`, in the chat's theme. `gx-floating=1`: the
  * page closes itself once its answers are sent, as in the desktop's window. `gx-controls=right`
  * and `gx-controls-inset` align floating page chips (`.gx-outside-bar`) with the visual right edge
  * of the sheet's Close `×` glyph.
  */
 function sheetUri(page: ComputerAddress, localPort: number): string {
-  const themed = withPageTheme(page.path, chatIsLightNow() ? 'light' : 'dark');
+  const themed = withPageTheme(withThemeMenuQuery(page.path), chatIsLightNow() ? 'light' : 'dark');
   const separator = themed.includes('#') ? '&' : '#';
   return localPreviewUrl(
     page.scheme,
@@ -210,6 +226,9 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
   const [pictures, setPictures] = useState<ImageViewerList | null>(null);
   const [armed, setArmed] = useState(false);
   const [changed, setChanged] = useState(false);
+  /** The page's theme while the reader may switch it (the ⋯ menu's Dark and Light), as the page says. */
+  const [pageTheme, setPageTheme] = useState<'dark' | 'light' | null>(null);
+  useEffect(() => setPageTheme(null), [pageId]);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
   const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
@@ -253,7 +272,9 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
     [artBackdrop.glassScript],
   );
   /** Takes the page's answer to {@link PENDING_DRAFT_SCRIPT} while one is awaited. */
-  const draftReplyRef = useRef<((draft: Record<string, unknown> | null) => void) | null>(null);
+  const draftReplyRef = useRef<((reply: PendingDraft | null) => void) | null>(null);
+  /** The page as it is open now handed over a draft that is kept (pageDrafts.ts). */
+  const keptFromPageRef = useRef(false);
   /** The answers the page is sending, until it closes or gxserver refused them ({@link resendScript}). */
   const sendingRef = useRef<string | null>(null);
 
@@ -269,6 +290,7 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
     setPictures(null);
     setArmed(false);
     sendingRef.current = null;
+    keptFromPageRef.current = false;
     if (page === null) {
       setMeasuredSheetSize(null);
       setMeasuredPageOrigin(null);
@@ -344,12 +366,12 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
 
   /**
    * Keeps what the page typed but has not saved on its computer yet (pageDrafts.ts), asking the page
-   * for it (`ghostex.__pending()`); a page that does not answer in time keeps nothing.
+   * for it (`ghostex.__pending()` and its edit time); a page that does not answer in time keeps nothing.
    */
   const keepPendingDraft = useCallback(async (): Promise<void> => {
     const webview = webviewRef.current;
     if (webview === null || page === null || pageId === null) return;
-    const draft = await new Promise<Record<string, unknown> | null>((resolve) => {
+    const pending = await new Promise<PendingDraft | null>((resolve) => {
       const timer = setTimeout(() => {
         draftReplyRef.current = null;
         resolve(null);
@@ -361,8 +383,24 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
       };
       webview.injectJavaScript(PENDING_DRAFT_SCRIPT);
     });
-    if (draft !== null) keepUnsavedDraft(machineRef.current, page, pageId, draft);
+    if (pending === null) return;
+    if (pending.draft !== null) {
+      keepUnsavedDraft(machineRef.current, page, pageId, pending.draft, pending.editedAt);
+      keptFromPageRef.current = true;
+    } else if (keptFromPageRef.current) {
+      // The page saved everything since, so the copy it handed over is old news.
+      keptFromPageRef.current = false;
+      forgetUnsavedDraft(machineRef.current.id, pageId);
+    }
   }, [page, pageId]);
+
+  /**
+   * The app going to the background may be the last chance before it is closed: what the page has
+   * not saved yet is kept on the phone (pageDrafts.ts) and sent when the link or the page is back.
+   */
+  useEffect(() => {
+    if (!appActive) void keepPendingDraft();
+  }, [appActive, keepPendingDraft]);
 
   /**
    * The link to the computer came back. The page's forward is opened again (nothing else may have yet)
@@ -492,11 +530,12 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
       const message = readPageMessage(event.nativeEvent.data);
       if (message === null) return;
       if (message.type === 'images') setPictures({ images: message.images, index: message.index });
-      else if (message.type === 'draft') draftReplyRef.current?.(message.draft);
+      else if (message.type === 'draft') draftReplyRef.current?.({ draft: message.draft, editedAt: message.editedAt });
       else if (message.type === 'sending') sendingRef.current = message.body;
       else if (message.type === 'sendEnded') sendingRef.current = null;
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
+      else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
       else close();
     },
     [askDictation, close, receiveBlurredArt],
@@ -590,7 +629,12 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
                 starred: starredPages?.includes(pageId) ?? false,
                 shared: canShare ? sharedPages.has(pageId) : null,
                 title,
+                theme: pageTheme,
               })}
+              onTheme={(theme) => {
+                webviewRef.current?.injectJavaScript(setThemeScript(theme));
+                setPageTheme(theme);
+              }}
               dispatch={chat.dispatch}
               color={P.primary}
               onSnoozed={close}

@@ -1,7 +1,7 @@
 /**
  * A short reply from the folded triage: the text goes to the session the way the session is shown on the phone. In
- * Chat View it is a chat message (`ghostex send-session-chat-message`, the send the terminal screen's Prompt Editor
- * uses in Chat View); in Terminal View the computer types it into the session's terminal and presses Enter (`ghostex
+ * Chat View it is a chat message (`ghostex send-session-chat-message`, the send the chat's
+ * attachments use); in Terminal View the computer types it into the session's terminal and presses Enter (`ghostex
  * send-message`), whether or not the phone has that terminal open. Sending to a session is interacting with it, so its
  * attention is then acknowledged, as the chat's send does. Free of React Native: the screen hands in the real runner
  * and acknowledge, a test its fakes.

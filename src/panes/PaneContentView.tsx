@@ -75,9 +75,11 @@ export default function PaneContentView({
   onOpenAttention,
   navigation,
 }: PaneContentViewProps) {
+  // A session pane showing its Native Chat counts as `chat` (mobile_chat), not the terminal.
+  const reportedKind = content.kind === 'session' && chat?.sessionKey === content.sessionKey ? 'chat' : content.kind;
   useEffect(() => {
-    reportMobilePaneView(machineId, content.kind);
-  }, [machineId, content.kind]);
+    reportMobilePaneView(machineId, reportedKind);
+  }, [machineId, reportedKind]);
 
   switch (content.kind) {
     case 'session':
@@ -135,6 +137,7 @@ export default function PaneContentView({
           key={content.origin}
           machineId={machineOfSessionKey(content.origin)}
           placement={{ kind: 'pane', controlInset: frame.controlInset }}
+          paneKey={`usage:${content.origin}`}
         />
       );
     case 'chooser':

@@ -10,6 +10,7 @@
  * What the sign counted: Return, Backspace and Esc by name, every other key only as a key; the text editor's sends and
  * pastes as items; an upload's link by its title ("Image #1"). Never characters.
  */
+import { localized } from '../i18n';
 export type NotSentKeyCounts = {
   readonly keys: number;
   readonly returns: number;
@@ -63,7 +64,7 @@ function instruction(computer: string, counts: NotSentKeyCounts, ending: string)
   return `${links(computer, counts)} ${again(counts)} the rest again${ending}.`;
 }
 
-export const NotSentCopy = {
+export const NotSentCopy = localized({
   /** "Not sent: 1 key, 2 Returns and Backspace"; "Not sent: 3 keys, your text, a paste and Image #1's link". */
   title: (counts: NotSentKeyCounts): string => {
     const parts = [
@@ -90,14 +91,14 @@ export const NotSentCopy = {
   /** A computer without a saved name. */
   computerFallback: 'your computer',
   close: 'Close',
-} as const;
+} as const);
 
 /**
  * The terminal view's notice when a file it was sending failed (`uploadFailureNotice` in uploads.ts): the step that
  * failed and why, with the computer's name. A computer's or the phone's raw error text never goes here; it is in the
  * app log.
  */
-export const UploadFailedCopy = {
+export const UploadFailedCopy = localized({
   title: 'File Not Sent',
   /** The file arrived but its link did not go into the terminal (or, in chat mode, the message with it did not go). */
   linkMissingTitle: 'File Sent, Link Missing',
@@ -125,4 +126,4 @@ export const UploadFailedCopy = {
   /** Any other failure; `words` only when the app wrote them itself ("the file is no longer on this phone"). */
   other: (words: string | null) =>
     words === null ? "Ghostex couldn't upload it." : `Ghostex couldn't upload it: ${words.replace(/[.\s]+$/u, '')}.`,
-} as const;
+} as const);

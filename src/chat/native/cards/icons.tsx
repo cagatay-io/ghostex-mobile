@@ -275,6 +275,8 @@ const GLYPHS = {
   },
   /** The Autopilot pill (desktop `titlebar/plane.svg`). */
   plane: { paths: ['M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2 -7h-4l-2 2h-3l2 -4l-2 -4h3l2 2h4l-2 -7h3z'] },
+  /** What Autopilot declined or left for you (desktop `titlebar/ban.svg`). */
+  ban: { paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0', 'M5.7 5.7l12.6 12.6'] },
   /** A GitHub PR or issue on a work item card (desktop `titlebar/brand-github.svg`). */
   'brand-github': {
     paths: [
@@ -406,6 +408,8 @@ const GLYPHS = {
     ],
   },
   download: { paths: ['M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2', 'M7 11l5 5l5 -5', 'M12 4l0 12'] },
+  /** The image viewer's Share (Tabler `upload`: the arrow out of the tray, as the share sheets draw it). */
+  share: { paths: ['M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2', 'M7 9l5 -5l5 5', 'M12 4l0 12'] },
   'player-pause': {
     paths: [
       'M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z',

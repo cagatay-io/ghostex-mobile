@@ -7,7 +7,7 @@
  */
 
 import { Fragment, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { GroupedTurn, GroupedWorkItem, ProjectedMessage } from '../../rust/document';
 import { QuestionExchangeCards } from '../cards';
@@ -36,6 +36,7 @@ import { useDisclosure } from './state';
 import { GbotCards, shownGbotCards } from './GbotCard';
 import { WorkflowCards } from './WorkflowCard';
 import { PlanCards } from './PlanCard';
+import { chatTextSheet } from './chatText';
 
 /** The space between the parts of a finished turn's tail at Message spacing Default (desktop `PART_GAP` in completed_work_row.rs); Compact shrinks it (`innerGapOf`). */
 const PART_GAP = 10;
@@ -246,7 +247,7 @@ export function QuietTail({ tails, firstGap }: { tails: readonly WorkTail[]; fir
   );
 }
 
-const styles = StyleSheet.create({
+const styles = chatTextSheet({
   column: { minWidth: 0 },
   groupedFiles: { paddingTop: 4, paddingBottom: 2 },
   groupedPictures: { paddingTop: 4 },

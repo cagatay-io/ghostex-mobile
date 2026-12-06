@@ -77,6 +77,48 @@ export type UsageAccount = {
   readonly details: readonly UsageDetail[];
 };
 
+/** One limit on a Limits card, as the chat core's `limitsCards` gives it (gx-chat-core `menus/limits_cards.rs`). */
+export type LimitBar = {
+  /** "5 hours", "Week", "Month", "Opus week". */
+  readonly name: string;
+  /** What is used, 0 to 100: how far the bar fills. */
+  readonly used: number;
+  /** "31%", or "Used up". */
+  readonly value: string;
+  /** Fully used. */
+  readonly usedUp: boolean;
+  /** 85% or more used (also when used up): a full-strength bar and a bold number. */
+  readonly nearlyUsedUp: boolean;
+  /** The bare countdown ("2h 36m", "due"), or null without a reset time. */
+  readonly resetIn: string | null;
+};
+
+/** One of an account's limit resets, as the chat core's `limitsCards` gives it. */
+export type LimitReset = {
+  /** "<id>#<n>": tells apart the resets of one grant. */
+  readonly key: string;
+  /** What `redeemReset` takes as `creditId`. */
+  readonly id: string;
+  /** When it expires (RFC 3339), or null. */
+  readonly expiresAt: string | null;
+  /** The bare countdown to its expiry ("2d 4h"), or null. */
+  readonly expiresIn: string | null;
+  /** Why it may not work now, or null. */
+  readonly note: string | null;
+  /** The body of its "Use this reset now?": what it clears and how many resets are left after it. */
+  readonly confirm: string;
+};
+
+/** An account on the Limits tab: its limits, every one the same row, and the resets it can use. */
+export type LimitsAccount = UsageAccount & {
+  /** In the order the computer lists them; empty when none could be read. */
+  readonly limits: readonly LimitBar[];
+  /** Soonest expiring first; empty when the computer sent no details. */
+  readonly limitResets: readonly LimitReset[];
+  /** No limit could be read and Try again can read it again (the core's rule, the computer's too). */
+  readonly tryAgain: boolean;
+};
+
 const LIGHT_MONOCHROME_ICONS = new Set<AgentIconId>([
   'amp-cli',
   'codex',
@@ -338,6 +380,61 @@ function needsSignIn(row: unknown): boolean {
 /** Needs a sign-in the user said it won't get on this computer (`signInIgnored`). */
 export function isSignInIgnored(row: unknown): boolean {
   return needsSignIn(row) && isTrue(row, 'signInIgnored');
+}
+
+/** The rows `buildUsageMeters` keeps, in its order: what the core's `limitsCards` is given. */
+export function savedAccountRows(answer: unknown): unknown[] {
+  return savedAccounts(answer).map(({ row }) => row);
+}
+
+/**
+ * The accounts in the order of the core's `limitsCards` (closest to a limit first, then the ones without a readable
+ * limit), each with its card's limits. `cards[i].index` is the account's position in `accounts`.
+ */
+export function orderByLimitsCards(accounts: readonly UsageAccount[], cards: unknown): LimitsAccount[] {
+  const ordered: LimitsAccount[] = [];
+  for (const card of arr(cards)) {
+    const account = accounts[num(card, 'index') ?? -1];
+    if (account === undefined) continue;
+    const limits = arr(obj(card)?.limits)
+      .map(limitBar)
+      .filter((bar): bar is LimitBar => bar !== null);
+    const limitResets = arr(obj(card)?.resets)
+      .map(limitReset)
+      .filter((reset): reset is LimitReset => reset !== null);
+    ordered.push({ ...account, limits, limitResets, tryAgain: isTrue(card, 'tryAgain') });
+  }
+  return ordered;
+}
+
+function limitReset(value: unknown): LimitReset | null {
+  const key = str(value, 'key');
+  const id = str(value, 'id');
+  if (key.length === 0 || id.length === 0) return null;
+  const orNull = (text: string) => (text.length > 0 ? text : null);
+  return {
+    key,
+    id,
+    expiresAt: orNull(str(value, 'expiresAt')),
+    expiresIn: orNull(str(value, 'expiresIn')),
+    note: orNull(str(value, 'note')),
+    confirm: str(value, 'confirm'),
+  };
+}
+
+function limitBar(value: unknown): LimitBar | null {
+  const used = num(value, 'used');
+  const name = str(value, 'name');
+  if (used === null || name.length === 0) return null;
+  const resetIn = str(value, 'resetIn');
+  return {
+    name,
+    used: Math.min(100, Math.max(0, used)),
+    value: str(value, 'value'),
+    usedUp: isTrue(value, 'usedUp'),
+    nearlyUsedUp: isTrue(value, 'nearlyUsedUp'),
+    resetIn: resetIn.length > 0 ? resetIn : null,
+  };
 }
 
 /** Join by input position before filtering: the core includes rows with missing or duplicate account ids. */

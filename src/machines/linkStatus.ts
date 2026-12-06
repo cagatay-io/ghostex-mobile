@@ -1,5 +1,5 @@
 /**
- * What the Sessions screen's computer icons and the Connections sheet say about each computer's link: its status
+ * What the Sessions screen's notice line and the Connections sheet say about each computer's link: its status
  * (green connected, yellow slow, red can't connect) and the route it is on. No React Native imports.
  */
 

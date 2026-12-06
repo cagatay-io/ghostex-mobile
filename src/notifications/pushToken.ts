@@ -67,6 +67,9 @@ import { legacyNeedsYouChoice, type AlertChoice, type NotificationSettings } fro
 /** The finished, waiting and error switches as a registration carries them: the computer pushes no kind that is off. */
 export type PushKinds = { finished: boolean; waiting: boolean; error: boolean };
 
+/** The notification sound a push of each kind plays: a bundled `gxsound_*.caf` file name, or `default`. */
+export type PushSounds = { finished: string; needsYou: string };
+
 /** Bundled `alerts` payload for computers that advertise `pushAlertChoices` without `pushSeparateNeedsYou`. */
 export type LegacyPushAlertChoices = {
   needsYou: AlertChoice;
@@ -101,11 +104,15 @@ export type PushTokenParams =
       sessionNames?: boolean;
       /** The "Hide project names in notifications" switch: on, folder/project names are omitted from pushes. */
       hideProjectNames?: boolean;
+      /** The "Quiet the phone while I'm at a computer" switch: on by default, pauses pushes while active at a computer. */
+      quietWhileActive?: boolean;
       /**
        * Sound, Silent or Off for each kind, sent only to a computer that lists `pushAlertChoices`: the separate
        * Approvals, Questions and Waiting choices too when it lists `pushSeparateNeedsYou`.
        */
       alerts?: PushAlertChoices;
+      /** The sound file each push plays, sent only to a computer that lists `pushSounds`. */
+      sounds?: PushSounds;
     }
   | { action: 'unregister'; machineId: string };
 
@@ -150,10 +157,16 @@ export type PushTokenDeps = {
   sessionNames(): boolean;
   /** The "Hide project names in notifications" switch: on, folder/project names are omitted from pushes. */
   hideProjectNames?(): boolean;
+  /** The "Quiet the phone while I'm at a computer" switch: on by default, pauses pushes while active at a computer. */
+  quietWhileActive?(): boolean;
   /** Whether the computer's endpoint lists `pushAlertChoices` (it takes `alerts`); false while unknown. */
   offersAlertChoices(machineId: string): boolean;
   /** Whether the computer's endpoint lists `pushSeparateNeedsYou` (it takes separate choices); false while unknown. */
   offersSeparateNeedsYou(machineId: string): boolean;
+  /** Whether the computer's endpoint lists `pushSounds` (it takes `sounds`); false while unknown. */
+  offersSounds?(machineId: string): boolean;
+  /** The sound files the Agent finished and Agent needs you sounds chose (`default` for Standard). */
+  sounds?(): PushSounds;
   /**
    * One request to a computer's gxserver over the warm link; `current` tells whether the pass still wants it sent,
    * checked right before it is handed to the link.
@@ -220,6 +233,7 @@ function holdsAlready(taken: PushTokenParams, wanted: PushTokenParams): boolean 
     taken.deviceId === wanted.deviceId &&
     taken.sessionNames === wanted.sessionNames &&
     taken.hideProjectNames === wanted.hideProjectNames &&
+    taken.quietWhileActive === wanted.quietWhileActive &&
     sameChoices(taken.alerts, wanted.alerts) &&
     taken.kinds.finished === wanted.kinds.finished &&
     taken.kinds.waiting === wanted.kinds.waiting &&
@@ -494,6 +508,7 @@ export class PushTokenRegistration {
       */
       ...(this.deps.offersSessionNames(machine.id) ? { sessionNames: this.deps.sessionNames() } : {}),
       hideProjectNames: this.deps.hideProjectNames?.() ?? false,
+      quietWhileActive: this.deps.quietWhileActive?.() ?? true,
       /*
       CDXC:Notifications 2026-11-27 DECISION: the computer learns the Sound, Silent or Off choice of each kind with
       the registration, so it sends nothing the phone would drop and a Silent kind without its sound; a thread's
@@ -505,6 +520,15 @@ export class PushTokenRegistration {
       choices got one Needs you choice for approvals, questions and waits.
       */
       ...(alerts !== undefined ? { alerts } : {}),
+      /*
+      CDXC:Notifications 2026-11-29 WHY: a push sounds on the iPhone before Ghostex runs, so the computer names the
+      chosen sound file (src/notifications/sounds.ts) in the push. Only a computer whose endpoint lists `pushSounds`
+      takes the field (an older one refuses it); it sends the file only to phones that sent it, so phones without
+      the bundled sounds keep the standard sound.
+      */
+      ...(this.deps.offersSounds?.(machine.id) === true && this.deps.sounds !== undefined
+        ? { sounds: this.deps.sounds() }
+        : {}),
     };
   }
 

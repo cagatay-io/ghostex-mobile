@@ -20,6 +20,7 @@ import { installEasyConnectLinkKeys } from './src/machines/easyConnectLinkKey';
 import { checkForCrashReport, noteCrashRoute } from './src/app/crashReports';
 import { initMobileAnalytics, reportMobileView } from './src/analytics/clientView';
 import { flushPendingDeepLink, initDeepLinks, navigationRef } from './src/app/deepLinks';
+import { initShareTarget } from './src/share/shareTarget';
 import { initAppLifecycle } from './src/app/lifecycle';
 import { reconcileInheritedNative } from './src/app/inheritedNative';
 import { initRouteMoveBack } from './src/app/routeMoveBack';
@@ -76,11 +77,13 @@ import FindPromptScreen from './src/screens/FindPromptScreen';
 import FindPromptsScreen from './src/screens/FindPromptsScreen';
 import WebPreviewPortsScreen from './src/screens/WebPreviewPortsScreen';
 import WebPreviewScreen from './src/screens/WebPreviewScreen';
+import RemoteScreenScreen from './src/screens/RemoteScreenScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import ConnectChooseScreen from './src/screens/ConnectChooseScreen';
 import ScanCodeScreen from './src/screens/ScanCodeScreen';
 import CantReachScreen from './src/screens/CantReachScreen';
 import AttentionListScreen from './src/screens/AttentionListScreen';
+import ShareToChatScreen from './src/screens/ShareToChatScreen';
 import ChangesScreen from './src/screens/ChangesScreen';
 import DocsScreen from './src/screens/DocsScreen';
 import DocViewerScreen from './src/screens/DocViewerScreen';
@@ -89,6 +92,7 @@ import UsageScreen from './src/screens/UsageScreen';
 import AccountsScreen from './src/accounts/AccountsScreen';
 import CliProxyStatusScreen from './src/accounts/CliProxyStatusScreen';
 import ApprovalsScreen from './src/screens/ApprovalsScreen';
+import ImportChatsScreen from './src/screens/ImportChatsScreen';
 import LinkComputersScreen from './src/screens/LinkComputersScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
@@ -102,6 +106,7 @@ import { useWebPreviewStore } from './src/webPreview/store';
 import {
   AddProjectCopy,
   ApprovalsCopy,
+  ImportChatsCopy,
   AutomationsCopy,
   BeadsCopy,
   ChangesCopy,
@@ -112,6 +117,7 @@ import {
   LinkComputersCopy,
   MachineCopy,
   NotificationsCopy,
+  ShareCopy,
   AccountsCopy,
   PanesCopy,
   ScanCopy,
@@ -175,6 +181,7 @@ export default function App() {
     initAppLifecycle();
     initPersistentNotification();
     initDeepLinks();
+    initShareTarget();
     initAlerts();
     initAttentionNotifications();
     initLiveActivity();
@@ -334,6 +341,7 @@ export default function App() {
                     options={{ title: WebPreviewCopy.pickerTitle }}
                   />
                   <Stack.Screen name="WebPreview" component={WebPreviewScreen} options={{ headerShown: false }} />
+                  <Stack.Screen name="RemoteScreen" component={RemoteScreenScreen} options={{ headerShown: false }} />
                   <Stack.Screen name="Docs" component={DocsScreen} options={{ title: DocsCopy.listTitle }} />
                   <Stack.Screen name="DocViewer" component={DocViewerScreen} options={{ title: '' }} />
                   <Stack.Screen name="Changes" component={ChangesScreen} options={{ title: ChangesCopy.title }} />
@@ -358,10 +366,16 @@ export default function App() {
                     component={AttentionListScreen}
                     options={{ title: NotificationsCopy.title }}
                   />
+                  <Stack.Screen
+                    name="ShareToChat"
+                    component={ShareToChatScreen}
+                    options={{ title: ShareCopy.title, presentation: 'modal' }}
+                  />
                   <Stack.Screen name="Usage" component={UsageScreen} options={{ title: PanesCopy.usageType }} />
                   <Stack.Screen name="Accounts" component={AccountsScreen} options={{ title: AccountsCopy.title }} />
                   <Stack.Screen name="CliProxyStatus" component={CliProxyStatusScreen} options={{ title: 'CLIProxyAPI' }} />
                   <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: ApprovalsCopy.open }} />
+                  <Stack.Screen name="ImportChats" component={ImportChatsScreen} options={{ title: ImportChatsCopy.title }} />
                   <Stack.Screen
                     name="LinkComputers"
                     component={LinkComputersScreen}

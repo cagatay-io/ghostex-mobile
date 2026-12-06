@@ -1,8 +1,8 @@
 /**
  * TerminalScreen Agent Actions (desktop terminal-overlay parity, minus the
  * stash entries gxserver exposes no CLI verb for), moved verbatim from
- * src/screens/TerminalScreen.tsx. The hooks inside (twenty useCallbacks and
- * the promptEditorDraft useState) run in their original relative order.
+ * src/screens/TerminalScreen.tsx. The hooks inside run in their original
+ * relative order.
  */
 
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -33,9 +33,6 @@ import {
   wakeSessionCommand,
 } from '../../commands/ghostexCli';
 import {
-  readSessionChatSyncedDraft,
-  writeSessionChatSyncedDraft,
-  type SessionChatSyncedDraft,
 } from '../../chat/session-chat-helpers';
 import { loadHandoffPrefs } from '../../chat/native/composer/handoffPrefsStore';
 import { handoffLastTurns } from '../../contract/handoff/handoff';
@@ -143,7 +140,7 @@ export function useTerminalAgentActions({
   );
 
   /**
-   * Chat-mode sink for user-authored sends (attachments, Prompt Editor).
+   * Chat-mode sink for user-authored sends (attachments).
    * Desktop parity: sending to a session is interacting with it, so it also
    * clears the session's attention status.
    */
@@ -404,71 +401,6 @@ export function useTerminalAgentActions({
     }
   }, [exportedTranscript, startingTranscriptConversation]);
 
-  /*
-   * CDXC:SessionChatPromptQueue 2026-08-21:
-   * The synced draft the Prompt Editor opens on, and writes back to, in chat
-   * mode. `null` while the read is still in flight (the sheet is already on
-   * screen by then, and seeds when it lands); `supported: false` is a machine
-   * whose Ghostex predates the draft endpoint, and there the sheet behaves
-   * exactly as it did before rather than writing into a verb that does not
-   * exist.
-   */
-  const [promptEditorDraft, setPromptEditorDraft] = useState<SessionChatSyncedDraft | null>(null);
-
-  const seedPromptEditorDraft = useCallback((): void => {
-    setPromptEditorDraft(null);
-    if (!chatModeActive) return;
-    const target = agentTarget();
-    if (target === null) return;
-    void readSessionChatSyncedDraft(target.machine, target.projectId, target.session.sessionId).then(
-      setPromptEditorDraft,
-    );
-  }, [agentTarget, chatModeActive]);
-
-  /**
-   * Publish what the Prompt Editor is leaving behind. Only in chat mode, only
-   * on a machine that answered the seeding read, and only when the text
-   * actually changed — an unchanged draft is not worth an SSH round trip.
-   */
-  const pushPromptEditorDraft = useCallback(
-    (content: string): void => {
-      const draft = promptEditorDraft;
-      if (draft === null || !draft.supported || content === draft.content) return;
-      const target = agentTarget();
-      if (target === null) return;
-      setPromptEditorDraft({ content, supported: true });
-      void writeSessionChatSyncedDraft(target.machine, target.projectId, target.session.sessionId, content).catch(
-        (error: unknown) => reportAgentFailure('Draft Not Saved', error),
-      );
-    },
-    [agentTarget, promptEditorDraft, reportAgentFailure],
-  );
-
-  const submitPromptEditor = useCallback(
-    async (text: string): Promise<void> => {
-      const target = agentTarget();
-      if (target === null) return;
-      setAgentOverlay({ kind: 'promptEditor', sending: true });
-      try {
-        if (chatModeActive) {
-          await sendChatMessageFromUser(text);
-          // The text left the composer, so the session's draft is empty now —
-          // the same thing sending from the chat composer does.
-          pushPromptEditorDraft('');
-        } else {
-          // No trailing newline: the prompt lands in the TUI input for the
-          // user to review and submit, matching the desktop editor's insert.
-          await GhostexNative.sendText(target.tab.sessionKey, text);
-        }
-        setAgentOverlay(AGENT_OVERLAY_NONE);
-      } catch (error) {
-        setAgentOverlay(AGENT_OVERLAY_NONE);
-        reportAgentFailure('Send Failed', error);
-      }
-    },
-    [agentTarget, chatModeActive, pushPromptEditorDraft, reportAgentFailure, sendChatMessageFromUser],
-  );
-
   /** Attach from the Files browser ('file') or the photo library ('image'). */
   const handleUpload = useCallback(
     async (source: 'file' | 'image'): Promise<void> => {
@@ -517,27 +449,18 @@ export function useTerminalAgentActions({
     void GhostexNative.refreshTerminalViewport(tab.sessionKey).catch(() => undefined);
   }, []);
 
+  /** Kill Session, which asked "Are you sure?" on its own menu row already (sessions-screen/confirm-commands.ts). */
   const requestKillSession = useCallback((): void => {
     if (activeTab === null || activeSession === null) return;
     const machine = machineRecordFor(activeTab.machineId);
     if (machine === null) return;
     const session = activeSession;
     const projectId = session.projectId.length > 0 ? session.projectId : undefined;
-    const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
-    showAlert('Kill Session?', `This permanently ends "${title}" on the connected machine.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Kill Session',
-        style: 'destructive',
-        onPress: () => {
-          void runSessionCommand(machine, killSessionCommand(session.sessionId, projectId, 'phone.terminalKill'), {
-            closeWarmSessionId: session.sessionId,
-            optimisticChange: { kind: 'sessionClose', sessionId: session.sessionId },
-            onError: (message) => showAlert('Kill Session Failed', message, [{ text: 'OK' }]),
-          });
-        },
-      },
-    ]);
+    void runSessionCommand(machine, killSessionCommand(session.sessionId, projectId, 'phone.terminalKill'), {
+      closeWarmSessionId: session.sessionId,
+      optimisticChange: { kind: 'sessionClose', sessionId: session.sessionId },
+      onError: (message) => showAlert('Kill Session Failed', message, [{ text: 'OK' }]),
+    });
   }, [activeSession, activeTab]);
 
   /**
@@ -578,7 +501,7 @@ export function useTerminalAgentActions({
       });
   }, [agentTarget, setAgentOverlay]);
 
-  /** A skill row: its invocation into the agent's input, the way Prompt Editor inserts, never Enter. */
+  /** A skill row: its invocation into the agent's input, typed in without Enter. */
   const pickSkill = useCallback(
     (row: TerminalSkillRow): void => {
       setAgentOverlay(AGENT_OVERLAY_NONE);
@@ -620,10 +543,6 @@ export function useTerminalAgentActions({
           return;
         case 'fullReload':
           void runAgentFullReload();
-          return;
-        case 'promptEditor':
-          setAgentOverlay({ kind: 'promptEditor', sending: false });
-          seedPromptEditorDraft();
           return;
         case 'exportTranscript':
           void runExportTranscript();
@@ -688,7 +607,6 @@ export function useTerminalAgentActions({
       runAgentFullReload,
       runAgentSleep,
       runExportTranscript,
-      seedPromptEditorDraft,
     ],
   );
 
@@ -706,9 +624,6 @@ export function useTerminalAgentActions({
     cancelDelayedSend,
     toggleCloseAfterDone,
     startTranscriptConversation,
-    promptEditorDraft,
-    pushPromptEditorDraft,
-    submitPromptEditor,
     promptAttachmentSource,
     handleRefresh,
     handleMenuAction,

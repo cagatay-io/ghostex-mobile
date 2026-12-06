@@ -1,7 +1,7 @@
 /**
  * The agent menu's top row: the project a session starts in and, with more than one computer, the
- * computer it starts on ("Ghostex · Windows"); a tap opens the project list, where each project
- * shows its computers as chips (`ProjectPickerSheet`).
+ * computer it starts on ("Ghostex · Windows"); a tap opens the project list, where a strip picks
+ * the computer first (`ProjectPickerSheet`).
  *
  * CDXC:Sidebar 2026-11-03 DECISION:
  * User, of the New thread picker's machine row: "let's not show the machines here, show the machines inside the project picking area please instead". The agent menu has no machine chips any more; it names the computer on its project row, and the project list's rows carry each project's computers. This supersedes the Q1180 note that had the chips fill a row under the project.

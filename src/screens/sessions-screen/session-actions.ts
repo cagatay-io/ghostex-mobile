@@ -77,14 +77,12 @@ export type Overlay =
   | { kind: 'coordinatorDetails'; ctx: SessionContext; mode: 'goal' | 'memory' }
   /** An orchestrator's playbook, read-only (./CoordinatorPlaybookSheet.tsx). */
   | { kind: 'coordinatorPlaybook'; ctx: SessionContext }
-  | { kind: 'closeConfirm'; ctx: SessionContext }
   /** Handoff / Export's result: the exported path and the follow-up conversation. */
   | { kind: 'exportedTranscript'; exported: ExportedTranscript; projectTitle: string }
   | { kind: 'projectMenu'; ctx: ProjectContext; menuPath: readonly string[] }
-  | { kind: 'projectKillConfirm'; ctx: ProjectContext }
   | { kind: 'projectDetails'; ctx: ProjectContext }
-  /** The sheet of a project whose folder is missing (contract/folderProblem.ts); `confirmRemove` after Remove project. */
-  | { kind: 'folderProblem'; ctx: ProjectContext; confirmRemove: boolean; busy: boolean }
+  /** The sheet of a project whose folder is missing (contract/folderProblem.ts). */
+  | { kind: 'folderProblem'; ctx: ProjectContext; busy: boolean }
   | { kind: 'agentMenu'; ctx: ProjectContext }
   /**
    * The project list (the agent menu's project row, or New session when its project can't open the
@@ -101,17 +99,14 @@ export type Overlay =
   | { kind: 'machinePicker'; purpose: 'select' | 'addProject' }
   /** Header hamburger: Search Prompts, Settings, Logout; at its button on the iPhone Duo (`anchor`). */
   | { kind: 'appMenu'; anchor?: MenuAnchor }
+  /** The ☰ menu's More: Automations, Import from computer, Links, Send Bug / Feedback, Logs. */
+  | { kind: 'appMenuMore'; anchor?: MenuAnchor }
   /** The desktop's More › Sort & Filter: how the list is organized (synced) and the tag filter (this phone's). */
   | { kind: 'sortFilter' }
+  /** Sort & Filter › Show only tagged: the Project list's tag filter rows (./sort-filter-tags.tsx). */
+  | { kind: 'sortFilterTags' }
   /** The ☰ menu's Links: the phone's saved links (src/links/LinksSheet.tsx). */
   | { kind: 'links' }
-  | {
-      kind: 'confirmAction';
-      title: string;
-      body: string;
-      confirmLabel: string;
-      run: () => void;
-    }
   | { kind: 'recentProjects'; machine: MachineRecord }
   | { kind: 'recovery'; machine: MachineRecord | null }
   | { kind: 'logs'; exportNow?: boolean }

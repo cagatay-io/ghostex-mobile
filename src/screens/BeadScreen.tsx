@@ -1,6 +1,7 @@
 /**
  * One bead full screen, opened from the Beads screen (back returns to the list where it was): its
- * id, type and status, title, Close / Reopen / Defer / Bring back / Claim, a decision's Answer and
+ * id, type and status, title, Close / Reopen / Defer / Bring back / Claim, Start work (Send to
+ * coordinator or Start new session, `beads/startWork.ts`), a decision's Answer and
  * Dismiss, Priority, Labels, Links, its Epic and progress, who claimed it, the description, and the
  * comments with Add a comment, as the desktop Beads view's details show them
  * (`apps/desktop/src/app/native_beads/details.rs`, `links.rs`).
@@ -39,6 +40,18 @@ import {
   type BeadsBinding,
 } from '../beads/store';
 import { useBeadsOn } from '../beads/featureSwitch';
+import {
+  readStartWork,
+  saveStartTarget,
+  sendToCoordinator,
+  startNewSession,
+  type StartTarget,
+  type StartWorkResult,
+  type StartWorkState,
+} from '../beads/startWork';
+import { openDeepLink } from '../app/deepLinks';
+import { sessionDeepLink } from '../app/deepLinkHandler';
+import { CoordinatorGlyph, PlayGlyph } from '../components/sessions/icons';
 import { onPairingChanged } from '../machines/pairingEpoch';
 import { Glyph } from '../chat/native/transcript/icons';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../chat/native/transcript/theme';
@@ -151,6 +164,20 @@ function BeadScreenView({ navigation, route }: Props) {
     toastId.current += 1;
     setToast({ id: toastId.current, message, error, title });
   }, []);
+
+  // Start work: the project's default and coordinator, read from its computer (none on an older one).
+  const [startWork, setStartWork] = useState<StartWorkState | null>(null);
+  const [startBusy, setStartBusy] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setStartWork(null);
+    void readStartWork(machineId, projectId).then((state) => {
+      if (current) setStartWork(state);
+    });
+    return () => {
+      current = false;
+    };
+  }, [machineId, projectId, bindingKey]);
 
   const detailsRequest = useRef(0);
   // Another workspace, a re-paired computer or no read at all: nothing opened before applies any
@@ -352,6 +379,78 @@ function BeadScreenView({ navigation, route }: Props) {
           })),
         });
 
+  /**
+   * Sends the bead to `target`. From the arrow's sheet (`remember`) the pick also becomes the
+   * project's default, as on the desktop Board (Q497). The button shows the new default only once
+   * the computer saved it, so a failed send leaves it as it was, and a new session waits for that
+   * save (both rewrite the project's board details). A new session moves the bead to In Progress at
+   * once and opens; a bead sent to the coordinator moves when the coordinator's session links to it.
+   */
+  const startWorkOn = (target: StartTarget, remember: boolean) => {
+    if (startBusy) return;
+    setStartBusy(true);
+    const run = async (): Promise<StartWorkResult> => {
+      if (target === 'coordinator') {
+        const sent = await sendToCoordinator(machineId, projectId, beadId, remember);
+        if (sent.ok && remember) setStartWork((state) => (state !== null ? { ...state, target } : state));
+        return sent;
+      }
+      if (remember) {
+        const saved = await saveStartTarget(machineId, projectId, target);
+        if (saved !== null) setStartWork(saved);
+      }
+      return startNewSession(machineId, projectId, beadId);
+    };
+    void run()
+      .then((result) => {
+        if (!result.ok) {
+          notify(
+            result.message,
+            true,
+            target === 'coordinator' ? BeadsCopy.failed.sendToCoordinator : BeadsCopy.failed.startNewSession,
+          );
+          return;
+        }
+        if (result.kind === 'sent') {
+          notify(BeadsCopy.coordinatorWillStart(result.coordinator), false, BeadsCopy.sentToCoordinator);
+        } else if (result.kind === 'alreadyLinked' || (result.kind === 'started' && !result.created)) {
+          notify(BeadsCopy.alreadyWorked, false, BeadsCopy.alreadyWorkedTitle);
+        } else {
+          notify(BeadsCopy.newSessionLinked, false, BeadsCopy.newSessionStarted);
+          if (['open', 'backlog', 'deferred'].includes(row.status)) {
+            void act(opened, { action: 'updateStatus', status: 'in_progress' }, BeadsCopy.failed.startNewSession);
+          }
+          if (result.sessionId.length > 0) openDeepLink(sessionDeepLink({ machineId, sessionId: result.sessionId }));
+        }
+      })
+      .finally(() => setStartBusy(false));
+  };
+
+  const openStartTarget = () => {
+    if (startWork === null || startWork.coordinator === null) return;
+    setSheet({
+      title: BeadsCopy.startWorkGoesTo,
+      items: [
+        {
+          key: 'coordinator',
+          label: BeadsCopy.coordinatorChoice,
+          // The coordinator's name, dimmed on the row's second line and cut when long (CDXC:ProjectBoard
+          // 2026-12-05 in the desktop's context_menu.rs, `subtitle`).
+          detail: startWork.coordinator.length > 0 ? startWork.coordinator : undefined,
+          detailOneLine: true,
+          selected: startWork.target === 'coordinator',
+          onPress: () => (setSheet(null), startWorkOn('coordinator', true)),
+        },
+        {
+          key: 'newSession',
+          label: BeadsCopy.newSessionChoice,
+          selected: startWork.target === 'newSession',
+          onPress: () => (setSheet(null), startWorkOn('newSession', true)),
+        },
+      ],
+    });
+  };
+
   const answerDecision = () =>
     setPrompt({
       title: BeadsCopy.respond,
@@ -432,6 +531,15 @@ function BeadScreenView({ navigation, route }: Props) {
             <ActionButton label={BeadsCopy.defer} icon="clock" onPress={openDefer} />
           ))}
           {claimable ? <ActionButton label={BeadsCopy.claim} onPress={() => void act(opened, { action: 'claim' }, BeadsCopy.failed.claim)} /> : null}
+          {!closed && startWork !== null ? (
+            <StartWorkButton
+              target={startWork.target}
+              hasCoordinator={startWork.coordinator !== null}
+              busy={startBusy}
+              onPress={() => startWorkOn(startWork.target, false)}
+              onPick={openStartTarget}
+            />
+          ) : null}
         </View>
 
         {row.needsDecision && !closed ? (
@@ -645,6 +753,54 @@ function ActionButton({
   );
 }
 
+/**
+ * Start work: "Send to coordinator" or "Start new session" with its icon, and, in a project with a
+ * coordinator, an arrow that opens the sheet to pick the other way. Never accent-coloured.
+ */
+function StartWorkButton({
+  target,
+  hasCoordinator,
+  busy,
+  onPress,
+  onPick,
+}: {
+  target: StartTarget;
+  hasCoordinator: boolean;
+  busy: boolean;
+  onPress: () => void;
+  onPick: () => void;
+}) {
+  const styles = useStyles();
+  const theme = useTranscriptTheme();
+  const ink = theme.foreground;
+  return (
+    <View style={styles.split}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={onPress}
+        style={({ pressed }) => [styles.button, hasCoordinator && styles.splitMain, pressed && styles.pressed, busy && styles.disabled]}
+      >
+        {target === 'coordinator' ? <CoordinatorGlyph size={15} color={ink} /> : <PlayGlyph size={14} color={ink} />}
+        <Text style={[styles.buttonText, { color: ink }]}>
+          {target === 'coordinator' ? BeadsCopy.sendToCoordinator : BeadsCopy.startNewSession}
+        </Text>
+      </Pressable>
+      {hasCoordinator ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={BeadsCopy.startWorkGoesTo}
+          disabled={busy}
+          onPress={onPick}
+          style={({ pressed }) => [styles.button, styles.splitArrow, pressed && styles.pressed, busy && styles.disabled]}
+        >
+          <Glyph name="chevron-down" size={14} color={ink} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 const useStyles = themedStyles((t) => ({
   screen: { flex: 1, backgroundColor: t.background },
   content: { paddingHorizontal: 16, paddingTop: 12 },
@@ -679,6 +835,9 @@ const useStyles = themedStyles((t) => ({
     backgroundColor: t.neutralFill,
   },
   buttonText: { fontSize: 14, fontWeight: '600' },
+  split: { flexDirection: 'row', gap: 1 },
+  splitMain: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
+  splitArrow: { paddingHorizontal: 10, borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 },
   decision: {

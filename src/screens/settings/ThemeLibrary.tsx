@@ -1,38 +1,53 @@
 /**
- * The Themes page's library: Built-in themes and Community themes as two tabs, a search field and
- * All / Dark / Light, then a grid of cards (picture, name, "by <author>", Applied), as on the
- * desktop's Settings > Themes (CDXC:Theming 2026-11-29 in ../../theme/communityThemes.ts).
- * Community themes come from the first connected computer's catalog. One tap on a card applies it;
- * the look from before is kept and comes back from the Your theme card (../../theme/lookBeforeTrying.ts).
+ * The Themes page's library: Built-in, Community and Your themes as three tabs beside the search field and the page
+ * arrows, then one row of cards (picture, name, byline, Applied), as on the desktop's Settings > Themes. Only the
+ * shown setup's themes are listed. Community themes come from the first connected computer's catalog
+ * (./themeComputer.ts). One tap on a card applies it; the look from before is kept, and the trial bar under the cards
+ * puts it back or keeps the new one (../../theme/lookBeforeTrying.ts).
  *
- * CDXC:Theming 2026-11-30 DECISION: User, on the Community themes Ship-it page (Q5542 note): "show max
- * of 2.5 rows (scroll to see the rest) keep area same height always". The grid scrolls inside an area
- * two and a half cards tall on both tabs, whatever the number of cards; what shows instead of cards
- * takes the same area.
+ * CDXC:Theming 2026-12-03 DECISION: User: "i don't like the area here scrolling inside the scroll of the themes, let's
+ * make it pages instead please and show just 1 row at a time ... i dont wanna show light mode themes when i'm in dark
+ * mode configuration". The library shows one row of cards at a time with arrows and "1 / N" beside the search, no
+ * scrolling area; the Dark setup lists the dark themes and the Light setup the light ones, with no All / Dark / Light
+ * filter. A card fills the shown setup only and never changes which appearance Ghostex uses (../../theme/setups.ts).
+ * The phone has no built-in light themes yet (the desktop's light art themes need artworks the phone lacks), so the
+ * Light setup's Built-in tab holds Default.
+ *
+ * CDXC:Theming 2026-12-06 DECISION: User, on the Themes page redesign: "i see my theme twice" (the Your theme card
+ * beside the same look saved), "i dont like those i want these in a 3 dot menu when i hover over my theme
+ * thumbnail", then picked One toolbar (Q696), the Trial bar under the cards (Q697) and Your themes as the third tab
+ * (Q698), and "same stuff on phone please also" (Q702). Your themes are full-size cards (a little Ghostex window in
+ * their colours), led by a Save this look card while the look on screen isn't saved; the ⋯ on a card's picture
+ * (always shown: a phone has no hover) opens Rename, Update to current look and Delete in the shared menu. Submit to
+ * Community themes stays on the computer, which takes the window picture a submission needs. While a theme is being
+ * tried, a bar under the cards says Trying <name> with Go back and Keep <name>. Supersedes the 2026-11-30 Your theme
+ * card and its Keep this theme note.
+ * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/theme/library.rs and user_themes.rs (the desktop's),
+ * ../../theme/savedThemes.ts (the phone's Your themes).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   type ImageSourcePropType,
+  type ViewInstance,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Glyph } from '../../chat/native/cards/icons';
+import { measureInWindow } from '../../components/common/measureInWindow';
 import SegmentedStrip from '../../components/common/SegmentedStrip';
-import { isDemoMachine } from '../../demo/identity';
-import { useInventoryStore } from '../../inventory/store';
-import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../../machines/store';
+import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../../components/sessions/ContextMenu';
+import { machineDisplayLabel } from '../../machines/store';
 import { useSettingsStore, type GhostexSettings } from '../../settings/store';
 import { patchThemeSettings } from '../../settingsSync/settingsSync';
-import { artworkById, artworkThumbSource } from '../../theme/artworks';
+import { artworkById, artworkThumbSource, isKnownArtworkId } from '../../theme/artworks';
 import {
   communityThemeMatches,
   communityThemePatch,
@@ -42,19 +57,41 @@ import {
   type CommunityTheme,
 } from '../../theme/communityThemes';
 import {
+  applyLook,
   backToLookBeforeTrying,
   forgetLookBeforeTrying,
+  isLookOnScreen,
   keepLookBeforeTrying,
   useLookBeforeTrying,
 } from '../../theme/lookBeforeTrying';
 import { colorWithOpacity, GhostexRadii } from '../../theme/palette';
-import { ALL_THEME_LOOKS, themeLookMatches, themeLookPatch, type ThemeLook } from '../../theme/themeLooks';
+import {
+  deleteSavedTheme,
+  isSavedThemeOnScreen,
+  renameSavedTheme,
+  saveLook,
+  updateSavedTheme,
+  useSavedThemes,
+  type SavedTheme,
+} from '../../theme/savedThemes';
+import { themeSquares } from '../../theme/sidebarAppearance';
+import {
+  ALL_THEME_LOOKS,
+  defaultSetupMatches,
+  defaultSetupPatch,
+  themeLookMatches,
+  themeLookPatch,
+  type ThemeLook,
+} from '../../theme/themeLooks';
+import { resolveRoleOverBase, rolesForAppearance } from '../../theme/themeRoles';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { useSettingsStyles } from './SettingsControls';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { openAddComputer } from './openAddComputer';
+import { NoticeCard, useSettingsStyles } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
+import { useThemeComputer } from './themeComputer';
 
-type Tab = 'builtIn' | 'community';
-type Mode = 'all' | 'dark' | 'light';
+type Tab = 'builtIn' | 'community' | 'yours';
 
 /** The desktop's screenshots of each built-in theme (apps/desktop/assets/modals/settings/theme-previews). */
 const BUILT_IN_PREVIEWS: Readonly<Record<string, ImageSourcePropType>> = {
@@ -78,14 +115,12 @@ const MIN_CARD_WIDTH = 150;
 const GRID_GAP = 10;
 /** The card under its picture: name, author and one more line, so every card is as tall. */
 const META_HEIGHT = 66;
-/** How many rows of cards the grid's area shows before it scrolls. */
-const ROWS_IN_VIEW = 2.5;
 
 type Card = {
   readonly key: string;
   readonly name: string;
   readonly author: string;
-  /** The line under the name ("by <author>"). */
+  /** The line under the name ("by <author>", "Saved 6 Dec"). */
   readonly byline: string;
   readonly description: string;
   readonly credits: string | null;
@@ -93,31 +128,26 @@ type Card = {
   readonly picture: ImageSourcePropType | null;
   readonly gradient: readonly [string, string, string] | null;
   readonly tint: string | null;
+  /** A drawn picture instead (a saved theme's little window, Save this look's +). */
+  readonly drawn: ReactNode;
   readonly applied: boolean;
+  /** Tries the theme (the look on screen is kept first), or opens the name field for Save this look. */
   readonly apply: () => void;
-  /** The appearance whose colour Apply picks on purpose (none for Default). */
-  readonly picks: boolean | null;
+  /** Your themes' cards: the theme its ⋯ menu acts on. */
+  readonly saved: SavedTheme | null;
 };
 
 type CommunityState =
   | { readonly kind: 'noComputer' }
   | { readonly kind: 'loading' }
-  | { readonly kind: 'list'; readonly computer: string; readonly list: CommunityList };
+  | { readonly kind: 'list'; readonly computer: string; readonly machineId: string; readonly list: CommunityList };
 
-function isMachineOnline(inventory: { summary: unknown; lastError: string | null } | undefined): boolean {
-  return inventory !== undefined && inventory.summary !== null && inventory.lastError === null;
-}
+/** The name field under the cards: a new saved theme, or a new name for one. */
+type Naming = { readonly kind: 'new' } | { readonly kind: 'rename'; readonly id: string; readonly name: string };
 
 /** The first connected computer's community catalog, read when the Community tab first opens. */
 function useCommunityThemes(active: boolean): { state: CommunityState; retry: () => void } {
-  const machines = useMachinesStore((store) => store.machines);
-  const inventories = useInventoryStore((store) => store.inventoriesByMachineId);
-  const machine = useMemo<MachineRecord | null>(() => {
-    const online = machines
-      .filter((item) => item.disabled !== true && !isDemoMachine(item) && isMachineOnline(inventories[item.id]))
-      .sort((a, b) => machineDisplayLabel(a).localeCompare(machineDisplayLabel(b)));
-    return online[0] ?? null;
-  }, [machines, inventories]);
+  const machine = useThemeComputer();
   const machineId = machine?.id ?? null;
   const machineRef = useRef(machine);
   machineRef.current = machine;
@@ -140,7 +170,7 @@ function useCommunityThemes(active: boolean): { state: CommunityState; retry: ()
     const computer = machineDisplayLabel(target);
     void fetchCommunityThemes(target, true).then(async (list) => {
       if (cancelled) return;
-      setState({ kind: 'list', computer, list });
+      setState({ kind: 'list', computer, machineId: target.id, list });
       if (list.kind !== 'ready') return;
       // Cards the list sent without a picture ask for it one by one, a few at a time.
       const missing = list.themes.filter((theme) => theme.picture === null).map((theme) => theme.id);
@@ -187,9 +217,30 @@ function builtInCard(look: ThemeLook, settings: GhostexSettings, communityOn: bo
     picture,
     gradient: look.preview.gradient ?? art?.previewStops ?? null,
     tint: look.preview.work,
+    drawn: null,
     applied: !communityOn && themeLookMatches(settings, look),
     apply: () => patchThemeSettings(themeLookPatch(look, settings.themeRoles)),
-    picks: look.kind === 'default' ? null : true,
+    saved: null,
+  };
+}
+
+/** The Light setup's Default card: Ghostex's default light look, filling the Light setup only. */
+function lightDefaultCard(settings: GhostexSettings, communityOn: boolean): Card {
+  return {
+    key: 'builtin-default-light',
+    name: 'Default',
+    author: 'Ghostex',
+    byline: 'by Ghostex',
+    description: '',
+    credits: null,
+    dark: false,
+    picture: artworkThumbSource('gm-light'),
+    gradient: artworkById('gm-light')?.previewStops ?? null,
+    tint: '#fcf3da',
+    drawn: null,
+    applied: !communityOn && defaultSetupMatches(settings, true),
+    apply: () => patchThemeSettings(defaultSetupPatch(true, settings.themeRoles)),
+    saved: null,
   };
 }
 
@@ -205,125 +256,279 @@ function communityCard(theme: CommunityTheme, settings: GhostexSettings): Card {
     picture: theme.picture !== null ? { uri: theme.picture } : null,
     gradient: null,
     tint: theme.tint,
+    drawn: null,
     applied: communityThemeMatches(theme, settings),
     apply: () => patchThemeSettings(communityThemePatch(theme, settings)),
-    picks: theme.dark,
+    saved: null,
   };
 }
 
-/** The Your theme card: the look from before trying, with its built-in look's picture when it is one. */
-function yourThemeCard(kept: Partial<Record<keyof GhostexSettings, unknown>>, settings: GhostexSettings): Card {
-  const look = { ...settings, ...kept } as GhostexSettings;
-  const builtIn = ALL_THEME_LOOKS.find((item) => themeLookMatches(look, item));
-  const dark = look.sidebarTheme !== 'plain-light';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Saved 6 Dec", as the desktop's saved cards say it. */
+function savedOn(savedAt: string): string {
+  const at = new Date(savedAt);
+  return Number.isNaN(at.getTime()) ? 'Saved' : `Saved ${at.getDate()} ${MONTHS[at.getMonth()]}`;
+}
+
+/** A saved look's colours in the shown setup: its artwork, its window's tint, and its accent. */
+function savedLookColours(
+  theme: SavedTheme,
+  settings: GhostexSettings,
+  light: boolean,
+): { art: ImageSourcePropType | null; tint: string; accent: string | null } {
+  const look = { ...settings, ...theme.settings } as GhostexSettings;
+  const artId = light ? look.windowArtLight : look.windowArt;
+  const art = isKnownArtworkId(artId) ? artworkThumbSource(artId) : null;
+  const preset = light ? look.lightThemePreset : look.darkThemePreset;
+  const tint =
+    preset === 'custom'
+      ? light
+        ? look.customSidebarTitlebarLightBackgroundTintColor
+        : look.customSidebarTitlebarBackgroundTintColor
+      : (themeSquares(light).find((square) => square.id === preset)?.swatch ?? (light ? '#f4f4f5' : '#18181b'));
+  const accent = resolveRoleOverBase(rolesForAppearance(look.themeRoles, light).accent, light, tint);
+  return { art, tint, accent };
+}
+
+/** A saved look's picture: a little Ghostex window in its colours (sidebar, work area, accent) over its artwork. */
+function SavedLookPicture({
+  theme,
+  settings,
+  light,
+  appearance,
+}: {
+  theme: SavedTheme;
+  settings: GhostexSettings;
+  light: boolean;
+  appearance: Appearance;
+}) {
+  const { art, tint, accent } = savedLookColours(theme, settings, light);
+  const ink = colorWithOpacity(light ? '#18181b' : '#fafafa', 30);
+  const cover = art !== null ? 72 : 100;
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]}>
+      {art !== null ? <Image source={art} resizeMode="cover" style={StyleSheet.absoluteFill} /> : null}
+      <View style={miniStyles.window}>
+        <View style={[miniStyles.sidebar, { backgroundColor: colorWithOpacity(tint, cover) }]}>
+          <View style={[miniStyles.line, { backgroundColor: ink, width: '70%' }]} />
+          <View style={[miniStyles.line, { backgroundColor: ink, width: '55%' }]} />
+          <View style={[miniStyles.line, { backgroundColor: ink, width: '62%' }]} />
+        </View>
+        <View
+          style={[
+            miniStyles.work,
+            { backgroundColor: colorWithOpacity(light ? '#ffffff' : '#000000', art !== null ? 28 : 18) },
+          ]}
+        >
+          <View style={[miniStyles.bubble, { backgroundColor: accent ?? colorWithOpacity(appearance.foreground, 22) }]} />
+          <View style={[miniStyles.line, { backgroundColor: ink, width: '80%' }]} />
+          <View style={[miniStyles.line, { backgroundColor: ink, width: '64%' }]} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function savedCard(
+  theme: SavedTheme,
+  settings: GhostexSettings,
+  light: boolean,
+  appearance: Appearance,
+): Card {
   return {
-    key: 'your-theme',
-    name: 'Your theme',
+    key: `saved-${theme.id}`,
+    name: theme.name,
     author: '',
-    byline: 'The look you had before',
+    byline: savedOn(theme.savedAt),
     description: '',
     credits: null,
-    dark,
-    picture: builtIn !== undefined ? (BUILT_IN_PREVIEWS[builtIn.id] ?? null) : null,
+    dark: !light,
+    picture: null,
     gradient: null,
-    tint: dark ? look.customSidebarTitlebarBackgroundTintColor : look.customSidebarTitlebarLightBackgroundTintColor,
-    applied: false,
-    apply: backToLookBeforeTrying,
-    picks: null,
+    tint: null,
+    drawn: <SavedLookPicture theme={theme} settings={settings} light={light} appearance={appearance} />,
+    applied: isSavedThemeOnScreen(theme, settings),
+    apply: () => applyLook(theme.settings),
+    saved: theme,
   };
 }
 
-function matches(card: Card, query: string, mode: Mode): boolean {
-  if (mode === 'dark' && !card.dark) return false;
-  if (mode === 'light' && card.dark) return false;
+function saveLookCard(light: boolean, appearance: Appearance, onPress: () => void): Card {
+  return {
+    key: 'save-look',
+    name: 'Save this look',
+    author: '',
+    byline: 'Keep it under Your themes',
+    description: '',
+    credits: null,
+    dark: !light,
+    picture: null,
+    gradient: null,
+    tint: null,
+    drawn: (
+      <View style={[StyleSheet.absoluteFill, miniStyles.plus]}>
+        <Glyph name="device-floppy" size={22} color={appearance.mutedGlyph} />
+      </View>
+    ),
+    applied: false,
+    apply: onPress,
+    saved: null,
+  };
+}
+
+function matches(card: Card, query: string, light: boolean): boolean {
+  if (card.dark === light) return false;
   if (query === '') return true;
   return [card.name, card.author, card.description].some((text) => text.toLowerCase().includes(query));
 }
 
-function ThemeCard({ card, width, appearance }: { card: Card; width: number; appearance: Appearance }) {
+function ThemeCard({
+  card,
+  width,
+  appearance,
+  onMenu,
+}: {
+  card: Card;
+  width: number;
+  appearance: Appearance;
+  /** Your themes' ⋯: opens the card's menu at the button. */
+  onMenu: ((theme: SavedTheme, frame: MenuAnchor) => void) | null;
+}) {
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const menuButton = useRef<ViewInstance | null>(null);
   const pictureHeight = Math.round(width * 0.56);
   const gradientId = `lib-${card.key.replace(/[^a-zA-Z0-9_-]/gu, '')}`;
-  const label = card.key === 'your-theme' ? 'Go back to your theme' : `Apply ${card.name}`;
+  const label = card.key === 'save-look' ? 'Save this look under Your themes' : `Apply ${card.name}`;
+  const saved = card.saved;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={card.applied ? `${card.name} is applied` : label}
-      accessibilityState={{ selected: card.applied, disabled: card.applied }}
-      disabled={card.applied}
-      onPress={card.apply}
-      style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
-    >
-      <View style={[styles.picture, { height: pictureHeight, backgroundColor: card.tint ?? appearance.cardActive }]}>
-        {card.picture === null && card.gradient !== null ? (
-          <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
-            <Defs>
-              <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0%" stopColor={card.gradient[0]} />
-                <Stop offset="55%" stopColor={card.gradient[1]} />
-                <Stop offset="100%" stopColor={card.gradient[2]} />
-              </LinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="1" height="1" fill={`url(#${gradientId})`} />
-          </Svg>
-        ) : null}
-        {card.picture !== null ? (
-          <Image source={card.picture} resizeMode="cover" style={StyleSheet.absoluteFill} />
-        ) : null}
-      </View>
-      <View style={styles.meta}>
-        <View style={styles.nameLine}>
-          <Glyph name={card.dark ? 'moon' : 'sun'} size={12} color={appearance.mutedGlyph} />
-          <Text numberOfLines={1} style={styles.name}>
-            {card.name}
-          </Text>
+    <View style={{ width }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={card.applied ? `${card.name}, applied` : label}
+        accessibilityState={{ selected: card.applied, disabled: card.applied }}
+        disabled={card.applied}
+        onPress={card.apply}
+        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      >
+        <View style={[styles.picture, { height: pictureHeight, backgroundColor: card.tint ?? appearance.cardActive }]}>
+          {card.drawn}
+          {card.drawn === null && card.picture === null && card.gradient !== null ? (
+            <Svg style={StyleSheet.absoluteFill} viewBox="0 0 1 1" preserveAspectRatio="none" pointerEvents="none">
+              <Defs>
+                <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0%" stopColor={card.gradient[0]} />
+                  <Stop offset="55%" stopColor={card.gradient[1]} />
+                  <Stop offset="100%" stopColor={card.gradient[2]} />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="1" height="1" fill={`url(#${gradientId})`} />
+            </Svg>
+          ) : null}
+          {card.drawn === null && card.picture !== null ? (
+            <Image source={card.picture} resizeMode="cover" style={StyleSheet.absoluteFill} />
+          ) : null}
         </View>
-        <Text numberOfLines={1} style={styles.author}>
-          {card.byline}
-        </Text>
-        {card.applied ? (
-          <View style={styles.applied}>
-            <Glyph name="check" size={12} color={appearance.muted} />
-            <Text style={styles.appliedText}>Applied</Text>
+        <View style={styles.meta}>
+          <View style={styles.nameLine}>
+            <Glyph name={card.dark ? 'moon' : 'sun'} size={12} color={appearance.mutedGlyph} />
+            <Text numberOfLines={1} style={styles.name}>
+              {card.name}
+            </Text>
           </View>
-        ) : card.credits !== null ? (
-          <Text numberOfLines={1} style={styles.credits}>
-            {card.credits}
+          <Text numberOfLines={1} style={styles.author}>
+            {card.byline}
           </Text>
-        ) : null}
-      </View>
-    </Pressable>
+          {card.applied ? (
+            <View style={styles.applied}>
+              <Glyph name="check" size={12} color={appearance.muted} />
+              <Text style={styles.appliedText}>Applied</Text>
+            </View>
+          ) : card.credits !== null ? (
+            <Text numberOfLines={1} style={styles.credits}>
+              {card.credits}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+      {saved !== null && onMenu !== null ? (
+        <Pressable
+          ref={menuButton}
+          accessibilityRole="button"
+          accessibilityLabel={`More for ${card.name}`}
+          hitSlop={6}
+          onPress={() => measureInWindow(menuButton, (frame) => onMenu(saved, frame))}
+          style={({ pressed }) => [styles.menuButton, pressed && styles.applyPressed]}
+        >
+          <Glyph name="dots" size={16} color={appearance.foreground} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
-export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) => void }) {
+/** The library of the shown setup (`light`, or the Dark setup). */
+export function ThemeLibrarySection({ light }: { light: boolean }) {
   const settings = useSettingsStore((state) => state.settings);
   const settingsStyles = useSettingsStyles();
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const [tab, setTab] = useState<Tab>('builtIn');
-  const [mode, setMode] = useState<Mode>('all');
   const [query, setQuery] = useState('');
   const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [name, setName] = useState('');
+  const [menu, setMenu] = useState<{ theme: SavedTheme; frame: MenuAnchor } | null>(null);
   const { state, retry } = useCommunityThemes(tab === 'community');
   const kept = useLookBeforeTrying(settings);
+  const savedThemes = useSavedThemes();
 
-  const communityThemes = state.kind === 'list' && state.list.kind === 'ready' ? state.list.themes : [];
-  const communityOn = communityThemes.some((theme) => communityThemeMatches(theme, settings));
-  const needle = query.trim().toLowerCase();
-  const builtIn = ALL_THEME_LOOKS.map((look) => builtInCard(look, settings, communityOn)).filter((card) =>
-    matches(card, needle, mode),
+  const communityThemes = (state.kind === 'list' && state.list.kind === 'ready' ? state.list.themes : []).filter(
+    (theme) => theme.dark !== light,
   );
+  const communityApplied = communityThemes.find((theme) => communityThemeMatches(theme, settings)) ?? null;
+  const communityOn = communityApplied !== null;
+  const needle = query.trim().toLowerCase();
+  const builtInAll = light
+    ? [lightDefaultCard(settings, communityOn)]
+    : ALL_THEME_LOOKS.map((look) => builtInCard(look, settings, communityOn));
+  const builtIn = builtInAll.filter((card) => matches(card, needle, light));
   const community = communityThemes
     .map((theme) => communityCard(theme, settings))
-    .filter((card) => matches(card, needle, mode));
-  const yourTheme = kept !== null ? yourThemeCard(kept, settings) : null;
-  const shown = [...(yourTheme !== null ? [yourTheme] : []), ...(tab === 'builtIn' ? builtIn : community)];
+    .filter((card) => matches(card, needle, light));
+  const savedCurrent = savedThemes.find((theme) => isSavedThemeOnScreen(theme, settings)) ?? null;
+  const startNaming = (next: Naming): void => {
+    setName(next.kind === 'rename' ? next.name : '');
+    setNaming(next);
+  };
+  const yours = [
+    ...(savedCurrent === null && naming?.kind !== 'new'
+      ? [saveLookCard(light, appearance, () => startNaming({ kind: 'new' }))]
+      : []),
+    ...savedThemes.map((theme) => savedCard(theme, settings, light, appearance)),
+  ].filter((card) => matches(card, needle, light));
+  const shown = tab === 'builtIn' ? builtIn : tab === 'community' ? community : yours;
   const columns = width > 0 ? Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP))) : 2;
   // Rounded down: two cards and the gap landing exactly on the edge wrapped the second card.
   const cardWidth = width > 0 ? Math.floor((width - GRID_GAP * (columns - 1)) / columns) : MIN_CARD_WIDTH;
   const cardHeight = Math.round(cardWidth * 0.56) + META_HEIGHT + 2 * StyleSheet.hairlineWidth;
-  const areaHeight = Math.round(ROWS_IN_VIEW * cardHeight + Math.floor(ROWS_IN_VIEW) * GRID_GAP);
+  const pages = Math.max(1, Math.ceil(shown.length / columns));
+  const shownPage = Math.min(page, pages - 1);
+  const row = shown.slice(shownPage * columns, shownPage * columns + columns);
+  // A new tab or setup opens at the page holding the applied theme; a new search starts at the first page.
+  const appliedIndex = shown.findIndex((card) => card.applied);
+  useEffect(() => {
+    setPage(needle === '' && appliedIndex >= 0 ? Math.floor(appliedIndex / columns) : 0);
+    // Only when the tab, the setup or the search changes, not each time a card is applied.
+  }, [tab, needle, light]);
+
+  // The trial bar's names: the theme on screen (community, then saved, then built-in) and the kept look's saved name.
+  const tryingName =
+    communityApplied?.name ?? savedCurrent?.name ?? builtInAll.find((card) => card.applied)?.name ?? null;
+  const keptLook = kept !== null ? ({ ...settings, ...kept } as GhostexSettings) : null;
+  const keptName =
+    keptLook !== null ? (savedThemes.find((theme) => isLookOnScreen(theme.settings, keptLook))?.name ?? null) : null;
 
   const note = (text: string, action?: { label: string; onPress: () => void }) => (
     <View style={styles.note}>
@@ -342,7 +547,14 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
 
   let body: React.ReactNode;
   if (tab === 'community' && state.kind === 'noComputer') {
-    body = note('Connect a computer to see community themes.');
+    body = (
+      <NoticeCard
+        icon="device-desktop"
+        title="No computer connected"
+        detail="Community themes come from a connected computer. Add one, or connect one you added."
+        action={{ label: 'Add a computer', onPress: openAddComputer }}
+      />
+    );
   } else if (tab === 'community' && state.kind === 'loading') {
     body = (
       <View style={styles.note}>
@@ -351,36 +563,168 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
       </View>
     );
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'tooOld') {
-    body = note(`Update Ghostex on ${state.computer} to see community themes.`);
+    body = (
+      <UpdateComputerCard
+        machineId={state.machineId}
+        detail={`Ghostex on ${state.computer} is too old to list community themes.`}
+      />
+    );
   } else if (tab === 'community' && state.kind === 'list' && state.list.kind === 'failed') {
     body = note(`Community themes didn’t load. ${state.list.message}`, { label: 'Try again', onPress: retry });
-  } else if (tab === 'community' && communityThemes.length === 0 && yourTheme === null) {
+  } else if (tab === 'community' && communityThemes.length === 0) {
     body = note('No community themes yet.');
+  } else if (tab === 'yours' && shown.length === 0) {
+    body = note(naming?.kind === 'new' ? 'Name this look below.' : 'No saved themes match.');
   } else if (shown.length === 0) {
     body = note('No themes match.');
   } else {
     body = (
-      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator style={{ height: areaHeight }}>
-        <View style={[styles.grid, { gap: GRID_GAP }]}>
-          {shown.map((card) => (
-            <ThemeCard
-              key={card.key}
-              card={{
-                ...card,
-                apply: () => {
-                  if (card.key !== 'your-theme') keepLookBeforeTrying(settings);
-                  card.apply();
-                  if (card.picks !== null) onPicked(card.picks);
-                },
-              }}
-              width={cardWidth}
-              appearance={appearance}
-            />
-          ))}
-        </View>
-      </ScrollView>
+      <View style={[styles.grid, { gap: GRID_GAP }]}>
+        {row.map((card) => (
+          <ThemeCard
+            key={card.key}
+            card={{
+              ...card,
+              apply: () => {
+                if (card.key !== 'save-look') keepLookBeforeTrying(settings);
+                card.apply();
+              },
+            }}
+            width={cardWidth}
+            appearance={appearance}
+            onMenu={(theme, frame) => setMenu({ theme, frame })}
+          />
+        ))}
+      </View>
     );
   }
+
+  const arrow = (direction: 'previous' | 'next') => {
+    const disabled = direction === 'previous' ? shownPage === 0 : shownPage >= pages - 1;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={direction === 'previous' ? 'Previous themes' : 'Next themes'}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        hitSlop={4}
+        onPress={() => setPage(Math.max(0, Math.min(pages - 1, shownPage + (direction === 'previous' ? -1 : 1))))}
+        style={({ pressed }) => [styles.pageArrow, pressed && styles.applyPressed, disabled && styles.pageArrowOff]}
+      >
+        <Glyph
+          name={direction === 'previous' ? 'chevron-left' : 'chevron-right'}
+          size={16}
+          color={appearance.foreground}
+        />
+      </Pressable>
+    );
+  };
+
+  const button = (label: string, onPress: () => void, disabled = false) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.apply, pressed && styles.applyPressed, disabled && styles.pageArrowOff]}
+    >
+      <Text numberOfLines={1} style={styles.applyText}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
+  const typedName = name.trim();
+  const finishNaming = (): void => {
+    if (naming === null || typedName === '') return;
+    if (naming.kind === 'new') saveLook(typedName, settings);
+    else renameSavedTheme(naming.id, typedName);
+    setNaming(null);
+  };
+
+  // Under the cards: the name field, or the trial bar while a theme is being tried, one at a time.
+  let under: React.ReactNode = null;
+  if (naming !== null) {
+    under = (
+      <View style={styles.bar}>
+        <Text style={styles.barTitle}>{naming.kind === 'new' ? 'Name this look' : `Rename ${naming.name}`}</Text>
+        <TextInput
+          accessibilityLabel="Theme name"
+          autoFocus
+          autoCorrect={false}
+          keyboardAppearance={appearance.light ? 'light' : 'dark'}
+          placeholder="Theme name"
+          placeholderTextColor={appearance.muted}
+          returnKeyType="done"
+          style={[styles.search, styles.nameInput]}
+          value={name}
+          onChangeText={setName}
+          onSubmitEditing={finishNaming}
+        />
+        <View style={styles.barButtons}>
+          {button('Cancel', () => setNaming(null))}
+          {button('Save', finishNaming, typedName === '')}
+        </View>
+      </View>
+    );
+  } else if (kept !== null) {
+    const keepLabel = tryingName !== null ? `Keep ${tryingName}` : 'Keep this look';
+    under = (
+      <View style={styles.bar}>
+        <Text style={styles.barTitle}>{tryingName !== null ? `Trying ${tryingName}` : 'Trying a new look'}</Text>
+        <Text style={styles.noteText}>
+          {keptName !== null
+            ? `Your look, ${keptName}, is kept until you choose.`
+            : 'Your look is kept until you choose.'}
+        </Text>
+        <View style={styles.barButtons}>
+          {button('Go back', backToLookBeforeTrying)}
+          {button(keepLabel, forgetLookBeforeTrying)}
+        </View>
+      </View>
+    );
+  }
+
+  const menuTheme = menu?.theme ?? null;
+  const menuItems: ContextMenuItem[] =
+    menuTheme === null
+      ? []
+      : [
+          {
+            kind: 'item',
+            key: 'rename',
+            label: 'Rename',
+            icon: <Glyph name="pencil" size={14} color={appearance.foreground} />,
+            onPress: () => {
+              setMenu(null);
+              startNaming({ kind: 'rename', id: menuTheme.id, name: menuTheme.name });
+            },
+          },
+          {
+            kind: 'item',
+            key: 'update',
+            label: 'Update to current look',
+            icon: <Glyph name="refresh" size={14} color={appearance.foreground} />,
+            disabled: isSavedThemeOnScreen(menuTheme, settings),
+            onPress: () => {
+              setMenu(null);
+              updateSavedTheme(menuTheme.id, settings);
+            },
+          },
+          { kind: 'separator', key: 'separator' },
+          {
+            kind: 'item',
+            key: 'delete',
+            label: 'Delete',
+            icon: <Glyph name="trash" size={14} color={appearance.danger} />,
+            destructive: true,
+            confirm: true,
+            onPress: () => {
+              setMenu(null);
+              deleteSavedTheme(menuTheme.id);
+            },
+          },
+        ];
 
   return (
     <SettingsSearchAnchor label="Themes">
@@ -391,64 +735,97 @@ export function ThemeLibrarySection({ onPicked }: { onPicked: (dark: boolean) =>
           selected={tab}
           onSelect={setTab}
           items={[
-            { key: 'builtIn', label: 'Built-in themes', count: builtIn.length },
+            { key: 'builtIn', label: 'Built-in', count: builtIn.length },
             {
               key: 'community',
-              label: 'Community themes',
+              label: 'Community',
               ...(state.kind === 'list' && state.list.kind === 'ready' ? { count: community.length } : {}),
             },
+            { key: 'yours', label: 'Your themes', count: savedThemes.length },
           ]}
         />
-        <View style={styles.search}>
-          <Glyph name="search" size={14} color={appearance.mutedGlyph} />
-          <TextInput
-            accessibilityLabel="Search themes"
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardAppearance={appearance.light ? 'light' : 'dark'}
-            placeholder="Search themes"
-            placeholderTextColor={appearance.muted}
-            returnKeyType="search"
-            style={styles.searchInput}
-            value={query}
-            onChangeText={setQuery}
-          />
+        <View style={styles.searchRow}>
+          <View style={styles.search}>
+            <Glyph name="search" size={14} color={appearance.mutedGlyph} />
+            <TextInput
+              accessibilityLabel="Search themes"
+              autoCorrect={false}
+              autoCapitalize="none"
+              keyboardAppearance={appearance.light ? 'light' : 'dark'}
+              placeholder="Search themes"
+              placeholderTextColor={appearance.muted}
+              returnKeyType="search"
+              style={styles.searchInput}
+              value={query}
+              onChangeText={setQuery}
+            />
+          </View>
+          {arrow('previous')}
+          <Text accessibilityLabel={`Page ${shownPage + 1} of ${pages}`} style={styles.pageCount}>
+            {`${shownPage + 1} / ${pages}`}
+          </Text>
+          {arrow('next')}
         </View>
-        <SegmentedStrip<Mode>
-          accessibilityLabel="Dark or light themes"
-          selected={mode}
-          onSelect={setMode}
-          items={[
-            { key: 'all', label: 'All' },
-            { key: 'dark', label: 'Dark' },
-            { key: 'light', label: 'Light' },
-          ]}
-        />
-        <View style={{ height: areaHeight }} onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
+        <View style={{ height: cardHeight }} onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}>
           {body}
         </View>
-        {yourTheme !== null ? (
-          <View style={styles.note}>
-            <Text style={styles.noteText}>Your theme puts back the look you had before you tried themes.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={forgetLookBeforeTrying}
-              style={({ pressed }) => [styles.apply, pressed && styles.applyPressed]}
-            >
-              <Text style={styles.applyText}>Keep this theme</Text>
-            </Pressable>
-          </View>
-        ) : null}
+        {under}
         {tab === 'community' ? (
           <Text style={styles.footer}>
-            Made a theme you like? Save it on your computer under Settings › Themes › Your themes, then choose Submit to
-            Community themes in its … menu.
+            Made a look you like? Save it in Your themes on your computer, then pick Submit to Community themes from its
+            ⋯ menu.
           </Text>
         ) : null}
       </View>
+      <ContextMenu
+        visible={menu !== null}
+        title={menuTheme?.name ?? ''}
+        items={menuItems}
+        onClose={() => setMenu(null)}
+        {...(menu !== null ? { rowAnchor: menu.frame } : {})}
+      />
     </SettingsSearchAnchor>
   );
 }
+
+const miniStyles = StyleSheet.create({
+  window: {
+    position: 'absolute',
+    left: '9%',
+    right: '9%',
+    top: '14%',
+    bottom: '14%',
+    flexDirection: 'row',
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  sidebar: {
+    width: '32%',
+    paddingHorizontal: 5,
+    paddingTop: 7,
+    gap: 4,
+  },
+  work: {
+    flex: 1,
+    paddingHorizontal: 7,
+    paddingTop: 7,
+    gap: 4,
+  },
+  bubble: {
+    alignSelf: 'flex-end',
+    width: '46%',
+    height: 7,
+    borderRadius: 3.5,
+  },
+  line: {
+    height: 3,
+    borderRadius: 1.5,
+  },
+  plus: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
 
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
@@ -508,6 +885,7 @@ const createStyles = (appearance: Appearance) =>
     },
     apply: {
       alignSelf: 'center',
+      flexShrink: 1,
       height: 30,
       paddingHorizontal: 14,
       borderRadius: 8,
@@ -522,7 +900,31 @@ const createStyles = (appearance: Appearance) =>
       fontSize: 13,
       fontWeight: '500',
     },
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    pageArrow: {
+      width: 34,
+      height: 38,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: appearance.neutralFill,
+    },
+    pageArrowOff: {
+      opacity: 0.4,
+    },
+    pageCount: {
+      minWidth: 40,
+      textAlign: 'center',
+      color: appearance.muted,
+      fontSize: 13,
+      fontVariant: ['tabular-nums'],
+    },
     search: {
+      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -553,5 +955,38 @@ const createStyles = (appearance: Appearance) =>
     footer: {
       color: appearance.muted,
       fontSize: 12,
+    },
+    menuButton: {
+      position: 'absolute',
+      top: 6,
+      right: 6,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: appearance.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: appearance.border,
+    },
+    bar: {
+      gap: 6,
+      paddingTop: 2,
+    },
+    barTitle: {
+      color: appearance.foreground,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    barButtons: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: 8,
+      marginTop: 2,
+    },
+    nameInput: {
+      flex: 0,
+      color: appearance.foreground,
+      fontSize: 14,
     },
   });

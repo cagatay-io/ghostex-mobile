@@ -337,6 +337,12 @@ export type GhostexSessionLink = {
   loading: boolean;
   /** A pull request's branch (`headRefName`); '' otherwise or until read. */
   branch: string;
+  /** An open PR's base branch (`baseRefName`); '' otherwise or until read. */
+  base: string;
+  /** An open PR whose branch conflicts with its base (GitHub's `mergeable` is CONFLICTING). */
+  conflicts: boolean;
+  /** A person switched Watch on: the PR's changes message the session's agent (Q5405). */
+  watched: boolean;
 };
 
 /** A session's links, open work first, and the PR and issue URLs its chat only mentioned. */

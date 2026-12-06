@@ -345,6 +345,12 @@ const GLYPHS = {
     ],
   },
   moon: { paths: ['M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008'] },
+  sun: {
+    paths: [
+      'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0',
+      'M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7',
+    ],
+  },
   'switch-horizontal': { paths: ['M16 3l4 4l-4 4', 'M10 7l10 0', 'M8 13l-4 4l4 4', 'M4 17l9 0'] },
   rocket: {
     paths: [
@@ -567,6 +573,11 @@ const GLYPHS = {
 } satisfies Record<string, GlyphSpec>;
 
 export type GlyphName = keyof typeof GLYPHS;
+
+/** Whether this file has a drawing for `name`. */
+export function hasGlyph(name: string): name is GlyphName {
+  return Object.prototype.hasOwnProperty.call(GLYPHS, name);
+}
 
 export function Glyph({
   name,

@@ -8,6 +8,7 @@ import type {
   NotificationSessionRow,
   OpenTerminalOptions,
   PortForward,
+  SharedItemRecord,
   SshConfig,
   SshKeyType,
   TerminalAlertSoundKind,
@@ -245,8 +246,45 @@ declare class GhostexNativeModule extends NativeModule<GhostexNativeEvents> {
    */
   shareFile(fileUri: string): Promise<void>;
 
+  /**
+   * Android's share sheet for one cache file, by its FileProvider address (expo-file-system's `File.contentUri`),
+   * letting the picked app read it. Resolves once the sheet is asked for (Android reports nothing back); rejects with
+   * `E_SHARE_UNAVAILABLE` when there is no screen or no app takes the file. Android only: guard with Platform.OS.
+   */
+  shareContentUri(contentUri: string, mimeType: string): Promise<void>;
+
+  /**
+   * Save to Photos: the picture at a `file://` address of the app's temporary storage into the photo library (iOS,
+   * asking for add-only access the first time) or the gallery's Pictures/Ghostex album (Android 10 and later; Android
+   * reads `mimeType`). Rejects with `E_PHOTOS_DENIED` (iOS: access not given), `E_SAVE_UNSUPPORTED` (Android before
+   * 10) or `E_SAVE_FAILED`.
+   */
+  saveImageToPhotos(fileUri: string, mimeType?: string): Promise<void>;
+
+  /**
+   * Quick Look for one file of the app's temporary storage (`file://` address), over the current screen: a PDF handed
+   * to the phone. Resolves once it has closed; rejects with `E_PREVIEW_UNAVAILABLE` when Quick Look cannot show the
+   * file or there is no screen. iOS only: guard with Platform.OS.
+   */
+  previewFile(fileUri: string): Promise<void>;
+
   /** Play a short native alert sound (terminal bell beep or attention alert). */
   playAlertSound(kind: TerminalAlertSoundKind): Promise<void>;
+
+  /**
+   * Play one of the bundled notification sounds (`gxsound_<name>`, the computer's completion sounds; the list is
+   * src/notifications/sounds.ts). Rejects for a name the app does not bundle. Only in builds that bundle the sounds:
+   * the new player changed the over-the-air runtime, so JavaScript that calls it never reaches an older build.
+   */
+  playSound(name: string): Promise<void>;
+
+  /**
+   * Share into Ghostex: what another app shared with Ghostex and nothing has taken yet, oldest first, and it is gone
+   * from the waiting place after this. Android reads the share sheet's intent (the launch one, or the one
+   * `onShareReceived` told of) and copies its files into the cache; the iPhone reads what the share extension left in
+   * the App Group and moves its files into the cache. Empty when nothing waits.
+   */
+  takeSharedItems(): Promise<SharedItemRecord[]>;
 
   /**
    * Make the attached view first responder and show the soft keyboard. Resolves true when the terminal holds

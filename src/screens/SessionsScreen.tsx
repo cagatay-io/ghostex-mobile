@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
+import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
   agentSpaceOfProject,
@@ -16,6 +17,7 @@ import {
 } from './sessions-screen/new-session-place';
 import { NewSessionButton, newSessionEmptyList } from './sessions-screen/new-session-button';
 import { UpdateButton } from './sessions-screen/UpdateButton';
+import { useAgentDefaultsRefresh } from '../agents/agentDefaults';
 import {
   AppState,
   BackHandler,
@@ -55,6 +57,7 @@ import { useOpenProjectDraftsOnArrival } from '../components/sessions/useDraftAr
 import { useSessionListClock } from '../components/sessions/useSessionListClock';
 import ContextMenu, { type ContextMenuItem } from '../components/sessions/ContextMenu';
 import {
+  autopilotEntryStatus,
   buildDrawerList,
   hideProjectsWithoutSessions,
   hidesProjectsWithoutSessions,
@@ -66,7 +69,15 @@ import { useTagFilterStore } from '../components/sessions/tagFilterStore';
 import { enabledVisibleTagFilters, UNTAGGED_TAG_FILTER } from '../contract/sessionTagList';
 import { SESSION_TAG_SECTIONS } from '../contract/sessionTags';
 import { drawerStatusLine } from '../components/sessions/drawerStatusLine';
-import { ListGlyph, MachinesGlyph, MenuGlyph, SearchGlyph, TilesGlyph, WorldGlyph } from '../components/sessions/icons';
+import {
+  GaugeGlyph,
+  ListGlyph,
+  MachinesGlyph,
+  MenuGlyph,
+  SearchGlyph,
+  TilesGlyph,
+  WorldGlyph,
+} from '../components/sessions/icons';
 import { EditGlyph } from '../components/sessions/unified/glyphs';
 import { bellLabel, BellWithCount, useNeedsYouCount } from '../notifications/NotificationsBell';
 import { VoiceButton } from '../voice/VoiceButton';
@@ -82,6 +93,8 @@ import { useExtensionPanels } from '../extensions/useExtensionPanels';
 import ChiefRow, { CHIEF_LABEL, CHIEF_NAME } from '../components/sessions/ChiefRow';
 import ChiefEarlierChatsSheet from '../components/sessions/ChiefEarlierChatsSheet';
 import { NativeModeAnnounceSheet } from '../components/sessions/NativeModeAnnounceSheet';
+import { PairingLevelSheet } from '../components/permissions/PairingLevelSheet';
+import { PermissionsCopy } from '../copy/permissions';
 import { runGhostexCli } from '../components/sessions/cli';
 import {
   chiefRows,
@@ -114,12 +127,18 @@ import { recentProjectsWithoutGbots } from '../contract/gbotsFilter';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
-import { countTileStatus, machineSessionCounts, sessionItemCoordinatorKey } from '../contract/grouping';
+import {
+  countTileStatus,
+  isAutopilotRowOf,
+  machineSessionCounts,
+  sessionItemCoordinatorKey,
+} from '../contract/grouping';
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
   DuoChromeCopy,
   NewSessionCopy,
+  PanesCopy,
   ProgressCopy,
   SessionSearchCopy,
   StripCopy,
@@ -128,8 +147,9 @@ import {
 } from '../copy';
 import ExperienceCard from './sessions-screen/ExperienceCard';
 import JustPairedLine from './sessions-screen/JustPairedLine';
+import StoreUpdateCard from './sessions-screen/StoreUpdateCard';
+import { usePairingLanding } from './sessions-screen/use-pairing-landing';
 import { MachineNoticeLine, useNoticeClock, useShownNotices } from './sessions-screen/MachineNotice';
-import ComputerStatusIcons from '../components/sessions/ComputerStatusIcons';
 import { useConnectionEntries } from '../components/sessions/useConnectionEntries';
 import { useConnectionHealth } from '../machines/connectionHealth';
 import { inventoryConnectionState } from '../machines/linkStatus';
@@ -176,7 +196,12 @@ import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBa
 import { clearDialBackoff } from '../remote/dialBackoff';
 import { NONE, type Overlay } from './sessions-screen/session-actions';
 import { SessionList } from './sessions-screen/session-list';
-import { SessionsBottomBar } from './sessions-screen/BottomBar';
+import {
+  BOTTOM_BAR_LABEL_MAX_SCALE,
+  BOTTOM_BAR_OVER_LIST,
+  SessionsBottomBar,
+  useSessionsListEnd,
+} from './sessions-screen/BottomBar';
 import { SESSIONS_HEADER_HEIGHT, styles } from './sessions-screen/styles';
 import { useSessionsScreenActions } from './sessions-screen/use-sessions-screen-actions';
 import { useSessionsScreenMenus } from './sessions-screen/use-sessions-screen-menus';
@@ -236,6 +261,8 @@ export default function SessionsScreen({ navigation }: Props) {
   const needsYou = useNeedsYouCount();
   const selectedSpaceIdByMachine = useSpacesStore((state) => state.selectedSpaceIdByMachine);
   const selectSpace = useSpacesStore((state) => state.selectSpace);
+  const autopilotShown = useSpacesStore((state) => state.autopilotShown);
+  const showAutopilot = useSpacesStore((state) => state.showAutopilot);
   const selectedWorkspaceIdByMachine = useWorkspacesStore((state) => state.selectedWorkspaceIdByMachine);
   const selectWorkspace = useWorkspacesStore((state) => state.selectWorkspace);
   const recentWorkspaceIdsByMachine = useWorkspacesStore((state) => state.recentWorkspaceIdsByMachine);
@@ -326,6 +353,8 @@ export default function SessionsScreen({ navigation }: Props) {
     { kind: 'all' } | { kind: 'projectHistory'; scope: ProjectHistoryScope } | null
   >(null);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  // The level sheet after pairing goes first; the Native mode sheet waits for it to close.
+  const [levelSheetOpen, setLevelSheetOpen] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   /*
    * Pull-to-refresh replaces the old header Refresh button, and owns its own
@@ -549,9 +578,10 @@ export default function SessionsScreen({ navigation }: Props) {
       const summary = inventory.summary;
       if (summary == null) return [];
       const collections = collectionIdByProjectId(summary);
+      const isAutopilotRow = isAutopilotRowOf(summary);
       return filterSummaryForActiveProjects(summary, { nowMs: spaceCountsNowMs, focusedSessionId: null }, (projectId) =>
         collections.get(projectId),
-      ).sessions;
+      ).sessions.filter((session) => !isAutopilotRow(session));
     });
     return {
       ...counts,
@@ -577,7 +607,7 @@ export default function SessionsScreen({ navigation }: Props) {
   );
   const sessionListNowMs = useSessionListClock(clockSessions);
   /*
-   * The tag filter (Sort & Filter › Show only sessions tagged), pruned to the tags the synced Session Tags list
+   * The tag filter (Sort & Filter › Show only tagged), pruned to the tags the synced Session Tags list
    * offers, as the desktop prunes it (gx-core sidebar_ui/store.rs `retain_tag_filters`). The Project list's only.
    */
   const storedTagFilters = useTagFilterStore((state) => state.filters);
@@ -605,6 +635,20 @@ export default function SessionsScreen({ navigation }: Props) {
           tag),
     [selectedSummary?.customSessionTags],
   );
+  /*
+   * The Space row's Autopilot tile (drawerModel.ts `autopilotBlocks`, CDXC:Autopilot 2026-12-05 there): `null` hides it
+   * while no computer has an Autopilot row, and the list is the Project list again.
+   */
+  const autopilotStatus = useMemo(
+    () => (machine === null ? null : autopilotEntryStatus({ machines, inventoriesByMachineId }, machine.id)),
+    [machine, machines, inventoriesByMachineId],
+  );
+  const autopilotOn = autopilotShown && autopilotStatus !== null;
+  /** Each computer's picked short name, which its Ghostex AI and Autopilot rows read (machines/computerShortNames.ts). */
+  const pickedShortNames = useMemo(
+    () => Object.fromEntries(Object.entries(computerIconFacts).map(([id, facts]) => [id, facts.shortName ?? null])),
+    [computerIconFacts],
+  );
   const entries = useMemo(
     () =>
       buildDrawerList({
@@ -619,6 +663,8 @@ export default function SessionsScreen({ navigation }: Props) {
         workspaceIdOf,
         tagFilters,
         tagFilterLabel: tagFilters.map(tagLabel).join(' or '),
+        autopilot: autopilotOn,
+        pickedShortNames,
         collapse: {
           expandedProjectsByMachine: collapse.expandedProjectsByMachine,
           expandedCollectionsByMachine: collapse.expandedCollectionsByMachine,
@@ -650,6 +696,8 @@ export default function SessionsScreen({ navigation }: Props) {
       sessionListNowMs,
       spaceCountsNowMs,
       selectedSessionKey,
+      autopilotOn,
+      pickedShortNames,
     ],
   );
 
@@ -822,6 +870,7 @@ export default function SessionsScreen({ navigation }: Props) {
     runBulkSessionActions,
     snoozeSession,
     openAddProject,
+    openNewSession: () => openNewSessionSheet(),
     notify: (notice) => setTransientStatus(notice.message, { title: notice.title }),
     workChipActions,
     wall: tileColumns === null ? null : { columns: tileColumns, appearance: sidebarAppearance },
@@ -846,22 +895,19 @@ export default function SessionsScreen({ navigation }: Props) {
       machineShortName(entry),
       inventoriesByMachineId[entry.id],
       tab?.connectionState ?? 'disconnected',
+      tab?.slow === true,
     );
     return notice === null ? [] : [{ machineId: entry.id, notice }];
   });
-  // The line speaks for every computer ("2 computers aren't connected"); a connecting one only after 5 s (machineNotice.ts).
+  // The line speaks for every computer ("2 computers aren't connected"), merged list or computer tabs, and is the only
+  // thing about computers above the tabs; a connecting one only after 5 s (CDXC:RemoteMachines 2026-12-06 in
+  // sessions-screen/MachineNotice.tsx).
   const shownNotices = useShownNotices(notices);
   const noticeFailing = shownNotices.some(({ notice }) => notice.kind === 'failure');
   const noticeNow = useNoticeClock(noticeFailing);
   const statusLine = drawerStatusLine(machine === null ? null : machineDisplayLabel(machine));
   const tabsShown = machineTabsVisible(unified.on, machines.length, selectedSummary?.separateByMachine === true);
-  const connectionEntries = useConnectionEntries(machines, tailscaleConnected);
-  // CDXC:RemoteMachines 2026-11-15 DECISION:
-  // User: "I already see red icon for the machine, no need to show this text". While the row shows several computers'
-  // icons (no tabs), a computer that can't connect is its own red icon and the line about it is left out; a tap on the
-  // icons opens the Connections sheet with which computer and why. One computer, or the tab strip, keeps the line.
-  const iconsSayIt = !tabsShown && connectionEntries.length > 1;
-  const noticeShown = shownNotices.length > 0 && !iconsSayIt;
+  const noticeShown = shownNotices.length > 0;
   const sortedConnectionEntries = useConnectionEntries(machines, tailscaleConnected, true);
   useWallPreviews(tilesShown && isFocused, unified.on ? unified.wallTargets : classicWallTargets);
 
@@ -925,6 +971,15 @@ export default function SessionsScreen({ navigation }: Props) {
     workChipActions,
   });
   const { resolvePrimaryAgent, launchAgent, createProjectTerminal, openNewSessionMenu, forgetAgentMenuWork } = menus;
+  // A newly paired computer: on to its newest chat, or an empty chat on it (./sessions-screen/use-pairing-landing.ts).
+  usePairingLanding({
+    focused: isFocused,
+    inventoriesByMachineId,
+    openSession: (target, session) => void attach(target, session),
+    openNewChat: menus.openPairingChat,
+  });
+  // The new-chat fallback's default agent and installed CLIs, per connected computer (src/agents/agentDefaults.ts).
+  useAgentDefaultsRefresh(inventoriesByMachineId);
   // A pick in an agent menu that never reported its dismissal (iOS) must not run when this one closes.
   const agentMenuOpen = overlay.kind === 'agentMenu';
   useEffect(() => {
@@ -1292,7 +1347,7 @@ export default function SessionsScreen({ navigation }: Props) {
       }),
     folderMark: (machineId, header) =>
       withMachine(machineId, (target) =>
-        setOverlay({ kind: 'folderProblem', ctx: { machine: target, header }, confirmRemove: false, busy: false }),
+        setOverlay({ kind: 'folderProblem', ctx: { machine: target, header }, busy: false }),
       ),
     agentMenu: (machineId, header) =>
       withMachine(machineId, (target) => setOverlay({ kind: 'agentMenu', ctx: { machine: target, header } })),
@@ -1342,11 +1397,18 @@ export default function SessionsScreen({ navigation }: Props) {
           }),
         true,
       ),
-    stateCard: (machineId, item) =>
-      // The tag filter's empty card clears the filter; every other one opens the computer's recovery menu.
-      tagFilters.length > 0 && item.variant === 'empty'
-        ? useTagFilterStore.getState().clear()
-        : setOverlay({ kind: 'recovery', machine: machineById(machineId) }),
+    stateCard: (machineId, item) => {
+      // The card's main button: the tag filter's empty card clears the filter, an empty list starts a session,
+      // no computer adds one, and a connection that needs attention opens the computer's recovery menu.
+      if (tagFilters.length > 0 && item.variant === 'empty') useTagFilterStore.getState().clear();
+      else if (item.variant === 'empty') openNewSessionSheet();
+      else if (item.variant === 'noMachines') navigation.navigate('ConnectChoose');
+      else setOverlay({ kind: 'recovery', machine: machineById(machineId) });
+    },
+    stateCardRetry: (machineId) => {
+      const target = machineById(machineId);
+      if (target !== null) void refreshMachine(target);
+    },
     workChipActions: (machineId, item) => workChipActions(machineById(machineId), item.session),
     toggleGbotsHeading: (machineId, headingKey) => collapse.toggleSessionKind(machineId, headingKey),
     toggleGbot: (machineId, bot) => collapse.toggleProject(machineId, bot.projectKey),
@@ -1405,9 +1467,14 @@ export default function SessionsScreen({ navigation }: Props) {
   const contentTop = useContentTop();
   // The session list reaches under the iPhone Duo's side bar, its rows keep clear of it.
   const listEdges = useScrollToBarEdges(styles.listContent);
+  // The list ends behind the floating bottom bar (the screen pads 12 pt), so rows slide behind the bar but never show
+  // below it; its last row and the toast stay above the bar.
+  const listEnd = useSessionsListEnd();
+  const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
+  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 }), []);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
-    overlay.kind === 'appMenu' ? { key: 'more', pressed: overlay.anchor } : null,
+    overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
     moreButtonRef,
   );
   const inRail = headerPlacement.kind === 'rail';
@@ -1450,6 +1517,8 @@ export default function SessionsScreen({ navigation }: Props) {
   useEffect(() => {
     openNewSessionRef.current = openNewSessionSheet;
   });
+  // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
+  useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;
@@ -1506,9 +1575,9 @@ export default function SessionsScreen({ navigation }: Props) {
         // In the side bar's poses the title row starts below the system's top margin.
         inRail ? { paddingTop: contentTop } : null,
       ]}
-      // iOS leaves the bottom safe area to the bottom bar, whose background runs to the screen edge; Android
-      // keeps it here as before, so its navigation bar area shows the screen's background, not the bar's.
-      edges={inRail ? [] : Platform.OS === 'ios' ? ['top'] : ['top', 'bottom']}
+      // The bottom safe area belongs to the floating bottom bar on both platforms: the artwork and the list run to
+      // the bottom screen edge, and the bar floats just above the gesture handle or home indicator.
+      edges={inRail ? [] : ['top']}
     >
       <ScreenArtBackdrop baseColor={sidebarAppearance.background} area="sidebar" lightOverride={sidebarAppearance.light} />
       <View
@@ -1562,6 +1631,7 @@ export default function SessionsScreen({ navigation }: Props) {
           onAdd={() => navigation.navigate('ConnectChoose')}
         />
       ) : null}
+      <StoreUpdateCard appearance={sidebarAppearance} />
       {machine !== null ? <ExperienceCard appearance={sidebarAppearance} /> : null}
       {machine !== null ? (
         <JustPairedLine
@@ -1586,7 +1656,7 @@ export default function SessionsScreen({ navigation }: Props) {
           <Text style={{ color: sidebarAppearance.muted, fontSize: 13, lineHeight: 18 }}>{DemoCopy.banner}</Text>
         </View>
       ) : null}
-      {noticeShown || statusLine.length > 0 || !tabsShown ? (
+      {noticeShown || statusLine.length > 0 ? (
         <View style={styles.statusRow}>
           {noticeShown ? (
             <View style={styles.statusPressable}>
@@ -1606,9 +1676,6 @@ export default function SessionsScreen({ navigation }: Props) {
               {statusLine}
             </Text>
           ) : null}
-          {tabsShown ? null : (
-            <ComputerStatusIcons entries={connectionEntries} onPress={() => setOverlay({ kind: 'connections' })} />
-          )}
         </View>
       ) : null}
       {/*
@@ -1618,10 +1685,16 @@ export default function SessionsScreen({ navigation }: Props) {
       {extensionPanels.active ? null : unified.on ? (
         // The Unified list's header stands where the Workspace and Space tiles stand: its filter narrows by them.
         unified.header
-      ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile) ? (
+      ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile || autopilotStatus !== null) ? (
         <SpaceTabs
           spaces={spaceItems}
-          selectedSpaceId={selectedSpaceId}
+          // While the Autopilot list shows, no Space is the one shown.
+          selectedSpaceId={autopilotOn ? '' : selectedSpaceId}
+          autopilot={
+            autopilotStatus === null
+              ? undefined
+              : { shown: autopilotOn, counts: autopilotStatus, onPress: () => showAutopilot(!autopilotOn) }
+          }
           countsBySpaceId={spaceCounts}
           onSelect={(spaceId) => selectSpace(machine.id, spaceId)}
           activeProjects={activeProjects}
@@ -1784,7 +1857,7 @@ export default function SessionsScreen({ navigation }: Props) {
         }}
         // Only where the Space row shows above the list: the classic list of a computer with Spaces.
         enabled={machine !== null && !extensionPanels.active && !unified.on && spaceItems.length > 0}
-        style={styles.listArea}
+        style={[styles.listArea, listAreaBottom]}
         onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
       >
         {/* A sidebar extension's own mode takes the list's place, as on the desktop. */}
@@ -1799,7 +1872,7 @@ export default function SessionsScreen({ navigation }: Props) {
                     keyExtractor: unified.keyExtractor,
                     renderItem: unified.renderItem,
                     style: [styles.list, listEdges.scroll],
-                    contentContainerStyle: [styles.listContent, listEdges.content],
+                    contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
                     refreshControl: listRefreshControl,
                     ListHeaderComponent: triageHeader,
                     ListFooterComponent: listFooter,
@@ -1811,7 +1884,7 @@ export default function SessionsScreen({ navigation }: Props) {
               keyExtractor: (entry) => entry.listKey,
               renderItem: renderBlock,
               style: [styles.list, listEdges.scroll],
-              contentContainerStyle: [styles.listContent, listEdges.content],
+              contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
               refreshControl: listRefreshControl,
               ListHeaderComponent: (
                 <>
@@ -1845,15 +1918,15 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} bottom={12} />
+        <NoticeToast notice={notice} bottom={BOTTOM_BAR_OVER_LIST + 8} />
       </SpaceSwipe>
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.
       */}
       {/*
-        On iOS the bar's background runs to the bottom screen edge as iOS tab bars do; this screen
-        leaves the bottom safe area to it (SafeAreaView edges), and its items stay above the home indicator.
+        The bar floats over the list's bottom (SessionsBottomBar); its labels are one line and grow with the phone's
+        text size only up to BOTTOM_BAR_LABEL_MAX_SCALE, so none touches the bar's edge on a 360 pt phone.
       */}
       <SessionsBottomBar>
         <VoiceButton
@@ -1864,6 +1937,7 @@ export default function SessionsScreen({ navigation }: Props) {
           activeFill={false}
           label="Voice"
           labelStyle={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+          labelMaxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
         />
         <Pressable
           accessibilityRole="button"
@@ -1872,7 +1946,13 @@ export default function SessionsScreen({ navigation }: Props) {
           onPress={() => setSessionSearch({ kind: 'all' })}
         >
           <SearchGlyph size={20} color={sidebarAppearance.foreground} />
-          <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Search</Text>
+          <Text
+            style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+          >
+            Search
+          </Text>
         </Pressable>
         {/*
           Web Preview forwards a port from the selected machine, so it is
@@ -1888,17 +1968,53 @@ export default function SessionsScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('WebPreviewPorts', { machineId: machine.id })}
           >
             <WorldGlyph size={20} color={sidebarAppearance.foreground} />
-            <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Web</Text>
+            <Text
+              style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+            >
+              Web
+            </Text>
+          </Pressable>
+        ) : null}
+        {/*
+          CDXC:AgentProviders 2026-12-04 DECISION: phones get a Usage button in the bottom bar, between Web and
+          Machines (the user picked option A of the "Way into Usage" mockups, Q396). It opens the computer's Usage full
+          screen, on Limits until another tab is picked. It needs a chosen computer, and the demo computer has no
+          accounts to read.
+        */}
+        {machine !== null && !isDemoMachine(machine) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={PanesCopy.usageType}
+            style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+            onPress={() => navigation.navigate('Usage', { machineId: machine.id })}
+          >
+            <GaugeGlyph size={20} color={sidebarAppearance.foreground} />
+            <Text
+              style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+            >
+              {PanesCopy.usageType}
+            </Text>
           </Pressable>
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Machines"
+          accessibilityLabel="Computers"
           style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
           onPress={() => navigation.navigate('Machines')}
         >
           <MachinesGlyph size={20} color={sidebarAppearance.foreground} />
-          <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Machines</Text>
+          {/* The button opens Computers (its spoken name stays that); the short label fits the floating bar (Q701). */}
+          <Text
+            style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+          >
+            Devices
+          </Text>
         </Pressable>
       </SessionsBottomBar>
       <ProgressOverlay visible={progress !== null} message={progress ?? ''} />
@@ -1961,10 +2077,16 @@ export default function SessionsScreen({ navigation }: Props) {
         sortedConnectionEntries={sortedConnectionEntries}
       />
 
+      <PairingLevelSheet
+        canPresent={overlay.kind === 'none'}
+        onOpenChange={setLevelSheetOpen}
+        onSaved={(message) => setTransientStatus(message, { title: PermissionsCopy.savedTitle })}
+        onError={(message) => setTransientStatus(message, { title: PermissionsCopy.failed, error: true })}
+      />
       <NativeModeAnnounceSheet
         machine={selectedComputer}
         machineName={selectedComputer !== null ? machineDisplayLabel(selectedComputer) : ''}
-        canPresent={isFocused && overlay.kind === 'none'}
+        canPresent={isFocused && overlay.kind === 'none' && !levelSheetOpen}
         onEnabled={(summary) => setTransientStatus(summary, { title: 'Native mode is on' })}
         onError={(message) =>
           setTransientStatus(message, { title: 'Could not turn on Native mode', error: true })

@@ -37,6 +37,25 @@ export const PAGE_SCRIPT = `(() => {
   const send = (message) => { try { window.ReactNativeWebView.postMessage(JSON.stringify(message)); } catch (_) {} };
   // The page closes itself once its answers are sent (gx-floating=1); the WebView reports no close.
   window.close = () => send({ type: 'close' });
+  // The page's theme for the sheet's ⋯ menu (Dark, Light), which holds the page's switch
+  // (\`window.__ghostexTheme\`, server/src/visual_pages/kit.rs): sent once the kit is up and again
+  // whenever the page's theme changes. A page from an older gxserver has no such call and sends nothing.
+  let themeSent = '';
+  const sendTheme = () => {
+    let state = null;
+    try { state = window.__ghostexTheme && typeof window.__ghostexTheme.state === 'function' ? window.__ghostexTheme.state() : null; } catch (_) {}
+    if (!state) return;
+    const key = state.theme + ':' + (state.switchable ? 1 : 0);
+    if (key === themeSent) return;
+    themeSent = key;
+    send({ type: 'theme', theme: state.theme, switchable: state.switchable === true });
+  };
+  try {
+    new MutationObserver(sendTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-gx-theme', 'data-gx-theme-from'] });
+  } catch (_) {}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(sendTheme, 0), { once: true });
+  else setTimeout(sendTheme, 0);
+  window.addEventListener('load', sendTheme);
   // The page's Send (server/src/visual_pages/theme.rs \`ghostex.submit\`) posts to its \`/answers\`:
   // the app keeps the answers until the page closes, or gxserver refused them for good.
   const pageFetch = window.fetch && window.fetch.bind(window);
@@ -172,22 +191,27 @@ export type PageMessage =
   /** gxserver refused the answers (anything but stored, already stored, or a 5xx). */
   | { type: 'sendEnded' }
   /** What the page had not saved yet ({@link PENDING_DRAFT_SCRIPT}), `null` when nothing. */
-  | { type: 'draft'; draft: Record<string, unknown> | null }
+  | { type: 'draft'; draft: Record<string, unknown> | null; editedAt: number | null }
   /** A box's microphone was pressed, Escape cancelled it, or Restore was pressed (`pageDictation.ts`). */
   | { type: 'dictate'; action: PageDictateAction }
   /** A softened JPEG of the active theme artwork generated once in the WebView (`pageArtBackdrop.ts`). */
-  | ({ type: 'blurredArt' } & BlurredArtwork);
+  | ({ type: 'blurredArt' } & BlurredArtwork)
+  /** The page's theme and whether the reader may switch it (the ⋯ menu's Dark and Light). */
+  | { type: 'theme'; theme: 'dark' | 'light'; switchable: boolean };
 
 /**
  * Asks the page for its draft that has not reached gxserver yet (`ghostex.__pending()`,
- * server/src/visual_pages/theme.rs), when the sheet closes or the page moves to a new phone port, so
- * nothing typed during a dropped link goes with the WebView (pageDrafts.ts keeps it).
- * A page from an older gxserver has no such call and answers `null`.
+ * server/src/visual_pages/theme.rs) and the time of its last edit (`__pendingAt()`), when the sheet
+ * closes, the page moves to a new phone port or the app goes to the background, so nothing typed
+ * during a dropped link goes with the WebView (pageDrafts.ts keeps it). A page from an older gxserver
+ * has no such calls and answers `null`.
  */
 export const PENDING_DRAFT_SCRIPT = `(() => {
   let draft = null;
+  let editedAt = null;
   try { draft = window.ghostex && typeof ghostex.__pending === 'function' ? ghostex.__pending() : null; } catch (_) {}
-  try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'draft', draft })); } catch (_) {}
+  try { editedAt = draft && typeof ghostex.__pendingAt === 'function' ? ghostex.__pendingAt() : null; } catch (_) {}
+  try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'draft', draft, editedAt })); } catch (_) {}
 })();
 true;`;
 
@@ -230,6 +254,14 @@ export function resendScript(body: string): string {
 true;`;
 }
 
+/** Sets the page's theme from the sheet's ⋯ menu (`window.__ghostexTheme`, server/src/visual_pages/kit.rs). */
+export function setThemeScript(theme: 'dark' | 'light'): string {
+  return `(() => {
+  try { if (window.__ghostexTheme) window.__ghostexTheme.set(${JSON.stringify(theme)}); } catch (_) {}
+})();
+true;`;
+}
+
 const record = (value: unknown): Record<string, unknown> | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
@@ -257,7 +289,11 @@ export function readPageMessage(payload: string): PageMessage | null {
     });
     return index === null ? null : { type: 'images', images, index };
   }
-  if (message.type === 'draft') return { type: 'draft', draft: record(message.draft) };
+  if (message.type === 'draft') {
+    const editedAt =
+      typeof message.editedAt === 'number' && Number.isFinite(message.editedAt) ? message.editedAt : null;
+    return { type: 'draft', draft: record(message.draft), editedAt };
+  }
   if (message.type === 'sending') return typeof message.body === 'string' ? { type: 'sending', body: message.body } : null;
   if (message.type === 'sendEnded') return { type: 'sendEnded' };
   if (message.type === 'dictate') {
@@ -285,6 +321,13 @@ export function readPageMessage(payload: string): PageMessage | null {
       return null;
     }
     return { type: 'blurredArt', artId, sha256, dataUri, width, height };
+  }
+  if (message.type === 'theme') {
+    return {
+      type: 'theme',
+      theme: message.theme === 'light' ? 'light' : 'dark',
+      switchable: message.switchable === true,
+    };
   }
   return message.type === 'close' ? { type: 'close' } : null;
 }

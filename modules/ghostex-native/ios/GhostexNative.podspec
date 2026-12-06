@@ -23,7 +23,10 @@ Pod::Spec.new do |s|
   # Android ship a byte-identical copy of the same font. It survives CocoaPods'
   # file enumeration because it is a symlinked FILE inside a real directory;
   # CocoaPods does not descend into symlinked DIRECTORIES.
-  s.resources = ['Fonts/JetBrainsMonoNerdFont-Regular.ttf']
+  # Sounds/gxsound_*.caf are the computer's completion sounds (media/sounds, the list in
+  # packages/settings-catalog/src/data/completion_sound.rs) as IMA4 CAF: `resources` copies them to the
+  # app bundle's top level, the only place a local notification or a push (`aps.sound`) finds a named sound.
+  s.resources = ['Fonts/JetBrainsMonoNerdFont-Regular.ttf', 'Sounds/*.caf']
 
   # -- Vendored native libraries -------------------------------------------
   # GhosttyKit is a proper xcframework (static library + Headers with a
@@ -48,9 +51,10 @@ Pod::Spec.new do |s|
   # a hardware keyboard is connected (`GCKeyboard`, the pane keyboard follow).
   # AVFoundation, CallKit and UserNotifications are the voice agent, Dictate and Read aloud
   # (GhostexVoice*.swift, GhostexSpeech.swift). MetricKit hands the crash reports the crashes the app's own exception
-  # handler cannot catch (GhostexCrashReports.swift).
+  # handler cannot catch (GhostexCrashReports.swift). Photos and QuickLook are Save to Photos and the PDF preview
+  # (GhostexPhoneFiles.swift).
   s.frameworks = 'Metal', 'QuartzCore', 'UIKit', 'IOSurface', 'Security', 'AudioToolbox', 'Network', 'WebKit', 'GameController',
-                 'AVFoundation', 'CallKit', 'UserNotifications', 'MetricKit'
+                 'AVFoundation', 'CallKit', 'UserNotifications', 'MetricKit', 'Photos', 'QuickLook'
   s.libraries = 'z', 'c++'
 
   s.pod_target_xcconfig = {

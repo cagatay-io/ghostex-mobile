@@ -48,6 +48,9 @@ import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
 import { askColor, tint } from './askCard';
 import { AgentMark } from './agentMark';
+import { AutopilotLine, hasAutopilotLine, type AutopilotLeave } from './AutopilotLine';
+import { BoardRelayButtons } from './RelayedApprovalCard';
+import { openRelayedCardForThread } from './relayedApprovals';
 import { toneColor } from './CoordinatorBoard';
 import { QuestionFlashFrame } from '../transcript/OpenQuestions';
 import { useDropWaitingReply } from '../transcript/QuestionReply';
@@ -69,6 +72,7 @@ import {
   TextArea,
   WORK_BUTTON_SLOP,
   WorkAnswerLine,
+  WorkButton,
   WorkDescription,
   WorkMenuButton,
   WorkMenuList,
@@ -77,8 +81,12 @@ import {
   workMenuRows,
 } from './workItemParts';
 import { STACK_GAP } from './NativeChatCards';
+import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
+import { BeingBuiltRow, BeingBuiltSheet, dockBeingBuilt } from './BeingBuilt';
+import { StatusCount, StatusesSection, dockStatusCount, dockStatuses } from './InboxStatuses';
+import { CatchUpButton, CatchUpSheet, CatchUpStrip, dockCatchUp, dockCatchUpButton, useCatchUpRun } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { IdleLine, WorkingLine } from './WorkingCard';
@@ -352,9 +360,17 @@ export function WorkDock({
     if (!inView) replyAfterDismiss.current = null;
   }, [inView]);
   useDropWaitingReply(replyAfterDismiss);
+  /**
+   * CDXC:Coordinators 2026-12-04 DECISION: User, of the Needs you dock: "pls animate
+   * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a row's
+   * sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
+   * turns (`FoldChevron`), as the desktop's dock does (`native_chat/work_cards.rs` `dock_fold`).
+   */
   const [all, setAll] = useState(false);
   const [snoozedOpen, setSnoozedOpen] = useState(false);
   const [recentOpen, setRecentOpen] = useState(false);
+  // The history list or one read-only answer of the Recent drawer (RecentAnswers.tsx).
+  const [recentView, setRecentView] = useState<RecentView>(null);
   const [swipeSnoozeRow, setSwipeSnoozeRow] = useState<JsonRecord | null>(null);
   const env = useMemo<TranscriptEnv>(
     () => ({
@@ -418,6 +434,17 @@ export function WorkDock({
   }, [dockSessionKey, sheetKey, rows, pendingDetailsTick]);
   const snoozed = dockSnoozed(document);
   const recent = dockRecent(document);
+  // The Live pages the user asked for that are not shown yet (BeingBuilt.tsx).
+  const beingBuilt = dockBeingBuilt(document);
+  // The pages that ask nothing, in their own section under the asks (InboxStatuses.tsx).
+  const statuses = dockStatuses(document);
+  // Catch up: its header button and the run it starts (InboxCatchUp.tsx); an ask it reaches opens
+  // in the dock's sheet.
+  const catchUp = dockCatchUp(document);
+  useCatchUpRun(catchUp, chat.dispatch, setSheetKey);
+  // The rows the drawer shows before "See all answers" (gx-chat-core extras/recent_answers.rs).
+  const recentShownValue = obj(document?.workDock)?.recentShown;
+  const recentShown = typeof recentShownValue === 'number' ? recentShownValue : recent.length;
   const clearInbox = obj(dock?.clearInbox);
   const [headMenu, setHeadMenu] = useState(false);
   const board = obj(boardValue);
@@ -454,9 +481,14 @@ export function WorkDock({
   // CDXC:Coordinators 2026-11-14 DECISION:
   // User: "when question is marked as answered give a toast at least that it has been answered",
   // then yes to the same toast on the phone (Q3109).
+  // The Statuses section's to-do style statuses open in the sheet too.
+  const statusRows = arr(statuses?.rows)
+    .map(obj)
+    .filter((row): row is JsonRecord => row !== null);
   const sheetGone =
     sheetKey !== null &&
     !rows.some((row) => str(row, 'key') === sheetKey) &&
+    !statusRows.some((row) => str(row, 'key') === sheetKey) &&
     !snoozed.some((row) => str(row, 'key') === sheetKey) &&
     !recent.some((row) => str(row, 'key') === sheetKey);
   const settledValue = document?.workAsksSettled;
@@ -474,7 +506,8 @@ export function WorkDock({
     return null;
   }
   // With nothing docked the bar is one line: no chevron, nothing to open.
-  const collapsible = rows.length > 0 || snoozed.length > 0 || recent.length > 0;
+  const collapsible =
+    rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = isTrue(dock, 'hidden');
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
@@ -488,7 +521,7 @@ export function WorkDock({
   const sheetRow =
     sheetKey === null
       ? null
-      : ([...rows, ...snoozed, ...recent].find((row) => str(row, 'key') === sheetKey) ?? null);
+      : ([...rows, ...statusRows, ...snoozed, ...recent].find((row) => str(row, 'key') === sheetKey) ?? null);
   const swipeSnoozeChoices = swipeSnoozeRow === null
     ? []
     : arr(swipeSnoozeRow.snooze)
@@ -498,10 +531,14 @@ export function WorkDock({
     <TranscriptFlagsProvider value={flags}>
       <TranscriptEnvProvider value={env}>
         <View style={[styles.dockColumn, { paddingBottom: gapBelow }]}>
+          <CatchUpStrip value={catchUp} dispatch={dispatch} />
           <View style={styles.dockSurface}>
             <DockHeader
               rows={rows}
               board={board}
+              statusCount={dockStatusCount(document)}
+              catchUp={dockCatchUpButton(document)}
+              onCatchUp={(command) => dispatch(command as never)}
               status={status}
               working={document.workingCard?.working === true}
               collapsible={collapsible}
@@ -541,12 +578,9 @@ export function WorkDock({
                   const rowSnooze = arr(row.snooze)
                     .map(obj)
                     .filter((choice): choice is JsonRecord => choice !== null);
-                  const rowContent =
-                    str(row, 'kind') === 'pageBundle' ? (
-                      <DockPageBundleRow row={row} chat={chat} />
-                    ) : (
-                      <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
-                    );
+                  const rowContent = (
+                    <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
+                  );
                   // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
                   // Seen on a page, Not needed on a to-do, All seen on a group, Dismiss on a question.
                   const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
@@ -575,7 +609,10 @@ export function WorkDock({
                       accessibilityRole="button"
                       accessibilityState={{ expanded: all }}
                       hitSlop={8}
-                      onPress={() => setAll((was) => !was)}
+                      onPress={() => {
+                        animateNextFold();
+                        setAll((was) => !was);
+                      }}
                     >
                       <Text style={styles.dockMore}>
                         {all ? 'Show fewer' : dockMoreLabel(rows.slice(limit))}
@@ -583,13 +620,22 @@ export function WorkDock({
                     </Pressable>
                   </View>
                 ) : null}
+                {statuses !== null ? (
+                  // No swipe on a status: its Seen is the check at its end (InboxStatuses.tsx, Q706).
+                  // A to-do style status opens in the dock's sheet, as a to-do does.
+                  <StatusesSection value={statuses} dispatch={dispatch} onShow={setSheetKey} />
+                ) : null}
+                {beingBuilt !== null ? <BeingBuiltRow value={beingBuilt} dispatch={dispatch} /> : null}
                 {snoozed.length > 0 ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Snoozed, ${snoozed.length}`}
                     accessibilityState={{ expanded: snoozedOpen }}
                     style={styles.dockSnoozed}
-                    onPress={() => setSnoozedOpen((was) => !was)}
+                    onPress={() => {
+                      animateNextFold();
+                      setSnoozedOpen((was) => !was);
+                    }}
                   >
                     <Glyph name="moon" size={13} color={P.cardMuted} />
                     <View style={styles.dockSnoozedMain}>
@@ -598,9 +644,7 @@ export function WorkDock({
                       </Text>
                       <CountBadge count={snoozed.length} light={P.light} />
                     </View>
-                    <View style={snoozedOpen ? styles.dockSnoozedChevronOpen : null}>
-                      <Glyph name="chevron-down" size={12} color={P.cardMuted} />
-                    </View>
+                    <FoldChevron open={snoozedOpen} half size={12} color={P.cardMuted} />
                   </Pressable>
                 ) : null}
                 {snoozedOpen
@@ -616,7 +660,10 @@ export function WorkDock({
                     accessibilityLabel={`Recent, ${recent.length}`}
                     accessibilityState={{ expanded: recentOpen }}
                     style={styles.dockSnoozed}
-                    onPress={() => setRecentOpen((was) => !was)}
+                    onPress={() => {
+                      animateNextFold();
+                      setRecentOpen((was) => !was);
+                    }}
                   >
                     <StatusMarker status="finished" size={13} />
                     <View style={styles.dockSnoozedMain}>
@@ -625,13 +672,12 @@ export function WorkDock({
                       </Text>
                       <CountBadge count={recent.length} light={P.light} />
                     </View>
-                    <View style={recentOpen ? styles.dockSnoozedChevronOpen : null}>
-                      <Glyph name="chevron-down" size={12} color={P.cardMuted} />
-                    </View>
+                    <FoldChevron open={recentOpen} half size={12} color={P.cardMuted} />
                   </Pressable>
                 ) : null}
-                {recentOpen
-                  ? recent.map((row, idx) => {
+                {recentOpen ? (
+                  <>
+                    {recent.slice(0, recentShown).map((row, idx) => {
                       const rowKey = str(row, 'key');
                       // Recent clears itself; its rows have nothing to archive (Q4915).
                       if (str(row, 'kind') === 'finished') {
@@ -641,47 +687,17 @@ export function WorkDock({
                           </View>
                         );
                       }
-                      const showInChat = obj(row.showInChat);
-                      const outcome = str(row, 'outcome').trim();
-                      const showOutcome =
-                        outcome.length > 0 &&
-                        outcome.toLowerCase() !== 'answered' &&
-                        outcome.toLowerCase() !== 'handled' &&
-                        outcome.toLowerCase() !== 'done';
-                      const age = str(row, 'age');
-                      const rowStatus = str(row, 'status');
-                      const iconName =
-                        rowStatus === 'approved'
-                          ? 'shield-check'
-                          : rowStatus === 'denied' || rowStatus === 'dropped'
-                            ? 'shield-x'
-                            : 'message-circle-check';
-                      const iconColor =
-                        rowStatus === 'denied' || rowStatus === 'dropped' ? STATUS_COLOR.blocked : '#2fa865';
                       return (
-                        <Pressable
-                          key={`${rowKey}:${idx}`}
-                          disabled={showInChat === null}
-                          onPress={() => (showInChat !== null ? dispatch(showInChat as never) : undefined)}
-                          style={({ pressed }) => [
-                            styles.dockAnsweredRow,
-                            pressed && showInChat !== null && { backgroundColor: P.ink(0.04) },
-                          ]}
-                        >
-                          <Glyph name={iconName} size={13} color={iconColor} />
-                          <Text style={styles.dockAnsweredTitle} numberOfLines={1}>
-                            {str(row, 'title')}
-                          </Text>
-                          {showOutcome ? (
-                            <Text style={styles.dockAnsweredOutcome} numberOfLines={1}>
-                              {outcome}
-                            </Text>
-                          ) : null}
-                          {age.length > 0 ? <Text style={styles.foldTime}>{age}</Text> : null}
-                        </Pressable>
+                        <View key={`${rowKey}:${idx}`} style={styles.dockSnoozedRow}>
+                          <RecentRow row={row} onPress={() => pressRecentRow(row, chat, setRecentView, false)} />
+                        </View>
                       );
-                    })
-                  : null}
+                    })}
+                    {recent.length > recentShown ? (
+                      <RecentAllRow more={recent.length - recentShown} onPress={() => setRecentView({ mode: 'history' })} />
+                    ) : null}
+                  </>
+                ) : null}
               </ScrollView>
             )}
           </View>
@@ -704,6 +720,9 @@ export function WorkDock({
             </ScrollView>
           ) : null}
         </Sheet>
+        <BeingBuiltSheet value={beingBuilt} dispatch={dispatch} />
+        <CatchUpSheet value={catchUp} dispatch={dispatch} />
+        <RecentSheet view={recentView} recent={recent} chat={chat} show={setRecentView} />
         <Sheet
           visible={swipeSnoozeRow !== null && swipeSnoozeChoices.length > 0}
           onClose={() => setSwipeSnoozeRow(null)}
@@ -831,8 +850,11 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   const dock = obj(document.workDock);
   if (
     dockRows(document).length > 0 ||
+    dockStatuses(document) !== null ||
     dockSnoozed(document).length > 0 ||
-    dockRecent(document).length > 0
+    dockRecent(document).length > 0 ||
+    dockBeingBuilt(document) !== null ||
+    dockCatchUp(document) !== null
   ) {
     return true;
   }
@@ -948,81 +970,6 @@ function SwipeableInboxRow({
   );
 }
 
-/** Bundled same-turn page burst row on phone (Q4683 A). */
-function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
-  const styles = useStyles();
-  const P = useTranscriptTheme();
-  const body = useBodyColor();
-  const [open, setOpen] = useState(false);
-  const unread = isTrue(row, 'unread');
-  const pages = arr(row.bundlePages)
-    .map(obj)
-    .filter((p): p is JsonRecord => p !== null);
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen((was) => !was)}
-        style={({ pressed }) => [styles.dockPress, pressed && { backgroundColor: P.ink(0.04) }]}
-      >
-        <View style={styles.dockRow}>
-          <View style={styles.dockIcon}>
-            <Glyph name="stack" size={14} color={STATUS_COLOR.needs} />
-          </View>
-          <View style={styles.dockMain}>
-            <Text
-              numberOfLines={1}
-              style={[styles.dockTitle, { color: unread ? P.foreground : P.cardMuted }]}
-            >
-              {str(row, 'title')}
-            </Text>
-          </View>
-          <View style={styles.bundleActions}>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={() => setOpen((was) => !was)}
-              style={({ pressed }) => [styles.bundleButton, pressed && { backgroundColor: P.ink(0.09) }]}
-            >
-              <Text style={styles.bundleButtonText}>{open ? 'Collapse' : 'Expand'}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.subRowsWrap}>
-          {pages.map((page, idx) => {
-            const pageOpen = obj(page.open);
-            const isRead = isTrue(page, 'opened');
-            return (
-              <Pressable
-                key={`${str(page, 'key')}:${idx}`}
-                accessibilityRole="button"
-                onPress={() => (pageOpen !== null ? chat.dispatch(pageOpen as never) : undefined)}
-                style={({ pressed }) => [
-                  styles.subRow,
-                  pressed && { backgroundColor: P.ink(0.04) },
-                ]}
-              >
-                <Glyph
-                  name="file"
-                  size={12}
-                  color={STATUS_COLOR.needs}
-                />
-                <Text style={[styles.subRowText, { color: isRead ? P.cardMuted : P.foreground }]} numberOfLines={1}>
-                  {str(page, 'title')}
-                </Text>
-                {str(page, 'age').length > 0 ? <Text style={styles.foldTime}>{str(page, 'age')}</Text> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 /**
  * The Inbox header (Q4680 B + E, Q4688 A): `[inbox icon] Inbox [tappable ghost count chips]`
  * plus Work button and chevron.
@@ -1030,6 +977,9 @@ function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
 function DockHeader({
   rows,
   board,
+  statusCount = 0,
+  catchUp = null,
+  onCatchUp,
   status,
   working,
   collapsible,
@@ -1042,6 +992,11 @@ function DockHeader({
 }: {
   rows: JsonRecord[];
   board: JsonRecord | null;
+  /** The unread statuses: a gray number of its own beside the pings, never among them (Q648). */
+  statusCount?: number;
+  /** The Catch up button (InboxCatchUp.tsx), there whether the Inbox is open or folded. */
+  catchUp?: JsonRecord | null;
+  onCatchUp?: (command: JsonRecord) => void;
   status: WorkingCardValue | null;
   /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
   working: boolean;
@@ -1067,7 +1022,7 @@ function DockHeader({
   const statusWidth = 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
   const inboxLabelWidth = 18 + INBOX_NAME.length * 7.6 + 10;
   const room =
-    width - 24 - 12 - 5 - (board !== null ? 32 : 0) - (onMore !== undefined ? 32 : 0) - (collapsible ? 30 : 0) - 16 - statusWidth;
+    width - 24 - 12 - 5 - (catchUp !== null ? 92 : 0) - (board !== null ? 32 : 0) - (onMore !== undefined ? 32 : 0) - (collapsible ? 30 : 0) - 16 - statusWidth;
   const showInboxLabel = room >= inboxLabelWidth + 80;
   const named =
     (showInboxLabel ? inboxLabelWidth : 22) +
@@ -1103,7 +1058,10 @@ function DockHeader({
         {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
       </View>
       <View style={styles.dockCountsBeside}>
-        <View style={[styles.inboxTitleSlot, counts.length > 0 && styles.inboxTitleGap]}>
+        {catchUp !== null && onCatchUp !== undefined ? (
+          <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
+        ) : null}
+        <View style={[styles.inboxTitleSlot, (counts.length > 0 || statusCount > 0) && styles.inboxTitleGap]}>
           <Glyph name="inbox" size={14} color={P.foreground} />
           {showInboxLabel ? <Text style={styles.inboxTitleText}>{INBOX_NAME}</Text> : null}
         </View>
@@ -1150,6 +1108,7 @@ function DockHeader({
             </View>
           );
         })}
+        <StatusCount count={statusCount} named={named && counts.length === 0} />
       </View>
       {board !== null ? (
         <Pressable
@@ -1169,7 +1128,8 @@ function DockHeader({
       ) : null}
       {collapsible ? (
         <View style={styles.dockHeadButton}>
-          <Glyph name={open ? 'chevron-down' : 'chevron-up'} size={14} color={P.muted} />
+          {/* Down while open, up while shut, turning with the dock's fold. */}
+          <FoldChevron open={!open} half size={14} color={P.muted} />
         </View>
       ) : null}
     </Pressable>
@@ -1326,33 +1286,56 @@ function DockRow({
   const threadWaitWarn = isThreadWait && (waitKind === 'signIn' || waitKind === 'usageLimit');
   const openLabel =
     str(row, 'openLabel') || (threadWaitApproval ? 'Open approval' : isThreadWait ? 'Open thread' : 'Open');
+  // CDXC:Coordinators 2026-12-05 DECISION:
+  // User (Q479): a thread-wait row answers in the coordinator's chat instead of opening the thread:
+  // while the thread's relayed card waits, its own buttons take "Open approval"'s place, as on the
+  // Work sheet's Needs you card (`CoordinatorBoard`, desktop work_cards.rs `dock_row`).
+  const relayed = isThreadWait
+    ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
+    : null;
+  /*
+   * The row's buttons. On Autopilot's line (`autopilot`, with its "Leave it" or null) the answers size to their
+   * buttons and count "Leave it" before them, so they fold into Choose an answer when the two do not fit the row.
+   */
+  const answerButtonsFor = (autopilot?: AutopilotLeave | null) =>
+    relayed !== null ? (
+      <BoardRelayButtons key="relayed" card={relayed} dispatch={dispatch} />
+    ) : answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
+      <WorkAnswerLine
+        key="answers"
+        fit={autopilot !== undefined}
+        leading={
+          autopilot != null ? <WorkButton keep label={autopilot.label} onPress={autopilot.onPress} /> : undefined
+        }
+        answers={answers}
+        reply={reply}
+        replied={str(row, 'replied')}
+        open={answers.length === 0 ? obj(row.open) : null}
+        busy={busy}
+        divider={opened}
+        room={-(DOCK_INSETS + DOCK_LEAD)}
+        question={str(row, 'title')}
+        scope={scope}
+        dispatch={dispatch as never}
+        afterSheet={afterSheet}
+        before={onClose === undefined ? undefined : () => onClose()}
+        pills={pills}
+        logos={logos}
+        logosWidth={logosWidth}
+        openLabel={openLabel}
+        isPage={page}
+        details={details}
+        iconOnly={!opened && !isThreadWait}
+        context={obj(row.context)}
+      />
+    ) : null;
+  const answerButtons = answerButtonsFor();
+  // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
+  const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
   const answerLine =
-    answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
-      <View style={opened ? styles.dockAnswersOpen : styles.dockAnswers}>
-        <WorkAnswerLine
-          answers={answers}
-          reply={reply}
-          replied={str(row, 'replied')}
-          open={answers.length === 0 ? obj(row.open) : null}
-          busy={busy}
-          divider={opened}
-          room={-(DOCK_INSETS + DOCK_LEAD)}
-          question={str(row, 'title')}
-          scope={scope}
-          dispatch={dispatch as never}
-          afterSheet={afterSheet}
-          before={onClose === undefined ? undefined : () => onClose()}
-          pills={pills}
-          logos={logos}
-          logosWidth={logosWidth}
-          openLabel={openLabel}
-          isPage={page}
-          details={details}
-          iconOnly={!opened && !isThreadWait}
-          context={obj(row.context)}
-        />
-      </View>
-    ) : logos !== null ? (
+    answerButtons !== null && !autopilotButtons ? (
+      <View style={opened ? styles.dockAnswersOpen : styles.dockAnswers}>{answerButtons}</View>
+    ) : answerButtons === null && logos !== null ? (
       // No answers to stand beside: the logos alone, at the left of their line.
       <View style={styles.dockAnswersOpen}>
         <View style={styles.threadLogos}>{logos}</View>
@@ -1386,6 +1369,9 @@ function DockRow({
               <Glyph name="alert-triangle" size={14} color={STATUS_COLOR.moving} />
             ) : kind === 'thread' && str(row, 'agentIcon').length > 0 ? (
               <AgentMark icon={str(row, 'agentIcon')} size={13} />
+            ) : isTrue(row, 'note') ? (
+              // A to-do style status: the to-do's checkbox, gray as the Statuses marks are.
+              <Glyph name="checkbox" size={14} color={P.cardMuted} />
             ) : markStatus === 'page' ? (
               <Glyph name="file" size={14} color={STATUS_COLOR.needs} />
             ) : markStatus === 'form' ? (
@@ -1463,6 +1449,7 @@ function DockRow({
                   hitSlop={6}
                   onPress={(event) => {
                     event.stopPropagation?.();
+                    animateNextFold();
                     setDupesOpen((was) => !was);
                   }}
                   style={({ pressed }) => [
@@ -1471,9 +1458,7 @@ function DockRow({
                   ]}
                 >
                   <Text style={styles.sourcesChipText}>{`${sourcesCount} sources`}</Text>
-                  <View style={dupesOpen ? styles.dockSnoozedChevronOpen : null}>
-                    <Glyph name="chevron-down" size={10} color={P.muted} />
-                  </View>
+                  <FoldChevron open={dupesOpen} half size={10} color={P.muted} />
                 </Pressable>
               ) : null}
             </View>
@@ -1509,7 +1494,7 @@ function DockRow({
           They sit outside the row's press, so only the title line shuts it; a tap under it does
           nothing and a long press on the description offers Copy (`WorkDescription`). */}
       {opened ? (
-        <TextArea style={[styles.dockDetailArea, answerLine !== null && styles.dockDetailAreaAnswers]}>
+        <TextArea style={[styles.dockDetailArea, (answerLine !== null || autopilotButtons) && styles.dockDetailAreaAnswers]}>
           <View style={styles.dockDetail}>
             {itemLine ? (
               <ItemLine row={row} chips={chips} dispatch={dispatch} />
@@ -1552,6 +1537,19 @@ function DockRow({
         <CommandStrip row={row} dispatch={chat.dispatch} computerName={computerName} compact />
       ) : null}
       {answerLine}
+      {autopilotButtons ? (
+        <View style={styles.dockAnswersOpen}>
+          {/* A thread's relayed buttons do not fold, so "Leave it" goes before them as a button of its own; the
+              answers fold, so they place it themselves and count it. */}
+          <AutopilotLine
+            line={row.autopilot}
+            dispatch={dispatch}
+            buttons={relayed !== null ? [answerButtons] : (leave) => answerButtonsFor(leave)}
+          />
+        </View>
+      ) : (
+        <AutopilotLine line={row.autopilot} dispatch={dispatch} />
+      )}
       {dupesOpen && duplicates.length > 0 ? (
         <View style={styles.subRowsWrap}>
           {duplicates.map((dupe, idx) => {
@@ -1759,7 +1757,10 @@ function CommandStrip({
             <Pressable
               accessibilityRole="button"
               hitSlop={WORK_BUTTON_SLOP}
-              onPress={() => setOutputOpen((was) => !was)}
+              onPress={() => {
+                animateNextFold();
+                setOutputOpen((was) => !was);
+              }}
               style={({ pressed }) => [styles.cmdQuietBtn, pressed && { backgroundColor: P.ink(0.08) }]}
             >
               <Text style={styles.cmdQuietBtnText}>
@@ -1916,7 +1917,14 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
         </Pressable>
       ) : null}
       {hasCommand && more > 0 ? (
-        <Pressable accessibilityRole="button" hitSlop={WORK_BUTTON_SLOP} onPress={() => setOpen((was) => !was)}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={WORK_BUTTON_SLOP}
+          onPress={() => {
+            animateNextFold();
+            setOpen((was) => !was);
+          }}
+        >
           <Text style={styles.approvalCommandMeta}>
             {open
               ? hasDisplay
@@ -2566,7 +2574,6 @@ const useStyles = themedStyles((P) => ({
   dockSnoozed: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 8 },
   dockSnoozedMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dockSnoozedLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
-  dockSnoozedChevronOpen: { transform: [{ rotate: '180deg' }] },
   dockSnoozedRow: { opacity: 0.72 },
   // The header: the band over the rows while open, as the desktop's (`work_dock_header`).
   dockHead: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: 12, paddingRight: 6 },
@@ -2630,16 +2637,6 @@ const useStyles = themedStyles((P) => ({
     borderLeftColor: P.ink(0.10),
   },
   subRowText: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE - 1, lineHeight: PROSE_LINE - 2 },
-  bundleActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
-  bundleButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: P.ink(0.10),
-    backgroundColor: P.ink(0.04),
-  },
-  bundleButtonText: { fontSize: PROSE_SIZE - 1.5, color: P.foreground },
   swipeContainer: { position: 'relative', overflow: 'hidden', borderRadius: 8 },
   swipeBackdrop: {
     position: 'absolute',
@@ -2670,26 +2667,6 @@ const useStyles = themedStyles((P) => ({
   swipeActionText: { fontSize: PROSE_SIZE - 1, fontWeight: '600' },
   swipeSpacer: { flex: 1 },
   swipeForeground: { backgroundColor: P.cardPanel, borderRadius: 8 },
-  dockAnsweredRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    opacity: 0.72,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  dockAnsweredTitle: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE - 0.5, color: P.cardMuted },
-  dockAnsweredOutcome: {
-    flexShrink: 0,
-    maxWidth: 130,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 5,
-    backgroundColor: P.ink(0.05),
-    fontSize: PROSE_SIZE - 2,
-    color: P.muted,
-  },
   snoozeSheetList: { gap: 4, paddingVertical: 4 },
   snoozeSheetRow: {
     flexDirection: 'row',

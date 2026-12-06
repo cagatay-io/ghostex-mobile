@@ -292,6 +292,19 @@ export function chiefNewChatCommand(): string {
   return 'ghostex chief new-chat --json';
 }
 
+/**
+ * Settings > Themes' Design a theme: opens Chief with the theme-design request (server/src/chief/theme_design.rs). An
+ * older computer answers "Unknown chief command".
+ */
+export function chiefDesignThemeCommand(): string {
+  return 'ghostex chief design-theme --json';
+}
+
+/** Who would draw a designed theme's artwork on the computer (`artist`, `note`), for the Themes AI card. */
+export function chiefThemeArtistCommand(): string {
+  return 'ghostex chief theme-artist --json';
+}
+
 /** Turns the computer's "Ask before New Chat" off (the confirm's Don't ask again). */
 export function chiefStopAskingCommand(): string {
   return 'ghostex settings set chiefConfirmNewChat false --json';
@@ -893,6 +906,40 @@ export function pinSessionLinkCommand(sessionId: string, projectId: string, key:
   );
 }
 
+/** Watch a PR or stop (`ghostex link watch|unwatch <key>`): a watched PR's changes message the session's agent (Q5405). */
+export function watchSessionLinkCommand(sessionId: string, projectId: string, key: string, watched: boolean): string {
+  return (
+    `ghostex link ${watched ? 'watch' : 'unwatch'} ${shellQuote(key)} --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    ` --project-id ${shellQuote(requireId(projectId, 'project id'))} --json`
+  );
+}
+
+/** Merge, mark ready for review or close a session's PR with the computer's gh (`ghostex link merge|ready|close <key>`, Q5404). */
+export function sessionPullRequestActionCommand(
+  sessionId: string,
+  projectId: string,
+  key: string,
+  action: 'merge' | 'ready' | 'close',
+): string {
+  return (
+    `ghostex link ${action} ${shellQuote(key)} --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    ` --project-id ${shellQuote(requireId(projectId, 'project id'))} --json`
+  );
+}
+
+/** The Fix or Resolve task for a session's PR (`ghostex link task fix|resolve <key>`, Q5403); its `text` goes in the chat box. */
+export function sessionPullRequestTaskCommand(
+  sessionId: string,
+  projectId: string,
+  key: string,
+  kind: 'fix' | 'resolve',
+): string {
+  return (
+    `ghostex link task ${kind} ${shellQuote(key)} --session-id ${shellQuote(requireId(sessionId, 'session id'))}` +
+    ` --project-id ${shellQuote(requireId(projectId, 'project id'))} --json`
+  );
+}
+
 /** Remove a link from a session (`ghostex link remove <key>`); it never joins the session again by itself. */
 export function removeSessionLinkCommand(sessionId: string, projectId: string, key: string): string {
   return (
@@ -1124,9 +1171,9 @@ export function sendSessionChatMessageCommand(
 }
 
 // ---------------------------------------------------------------------------
-// Synced composer draft (plan 016), read and written by the Prompt Editor
-// sheet. The chat screen itself reaches gxserver through the Rust chat core's
-// `session-chat-rpc` transport (src/chat/rust/transport.ts).
+// Session chat verbs the app's own screens run. The chat screen itself reaches
+// gxserver through the Rust chat core's `session-chat-rpc` transport
+// (src/chat/rust/transport.ts).
 // ---------------------------------------------------------------------------
 
 /**
@@ -1145,34 +1192,6 @@ function inlineTextFlag(name: string, value: string): string {
 /** The skills the session's agent has installed, Ghostex's marked: `ghostex read-session-chat-skills …`. */
 export function readSessionChatSkillsCommand(sessionId: string, projectId: string): string {
   return `ghostex read-session-chat-skills ${sessionChatSelector(sessionId, projectId)} --json`;
-}
-
-/** Read the queue and the synced draft: `ghostex read-session-chat-queue …`. */
-export function readSessionChatQueueCommand(sessionId: string, projectId: string): string {
-  return `ghostex read-session-chat-queue ${sessionChatSelector(sessionId, projectId)} --json`;
-}
-
-/**
- * Publish the unsent composer draft for every other client of this session.
- * An EMPTY `content` is how a draft is cleared, so it is valid input; the
- * `clientId` comes back as the draft's `originClientId` so the writer can
- * ignore its own echo.
- */
-export function setSessionChatDraftCommand(
-  sessionId: string,
-  projectId: string,
-  content: string,
-  clientId: string,
-  draftVersion?: unknown,
-): string {
-  const trimmedClientId = clientId.trim();
-  if (trimmedClientId.length === 0) {
-    throw new Error('Ghostex chat draft client id is required.');
-  }
-  return (
-    `ghostex set-session-chat-draft ${sessionChatSelector(sessionId, projectId)}` +
-    ` ${inlineTextFlag('--content', content)} ${inlineTextFlag('--client-id', trimmedClientId)}${draftVersionFlag(draftVersion)} --json`
-  );
 }
 
 /**

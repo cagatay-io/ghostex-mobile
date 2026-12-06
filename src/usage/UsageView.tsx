@@ -1,9 +1,9 @@
 /**
- * The usage of a computer's Claude and Codex accounts, in a usage pane and full screen: the chat
- * Accounts panel's head ("Accounts & limits" and Refresh) and, per saved account, its logo, name and email over its
- * meters, three to a line as the panel draws them (`usageLines`): the window's name and percent over a thin bar and
- * "↻" with the time to its reset. A login without usage says "Usage is unavailable for this login." instead of bars
- * (no bar at 0 %); what the computer says about reading it stands above (the panel's `usageError`).
+ * The usage of a computer's accounts, in a usage pane and full screen: the chat Accounts panel's head ("Accounts &
+ * limits on <computer>" and Refresh) and a card per saved account, closest to a limit first (the chat core's
+ * `limitsCards`): its logo, name and email, then every limit as the same row (name, a bar filled with what is used, the
+ * % used and when it resets), and how many limit resets are left. An account whose limits could not be read says so with Try again; a login without
+ * usage says "Usage is unavailable for this login." instead.
  *
  * The usage is read when the view opens, again every 30 seconds while it stays open (the chat's accounts poll; the
  * computer answers from its last reading while that is under two minutes old) and on Refresh, which asks for a fresh
@@ -11,6 +11,10 @@
  * rather than replacing it, so a slow answer and a failure show when they come. A read that fails keeps what was shown
  * and says why above it. Open means mounted: in a pane while the terminal screen shows the panes (also under a screen
  * opened over it), full screen while the Usage screen is open.
+ *
+ * A strip at the top switches Limits (all of the above), Cost and Tokens (`CostView`: the computer's Usage dashboard,
+ * every paired computer added together). Each pane remembers its last tab (`usageTabStore.ts`); a new one opens on
+ * Limits. The accounts are read only while Limits shows.
  *
  * In a pane its rows keep off a book fold (`controlInset`) and it reaches no side bar; full screen it reaches under
  * the side bar and, half folded like a laptop, ends above the fold with the lower half empty (`FoldListFrame`,
@@ -26,10 +30,11 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { COMMAND_ICONS } from '../assets/tablerIcons.generated';
-import { UsageRow } from '../chat/native/composer/AccountsPanel';
 
+import { randomUuid } from '../chat/rust/host-records';
 import { unreachableMessage } from '../chat/rust/machine-link';
 import { FoldListFrame } from '../components/common/foldGap';
+import { ChevronDownGlyph } from '../components/sessions/icons';
 import { CornerDot } from '../components/sessions/StatusDotStack';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
@@ -41,12 +46,18 @@ import type { PaneBarInset } from '../panes/geometry';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { GhostexRadii } from '../theme/palette';
 
-import { readAccountUsage, readAccountUsageNow, setSignInIgnored } from './client';
+import SegmentedStrip from '../components/common/SegmentedStrip';
+
+import { readAccountUsage, readAccountUsageNow, redeemLimitReset, setSignInIgnored } from './client';
+import CostView from './CostView';
+import { useUsageTab, type UsageTab } from './usageTabStore';
 import {
   usageProviderIconColor,
   usageProviderIconId,
   usageProviderLabel,
-  type UsageAccount,
+  type LimitBar,
+  type LimitReset,
+  type LimitsAccount,
 } from './usageMeters';
 
 /** Settings > Accounts' "Needs sign-in" amber on the computer (settings_modal/tabs/accounts/widgets.rs). */
@@ -60,19 +71,32 @@ export type UsagePlacement = { kind: 'pane'; controlInset: PaneBarInset } | { ki
 
 type Reading = {
   /** Null until the first answer. */
-  readonly accounts: readonly UsageAccount[] | null;
+  readonly accounts: readonly LimitsAccount[] | null;
   /** The last read's failure, in the computer's or the route's words. */
   readonly error: string | null;
   readonly busy: boolean;
 };
 
-export default function UsageView({ machineId, placement }: { machineId: string; placement: UsagePlacement }) {
+const TABS: readonly UsageTab[] = ['limits', 'cost', 'tokens'];
+
+export default function UsageView({
+  machineId,
+  placement,
+  paneKey,
+}: {
+  machineId: string;
+  placement: UsagePlacement;
+  /** The pane this view is in (`usage:<origin>`), whose last tab it opens on; full screen keeps its pane's. */
+  paneKey: string;
+}) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const record = useMachinesStore((state) => state.machines.find((machine) => machine.id === machineId) ?? null);
   const computer = record === null ? machineId : machineDisplayLabel(record);
   const known = record !== null;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [tab, setTab] = useUsageTab(paneKey);
+  const limits = tab === 'limits';
   const [reading, setReading] = useState<Reading>({ accounts: null, error: null, busy: known });
   // Only a read of this view's current computer may change what is shown; none after the view is gone.
   const latest = useRef(0);
@@ -109,7 +133,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   // computers too old for `readUsageNow` fall back to a fresh `list` too.
   const [refreshing, setRefreshing] = useState<string | null>(null);
   const refreshAccount = useCallback(
-    (account: UsageAccount) => {
+    (account: LimitsAccount) => {
       const machine = machineTargetFor(machineId);
       if (machine === null || refreshing !== null) return;
       if (account.usageOnly) {
@@ -132,6 +156,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   );
 
   useEffect(() => {
+    if (!limits) return undefined;
     read(false);
     const timer = setInterval(() => read(false), READ_EVERY_MS);
     return () => {
@@ -140,7 +165,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
       latest.current += 1;
       answerOut.current = false;
     };
-  }, [read]);
+  }, [read, limits]);
 
   const inPane = placement.kind === 'pane';
   const laptopFold = useLaptopFold();
@@ -149,8 +174,33 @@ export default function UsageView({ machineId, placement }: { machineId: string;
   const error = known ? reading.error : unreachableMessage(record === null ? 'the computer' : machineName(record));
   const { accounts, busy } = reading;
 
+  const strip = (
+    <View style={[styles.tabs, { paddingLeft: inset.left, paddingRight: inset.right }]}>
+      <SegmentedStrip
+        items={TABS.map((key) => ({ key, label: UsageCopy.tabs[key] }))}
+        selected={tab}
+        onSelect={setTab}
+        accessibilityLabel={UsageCopy.tabsLabel}
+      />
+    </View>
+  );
+
+  if (!limits) {
+    return (
+      <FoldListFrame fold={inPane ? null : laptopFold}>
+        {strip}
+        <CostView
+          metric={tab === 'tokens' ? 'tokens' : 'cost'}
+          horizontalInset={{ left: inset.left, right: inset.right }}
+          barEdges={!inPane}
+        />
+      </FoldListFrame>
+    );
+  }
+
   return (
     <FoldListFrame fold={inPane ? null : laptopFold}>
+      {strip}
       <ScrollView
         style={[styles.scroll, edges.scroll]}
         contentContainerStyle={[
@@ -161,7 +211,7 @@ export default function UsageView({ machineId, placement }: { machineId: string;
       >
         <View style={styles.head}>
           <Text style={styles.headTitle} accessibilityRole="header">
-            {UsageCopy.head}
+            {UsageCopy.head(computer)}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -217,6 +267,20 @@ export default function UsageView({ machineId, placement }: { machineId: string;
                 ? () => navigation.navigate('Accounts', { machineId, reconnectAccountId: account.id })
                 : null
             }
+            onUseReset={
+              known && !account.usageOnly
+                ? async (reset: LimitReset, requestId: string) => {
+                    const machine = machineTargetFor(machineId);
+                    if (machine === null) throw new Error(UsageCopy.resetFailed);
+                    try {
+                      return await redeemLimitReset(machine, account.id, reset.id, requestId);
+                    } finally {
+                      // The computer read the account again before answering: show its new limits and count.
+                      read(false);
+                    }
+                  }
+                : null
+            }
           />
         ))}
         {known ? (
@@ -251,8 +315,9 @@ function AccountSection({
   computer,
   onIgnore,
   onSignIn,
+  onUseReset,
 }: {
-  account: UsageAccount;
+  account: LimitsAccount;
   refreshing: boolean;
   /** Null while another account is being read, or the computer is unknown. */
   onRefresh: (() => void) | null;
@@ -262,6 +327,8 @@ function AccountSection({
   onIgnore: ((ignored: boolean) => void) | null;
   /** Opens the Accounts screen on this computer with the account's sign-in started; null when the computer is unknown. */
   onSignIn: (() => void) | null;
+  /** Uses one of the account's limit resets on the computer; null when the computer is unknown. */
+  onUseReset: ((reset: LimitReset, requestId: string) => Promise<{ outcome: string; message: string }>) | null;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
@@ -270,15 +337,16 @@ function AccountSection({
   // keeps its name and numbers in their usual colours and its icon wears the Space tile's dot in the amber its name
   // and numbers turned on 2026-11-19 (Q4198 A), the amber the computer's Settings > Accounts gives "Needs sign-in".
   const amber = account.signedOut ? (appearance.light ? NEEDS_SIGN_IN_AMBER.light : NEEDS_SIGN_IN_AMBER.dark) : null;
-  const meterAppearance = useMemo(
-    () => ({
-      foreground: appearance.foreground,
-      muted: appearance.muted,
-      meterTrack: appearance.control,
-      meterFill: appearance.accent,
-    }),
-    [appearance],
-  );
+  // CDXC:AgentProviders 2026-12-04 DECISION: User (Q445): an account whose limits could not be read gets Try again,
+  // which reads that account again (its Refresh now); the card then shows no refresh icon of its own, so the action
+  // shows once.
+  const unread =
+    account.limits.length === 0 &&
+    account.usageError.trim().length > 0 &&
+    account.status !== 'loading' &&
+    !account.signedOut;
+  // Try again only where the computer can read that one account again (gx-chat-core `can_read_again`).
+  const tryAgain = unread && account.tryAgain;
   const iconId = usageProviderIconId(account.provider);
   const Icon = AGENT_ICONS[iconId];
   const iconColor = usageProviderIconColor(iconId, appearance.light, appearance.foreground);
@@ -354,7 +422,7 @@ function AccountSection({
           {subtitle}
         </Text>
         {/* A hub account is read by the computer through its hub on its own schedule: it has no Refresh now. */}
-        {account.hub.length > 0 ? null : refreshing ? (
+        {account.hub.length > 0 || tryAgain ? null : refreshing ? (
           <ActivityIndicator size="small" color={appearance.muted} style={styles.accountRefresh} />
         ) : (
           <Pressable
@@ -374,18 +442,259 @@ function AccountSection({
           </Pressable>
         )}
       </View>
-      {account.usageError.length > 0 ? <Text style={styles.paragraph}>{account.usageError}</Text> : null}
-      {account.unavailable ? (
-        account.status === 'loading' ? (
-          <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
-        ) : account.usageOnly && (account.usageError.length > 0 || account.signedOut) ? null : (
-          <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
-        )
-      ) : (
-        <UsageRow columns={account.meters} resets appearance={meterAppearance} />
+      {account.usageError.length > 0 && !unread ? <Text style={styles.paragraph}>{account.usageError}</Text> : null}
+      {account.limits.length > 0 ? (
+        <LimitsList limits={account.limits} />
+      ) : account.status === 'loading' ? (
+        <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
+      ) : unread ? (
+        <View style={styles.unread}>
+          <View style={styles.unreadLine}>
+            <View style={[styles.unreadDot, { backgroundColor: appearance.muted }]} />
+            <Text style={styles.unreadText}>{UsageCopy.couldNotRead}</Text>
+          </View>
+          {tryAgain && (onRefresh !== null || refreshing) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${displayName}: ${UsageCopy.tryAgain}`}
+              accessibilityState={{ busy: refreshing, disabled: refreshing }}
+              disabled={refreshing || onRefresh === null}
+              onPress={onRefresh ?? undefined}
+              style={({ pressed }) => [styles.manage, pressed && styles.pressed]}
+            >
+              <Text style={[styles.manageLabel, refreshing && { color: appearance.muted }]}>
+                {refreshing ? UsageCopy.reading : UsageCopy.tryAgain}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : account.usageOnly && account.signedOut ? null : (
+        <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
       )}
       {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
-      {account.resets !== null ? <Text style={styles.paragraph}>{UsageCopy.resetsLeft(account.resets)}</Text> : null}
+      {account.resets !== null ? (
+        <ResetsFooter
+          count={account.resets}
+          resets={account.limitResets}
+          ready={account.status === 'ready'}
+          onUse={onUseReset}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A Limits card's limits (CDXC:AgentProviders 2026-12-06 in gx-chat-core `menus/limits_cards.rs`, Q687): every limit the
+ * same row in fixed columns, so the bars start and end at the same x, the numbers sit right-aligned in one column and
+ * the reset time in the same place on every row, as on the computer. A bar fills with what is used; a nearly used-up
+ * limit has a full-strength bar and a bold number, and a used-up one also a bold name. No colour.
+ */
+function LimitsList({ limits }: { limits: readonly LimitBar[] }) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  return (
+    <View style={styles.limits}>
+      {limits.map((bar, index) => (
+        <View
+          key={`${index}:${bar.name}`}
+          style={styles.limitRow}
+          accessible
+          accessibilityLabel={UsageCopy.limitUsed(bar.name, bar.value, bar.usedUp, bar.resetIn)}
+        >
+          <Text style={[styles.limitName, bar.usedUp && styles.limitNameUsedUp]} numberOfLines={1}>
+            {bar.name}
+          </Text>
+          <View style={styles.limitMeter}>
+            <LimitMeter bar={bar} />
+          </View>
+          <Text style={[styles.limitValue, bar.nearlyUsedUp && styles.limitValueHigh]} numberOfLines={1}>
+            {bar.value}
+          </Text>
+          <View style={styles.limitReset}>
+            {bar.resetIn !== null ? (
+              <>
+                <COMMAND_ICONS.refresh size={11} color={appearance.muted} />
+                <Text style={styles.limitResetText} numberOfLines={1}>
+                  {UsageCopy.resetTime(bar.resetIn)}
+                </Text>
+              </>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * A Limits card's footer (Q688 in gx-chat-core `menus/limits_cards.rs`): "N limit resets left" and, behind a chevron
+ * alone, the account's resets, each with when it expires and its own Use. Use asks "Use this reset now?" in place with
+ * what the reset clears and how many are left after it; Reset uses it on the computer, as the computer's own Limits card
+ * does (usage_window/limits_resets.rs).
+ */
+function ResetsFooter({
+  count,
+  resets,
+  ready,
+  onUse,
+}: {
+  count: number;
+  resets: readonly LimitReset[];
+  ready: boolean;
+  onUse: ((reset: LimitReset, requestId: string) => Promise<{ outcome: string; message: string }>) | null;
+}) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState<string | null>(null);
+  const [claimed, setClaimed] = useState<ReadonlySet<string>>(new Set());
+  const [result, setResult] = useState<{ outcome: string; message: string } | null>(null);
+  // One idempotency key per reset, kept for its retries, so a retried claim never spends a second reset.
+  const requestIds = useRef(new Map<string, string>());
+  const shown = resets.filter((reset) => !claimed.has(reset.key));
+  const listOpen = open && shown.length > 0;
+  const busy = confirming !== null || claiming !== null;
+  const use = (reset: LimitReset) => {
+    if (onUse === null) return;
+    const requestId = requestIds.current.get(reset.key) ?? randomUuid();
+    requestIds.current.set(reset.key, requestId);
+    setConfirming(null);
+    setClaiming(reset.key);
+    onUse(reset, requestId).then(
+      (answer) => {
+        if (answer.outcome === 'success' || answer.outcome === 'noCredit') {
+          requestIds.current.delete(reset.key);
+          setClaimed((was) => new Set(was).add(reset.key));
+        }
+        setResult({ outcome: answer.outcome, message: answer.message || UsageCopy.resetFailed });
+        setClaiming(null);
+      },
+      (error: unknown) => {
+        setResult({ outcome: 'failed', message: error instanceof Error ? error.message : UsageCopy.resetFailed });
+        setClaiming(null);
+      },
+    );
+  };
+  return (
+    <View style={[styles.foot, { borderTopColor: appearance.border }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${UsageCopy.resetsLeft(count)}. ${listOpen ? UsageCopy.hideResets : UsageCopy.showResets}`}
+        accessibilityState={{ expanded: listOpen, disabled: shown.length === 0 }}
+        disabled={shown.length === 0}
+        hitSlop={6}
+        onPress={() => {
+          setOpen((was) => !was);
+          setConfirming(null);
+        }}
+        style={styles.footHead}
+      >
+        <Text style={styles.footText}>{UsageCopy.resetsLeft(count)}</Text>
+        {shown.length > 0 ? <ChevronDownGlyph size={14} color={appearance.muted} rotated={listOpen} /> : null}
+      </Pressable>
+      {listOpen ? (
+        <View style={styles.resetList}>
+          {shown.map((reset, index) => {
+            const asking = confirming === reset.key;
+            const running = claiming === reset.key;
+            return (
+              <View key={reset.key} style={styles.resetGroup}>
+                <View style={[styles.resetItem, { borderColor: appearance.border }]}>
+                  <View style={[styles.resetNumber, { borderColor: appearance.border }]}>
+                    <Text style={styles.resetNumberText}>{index + 1}</Text>
+                  </View>
+                  <View style={styles.resetText}>
+                    <Text style={styles.resetExpires} numberOfLines={1}>
+                      {reset.expiresIn !== null ? UsageCopy.resetExpiresIn(reset.expiresIn) : UsageCopy.resetNoExpiry}
+                    </Text>
+                    {reset.expiresAt !== null ? <Text style={styles.resetDate}>{localDate(reset.expiresAt)}</Text> : null}
+                    {reset.note !== null ? <Text style={styles.resetNote}>{reset.note}</Text> : null}
+                  </View>
+                  {running ? (
+                    <Text style={styles.resetDate}>{UsageCopy.resetting}</Text>
+                  ) : !asking && ready && onUse !== null ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: busy }}
+                      disabled={busy}
+                      hitSlop={6}
+                      onPress={() => {
+                        setResult(null);
+                        setConfirming(reset.key);
+                      }}
+                      style={({ pressed }) => [
+                        styles.resetButton,
+                        { borderColor: appearance.border },
+                        pressed && styles.pressed,
+                        busy && styles.dim,
+                      ]}
+                    >
+                      <Text style={styles.resetButtonLabel}>{UsageCopy.useReset}</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                {asking ? (
+                  <View accessibilityRole="alert" style={[styles.confirm, { borderColor: appearance.border }]}>
+                    <Text style={styles.confirmTitle}>{UsageCopy.useResetTitle}</Text>
+                    <Text style={styles.paragraph}>{reset.confirm}</Text>
+                    <View style={styles.confirmActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => use(reset)}
+                        style={({ pressed }) => [styles.confirmButton, styles.confirmReset, pressed && styles.pressed]}
+                      >
+                        <Text style={[styles.resetButtonLabel, styles.confirmResetLabel]}>{UsageCopy.confirmReset}</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setConfirming(null)}
+                        style={({ pressed }) => [
+                          styles.confirmButton,
+                          { borderColor: appearance.border, borderWidth: StyleSheet.hairlineWidth },
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={styles.resetButtonLabel}>{UsageCopy.cancelReset}</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+      {result !== null ? (
+        <Text style={[styles.resetResult, result.outcome === 'success' && { color: appearance.foreground }]}>
+          {result.message}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** "Tue, Dec 8, 9:00 PM" in the phone's time zone. */
+function localDate(at: string): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+/** A bar filled with what is used: muted, full-strength once nearly used up. */
+function LimitMeter({ bar }: { bar: LimitBar }) {
+  const appearance = useAppearance();
+  return (
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: appearance.control, overflow: 'hidden' }}>
+      <View
+        style={{
+          width: `${bar.used}%`,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: bar.nearlyUsedUp ? appearance.foreground : appearance.muted,
+        }}
+      />
     </View>
   );
 }
@@ -393,9 +702,11 @@ function AccountSection({
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     scroll: { flex: 1, backgroundColor: appearance.background },
+    tabs: { paddingTop: 8, paddingBottom: 4, backgroundColor: appearance.background },
     content: { padding: PADDING, gap: 12, paddingBottom: 28 },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingLeft: 4 },
-    headTitle: { color: appearance.foreground, fontSize: 16, fontWeight: '600' },
+    // Takes the room the Refresh button leaves, so a long computer name wraps instead of pushing Refresh off-screen.
+    headTitle: { flex: 1, minWidth: 0, color: appearance.foreground, fontSize: 16, fontWeight: '600' },
     refresh: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     pressed: { backgroundColor: appearance.cardActive },
     dim: { opacity: 0.45 },
@@ -443,4 +754,76 @@ const createStyles = (appearance: Appearance) =>
       backgroundColor: appearance.neutralFill,
     },
     manageLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+    limits: { gap: 10, marginTop: 2 },
+    limitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    limitName: { width: 84, color: appearance.muted, fontSize: 13 },
+    limitNameUsedUp: { color: appearance.foreground, fontWeight: '600' },
+    limitMeter: { flex: 1, minWidth: 0 },
+    limitValue: {
+      width: 64,
+      textAlign: 'right',
+      color: appearance.foreground,
+      fontSize: 13,
+      fontVariant: ['tabular-nums'],
+    },
+    limitValueHigh: { fontWeight: '700' },
+    limitReset: { width: 70, flexDirection: 'row', alignItems: 'center', gap: 4 },
+    limitResetText: { flexShrink: 1, color: appearance.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
+    foot: { paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+    footHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 24 },
+    footText: { color: appearance.muted, fontSize: 12, lineHeight: 16 },
+    resetList: { gap: 6 },
+    resetGroup: { gap: 6 },
+    resetItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderRadius: 9,
+      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: appearance.control,
+    },
+    resetNumber: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: StyleSheet.hairlineWidth,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    resetNumberText: { color: appearance.foreground, fontSize: 11, fontWeight: '600' },
+    resetText: { flex: 1, minWidth: 0 },
+    resetExpires: { color: appearance.foreground, fontSize: 13, fontWeight: '500' },
+    resetDate: { color: appearance.muted, fontSize: 12 },
+    resetNote: { color: appearance.muted, fontSize: 11 },
+    resetButton: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: GhostexRadii.control,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    resetButtonLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '500' },
+    confirm: {
+      gap: 4,
+      padding: 12,
+      borderRadius: 10,
+      borderWidth: StyleSheet.hairlineWidth,
+      backgroundColor: appearance.control,
+    },
+    confirmTitle: { color: appearance.foreground, fontSize: 14, fontWeight: '600' },
+    confirmActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+    confirmButton: {
+      flex: 1,
+      alignItems: 'center',
+      paddingVertical: 9,
+      borderRadius: GhostexRadii.control,
+    },
+    confirmReset: { backgroundColor: appearance.neutralFill },
+    confirmResetLabel: { fontWeight: '600' },
+    resetResult: { color: appearance.muted, fontSize: 12, lineHeight: 16 },
+    unread: { gap: 10, alignItems: 'flex-start' },
+    unreadLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    unreadDot: { width: 6, height: 6, borderRadius: 3 },
+    unreadText: { color: appearance.muted, fontSize: 13 },
   });

@@ -42,6 +42,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GhostexNative, GhostexTerminalView } from '../../modules/ghostex-native/src';
+import { reportTerminalSurface } from '../analytics/clientView';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import PromptDialog from '../components/common/PromptDialog';
 import { useKeyboardState, useKeyboardTop } from '../components/common/keyboard/keyboardFrame';
@@ -66,7 +67,6 @@ import CommandPadLayer from '../components/terminal/CommandPadLayer';
 import EdgeSwipeZones from '../components/terminal/EdgeSwipeZones';
 import ExportTranscriptSheet from '../components/terminal/ExportTranscriptSheet';
 import KeyBarDock from '../components/terminal/KeyBarDock';
-import PromptEditorSheet from '../components/terminal/PromptEditorSheet';
 import TerminalBottomBar from '../components/terminal/TerminalBottomBar';
 import TerminalFloatingControls from '../components/terminal/TerminalFloatingControls';
 import TerminalKeyBar from '../components/terminal/TerminalKeyBar';
@@ -211,7 +211,6 @@ const COORDINATOR_CHAT_HOST_ACTIONS: readonly string[] = [...NATIVE_CHAT_HOST_AC
  * user's decision): each served only where the top bar menu enabled it, on the selected session's tab.
  */
 function chatShellActions({
-  agentActions,
   project,
   session,
 }: {
@@ -220,7 +219,6 @@ function chatShellActions({
   session: boolean;
 }): string[] {
   return [
-    ...(agentActions ? ['promptEditor'] : []),
     ...(project ? ['docs', 'changes'] : []),
     'newTerminal',
     ...(session ? ['killSession'] : []),
@@ -448,6 +446,12 @@ export default function TerminalScreen({ navigation, route }: Props) {
     chatSession?.sessionId,
     twoPanes === null ? chatModeActive : paneChatKey !== null,
   );
+  // Usage analytics: Native Chat and the terminal count as two screens (`mobile_chat`, `mobile_terminal`).
+  const surfaceMachineId = activeTab?.machineId ?? null;
+  useEffect(() => {
+    reportTerminalSurface({ machineId: surfaceMachineId, chat: chatModeActive });
+  }, [surfaceMachineId, chatModeActive]);
+  useEffect(() => () => reportTerminalSurface(null), []);
   // iOS terminal mode: the terminal view keeps its size, so its grid and the pty stay put, and slides with
   // the keyboard instead (terminal-screen.md §2), on every iPhone (decision Q761 in terminalKeyboardSlide.ts).
   // With two panes the panes take the keyboard so, whatever the active one shows: a chat in a pane ends where its pane
@@ -1052,9 +1056,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
     cancelDelayedSend,
     toggleCloseAfterDone,
     startTranscriptConversation,
-    promptEditorDraft,
-    pushPromptEditorDraft,
-    submitPromptEditor,
     promptAttachmentSource,
     handleRefresh,
     handleMenuAction,
@@ -1980,22 +1981,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
               onPick={pickSkill}
               onConfigure={configureSkills}
               onClose={() => setAgentOverlay(AGENT_OVERLAY_NONE)}
-            />
-          ) : null}
-          {agentOverlay.kind === 'promptEditor' ? (
-            <PromptEditorSheet
-              visible
-              sessionTitle={agentSessionTitle}
-              destination={chatModeActive ? 'chat' : 'terminal'}
-              busy={agentOverlay.sending}
-              initialText={promptEditorDraft?.supported === true ? promptEditorDraft.content : undefined}
-              onSubmit={(text) => void submitPromptEditor(text)}
-              onCancel={(text) => {
-                // Closing without sending publishes the draft rather than
-                // dropping it: this sheet is the session's composer right now.
-                pushPromptEditorDraft(text);
-                setAgentOverlay(AGENT_OVERLAY_NONE);
-              }}
             />
           ) : null}
         </>

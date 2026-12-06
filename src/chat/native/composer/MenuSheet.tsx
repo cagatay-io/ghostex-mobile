@@ -6,8 +6,10 @@
  * agent mark), a `command` to run, `children` for a submenu (a pushed page here), the two
  * panel rows `accounts` (the Accounts & limits panel) and `context` (the context window panel), and `tiles`, the quick
  * row of the one session menu (session-menu/layout.ts): its rows side by side, each an icon over a label of up to two
- * lines. A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
- * session menus' shared map (session-menu/glyphs.tsx).
+ * lines, and `grid` (with its `group` name), a heading over tiles four to a row (the phone chat's More). A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
+ * session menus' shared map (session-menu/glyphs.tsx). A row with `confirm` asks "Are you sure?" in its own place
+ * before its command runs (components/common/confirmInPlace.ts): the first tap changes its label and keeps the sheet
+ * open.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,12 +18,13 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { AccountsPanel } from './AccountsPanel';
 import { ContextPanel } from './ContextPanel';
-import { Glyph, type GlyphName } from './icons';
+import { Glyph, hasGlyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, str } from './json';
 import { themedStyles, useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
 import { Sheet } from './Sheet';
 import { sessionMenuIcon } from '../../../session-menu/glyphs';
 import { InfoHint } from '../transcript/InfoHint';
+import { useConfirmInPlace, type ConfirmInPlace } from '../../../components/common/confirmInPlace';
 
 export type MenuRow = { [key: string]: unknown };
 
@@ -74,6 +77,7 @@ const KNOWN_GLYPHS = new Set<string>([
   'file-export',
   'git-branch',
   'moon',
+  'sun',
   'switch-horizontal',
   'maximize',
   'minimize',
@@ -122,8 +126,13 @@ const KNOWN_GLYPHS = new Set<string>([
   'alarm-off',
 ]);
 
+/**
+ * CDXC:SessionChat 2026-12-06 WHY: a name in `KNOWN_GLYPHS` that `icons.tsx` has no drawing for
+ * (`sun` for a Live page's Light row) made `Glyph` throw while the ⋯ sheet rendered, leaving an empty
+ * gray screen on the phone; so the name must also be drawable, else the row takes the shared map's icon.
+ */
 function isGlyph(name: string): name is GlyphName {
-  return KNOWN_GLYPHS.has(name);
+  return KNOWN_GLYPHS.has(name) && hasGlyph(name);
 }
 
 type Page = { id?: string; title?: string; rows: MenuRow[] };
@@ -135,8 +144,8 @@ function findSubmenu(rows: readonly MenuRow[], step: SubmenuStep): Page | null {
   for (const row of rows) {
     if (Array.isArray(row.children)) {
       candidates.push(row);
-    } else if (Array.isArray(row.tiles)) {
-      for (const tile of rowsOf(row.tiles)) {
+    } else if (Array.isArray(row.tiles) || Array.isArray(row.grid)) {
+      for (const tile of rowsOf(row.tiles ?? row.grid)) {
         if (Array.isArray(tile.children)) candidates.push(tile);
       }
     }
@@ -269,7 +278,10 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
     page.rows.length === 1 &&
     (obj(page.rows[0])?.accounts !== undefined || obj(page.rows[0])?.context !== undefined);
 
+  // The `confirm` row waiting for its second tap; any other tap in the sheet, or the sheet closing, ends it.
+  const confirm = useConfirmInPlace(page !== null);
   const run = (command: MenuRow, keepOpen: boolean): void => {
+    confirm.disarm();
     const keep = onCommand(command) === true || keepOpen;
     if (!keep) onClose();
   };
@@ -280,7 +292,14 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
       onClose={onClose}
       {...(onDismissed !== undefined ? { onDismissed } : {})}
       {...(page?.title !== undefined ? { title: page.title } : {})}
-      {...(opened.length > 0 ? { onBack: () => setPath(opened.slice(0, -1)) } : {})}
+      {...(opened.length > 0
+        ? {
+            onBack: () => {
+              confirm.disarm();
+              setPath(opened.slice(0, -1));
+            },
+          }
+        : {})}
     >
       {page !== null ? (
         <ScrollView
@@ -289,16 +308,18 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
         >
           {opened.length === 0 ? header : null}
           {opened.length === 0 && search ? (
-            <TextInput
-              accessibilityLabel={search.placeholder}
-              placeholder={search.placeholder}
-              placeholderTextColor={P.muted}
-              value={query}
-              onChangeText={setQuery}
-              autoCorrect={false}
-              autoCapitalize="none"
-              style={styles.search}
-            />
+            <View style={styles.search}>
+              <TextInput
+                accessibilityLabel={search.placeholder}
+                placeholder={search.placeholder}
+                placeholderTextColor={P.muted}
+                value={query}
+                onChangeText={setQuery}
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={styles.searchInput}
+              />
+            </View>
           ) : null}
           {opened.length === 0 && search && page.rows.length === 0 ? (
             <Text style={styles.empty}>No matches</Text>
@@ -308,7 +329,12 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
               key={`${index}:${str(row, 'id') || str(row, 'label')}`}
               row={row}
               onRun={run}
-              onOpen={(child) => setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }])}
+              onOpen={(child) => {
+                confirm.disarm();
+                setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }]);
+              }}
+              confirm={confirm}
+              confirmKey={`${opened.map((step) => step.label).join('/')}:${index}`}
             />
           ))}
         </ScrollView>
@@ -321,20 +347,37 @@ export function MenuRowView({
   row,
   onRun,
   onOpen,
+  confirm,
+  confirmKey = '',
 }: {
   row: MenuRow;
   onRun: (command: MenuRow, keepOpen: boolean) => void;
   onOpen: (page: Page) => void;
+  /** The sheet's confirm state, for a row with `confirm` (only MenuSheet passes it). */
+  confirm?: ConfirmInPlace;
+  confirmKey?: string;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   if (isTrue(row, 'separator')) return <View style={styles.separator} />;
   if (Array.isArray(row.tiles)) return <MenuTilesView tiles={rowsOf(row.tiles)} onRun={onRun} onOpen={onOpen} />;
+  if (Array.isArray(row.grid)) {
+    return (
+      <View>
+        <View style={styles.heading}>
+          <Text style={styles.headingText}>{str(row, 'group')}</Text>
+        </View>
+        <MenuTilesView tiles={rowsOf(row.grid)} onRun={onRun} onOpen={onOpen} columns={GRID_COLUMNS} />
+      </View>
+    );
+  }
   const accounts = obj(row.accounts);
   if (accounts !== null) return <AccountsPanel panel={accounts} onCommand={(command, keep) => onRun(command, keep)} />;
   const context = obj(row.context);
   if (context !== null) return <ContextPanel context={context} onCommand={(command) => onRun(command, false)} />;
-  const label = str(row, 'label');
+  const ownLabel = str(row, 'label');
+  const asks = confirm !== undefined && isTrue(row, 'confirm');
+  const label = asks ? confirm.label(confirmKey, ownLabel) : ownLabel;
   const destructive = isTrue(row, 'destructive');
   if (isTrue(row, 'heading')) {
     const description = str(row, 'description');
@@ -374,6 +417,7 @@ export function MenuRowView({
       disabled={disabled}
       onPress={() => {
         if (children !== null) onOpen({ id: str(row, 'id'), title: label, rows: children });
+        else if (command !== null && asks) confirm.press(confirmKey, () => onRun(command, isTrue(row, 'keepOpen')));
         else if (command !== null) onRun(command, isTrue(row, 'keepOpen'));
       }}
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null, disabled ? styles.rowDisabled : null]}
@@ -437,15 +481,51 @@ function menuRowSharedIcon(row: MenuRow, glyph: GlyphName | null, color: string,
  */
 const TILES_ICONS_ONLY_FONT_SCALE = 1.3;
 
-/** The quick row of tiles (Rename, Files & Links, Side Chat…): side by side, an icon over a label of up to two lines. */
+/**
+ * Tiles to a row in a group's grid (a `grid` row: the phone chat's More, CDXC:ContextMenus 2026-12-06 in gx-core
+ * layout.rs).
+ */
+const GRID_COLUMNS = 4;
+
+/**
+ * The quick row of tiles (Rename, Files & Links, Side Chat…): side by side, an icon over a label of up to two lines.
+ * With `columns`, a grid of that many tiles to a row, the last row keeping the same tile width.
+ */
 function MenuTilesView({
   tiles,
   onRun,
   onOpen,
+  columns,
 }: {
   tiles: MenuRow[];
   onRun: (command: MenuRow, keepOpen: boolean) => void;
   onOpen: (page: Page) => void;
+  columns?: number;
+}) {
+  const styles = useStyles();
+  if (columns === undefined) return <MenuTilesRow tiles={tiles} onRun={onRun} onOpen={onOpen} />;
+  const lines: MenuRow[][] = [];
+  for (let start = 0; start < tiles.length; start += columns) lines.push(tiles.slice(start, start + columns));
+  return (
+    <View style={styles.grid}>
+      {lines.map((line, index) => (
+        <MenuTilesRow key={index} tiles={line} onRun={onRun} onOpen={onOpen} pad={columns - line.length} />
+      ))}
+    </View>
+  );
+}
+
+function MenuTilesRow({
+  tiles,
+  onRun,
+  onOpen,
+  pad = 0,
+}: {
+  tiles: MenuRow[];
+  onRun: (command: MenuRow, keepOpen: boolean) => void;
+  onOpen: (page: Page) => void;
+  /** Empty places after the tiles, so a grid's short last row keeps its tiles' width. */
+  pad?: number;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -459,6 +539,7 @@ function MenuTilesView({
         const command = obj(tile.command);
         const disabled = isTrue(tile, 'disabled') || (children === null && command === null);
         const checked = tile.checked === true;
+        const badge = str(tile, 'badge');
         const glyph = glyphForIconPath(tile.iconPath);
         const icon =
           menuRowSharedIcon(tile, glyph, P.primary, 18) ??
@@ -488,9 +569,17 @@ function MenuTilesView({
                 {label}
               </Text>
             )}
+            {badge.length > 0 ? (
+              <View style={[styles.badge, styles.tileBadge]}>
+                <Text style={styles.badgeText}>{badge}</Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
+      {Array.from({ length: pad }, (_, index) => (
+        <View key={`pad:${index}`} style={styles.tileSpacer} />
+      ))}
     </View>
   );
 }
@@ -516,9 +605,10 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: P.menuBorder,
-    color: P.foreground,
-    fontSize: 15,
+    justifyContent: 'center',
   },
+  // The border sits on the wrapper so Android draws no underline (ProjectPickerSheet's `search` has the why).
+  searchInput: { flex: 1, paddingVertical: 0, color: P.foreground, fontSize: 15 },
   empty: { color: P.muted, fontSize: 14, paddingHorizontal: 12, paddingVertical: 10 },
   panelContent: { paddingHorizontal: 16, paddingBottom: 12 },
   separator: {
@@ -556,6 +646,10 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: P.controlPressed,
   },
   tileIconOnly: { paddingVertical: 12 },
+  grid: { paddingBottom: 2 },
+  // The tile's side padding too: Yoga adds padding on top of `flex: 1`, so without it a short row's tiles grew wider.
+  tileSpacer: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
+  tileBadge: { position: 'absolute', top: 6, right: 6 },
   tileChecked: { borderWidth: StyleSheet.hairlineWidth, borderColor: P.menuBorder },
   tilePressed: { opacity: 0.7 },
   tileLabel: { color: P.foreground, fontSize: 12, lineHeight: 15, textAlign: 'center' },
