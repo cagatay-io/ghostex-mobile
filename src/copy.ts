@@ -2303,6 +2303,9 @@ export const NotificationsCopy = localized({
     hideProjectNamesToggle: 'Hide project names in notifications',
     hideProjectNamesCaption:
       'Omits folder and project names from Apple/Expo push alerts and Lock Screen Live Activities. Turning this on shows only the agent or session name.',
+    quietWhileAtComputerToggle: "Quiet the phone while I'm at a computer",
+    quietWhileAtComputerCaption:
+      'Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.',
   },
 } as const);
 

@@ -247,6 +247,8 @@ function AgentNotifications() {
           <TestNotification settings={notifications} />
         </>
       ) : null}
+      <SettingToggle settingKey="quietPhoneWhileActive" label={copy.quietWhileAtComputerToggle} />
+      <Caption>{copy.quietWhileAtComputerCaption}</Caption>
       <SettingToggle settingKey="hideProjectNames" label={copy.hideProjectNamesToggle} />
       <Caption>{copy.hideProjectNamesCaption}</Caption>
     </>
