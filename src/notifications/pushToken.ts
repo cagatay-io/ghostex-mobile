@@ -14,7 +14,8 @@
  *
  * Each pass (`sync`) runs at an occasion: the app starts or returns, the master switch, the finished, waiting or
  * error switch or the permission changes, a computer is added, shown again or paired anew (`tokenChanged`: iOS
- * issued a new token). A computer that took exactly what is wanted now (token, switches, pairing id) is not asked
+ * issued a new token), or a computer's warm link finishes a handshake (what it offers may be new). A computer that
+ * took exactly what is wanted now (token, switches, pairing id) is not asked
  * again; one that did not take a request is asked again at the next occasion, never in a loop, so a switch change
  * that does not reach a computer takes effect there at the next registration it takes. A computer whose Ghostex does
  * not know the route has no push, and one the phone reaches only on the exec route cannot be asked: neither is asked
@@ -61,10 +62,32 @@
  */
 
 import type { PermissionState } from './firstAsk';
-import { ALERT_KIND_KEYS, type AlertChoices, type NotificationSettings } from './settings';
+import { legacyNeedsYouChoice, type AlertChoice, type NotificationSettings } from './settings';
 
 /** The finished, waiting and error switches as a registration carries them: the computer pushes no kind that is off. */
 export type PushKinds = { finished: boolean; waiting: boolean; error: boolean };
+
+/** Bundled `alerts` payload for computers that advertise `pushAlertChoices` without `pushSeparateNeedsYou`. */
+export type LegacyPushAlertChoices = {
+  needsYou: AlertChoice;
+  finished: AlertChoice;
+  errors: AlertChoice;
+  threadReports: AlertChoice;
+};
+
+/** Separate-kinds `alerts` payload for computers that advertise `pushSeparateNeedsYou`. */
+export type SplitPushAlertChoices = LegacyPushAlertChoices & {
+  approvals: AlertChoice;
+  questions: AlertChoice;
+  waiting: AlertChoice;
+  workerQuestions: boolean;
+};
+
+export type PushAlertChoices = LegacyPushAlertChoices | SplitPushAlertChoices;
+
+export function isSplitPushAlertChoices(alerts: PushAlertChoices): alerts is SplitPushAlertChoices {
+  return 'approvals' in alerts;
+}
 
 /** One request of the `registerPushToken` route; each names the computer by the phone's own id for it. */
 export type PushTokenParams =
@@ -78,8 +101,11 @@ export type PushTokenParams =
       sessionNames?: boolean;
       /** The "Hide project names in notifications" switch: on, folder/project names are omitted from pushes. */
       hideProjectNames?: boolean;
-      /** Sound, Silent or Off for each kind, sent only to a computer that lists `pushAlertChoices`. */
-      alerts?: AlertChoices;
+      /**
+       * Sound, Silent or Off for each kind, sent only to a computer that lists `pushAlertChoices`: the separate
+       * Approvals, Questions and Waiting choices too when it lists `pushSeparateNeedsYou`.
+       */
+      alerts?: PushAlertChoices;
     }
   | { action: 'unregister'; machineId: string };
 
@@ -87,8 +113,9 @@ export type PushTokenParams =
  * How a computer answered: it took the request; its Ghostex does not know the route (`unsupported`); the phone
  * reaches it only on the exec route, without its gxserver's API (`legacy`); it could not be reached; it did not
  * take the request (`refused`: it refused it, or its answer could not be read); or the request was not sent,
- * because the master switch or the token changed while it was prepared (`superseded`), or because it is a
- * registration and the computer's `ghostex server endpoint` does not list `pushNotifications` (`noPush`).
+ * because the master switch or the token changed while it was prepared or it was prepared before the link knew
+ * what the computer offers (`superseded`), or because it is a registration and the computer's
+ * `ghostex server endpoint` does not list `pushNotifications` (`noPush`).
  */
 export type PushTokenSendOutcome =
   | 'done'
@@ -125,6 +152,8 @@ export type PushTokenDeps = {
   hideProjectNames?(): boolean;
   /** Whether the computer's endpoint lists `pushAlertChoices` (it takes `alerts`); false while unknown. */
   offersAlertChoices(machineId: string): boolean;
+  /** Whether the computer's endpoint lists `pushSeparateNeedsYou` (it takes separate choices); false while unknown. */
+  offersSeparateNeedsYou(machineId: string): boolean;
   /**
    * One request to a computer's gxserver over the warm link; `current` tells whether the pass still wants it sent,
    * checked right before it is handed to the link.
@@ -132,6 +161,12 @@ export type PushTokenDeps = {
   send(machineId: string, params: PushTokenParams, current: () => boolean): Promise<PushTokenSendOutcome>;
   /** A computer confirmed that it holds this phone's token (true) or that it holds none (false). */
   accepted(machineId: string, holds: boolean): void;
+  /**
+   * Whether a computer that took this phone's request pushes Approvals, Questions and Waiting by one bundled choice
+   * (false: it took a single Needs you choice) or not (true: it takes separate choices, only the finished, waiting
+   * and error switches, or holds no registration of this phone).
+   */
+  splitSupported(machineId: string, supported: boolean): void;
   log(message: string): void;
   /** A timer of `ms`: `expired` resolves when it ran out; `cancel` stops it. */
   startTimer(ms: number): { expired: Promise<void>; cancel(): void };
@@ -151,10 +186,27 @@ export const REMOVAL_WAIT_MS = 2_000;
 /** An Expo push token as the computer accepts it (the registration's schema). */
 const EXPO_PUSH_TOKEN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{8,64}\]$/u;
 
-/** Whether two registrations carry the same choices (both none, or the same choice for every kind). */
-function sameChoices(a: AlertChoices | undefined, b: AlertChoices | undefined): boolean {
+/** Whether two registrations carry the same choices (both none, or the same choice for every field). */
+function sameChoices(a: PushAlertChoices | undefined, b: PushAlertChoices | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
-  return ALERT_KIND_KEYS.every((key) => a[key] === b[key]);
+  if (
+    a.needsYou !== b.needsYou ||
+    a.finished !== b.finished ||
+    a.errors !== b.errors ||
+    a.threadReports !== b.threadReports
+  ) {
+    return false;
+  }
+  const aSplit = isSplitPushAlertChoices(a);
+  const bSplit = isSplitPushAlertChoices(b);
+  if (aSplit !== bSplit) return false;
+  if (!aSplit || !bSplit) return true;
+  return (
+    a.approvals === b.approvals &&
+    a.questions === b.questions &&
+    a.waiting === b.waiting &&
+    a.workerQuestions === b.workerQuestions
+  );
 }
 
 /** A pairing device id as the computer accepts it (the registration's schema): 1 to 128 visible ASCII characters. */
@@ -327,6 +379,12 @@ export class PushTokenRegistration {
       if (outcome === 'done') {
         this.taken.set(machine.id, params);
         this.deps.accepted(machine.id, wanted !== null);
+        // Only a registration that sent one Needs you choice for the three bundles them. A computer that takes only
+        // the switches (`kinds`) gets them as before and has no choices to bundle.
+        this.deps.splitSupported(
+          machine.id,
+          params.action === 'unregister' || params.alerts === undefined || isSplitPushAlertChoices(params.alerts),
+        );
         this.deps.log(
           wanted === null
             ? `${machine.label}: push token removed`
@@ -335,7 +393,10 @@ export class PushTokenRegistration {
       } else if (outcome === 'unsupported' || outcome === 'legacy') {
         this.unsupported.add(machine.id);
         // Only a Ghostex that answered it knows no push route surely holds no token.
-        if (outcome === 'unsupported') this.deps.accepted(machine.id, false);
+        if (outcome === 'unsupported') {
+          this.deps.accepted(machine.id, false);
+          this.deps.splitSupported(machine.id, true);
+        }
         this.deps.log(`${machine.label}: this computer has no push yet; not asked again until the app starts again`);
       } else {
         // Not taken: the computer keeps what it held before, so nothing is confirmed.
@@ -385,6 +446,7 @@ export class PushTokenRegistration {
   private offersNoPush(machine: { id: string; label: string }): void {
     this.taken.delete(machine.id);
     this.deps.accepted(machine.id, false);
+    this.deps.splitSupported(machine.id, true);
     this.deps.log(`${machine.label}: this computer does not offer push; no push token registered`);
   }
 
@@ -395,8 +457,29 @@ export class PushTokenRegistration {
    */
   private request(machine: { id: string; deviceId?: string }, wanted: string | null): PushTokenParams {
     if (wanted === null) return { action: 'unregister', machineId: machine.id };
-    const { finished, waiting, error } = this.deps.settings();
+    const { finished, waiting, error, choices, workerQuestions } = this.deps.settings();
     const deviceId = machine.deviceId ?? '';
+    const wantsSplit = this.deps.offersSeparateNeedsYou(machine.id);
+    const bundledNeedsYou = legacyNeedsYouChoice(choices);
+    const alerts: PushAlertChoices | undefined = wantsSplit
+      ? {
+          needsYou: bundledNeedsYou,
+          approvals: choices.approvals,
+          questions: choices.questions,
+          waiting: choices.waiting,
+          workerQuestions,
+          finished: choices.finished,
+          errors: choices.errors,
+          threadReports: choices.threadReports,
+        }
+      : this.deps.offersAlertChoices(machine.id)
+        ? {
+            needsYou: bundledNeedsYou,
+            finished: choices.finished,
+            errors: choices.errors,
+            threadReports: choices.threadReports,
+          }
+        : undefined;
     return {
       action: 'register',
       token: wanted,
@@ -412,12 +495,16 @@ export class PushTokenRegistration {
       ...(this.deps.offersSessionNames(machine.id) ? { sessionNames: this.deps.sessionNames() } : {}),
       hideProjectNames: this.deps.hideProjectNames?.() ?? false,
       /*
-      CDXC:Notifications 2026-11-11 DECISION: the computer learns the Sound, Silent or Off choice of each kind with
+      CDXC:Notifications 2026-11-27 DECISION: the computer learns the Sound, Silent or Off choice of each kind with
       the registration, so it sends nothing the phone would drop and a Silent kind without its sound; a thread's
-      turn under a coordinator reaches the phone only where its choice is not Off. A computer whose endpoint does not
-      list `pushAlertChoices` refuses the field and keeps the finished, waiting and error switches (`kinds`).
+      turn under a coordinator reaches the phone only where its choice is not Off. A computer whose endpoint lists
+      `pushSeparateNeedsYou` takes the Approvals, Questions and Waiting choices and the Include worker questions
+      switch one by one; one that lists only `pushAlertChoices` takes one Needs you choice for all three, the most
+      alerting of them (Sound before Silent before Off); one that lists neither refuses the field and keeps the
+      finished, waiting and error switches (`kinds`). This replaces the 2026-11-11 entry, where a computer that took
+      choices got one Needs you choice for approvals, questions and waits.
       */
-      ...(this.deps.offersAlertChoices(machine.id) ? { alerts: { ...this.deps.settings().choices } } : {}),
+      ...(alerts !== undefined ? { alerts } : {}),
     };
   }
 

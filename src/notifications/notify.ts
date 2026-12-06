@@ -91,10 +91,11 @@ export type AttentionSoundDeps = Pick<NotifyDeps, 'announced' | 'soundOn' | 'onS
 
 /**
  * The choice for an event: a worker's own news (its finished turn, question or error) follows Workers
- * (CDXC:Notifications 2026-11-14 in server/src/worker_alerts.rs), anything else its kind's choice.
+ * (with worker questions also following Questions when Include worker questions is on,
+ * CDXC:Notifications 2026-11-14 in server/src/worker_alerts.rs), anything else its kind's choice.
  */
 function eventChoice(event: Pick<AttentionEvent, 'kind' | 'worker'>, settings: NotificationSettings) {
-  return alertChoiceFor(event.worker === true ? 'threadReport' : event.kind, settings);
+  return alertChoiceFor(event.kind, settings, { worker: event.worker === true });
 }
 
 /** Whether the choices let an event of `kind` notify (not Off); nothing does before the first ask was answered. */
@@ -104,7 +105,7 @@ export function notificationAllowed(
   worker = false,
 ): boolean {
   if (settings.askedAt === undefined || !settings.enabled) return false;
-  // Waiting and "has a question": one choice, Needs you (only the wording differs).
+  // Approvals, Questions and Waiting: one choice each (CDXC:Notifications 2026-11-27 in settings.ts).
   return eventChoice({ kind, worker }, settings) !== 'off';
 }
 
@@ -141,10 +142,10 @@ export function notificationRequestFor(
     data: {
       kind: event.hostKind,
       machineId: event.machineId,
-      sessionId: event.sessionId,
+      sessionId: event.openSessionId ?? event.sessionId,
       url: sessionDeepLink({
         machineId: event.machineId,
-        sessionId: event.sessionId,
+        sessionId: event.openSessionId ?? event.sessionId,
         ...(event.kind === 'question' ? { view: 'question' as const } : {}),
       }),
       notificationId: event.eventId,

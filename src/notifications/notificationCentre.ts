@@ -110,12 +110,12 @@ const TAKEN: Notifications.NotificationBehavior = {
  * Shows the app's notifications while it is in front (a banner over any screen, with its own sound) and hands
  * every tap to `onTap`, including the tap that started the app (a cold start), once: iOS can report that tap both
  * as the last response and to the listener. A push that iOS asks about (the app is in front, or inactive) goes to
- * `onPush` with its data: when the app takes it (true), iOS shows nothing of it and the app announces the event
- * itself, once; otherwise iOS shows the push as it came.
+ * `onPush` with its data and whether it carries a sound: when the app takes it (true), iOS shows nothing of it and
+ * the app announces the event itself, once; otherwise iOS shows the push as it came.
  */
 export function installNotificationCentre(
   onTap: (data: Partial<NotificationData>) => void,
-  onPush: (data: unknown) => boolean,
+  onPush: (data: unknown, sound: boolean) => boolean,
 ): void {
   if (!NOTIFICATIONS_SUPPORTED) return;
   Notifications.setNotificationHandler({
@@ -123,7 +123,7 @@ export function installNotificationCentre(
       // A trigger as the native side reports it: `push` for a remote notification, else the app's own.
       const trigger: unknown = request.trigger;
       const pushed = typeof trigger === 'object' && trigger !== null && 'type' in trigger && trigger.type === 'push';
-      return pushed && onPush(request.content.data) ? TAKEN : SHOWN;
+      return pushed && onPush(request.content.data, (request.content.sound ?? null) !== null) ? TAKEN : SHOWN;
     },
   });
   let lastTapped: string | null = null;

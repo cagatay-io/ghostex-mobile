@@ -20,7 +20,9 @@
  * read again at once and the rows that read brings count as read out of front, because iOS may have shown their
  * pushes itself; every later read is in front again. A push iOS showed while the app was in the background is
  * handed to the record as that event's notification by the background run (`recordPushShownByIos`, `pushStore.ts`),
- * with the channels it used. A tapped notification opens its session and a tapped push marks its row read like a
+ * with the channels it used; so is a worker's push iOS shows while the app is in front, unless its event had its
+ * notification already, which the app then takes (`takeForegroundPush`).
+ * A tapped notification opens its session and a tapped push marks its row read like a
  * tapped notification of the app; a waiting event's push opens the question card when the session's fresh list
  * shows a pending question (`openWaitingPush`). A tap's opening holds while no later tap came and the person did
  * not leave for another screen or session (`personNavigations`), and each of its steps checks that. At a cold start
@@ -56,7 +58,14 @@ import {
   unreadRowIds,
   type AttentionRow,
 } from './attentionRows';
-import { HOST_EVENT_KINDS, hostEventFromFeedRow, sessionFacts, type HostEvent } from './events';
+import {
+  HOST_EVENT_KINDS,
+  hostEventFromFeedRow,
+  sessionFacts,
+  type HostEvent,
+  type HostEventKind,
+  type SessionFacts,
+} from './events';
 import { FeedEventSource, FeedUnavailableError, type FeedReadFailure } from './eventSource';
 import {
   FeedRequestError,
@@ -110,6 +119,11 @@ type AttentionFeedState = {
    */
   pushComputers: readonly string[] | null;
   /**
+   * Enabled push computers that registered without `pushSeparateNeedsYou` in this launch, so Settings › Notifications
+   * can name them when Approvals, Questions and Waiting do not share one choice.
+   */
+  legacySplitComputers: readonly string[];
+  /**
    * Per computer: the sessions it lists as closed, read for the attention list when it shows sessions its session
    * list does not hold (`endedCandidates`), the last good read kept through a failed one (`readClosedSessions`); a
    * Done or Failed session reads "Ended" only when it is here.
@@ -123,6 +137,7 @@ export const useAttentionFeedStore = create<AttentionFeedState>()(() => ({
   feeds: {},
   permission: null,
   pushComputers: null,
+  legacySplitComputers: [],
   closed: {},
   restores: {},
 }));
@@ -336,6 +351,23 @@ export function pushAccepted(machineId: string, holds: boolean): void {
   });
 }
 
+/**
+ * Records whether a registered push computer supports separate Approvals, Questions and Waiting choices
+ * (`pushSeparateNeedsYou`): false lists it for the older-computer notice in Settings › Notifications.
+ */
+export function setPushSplitSupported(machineId: string, supported: boolean): void {
+  useAttentionFeedStore.setState((state) => {
+    const has = state.legacySplitComputers.includes(machineId);
+    if (supported && !has) return state;
+    if (!supported && has) return state;
+    return {
+      legacySplitComputers: supported
+        ? state.legacySplitComputers.filter((id) => id !== machineId)
+        : [...state.legacySplitComputers, machineId],
+    };
+  });
+}
+
 function sessionFactsFor(machineId: string, sessionId: string) {
   return sessionFacts(useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary, sessionId);
 }
@@ -444,7 +476,7 @@ async function notifyHostEvents(
   }, arrival);
 }
 
-/** A push of a thread's turn under a coordinator (`threadReport`, CDXC:Notifications 2026-11-11 in pushToken.ts). */
+/** A push of a thread's turn under a coordinator (`threadReport`, CDXC:Notifications 2026-11-27 in pushToken.ts). */
 const THREAD_REPORT_KIND = 'threadReport';
 
 /** The kinds a push can notify with (a push without alert, when an agent starts, never does). */
@@ -461,31 +493,47 @@ function pushHostEvent(push: PushEvent): HostEvent | null {
     push.notificationId.length > 0
       ? useAttentionFeedStore.getState().feeds[machineId]?.rows.find((entry) => entry.id === push.notificationId)
       : undefined;
+  const openSessionId = push.openSessionId ?? row?.openSessionId;
   return {
     machineId,
     sessionId: push.sessionId,
     kind: push.kind,
     eventId: push.notificationId,
     occurredAt: row?.createdAt ?? new Date().toISOString(),
+    ...(row?.awaitingApproval === true ? { awaitingApproval: true } : {}),
+    ...(openSessionId !== undefined && openSessionId.length > 0 ? { openSessionId } : {}),
   };
 }
 
 /**
- * A push iOS asks the app about (the app is in front, or inactive): true when the app takes it (iOS then shows
- * nothing of it), false when iOS is to show it as it came (data the app cannot read, a computer it cannot name:
- * nothing is lost).
+ * A push iOS asks the app about (the app is in front, or inactive), with `sound` when it carries one: true when the
+ * app takes it (iOS then shows nothing of it), false when iOS is to show it as it came (data the app cannot read, a
+ * computer it cannot name: nothing is lost).
  */
-function takeForegroundPush(data: unknown): boolean {
+function takeForegroundPush(data: unknown, sound: boolean): boolean {
   const push = pushEventFromData(data);
   if (push === null) return false;
   if (push.kind === THREAD_REPORT_KIND || push.worker === true) {
     // A worker's news (a thread's turn, question or error under a coordinator): the computer sends it only for a
-    // Workers choice that is not Off, and with or without its sound as chosen, so iOS shows it as it came, unless the
-    // choice is Off by now or its session is open here.
+    // Workers choice that is not Off (a worker's question also for Questions while Include worker questions is on,
+    // the more alerting of the two), and with or without its sound as chosen, so iOS shows it as it came, unless that
+    // choice is Off by now or its session is open here. A worker's question, finished turn or error gets one notice:
+    // when its feed row announced it already the app takes the push, else iOS shows it and it is the event's
+    // notification in the record, so its feed row announces nothing again.
     const settings = useSettingsStore.getState().settings.notifications;
     const machineId = pushMachineId(push.machineId, enabledMachines(useMachinesStore.getState()));
-    if (alertChoiceFor('threadReport', settings) === 'off' || !settings.enabled) return true;
-    return machineId !== null && sessionOnScreen(machineId, push.sessionId);
+    const choice =
+      push.worker === true && push.kind === 'needsInput'
+        ? alertChoiceFor('question', settings, { worker: true })
+        : alertChoiceFor('threadReport', settings);
+    if (choice === 'off' || !settings.enabled) return true;
+    if (machineId !== null && sessionOnScreen(machineId, push.sessionId)) return true;
+    const kind = HOST_EVENT_KINDS.find((known) => known === push.kind);
+    const event = kind === undefined ? null : pushHostEvent(push);
+    if (kind === undefined || event === null) return false;
+    if (announcedEvents.hadNotification(pushIdentity(event, kind))) return true;
+    recordPushShownByIos(push, sound, false, true);
+    return false;
   }
   if (!NOTIFYING_KINDS.has(push.kind)) return true;
   // A per-pool account push (`account:pool:<provider>`) belongs to no session, so let iOS display
@@ -507,24 +555,30 @@ function takeForegroundPush(data: unknown): boolean {
  * record of announced events takes it as its event's notification whatever the switches and the rate limit say
  * now (`shownBySystem`), so a copy of the event that comes later, from the feed or the Sessions list, announces
  * nothing more, and a push without a sound leaves the event's attention sound to the Sessions list. It counts as
- * shown from now (its arrival), once: `again` is the same presentation recorded once more.
+ * shown from now (its arrival), once: `again` is the same presentation recorded once more. A worker's push iOS shows
+ * while the app is in front (`inFront`, `takeForegroundPush`) is not counted itself: its event's later copies (the
+ * Sessions list's sound, the feed row) count as they count when no push was shown.
  */
-export function recordPushShownByIos(push: PushEvent, sound: boolean, again: boolean): void {
+export function recordPushShownByIos(push: PushEvent, sound: boolean, again: boolean, inFront = false): void {
   const kind = HOST_EVENT_KINDS.find((known) => known === push.kind);
   if (kind === undefined) return;
   const event = pushHostEvent(push);
   if (event === null) return;
   const arrival = announcedEvents.arrive();
   announcedEvents.whenLoaded(() => {
-    const identity: EventIdentity = {
-      machineId: event.machineId,
-      sessionId: event.sessionId,
-      kind,
-      rowId: event.eventId,
-      episode: provenAttention(event.occurredAt, sessionFactsFor(event.machineId, event.sessionId)),
-    };
-    announcedEvents.shownBySystem(identity, sound, { at: arrival.at, again });
+    announcedEvents.shownBySystem(pushIdentity(event, kind), sound, { at: arrival.at, again, inFront });
   }, arrival);
+}
+
+/** The record's identity of a push's event, in the attention the session list shows it came in (rules 1 to 3). */
+function pushIdentity(event: HostEvent, kind: HostEventKind): EventIdentity {
+  return {
+    machineId: event.machineId,
+    sessionId: event.sessionId,
+    kind,
+    rowId: event.eventId,
+    episode: provenAttention(event.occurredAt, sessionFactsFor(event.machineId, event.sessionId)),
+  };
 }
 
 /** Open live feed channels per computer, as their close functions. */
@@ -1070,7 +1124,8 @@ let taps = 0;
 
 /**
  * A waiting event's push carries no link: the session opens at its question card when the session's fresh list
- * shows a pending question (`hasQuestion`, the rule of a "has a question" notification), else as a tap in the
+ * shows a pending question (`hasQuestion`, the rule of a "has a question" notification) and no open approval card
+ * (an approval comes first, as `mapEvent` files it), else as a tap in the
  * Sessions list opens it. The list is read anew at the tap and waited for at most `SESSION_LIST_WAIT_MS`, so the
  * session never waits longer to open. When the read ends within that, the session opens once, as the list then
  * says. When it does not, the session opens then, as the list last read says, and the tap keeps its question
@@ -1095,12 +1150,13 @@ async function openWaitingPush(
       opening,
     );
   };
+  const asksQuestion = (facts: SessionFacts | undefined): boolean =>
+    facts?.awaitingApproval !== true && hasQuestion(facts?.pendingQuestionCount ?? 0, facts?.awaitingAnswer ?? false);
   // Superseded while it waited for the saved computers: no session list is read for it.
   if (!current()) return;
   const machine = machineById(machineId);
   if (machine === undefined) {
-    const facts = sessionFactsFor(machineId, sessionId);
-    open(hasQuestion(facts?.pendingQuestionCount ?? 0, facts?.awaitingAnswer ?? false));
+    open(asksQuestion(sessionFactsFor(machineId, sessionId)));
     return;
   }
   let ended = false;
@@ -1121,13 +1177,11 @@ async function openWaitingPush(
       ended = true;
     });
   await within(fresh, SESSION_LIST_WAIT_MS);
-  const facts = sessionFactsFor(machineId, sessionId);
-  const question = hasQuestion(facts?.pendingQuestionCount ?? 0, facts?.awaitingAnswer ?? false);
+  const question = asksQuestion(sessionFactsFor(machineId, sessionId));
   open(question);
   if (ended || question) return;
   if (!(await fresh)) return;
-  const latest = sessionFactsFor(machineId, sessionId);
-  if (!hasQuestion(latest?.pendingQuestionCount ?? 0, latest?.awaitingAnswer ?? false)) return;
+  if (!asksQuestion(sessionFactsFor(machineId, sessionId))) return;
   open(true);
 }
 
@@ -1208,7 +1262,8 @@ export function initAttentionNotifications(): void {
     keepKnownComputers();
     const ids = new Set(enabledMachines(useMachinesStore.getState()).map((machine) => machine.id));
     const feeds = useAttentionFeedStore.getState().feeds;
-    if (Object.keys(feeds).some((id) => !ids.has(id))) {
+    const legacySplit = useAttentionFeedStore.getState().legacySplitComputers;
+    if (Object.keys(feeds).some((id) => !ids.has(id)) || legacySplit.some((id) => !ids.has(id))) {
       for (const id of Object.keys(feeds)) {
         if (ids.has(id)) continue;
         feedSnapshots.delete(id);
@@ -1216,6 +1271,7 @@ export function initAttentionNotifications(): void {
       }
       useAttentionFeedStore.setState((state) => ({
         feeds: Object.fromEntries(Object.entries(feeds).filter(([id]) => ids.has(id))),
+        legacySplitComputers: state.legacySplitComputers.filter((id) => ids.has(id)),
         closed: Object.fromEntries(Object.entries(state.closed).filter(([id]) => ids.has(id))),
       }));
     }

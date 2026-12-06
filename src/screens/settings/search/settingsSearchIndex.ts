@@ -796,7 +796,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         } as const,
         ...(
           [
-            [NotificationChoicesCopy.needsYou, NotificationChoicesCopy.needsYouDetail],
+            [NotificationChoicesCopy.approvals, NotificationChoicesCopy.approvalsDetail],
+            [NotificationChoicesCopy.questions, NotificationChoicesCopy.questionsDetail],
+            [NotificationChoicesCopy.waiting, NotificationChoicesCopy.waitingDetail],
             [NotificationChoicesCopy.finished, NotificationChoicesCopy.finishedDetail],
             [NotificationChoicesCopy.errors, NotificationChoicesCopy.errorsDetail],
             [NotificationChoicesCopy.threadReports, NotificationChoicesCopy.threadReportsDetail],
@@ -813,6 +815,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             NotificationChoicesCopy.choiceOff,
           ],
         })),
+        {
+          page: 'notifications',
+          section: '',
+          group: NotificationChoicesCopy.sectionKinds,
+          title: NotificationChoicesCopy.workerQuestions,
+          description: NotificationChoicesCopy.workerQuestionsDetail,
+          keywords: ['worker', 'questions', 'coordinator', 'thread'],
+        } as const,
         {
           page: 'notifications',
           section: '',
