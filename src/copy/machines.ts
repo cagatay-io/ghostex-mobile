@@ -300,6 +300,9 @@ export const ComputerPageCopy = localized({
     advanced: 'Advanced',
     advancedEasyConnect: 'Ports, keys, test the connection, pair again',
     advancedTailscale: 'Port, SSH key, host key, test the connection',
+    /** Only while that computer has Remote screen switched on (CDXC:RemoteScreen 2026-11-26 in remoteScreen/api.ts). */
+    screen: 'Open screen',
+    screenDetail: 'See and control this computer',
     /** The last More row: opens the list of this phone's other computers (`LinkComputersScreen`). */
     linkComputers: 'Connect to another computer',
     linkComputersCount: (count: number) => (count === 1 ? '1 other computer' : `${count} other computers`),
