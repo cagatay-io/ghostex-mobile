@@ -30,12 +30,16 @@ function barBottom(inset: number): number {
 }
 
 /**
- * The bar's distance from the bottom screen edge. The list stops at the bar's bottom edge, so rows slide behind the
- * bar and never show below it beside the gesture handle, while the artwork runs on to the edge.
+ * Where the list above the bar ends, from the bottom screen edge: behind the bar, above its rounded bottom corners, so
+ * rows slide behind the bar and never show below it or in its corners beside the gesture handle, while the artwork runs
+ * on to the edge.
  */
-export function useSessionsBottomBarOffset(): number {
-  return barBottom(useSafeAreaInsets().bottom);
+export function useSessionsListEnd(): number {
+  return barBottom(useSafeAreaInsets().bottom) + RADIUS;
 }
+
+/** The part of the bar above where the list ends: the room the list's last row and a toast keep free. */
+export const BOTTOM_BAR_OVER_LIST = BOTTOM_BAR_ITEMS_HEIGHT - RADIUS;
 
 /**
  * The Sessions screen's bottom bar: a rounded bar floating over the screen, inset from its sides and just above the

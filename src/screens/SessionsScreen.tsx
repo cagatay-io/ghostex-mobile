@@ -196,10 +196,10 @@ import { clearDialBackoff } from '../remote/dialBackoff';
 import { NONE, type Overlay } from './sessions-screen/session-actions';
 import { SessionList } from './sessions-screen/session-list';
 import {
-  BOTTOM_BAR_ITEMS_HEIGHT,
   BOTTOM_BAR_LABEL_MAX_SCALE,
+  BOTTOM_BAR_OVER_LIST,
   SessionsBottomBar,
-  useSessionsBottomBarOffset,
+  useSessionsListEnd,
 } from './sessions-screen/BottomBar';
 import { SESSIONS_HEADER_HEIGHT, styles } from './sessions-screen/styles';
 import { useSessionsScreenActions } from './sessions-screen/use-sessions-screen-actions';
@@ -1467,11 +1467,11 @@ export default function SessionsScreen({ navigation }: Props) {
   const contentTop = useContentTop();
   // The session list reaches under the iPhone Duo's side bar, its rows keep clear of it.
   const listEdges = useScrollToBarEdges(styles.listContent);
-  // The list ends at the floating bottom bar's bottom edge (the screen pads 12 pt), so rows slide behind the bar but
-  // never show below it; its last row and the toast stay above the bar.
-  const bottomBarOffset = useSessionsBottomBarOffset();
-  const listAreaBottom = useMemo(() => ({ marginBottom: bottomBarOffset - 12 }), [bottomBarOffset]);
-  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_ITEMS_HEIGHT + 24 }), []);
+  // The list ends behind the floating bottom bar (the screen pads 12 pt), so rows slide behind the bar but never show
+  // below it; its last row and the toast stay above the bar.
+  const listEnd = useSessionsListEnd();
+  const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
+  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 }), []);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
     overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
@@ -1921,7 +1921,7 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} bottom={BOTTOM_BAR_ITEMS_HEIGHT + 8} />
+        <NoticeToast notice={notice} bottom={BOTTOM_BAR_OVER_LIST + 8} />
       </SpaceSwipe>
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
