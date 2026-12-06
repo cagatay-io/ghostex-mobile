@@ -98,10 +98,6 @@ export const styles = StyleSheet.create({
     marginTop: 12,
     marginHorizontal: -6,
   },
-  /** Through the screen's bottom padding to the bottom edge, so rows scroll on behind the floating bottom bar. */
-  listAreaToBottomEdge: {
-    marginBottom: -12,
-  },
   list: {
     flex: 1,
   },

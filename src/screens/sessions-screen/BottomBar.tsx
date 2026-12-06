@@ -29,9 +29,12 @@ function barBottom(inset: number): number {
   return Math.max(inset + 6, SIDE_GAP);
 }
 
-/** From the bottom screen edge to the bar's top: the room a list keeps free below its last row, and toasts start above. */
-export function useSessionsBottomBarClearance(): number {
-  return barBottom(useSafeAreaInsets().bottom) + BOTTOM_BAR_ITEMS_HEIGHT;
+/**
+ * The bar's distance from the bottom screen edge. The list stops at the bar's bottom edge, so rows slide behind the
+ * bar and never show below it beside the gesture handle, while the artwork runs on to the edge.
+ */
+export function useSessionsBottomBarOffset(): number {
+  return barBottom(useSafeAreaInsets().bottom);
 }
 
 /**
