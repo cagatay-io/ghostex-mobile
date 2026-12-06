@@ -10,6 +10,10 @@
  * On the pairing page the user kept this screen (Q2192), "but please improve it a bit and clean it up": same
  * structure (still "Machines", the name of the Sessions button that opens it), state coloured once (the badge), no line explaining the swipe, the
  * swipe's Edit gone (a tap opens the page that edits), and the add cards one row each without a coloured border.
+ *
+ * CDXC:RemotePairing 2026-12-06 DECISION:
+ * "If connected to any machine then don't show try demo experience please!": the demo card is left out once the phone has
+ * any saved computer other than the demo, reachable right now or not. A phone with no computer (or only the demo) still sees it.
  */
 
 import { useMemo, useCallback, useState } from 'react';
@@ -26,6 +30,7 @@ import PathCard from '../components/onboarding/PathCard';
 import { CameraGlyph, QrcodeGlyph, ShieldGlyph, SparklesGlyph } from '../components/onboarding/SetupIcons';
 import { MachinesCopy } from '../copy/machines';
 import { DemoCopy } from '../demo/copy';
+import { isDemoMachine } from '../demo/identity';
 import { useInventoryStore } from '../inventory/store';
 import { removeComputerFromPhone } from '../machines/removeComputer';
 import {
@@ -102,6 +107,7 @@ export default function MachinesScreen({ navigation }: Props) {
   }, []);
 
   const now = new Date();
+  const hasRealComputer = machines.some((machine) => !isDemoMachine(machine));
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -163,18 +169,20 @@ export default function MachinesScreen({ navigation }: Props) {
               onPress: () => navigation.navigate('TailscaleForm'),
             }}
           />
-          <PathCard
-            icon={<SparklesGlyph size={18} color={appearance.accent} />}
-            title={DemoCopy.entryTitle}
-            subtitle={DemoCopy.cardDetail}
-            button={{
-              label: DemoCopy.entryButton,
-              onPress: () => {
-                useMachinesStore.getState().addDemoComputer();
-                navigation.navigate('Sessions');
-              },
-            }}
-          />
+          {hasRealComputer ? null : (
+            <PathCard
+              icon={<SparklesGlyph size={18} color={appearance.accent} />}
+              title={DemoCopy.entryTitle}
+              subtitle={DemoCopy.cardDetail}
+              button={{
+                label: DemoCopy.entryButton,
+                onPress: () => {
+                  useMachinesStore.getState().addDemoComputer();
+                  navigation.navigate('Sessions');
+                },
+              }}
+            />
+          )}
         </View>
       </ScrollView>
 
