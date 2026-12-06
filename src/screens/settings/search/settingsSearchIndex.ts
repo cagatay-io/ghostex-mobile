@@ -1105,6 +1105,22 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'Whether each coordinator read its newest rules, and telling it to re-read them.',
     catalog: 'coordinatorRules',
   },
+  // Permissions
+  {
+    page: 'permissions',
+    section: 'settings:permissions:computer',
+    title: 'Computer',
+    description: 'Which computer the level below is for.',
+  },
+  {
+    page: 'permissions',
+    section: 'settings:permissions:level',
+    title: 'Permission level',
+    description: 'Ask for everything, Ask for risky things, or Skip permissions: how agents ask before acting.',
+    catalog: 'agentPermissionLevel',
+    keywords: ['approvals', 'full permissions', 'skip permissions', 'yolo', 'agent approvals'],
+  },
+
   // Autopilot
   {
     page: 'autopilot',
@@ -1113,7 +1129,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     formerGroup: 'Autopilot',
     title: 'Autopilot',
     description:
-      'Off, Careful, Full or Custom. Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit.',
+      'On or off. Carries on stopped sessions, interrupts hung commands, reloads frozen ones, switches account at a limit.',
     catalog: 'autopilotEnabled',
   },
   {
@@ -1137,14 +1153,12 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     section: 'settings:autopilot:permission',
     title: 'When it asks permission',
     description: 'Permission prompts, Connectors cards and folder trust: Wait for me, Safe steps or All but limits.',
-    catalog: 'autopilotApprovals',
   },
   {
     page: 'autopilot',
     section: 'settings:autopilot:flagged',
     title: 'Removals Claude flags as dangerous',
     description: 'Leave for me, or Approve dangerous commands after checking with supervisor model.',
-    catalog: 'autopilotFlaggedRemovals',
   },
   {
     page: 'autopilot',

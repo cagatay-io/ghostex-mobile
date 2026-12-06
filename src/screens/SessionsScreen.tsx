@@ -93,6 +93,8 @@ import { useExtensionPanels } from '../extensions/useExtensionPanels';
 import ChiefRow, { CHIEF_LABEL, CHIEF_NAME } from '../components/sessions/ChiefRow';
 import ChiefEarlierChatsSheet from '../components/sessions/ChiefEarlierChatsSheet';
 import { NativeModeAnnounceSheet } from '../components/sessions/NativeModeAnnounceSheet';
+import { PairingLevelSheet } from '../components/permissions/PairingLevelSheet';
+import { PermissionsCopy } from '../copy/permissions';
 import { runGhostexCli } from '../components/sessions/cli';
 import {
   chiefRows,
@@ -351,6 +353,8 @@ export default function SessionsScreen({ navigation }: Props) {
     { kind: 'all' } | { kind: 'projectHistory'; scope: ProjectHistoryScope } | null
   >(null);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  // The level sheet after pairing goes first; the Native mode sheet waits for it to close.
+  const [levelSheetOpen, setLevelSheetOpen] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   /*
    * Pull-to-refresh replaces the old header Refresh button, and owns its own
@@ -2073,10 +2077,16 @@ export default function SessionsScreen({ navigation }: Props) {
         sortedConnectionEntries={sortedConnectionEntries}
       />
 
+      <PairingLevelSheet
+        canPresent={overlay.kind === 'none'}
+        onOpenChange={setLevelSheetOpen}
+        onSaved={(message) => setTransientStatus(message, { title: PermissionsCopy.savedTitle })}
+        onError={(message) => setTransientStatus(message, { title: PermissionsCopy.failed, error: true })}
+      />
       <NativeModeAnnounceSheet
         machine={selectedComputer}
         machineName={selectedComputer !== null ? machineDisplayLabel(selectedComputer) : ''}
-        canPresent={isFocused && overlay.kind === 'none'}
+        canPresent={isFocused && overlay.kind === 'none' && !levelSheetOpen}
         onEnabled={(summary) => setTransientStatus(summary, { title: 'Native mode is on' })}
         onError={(message) =>
           setTransientStatus(message, { title: 'Could not turn on Native mode', error: true })

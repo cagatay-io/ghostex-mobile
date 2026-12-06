@@ -4,6 +4,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import DemoSettingsPage from '../../demo/DemoSettingsPage';
 import AdvancedPage from './AdvancedPage';
 import AutopilotPage from './AutopilotPage';
+import PermissionsPage from './PermissionsPage';
 import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
 import CrashReportsPage from './CrashReportsPage';
@@ -92,6 +93,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <SyncPage />;
     case 'coordinators':
       return <CoordinatorsPage />;
+    case 'permissions':
+      return <PermissionsPage />;
     case 'autopilot':
       return <AutopilotPage />;
     case 'collab':
