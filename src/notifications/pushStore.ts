@@ -139,6 +139,24 @@ async function sendPushToken(
     answer.error !== null &&
     answer.error.code === 'badRequest' &&
     params.action === 'register' &&
+    params.quietWhileActive !== undefined
+  ) {
+    // Older gxserver builds reject unknown registerPushToken fields with badRequest; retry without quietWhileActive first.
+    const { quietWhileActive: _quietOmitted, ...withoutQuiet } = params;
+    answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, withoutQuiet, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+    if (
+      answer.error !== null &&
+      answer.error.code === 'badRequest' &&
+      withoutQuiet.hideProjectNames !== undefined
+    ) {
+      // Even older gxserver builds also reject hideProjectNames; retry without both newer fields.
+      const { hideProjectNames: _hideOmitted, ...legacyParams } = withoutQuiet;
+      answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, legacyParams, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
+    }
+  } else if (
+    answer.error !== null &&
+    answer.error.code === 'badRequest' &&
+    params.action === 'register' &&
     params.hideProjectNames !== undefined
   ) {
     // Older gxserver builds reject unknown registerPushToken fields with badRequest; retry without hideProjectNames.
@@ -171,6 +189,7 @@ const registration = new PushTokenRegistration({
   sounds: pushSounds,
   sessionNames: () => useSettingsStore.getState().settings.liveActivitySessionNames,
   hideProjectNames: () => useSettingsStore.getState().settings.hideProjectNames,
+  quietWhileActive: () => useSettingsStore.getState().settings.quietPhoneWhileActive,
   send: sendPushToken,
   accepted: pushAccepted,
   log: logAppEvent,
@@ -244,16 +263,19 @@ export function initPushNotifications(): void {
   let switches = useSettingsStore.getState().settings.notifications;
   let sessionNames = useSettingsStore.getState().settings.liveActivitySessionNames;
   let hideProjectNames = useSettingsStore.getState().settings.hideProjectNames;
+  let quietPhoneWhileActive = useSettingsStore.getState().settings.quietPhoneWhileActive;
   let sounds = `${useSettingsStore.getState().settings.finishedSound}\t${useSettingsStore.getState().settings.needsYouSound}`;
   useSettingsStore.subscribe((state) => {
     const next = state.settings.notifications;
     const nextNames = state.settings.liveActivitySessionNames;
     const nextHideProjectNames = state.settings.hideProjectNames;
+    const nextQuietPhoneWhileActive = state.settings.quietPhoneWhileActive;
     const nextSounds = `${state.settings.finishedSound}\t${state.settings.needsYouSound}`;
     if (
       nextSounds === sounds &&
       nextNames === sessionNames &&
       nextHideProjectNames === hideProjectNames &&
+      nextQuietPhoneWhileActive === quietPhoneWhileActive &&
       next.choices === switches.choices &&
       next.enabled === switches.enabled &&
       next.finished === switches.finished &&
@@ -266,6 +288,7 @@ export function initPushNotifications(): void {
     switches = next;
     sessionNames = nextNames;
     hideProjectNames = nextHideProjectNames;
+    quietPhoneWhileActive = nextQuietPhoneWhileActive;
     sounds = nextSounds;
     sync();
   });

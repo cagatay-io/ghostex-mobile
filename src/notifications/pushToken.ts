@@ -81,6 +81,8 @@ export type PushTokenParams =
       sessionNames?: boolean;
       /** The "Hide project names in notifications" switch: on, folder/project names are omitted from pushes. */
       hideProjectNames?: boolean;
+      /** The "Quiet the phone while I'm at a computer" switch: on by default, pauses pushes while active at a computer. */
+      quietWhileActive?: boolean;
       /** Sound, Silent or Off for each kind, sent only to a computer that lists `pushAlertChoices`. */
       alerts?: AlertChoices;
       /** The sound file each push plays, sent only to a computer that lists `pushSounds`. */
@@ -128,6 +130,8 @@ export type PushTokenDeps = {
   sessionNames(): boolean;
   /** The "Hide project names in notifications" switch: on, folder/project names are omitted from pushes. */
   hideProjectNames?(): boolean;
+  /** The "Quiet the phone while I'm at a computer" switch: on by default, pauses pushes while active at a computer. */
+  quietWhileActive?(): boolean;
   /** Whether the computer's endpoint lists `pushAlertChoices` (it takes `alerts`); false while unknown. */
   offersAlertChoices(machineId: string): boolean;
   /** Whether the computer's endpoint lists `pushSounds` (it takes `sounds`); false while unknown. */
@@ -177,6 +181,7 @@ function holdsAlready(taken: PushTokenParams, wanted: PushTokenParams): boolean 
     taken.deviceId === wanted.deviceId &&
     taken.sessionNames === wanted.sessionNames &&
     taken.hideProjectNames === wanted.hideProjectNames &&
+    taken.quietWhileActive === wanted.quietWhileActive &&
     sameChoices(taken.alerts, wanted.alerts) &&
     taken.kinds.finished === wanted.kinds.finished &&
     taken.kinds.waiting === wanted.kinds.waiting &&
@@ -420,6 +425,7 @@ export class PushTokenRegistration {
       */
       ...(this.deps.offersSessionNames(machine.id) ? { sessionNames: this.deps.sessionNames() } : {}),
       hideProjectNames: this.deps.hideProjectNames?.() ?? false,
+      quietWhileActive: this.deps.quietWhileActive?.() ?? true,
       /*
       CDXC:Notifications 2026-11-11 DECISION: the computer learns the Sound, Silent or Off choice of each kind with
       the registration, so it sends nothing the phone would drop and a Silent kind without its sound; a thread's

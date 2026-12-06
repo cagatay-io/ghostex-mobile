@@ -749,6 +749,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "quietPhoneWhileActive": {
+    "title": "Quiet the phone while I'm at a computer",
+    "subtitle": "Pause phone push notifications while you are typing, clicking or focusing Ghostex on this or any connected computer. Phone pushes resume after 2 minutes away. Security alerts and the Lock Screen Live Activity still go through.",
+    "options": [],
+    "keywords": []
+  },
   "readAloudRate": {
     "title": "Read aloud speed",
     "subtitle": "How fast Read aloud speaks, from 0.75× to twice as fast. Ghostex in a browser uses it too; the phone has its own Speed.",

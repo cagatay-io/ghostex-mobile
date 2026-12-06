@@ -138,6 +138,11 @@ export type GhostexSettings = ThemeColourSettings & {
    */
   hideProjectNames: boolean;
   /**
+   * Pauses phone push notifications while actively using Ghostex on this or any connected computer,
+   * resuming after 2 minutes away. On by default (CDXC:Notifications 2026-12-06, W281, Q713-Q716).
+   */
+  quietPhoneWhileActive: boolean;
+  /**
    * While the phone is locked, one computer keeps the Live Activity current through Ghostex's push relay
    * (`notifications/liveActivityPush.ts`). Off, the Live Activity updates only while the app runs, as before.
    * iOS only.
@@ -425,6 +430,7 @@ export function defaultSettings(): GhostexSettings {
     liveActivitySessionNames: true,
     liveActivitySessionNamesDefaultedOn: true,
     hideProjectNames: false,
+    quietPhoneWhileActive: true,
     liveActivityLockedUpdates: false,
     hideKeyboardOnStartup: true,
     openUrlsOnTap: true,
@@ -865,6 +871,7 @@ function sanitizeSettings(value: unknown): GhostexSettings {
       : true,
     liveActivitySessionNamesDefaultedOn: true,
     hideProjectNames: bool('hideProjectNames', defaults.hideProjectNames),
+    quietPhoneWhileActive: bool('quietPhoneWhileActive', defaults.quietPhoneWhileActive),
     liveActivityLockedUpdates: bool('liveActivityLockedUpdates', defaults.liveActivityLockedUpdates),
     hideKeyboardOnStartup: bool('hideKeyboardOnStartup', defaults.hideKeyboardOnStartup),
     openUrlsOnTap: bool('openUrlsOnTap', defaults.openUrlsOnTap),
