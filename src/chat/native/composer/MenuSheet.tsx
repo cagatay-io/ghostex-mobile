@@ -18,7 +18,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { AccountsPanel } from './AccountsPanel';
 import { ContextPanel } from './ContextPanel';
-import { Glyph, type GlyphName } from './icons';
+import { Glyph, hasGlyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, str } from './json';
 import { themedStyles, useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
 import { Sheet } from './Sheet';
@@ -126,8 +126,13 @@ const KNOWN_GLYPHS = new Set<string>([
   'alarm-off',
 ]);
 
+/**
+ * CDXC:SessionChat 2026-12-06 WHY: a name in `KNOWN_GLYPHS` that `icons.tsx` has no drawing for
+ * (`sun` for a Live page's Light row) made `Glyph` throw while the ⋯ sheet rendered, leaving an empty
+ * gray screen on the phone; so the name must also be drawable, else the row takes the shared map's icon.
+ */
 function isGlyph(name: string): name is GlyphName {
-  return KNOWN_GLYPHS.has(name);
+  return KNOWN_GLYPHS.has(name) && hasGlyph(name);
 }
 
 type Page = { id?: string; title?: string; rows: MenuRow[] };
