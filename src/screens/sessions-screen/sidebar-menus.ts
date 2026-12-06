@@ -118,8 +118,7 @@ export type SidebarMenuCommand =
    */
   | { type: 'projectActions'; sessionId: string }
   /**
-   * The phone's own project menu rows (the project menu's layout, gx-core `project_menu_layout`): New Terminal,
-   * Actions…, Files, Details, Move Project Up and Down, Refresh Sessions. The project menu's screen runs them.
+   * The phone's own project menu rows (the project menu's layout, gx-core `project_menu_layout`): Actions…, Files, Details, Move Project Up and Down, Refresh Sessions. The project menu's screen runs them.
    */
   | { type: 'projectOwn'; action: ProjectOwnAction }
   /** The phone's own row: a Claude cloud session's terminal, whose tap opens claude.ai (`contract/claudeCloud.ts`). */
@@ -1236,7 +1235,6 @@ export function buildSessionMenu(input: SessionMenuInput, layout: SessionMenuLay
 
 /** The phone's own project menu rows, by their place in the project menu's layout. */
 export type ProjectOwnAction =
-  | 'newTerminal'
   | 'projectActions'
   | 'files'
   | 'automations'
@@ -1350,7 +1348,6 @@ export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLay
         }
         return rows;
       }
-      case 'newTerminal':
       case 'projectActions':
       case 'files':
       case 'moveProjectUp':

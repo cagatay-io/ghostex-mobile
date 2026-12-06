@@ -1090,10 +1090,6 @@ export function useSessionsScreenMenus({
   const runProjectOwn = (ctx: ProjectContext, action: ProjectOwnAction): void => {
     const { header } = ctx;
     switch (action) {
-      case 'newTerminal':
-        setOverlay(NONE);
-        createProjectTerminal(ctx);
-        return;
       case 'projectActions':
         setOverlay({ kind: 'actionsMenu', ctx });
         return;
@@ -1138,7 +1134,7 @@ export function useSessionsScreenMenus({
    * `buildProjectMenu`), with the phone's own rows in their places.
    *
    * CDXC:Sessions 2026-10-08 DECISION:
-   * User: "move almost all of the buttons that appear next to an expanded project into the 3 dots menu; just keep the agent picker one and the new agent one." The project's quick actions and New Terminal used to be header buttons; since Q4313 (2026-11-20, gx-core sidebar_menu/layout.rs) they are this menu's tiles. (Its Show fewer sessions row went with the compact list on 2026-10-13, CDXC:Projects in contract/grouping.ts.)
+   * User: "move almost all of the buttons that appear next to an expanded project into the 3 dots menu; just keep the agent picker one and the new agent one." The project's quick actions used to be header buttons; they are this menu's Actions… row. New Terminal stays the header's own button and is not in this menu (CDXC:ContextMenus 2026-12-06 in gx-core sidebar_menu/layout.rs: "Remove terminal button from here please"). (Its Show fewer sessions row went with the compact list on 2026-10-13, CDXC:Projects in contract/grouping.ts.)
    */
   const projectMenuView = (
     ctx: ProjectContext,
@@ -1173,7 +1169,6 @@ export function useSessionsScreenMenus({
     // Ghostex AI's project options start no work in the home folder (Q5299, gx-core sidebar_menu/header.rs).
     const home = header.isHome === true;
     const own: ProjectOwnAction[] = ['projectDetails', 'moveProjectUp', 'moveProjectDown', 'refreshSessions'];
-    if (!home) own.unshift('newTerminal');
     if (!home && actionsEntryOf(ctx) !== null) own.push('projectActions');
     if (header.projectId.length > 0 && header.projectPath.length > 0) own.push('files');
     if (header.projectId.length > 0) own.push('automations');
@@ -2133,7 +2128,7 @@ export function useSessionsScreenMenus({
     ];
   };
 
-  /** A new terminal session in the project: the header's New Terminal button and the project menu's Create Terminal row. */
+  /** A new terminal session in the project: the header's New Terminal button and the agent menu's Terminal row. */
   const createProjectTerminal = (ctx: ProjectContext): void => {
     const { header } = ctx;
     // As an agent launch does: the project's machine and Recent, and a Unified filter that would hide the terminal gains it.

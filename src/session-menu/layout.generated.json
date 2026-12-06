@@ -702,10 +702,7 @@
     ],
     "phoneProject": [
       {
-        "tiles": [
-          "newTerminal",
-          "projectActions"
-        ]
+        "row": "projectActions"
       },
       {
         "rows": [
