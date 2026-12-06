@@ -85,6 +85,8 @@ import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView }
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltRow, BeingBuiltSheet, dockBeingBuilt } from './BeingBuilt';
+import { StatusCount, StatusesSection, dockStatusCount, dockStatuses } from './InboxStatuses';
+import { CatchUpButton, CatchUpSheet, CatchUpStrip, dockCatchUp, dockCatchUpButton, useCatchUpRun } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { IdleLine, WorkingLine } from './WorkingCard';
@@ -434,6 +436,12 @@ export function WorkDock({
   const recent = dockRecent(document);
   // The Live pages the user asked for that are not shown yet (BeingBuilt.tsx).
   const beingBuilt = dockBeingBuilt(document);
+  // The pages that ask nothing, in their own section under the asks (InboxStatuses.tsx).
+  const statuses = dockStatuses(document);
+  // Catch up: its header button and the run it starts (InboxCatchUp.tsx); an ask it reaches opens
+  // in the dock's sheet.
+  const catchUp = dockCatchUp(document);
+  useCatchUpRun(catchUp, chat.dispatch, setSheetKey);
   // The rows the drawer shows before "See all answers" (gx-chat-core extras/recent_answers.rs).
   const recentShownValue = obj(document?.workDock)?.recentShown;
   const recentShown = typeof recentShownValue === 'number' ? recentShownValue : recent.length;
@@ -493,7 +501,8 @@ export function WorkDock({
     return null;
   }
   // With nothing docked the bar is one line: no chevron, nothing to open.
-  const collapsible = rows.length > 0 || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
+  const collapsible =
+    rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = isTrue(dock, 'hidden');
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
@@ -517,10 +526,14 @@ export function WorkDock({
     <TranscriptFlagsProvider value={flags}>
       <TranscriptEnvProvider value={env}>
         <View style={[styles.dockColumn, { paddingBottom: gapBelow }]}>
+          <CatchUpStrip value={catchUp} dispatch={dispatch} />
           <View style={styles.dockSurface}>
             <DockHeader
               rows={rows}
               board={board}
+              statusCount={dockStatusCount(document)}
+              catchUp={dockCatchUpButton(document)}
+              onCatchUp={(command) => dispatch(command as never)}
               status={status}
               working={document.workingCard?.working === true}
               collapsible={collapsible}
@@ -604,6 +617,30 @@ export function WorkDock({
                       </Text>
                     </Pressable>
                   </View>
+                ) : null}
+                {statuses !== null ? (
+                  <StatusesSection
+                    value={statuses}
+                    dispatch={dispatch}
+                    wrapRow={(row, content) => {
+                      // The same swipe as a page's row: Seen to the left, Snooze to the right.
+                      const dismissCmd = obj(row.dismiss);
+                      const rowSnooze = arr(row.snooze).filter((choice) => obj(choice) !== null);
+                      return (
+                        <SwipeableInboxRow
+                          canDismiss={dismissCmd !== null}
+                          dismissLabel={str(row, 'dismissLabel') || 'Seen'}
+                          canSnooze={rowSnooze.length > 0}
+                          onDismiss={() => {
+                            if (dismissCmd !== null) dispatch(dismissCmd as never);
+                          }}
+                          onSnooze={() => setSwipeSnoozeRow(row)}
+                        >
+                          {content}
+                        </SwipeableInboxRow>
+                      );
+                    }}
+                  />
                 ) : null}
                 {beingBuilt !== null ? <BeingBuiltRow value={beingBuilt} dispatch={dispatch} /> : null}
                 {snoozed.length > 0 ? (
@@ -701,6 +738,7 @@ export function WorkDock({
           ) : null}
         </Sheet>
         <BeingBuiltSheet value={beingBuilt} dispatch={dispatch} />
+        <CatchUpSheet value={catchUp} dispatch={dispatch} />
         <RecentSheet view={recentView} recent={recent} chat={chat} show={setRecentView} />
         <Sheet
           visible={swipeSnoozeRow !== null && swipeSnoozeChoices.length > 0}
@@ -829,9 +867,11 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   const dock = obj(document.workDock);
   if (
     dockRows(document).length > 0 ||
+    dockStatuses(document) !== null ||
     dockSnoozed(document).length > 0 ||
     dockRecent(document).length > 0 ||
-    dockBeingBuilt(document) !== null
+    dockBeingBuilt(document) !== null ||
+    dockCatchUp(document) !== null
   ) {
     return true;
   }
@@ -1034,6 +1074,9 @@ function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
 function DockHeader({
   rows,
   board,
+  statusCount = 0,
+  catchUp = null,
+  onCatchUp,
   status,
   working,
   collapsible,
@@ -1046,6 +1089,11 @@ function DockHeader({
 }: {
   rows: JsonRecord[];
   board: JsonRecord | null;
+  /** The unread statuses: a gray number of its own beside the pings, never among them (Q648). */
+  statusCount?: number;
+  /** The Catch up button (InboxCatchUp.tsx), there whether the Inbox is open or folded. */
+  catchUp?: JsonRecord | null;
+  onCatchUp?: (command: JsonRecord) => void;
   status: WorkingCardValue | null;
   /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
   working: boolean;
@@ -1071,7 +1119,7 @@ function DockHeader({
   const statusWidth = 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
   const inboxLabelWidth = 18 + INBOX_NAME.length * 7.6 + 10;
   const room =
-    width - 24 - 12 - 5 - (board !== null ? 32 : 0) - (onMore !== undefined ? 32 : 0) - (collapsible ? 30 : 0) - 16 - statusWidth;
+    width - 24 - 12 - 5 - (catchUp !== null ? 92 : 0) - (board !== null ? 32 : 0) - (onMore !== undefined ? 32 : 0) - (collapsible ? 30 : 0) - 16 - statusWidth;
   const showInboxLabel = room >= inboxLabelWidth + 80;
   const named =
     (showInboxLabel ? inboxLabelWidth : 22) +
@@ -1107,7 +1155,10 @@ function DockHeader({
         {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
       </View>
       <View style={styles.dockCountsBeside}>
-        <View style={[styles.inboxTitleSlot, counts.length > 0 && styles.inboxTitleGap]}>
+        {catchUp !== null && onCatchUp !== undefined ? (
+          <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
+        ) : null}
+        <View style={[styles.inboxTitleSlot, (counts.length > 0 || statusCount > 0) && styles.inboxTitleGap]}>
           <Glyph name="inbox" size={14} color={P.foreground} />
           {showInboxLabel ? <Text style={styles.inboxTitleText}>{INBOX_NAME}</Text> : null}
         </View>
@@ -1154,6 +1205,7 @@ function DockHeader({
             </View>
           );
         })}
+        <StatusCount count={statusCount} named={named && counts.length === 0} />
       </View>
       {board !== null ? (
         <Pressable
