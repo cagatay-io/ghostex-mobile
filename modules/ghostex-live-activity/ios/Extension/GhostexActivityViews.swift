@@ -440,9 +440,23 @@ struct ExpandedIsland {
     }
   }
 
-  /// Below the camera row: the counts (when not beside the mark), the card or rows, the footer.
-  @ViewBuilder
+  /// The island widths a row can be judged at: Apple's expanded island (408 and 371 pt) and the set's 364 pt.
+  private static let islandWidths: [CGFloat] = [408, 371, 364]
+
+  /// Below the camera row, as iOS gets it: its rows judged at the widest island width whose region fits the width iOS
+  /// offers (one rule for every expanded island, no device), as the Lock Screen card picks its width.
   var bottom: some View {
+    ViewThatFits(in: .horizontal) {
+      ForEach(Self.islandWidths, id: \.self) { island in
+        bottom(rowsAt: island)
+          .frame(idealWidth: island - 2 - 2 * horizontalPadding, maxWidth: .infinity, alignment: .leading)
+      }
+    }
+  }
+
+  /// The counts (when not beside the mark), the card or rows judged for an island `island` pt wide, the footer.
+  @ViewBuilder
+  private func bottom(rowsAt island: CGFloat) -> some View {
     let plan = plan
     VStack(alignment: .leading, spacing: 0) {
       if !inlineCounts {
@@ -456,25 +470,25 @@ struct ExpandedIsland {
           .padding(.bottom, 1)
           .gxTag("di-exp-sub")
       }
-      body(plan)
+      body(plan, island: island)
     }
     .environment(\.boardPageIndex, plan.index)
   }
 
   @ViewBuilder
-  private func body(_ plan: GhostexBoardPlan) -> some View {
+  private func body(_ plan: GhostexBoardPlan, island: CGFloat) -> some View {
     switch plan.page {
     case .approval(let session, _, _, let part, _, _, _):
       ApprovalCardBody(
         session: session, part: part, page: plan.page, width: contentWidth,
-        row: duo ? duoStyle(.islandCard) : .islandCard,
+        row: rowStyle(.islandCard, island: island),
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
         actions: actions, topPadding: 2)
     case .rows(let active, _):
       VStack(spacing: 0) {
         ForEach(Array(active.enumerated()), id: \.offset) { _, session in
           LockRow(
-            session: session, style: duo ? duoStyle(Self.duoRow) : .island, position: nil, clock: clock,
+            session: session, style: rowStyle(duo ? Self.duoRow : .island, island: island), position: nil, clock: clock,
             palette: palette)
         }
       }
@@ -500,11 +514,12 @@ struct ExpandedIsland {
     height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5,
     stateLine: 14)
 
-  /// A Duo row judged at the set's row width (`row_avail_w`: the island's width less 32 pt, 332 folded and 339
-  /// unfolded), so whether its project fits follows the width the island has.
-  private func duoStyle(_ style: LockRow.Style) -> LockRow.Style {
+  /// A row judged at the set's row width for an island `island` pt wide (`row_avail_w`: the island's width less 32 pt;
+  /// 332 at 364, 339 at 371, 376 at 408), so whether its project or "<computer> · last known" fits follows the width
+  /// the island has.
+  private func rowStyle(_ style: LockRow.Style, island: CGFloat) -> LockRow.Style {
     var style = style
-    style.rowWidth = Double(width) - 32
+    style.rowWidth = Double(island) - 32
     return style
   }
 
@@ -527,7 +542,7 @@ struct ExpandedIsland {
         .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
         .padding(.bottom, 1)
         .gxTag("di-duo-exp-head")
-        body(plan).environment(\.boardPageIndex, plan.index)
+        body(plan, island: width).environment(\.boardPageIndex, plan.index)
       } else {
         HStack(spacing: 6) {
           leading.frame(maxWidth: .infinity, alignment: .leading)
