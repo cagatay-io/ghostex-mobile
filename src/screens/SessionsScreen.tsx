@@ -1452,7 +1452,7 @@ export default function SessionsScreen({ navigation }: Props) {
   const listEdges = useScrollToBarEdges(styles.listContent);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
-    overlay.kind === 'appMenu' ? { key: 'more', pressed: overlay.anchor } : null,
+    overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
     moreButtonRef,
   );
   const inRail = headerPlacement.kind === 'rail';
@@ -1965,12 +1965,12 @@ export default function SessionsScreen({ navigation }: Props) {
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Machines"
+          accessibilityLabel="Computers"
           style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
           onPress={() => navigation.navigate('Machines')}
         >
           <MachinesGlyph size={20} color={sidebarAppearance.foreground} />
-          <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Machines</Text>
+          <Text style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}>Computers</Text>
         </Pressable>
       </SessionsBottomBar>
       <ProgressOverlay visible={progress !== null} message={progress ?? ''} />

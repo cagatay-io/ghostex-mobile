@@ -1187,7 +1187,7 @@ const OWN_SWITCH_SETTLE_MS = 8_000;
 /** The More actions rows (once the top bar menu's) whose action presents a dialog or an alert over the chat. */
 // `sessionMenu`: the rows shared with the long-press menu, which open alerts and sheets of the screen
 // (screens/terminal-screen/use-session-menu-runner.tsx).
-const OPENS_OVER_SHEET = new Set(['promptEditor', 'disconnect', 'killSession', 'sessionMenu']);
+const OPENS_OVER_SHEET = new Set(['disconnect', 'killSession', 'sessionMenu']);
 
 /**
  * The queued Switch to Native toast: what gxserver's `switchSessionCliToAcp` answer says the switch

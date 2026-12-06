@@ -53,7 +53,8 @@ export type SessionMenuNode =
   | { tiles: string[] }
   | { row: string }
   | { separator: true }
-  | { more: SessionMenuNode[] }
+  | { more: SessionMenuNode[]; groups?: SessionMenuNode[] }
+  | { group: string; rows: SessionMenuNode[] }
   | { submenu: string; rows: SessionMenuNode[] };
 
 export type SessionMenuLayout = {
@@ -70,6 +71,11 @@ export type SessionMenuMake<T> = {
   tiles(items: T[]): T;
   /** The More submenu, or a named one (only called with at least one row). */
   more(label: string, icon: string, items: T[]): T;
+  /**
+   * A named group inside More (only the phone chat's: Write, Files and code, Chat; only called with at least one row).
+   * A menu without it reads More's flat rows instead.
+   */
+  group?(label: string, items: T[]): T;
   isSeparator(item: T): boolean;
 };
 
@@ -213,7 +219,8 @@ export function tidySeparators<T>(items: readonly T[], isSeparator: (item: T) =>
  * for it right now (none, one, or a block such as a coordinator's). Tiles become one quick row of the filled tiles,
  * More and a named submenu one submenu each of its filled rows (a named submenu left with one row shows that row
  * instead); any of them is left out when empty, and stray lines are dropped. A spot an older core's list lacks comes
- * from the bundled copy.
+ * from the bundled copy. A More with `groups` (the phone chat's, CDXC:ContextMenus 2026-12-06 in gx-core layout.rs) is
+ * made of `make.group`s when the menu has one; its flat `more` list is what older pages and other menus read.
  */
 export function assembleSessionMenu<T>(
   layout: SessionMenuLayout,
@@ -233,7 +240,21 @@ export function assembleSessionMenu<T>(
       return tiles.length === 0 ? [] : [make.tiles(tiles)];
     }
     if ('more' in node) {
-      const rows = rowsOf(node.more);
+      const group = make.group;
+      const rows =
+        node.groups !== undefined && group !== undefined
+          ? tidySeparators(
+              node.groups.flatMap((child): T[] => {
+                if ('row' in child) return fill(child.row);
+                if ('group' in child) {
+                  const items = child.rows.flatMap((row) => ('row' in row ? fill(row.row) : []));
+                  return items.length === 0 ? [] : [group(child.group, items)];
+                }
+                return [make.separator()];
+              }),
+              make.isSeparator,
+            )
+          : rowsOf(node.more);
       return rows.length === 0 ? [] : [make.more(layout.more.label, layout.more.icon, rows)];
     }
     if ('submenu' in node) {

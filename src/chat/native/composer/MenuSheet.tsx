@@ -6,7 +6,7 @@
  * agent mark), a `command` to run, `children` for a submenu (a pushed page here), the two
  * panel rows `accounts` (the Accounts & limits panel) and `context` (the context window panel), and `tiles`, the quick
  * row of the one session menu (session-menu/layout.ts): its rows side by side, each an icon over a label of up to two
- * lines. A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
+ * lines, and `grid` (with its `group` name), a heading over tiles four to a row (the phone chat's More). A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
  * session menus' shared map (session-menu/glyphs.tsx). A row with `confirm` asks "Are you sure?" in its own place
  * before its command runs (components/common/confirmInPlace.ts): the first tap changes its label and keeps the sheet
  * open.
@@ -138,8 +138,8 @@ function findSubmenu(rows: readonly MenuRow[], step: SubmenuStep): Page | null {
   for (const row of rows) {
     if (Array.isArray(row.children)) {
       candidates.push(row);
-    } else if (Array.isArray(row.tiles)) {
-      for (const tile of rowsOf(row.tiles)) {
+    } else if (Array.isArray(row.tiles) || Array.isArray(row.grid)) {
+      for (const tile of rowsOf(row.tiles ?? row.grid)) {
         if (Array.isArray(tile.children)) candidates.push(tile);
       }
     }
@@ -355,6 +355,16 @@ export function MenuRowView({
   const P = useTranscriptTheme();
   if (isTrue(row, 'separator')) return <View style={styles.separator} />;
   if (Array.isArray(row.tiles)) return <MenuTilesView tiles={rowsOf(row.tiles)} onRun={onRun} onOpen={onOpen} />;
+  if (Array.isArray(row.grid)) {
+    return (
+      <View>
+        <View style={styles.heading}>
+          <Text style={styles.headingText}>{str(row, 'group')}</Text>
+        </View>
+        <MenuTilesView tiles={rowsOf(row.grid)} onRun={onRun} onOpen={onOpen} columns={GRID_COLUMNS} />
+      </View>
+    );
+  }
   const accounts = obj(row.accounts);
   if (accounts !== null) return <AccountsPanel panel={accounts} onCommand={(command, keep) => onRun(command, keep)} />;
   const context = obj(row.context);
@@ -465,15 +475,51 @@ function menuRowSharedIcon(row: MenuRow, glyph: GlyphName | null, color: string,
  */
 const TILES_ICONS_ONLY_FONT_SCALE = 1.3;
 
-/** The quick row of tiles (Rename, Files & Links, Side Chat…): side by side, an icon over a label of up to two lines. */
+/**
+ * Tiles to a row in a group's grid (a `grid` row: the phone chat's More, CDXC:ContextMenus 2026-12-06 in gx-core
+ * layout.rs).
+ */
+const GRID_COLUMNS = 4;
+
+/**
+ * The quick row of tiles (Rename, Files & Links, Side Chat…): side by side, an icon over a label of up to two lines.
+ * With `columns`, a grid of that many tiles to a row, the last row keeping the same tile width.
+ */
 function MenuTilesView({
   tiles,
   onRun,
   onOpen,
+  columns,
 }: {
   tiles: MenuRow[];
   onRun: (command: MenuRow, keepOpen: boolean) => void;
   onOpen: (page: Page) => void;
+  columns?: number;
+}) {
+  const styles = useStyles();
+  if (columns === undefined) return <MenuTilesRow tiles={tiles} onRun={onRun} onOpen={onOpen} />;
+  const lines: MenuRow[][] = [];
+  for (let start = 0; start < tiles.length; start += columns) lines.push(tiles.slice(start, start + columns));
+  return (
+    <View style={styles.grid}>
+      {lines.map((line, index) => (
+        <MenuTilesRow key={index} tiles={line} onRun={onRun} onOpen={onOpen} pad={columns - line.length} />
+      ))}
+    </View>
+  );
+}
+
+function MenuTilesRow({
+  tiles,
+  onRun,
+  onOpen,
+  pad = 0,
+}: {
+  tiles: MenuRow[];
+  onRun: (command: MenuRow, keepOpen: boolean) => void;
+  onOpen: (page: Page) => void;
+  /** Empty places after the tiles, so a grid's short last row keeps its tiles' width. */
+  pad?: number;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -487,6 +533,7 @@ function MenuTilesView({
         const command = obj(tile.command);
         const disabled = isTrue(tile, 'disabled') || (children === null && command === null);
         const checked = tile.checked === true;
+        const badge = str(tile, 'badge');
         const glyph = glyphForIconPath(tile.iconPath);
         const icon =
           menuRowSharedIcon(tile, glyph, P.primary, 18) ??
@@ -516,9 +563,17 @@ function MenuTilesView({
                 {label}
               </Text>
             )}
+            {badge.length > 0 ? (
+              <View style={[styles.badge, styles.tileBadge]}>
+                <Text style={styles.badgeText}>{badge}</Text>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
+      {Array.from({ length: pad }, (_, index) => (
+        <View key={`pad:${index}`} style={styles.tileSpacer} />
+      ))}
     </View>
   );
 }
@@ -585,6 +640,10 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: P.controlPressed,
   },
   tileIconOnly: { paddingVertical: 12 },
+  grid: { paddingBottom: 2 },
+  // The tile's side padding too: Yoga adds padding on top of `flex: 1`, so without it a short row's tiles grew wider.
+  tileSpacer: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
+  tileBadge: { position: 'absolute', top: 6, right: 6 },
   tileChecked: { borderWidth: StyleSheet.hairlineWidth, borderColor: P.menuBorder },
   tilePressed: { opacity: 0.7 },
   tileLabel: { color: P.foreground, fontSize: 12, lineHeight: 15, textAlign: 'center' },

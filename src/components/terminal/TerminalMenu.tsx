@@ -1,7 +1,7 @@
 /**
  * The terminal screen's single header menu (⋯): the `phoneTerminal` spot of the one session menu
  * (packages/gx-core/src/sidebar_menu/layout.rs, read from the chat core by session-menu/layout.ts), filled with this
- * screen's own rows (Rename, Search Conversation, Prompt Editor, Sleep, Fork, the project's Files, Changes and Beads,
+ * screen's own rows (Rename, Search Conversation, Sleep, Fork, the project's Files, Changes and Beads,
  * Send & Attach File, New Terminal, Settings, Disconnect, Kill Session…) and with the rows it shares with the
  * long-press session menu (Coordinator, Mark Thread Done, Copy, Tag As, Link to, Postpone By, Close…), which
  * screens/sessions-screen/sidebar-menus.ts builds for the session on screen.
@@ -46,7 +46,6 @@ export type TerminalMenuActionId =
   | 'delayedActions'
   | 'fork'
   | 'fullReload'
-  | 'promptEditor'
   | 'sessionNote'
   | 'exportTranscript'
   | 'searchConversation'
@@ -110,11 +109,15 @@ export type TerminalMenuProps = {
   anchor?: MenuAnchor;
 };
 
-/** The places this menu fills itself (the layout's ids) and the screen action each runs. */
+/**
+ * The places this menu fills itself (the layout's ids) and the screen action each runs.
+ *
+ * CDXC:ContextMenus 2026-12-06 SEE-ALSO: packages/gx-core/src/sidebar_menu/layout.rs `phone_chat_more`, where the user
+ * took the Prompt Editor off the phone ("remove prompt editor from the phone fully"); don't bring its row back here.
+ */
 const OWN_ACTIONS: Readonly<Record<string, TerminalMenuActionId>> = {
   rename: 'rename',
   searchConversation: 'searchConversation',
-  promptEditor: 'promptEditor',
   sleep: 'sleep',
   fork: 'fork',
   fullReload: 'fullReload',
@@ -193,7 +196,6 @@ function terminalMenu(props: TerminalMenuProps, layout: SessionMenuLayout): Side
         // Delayed Send off on the computer (CDXC:DelayedSend 2026-11-28 in sessions/delayedActionsSwitch.ts).
         return agentActionsEnabled && delayedSendOnIn(summary) ? own(id) : [];
       case 'rename':
-      case 'promptEditor':
       case 'fullReload':
         return agentActionsEnabled ? own(id) : [];
       case 'sleep':

@@ -526,21 +526,107 @@
         "row": "tagAs"
       },
       {
+        "groups": [
+          {
+            "group": "Write",
+            "rows": [
+              {
+                "row": "stashPrompt"
+              },
+              {
+                "row": "skills"
+              },
+              {
+                "row": "voiceCall"
+              },
+              {
+                "row": "catchUp"
+              },
+              {
+                "row": "delayedSend"
+              },
+              {
+                "row": "note"
+              }
+            ]
+          },
+          {
+            "group": "Files and code",
+            "rows": [
+              {
+                "row": "files"
+              },
+              {
+                "row": "changes"
+              },
+              {
+                "row": "newTerminal"
+              },
+              {
+                "row": "branches"
+              }
+            ]
+          },
+          {
+            "group": "Chat",
+            "rows": [
+              {
+                "row": "fork"
+              },
+              {
+                "row": "switchAccount"
+              },
+              {
+                "row": "linkTo"
+              },
+              {
+                "row": "export"
+              },
+              {
+                "row": "fullReload"
+              },
+              {
+                "row": "sleep"
+              },
+              {
+                "row": "bringBackToParent"
+              },
+              {
+                "row": "closeAfterDone"
+              },
+              {
+                "row": "makeCoordinator"
+              },
+              {
+                "row": "postponeBy"
+              },
+              {
+                "row": "chatOptions"
+              }
+            ]
+          },
+          {
+            "separator": true
+          },
+          {
+            "row": "killSession"
+          }
+        ],
         "more": [
           {
-            "row": "sleep"
+            "separator": true
           },
           {
-            "row": "fork"
+            "row": "stashPrompt"
           },
           {
-            "row": "bringBackToParent"
+            "row": "skills"
           },
           {
-            "row": "fullReload"
+            "row": "voiceCall"
           },
           {
-            "row": "switchAccount"
+            "row": "catchUp"
           },
           {
             "row": "delayedSend"
@@ -552,36 +638,6 @@
             "separator": true
           },
           {
-            "row": "closeAfterDone"
-          },
-          {
-            "row": "export"
-          },
-          {
-            "row": "linkTo"
-          },
-          {
-            "row": "branches"
-          },
-          {
-            "row": "makeCoordinator"
-          },
-          {
-            "row": "postponeBy"
-          },
-          {
-            "separator": true
-          },
-          {
-            "row": "voiceCall"
-          },
-          {
-            "row": "promptEditor"
-          },
-          {
-            "row": "catchUp"
-          },
-          {
             "row": "files"
           },
           {
@@ -591,13 +647,46 @@
             "row": "newTerminal"
           },
           {
-            "row": "stashPrompt"
+            "row": "branches"
           },
           {
-            "row": "skills"
+            "separator": true
+          },
+          {
+            "row": "fork"
+          },
+          {
+            "row": "switchAccount"
+          },
+          {
+            "row": "linkTo"
+          },
+          {
+            "row": "export"
+          },
+          {
+            "row": "fullReload"
+          },
+          {
+            "row": "sleep"
+          },
+          {
+            "row": "bringBackToParent"
+          },
+          {
+            "row": "closeAfterDone"
+          },
+          {
+            "row": "makeCoordinator"
+          },
+          {
+            "row": "postponeBy"
           },
           {
             "row": "chatOptions"
+          },
+          {
+            "separator": true
           },
           {
             "row": "killSession"
@@ -806,8 +895,7 @@
       {
         "tiles": [
           "rename",
-          "searchConversation",
-          "promptEditor"
+          "searchConversation"
         ]
       },
       {

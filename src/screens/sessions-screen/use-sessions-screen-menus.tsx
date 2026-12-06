@@ -23,7 +23,7 @@ import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { isSessionChatSupportedAgent } from '../../chat/session-chat-helpers';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { loadCoordinatorPlaybook as loadPlaybook } from './CoordinatorPlaybookSheet';
-import { type ContextMenuItem } from '../../components/sessions/ContextMenu';
+import { type ContextMenuItem, type MenuAnchor } from '../../components/sessions/ContextMenu';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
@@ -44,6 +44,7 @@ import {
   LinkGlyph,
   ListGlyph,
   MessageCircleGlyph,
+  MoreGlyph,
   MessagePlusGlyph,
   NoteGlyph,
   PaletteGlyph,
@@ -1632,13 +1633,17 @@ export function useSessionsScreenMenus({
   };
 
   /**
-   * Header hamburger menu: app-level actions and Recent Projects, which moved
-   * here from its full-width sessions-list button. Machine-scoped actions are
-   * available only when the selected machine has the required data. Logout
-   * closes the app and its live connections, which only Android lets an app do.
+   * Header hamburger menu: the everyday rows, then More and Logout. Machine-scoped
+   * actions are available only when the selected machine has the required data.
+   * Logout closes the app and its live connections, which only Android lets an app do.
+   *
+   * CDXC:RemoteMachines 2026-12-06 DECISION:
+   * User (phone menus survey, Q669 B): "six everyday rows, the rest under More, then Logout". Sort & Filter (with
+   * Computers when every computer shows), Search Prompts, Add Project, Recent Projects and Settings stay on top; More
+   * holds Automations, Import from computer, Links, Send Bug / Feedback and Logs (`appMenuMoreItems`). The user chose
+   * knowingly to move Import from computer into More, superseding its place after Recent Projects (Q6017).
    */
-  const appMenuItems = (target: MachineRecord | null): ContextMenuItem[] => {
-    const automationsTarget = target ?? enabledMachines(useMachinesStore.getState())[0] ?? null;
+  const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [
       {
         kind: 'item',
@@ -1650,18 +1655,6 @@ export function useSessionsScreenMenus({
           if (target === null) return;
           setOverlay(NONE);
           navigation.navigate('FindPrompts', { machineId: target.id });
-        },
-      },
-      {
-        kind: 'item',
-        key: 'automations',
-        label: AutomationsCopy.menuLabel,
-        icon: <ClockGlyph size={14} color={menuIconColor} />,
-        disabled: automationsTarget === null,
-        onPress: () => {
-          if (automationsTarget === null) return;
-          setOverlay(NONE);
-          navigation.navigate('Automations', { machineId: automationsTarget.id });
         },
       },
     ];
@@ -1687,8 +1680,58 @@ export function useSessionsScreenMenus({
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       });
     }
-    // CDXC:ChatImport 2026-12-04 DECISION: the user picked "after recent projects" for the phone's Import from
-    // computer row (Q6017), shown only while a computer is picked, since the import runs on that computer.
+    items.push({
+      kind: 'item',
+      key: 'settings',
+      label: 'Settings',
+      icon: <SettingsGlyph size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        navigation.navigate('Settings');
+      },
+    });
+    items.push({
+      kind: 'item',
+      key: 'more',
+      label: 'More',
+      icon: <MoreGlyph size={14} color={menuIconColor} />,
+      submenu: true,
+      onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
+    });
+    if (Platform.OS === 'android') {
+      items.push({ kind: 'separator', key: 'sep-1' });
+      items.push({
+        kind: 'item',
+        key: 'logout',
+        label: 'Logout',
+        icon: <ExitGlyph size={14} color={menuIconColor} />,
+        destructive: true,
+        confirm: true,
+        onPress: () => void GhostexNative.quitApp(),
+      });
+    }
+    return items;
+  };
+
+  /** The ☰ menu's More (Q669 B, see `appMenuItems`): the rows used less often. */
+  const appMenuMoreItems = (target: MachineRecord | null): ContextMenuItem[] => {
+    const automationsTarget = target ?? enabledMachines(useMachinesStore.getState())[0] ?? null;
+    const items: ContextMenuItem[] = [
+      {
+        kind: 'item',
+        key: 'automations',
+        label: AutomationsCopy.menuLabel,
+        icon: <ClockGlyph size={14} color={menuIconColor} />,
+        disabled: automationsTarget === null,
+        onPress: () => {
+          if (automationsTarget === null) return;
+          setOverlay(NONE);
+          navigation.navigate('Automations', { machineId: automationsTarget.id });
+        },
+      },
+    ];
+    // CDXC:ChatImport 2026-12-06 DECISION: Import from computer is in the ☰ menu's More (Q669 B, chosen knowingly over
+    // its place after Recent Projects, Q6017), shown only while a computer is picked, since the import runs on that computer.
     if (target !== null) {
       items.push({
         kind: 'item',
@@ -1710,16 +1753,7 @@ export function useSessionsScreenMenus({
       submenu: true,
       onPress: () => setOverlay({ kind: 'links' }),
     });
-    items.push({
-      kind: 'item',
-      key: 'settings',
-      label: 'Settings',
-      icon: <SettingsGlyph size={14} color={menuIconColor} />,
-      onPress: () => {
-        setOverlay(NONE);
-        navigation.navigate('Settings');
-      },
-    });
+    items.push({ kind: 'separator', key: 'sep-help' });
     // CDXC:Feedback 2026-10-16 SEE-ALSO: the phone's place for Send Bug / Feedback (src/screens/FeedbackScreen.tsx).
     items.push({
       kind: 'item',
@@ -1731,7 +1765,7 @@ export function useSessionsScreenMenus({
         navigation.navigate('Feedback', target === null ? undefined : { machineId: target.id });
       },
     });
-    // CDXC:RemoteMachines 2026-11-12 DECISION: the user put Logs in the ☰ menu too (Q2737), once the Sessions status line that opened them went.
+    // CDXC:RemoteMachines 2026-11-12 DECISION: the user put Logs in the ☰ menu too (Q2737), once the Sessions status line that opened them went. Since Q669 B it is one level down, under More.
     items.push({
       kind: 'item',
       key: 'logs',
@@ -1739,18 +1773,6 @@ export function useSessionsScreenMenus({
       icon: <ListGlyph size={14} color={menuIconColor} />,
       onPress: () => setOverlay({ kind: 'logs' }),
     });
-    if (Platform.OS === 'android') {
-      items.push({ kind: 'separator', key: 'sep-1' });
-      items.push({
-        kind: 'item',
-        key: 'logout',
-        label: 'Logout',
-        icon: <ExitGlyph size={14} color={menuIconColor} />,
-        destructive: true,
-        confirm: true,
-        onPress: () => void GhostexNative.quitApp(),
-      });
-    }
     return items;
   };
 
@@ -2235,6 +2257,7 @@ export function useSessionsScreenMenus({
     parkedMenuItems,
     machineMenuItems,
     appMenuItems,
+    appMenuMoreItems,
     resolvePrimaryAgent,
     launchAgent,
     createProjectTerminal,

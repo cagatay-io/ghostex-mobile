@@ -1158,9 +1158,9 @@ export function sendSessionChatMessageCommand(
 }
 
 // ---------------------------------------------------------------------------
-// Synced composer draft (plan 016), read and written by the Prompt Editor
-// sheet. The chat screen itself reaches gxserver through the Rust chat core's
-// `session-chat-rpc` transport (src/chat/rust/transport.ts).
+// Session chat verbs the app's own screens run. The chat screen itself reaches
+// gxserver through the Rust chat core's `session-chat-rpc` transport
+// (src/chat/rust/transport.ts).
 // ---------------------------------------------------------------------------
 
 /**
@@ -1179,34 +1179,6 @@ function inlineTextFlag(name: string, value: string): string {
 /** The skills the session's agent has installed, Ghostex's marked: `ghostex read-session-chat-skills …`. */
 export function readSessionChatSkillsCommand(sessionId: string, projectId: string): string {
   return `ghostex read-session-chat-skills ${sessionChatSelector(sessionId, projectId)} --json`;
-}
-
-/** Read the queue and the synced draft: `ghostex read-session-chat-queue …`. */
-export function readSessionChatQueueCommand(sessionId: string, projectId: string): string {
-  return `ghostex read-session-chat-queue ${sessionChatSelector(sessionId, projectId)} --json`;
-}
-
-/**
- * Publish the unsent composer draft for every other client of this session.
- * An EMPTY `content` is how a draft is cleared, so it is valid input; the
- * `clientId` comes back as the draft's `originClientId` so the writer can
- * ignore its own echo.
- */
-export function setSessionChatDraftCommand(
-  sessionId: string,
-  projectId: string,
-  content: string,
-  clientId: string,
-  draftVersion?: unknown,
-): string {
-  const trimmedClientId = clientId.trim();
-  if (trimmedClientId.length === 0) {
-    throw new Error('Ghostex chat draft client id is required.');
-  }
-  return (
-    `ghostex set-session-chat-draft ${sessionChatSelector(sessionId, projectId)}` +
-    ` ${inlineTextFlag('--content', content)} ${inlineTextFlag('--client-id', trimmedClientId)}${draftVersionFlag(draftVersion)} --json`
-  );
 }
 
 /**

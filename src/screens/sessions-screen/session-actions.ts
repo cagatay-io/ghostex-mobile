@@ -99,6 +99,8 @@ export type Overlay =
   | { kind: 'machinePicker'; purpose: 'select' | 'addProject' }
   /** Header hamburger: Search Prompts, Settings, Logout; at its button on the iPhone Duo (`anchor`). */
   | { kind: 'appMenu'; anchor?: MenuAnchor }
+  /** The ☰ menu's More: Automations, Import from computer, Links, Send Bug / Feedback, Logs. */
+  | { kind: 'appMenuMore'; anchor?: MenuAnchor }
   /** The desktop's More › Sort & Filter: how the list is organized (synced) and the tag filter (this phone's). */
   | { kind: 'sortFilter' }
   /** Sort & Filter › Show only tagged: the Project list's tag filter rows (./sort-filter-tags.tsx). */
