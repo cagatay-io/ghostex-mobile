@@ -6,7 +6,7 @@
  *
  * CDXC:Sidebar 2026-12-06 DECISION:
  * User (phone menus survey, Q668 B): "pick the computer first". With more than one computer a segmented strip under the
- * search picks the computer (the one the most recent project starts on), and the list shows that computer's projects
+ * search picks the computer (the chat's own, else the one the most recent project starts on), and the list shows that computer's projects
  * only, one line each, with no computer names in the rows. A computer that isn't connected stays in the strip and says
  * so instead of a list. Searching looks on every computer: matches on the picked computer first, then "On other
  * computers" with the computer's name at the right of each row; tapping one takes the project on that computer.
@@ -53,6 +53,7 @@ export function ProjectPickerSheet({
   choices,
   title = 'Move to project',
   newChat = null,
+  computer: startComputer = null,
   onClose,
   onDismissed,
   onPick,
@@ -65,6 +66,8 @@ export function ProjectPickerSheet({
    * projects with the message icon, on the picked computer like a project.
    */
   newChat?: UnifiedProjectChoice | null;
+  /** The computer the strip starts on (the chat's own), when it is one of the choices' computers. */
+  computer?: string | null;
   onClose: () => void;
   /** iOS: the sheet finished going away (`Sheet`). */
   onDismissed?: () => void;
@@ -100,12 +103,13 @@ export function ProjectPickerSheet({
     }
     return [...seen.values()];
   }, [choices, newChat]);
-  // The computer the most recent project starts on, else the first connected one.
+  // The chat's own computer, else the one the most recent project starts on, else the first connected one.
   const defaultComputer = useMemo(() => {
+    if (startComputer !== null && computers.some((item) => item.machineId === startComputer)) return startComputer;
     const first = choices[0]?.machines[choices[0].selected];
     if (first !== undefined) return first.machineId;
     return (computers.find((computer) => computer.connected) ?? computers[0])?.machineId ?? null;
-  }, [choices, computers]);
+  }, [choices, computers, startComputer]);
   const several = computers.length > 1;
   const shownComputer = several ? (pickedComputer ?? defaultComputer) : null;
   const computer = computers.find((item) => item.machineId === shownComputer) ?? null;

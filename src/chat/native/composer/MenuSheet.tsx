@@ -641,7 +641,8 @@ const useStyles = themedStyles((P) => ({
   },
   tileIconOnly: { paddingVertical: 12 },
   grid: { paddingBottom: 2 },
-  tileSpacer: { flex: 1, minWidth: 0 },
+  // The tile's side padding too: Yoga adds padding on top of `flex: 1`, so without it a short row's tiles grew wider.
+  tileSpacer: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
   tileBadge: { position: 'absolute', top: 6, right: 6 },
   tileChecked: { borderWidth: StyleSheet.hairlineWidth, borderColor: P.menuBorder },
   tilePressed: { opacity: 0.7 },

@@ -1304,14 +1304,14 @@ export function NativeComposer({
             visible={projectChoices !== null}
             title="Choose a project"
             choices={projectChoices ?? []}
+            computer={effectiveMachineId || null}
             onClose={() => setProjectChoices(null)}
             onPick={(choice, machineIndex) => {
               setProjectChoices(null);
-              const ownProject = choice.machines.some(
-                (machine) => machine.machineId === effectiveMachineId && machine.projectId === effectiveProjectId,
-              );
-              if (ownProject && machineIndex === choice.selected) return;
               const picked = choice.machines[machineIndex];
+              // The chat's own project on its own computer: nothing to change. (The sheet hands over the choice
+              // with `selected` set to the picked computer, so `selected` can't tell a pick on another computer.)
+              if (picked?.machineId === effectiveMachineId && picked.projectId === effectiveProjectId) return;
               if (picked !== undefined && picked.connected) {
                 setPendingTargetHere({
                   repoKey: choice.repoKey,
