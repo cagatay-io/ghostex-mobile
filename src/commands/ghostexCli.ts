@@ -292,6 +292,19 @@ export function chiefNewChatCommand(): string {
   return 'ghostex chief new-chat --json';
 }
 
+/**
+ * Settings > Themes' Design a theme: opens Chief with the theme-design request (server/src/chief/theme_design.rs). An
+ * older computer answers "Unknown chief command".
+ */
+export function chiefDesignThemeCommand(): string {
+  return 'ghostex chief design-theme --json';
+}
+
+/** Who would draw a designed theme's artwork on the computer (`artist`, `note`), for the Themes AI card. */
+export function chiefThemeArtistCommand(): string {
+  return 'ghostex chief theme-artist --json';
+}
+
 /** Turns the computer's "Ask before New Chat" off (the confirm's Don't ask again). */
 export function chiefStopAskingCommand(): string {
   return 'ghostex settings set chiefConfirmNewChat false --json';
