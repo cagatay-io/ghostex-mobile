@@ -67,6 +67,7 @@ import {
   pageIdOfPath,
   readPageMessage,
   resendScript,
+  setThemeScript,
 } from './pageSheetScript';
 import { AlertOutlet, closeOrCancelAlert } from '../../../components/common/dialog/AlertHost';
 import { showAlert } from '../../../components/common/dialog/alert';
@@ -135,13 +136,26 @@ const withoutFragment = (url: string): string => url.split('#')[0] ?? url;
 const PAGE_LINK_PATH = /^\/visual\/[0-9a-f]{32}\/link\?/u;
 
 /**
+ * `path` asking the page for no Dark / Light switch of its own, which the sheet's ⋯ menu holds
+ * (`?gx-theme-menu=1`, server/src/visual_pages/serve.rs `THEME_MENU_QUERY`). A gxserver from
+ * before it ignores the query and keeps the switch on the page.
+ */
+function withThemeMenuQuery(path: string): string {
+  const hash = path.indexOf('#');
+  const base = hash < 0 ? path : path.slice(0, hash);
+  const fragment = hash < 0 ? '' : path.slice(hash);
+  if (/[?&]gx-theme-menu=1(&|$)/u.test(base)) return path;
+  return `${base}${base.includes('?') ? '&' : '?'}gx-theme-menu=1${fragment}`;
+}
+
+/**
  * The page through the phone's forward on `localPort`, in the chat's theme. `gx-floating=1`: the
  * page closes itself once its answers are sent, as in the desktop's window. `gx-controls=right`
  * and `gx-controls-inset` align floating page chips (`.gx-outside-bar`) with the visual right edge
  * of the sheet's Close `×` glyph.
  */
 function sheetUri(page: ComputerAddress, localPort: number): string {
-  const themed = withPageTheme(page.path, chatIsLightNow() ? 'light' : 'dark');
+  const themed = withPageTheme(withThemeMenuQuery(page.path), chatIsLightNow() ? 'light' : 'dark');
   const separator = themed.includes('#') ? '&' : '#';
   return localPreviewUrl(
     page.scheme,
@@ -212,6 +226,9 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
   const [pictures, setPictures] = useState<ImageViewerList | null>(null);
   const [armed, setArmed] = useState(false);
   const [changed, setChanged] = useState(false);
+  /** The page's theme while the reader may switch it (the ⋯ menu's Dark and Light), as the page says. */
+  const [pageTheme, setPageTheme] = useState<'dark' | 'light' | null>(null);
+  useEffect(() => setPageTheme(null), [pageId]);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
   const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
@@ -518,6 +535,7 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
       else if (message.type === 'sendEnded') sendingRef.current = null;
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
+      else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
       else close();
     },
     [askDictation, close, receiveBlurredArt],
@@ -611,7 +629,12 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
                 starred: starredPages?.includes(pageId) ?? false,
                 shared: canShare ? sharedPages.has(pageId) : null,
                 title,
+                theme: pageTheme,
               })}
+              onTheme={(theme) => {
+                webviewRef.current?.injectJavaScript(setThemeScript(theme));
+                setPageTheme(theme);
+              }}
               dispatch={chat.dispatch}
               color={P.primary}
               onSnoozed={close}
