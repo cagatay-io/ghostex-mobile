@@ -207,12 +207,15 @@ struct StateLabel: View {
   var dimmed: Bool = false
   var weight: Font.Weight = .medium
   var text: String? = nil
+  /// Tabular digits; false where the set draws proportional ones (`LineRowView.Style.tabular`).
+  var tabular: Bool = true
   let palette: BoardPalette
 
   var body: some View {
     HStack(spacing: gap) {
       StatusDot(color: palette.dot(status), size: dot).opacity(dimmed ? 0.45 : 1)
-      BoardLine(text ?? status.word, size: size, weight: weight, lineHeight: lineHeight, color: palette.text)
+      BoardLine(
+        text ?? status.word, size: size, weight: weight, lineHeight: lineHeight, color: palette.text, tabular: tabular)
     }
     .fixedSize()
     .gxTag("st")
@@ -238,6 +241,10 @@ struct LineRowView: View {
     /// nil: the time's own width ("since 10:31" in the large card).
     var timeWidth: CGFloat?
     var rowWidth: Double
+    /// Tabular digits in the row's texts. The large card's row draws proportional ones, as the set computes them
+    /// (its `font` shorthand resets the surface's `tabular-nums`): tabular "Approval 1/3" and "since 10:31" take
+    /// 6 pt more and would cut the title.
+    var tabular: Bool = true
   }
 
   let session: GhostexBoardSession
@@ -256,11 +263,12 @@ struct LineRowView: View {
       AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         BoardLine(session.name, size: style.nameSize, weight: idle ? .medium : .semibold, lineHeight: style.nameLine,
-          color: idle ? palette.secondary : palette.text)
+          color: idle ? palette.secondary : palette.text, tabular: style.tabular)
           .layoutPriority(1)
           .gxTag("name")
         if showsProject || idle {
-          BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary)
+          BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary,
+            tabular: style.tabular)
             .gxTag("proj")
         }
       }
@@ -268,12 +276,13 @@ struct LineRowView: View {
       if !idle {
         if let position {
           StateLabel(status: session.status, size: style.positionSize, lineHeight: 14, dot: 7, gap: 4,
-            weight: .semibold, text: position, palette: palette)
+            weight: .semibold, text: position, tabular: style.tabular, palette: palette)
         } else {
           StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
-            dimmed: session.lastKnown, palette: palette)
+            dimmed: session.lastKnown, tabular: style.tabular, palette: palette)
         }
-        BoardLine(time ?? "", size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary)
+        BoardLine(time ?? "", size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary,
+          tabular: style.tabular)
           .frame(width: style.timeWidth, alignment: .trailing)
           .fixedSize(horizontal: style.timeWidth == nil, vertical: false)
           .gxTag("time")
@@ -707,7 +716,7 @@ struct LargeBoard: View {
         session: session,
         style: LineRowView.Style(
           height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
-          stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314),
+          stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
         position: page.positionLabel, time: session.since.map { "since \(BoardTime.clock($0))" }, palette: palette)
       CommandLines(lines: lines[min(part, lines.count - 1)], size: 12, lineHeight: 15, palette: palette)
         .padding(.top, 3)
