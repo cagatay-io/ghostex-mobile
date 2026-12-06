@@ -8,9 +8,9 @@ import WidgetKit
 #endif
 
 // The Live Activity of the approved design: the Lock Screen card (364 / 371 / 338 × ≤ 160 pt),
-// the expanded island (364 × ≤ 160 pt), compact (230 × 37), minimal (37), and while the island is limited in width the
-// iPhone Duo block where it fits, else the filled 28 pt points (sizes of the Duo block are assumptions of the set until
-// a device check). The same board, header, pager, rows and approval card as the widgets (`GhostexBoardParts.swift`).
+// the expanded island (364 × ≤ 160 pt), compact (its two places as 28 pt circles, in portrait as while the island is
+// limited in width), minimal (37; while limited in width a 28 pt circle). The same board, header, pager, rows and
+// approval card as the widgets (`GhostexBoardParts.swift`).
 
 // MARK: - Board from the content state
 
@@ -609,25 +609,11 @@ struct ActivityIsland {
   var expandedTrailing: some View { expanded.trailing }
   var expandedBottom: some View { expanded.bottom }
 
-  var compactLeading: some View {
-    IslandWidthReader { limited in
-      if limited {
-        LimitedWidthIsland(board: board, region: .leading)
-      } else {
-        CompactWing(counts: board.urgentCounts, leading: true)
-      }
-    }
-  }
+  /// The compact island draws its two places as 28 pt circles in every state, in portrait as while the island is
+  /// limited in width: one rule for every compact island (`LimitedWidthIsland`).
+  var compactLeading: some View { LimitedWidthIsland(board: board, region: .leading) }
 
-  var compactTrailing: some View {
-    IslandWidthReader { limited in
-      if limited {
-        LimitedWidthIsland(board: board, region: .trailing)
-      } else {
-        CompactWing(counts: board.passiveCounts, leading: false)
-      }
-    }
-  }
+  var compactTrailing: some View { LimitedWidthIsland(board: board, region: .trailing) }
 
   var minimal: some View {
     IslandWidthReader { limited in
@@ -728,38 +714,6 @@ struct IslandSubdots: View {
   }
 }
 
-/// One wing of the compact island (52 × 31): the urgent groups on the leading wing, waiting and working on the
-/// trailing one; three or more groups wrap as Layout A (2 + 1, centred). No group: the Ghostex mark.
-struct CompactWing: View {
-  let counts: [(status: GhostexSessionStatus, count: Int)]
-  let leading: Bool
-
-  var body: some View {
-    Group {
-      if counts.isEmpty {
-        GhostexLogo(size: 14, radius: 3.5)
-      } else if counts.count >= 3 {
-        VStack(spacing: 1.5) {
-          chips(Array(counts.prefix(2)))
-          chips(Array(counts.dropFirst(2)))
-        }
-      } else {
-        chips(counts)
-      }
-    }
-    .frame(width: 52, height: 31, alignment: counts.count >= 3 ? .center : (leading ? .leading : .trailing))
-    .gxTag("di-wing")
-  }
-
-  private func chips(_ items: [(status: GhostexSessionStatus, count: Int)]) -> some View {
-    HStack(spacing: counts.count >= 3 ? 3 : 4) {
-      ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-        IslandChip(status: item.status, count: item.count, size: 9.5, lineHeight: 11, dot: 5, gap: 1.5)
-      }
-    }
-  }
-}
-
 /// The minimal island (37 pt circle): one group, two stacked, three or four in a 2 × 2 grid, five as the top count
 /// with four status dots (`.g1`, `.g2`, `.g4`, `.g5`).
 struct MinimalIsland: View {
@@ -802,7 +756,7 @@ struct MinimalIsland: View {
   }
 }
 
-/// A 28 pt circle of the width-limited island (drawn with its grey guide line); the Ghostex mark when it has no
+/// A 28 pt circle of the compact island (drawn with its grey guide line); the Ghostex mark when it has no
 /// group. A place of the island (`side`) holds at most two colour groups, stacked, every number at the island's one
 /// size; a group from 1000 on shows only its dot. The minimal circle holds one or two counts, or the top count with
 /// status dots for three or more.
@@ -857,166 +811,38 @@ struct LimitedCircle: View {
   }
 }
 
-// MARK: - Width-limited island: the iPhone Duo block where it fits, else the 28 pt points
+// MARK: - The compact island's places: the 28 pt circles
 
-/// The island while iOS reports it limited in width (`isDynamicIslandLimitedInWidth`: the iPhone Duo's vertical island,
-/// and a regular iPhone in landscape or beside a second activity; iOS tells them apart by no value, so both draw the
-/// same). Leading and minimal draw the set's Duo block, every count in one block, where a concrete proposal holds it
-/// (chosen only by the size iOS proposes; a proposal without a concrete, finite width or height gives no proof that a
-/// block fits). Otherwise the two places hold the colour groups by rank (`limitedPlaces`): the leading place the most
-/// urgent, the trailing place the next, at most two in each, red the sum of approvals and errors; with one group the
-/// trailing place draws nothing (an empty view, which the system hides), with none both draw the Ghostex mark. The
-/// minimal circle keeps every count.
+/// The compact island's two places, in portrait as while iOS reports the island limited in width
+/// (`isDynamicIslandLimitedInWidth`: the iPhone Duo's vertical island, and a regular iPhone in landscape or beside a
+/// second activity), and the minimal circle while limited in width. Every place draws its 28 pt circle, whatever size
+/// iOS offers it. The two places hold the colour groups by rank (`limitedPlaces`): the leading place the most urgent,
+/// the trailing place the next, at most two in each, red the sum of approvals and errors; with one group the trailing
+/// place draws nothing (an empty view, which the system hides), with none both draw the Ghostex mark. The minimal
+/// circle keeps every count.
 struct LimitedWidthIsland: View {
   enum Region { case leading, trailing, minimal }
   let board: GhostexBoard
   let region: Region
 
   var body: some View {
+    let places = board.limitedPlaces
     switch region {
     case .trailing:
-      let places = board.limitedPlaces
       if places.second.isEmpty && !places.first.isEmpty {
         EmptyView()
       } else {
         LimitedCircle(groups: places.second, form: .side, numberSize: places.numberSize)
       }
-    case .leading, .minimal:
-      let counts = board.countList
-      ConcreteProposal {
-        ViewThatFits(in: [.horizontal, .vertical]) {
-          ForEach(DuoBlock.candidates.indices, id: \.self) { index in
-            DuoBlock(counts: counts, form: DuoBlock.candidates[index].form, size: DuoBlock.candidates[index].size)
-          }
-          if region == .leading {
-            let places = board.limitedPlaces
-            LimitedCircle(groups: places.first, form: .side, numberSize: places.numberSize)
-          } else {
-            LimitedCircle(groups: counts.map { IslandGroup(status: $0.status, count: $0.count) }, form: .minimal)
-          }
-        }
-      }
+    case .leading:
+      LimitedCircle(groups: places.first, form: .side, numberSize: places.numberSize)
+    case .minimal:
+      LimitedCircle(groups: board.countList.map { IslandGroup(status: $0.status, count: $0.count) }, form: .minimal)
     }
   }
 }
 
-/// Hands its content the proposal with every unspecified or non-finite axis as zero: `ViewThatFits` would otherwise
-/// take its first candidate for an unspecified proposal, where nothing shows that it fits, and an infinite axis
-/// (`.infinity`, SwiftUI's maximum-size query) holds every candidate without being room the region has; at zero none
-/// fits, so the last one (the points) is drawn.
-private struct ConcreteProposal: Layout {
-  private func concrete(_ proposal: ProposedViewSize) -> ProposedViewSize {
-    func axis(_ value: CGFloat?) -> CGFloat { value.flatMap { $0.isFinite ? $0 : nil } ?? 0 }
-    return ProposedViewSize(width: axis(proposal.width), height: axis(proposal.height))
-  }
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    subviews.first?.sizeThatFits(concrete(proposal)) ?? .zero
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    subviews.first?.place(
-      at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
-  }
-}
-
-/// A Duo block at the size the set draws it, which is also the size it is chosen by: portrait 42 pt wide for one or
-/// two groups and 56 pt for more (the set's unfolded Duo: 44 / 60), landscape 36 pt (38), as tall as the set's line
-/// heights and room above and below make it. The size variants name the set's screens; which one is drawn follows
-/// only the proposal.
-struct DuoBlock: View {
-  enum Form { case portrait, landscape }
-  enum Size { case unfolded, folded }
-  let counts: [(status: GhostexSessionStatus, count: Int)]
-  let form: Form
-  let size: Size
-
-  /// In the order they are tried: the larger first, portrait before landscape.
-  static let candidates: [(form: Form, size: Size)] = [
-    (.portrait, .unfolded), (.portrait, .folded), (.landscape, .unfolded), (.landscape, .folded),
-  ]
-
-  var width: CGFloat {
-    switch form {
-    case .portrait: return counts.count >= 3 ? (size == .unfolded ? 60 : 56) : (size == .unfolded ? 44 : 42)
-    case .landscape: return size == .unfolded ? 38 : 36
-    }
-  }
-
-  /// The set's height, from its line heights without pixel rounding: portrait rows of 11 pt, 3 pt apart, the mark
-  /// 13 pt; landscape lines of 9.5 pt, 2.5 pt apart, the mark 12 pt; 10 pt room above and below (11 pt in the unfolded
-  /// portrait). Drawn lines round up to whole pixels, so the content may pass it by a sixth of a point per line.
-  var height: CGFloat {
-    let groups = counts.count
-    switch form {
-    case .portrait:
-      let rows = groups <= 2 ? groups : (groups + 1) / 2
-      let content = groups <= 1 ? 13 + CGFloat(groups) * (3 + 11) : CGFloat(rows) * 11 + CGFloat(rows - 1) * 3
-      return content + 2 * (size == .unfolded ? 11 : 10)
-    case .landscape:
-      let lines = CGFloat(groups) * 9.5 + CGFloat(max(0, groups - 1)) * 2.5
-      return (groups <= 1 ? 12 + (groups == 1 ? 2.5 + lines : 0) : lines) + 2 * 10
-    }
-  }
-
-  var body: some View {
-    Group {
-      switch form {
-      case .portrait: DuoPortraitBlock(counts: counts)
-      case .landscape: DuoLandscapeBlock(counts: counts)
-      }
-    }
-    .frame(width: width, height: height)
-    .gxTag("di-duo-block")
-  }
-}
-
-/// The Duo's vertical island in portrait: one block, no inner circles, no divider; 1–2 groups stacked (one group with
-/// the mark above it, no group the mark alone), three as Layout A, four as 2 × 2, five as 2 + 2 + 1.
-struct DuoPortraitBlock: View {
-  let counts: [(status: GhostexSessionStatus, count: Int)]
-
-  var body: some View {
-    VStack(spacing: 3) {
-      if counts.count <= 1 {
-        GhostexLogo(size: 13, radius: 3)
-        if let only = counts.first { chip(only) }
-      } else if counts.count == 2 {
-        ForEach(Array(counts.enumerated()), id: \.offset) { _, item in chip(item) }
-      } else {
-        ForEach(Array(stride(from: 0, to: counts.count, by: 2)), id: \.self) { start in
-          HStack(spacing: 4) {
-            ForEach(Array(counts[start..<min(start + 2, counts.count)].enumerated()), id: \.offset) { _, item in chip(item) }
-          }
-          .gxTag("di-row")
-        }
-      }
-    }
-    .gxTag("di-duo-u")
-  }
-
-  private func chip(_ item: (status: GhostexSessionStatus, count: Int)) -> some View {
-    IslandChip(status: item.status, count: item.count, size: 9.5, lineHeight: 11, dot: 5, gap: 1.5)
-  }
-}
-
-/// The Duo's vertical island in landscape: one narrow block, every group in one column (8.5 pt); the mark above one
-/// group, or alone without any.
-struct DuoLandscapeBlock: View {
-  let counts: [(status: GhostexSessionStatus, count: Int)]
-
-  var body: some View {
-    VStack(spacing: 2.5) {
-      if counts.count <= 1 { GhostexLogo(size: 12, radius: 3) }
-      ForEach(Array(counts.enumerated()), id: \.offset) { _, item in
-        IslandChip(status: item.status, count: item.count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5)
-      }
-    }
-    .gxTag("di-duo-u")
-  }
-}
-
-/// A colour group of the width-limited island: one dot colour and the number of sessions it stands for.
+/// A colour group of the compact island's places: one dot colour and the number of sessions it stands for.
 struct IslandGroup {
   let status: GhostexSessionStatus
   let count: Int
@@ -1031,11 +857,7 @@ struct IslandGroup {
 }
 
 extension GhostexBoard {
-  /// The compact island's wings: urgent groups lead, waiting and working trail.
-  var urgentCounts: [(status: GhostexSessionStatus, count: Int)] { countList.filter { $0.status.isUrgent } }
-  var passiveCounts: [(status: GhostexSessionStatus, count: Int)] { countList.filter { !$0.status.isUrgent } }
-
-  /// The width-limited island's colour groups in rank order: red (approvals and errors as one group, their sum), pink
+  /// The compact island's colour groups in rank order: red (approvals and errors as one group, their sum), pink
   /// (questions), light blue (waiting), amber (working); a group without sessions is left out.
   var colourGroups: [IslandGroup] {
     let counts = countList
@@ -1054,7 +876,7 @@ extension GhostexBoard {
     return groups
   }
 
-  /// The two places of the width-limited island: one group in the first; two, one in each; three, the first two in
+  /// The two places of the compact island: one group in the first; two, one in each; three, the first two in
   /// the first and the third in the second; four, two in each. Never more than two in a place, the more urgent first.
   /// One number size for both: 8.5 pt, and 7 pt for every number while any group counts 100 or more.
   var limitedPlaces: (first: [IslandGroup], second: [IslandGroup], numberSize: CGFloat) {
