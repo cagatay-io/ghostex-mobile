@@ -99,7 +99,16 @@ export function pageMenuRows(
     shared,
     title = '',
     url = '',
-  }: { snooze: boolean; starred: boolean; shared: boolean | null; title?: string; url?: string },
+    theme = null,
+  }: {
+    snooze: boolean;
+    starred: boolean;
+    shared: boolean | null;
+    title?: string;
+    url?: string;
+    /** The page's theme while the reader may switch it; `null` leaves Dark and Light out. */
+    theme?: 'dark' | 'light' | null;
+  },
 ): MenuRow[] {
   const id = /^[0-9a-f]{32}$/iu.test(pageId) ? pageId : pageIdOfUrl(url);
   const link = id.length > 0 ? pageLink(title, id) : '';
@@ -108,9 +117,31 @@ export function pageMenuRows(
     ...(snooze ? [snoozeRow(pageId)] : []),
     starRow(pageId, starred),
     ...(link.length > 0 ? referenceRows(link, link) : []),
+    // The page's Dark / Light switch lives here, not on the page (CDXC:SessionChat 2026-12-06
+    // DECISION in server/src/visual_pages/kit.rs; the desktop's page window menu has the same rows).
+    ...(theme !== null ? themeRows(theme) : []),
     { heading: true, label: 'Share' },
     ...(shared !== null ? [shareLinkRow(shared)] : []),
     ...pageRows(pageId),
+  ];
+}
+
+/** A page's Dark and Light, ticked on the page's theme. */
+export function themeRows(theme: 'dark' | 'light'): MenuRow[] {
+  return [
+    { heading: true, label: 'Theme' },
+    {
+      label: 'Dark',
+      iconPath: 'modals/settings/moon.svg',
+      checked: theme === 'dark',
+      command: { local: 'pageTheme', theme: 'dark' },
+    },
+    {
+      label: 'Light',
+      iconPath: 'modals/settings/sun.svg',
+      checked: theme === 'light',
+      command: { local: 'pageTheme', theme: 'light' },
+    },
   ];
 }
 
@@ -125,6 +156,7 @@ export function CardMoreMenu({
   onSnoozed,
   onShare,
   onReferenced,
+  onTheme,
   size = 18,
 }: {
   rows: MenuRow[];
@@ -133,6 +165,8 @@ export function CardMoreMenu({
   onSnoozed?: () => void;
   onShare?: () => void;
   onReferenced?: () => void;
+  /** Dark or Light was picked (`themeRows`). */
+  onTheme?: (theme: 'dark' | 'light') => void;
   size?: number;
 }) {
   const [open, setOpen] = useState(false);
@@ -182,6 +216,10 @@ export function CardMoreMenu({
           if (command.local === 'appendToDraft') {
             if (typeof command.text === 'string') dispatch({ type: 'appendToDraft', text: command.text, inline: true });
             onReferenced?.();
+            return;
+          }
+          if (command.local === 'pageTheme') {
+            onTheme?.(command.theme === 'light' ? 'light' : 'dark');
             return;
           }
           if (command.local === 'importAnswers') {

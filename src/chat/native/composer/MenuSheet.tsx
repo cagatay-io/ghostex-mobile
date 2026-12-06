@@ -77,6 +77,7 @@ const KNOWN_GLYPHS = new Set<string>([
   'file-export',
   'git-branch',
   'moon',
+  'sun',
   'switch-horizontal',
   'maximize',
   'minimize',
