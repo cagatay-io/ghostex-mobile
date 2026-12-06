@@ -191,8 +191,13 @@ struct LockRow: View {
         StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
           dimmed: session.lastKnown, palette: palette)
       }
+      // The set's time column (`.row.lk .time`: a fixed width, text-align end, no clipping): a time that fits stands
+      // flush right in it; a longer one ("1h 2m") is drawn whole from the column's start and runs past its end.
       clock.text(session, size: 11, palette: palette)
-        .frame(width: style.timeWidth, alignment: .trailing)
+        .fixedSize()
+        .frame(minWidth: style.timeWidth, alignment: .trailing)
+        .fixedSize()
+        .frame(width: style.timeWidth, alignment: .leading)
         .gxTag("time")
     }
     .frame(height: style.height)
@@ -462,13 +467,15 @@ struct ExpandedIsland {
     case .approval(let session, _, _, let part, _, _, _):
       ApprovalCardBody(
         session: session, part: part, page: plan.page, width: contentWidth,
-        row: .islandCard,
+        row: duo ? duoStyle(.islandCard) : .islandCard,
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
         actions: actions, topPadding: 2)
     case .rows(let active, _):
       VStack(spacing: 0) {
         ForEach(Array(active.enumerated()), id: \.offset) { _, session in
-          LockRow(session: session, style: duo ? Self.duoRow : .island, position: nil, clock: clock, palette: palette)
+          LockRow(
+            session: session, style: duo ? duoStyle(Self.duoRow) : .island, position: nil, clock: clock,
+            palette: palette)
         }
       }
       .gxTag("rows")
@@ -490,8 +497,16 @@ struct ExpandedIsland {
   }
 
   static let duoRow = LockRow.Style(
-    height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14,
-    rowWidth: 332)
+    height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5,
+    stateLine: 14)
+
+  /// A Duo row judged at the set's row width (`row_avail_w`: the island's width less 32 pt, 332 folded and 339
+  /// unfolded), so whether its project fits follows the width the island has.
+  private func duoStyle(_ style: LockRow.Style) -> LockRow.Style {
+    var style = style
+    style.rowWidth = Double(width) - 32
+    return style
+  }
 
   /// The whole card as the set draws it, for the geometry audit and the screenshots (the system draws the island's
   /// shape and places the regions on the device).
@@ -679,6 +694,8 @@ struct IslandChip: View {
   let lineHeight: CGFloat
   let dot: CGFloat
   let gap: CGFloat
+  /// What VoiceOver reads; by default the count and its state's word.
+  var label: String? = nil
 
   var body: some View {
     HStack(spacing: gap) {
@@ -691,7 +708,7 @@ struct IslandChip: View {
     .fixedSize()
     .gxTag("di-c")
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("\(count) \(status.word)"))
+    .accessibilityLabel(Text(label ?? "\(count) \(status.word)"))
   }
 }
 
@@ -785,33 +802,37 @@ struct MinimalIsland: View {
   }
 }
 
-/// A 28 pt circle of the width-limited island (drawn with its grey guide line): one or two counts, or the
-/// top count with status dots for three or more; the Ghostex mark when the side has no group.
+/// A 28 pt circle of the width-limited island (drawn with its grey guide line); the Ghostex mark when it has no
+/// group. A place of the island (`side`) holds at most two colour groups, stacked, every number at the island's one
+/// size; a group from 1000 on shows only its dot. The minimal circle holds one or two counts, or the top count with
+/// status dots for three or more.
 struct LimitedCircle: View {
   enum Form { case side, minimal }
-  let counts: [(status: GhostexSessionStatus, count: Int)]
+  let groups: [IslandGroup]
   let form: Form
+  /// The side's number size, the same for every number of the island (`GhostexBoard.limitedPlaces`).
+  var numberSize: CGFloat = 8.5
 
   var body: some View {
     Group {
-      if counts.isEmpty {
+      if groups.isEmpty {
         GhostexLogo(size: 13, radius: 3)
-      } else if counts.count == 1 {
-        form == .side
-          ? IslandChip(status: counts[0].status, count: counts[0].count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5)
-          : IslandChip(status: counts[0].status, count: counts[0].count, size: 10.5, lineHeight: 12, dot: 5, gap: 1.5)
-      } else if counts.count == 2 {
+      } else if form == .side {
         VStack(spacing: 0.5) {
-          ForEach(Array(counts.enumerated()), id: \.offset) { _, item in
-            IslandChip(status: item.status, count: item.count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5)
+          ForEach(Array(groups.enumerated()), id: \.offset) { _, group in side(group) }
+        }
+      } else if groups.count == 1 {
+        IslandChip(status: groups[0].status, count: groups[0].count, size: 10.5, lineHeight: 12, dot: 5, gap: 1.5)
+      } else if groups.count == 2 {
+        VStack(spacing: 0.5) {
+          ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+            IslandChip(status: group.status, count: group.count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5)
           }
         }
       } else {
         VStack(spacing: 1.5) {
-          form == .side
-            ? IslandChip(status: counts[0].status, count: counts[0].count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5)
-            : IslandChip(status: counts[0].status, count: counts[0].count, size: 9.5, lineHeight: 10, dot: 4.5, gap: 1.5)
-          IslandSubdots(statuses: counts.dropFirst().map(\.status))
+          IslandChip(status: groups[0].status, count: groups[0].count, size: 9.5, lineHeight: 10, dot: 4.5, gap: 1.5)
+          IslandSubdots(statuses: groups.dropFirst().map(\.status))
         }
       }
     }
@@ -820,34 +841,59 @@ struct LimitedCircle: View {
     .overlay(Circle().strokeBorder(.white.opacity(0.16), lineWidth: 1))
     .gxTag("di-circle")
   }
+
+  /// One group of a place: its dot and number, or from 1000 on its dot alone (no number of any length fits there).
+  @ViewBuilder
+  private func side(_ group: IslandGroup) -> some View {
+    if group.count >= 1000 {
+      IslandSubdots(statuses: [group.status])
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(group.label))
+    } else {
+      IslandChip(
+        status: group.status, count: group.count, size: numberSize, lineHeight: numberSize * 9.5 / 8.5, dot: 4,
+        gap: 1.5, label: group.label)
+    }
+  }
 }
 
 // MARK: - Width-limited island: the iPhone Duo block where it fits, else the 28 pt points
 
 /// The island while iOS reports it limited in width (`isDynamicIslandLimitedInWidth`: the iPhone Duo's vertical island,
-/// but also a regular iPhone in landscape or beside a second activity). Chosen only by the size iOS proposes to the
-/// region, never by device or hinge: leading and minimal draw the set's Duo block, every count in one block, where a
-/// concrete proposal holds it, else the set's landscape variant with its filled 28 pt points (urgent counts leading,
-/// all of them in the minimal one). A proposal without a concrete, finite width or height gives no proof that a block
-/// fits: the points. The trailing region is never left empty: it always draws the landscape variant's point with the
-/// waiting and working counts (the Ghostex mark when there are none).
+/// and a regular iPhone in landscape or beside a second activity; iOS tells them apart by no value, so both draw the
+/// same). Leading and minimal draw the set's Duo block, every count in one block, where a concrete proposal holds it
+/// (chosen only by the size iOS proposes; a proposal without a concrete, finite width or height gives no proof that a
+/// block fits). Otherwise the two places hold the colour groups by rank (`limitedPlaces`): the leading place the most
+/// urgent, the trailing place the next, at most two in each, red the sum of approvals and errors; with one group the
+/// trailing place draws nothing (an empty view, which the system hides), with none both draw the Ghostex mark. The
+/// minimal circle keeps every count.
 struct LimitedWidthIsland: View {
   enum Region { case leading, trailing, minimal }
   let board: GhostexBoard
   let region: Region
 
   var body: some View {
-    let counts = board.countList
     switch region {
     case .trailing:
-      LimitedCircle(counts: board.passiveCounts, form: .side)
+      let places = board.limitedPlaces
+      if places.second.isEmpty && !places.first.isEmpty {
+        EmptyView()
+      } else {
+        LimitedCircle(groups: places.second, form: .side, numberSize: places.numberSize)
+      }
     case .leading, .minimal:
+      let counts = board.countList
       ConcreteProposal {
         ViewThatFits(in: [.horizontal, .vertical]) {
           ForEach(DuoBlock.candidates.indices, id: \.self) { index in
             DuoBlock(counts: counts, form: DuoBlock.candidates[index].form, size: DuoBlock.candidates[index].size)
           }
-          LimitedCircle(counts: region == .leading ? board.urgentCounts : counts, form: region == .leading ? .side : .minimal)
+          if region == .leading {
+            let places = board.limitedPlaces
+            LimitedCircle(groups: places.first, form: .side, numberSize: places.numberSize)
+          } else {
+            LimitedCircle(groups: counts.map { IslandGroup(status: $0.status, count: $0.count) }, form: .minimal)
+          }
         }
       }
     }
@@ -970,8 +1016,50 @@ struct DuoLandscapeBlock: View {
   }
 }
 
+/// A colour group of the width-limited island: one dot colour and the number of sessions it stands for.
+struct IslandGroup {
+  let status: GhostexSessionStatus
+  let count: Int
+  /// What VoiceOver reads for it: each state it counts, with its own number.
+  var label: String
+
+  init(status: GhostexSessionStatus, count: Int, label: String? = nil) {
+    self.status = status
+    self.count = count
+    self.label = label ?? "\(count) \(status.word)"
+  }
+}
+
 extension GhostexBoard {
   /// The compact island's wings: urgent groups lead, waiting and working trail.
   var urgentCounts: [(status: GhostexSessionStatus, count: Int)] { countList.filter { $0.status.isUrgent } }
   var passiveCounts: [(status: GhostexSessionStatus, count: Int)] { countList.filter { !$0.status.isUrgent } }
+
+  /// The width-limited island's colour groups in rank order: red (approvals and errors as one group, their sum), pink
+  /// (questions), light blue (waiting), amber (working); a group without sessions is left out.
+  var colourGroups: [IslandGroup] {
+    let counts = countList
+    let red = counts.filter { $0.status == .approval || $0.status == .error }
+    var groups: [IslandGroup] = []
+    if !red.isEmpty {
+      groups.append(IslandGroup(
+        status: red[0].status, count: red.reduce(0) { $0 + $1.count },
+        label: red.map { "\($0.count) \($0.status.word)" }.joined(separator: ", ")))
+    }
+    for status in [GhostexSessionStatus.question, .waiting, .working] {
+      if let item = counts.first(where: { $0.status == status }) {
+        groups.append(IslandGroup(status: status, count: item.count))
+      }
+    }
+    return groups
+  }
+
+  /// The two places of the width-limited island: one group in the first; two, one in each; three, the first two in
+  /// the first and the third in the second; four, two in each. Never more than two in a place, the more urgent first.
+  /// One number size for both: 8.5 pt, and 7 pt for every number while any group counts 100 or more.
+  var limitedPlaces: (first: [IslandGroup], second: [IslandGroup], numberSize: CGFloat) {
+    let groups = colourGroups
+    let first = groups.count <= 2 ? 1 : 2
+    return (Array(groups.prefix(first)), Array(groups.dropFirst(first)), groups.contains { $0.count >= 100 } ? 7 : 8.5)
+  }
 }
