@@ -140,6 +140,20 @@ export function hasAnySoundChoice(choices: AlertChoices): boolean {
   return ALERT_KIND_KEYS.some((key) => choices[key] === 'sound');
 }
 
+/*
+CDXC:Notifications 2026-12-06 DECISION: User picked, for Send a test notification when only Finished or Errors is
+Sound: the sound of the kind that is set to Sound, not always the Agent needs you sound. So it plays the Agent needs
+you sound when Approvals, Questions or Waiting is Sound, else the Agent finished sound when Finished, Errors or
+Workers is Sound (the sound those kinds play), else none.
+*/
+export function testNotificationSound(choices: AlertChoices): 'needsYou' | 'finished' | null {
+  if (legacyNeedsYouChoice(choices) === 'sound') return 'needsYou';
+  if (choices.finished === 'sound' || choices.errors === 'sound' || choices.threadReports === 'sound') {
+    return 'finished';
+  }
+  return null;
+}
+
 /** `settings` with `choices`, the finished, waiting and error switches following them. */
 export function withAlertChoices(settings: NotificationSettings, choices: AlertChoices): NotificationSettings {
   return {

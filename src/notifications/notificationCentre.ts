@@ -129,14 +129,18 @@ export const expoNotificationCentre: NotificationCentre = {
 };
 
 /**
- * Settings › Notifications › Send a test notification: one local notification 5 seconds from now, with the sound when
- * `sound`, so the person can leave the app or lock the phone and see how a notice looks and sounds. It goes through
- * iOS only, not through a computer.
+ * Settings › Notifications › Send a test notification: one local notification 5 seconds from now, with the chosen
+ * sound of `sound` (none when null), so the person can leave the app or lock the phone and see how a notice looks and
+ * sounds. It goes through iOS only, not through a computer.
  */
-export async function postTestNotification(title: string, body: string, sound: boolean): Promise<void> {
+export async function postTestNotification(
+  title: string,
+  body: string,
+  sound: 'finished' | 'needsYou' | null,
+): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: 'ghostex-test-notification',
-    content: { title, body, sound: sound && chosenSoundName('needsYou'), threadIdentifier: 'ghostex-test' },
+    content: { title, body, sound: sound !== null && chosenSoundName(sound), threadIdentifier: 'ghostex-test' },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5 },
   });
 }

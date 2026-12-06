@@ -36,6 +36,7 @@ import {
   type AlertChoice,
   type AlertKindKey,
   type NotificationSettings,
+  testNotificationSound,
   withAlertChoices,
 } from '../../notifications/settings';
 import { soundLabel } from '../../notifications/sounds';
@@ -158,14 +159,17 @@ function KindChoice({
   );
 }
 
-/** Settings › Notifications › Send a test notification: a local notice in 5 seconds, with sound when any kind is Sound. */
+/**
+ * Settings › Notifications › Send a test notification: a local notice in 5 seconds, with sound when any kind is Sound,
+ * the sound of a kind set to Sound.
+ */
 function TestNotification({ settings }: { settings: NotificationSettings }) {
   const styles = useSettingsStyles();
   const [outcome, setOutcome] = useState<'sent' | 'failed' | null>(null);
   const withSound = hasAnySoundChoice(settings.choices);
   const send = () => {
     const copy = NotificationChoicesCopy;
-    void postTestNotification(copy.testTitle, copy.testBody, withSound)
+    void postTestNotification(copy.testTitle, copy.testBody, testNotificationSound(settings.choices))
       .then(() => setOutcome('sent'))
       .catch(() => setOutcome('failed'));
   };
