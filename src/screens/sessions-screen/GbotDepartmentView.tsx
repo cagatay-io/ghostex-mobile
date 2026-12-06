@@ -5,6 +5,11 @@
  *
  * CDXC:GBots 2026-11-09 SEE-ALSO: the DECISION in apps/desktop/src/app/window/gbot_settings_modal/department.rs (the
  * desktop's same tab), server/src/gbots/departments.rs (who may change departments: you and Chief of Staff).
+ *
+ * CDXC:GBots 2026-12-06 DECISION:
+ * User (Q663): Remove Department asks "Are you sure?" on its own button (common/confirmInPlace.ts: 200 ms, 4 s), as the
+ * desktop's does, and once it is gone the tab says "<Name> removed. Its GBots stay, in no department." until the next
+ * change, the line the desktop's tab shows.
  */
 
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
@@ -76,6 +81,8 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
   );
   const [state, setState] = useState<GbotDepartmentState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // "<Name> removed. Its GBots stay, in no department." after a removal, until the next change.
+  const [removed, setRemoved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Remove Department asks "Are you sure?" on its own button first (common/confirmInPlace.ts).
   const confirm = useConfirmInPlace();
@@ -113,10 +120,16 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
       if (busy) return;
       setBusy(true);
       setError(null);
+      setRemoved(null);
       confirm.disarm();
+      const removedName =
+        action.kind === 'remove'
+          ? state?.departments.find((department) => department.departmentId === action.departmentId)?.name
+          : undefined;
       props.act(action).then(
         (after) => {
           show(after);
+          if (removedName !== undefined) setRemoved(`${removedName} removed. Its GBots stay, in no department.`);
           setBusy(false);
         },
         (actError: unknown) => {
@@ -125,7 +138,7 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
         },
       );
     },
-    [busy, confirm, props, show],
+    [busy, confirm, props, show, state],
   );
 
   if (state === null) {
@@ -169,6 +182,7 @@ export default function GbotDepartmentView(props: GbotDepartmentViewProps): Reac
   return (
     <View>
       {error !== null ? <Text style={form.error}>{error}</Text> : null}
+      {error === null && removed !== null ? <Text style={form.hint}>{removed}</Text> : null}
       <View style={form.field}>
         <Text style={form.fieldLabel}>In department</Text>
         <GbotChoiceChips
