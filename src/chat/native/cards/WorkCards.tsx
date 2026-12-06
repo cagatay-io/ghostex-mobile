@@ -362,8 +362,8 @@ export function WorkDock({
   useDropWaitingReply(replyAfterDismiss);
   /**
    * CDXC:Coordinators 2026-12-04 DECISION: User, of the Needs you dock: "pls animate
-   * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a page
-   * bundle, a row's sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
+   * expanding/collapsing things here". Every fold in the dock (Show more, Snoozed, Recent, a row's
+   * sources, a command's output, an approval's "Show N more lines") eases with the chat's fold motion (`foldMotion.ts`) and its chevron
    * turns (`FoldChevron`), as the desktop's dock does (`native_chat/work_cards.rs` `dock_fold`).
    */
   const [all, setAll] = useState(false);
@@ -573,12 +573,9 @@ export function WorkDock({
                   const rowSnooze = arr(row.snooze)
                     .map(obj)
                     .filter((choice): choice is JsonRecord => choice !== null);
-                  const rowContent =
-                    str(row, 'kind') === 'pageBundle' ? (
-                      <DockPageBundleRow row={row} chat={chat} />
-                    ) : (
-                      <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
-                    );
+                  const rowContent = (
+                    <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
+                  );
                   // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
                   // Seen on a page, Not needed on a to-do, All seen on a group, Dismiss on a question.
                   const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
@@ -983,86 +980,6 @@ function SwipeableInboxRow({
       >
         {children}
       </Animated.View>
-    </View>
-  );
-}
-
-/** Bundled same-turn page burst row on phone (Q4683 A). */
-function DockPageBundleRow({ row, chat }: { row: JsonRecord; chat: RustChat }) {
-  const styles = useStyles();
-  const P = useTranscriptTheme();
-  const body = useBodyColor();
-  const [open, setOpenState] = useState(false);
-  // The pages open and shut with the chat's fold motion (`foldMotion.ts`).
-  const toggle = () => {
-    animateNextFold();
-    setOpenState((was) => !was);
-  };
-  const unread = isTrue(row, 'unread');
-  const pages = arr(row.bundlePages)
-    .map(obj)
-    .filter((p): p is JsonRecord => p !== null);
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={toggle}
-        style={({ pressed }) => [styles.dockPress, pressed && { backgroundColor: P.ink(0.04) }]}
-      >
-        <View style={styles.dockRow}>
-          <View style={styles.dockIcon}>
-            <Glyph name="stack" size={14} color={STATUS_COLOR.needs} />
-          </View>
-          <View style={styles.dockMain}>
-            <Text
-              numberOfLines={1}
-              style={[styles.dockTitle, { color: unread ? P.foreground : P.cardMuted }]}
-            >
-              {str(row, 'title')}
-            </Text>
-          </View>
-          <View style={styles.bundleActions}>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={6}
-              onPress={toggle}
-              style={({ pressed }) => [styles.bundleButton, pressed && { backgroundColor: P.ink(0.09) }]}
-            >
-              <Text style={styles.bundleButtonText}>{open ? 'Collapse' : 'Expand'}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Pressable>
-      {open ? (
-        <View style={styles.subRowsWrap}>
-          {pages.map((page, idx) => {
-            const pageOpen = obj(page.open);
-            const isRead = isTrue(page, 'opened');
-            return (
-              <Pressable
-                key={`${str(page, 'key')}:${idx}`}
-                accessibilityRole="button"
-                onPress={() => (pageOpen !== null ? chat.dispatch(pageOpen as never) : undefined)}
-                style={({ pressed }) => [
-                  styles.subRow,
-                  pressed && { backgroundColor: P.ink(0.04) },
-                ]}
-              >
-                <Glyph
-                  name="file"
-                  size={12}
-                  color={STATUS_COLOR.needs}
-                />
-                <Text style={[styles.subRowText, { color: isRead ? P.cardMuted : P.foreground }]} numberOfLines={1}>
-                  {str(page, 'title')}
-                </Text>
-                {str(page, 'age').length > 0 ? <Text style={styles.foldTime}>{str(page, 'age')}</Text> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -2731,16 +2648,6 @@ const useStyles = themedStyles((P) => ({
     borderLeftColor: P.ink(0.10),
   },
   subRowText: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE - 1, lineHeight: PROSE_LINE - 2 },
-  bundleActions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
-  bundleButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: P.ink(0.10),
-    backgroundColor: P.ink(0.04),
-  },
-  bundleButtonText: { fontSize: PROSE_SIZE - 1.5, color: P.foreground },
   swipeContainer: { position: 'relative', overflow: 'hidden', borderRadius: 8 },
   swipeBackdrop: {
     position: 'absolute',
