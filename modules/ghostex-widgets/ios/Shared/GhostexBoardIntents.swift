@@ -138,18 +138,27 @@ public enum GhostexPagerStore {
   }
 
   public static func page(for family: String) -> Int {
-    guard
-      let url = url(), let data = try? Data(contentsOf: url),
-      let pages = try? JSONDecoder().decode([String: Int].self, from: data)
-    else { return 0 }
-    return max(0, pages[family] ?? 0)
+    guard let url = url() else { return 0 }
+    return max(0, stored(at: url)[family] ?? 0)
   }
 
   public static func set(_ page: Int, for family: String) throws {
     guard let url = url() else { throw GhostexIntentError.noAppGroup }
-    var pages = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
+    var pages = stored(at: url)
     pages[family] = max(0, page)
     try JSONEncoder().encode(pages).write(to: url, options: .atomic)
+  }
+
+  /// The pages kept per family; none before the first tap wrote the file. A file that cannot be read or decoded also
+  /// counts as none (every widget shows page 1 and the next tap writes the file anew), with a line in the log.
+  private static func stored(at url: URL) -> [String: Int] {
+    guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
+    do {
+      return try JSONDecoder().decode([String: Int].self, from: Data(contentsOf: url))
+    } catch {
+      NSLog("GhostexWidgets: the widget pager file could not be read, page 1 is shown: %@", "\(error)")
+      return [:]
+    }
   }
 }
 

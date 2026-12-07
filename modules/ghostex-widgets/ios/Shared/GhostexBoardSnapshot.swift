@@ -127,9 +127,28 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
     }
   }
 
-  /// The snapshot in `data`, or nil when there is none or it is not a version 3 snapshot.
+  /// The snapshot in `data`, or nil when there is none or it is not a version 3 snapshot (an older app's version 2 is
+  /// read by the extension's `GhostexWidgetSnapshot`). A version 3 snapshot that cannot be decoded is nil as well,
+  /// with a line in the log: the widget then shows its empty state and the intents answer nothing.
   public static func read(_ data: Data?) -> GhostexBoardSnapshot? {
-    data.flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
+    guard let data else { return nil }
+    do {
+      return try JSONDecoder().decode(Self.self, from: data)
+    } catch {
+      if !isOtherVersion(data) { NSLog("GhostexWidgets: the widget snapshot could not be decoded: %@", "\(error)") }
+      return nil
+    }
+  }
+
+  private struct VersionOnly: Decodable { let schemaVersion: Int }
+
+  /// The data names a snapshot version other than this one; false when no version can be read from it.
+  private static func isOtherVersion(_ data: Data) -> Bool {
+    do {
+      return try JSONDecoder().decode(VersionOnly.self, from: data).schemaVersion != version
+    } catch {
+      return false
+    }
   }
 
   /// The board at `now`.

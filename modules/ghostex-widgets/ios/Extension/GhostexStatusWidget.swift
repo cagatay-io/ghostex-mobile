@@ -64,10 +64,22 @@ struct StatusProvider: TimelineProvider {
   }
 
   private static func load() -> WidgetSource? {
-    let data = GhostexWidgetStore.snapshotURL().flatMap { try? Data(contentsOf: $0) }
+    let data = snapshotData()
     if let snapshot = GhostexBoardSnapshot.read(data) { return .current(snapshot) }
     if let snapshot = GhostexWidgetSnapshot.read(data) { return .previous(snapshot) }
     return nil
+  }
+
+  /// The snapshot file's bytes; nil before the app wrote one. A file that cannot be read is nil too (the widget shows
+  /// its empty state), with a line in the log.
+  private static func snapshotData() -> Data? {
+    guard let url = GhostexWidgetStore.snapshotURL(), FileManager.default.fileExists(atPath: url.path) else { return nil }
+    do {
+      return try Data(contentsOf: url)
+    } catch {
+      NSLog("GhostexWidgets: the widget snapshot could not be read: %@", "\(error)")
+      return nil
+    }
   }
 }
 
