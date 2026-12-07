@@ -776,16 +776,18 @@ struct MinimalIsland: View {
   }
 }
 
-/// A 28 pt circle of the compact island (drawn with its grey guide line); the Ghostex mark when it has no
-/// group. A place of the island (`side`) holds at most two colour groups, stacked, every number at the island's one
-/// size; a group from 1000 on shows only its dot. The minimal circle holds one or two counts, or the top count with
-/// status dots for three or more.
+/// A 28 pt circle of the compact island, its fill without a light ring; the Ghostex mark when it has no group. A
+/// place of the island (`side`) holds at most two colour groups, stacked, every number at the island's one size; a
+/// group from 1000 on shows only its dot. The minimal circle holds one or two counts, or the top count with status
+/// dots for three or more.
+/// CDXC:Notifications 2026-12-07 WHY: The circles stay as structure (their fill); a light ring only takes room from
+/// the numbers.
 struct LimitedCircle: View {
   enum Form { case side, minimal }
   let groups: [IslandGroup]
   let form: Form
   /// The side's number size, the same for every number of the island (`GhostexBoard.limitedPlaces`).
-  var numberSize: CGFloat = 8.5
+  var numberSize: CGFloat = GhostexBoard.placeNumberSize(digits: 1)
 
   var body: some View {
     Group {
@@ -812,7 +814,6 @@ struct LimitedCircle: View {
     }
     .frame(width: 28, height: 28)
     .background(Circle().fill(form == .side ? Color(red: 14 / 255, green: 16 / 255, blue: 20 / 255) : .black))
-    .overlay(Circle().strokeBorder(.white.opacity(0.16), lineWidth: 1))
     .gxTag("di-circle")
   }
 
@@ -898,10 +899,27 @@ extension GhostexBoard {
 
   /// The two places of the compact island: one group in the first; two, one in each; three, the first two in
   /// the first and the third in the second; four, two in each. Never more than two in a place, the more urgent first.
-  /// One number size for both: 8.5 pt, and 7 pt for every number while any group counts 100 or more.
+  /// One number size for both, set by the longest number the places draw; a group from 1000 on draws only its dot
+  /// and sets no size.
+  /// CDXC:Notifications 2026-12-07 WHY: Two sizes side by side would read as two ranks, so the longest number sets both.
   var limitedPlaces: (first: [IslandGroup], second: [IslandGroup], numberSize: CGFloat) {
     let groups = colourGroups
     let first = groups.count <= 2 ? 1 : 2
-    return (Array(groups.prefix(first)), Array(groups.dropFirst(first)), groups.contains { $0.count >= 100 } ? 7 : 8.5)
+    let digits = groups.filter { $0.count < 1000 }.map { String($0.count).count }.max() ?? 1
+    return (Array(groups.prefix(first)), Array(groups.dropFirst(first)), Self.placeNumberSize(digits: digits))
+  }
+
+  /// The number size of the compact island's places by the digits of the longest number they draw: the largest size
+  /// on a 0.5 pt grid at which two groups of that many digits, stacked in one 28 pt place (dot, bold system font with
+  /// proportional digits), stay inside its circle, measured on the numbers of that length whose ink reaches farthest
+  /// (the widest, and those of one repeated digit such as 888).
+  /// CDXC:Notifications 2026-12-07 WHY: The numbers get smaller step by step, so they use the circle's room at every
+  /// length (before: 8.5 pt, and 7 pt from three digits).
+  static func placeNumberSize(digits: Int) -> CGFloat {
+    switch digits {
+    case ...1: return 12.5
+    case 2: return 11
+    default: return 8.5
+    }
   }
 }
