@@ -22,6 +22,7 @@ import type { AgentArtId } from '../contract/mobileSummary';
 import type { UsageBar } from '../usage/usageMeters';
 import { STALE_AFTER_MS } from './activityController';
 import {
+  approvalFields,
   approvalKey,
   boardRowFor,
   compareShown,
@@ -60,6 +61,8 @@ export type WidgetSession = {
   lastKnown?: true;
   /** Only on an approval session whose request the app has. */
   approval?: LiveActivityApproval;
+  /** Only on an approval session whose card in the app offers only Terminal view; never with `approval`. */
+  answerInTerminal?: true;
 };
 
 export type WidgetSnapshot = {
@@ -126,7 +129,7 @@ export function buildSnapshot(
     if (name.length > 0) session.computer = name;
     if (stale.has(machineId)) session.lastKnown = true;
     const approval = status === 'approval' ? approvals.get(approvalKey(machineId, sessionId)) : undefined;
-    if (approval !== undefined) session.approval = approval;
+    Object.assign(session, approvalFields(approval));
     return session;
   });
   const writtenAt = dataTimeOf(readAt, machinesShown, now);

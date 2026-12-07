@@ -269,6 +269,15 @@ enum CommandLayout {
     return lines
   }
 
+  /// The parts a card's text area shows for `session`: the parts of its command (`commandParts`), or, on the "Terminal
+  /// view" card, the card's two sentences in one part, wrapped as a command is.
+  static func cardParts(
+    _ session: GhostexBoardSession, size: CGFloat, width: CGFloat, commandParts: (String) -> [[String]]
+  ) -> [[String]] {
+    session.hasTerminalCard
+      ? [lines(TerminalCard.hint, size: size, width: width)] : commandParts(session.approval?.command ?? "")
+  }
+
   /// The parts of a command: one when all its lines fit `maxLines`; otherwise the first `firstLines` lines, then parts
   /// of up to `maxLines` lines. Approve is offered only on the last (part 1 shows lines 1–3, so the card stays
   /// ≤ 160 pt).
@@ -532,6 +541,15 @@ struct PagerView: View {
 enum BoardIntent: Equatable {
   case page(Int)
   case answer(GhostexApprovalRequest, GhostexBoardSession, approve: Bool, part: Int, parts: Int)
+  /// Opens the app at this link, as a row's tap does (the "Terminal view" button).
+  case open(URL)
+}
+
+/// The "Terminal view" card's words, the approved mockup's: why there are no Approve or Deny (in the command's place
+/// and style) and its one button, which opens the session's terminal (`view=terminal`).
+enum TerminalCard {
+  static let hint = "No Approve or Deny for this request.\nAnswer it in the session's terminal."
+  static let button = "Terminal view"
 }
 
 /// An invisible tap area running `intent` (iOS 17 interactive widgets and Live Activities).
@@ -566,6 +584,8 @@ struct IntentButton<Label: View>: View {
     case (_, .answer(let request, let session, let approve, let part, let parts)):
       let handed = GhostexAnswerIntent(request: request, session: session, approve: approve, part: part, parts: parts)
       Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
+    case (_, .open(let url)):
+      Link(destination: url, label: label)
     case (.preview, .page):
       label()
     }
@@ -606,11 +626,13 @@ struct CardButtons: View {
   /// The buttons of `page`, shown as page `pageIndex` of its surface. None unless it is an approval card whose request
   /// offers buttons (its text and exact buttons from the app's own data); then Deny, and "See part n/N ›" until the
   /// last part of the command was shown, Approve only on that part. Each answer names the shown request and
-  /// part.
+  /// part. The "Terminal view" card has its one neutral button, which opens the session's terminal.
   static func choices(for page: GhostexBoardPage, at pageIndex: Int) -> [Choice] {
-    guard case let .approval(session, _, _, part, parts, _, _) = page, let request = session.approval,
-      request.offersButtons
-    else { return [] }
+    guard case let .approval(session, _, _, part, parts, _, _) = page else { return [] }
+    if session.hasTerminalCard, let link = session.terminalLink {
+      return [Choice(title: TerminalCard.button, primary: false, intent: .open(link))]
+    }
+    guard let request = session.approval, request.offersButtons else { return [] }
     let deny = Choice(
       title: "Deny", primary: false, intent: .answer(request, session, approve: false, part: part, parts: parts))
     if part + 1 < parts {
@@ -676,11 +698,23 @@ private struct BoardPageIndexKey: EnvironmentKey {
   static let defaultValue = 0
 }
 
+private struct BoardTerminalCardsKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
 extension EnvironmentValues {
   /// The page a surface shows, for "See part n/N ›".
   var boardPageIndex: Int {
     get { self[BoardPageIndexKey.self] }
     set { self[BoardPageIndexKey.self] = newValue }
+  }
+
+  /// The widget shows the "Terminal view" card: only as its approved pictures show it, in full colour on the widget's
+  /// own background (`StatusWidgetView`). StandBy and the tinted Home Screen have no approved picture of it, so there
+  /// such an approval stays a "Needs you" row, as before.
+  var boardTerminalCards: Bool {
+    get { self[BoardTerminalCardsKey.self] }
+    set { self[BoardTerminalCardsKey.self] = newValue }
   }
 }
 

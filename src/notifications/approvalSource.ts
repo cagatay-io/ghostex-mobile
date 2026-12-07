@@ -21,6 +21,9 @@
  *   prompt's `summary`), carried only for an answerable request; nothing else of the card travels.
  * - At most `MAX_HELD_APPROVAL_CHATS` chats are held, the approvals waiting longest first; the others stay
  *   "Needs you" rows until one of the held ones is answered.
+ * - A session whose approval the app's card answers only in the terminal (`answeredOnlyInTerminal`: the chat shows a
+ *   permission notice with no rows and only Terminal view, and no hook card) gets the "Terminal view" mark instead of a
+ *   request, read from the same held chat; the widgets and the Live Activity show the "Terminal view" card for it.
  *
  * CDXC:Notifications 2026-12-04 WHY: Claude Code's screen card hides the hook's card, so without it here its approvals
  * would show "Needs you" without Approve or Deny. The widget and Live Activity buttons send what the shown screen card
@@ -41,6 +44,7 @@ import {
   type ActivitySource,
   type ApprovalSource,
   type LiveActivityApproval,
+  type TerminalOnlyApproval,
 } from './contentState';
 
 /**
@@ -191,6 +195,43 @@ export function approvalFromDocument(
     : { requestId: shown.requestId, answerable };
 }
 
+/** The title gxserver gives OMP's tool approval that the chat leaves to the terminal (`OMP_TOOL_APPROVAL_TITLE`). */
+const OMP_TOOL_APPROVAL_TITLE = 'OMP is waiting for tool approval';
+
+/**
+ * Whether the approval card the chat shows answers only in the terminal: the hook's card is not drawn and the notice
+ * the chat shows is a permission request without a row to answer (gxserver `is_permission_request` and not
+ * `is_answerable`: Claude Code's or Antigravity's prompt read without rows, or OMP's tool approval, which its card never
+ * answers), whose card offers Terminal view (`switchToTerminal`) and nothing else that answers it (`NoticeCard`).
+ * Read from the chat document as the app draws it, never from the terminal's drawing.
+ *
+ * SEE-ALSO: Ghostex server/src/session_chat_notice/types.rs (`is_answered_in_terminal`, `is_omp_tool_approval`),
+ * packages/gx-chat-core/src/questions/gates.rs (`question_card_visible`).
+ */
+export function answeredOnlyInTerminal(document: ApprovalDocument | null): boolean {
+  if (document === null || document.questionCard?.visible === true || document.noticeVisible !== true) return false;
+  const notice = obj(document.terminalNotice);
+  const kind = str(notice, 'kind');
+  const permission =
+    (kind === 'permissionPrompt' && arr(notice?.choices).length === 0 && obj(notice?.dialog) === null) ||
+    (kind === 'ompInputBlocked' && str(notice, 'title') === OMP_TOOL_APPROVAL_TITLE);
+  return permission && arr(notice?.actions).some((action) => str(action, 'kind') === 'switchToTerminal');
+}
+
+/**
+ * What the widgets and the Live Activity get for a chat's document: the approval's request, or the "Terminal view" mark
+ * where the app's card answers it only in the terminal; null when the chat shows neither.
+ */
+export function answerFromDocument(
+  document: ApprovalDocument | null,
+  bindsNamedAnswers: boolean,
+): LiveActivityApproval | TerminalOnlyApproval | null {
+  return (
+    approvalFromDocument(document, bindsNamedAnswers) ??
+    (answeredOnlyInTerminal(document) ? { answerInTerminal: true } : null)
+  );
+}
+
 /** A session that waits for an approval, on the computer it runs on. */
 export type ApprovalWait = {
   machine: MachineConnectionTarget;
@@ -251,7 +292,7 @@ export type ApprovalHolderDeps = {
 export type ApprovalHolder = {
   /** Holds the chats of the first `MAX_HELD_APPROVAL_CHATS` of `waits` and lets every other one go. */
   sync(waits: readonly ApprovalWait[]): void;
-  /** The requests by `approvalKey`; a new map only when they changed. */
+  /** The requests and "Terminal view" marks by `approvalKey`; a new map only when they changed. */
   approvals(): ApprovalSource;
 };
 
@@ -262,10 +303,10 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   let shown = '[]';
 
   const recompute = (): void => {
-    const next = new Map<string, LiveActivityApproval>();
+    const next = new Map<string, LiveActivityApproval | TerminalOnlyApproval>();
     for (const [key, chat] of chats) {
-      const approval = approvalFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
-      if (approval !== null) next.set(key, approval);
+      const answer = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
+      if (answer !== null) next.set(key, answer);
     }
     const text = JSON.stringify([...next]);
     if (text === shown) return;

@@ -41,6 +41,14 @@ Code: `src/notifications/widgetSnapshot.ts`,
   `noticeDetectedAt`), which gxserver applies only while that prompt still shows and refuses otherwise, typing
   nothing. The tap counts as sent only on gxserver's successful reply to that call within 12 s; a refusal, no reply
   or no chat is "not sent", and a hidden card proves nothing.
+- An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
+  "Terminal view" card in the approval card's place on the small, medium and large widget in full colour and on the
+  unlocked Lock Screen: its row, the two lines "No Approve or Deny for this request." / "Answer it in the session's
+  terminal." where a command would stand, no command text, and one neutral "Terminal view" button (≥ 44 pt) that
+  opens the session's link with `view=terminal`: the app attaches the session's terminal and keeps the Terminal View
+  for it from then on (`src/app/deepLinkHandler.ts`). StandBy, the tinted Home Screen and the expanded islands have no
+  approved picture of this card, so there, as on a locked phone, such an approval stays a "Needs you" row; old data
+  pauses it as every card.
 - The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
   row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
   the folded triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
@@ -55,7 +63,12 @@ Code: `src/notifications/widgetSnapshot.ts`,
   text (on Claude Code's screen card also the hook approval's tool), and the computer's gxserver is 12.6.0 or later
   (its `GET /api/health` version), the first that refuses an answer naming a card that is no longer shown, on Approve
   and on Deny; an older or unknown gxserver gets no buttons. The command is the hook approval's text, carried only
-  for an answerable request.
+  for an answerable request. A session whose chat shows no hook card but a permission notice its card answers only in
+  the terminal (Claude Code's or Antigravity's prompt read without rows or dialog, or OMP's tool approval, a notice
+  `ompInputBlocked` titled "OMP is waiting for tool approval"), offering Terminal view (`switchToTerminal`), carries
+  no request but the mark `answerInTerminal` (`answeredOnlyInTerminal`); read from the chat document as the app
+  draws it, never from the terminal's drawing. A screen prompt without rows beside a visible hook card gets no mark:
+  the widgets offer the hook card's Approve and Deny there, as the app does.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
   name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
   on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's name; the mark tells the
@@ -94,7 +107,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   and packed RGB `agentTint`, `project`, `computer` while more than one computer shows sessions, `status`, `sinceAt`
   (absent when the computer sends no time for the session's state),
   `lastKnown` on a computer whose data is old while another is current, `approval` {`requestId`, `command`?,
-  `answerable`} only from the app's own approval data), optional `staleComputers` [{`name`, `readAt`}], optional
+  `answerable`} only from the app's own approval data, or instead `answerInTerminal` (true) on an approval whose card
+  in the app offers only Terminal view; a build that does not know the key draws the row as before), optional `staleComputers` [{`name`, `readAt`}], optional
   `usage.bars` (at most 6)) over every enabled computer's summary (`boardRowFor` in `contentState.ts`), and writes it
   as `widget-snapshot.json` into the App Group container (atomic), then asks WidgetKit to reload the widget
   (`reloadTimelines(ofKind: "GhostexStatus")`), once per write. A change of the app's approval data writes again.

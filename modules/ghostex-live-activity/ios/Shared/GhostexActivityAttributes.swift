@@ -85,12 +85,16 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
   public var approval: GhostexActivityApproval?
   /// The row's computer has old data while another computer is current: shown at full contrast with "last known".
   public var lastKnown: Bool?
+  /// The app's card for this approval offers only Terminal view, from the app's own approval data only; a computer's
+  /// push never carries it.
+  public var answerInTerminal: Bool?
 
   public init(
     target: GhostexActivityTarget, agentName: String, agentIcon: String, agentTint: UInt32,
     project: String, state: GhostexAgentState,
     startedAt: Date, finishedAt: Date? = nil, expiresAt: Date? = nil, hasQuestion: Bool? = nil,
-    computer: String? = nil, status: String? = nil, approval: GhostexActivityApproval? = nil, lastKnown: Bool? = nil
+    computer: String? = nil, status: String? = nil, approval: GhostexActivityApproval? = nil, lastKnown: Bool? = nil,
+    answerInTerminal: Bool? = nil
   ) {
     self.target = target
     self.agentName = agentName
@@ -106,11 +110,12 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     self.status = status
     self.approval = approval
     self.lastKnown = lastKnown
+    self.answerInTerminal = answerInTerminal
   }
 
   private enum CodingKeys: String, CodingKey {
     case target, agentName, agentIcon, agentTint, project, state, startedAt, finishedAt, expiresAt, hasQuestion
-    case computer, status, approval, lastKnown
+    case computer, status, approval, lastKnown, answerInTerminal
   }
 
   public init(from decoder: Decoder) throws {
@@ -129,6 +134,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     status = try container.decodeIfPresent(String.self, forKey: .status)
     approval = try container.decodeIfPresent(GhostexActivityApproval.self, forKey: .approval)
     lastKnown = try container.decodeIfPresent(Bool.self, forKey: .lastKnown)
+    answerInTerminal = try container.decodeIfPresent(Bool.self, forKey: .answerInTerminal)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -147,6 +153,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     try container.encodeIfPresent(status, forKey: .status)
     try container.encodeIfPresent(approval, forKey: .approval)
     try container.encodeIfPresent(lastKnown, forKey: .lastKnown)
+    try container.encodeIfPresent(answerInTerminal, forKey: .answerInTerminal)
   }
 
   /// Whether the row says "has a question" instead of "waiting".

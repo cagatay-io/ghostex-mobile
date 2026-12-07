@@ -65,8 +65,22 @@ export const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
  */
 export type LiveActivityApproval = { requestId: string; command?: string; answerable: boolean };
 
-/** The app's approval requests by computer and session (`approvalKey`). */
-export type ApprovalSource = ReadonlyMap<string, LiveActivityApproval>;
+/**
+ * A waiting approval whose card in the app offers only Terminal view, no Approve or Deny (`answeredOnlyInTerminal` in
+ * `approvalSource.ts`): the widgets and the Live Activity show the "Terminal view" card for it.
+ */
+export type TerminalOnlyApproval = { answerInTerminal: true };
+
+/** What the app's approval card shows per computer and session (`approvalKey`): a request, or only Terminal view. */
+export type ApprovalSource = ReadonlyMap<string, LiveActivityApproval | TerminalOnlyApproval>;
+
+/** The row keys a session's entry in `ApprovalSource` adds: its request, or the "Terminal view" mark. */
+export function approvalFields(
+  entry: LiveActivityApproval | TerminalOnlyApproval | undefined,
+): { approval?: LiveActivityApproval; answerInTerminal?: true } {
+  if (entry === undefined) return {};
+  return 'answerInTerminal' in entry ? { answerInTerminal: true } : { approval: entry };
+}
 
 export function approvalKey(machineId: string, sessionId: string): string {
   return `${machineId}\n${sessionId}`;
@@ -111,6 +125,11 @@ export type LiveActivityRow = {
   status: BoardStatus;
   /** Only on an approval row whose request the app has. */
   approval?: LiveActivityApproval;
+  /**
+   * Only on an approval row whose card in the app offers only Terminal view; never with `approval`, never from a
+   * computer's push. A build that does not know it draws the row as before.
+   */
+  answerInTerminal?: true;
   /** Only while this row's computer has old data and another computer is current. */
   lastKnown?: true;
 };
@@ -485,9 +504,9 @@ export function buildContentState(
       };
       const name = machinesShown.size > 1 ? truncateName(computerName(shown.row.target.machineId)) : '';
       if (name.length > 0) row.computer = name;
-      const approval =
+      const entry =
         row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
-      if (approval !== undefined) row.approval = approval;
+      Object.assign(row, approvalFields(entry));
       if (stale.has(row.target.machineId)) row.lastKnown = true;
       return row;
     });

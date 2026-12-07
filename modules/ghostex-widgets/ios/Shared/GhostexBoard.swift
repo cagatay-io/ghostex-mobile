@@ -91,11 +91,14 @@ public struct GhostexBoardSession: Hashable, Sendable {
   public var lastKnown: Bool
   /// Only on an approval session the app knows the request of.
   public var approval: GhostexApprovalRequest?
+  /// An approval session whose card in the app offers only Terminal view (the app's `answerInTerminal`): the surfaces
+  /// with an approved picture of it show the "Terminal view" card in the approval card's place.
+  public var answerInTerminal: Bool
 
   public init(
     machineId: String, sessionId: String, name: String, icon: String, tint: UInt32, project: String,
     computer: String?, status: GhostexSessionStatus, since: Date?, lastKnown: Bool = false,
-    approval: GhostexApprovalRequest? = nil
+    approval: GhostexApprovalRequest? = nil, answerInTerminal: Bool = false
   ) {
     self.machineId = machineId
     self.sessionId = sessionId
@@ -108,6 +111,7 @@ public struct GhostexBoardSession: Hashable, Sendable {
     self.since = since
     self.lastKnown = lastKnown
     self.approval = approval
+    self.answerInTerminal = answerInTerminal
   }
 
   /// The project line (`where` in the set): the computer leads when several show, "last known" for an old computer.
@@ -119,20 +123,32 @@ public struct GhostexBoardSession: Hashable, Sendable {
   /// A live approval card is offered for it (approval with text and exact buttons).
   public var hasLiveCard: Bool { status == .approval && approval?.offersButtons == true }
 
+  /// A "Terminal view" card is offered for it: an approval the app's card answers only in the terminal, with a session
+  /// link to open (never beside a request of its own).
+  public var hasTerminalCard: Bool { status == .approval && answerInTerminal && approval == nil && sessionLink != nil }
+
   /// Unreserved URL characters (RFC 3986); everything else in an id is percent-encoded.
   private static let unreserved = CharacterSet(
     charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
-  /// The app's session link, as the Live Activity rows have used it (`deepLinkHandler.ts`).
-  public var deepLink: URL? {
+  /// `ghostex://session?machineId=…&sessionId=…`; nil without both ids.
+  private var sessionLink: String? {
     guard
       !machineId.isEmpty, !sessionId.isEmpty,
       let machine = machineId.addingPercentEncoding(withAllowedCharacters: Self.unreserved),
       let session = sessionId.addingPercentEncoding(withAllowedCharacters: Self.unreserved)
     else { return nil }
-    let view = status == .question ? "&view=question" : ""
-    return URL(string: "ghostex://session?machineId=\(machine)&sessionId=\(session)\(view)")
+    return "ghostex://session?machineId=\(machine)&sessionId=\(session)"
   }
+
+  /// The app's session link, as the Live Activity rows have used it (`deepLinkHandler.ts`).
+  public var deepLink: URL? {
+    guard let link = sessionLink else { return nil }
+    return URL(string: link + (status == .question ? "&view=question" : ""))
+  }
+
+  /// The "Terminal view" button's link: the session in its terminal, kept as its view from then on (`view=terminal`).
+  public var terminalLink: URL? { sessionLink.flatMap { URL(string: $0 + "&view=terminal") } }
 }
 
 public struct GhostexBoardUsageBar: Hashable, Sendable {
@@ -286,13 +302,15 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   public var hasPager: Bool { pages.count > 1 }
 
   /// `parts(command)`: the command split into the parts the surface's text area holds (one part when it fits).
+  /// `terminalCards`: the surface shows the "Terminal view" card (an approved picture of it exists for the surface as
+  /// drawn); without it such an approval stays a "Needs you" row, as before.
   public init(
-    board: GhostexBoard, surface: GhostexSurface, page requested: Int, controls: Bool,
+    board: GhostexBoard, surface: GhostexSurface, page requested: Int, controls: Bool, terminalCards: Bool = false,
     parts: (String) -> Int = { _ in 1 }
   ) {
     self.surface = surface
     self.controls = controls
-    var pages = Self.pages(board: board, surface: surface, controls: controls, parts: parts)
+    var pages = Self.pages(board: board, surface: surface, controls: controls, terminalCards: terminalCards, parts: parts)
     // The sessions without a row are named on a list page: after the last card when no list page follows it.
     if board.moreCount > 0, case .approval? = pages.last { pages.append(.rows(active: [], idle: [])) }
     var more = board.moreCount
@@ -314,19 +332,20 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   }
 
   // swiftlint:disable:next cyclomatic_complexity function_body_length
-  static func pages(board: GhostexBoard, surface: GhostexSurface, controls: Bool, parts: (String) -> Int)
-    -> [GhostexBoardPage]
-  {
+  static func pages(
+    board: GhostexBoard, surface: GhostexSurface, controls: Bool, terminalCards: Bool, parts: (String) -> Int
+  ) -> [GhostexBoardPage] {
     let active = board.active
     let idle = board.idle
     // A card is offered only for an approval the app can answer (text known, exact buttons) on fresh data, on a surface
-    // that can run its buttons; any other approval stays a row with its own dot (the set's paused pattern).
+    // that can run its buttons; any other approval stays a row with its own dot (the set's paused pattern). The
+    // "Terminal view" card stands in the same place under the same conditions, where the surface shows it.
     let liveAllowed: Bool
     switch surface {
     case .lock(let locked): liveAllowed = controls && !locked && !board.approvalsPaused
     default: liveAllowed = controls && !board.approvalsPaused
     }
-    let cards = liveAllowed ? active.filter(\.hasLiveCard) : []
+    let cards = liveAllowed ? active.filter { $0.hasLiveCard || (terminalCards && $0.hasTerminalCard) } : []
     let rest = active.filter { session in !cards.contains(session) }
     // Sessions are counted that have no row (ids the app cannot open): the widgets keep their counts, never "No agent".
     let counted = !board.countList.isEmpty

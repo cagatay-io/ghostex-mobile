@@ -48,7 +48,8 @@ extension GhostexActivityContent {
       return GhostexBoardSession(
         machineId: row.target.machineId, sessionId: row.target.sessionId, name: row.agentName, icon: row.agentIcon,
         tint: row.agentTint, project: row.project, computer: row.computer, status: status, since: row.startedAt,
-        lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil)
+        lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil,
+        answerInTerminal: status == .approval && row.answerInTerminal == true)
     }
     var counts: [GhostexSessionStatus: Int] = [:]
     if let statusCounts {
@@ -289,8 +290,10 @@ struct LockScreenBoard: View {
 
   var body: some View {
     let counts = board.countList
-    let plan = GhostexBoardPlan(board: board, surface: .lock(locked: locked), page: page, controls: actions.controls) {
-      command in
+    // The Lock Screen shows the "Terminal view" card (one of its approved pictures); a locked phone offers no card.
+    let plan = GhostexBoardPlan(
+      board: board, surface: .lock(locked: locked), page: page, controls: actions.controls, terminalCards: true
+    ) { command in
       Self.parts(command, width: commandWidth).count
     }
     let footer = LockFooter.kind(board: board, locked: locked, controls: plan.controls)
@@ -372,7 +375,7 @@ struct ApprovalCardBody: View {
   var topPadding: CGFloat = 0
 
   var body: some View {
-    let parts = LockScreenBoard.parts(session.approval?.command ?? "", width: width)
+    let parts = CommandLayout.cardParts(session, size: 11, width: width) { LockScreenBoard.parts($0, width: width) }
     var commandPalette = palette
     commandPalette.secondary = commandColor
     return VStack(alignment: .leading, spacing: 0) {
@@ -404,6 +407,8 @@ struct ExpandedIsland {
   var horizontalPadding: CGFloat { duo ? 16 : 20 }
   var contentWidth: CGFloat { width - 2 - 2 * horizontalPadding }
 
+  /// No "Terminal view" card here: no picture of it is approved at the widths iOS gives the expanded islands, so such
+  /// an approval stays a "Needs you" row, as before.
   var plan: GhostexBoardPlan {
     GhostexBoardPlan(board: board, surface: duo ? .duoExpanded : .expanded, page: page, controls: actions.controls) {
       command in

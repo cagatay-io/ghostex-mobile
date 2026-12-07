@@ -26,9 +26,12 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
     public let sinceAt: Date?
     public let lastKnown: Bool
     public let approval: GhostexApprovalRequest?
+    /// The app's card for this approval offers only Terminal view (`answerInTerminal`); absent counts as false.
+    public let answerInTerminal: Bool
 
     private enum CodingKeys: String, CodingKey {
       case machineId, sessionId, agentName, agentIcon, agentTint, project, computer, status, sinceAt, lastKnown, approval
+      case answerInTerminal
     }
 
     public init(from decoder: Decoder) throws {
@@ -45,12 +48,16 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
       lastKnown = try container.decodeIfPresent(Bool.self, forKey: .lastKnown) ?? false
       // Only an approval row carries a request.
       approval = status == .approval ? try container.decodeIfPresent(GhostexApprovalRequest.self, forKey: .approval) : nil
+      // Only an approval row carries the "Terminal view" mark.
+      answerInTerminal =
+        status == .approval ? try container.decodeIfPresent(Bool.self, forKey: .answerInTerminal) ?? false : false
     }
 
     public var boardSession: GhostexBoardSession {
       GhostexBoardSession(
         machineId: machineId, sessionId: sessionId, name: agentName, icon: agentIcon, tint: agentTint,
-        project: project, computer: computer, status: status, since: sinceAt, lastKnown: lastKnown, approval: approval)
+        project: project, computer: computer, status: status, since: sinceAt, lastKnown: lastKnown, approval: approval,
+        answerInTerminal: answerInTerminal)
     }
   }
 

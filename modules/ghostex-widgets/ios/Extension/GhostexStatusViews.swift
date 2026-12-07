@@ -43,7 +43,32 @@ struct StatusWidgetView: View {
     }
     // The set's sizes are fixed; larger text would clip rows (A11Y-04: the reason for the cap).
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    .modifier(TerminalCardsGate(fullColor: renderingMode == .fullColor))
     .widgetBackground(palette.background)
+  }
+}
+
+/// Sets `boardTerminalCards`: in full colour on the widget's own background (iOS 17, which also runs the cards'
+/// buttons), not in StandBy or on the tinted Home Screen, which remove the background or the colour.
+private struct TerminalCardsGate: ViewModifier {
+  let fullColor: Bool
+
+  func body(content: Content) -> some View {
+    if #available(iOS 17.0, *) {
+      content.modifier(ContainerBackgroundShown(fullColor: fullColor))
+    } else {
+      content
+    }
+  }
+
+  @available(iOS 17.0, *)
+  private struct ContainerBackgroundShown: ViewModifier {
+    let fullColor: Bool
+    @Environment(\.showsWidgetContainerBackground) private var background
+
+    func body(content: Content) -> some View {
+      content.environment(\.boardTerminalCards, fullColor && background)
+    }
   }
 }
 
@@ -322,6 +347,7 @@ struct SmallBoard: View {
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
+  @Environment(\.boardTerminalCards) private var terminalCards
 
   private var contentWidth: CGFloat { size.width - 18 }
 
@@ -335,7 +361,9 @@ struct SmallBoard: View {
   var plan: GhostexBoardPlan {
     let maxLines = maxLines
     let width = contentWidth
-    return GhostexBoardPlan(board: board, surface: .small, page: page, controls: actions.controls) { command in
+    return GhostexBoardPlan(
+      board: board, surface: .small, page: page, controls: actions.controls, terminalCards: terminalCards
+    ) { command in
       CommandLayout.parts(command, size: 10.5, width: width, maxLines: maxLines).count
     }
   }
@@ -399,7 +427,9 @@ struct SmallBoard: View {
 
   @ViewBuilder
   private func approval(_ session: GhostexBoardSession, part: Int, maxLines: Int) -> some View {
-    let parts = CommandLayout.parts(session.approval?.command ?? "", size: 10.5, width: contentWidth, maxLines: maxLines)
+    let parts = CommandLayout.cardParts(session, size: 10.5, width: contentWidth) {
+      CommandLayout.parts($0, size: 10.5, width: contentWidth, maxLines: maxLines)
+    }
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
         AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
@@ -491,12 +521,15 @@ struct MediumBoard: View {
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
+  @Environment(\.boardTerminalCards) private var terminalCards
 
   private var contentWidth: CGFloat { size.width - 24 }
 
   var body: some View {
     let counts = board.countList
-    let plan = GhostexBoardPlan(board: board, surface: .medium, page: page, controls: actions.controls) { command in
+    let plan = GhostexBoardPlan(
+      board: board, surface: .medium, page: page, controls: actions.controls, terminalCards: terminalCards
+    ) { command in
       CommandLayout.parts(command, size: 11, width: contentWidth, maxLines: commandLines(preview: true)).count
     }
     let pager = plan.hasPager
@@ -568,8 +601,9 @@ struct MediumBoard: View {
   private func card(
     _ session: GhostexBoardSession, part: Int, parts: Int, preview: GhostexBoardSession?, page: GhostexBoardPage
   ) -> some View {
-    let lines = CommandLayout.parts(
-      session.approval?.command ?? "", size: 11, width: contentWidth, maxLines: commandLines(preview: true))
+    let lines = CommandLayout.cardParts(session, size: 11, width: contentWidth) {
+      CommandLayout.parts($0, size: 11, width: contentWidth, maxLines: commandLines(preview: true))
+    }
     VStack(alignment: .leading, spacing: 2) {
       LineRowView(
         session: session,
@@ -612,6 +646,7 @@ struct LargeBoard: View {
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
+  @Environment(\.boardTerminalCards) private var terminalCards
 
   private var contentWidth: CGFloat { size.width - 24 }
   private var usage: Bool { !board.usageBars.isEmpty }
@@ -619,8 +654,9 @@ struct LargeBoard: View {
 
   var body: some View {
     let counts = board.countList
-    let plan = GhostexBoardPlan(board: board, surface: .large(usage: usage), page: page, controls: actions.controls) {
-      command in
+    let plan = GhostexBoardPlan(
+      board: board, surface: .large(usage: usage), page: page, controls: actions.controls, terminalCards: terminalCards
+    ) { command in
       CommandLayout.parts(command, size: 12, width: contentWidth, maxLines: commandLines(below: 0)).count
     }
     let pager = plan.hasPager
@@ -710,7 +746,9 @@ struct LargeBoard: View {
   private func card(_ session: GhostexBoardSession, part: Int, below: [GhostexBoardSession], page: GhostexBoardPage)
     -> some View
   {
-    let lines = CommandLayout.parts(session.approval?.command ?? "", size: 12, width: contentWidth, maxLines: commandLines(below: 0))
+    let lines = CommandLayout.cardParts(session, size: 12, width: contentWidth) {
+      CommandLayout.parts($0, size: 12, width: contentWidth, maxLines: commandLines(below: 0))
+    }
     VStack(alignment: .leading, spacing: 0) {
       LineRowView(
         session: session,
