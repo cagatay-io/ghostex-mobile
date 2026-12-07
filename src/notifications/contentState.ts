@@ -75,9 +75,10 @@ export type TerminalOnlyApproval = { answerInTerminal: true };
 export type ApprovalSource = ReadonlyMap<string, LiveActivityApproval | TerminalOnlyApproval>;
 
 /** The row keys a session's entry in `ApprovalSource` adds: its request, or the "Terminal view" mark. */
-export function approvalFields(
-  entry: LiveActivityApproval | TerminalOnlyApproval | undefined,
-): { approval?: LiveActivityApproval; answerInTerminal?: true } {
+export function approvalFields(entry: LiveActivityApproval | TerminalOnlyApproval | undefined): {
+  approval?: LiveActivityApproval;
+  answerInTerminal?: true;
+} {
   if (entry === undefined) return {};
   return 'answerInTerminal' in entry ? { answerInTerminal: true } : { approval: entry };
 }
