@@ -2353,9 +2353,9 @@ export const NotificationChoicesCopy = localized({
   threadReportsDetail:
     'A coordinator’s worker finished, asked a question, stopped moving or hit an error. Its coordinator is told first, so this is Off unless you want them too. Approvals use Approvals; worker questions can be enabled under Questions.',
   kindsCaption:
-    'Turned-off kinds stay quiet even when an agent waits; check widgets, Live Activity, or the bell. Silent shows a notice without sound. Security notices never turn off and follow Approvals’ sound. Nothing notifies for a session open on screen, or for an agent starting or working.',
+    'Turned-off kinds stay quiet even when an agent waits; check widgets, Live Activity, or the bell. Silent shows a notice without sound. Security notices never turn off and follow Approvals’ sound; an older Ghostex on a computer can still play a sound for them. Nothing notifies for a session open on screen, or for an agent starting or working.',
   pushCaption:
-    'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. iOS decides when a push arrives, and one can come late or not at all.',
+    'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. An older Ghostex on a computer can still push a kind set to Silent or Off, with sound. iOS decides when a push arrives, and one can come late or not at all.',
   quietHours:
     'For quiet hours, use an iOS Focus (iOS Settings › Focus): it holds Ghostex’s notifications until it ends.',
   olderComputerTitle: (names: readonly string[]) =>
