@@ -165,9 +165,12 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   public var updatedAt: Date
   /// Every working and waiting agent, also those without a row (finished excluded).
   public var counts: GhostexActivityCounts
-  /// Up to four rows, waiting first, then working, then finished.
+  /// The rows: up to 24 from the app, in the set's order. A computer pushes its first four in `agents` and the next up
+  /// to 20 in `moreAgents`, in upstream main's order; both are read here as one list, and the board sorts what it shows
+  /// by the set (`GhostexBoard.ordered`).
   public var agents: [GhostexActivityRow]
-  /// Agents that are not shown as a row.
+  /// Agents that are not shown as a row. A computer's `moreCount` also counts its `moreAgents` rows (for phones that do
+  /// not read them), so the decoder takes those out again.
   public var moreCount: Int
   /// Per state of the approved set (`approval`, `question`, `error`, `waiting`, `working`), beside `counts`, which an
   /// older build reads. Absent from a computer that does not send it: then `counts` alone is shown.
@@ -191,15 +194,19 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case updatedAt, counts, agents, moreCount, statusCounts, staleComputers, page
+    case updatedAt, counts, agents, moreAgents, moreCount, statusCounts, staleComputers, page
   }
 
+  /// Reads a computer's `moreAgents` (the rows after its first four) after `agents`, and hides only the candidates
+  /// without any row: `moreCount` minus those rows, never below 0. Without the key everything reads as before. Writing
+  /// puts every row into `agents` with the hidden count, the form the app's own content has.
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     updatedAt = try ActivityTime.decode(container, .updatedAt)
     counts = try container.decode(GhostexActivityCounts.self, forKey: .counts)
-    agents = try container.decode([GhostexActivityRow].self, forKey: .agents)
-    moreCount = try container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0
+    let more = try container.decodeIfPresent([GhostexActivityRow].self, forKey: .moreAgents) ?? []
+    agents = try container.decode([GhostexActivityRow].self, forKey: .agents) + more
+    moreCount = max(0, (try container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0) - more.count)
     statusCounts = try container.decodeIfPresent([String: Int].self, forKey: .statusCounts)
     staleComputers = try container.decodeIfPresent([GhostexActivityStaleComputer].self, forKey: .staleComputers)
     page = try container.decodeIfPresent(Int.self, forKey: .page)
@@ -292,12 +299,15 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
 
   /// A pager tap on the activity `activityID` (the one the tapped view draws): `page` on what that activity shows
   /// when this write runs, its latest content and stale date. Nothing when that activity is no longer running.
+  /// The content is fitted into ActivityKit's 4 KB again: a computer's pushed content (its rows in `agents` and
+  /// `moreAgents`) is written back with this side's encoding, which can be larger than the computer's own.
   public func page(_ page: Int, activityID: String, in activities: @escaping () -> [Handle]) {
     enqueue { [weak self] in
       guard let activity = activities().first(where: { $0.id == activityID }) else { return }
       let shown = activity.shown
       var state = shown.state
       state.page = max(0, page)
+      state = try state.fitted(with: GhostexActivityAttributes())
       await self?.call { await activity.show(state, staleDate: shown.staleDate) }
     }
   }

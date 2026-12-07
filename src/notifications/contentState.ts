@@ -138,8 +138,8 @@ export type ActivitySource = {
 };
 
 /**
- * Rows the content carries at most: the Lock Screen pages through every session (20 sessions on 8 pages
- * at most). Fewer when they do not fit `MAX_CONTENT_BYTES`: rows go from the end into `moreCount`, so the urgent stay.
+ * Rows the content carries at most: the Lock Screen pages through every session (24 sessions on 6 pages of four
+ * at most, the expanded island on 8 pages of three). Fewer when they do not fit `MAX_CONTENT_BYTES`: rows go from the end into `moreCount`, so the urgent stay.
  */
 export const MAX_ACTIVITY_ROWS = 24;
 /**
