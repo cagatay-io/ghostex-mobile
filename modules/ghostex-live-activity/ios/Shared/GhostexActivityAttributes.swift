@@ -184,7 +184,8 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   public var statusCounts: [String: Int]?
   /// The computers whose data is old while others are current: the footer names them.
   public var staleComputers: [GhostexActivityStaleComputer]?
-  /// The page the pager shows; kept by the app across its own updates (`GhostexLiveActivityModule`).
+  /// The page the pager shows; absent shows page 1. The app keeps it across its own updates only while nothing but
+  /// times changed (`GhostexActivityWrites.content(_:keepingPageOf:)`); a computer's push carries none.
   public var page: Int?
 
   public init(
@@ -261,6 +262,28 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
       content.agents.removeLast()
       content.moreCount += 1
     }
+    return content
+  }
+
+  /// The same rows in the same order, with the same states, requests and marks, the same counts and the same computers
+  /// with old data as `other`: only times differ (the data time, the rows' times, when old data was read) and the page.
+  public func sameBoard(as other: Self) -> Bool {
+    withoutTimes == other.withoutTimes
+  }
+
+  /// This content with every time and the page set to one value, so two contents compare by what they show.
+  private var withoutTimes: Self {
+    var content = self
+    content.updatedAt = .distantPast
+    content.page = nil
+    content.agents = agents.map { row in
+      var row = row
+      row.startedAt = .distantPast
+      row.finishedAt = nil
+      row.expiresAt = nil
+      return row
+    }
+    content.staleComputers = staleComputers?.map { GhostexActivityStaleComputer(name: $0.name, readAt: .distantPast) }
     return content
   }
 }
@@ -346,14 +369,20 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
     lock.unlock()
   }
 
-  /// The app's content as a write puts it on `activity`: the page that activity shows at that moment stays (the app's
-  /// content names none, the pager's is kept across the app's updates), fitted into ActivityKit's 4 KB.
+  /// The app's content as a write puts it on `activity`, fitted into ActivityKit's 4 KB. The app's content names no
+  /// page: it shows page 1 whenever its rows, their states or its counts differ from what that activity shows at that
+  /// moment, as every computer's push does, so the most urgent come first after any change; the page shown stays only
+  /// when nothing but times changed (`sameBoard`). A pager tap is a write of its own (`page`).
+  ///
+  /// CDXC:LiveActivity 2026-12-07 WHY: A page kept across a change would hide a session that just became the most
+  /// urgent. So every change to rows, states or counts shows page 1, on the app's own updates and on a computer's push
+  /// alike; a tap on ‹ › and a change of times alone do not.
   public static func content(_ state: GhostexActivityContent, keepingPageOf activity: Handle?) throws
     -> GhostexActivityContent
   {
-    var state = state
-    if state.page == nil { state.page = activity?.shown.state.page }
-    return try state.fitted(with: GhostexActivityAttributes())
+    var state = try state.fitted(with: GhostexActivityAttributes())
+    if state.page == nil, let shown = activity?.shown.state, state.sameBoard(as: shown) { state.page = shown.page }
+    return state
   }
 
   @discardableResult

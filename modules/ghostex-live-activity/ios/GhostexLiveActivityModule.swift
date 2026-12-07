@@ -188,8 +188,9 @@ public final class GhostexLiveActivityModule: Module {
     }
   }
 
-  /// The pager's page lives in the content state and the app's state carries none, so the page `activity` shows when
-  /// the write runs stays (the views clamp it to the pages there are); fitted into ActivityKit's 4 KB.
+  /// The pager's page lives in the content state and the app's state carries none: the page `activity` shows when the
+  /// write runs stays only while nothing but times changed, else page 1 (`GhostexActivityWrites.content`; the views
+  /// clamp a kept page to the pages there are); fitted into ActivityKit's 4 KB.
   private static func content(_ state: GhostexActivityContent, keepingPageOf activity: Activity<GhostexActivityAttributes>?)
     throws -> GhostexActivityContent
   {
