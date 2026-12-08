@@ -194,6 +194,19 @@ export function alertChoiceFor(
 }
 
 /**
+ * `settings` as saved in `settings.v1`: the choices also hold the one Needs you choice (`needsYou`, the most alerting
+ * of Approvals, Questions and Waiting) that older apps read.
+ *
+ * CDXC:Notifications 2026-12-08 WHY: a phone that goes back to an older app reads `choices.needsYou` and, without it,
+ * takes Sound whenever the waiting switch is on, so a Silent choice would start playing sounds.
+ */
+export function notificationSettingsForStorage(
+  settings: NotificationSettings,
+): NotificationSettings & { choices: AlertChoices & { needsYou: AlertChoice } } {
+  return { ...settings, choices: { ...settings.choices, needsYou: legacyNeedsYouChoice(settings.choices) } };
+}
+
+/**
  * A stored value as the app may use it. Anything malformed falls back to "not asked, all off"; a switch
  * stored on without `askedAt` is off, because nothing may notify before the ask.
  */
@@ -226,12 +239,17 @@ export function sanitizeNotificationSettings(value: unknown): NotificationSettin
     errors: bool('error') ? DEFAULT_ALERT_CHOICES.errors : 'off',
     threadReports: DEFAULT_ALERT_CHOICES.threadReports,
   };
-  const choices = Object.fromEntries(
+  let choices = Object.fromEntries(
     ALERT_KIND_KEYS.map((key) => {
       const storedChoice = stored?.[key];
       return [key, isAlertChoice(storedChoice) ? storedChoice : before[key]];
     }),
   ) as AlertChoices;
+  // A stored Needs you that no longer matches the three it was saved from was changed by an older app (after the
+  // phone went back a version): it wins, as it did there.
+  if (isAlertChoice(stored?.needsYou) && stored.needsYou !== legacyNeedsYouChoice(choices)) {
+    choices = { ...choices, approvals: stored.needsYou, questions: stored.needsYou, waiting: stored.needsYou };
+  }
   const workerQuestions = record.workerQuestions === true;
   return withAlertChoices(
     { ...DEFAULT_NOTIFICATION_SETTINGS, enabled: bool('enabled'), workerQuestions, askedAt, ...asked },
