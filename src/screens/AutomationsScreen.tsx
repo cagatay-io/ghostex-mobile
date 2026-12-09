@@ -29,9 +29,11 @@ import {
   statusColorFor,
   type DetailSheetTarget,
 } from '../automations/AutomationSheets';
+import { ReminderCard, reminderSetBy } from '../automations/ReminderCard';
 import {
   AutomationsClientError,
   archiveAutomationRun,
+  cancelAgentReminder,
   deleteAutomation,
   markAutomationRunRead,
   readAllAutomationStates,
@@ -56,6 +58,7 @@ import {
   unreadCountForAutomation,
   visibleRuns,
   type AutomationDefinition,
+  type AutomationReminder,
   type AutomationRun,
   type AutomationState,
   type AutomationTab,
@@ -134,7 +137,7 @@ export default function AutomationsScreen({ navigation, route }: Props) {
   const machines = useMemo(() => allMachines.filter(isMachineEnabled), [allMachines]);
   const [machineId, setMachineId] = useState<string>(() => initialMachineId(route.params?.machineId));
   const [scope, setScope] = useState<AutomationsScope>(() => initialScope(route.params));
-  const [tab, setTab] = useState<AutomationTab>('automations');
+  const [pickedTab, setTab] = useState<AutomationTab>('automations');
   const [runFilter, setRunFilter] = useState<{ readonly automationId: string; readonly unreadOnly: boolean } | null>(
     null,
   );
@@ -349,6 +352,8 @@ export default function AutomationsScreen({ navigation, route }: Props) {
   );
 
   const canCreate = state !== null && state.agents.length > 0 && state.projects.length > 0;
+  // Another computer may be too old to list reminders.
+  const tab = pickedTab === 'reminders' && state !== null && !state.listsReminders ? 'automations' : pickedTab;
   // An empty list says it with a button of its own.
   const emptyCardOffersIt = tab === 'automations' && state?.automations.length === 0;
   useLayoutEffect(() => {
@@ -457,6 +462,24 @@ export default function AutomationsScreen({ navigation, route }: Props) {
         setNotice(error instanceof Error ? error.message : AutomationsCopy.markReadFailed);
       } finally {
         setBusyId((currentBusy) => (currentBusy === automationId ? null : currentBusy));
+      }
+    },
+    [applyMutationResult, machineId, projectRefFor],
+  );
+
+  const handleCancelReminder = useCallback(
+    async (reminder: AutomationReminder) => {
+      const target = machineTargetFor(machineId);
+      if (target === null) return;
+      setBusyId(reminder.id);
+      setNotice(null);
+      try {
+        const next = await cancelAgentReminder(target, projectRefFor(reminder.projectId), reminder.id);
+        applyMutationResult(next);
+      } catch (error) {
+        setNotice(error instanceof Error ? error.message : AutomationsCopy.reminderCancelFailed);
+      } finally {
+        setBusyId((current) => (current === reminder.id ? null : current));
       }
     },
     [applyMutationResult, machineId, projectRefFor],
@@ -573,8 +596,23 @@ export default function AutomationsScreen({ navigation, route }: Props) {
       { key: 'automations', label: AutomationsCopy.tabAutomations, count: currentState.automations.length },
       { key: 'runs', label: AutomationsCopy.tabRuns, count: allVisibleRuns.length },
       { key: 'triage', label: AutomationsCopy.tabTriage, count: triageList.length },
+      ...(currentState.listsReminders
+        ? [
+            {
+              key: 'reminders' as const,
+              label: AutomationsCopy.tabReminders,
+              count: currentState.reminders.filter((reminder) => reminder.status === 'pending').length,
+            },
+          ]
+        : []),
     ],
-    [allVisibleRuns.length, currentState.automations.length, triageList.length],
+    [
+      allVisibleRuns.length,
+      currentState.automations.length,
+      currentState.listsReminders,
+      currentState.reminders,
+      triageList.length,
+    ],
   );
 
   const detailSheetTarget = useMemo<DetailSheetTarget | null>(() => {
@@ -597,6 +635,7 @@ export default function AutomationsScreen({ navigation, route }: Props) {
     ...projectNameById.values(),
     AutomationEditorCopy.deletedName,
     ...currentState.runs.map(runSummary),
+    ...currentState.reminders.flatMap((reminder) => [reminder.message, reminderSetBy(reminder)]),
     realScopeLabel,
     notice ?? '',
   ]);
@@ -780,6 +819,24 @@ export default function AutomationsScreen({ navigation, route }: Props) {
     [appearance, automationNameById, handleOpenRunSession, masked, nowMs, projectNameById, scope.kind, styles],
   );
 
+  const renderReminderRow = useCallback(
+    ({ item }: { item: AutomationReminder }) => {
+      const projectName = scope.kind === 'all' ? projectNameById.get(item.projectId) : undefined;
+      return (
+        <ReminderCard
+          reminder={item}
+          message={masked(item.message)}
+          setBy={masked(reminderSetBy(item))}
+          projectName={projectName !== undefined ? masked(projectName) : undefined}
+          busy={busyId === item.id}
+          appearance={appearance}
+          onCancel={(reminder) => void handleCancelReminder(reminder)}
+        />
+      );
+    },
+    [appearance, busyId, handleCancelReminder, masked, projectNameById, scope.kind],
+  );
+
   const controlsHeader = (
     <View style={styles.controls}>
       <View style={styles.pickers}>
@@ -823,6 +880,7 @@ export default function AutomationsScreen({ navigation, route }: Props) {
       <SegmentedStrip
         accessibilityLabel={AutomationsCopy.tabsLabel}
         items={tabs}
+        dense={tabs.length > 3}
         selected={tab}
         onSelect={handleSelectTab}
       />
@@ -899,6 +957,27 @@ export default function AutomationsScreen({ navigation, route }: Props) {
                   : { label: AutomationsCopy.refreshList, onPress: () => void load({ pull: true }) }
               }
               secondaryAction={switchComputer}
+            />
+          }
+        />
+      );
+    }
+
+    if (tab === 'reminders') {
+      return (
+        <FlatList
+          data={currentState.reminders}
+          keyExtractor={(item) => item.id}
+          renderItem={renderReminderRow}
+          refreshControl={refreshControl}
+          style={listEdges.scroll}
+          contentContainerStyle={[styles.listContent, listEdges.content, { paddingBottom: insets.bottom + 24 }]}
+          ListEmptyComponent={
+            <NoticeCard
+              icon="clock"
+              title={AutomationsCopy.emptyRemindersTitle}
+              detail={AutomationsCopy.emptyRemindersBody}
+              action={{ label: AutomationsCopy.refreshList, onPress: () => void load({ pull: true }) }}
             />
           }
         />
