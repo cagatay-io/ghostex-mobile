@@ -137,6 +137,9 @@ public struct GhostexBoardSession: Hashable, Sendable {
   public var status: GhostexSessionStatus
   /// Since when the session is in its state; nil when its computer sends no time for it (the row shows no time).
   public var since: Date?
+  /// When that time ended: a finished turn of the Live Activity shows how long the agent worked, which stands. Nil while
+  /// the time runs.
+  public var until: Date?
   /// Its computer's data is old ("last known"): shown at full contrast, never dimmed.
   public var lastKnown: Bool
   /// Only on an approval session the app knows the request of.
@@ -147,7 +150,7 @@ public struct GhostexBoardSession: Hashable, Sendable {
 
   public init(
     machineId: String, sessionId: String, name: String, icon: String, tint: UInt32, project: String,
-    computer: String?, status: GhostexSessionStatus, since: Date?, lastKnown: Bool = false,
+    computer: String?, status: GhostexSessionStatus, since: Date?, until: Date? = nil, lastKnown: Bool = false,
     approval: GhostexApprovalRequest? = nil, answerInTerminal: Bool = false
   ) {
     self.machineId = machineId
@@ -159,6 +162,7 @@ public struct GhostexBoardSession: Hashable, Sendable {
     self.computer = computer
     self.status = status
     self.since = since
+    self.until = until
     self.lastKnown = lastKnown
     self.approval = approval
     self.answerInTerminal = answerInTerminal

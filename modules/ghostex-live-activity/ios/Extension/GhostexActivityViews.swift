@@ -18,8 +18,9 @@ extension GhostexActivityContent {
   /// The board this content shows at `now`. Content from a computer or an older app has only the three-valued `state`
   /// and `counts`: its waiting rows read as waiting (or a question). Where a row has a `status`, that is its state,
   /// also for a turn that is over: one whose last message needs the user waits, since it finished, until new content
-  /// arrives. A finished row reads as finished until its `expiresAt` (its 2 minutes after the finish) and as idle at or
-  /// after it, or without one, so it is no longer drawn on the Lock Screen or in the island. The header counts stay the
+  /// arrives. A finished row says how long the agent worked, from `startedAt` to `finishedAt`. It reads as finished until
+  /// its `expiresAt` (its 2 minutes after the finish) and as idle at or after it, or without one, so it is no longer
+  /// drawn on the Lock Screen or in the island. The header counts stay the
   /// content's: `counts` leave finished agents out; `statusCounts` count them under `finished`, so each finished row
   /// past its window is taken out of there again. `moreCount` (rows the producer cut for the 4 KB limit or could not give a row) stays on the board, so the
   /// last list page names them ("+N more"). The expiry applies only to finished rows the content carries: a finished
@@ -36,6 +37,7 @@ extension GhostexActivityContent {
         }
       }()
       let since = status == .finished ? row.startedAt : row.finishedAt ?? row.startedAt
+      let until = status == .finished ? row.finishedAt : nil
       if status == .finished, row.expiresAt.map({ now < $0 }) != true {
         expired += 1
         status = .idle
@@ -47,7 +49,7 @@ extension GhostexActivityContent {
       return GhostexBoardSession(
         machineId: row.target.machineId, sessionId: row.target.sessionId, name: row.agentName, icon: row.agentIcon,
         tint: row.agentTint, project: row.project, computer: row.computer, status: status, since: since,
-        lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil,
+        until: until, lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil,
         answerInTerminal: status == .approval && row.answerInTerminal == true)
     }
     var counts: [GhostexSessionStatus: Int] = [:]
@@ -82,11 +84,11 @@ extension GhostexActivityContent {
   }
 }
 
-/// The time in a row: minutes in the state ("11m"), counting on by itself while the content is current (iOS 18) and
-/// stopped at the data time once it is old; empty for a session without a time.
+/// The time in a row: minutes in the state ("11m"), counting on by itself (iOS 18) or standing at `frozenAt`; empty for a
+/// session without a time.
 struct ElapsedText: View {
   let since: Date?
-  /// The data time when the content is old; nil while it is current.
+  /// Where the time stands; nil while it counts on.
   let frozenAt: Date?
   let size: CGFloat
   let lineHeight: CGFloat
@@ -119,7 +121,8 @@ struct ElapsedText: View {
   }
 }
 
-/// The time text of a row on an activity surface: frozen at `frozenAt` (old content, and the geometry audit).
+/// The time text of a row on an activity surface: frozen at `frozenAt` (the data time of old content, and the geometry
+/// audit), and in a finished row at its finish, whether the content is old or not.
 struct ActivityClock {
   /// The width of a running time: room for "23h 59m", or "1:02:03" of the timer before iOS 18.
   static let runningWidth: CGFloat = 52
@@ -136,13 +139,14 @@ struct ActivityClock {
   /// without new content stays flush right until the next content.
   @ViewBuilder
   func column(_ session: GhostexBoardSession, size: CGFloat, width: CGFloat, palette: BoardPalette) -> some View {
-    if frozenAt == nil, let since = session.since {
+    let standsAt = session.until ?? frozenAt
+    if standsAt == nil, let since = session.since {
       let long = Date().timeIntervalSince(since) >= 3600
-      text(session, size: size, palette: palette, alignment: long ? .leading : .trailing)
+      text(session, standsAt: nil, size: size, palette: palette, alignment: long ? .leading : .trailing)
         .frame(width: Self.runningWidth, alignment: long ? .leading : .trailing)
         .frame(width: width, alignment: long ? .leading : .trailing)
     } else {
-      text(session, size: size, palette: palette)
+      text(session, standsAt: standsAt, size: size, palette: palette)
         .fixedSize()
         .frame(minWidth: width, alignment: .trailing)
         .fixedSize()
@@ -151,10 +155,11 @@ struct ActivityClock {
   }
 
   private func text(
-    _ session: GhostexBoardSession, size: CGFloat, palette: BoardPalette, alignment: TextAlignment = .trailing
+    _ session: GhostexBoardSession, standsAt: Date?, size: CGFloat, palette: BoardPalette,
+    alignment: TextAlignment = .trailing
   ) -> some View {
     ElapsedText(
-      since: session.since, frozenAt: frozenAt, size: size, lineHeight: 13, color: palette.secondary, alignment: alignment)
+      since: session.since, frozenAt: standsAt, size: size, lineHeight: 13, color: palette.secondary, alignment: alignment)
   }
 }
 
@@ -237,6 +242,8 @@ struct LockRow: View {
     }
     .frame(height: style.height)
     .accessibilityElement(children: .combine)
+    // A row without a session to open (a computer the phone is not paired with) says nothing.
+    .accessibilityHint(session.deepLink == nil ? Text(verbatim: "") : Text("Opens this session"))
     .gxTag("row")
     .modifier(SessionLink(session: session))
   }
