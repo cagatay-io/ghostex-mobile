@@ -493,6 +493,29 @@ export function dataTimeOf(readAt: ReadonlyMap<string, number>, shown: ReadonlyS
   return oldestShown ?? newest ?? now;
 }
 
+/** `content` within `MAX_CONTENT_BYTES`: rows go from the end into `moreCount`. */
+function fitContentState(content: LiveActivityContentState): LiveActivityContentState {
+  const fitted = { ...content, agents: [...content.agents] };
+  const encoder = new TextEncoder();
+  while (fitted.agents.length > 0 && encoder.encode(JSON.stringify(fitted)).length > MAX_CONTENT_BYTES) {
+    fitted.agents.pop();
+    fitted.moreCount += 1;
+  }
+  return fitted;
+}
+
+/**
+ * Broadcast mode's content, from one built with `cutNames` false: `masked` are its rows with masked names, null when
+ * they could not be masked in time (`genericRowNames`). The names are cut and the rows fitted only here, because a mask
+ * changes how long a name is, and its dots take three bytes each.
+ */
+export function maskedContentState(
+  content: LiveActivityContentState,
+  masked: readonly LiveActivityRow[] | null,
+): LiveActivityContentState {
+  return fitContentState({ ...content, agents: cutRowNames(masked ?? genericRowNames(content.agents)) });
+}
+
 /**
  * The content state at `now` (epoch ms) for every working and waiting agent plus every agent that finished
  * less than 2 minutes ago, over all given computers, without the finished threads of a coordinator
@@ -514,7 +537,10 @@ export function buildContentState(
   computerName: (machineId: string) => string = () => '',
   hideProjectNames = false,
   approvals: ApprovalSource = NO_APPROVALS,
-  /** False in Broadcast mode: the rows keep their full names for the mask, and are cut after it (`cutRowNames`). */
+  /**
+   * False in Broadcast mode: the rows keep their full names for the mask, and are cut and fitted after it
+   * (`maskedContentState`).
+   */
   cutNames = true,
 ): LiveActivityContentState {
   const candidates: Candidate[] = [];
@@ -613,12 +639,7 @@ export function buildContentState(
       readAt: new Date(machinesRead.get(machineId) ?? now).toISOString(),
     }));
   }
-  const encoder = new TextEncoder();
-  while (content.agents.length > 0 && encoder.encode(JSON.stringify(content)).length > MAX_CONTENT_BYTES) {
-    content.agents.pop();
-    content.moreCount += 1;
-  }
-  return content;
+  return cutNames ? fitContentState(content) : content;
 }
 
 /**

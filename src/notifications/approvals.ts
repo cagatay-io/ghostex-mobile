@@ -3,14 +3,18 @@
  * every change of the inventory (each summary refresh) or of the machines holds the chats of the sessions waiting for
  * an approval and lets the others go; a change of the requests tells the widgets and the Live Activity to write again.
  * Installed by `initWidgets` and `initLiveActivity` (iOS only), once. An answer from a widget or the Live Activity
- * takes its session's chat from here (`approvalChatFor`), the same chat while the source holds it.
+ * takes its session's chat from here (`approvalChatFor`), the same chat while the source holds it. A request whose
+ * command must not be drawn yet (Broadcast mode, `MaskState`) can still be answered: the answer reads the chat itself.
  */
 
+import { isWasmScreenMaskUnsupported } from '../broadcast/wasmMask';
 import { acquireRustChatHost, type RustChatHost } from '../chat/rust/host';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
 import { connectionTrace } from '../remote/connectionTrace';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
+import { broadcastModeForOutsideText, isBroadcastModeOn } from '../settingsSync/broadcastMode';
+import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
 import { approvalWaits, createApprovalHolder, gxserverBindsNamedAnswers, type ApprovalHolder } from './approvalSource';
 import type { ActivitySource, ApprovalSource } from './contentState';
 
@@ -32,6 +36,10 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
     acquire: (wait) =>
       acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId }),
     bindsNamedAnswers: computerBindsNamedAnswers,
+    maskState: () => ({
+      outsideText: broadcastModeForOutsideText(),
+      inChat: isBroadcastModeOn() && !isWasmScreenMaskUnsupported(),
+    }),
     onChange: () => {
       for (const listener of [...listeners]) listener();
     },
@@ -40,6 +48,8 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
   const sync = (): void => installed.sync(approvalWaits(sources(), machineTargetFor));
   useInventoryStore.subscribe(sync);
   useMachinesStore.subscribe(sync);
+  // The setting becoming known to be off changes no chat, but a request kept without its command gets it back.
+  useSyncedEntriesStore.subscribe(sync);
   sync();
 }
 

@@ -679,7 +679,7 @@ export class RustChatHost {
    */
 
   /** Whether the chat must not be drawn now: Broadcast mode is on and its core has not masked with the current values. */
-  private masksHeld(): boolean {
+  masksHeld(): boolean {
     if (!isBroadcastModeOn() || isWasmScreenMaskUnsupported()) return false;
     const ack = currentMaskAck();
     return ack === null || this.maskedAck !== ack;

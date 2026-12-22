@@ -54,14 +54,16 @@ let namesRecord: NamesRecord | null = null;
 let namesRecordRead: Promise<void> = Promise.resolve();
 
 /**
- * Null until the saved computers, the settings and the names record are loaded: before that, no computer would
- * read as the last one removed, a "Show session names" switched off would read as its default and put the names
- * into the snapshot, and a snapshot that carries names would read as free of them.
+ * Null until the saved computers, the settings, the synced settings and the names record are loaded: before that, no
+ * computer would read as the last one removed, a "Show session names" switched off would read as its default and put
+ * the names into the snapshot, Broadcast mode would count as on (`broadcastModeForOutsideText`) and every start of the
+ * app would delete the snapshot, and a snapshot that carries names would read as free of them.
  */
 function currentInputs(): WidgetInputs | null {
   const machines = useMachinesStore.getState();
   const settings = useSettingsStore.getState();
   if (!machines.hydrated || !settings.hydrated || namesRecord === null) return null;
+  if (!useSyncedEntriesStore.getState().loaded) return null;
   return {
     computersSaved: machines.machines.length > 0,
     sources: currentSources(),
@@ -139,10 +141,11 @@ export function initWidgets(): void {
     });
   }
   subscribeMaskGeneration(() => void syncWidgets());
-  // Broadcast mode flips through sync; the snapshot is written again masked or plain.
+  // Broadcast mode flips through sync; the snapshot is written again masked or plain. The first load counts as well:
+  // nothing was written before it (`currentInputs`).
   let broadcastMode = broadcastModeForOutsideText();
-  useSyncedEntriesStore.subscribe(() => {
-    if (broadcastModeForOutsideText() === broadcastMode) return;
+  useSyncedEntriesStore.subscribe((state, previous) => {
+    if (broadcastModeForOutsideText() === broadcastMode && state.loaded === previous.loaded) return;
     broadcastMode = broadcastModeForOutsideText();
     void syncWidgets();
   });

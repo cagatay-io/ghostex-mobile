@@ -38,9 +38,8 @@ import { currentApprovals, initApprovals, onApprovalsChange } from './approvals'
 import { LOCKED_STALE_AFTER_MS, lockedPushesOn } from './liveActivityPushState';
 import {
   buildContentState,
-  cutRowNames,
-  genericRowNames,
   computersNeedingUpdate,
+  maskedContentState,
   workingStints,
   type ActivitySource,
   type ApprovalSource,
@@ -178,8 +177,9 @@ export function computerName(machineId: string): string {
 /** Brings the activity in line with the latest summaries, the settings and whether the app is in front. */
 function syncLiveActivity(): void {
   const settings = useSettingsStore.getState();
-  // The switches are stored settings: nothing starts or ends before they are read.
-  if (controller === null || !settings.hydrated) return;
+  // The switches are stored settings: nothing starts or ends before they are read. The synced ones too: until then
+  // Broadcast mode counts as on (`broadcastModeForOutsideText`), which would take the names off a running activity.
+  if (controller === null || !settings.hydrated || !useSyncedEntriesStore.getState().loaded) return;
   const {
     liveActivityEnabled: enabled,
     liveActivitySessionNames: showSessionNames,
@@ -238,7 +238,7 @@ function syncLiveActivity(): void {
   }
   // Broadcast mode: the rows' names are masked first (broadcastRows.ts); not masked in time, they carry generic names.
   latestSync = maskRowNames(content.agents).then((agents) => {
-    send({ ...content, agents: cutRowNames(agents ?? genericRowNames(content.agents)) });
+    send(maskedContentState(content, agents));
   });
 }
 

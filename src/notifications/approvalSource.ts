@@ -19,6 +19,9 @@
  * - Answerable with exact buttons only where the computer's gxserver refuses an answer that names a card no longer
  *   shown, on Allow and on Deny (`gxserverBindsNamedAnswers`). The command is the text the app's card shows (the
  *   prompt's `summary`), carried only for an answerable request; nothing else of the card travels.
+ * - In Broadcast mode the chat core masks what its cards draw and keeps the real text beside it (`realSummary`,
+ *   `realCode`). The request's command stays the real one, which the answer names, and `display` is the masked text. A
+ *   chat that is not masked while text outside the app must be (`MaskState`) gives its request without the command.
  * - At most `MAX_HELD_APPROVAL_CHATS` chats are held, the approvals waiting longest first; the others stay
  *   "Needs you" rows until one of the held ones is answered.
  * - A session whose approval the app's card answers only in the terminal (`answeredOnlyInTerminal`: the chat shows a
@@ -129,9 +132,19 @@ function screenRows(document: ApprovalDocument): ScreenRows | null {
 }
 
 /**
+ * The hook approval's command as the computer sent it. In Broadcast mode the chat core masks `summary` too and keeps
+ * the real text in `realSummary` (gx-chat-core `transcript/screen_mask.rs`, `real_twin_key`); gxserver refuses an
+ * answer that names the masked one.
+ */
+function hookCommand(prompt: JsonRecord | null): string {
+  return str(prompt, 'realSummary') || str(prompt, 'summary');
+}
+
+/**
  * Whether the screen card asks the hook approval's command: the command the chat core draws on it (`approval.code`,
  * Claude Code's panel as gxserver read it, `permissionRequest.content`) is the hook's `summary`, line breaks and spaces
- * aside, and gxserver cut neither.
+ * aside, and gxserver cut neither. In Broadcast mode the real texts are compared (`realCode`, `hookCommand`): two
+ * commands that differ only in a masked part would read the same.
  *
  * CDXC:Notifications 2026-12-04 WHY:
  * The buttons show the hook approval's command, but a tap answers the screen card shown when it is sent, and Claude
@@ -150,8 +163,8 @@ function screenRows(document: ApprovalDocument): ScreenRows | null {
 function screenAsksHookCommand(document: ApprovalDocument, prompt: JsonRecord | null): boolean {
   const approval = obj(obj(document.terminalNotice)?.approval);
   const cut = num(prompt, 'summaryCutAt') !== null || str(approval, 'codeCut').length > 0;
-  const screenCommand = str(approval, 'code').replace(/\s+/gu, '');
-  return !cut && screenCommand.length > 0 && screenCommand === str(prompt, 'summary').replace(/\s+/gu, '');
+  const screenCommand = (str(approval, 'realCode') || str(approval, 'code')).replace(/\s+/gu, '');
+  return !cut && screenCommand.length > 0 && screenCommand === hookCommand(prompt).replace(/\s+/gu, '');
 }
 
 /**
@@ -168,7 +181,7 @@ export function shownApproval(document: ApprovalDocument | null): ShownApproval 
   const requestId = str(prompt, 'toolUseId');
   if (requestId.length === 0) return null;
   const cut = num(prompt, 'summaryCutAt') !== null;
-  const hook = { requestId, tool: str(prompt, 'tool'), command: str(prompt, 'summary'), cut };
+  const hook = { requestId, tool: str(prompt, 'tool'), command: hookCommand(prompt), cut };
   if (card.visible === true) return { ...hook, busy: card.busy, screen: null };
   const screen = screenRows(document);
   if (screen === null || !screenAsksHookCommand(document, prompt)) return null;
@@ -195,9 +208,10 @@ export function approvalFromDocument(
   const answerable = bindsNamedAnswers && answersExactly(shown);
   if (!answerable) return { requestId: shown.requestId, answerable };
   const request: LiveActivityApproval = { requestId: shown.requestId, command: shown.command, answerable };
-  // The app's cards write hidden characters out (gx-chat-core `questions/approval_text.rs`); so do these.
-  const display = document?.questionCard?.approvalDisplay?.command?.fullText ?? '';
-  if (display.length > 0 && display !== shown.command) request.display = display;
+  // The app's cards write hidden characters out (gx-chat-core `questions/approval_text.rs`) and mask private values in
+  // Broadcast mode; so do these. Without that text the card's own `summary` is drawn, masked as well.
+  const display = document?.questionCard?.approvalDisplay?.command?.fullText || str(document?.prompt, 'summary');
+  if (display !== shown.command) request.display = display;
   return request;
 }
 
@@ -284,6 +298,16 @@ export function approvalWaits(
 export type ApprovalChat = {
   getState(): { document: ApprovalDocument | null };
   subscribe(listener: () => void): () => void;
+  /** Broadcast mode is on and the chat is not masked with the current private values yet; absent counts as false. */
+  masksHeld?(): boolean;
+};
+
+/** How Broadcast mode stands now. */
+export type MaskState = {
+  /** Text that leaves the app must be masked (`broadcastModeForOutsideText`), also while the setting is not known. */
+  outsideText: boolean;
+  /** The chat core masks what its cards draw: the setting is known to be on, and the chat page can mask. */
+  inChat: boolean;
 };
 
 export type ApprovalHolderDeps = {
@@ -291,6 +315,8 @@ export type ApprovalHolderDeps = {
   acquire(wait: ApprovalWait): { host: ApprovalChat; release: () => void };
   /** Whether the computer's gxserver refuses an answer meant for another card (`gxserverBindsNamedAnswers`). */
   bindsNamedAnswers(machineId: string): boolean;
+  /** Absent, nothing is masked. */
+  maskState?(): MaskState;
   /** The requests changed. */
   onChange(): void;
 };
@@ -298,7 +324,11 @@ export type ApprovalHolderDeps = {
 export type ApprovalHolder = {
   /** Holds the chats of the first `MAX_HELD_APPROVAL_CHATS` of `waits` and lets every other one go. */
   sync(waits: readonly ApprovalWait[]): void;
-  /** The requests and "Terminal view" marks by `approvalKey`; a new map only when they changed. */
+  /**
+   * The requests and "Terminal view" marks by `approvalKey`, read from the held chats now; a new map only when they
+   * changed. Read now, because the widgets and the Live Activity may hear of a change of Broadcast mode or of the
+   * private values before a chat does, and would else write the text it drew before.
+   */
   approvals(): ApprovalSource;
 };
 
@@ -306,18 +336,32 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   /** By `approvalKey`: the chat held, which project it is of, and how to let it go. */
   const chats = new Map<string, { machineId: string; projectId: string; host: ApprovalChat; drop: () => void }>();
   let current: ApprovalSource = new Map();
+  /** `current` as text, and the text `onChange` was last called for. */
   let shown = '[]';
+  let announced = '[]';
 
-  const recompute = (): void => {
+  const read = (): void => {
+    const mask = deps.maskState?.() ?? { outsideText: false, inChat: false };
     const next = new Map<string, LiveActivityApproval | TerminalOnlyApproval>();
     for (const [key, chat] of chats) {
       const answer = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
-      if (answer !== null) next.set(key, answer);
+      if (answer === null) continue;
+      const unmasked = mask.outsideText && (!mask.inChat || chat.host.masksHeld?.() === true);
+      next.set(
+        key,
+        unmasked && 'requestId' in answer ? { requestId: answer.requestId, answerable: false } : answer,
+      );
     }
     const text = JSON.stringify([...next]);
     if (text === shown) return;
     shown = text;
     current = next;
+  };
+
+  const recompute = (): void => {
+    read();
+    if (shown === announced) return;
+    announced = shown;
     deps.onChange();
   };
 
@@ -353,6 +397,9 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       }
       recompute();
     },
-    approvals: () => current,
+    approvals() {
+      read();
+      return current;
+    },
   };
 }
