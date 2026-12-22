@@ -14,7 +14,7 @@
  * Apple and is asked to remove what it holds, also while it is hidden, the permission is missing or Apple gives no
  * token; it counts the same way. A hidden computer that still holds the registration of an app version from before
  * Apple's token gets the new one once in its place. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
- * nor what the computer before confirmed, and is registered anew.
+ * nor what the computer before confirmed, and is registered anew, a hidden one once it is shown again.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
  * at the app's start, when the app comes back to the front, when the master switch, the finished, waiting or error
  * switch or the first ask's answer changes, when a computer is added, shown again or paired anew, and when iOS issues

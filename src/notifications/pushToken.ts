@@ -21,9 +21,10 @@
  *
  * An entry paired with another computer, or whose address was edited, may mean another computer (`pairingChanged`):
  * the key shared with the one before is deleted, nothing it confirmed or still answers counts, and the entry is
- * registered anew with a new key. The computer before is no longer reachable through the entry: it keeps its
- * registration, and what it still sends shows fixed words. The app cannot tell the same computer at a new address
- * from another one, so its notifications come with fixed words, too, until it took the new registration.
+ * registered anew with a new key, a hidden one once it is shown again. The computer before is no longer reachable
+ * through the entry: it keeps its registration, and what it still sends shows fixed words, or, while it still holds an
+ * Expo registration, names and text through Expo as before. The app cannot tell the same computer at a new address
+ * from another one, so the same holds for its notifications until it took the new registration.
  *
  * `kinds` are the finished, waiting and error switches: the computer pushes no kind that is off.
  * `deviceId` is the pairing device id of a computer paired by QR code (none for one added by SSH), so unpairing the
@@ -70,8 +71,9 @@
  * `REMOVAL_WAIT_MS`; then the computer is removed anyway: one that did not take the removal keeps the token, and
  * nothing asks it again on its own (a second Remove the person confirms during the wait asks again, and the screen
  * removes it again). Then the key the phone shared with it is deleted, so what a computer that kept the token still
- * sends shows fixed words only. From the start of its removal, for the rest of the launch, no pass sends that computer
- * anything. A registration a pass handed to the link before can still reach it after the removal: once it is
+ * sends shows fixed words only, or, while it still holds an Expo registration, names and text through Expo as before.
+ * From the start of its removal, for the rest of the launch, no pass sends that computer anything. A registration a
+ * pass handed to the link before can still reach it after the removal: once it is
  * answered, the removal goes out again, within the same wait; a computer that answers later than that keeps the
  * token. When removing it on the phone fails after the removal went out, it stays saved but gets no registration
  * until the app starts again.
