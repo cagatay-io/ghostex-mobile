@@ -19,7 +19,7 @@ import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { GhostexUiScale, SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { relayedCards } from './relayedApprovals';
 import { useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
@@ -50,7 +50,7 @@ function relayedChoices(card: JsonRecord): JsonRecord[] {
 function useRelayedGuard(card: JsonRecord, choices: JsonRecord[]): AnswerGuard {
   return useAnswerGuard(
     str(card, 'key'),
-    choices.map((choice) => str(choice, 'label')),
+    choices.map((choice) => realStr(choice, 'label')),
   );
 }
 

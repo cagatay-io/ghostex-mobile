@@ -36,7 +36,7 @@ import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { useAnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
 import { askColor, tint } from './askCard';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -561,20 +561,21 @@ function PickChoices({
   onSend,
 }: {
   answers: JsonRecord[];
+  /** By their real words, which are what Send sends (`realStr`). */
   ticked: string[];
   disabled: boolean;
-  onToggle: (label: string) => void;
+  onToggle: (realLabel: string) => void;
   onSend: () => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const count = answers.filter((answer) => ticked.includes(str(answer, 'label'))).length;
+  const count = answers.filter((answer) => ticked.includes(realStr(answer, 'label'))).length;
   const sendLabel = count > 0 ? `Send ${count}` : 'Send';
   return (
     <View>
       {answers.map((answer, index) => {
         const label = str(answer, 'label');
-        const on = ticked.includes(label);
+        const on = ticked.includes(realStr(answer, 'label'));
         const recommended = isTrue(answer, 'recommended');
         return (
           <Pressable
@@ -583,7 +584,7 @@ function PickChoices({
             accessibilityLabel={`${label}${recommended ? ', Recommended' : ''}`}
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
-            onPress={() => onToggle(label)}
+            onPress={() => onToggle(realStr(answer, 'label'))}
             style={({ pressed }) => [styles.choice, pressed && styles.menuRowPressed, disabled && styles.disabled]}
           >
             <View
@@ -739,7 +740,7 @@ export function WorkAnswerLine({
   const [choosing, setChoosing] = useState(initialChoosing);
   const guard = useAnswerGuard(
     card,
-    answers.map((choice) => str(choice, 'label')),
+    answers.map((choice) => realStr(choice, 'label')),
   );
   // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
   // starts with none, and so does this one when it comes back.
@@ -978,7 +979,7 @@ export function WorkAnswerLine({
   // answer and Send; the button says how many are ticked, or were sent.
   const multiple = answers.some((choice) => isTrue(choice, 'multiple'));
   const sentPicks = answers.filter((choice) => isTrue(choice, 'picked')).length;
-  const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(str(choice, 'label'))).length;
+  const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(realStr(choice, 'label'))).length;
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
   const togglePick = (label: string) => {
     if (!guard.armed()) return;
@@ -988,7 +989,7 @@ export function WorkAnswerLine({
     const first = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
-    const picks = answers.map((choice) => str(choice, 'label')).filter((label) => ticked.includes(label));
+    const picks = answers.map((choice) => realStr(choice, 'label')).filter((label) => ticked.includes(label));
     // A box takes a tick only once its list is armed, so Send needs no wait of its own.
     if (command === null || picks.length === 0 || busy || locked) return;
     setChoosing(false);

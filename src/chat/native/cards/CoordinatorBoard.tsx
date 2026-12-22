@@ -36,7 +36,7 @@ import type { TablerIconComponent } from '../../../assets/tablerIcons.generated'
 import { TagGlyph } from '../../../components/sessions/icons';
 import { gitHostTerms, resolveGitHostProvider } from '../../../contract/gitProvider';
 import { customSessionTagIcon, sessionTagIcon } from '../../../contract/sessionTags';
-import { arr, asJson, isTrue, num, obj, str } from './json';
+import { arr, asJson, isTrue, num, obj, realStr, str } from './json';
 import { animateNextFold } from '../transcript/foldMotion';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
@@ -445,7 +445,7 @@ function ClosedAnswers({
   const { fontScale } = useWindowDimensions();
   const guard = useAnswerGuard(
     card,
-    answers.map((answer) => str(answer, 'label')),
+    answers.map((answer) => realStr(answer, 'label')),
   );
   const given = answers.some((answer) => isTrue(answer, 'picked'));
   const locked = answers.some((answer) => isTrue(answer, 'locked') || isTrue(answer, 'picked'));
@@ -1065,7 +1065,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                   const answerRecords = answers
                     .map(obj)
                     .filter((answer): answer is Record<string, unknown> => answer !== null);
-                  const ask = askIdentity(key, str(row, 'title'), answerRecords);
+                  const ask = askIdentity(key, realStr(row, 'title'), answerRecords);
                   // A thread waiting on a relayed approval shows that card's buttons in place of its
                   // chips (desktop `board_relay_buttons`; the user's Q1297). Also match a thread-wait
                   // dock row's target thread (`dock.open.sessionId`) and `row.sessionId`.

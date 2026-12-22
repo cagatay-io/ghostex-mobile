@@ -22,7 +22,7 @@ import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../tra
 import { useAnswerGuard } from './AnswerGuard';
 import { Glyph } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { workActions } from './workActions';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, MarkAllReadButton } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -339,7 +339,7 @@ export function SuggestionFoot({
   const notNow = obj(actions.notNow);
   const reply = obj(actions.reply);
   const doIt = obj(actions.doIt);
-  const guard = useAnswerGuard(card, [str(notNow, 'label'), str(doIt, 'label')]);
+  const guard = useAnswerGuard(card, [realStr(notNow, 'label'), realStr(doIt, 'label')]);
   const draft = useReplyDraft(scope, reply !== null ? SESSION_REPLY_ROW : null);
   const openReply = () => {
     if (reply === null) return;

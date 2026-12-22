@@ -52,7 +52,7 @@ import { Glyph, type GlyphName } from './icons';
 import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import { ASKS_GROUP_NAME, ASKS_GROUP_PLURAL, ASKS_GROUP_SINGULAR, INBOX_NAME, asksCountWords } from './inboxLabels';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { nextOptimisticToggle, reconcileOptimisticToggle, type OptimisticToggle } from './optimisticToggle';
 import { usePageCountRefresh } from './pageCounts';
 import { ToneButton } from './ToneCard';
@@ -1645,7 +1645,7 @@ function DockRow({
   // Other rows hold back only their answers (`WorkAnswerLine`).
   const guard = useAnswerGuard(
     str(row, 'key'),
-    rawButtons.map((button) => str(button, 'label')),
+    rawButtons.map((button) => realStr(button, 'label')),
   );
   // In the sheet, whatever a row's buttons send closes it first.
   const dispatch: RustChat['dispatch'] = ((action: never) => {
@@ -1758,7 +1758,7 @@ function DockRow({
     ) : answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
       <WorkAnswerLine
         key="answers"
-        card={askIdentity(str(row, 'key'), str(row, 'title'), answers)}
+        card={askIdentity(str(row, 'key'), realStr(row, 'title'), answers)}
         fit={autopilot !== undefined}
         leadingBeside={autopilot == null && statusAction === null && snoozedAge.length > 0}
         leading={
@@ -2716,10 +2716,10 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
   const buttons = arr(card.buttons)
     .map(obj)
     .filter((button): button is JsonRecord => button !== null);
-  const ask = askIdentity(str(card, 'key'), str(card, 'title'), buttons);
+  const ask = askIdentity(str(card, 'key'), realStr(card, 'title'), buttons);
   const guard = useAnswerGuard(
     ask,
-    buttons.map((button) => str(button, 'label')),
+    buttons.map((button) => realStr(button, 'label')),
   );
   const busy = isTrue(card, 'busy');
   const body = useBodyColor();

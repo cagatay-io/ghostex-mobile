@@ -13,7 +13,7 @@ import { APPROVAL_ASK_FALLBACK, APPROVAL_TITLE_FALLBACK, RECONNECTING_NOTE, appr
 import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { Glyph } from './icons';
-import { str } from './json';
+import { realOf, str } from './json';
 import { useCardText } from './primitives';
 import { PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending, isShellTool, toneLook } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -35,7 +35,7 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
   const prompt = document.prompt;
   const card = document.questionCard;
   // The whole request tells one from the next: not every agent sends an id with it.
-  const guard = useAnswerGuard(JSON.stringify(prompt), ['Deny', 'Allow']);
+  const guard = useAnswerGuard(JSON.stringify(realOf(prompt)), ['Deny', 'Allow']);
   // An answered approval waits here, dimmed and held, until its prompt is gone (the chat core's questions/pending_approval.rs).
   const pending = document.approvalPending?.card === 'prompt';
   const busy = card.busy || pending;

@@ -17,7 +17,7 @@ import { RECONNECTING_NOTE, questionOptionAnswer } from './answers';
 import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalSpansText, hasApprovalSpans, hasShortApprovalDisplay } from './ApprovalText';
 import { Glyph } from './icons';
-import { arr, isTrue, obj, str } from './json';
+import { arr, isTrue, obj, realOf, realStr, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { AskCard, AskHead, AskOption, PrimaryButton, ProgressDots } from './askCard';
 import { SingleLineTile } from '../transcript/singleLineCard';
@@ -84,9 +84,10 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
   const header = str(question, 'header');
   const promptKey = useMemo(() => JSON.stringify(prompt), [prompt]);
   const options = arr(obj(question)?.options);
+  const realPrompt = useMemo(() => JSON.stringify(realOf(prompt)), [prompt]);
   const guard = useAnswerGuard(
-    `${promptKey}:${index}`,
-    options.map((option) => str(option, 'label')),
+    `${realPrompt}:${index}`,
+    options.map((option) => realStr(option, 'label')),
   );
   const next = guard.press(() => dispatch({ type: 'questionNext' }));
   const [collapsedKey, setCollapsedKey] = useState<string | null>(null);

@@ -20,7 +20,7 @@ import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
 import { phoneKeepsCancel } from './dialogCancel';
 import { foldedNoticeChoices } from './answers';
-import { arr, asJson, isTrue, num, obj, str } from './json';
+import { arr, asJson, isTrue, num, obj, realStr, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
   CARD_TEXT_SIZE,
@@ -58,7 +58,7 @@ function noticeAnswers(notice: Record<string, unknown> | null): string[] {
     ...arr(notice?.actions),
     ...arr(obj(notice?.actionMenu)?.items),
     ...dialogActions.filter((action) => DIALOG_ANSWERS.includes(str(action, 'action'))),
-  ].map((answer) => str(answer, 'title') || str(answer, 'label'));
+  ].map((answer) => realStr(answer, 'title') || realStr(answer, 'label'));
 }
 
 export function NoticeCard({

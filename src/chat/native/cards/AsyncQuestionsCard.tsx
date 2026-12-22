@@ -13,6 +13,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { useAnswerGuard } from './AnswerGuard';
 import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
+import { arr, obj } from './json';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { CardButton, ChoiceRow, Spinner } from './primitives';
 import { useEchoedText } from './useEchoedText';
@@ -27,7 +28,7 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
   const question = state?.question;
   const key = question?.key ?? '';
   const options = question?.options ?? [];
-  const guard = useAnswerGuard(key, options);
+  const guard = useAnswerGuard(key, arr(obj(question)?.realOptions ?? options).map(String));
   const send = guard.press(() => dispatch({ type: 'asyncQuestionSend' }));
   const report = useCallback((text: string) => dispatch({ type: 'asyncQuestionText', key, text }), [dispatch, key]);
   const [answer, setAnswer] = useEchoedText(key, state?.draft?.other ?? '', report);
