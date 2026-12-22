@@ -72,9 +72,9 @@ export function RelayedApprovalCard({
   const guard = useRelayedGuard(card, choices);
   // Another card or list starts at its first answer, and so does this one when it comes back.
   const [picked, setPicked] = useState(0);
-  const [pickedIn, setPickedIn] = useState(guard.key);
-  if (pickedIn !== guard.key) {
-    setPickedIn(guard.key);
+  const [pickedIn, setPickedIn] = useState(guard.asked);
+  if (pickedIn !== guard.asked) {
+    setPickedIn(guard.asked);
     setPicked(0);
   }
   // `path` is a key the chat core keeps real: masked where drawn.

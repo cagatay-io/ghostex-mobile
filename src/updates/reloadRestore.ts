@@ -17,6 +17,7 @@ import { Appearance as NativeAppearance } from 'react-native';
 import { logAppEvent } from '../app/appLog';
 import { navigationRef, personNavigations } from '../app/deepLinks';
 import { readStartupKey } from '../app/startupStorage';
+import { noteUncovered } from '../app/uncoveredClock';
 import { hasPendingReplyDraftSave } from '../chat/native/cards/replyDrafts';
 import { busyChatHostReason, flushOpenChatDrafts } from '../chat/rust/host';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -72,6 +73,7 @@ export function holdAutoReload(token: string, reason: string): () => void {
   autoReloadHolds.set(token, reason);
   return () => {
     autoReloadHolds.delete(token);
+    if (autoReloadHolds.size === 0) noteUncovered();
   };
 }
 

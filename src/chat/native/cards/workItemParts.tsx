@@ -745,9 +745,9 @@ export function WorkAnswerLine({
   // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
   // starts with none, and so does this one when it comes back.
   const [ticked, setTicked] = useState<string[]>([]);
-  const [tickedIn, setTickedIn] = useState(guard.key);
-  if (tickedIn !== guard.key) {
-    setTickedIn(guard.key);
+  const [tickedIn, setTickedIn] = useState(guard.asked);
+  if (tickedIn !== guard.asked) {
+    setTickedIn(guard.asked);
     setTicked([]);
   }
   // The answer whose description shows under the line, by its label (`AnswerInfo`).
@@ -990,8 +990,7 @@ export function WorkAnswerLine({
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
     const picks = answers.map((choice) => realStr(choice, 'label')).filter((label) => ticked.includes(label));
-    // A box takes a tick only once its list is armed, so Send needs no wait of its own.
-    if (command === null || picks.length === 0 || busy || locked) return;
+    if (command === null || picks.length === 0 || busy || locked || !guard.armed()) return;
     setChoosing(false);
     before?.('answer');
     dispatch({ ...command, picks } as never);

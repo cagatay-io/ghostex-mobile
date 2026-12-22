@@ -195,8 +195,10 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
               const selected = (multi || draft.other.trim().length === 0) && draft.indices.includes(optionIndex);
               const preview = str(option, 'preview');
               return (
-                <View key={`${optionIndex}:${guard.key}`} style={styles.optionWithPreview}>
+                // The preview keeps how far it is scrolled while the chat is out of sight; only the button is a new one.
+                <View key={`${optionIndex}:${guard.asked}`} style={styles.optionWithPreview}>
                   <AskOption
+                    key={guard.key}
                     label={str(option, 'label')}
                     detail={str(option, 'description')}
                     picked={selected}
