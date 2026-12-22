@@ -36,6 +36,7 @@ import {
 import type { Json } from '../../rust/document';
 import { useChatSessionId, useOptionalNativeChatUi, useTranscriptEnv, useTranscriptFlags } from './context';
 import { useRevealFocusedField } from './fieldReveal';
+import { useAnswerGuard } from '../cards/AnswerGuard';
 import { useEchoedText } from '../cards/useEchoedText';
 import { ErrorLine } from '../cards/ErrorLine';
 import { CardMoreMenu, referenceRows, snoozeRow } from '../cards/CardMoreMenu';
@@ -131,6 +132,11 @@ export function QuestionFormCard({
 }) {
   const { theme, dispatch } = useTranscriptEnv();
   const form = obj(useContext(FormsContext)[id]);
+  // What an open form sends. Send's own words are left out: they change with what is picked, under a finger too.
+  const guard = useAnswerGuard(
+    JSON.stringify([id, str(form, 'core')]),
+    str(form, 'state') === 'open' ? ['Skip all', 'Send'] : [],
+  );
   if (form === null) {
     return <Text style={[styles.source, { color: theme.cardMuted }]}>{source}</Text>;
   }
@@ -326,14 +332,20 @@ export function QuestionFormCard({
       {enabled ? (
         // Skip all sends at once, every question skipped whatever is picked (the core's `skip_all`; the
         // SessionChat 2026-10-16 DECISION on `SKIPPED` in packages/gx-visual/src/questions.rs).
-        <SoftButton tight label="Skip all" onPress={() => dispatch({ type: 'formSkipAll', form: id })} />
+        <SoftButton
+          key={`skip:${guard.key}`}
+          tight
+          label="Skip all"
+          onPress={guard.press(() => dispatch({ type: 'formSkipAll', form: id }))}
+        />
       ) : null}
       {canceled ? null : (
         <PrimaryButton
+          key={`send:${guard.key}`}
           tight
           label={sendLabel}
           disabled={!canSend}
-          onPress={() => dispatch({ type: 'formSend', form: id })}
+          onPress={guard.press(() => dispatch({ type: 'formSend', form: id }))}
         />
       )}
     </>
