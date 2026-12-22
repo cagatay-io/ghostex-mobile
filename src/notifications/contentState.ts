@@ -171,7 +171,7 @@ export type ActivitySource = {
 export const MAX_ACTIVITY_ROWS = 24;
 /**
  * ActivityKit takes at most 4 KB of content state; the content as JSON stays below this, which leaves room for the
- * pager's `page` the native module adds and for its own encoding of the same keys.
+ * pager's `place` the native module adds and for its own encoding of the same keys.
  */
 export const MAX_CONTENT_BYTES = 3_584;
 /** A finished agent stays a row candidate this long. */

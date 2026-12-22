@@ -646,7 +646,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
         return chunks(idle, 3).map { .empty(idle: $0) }
       }
       if !cards.isEmpty {
-        // The quiet preview row under the card: the next session, else the first idle one (`v_medium`).
+        // The quiet preview row under the card: the next session, else the first idle one.
         let previewOf: (Int) -> GhostexBoardSession? = { offset in after(offset).first ?? idle.first }
         return cardPages(preview: previewOf, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
       }
@@ -675,7 +675,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
           below: { offset in Array(after(offset).prefix(belowCap)) })
         let withFill = cardsPart.map { page -> GhostexBoardPage in
           guard case let .approval(card, index, count, part, parts, preview, below) = page, parts == 1 else { return page }
-          // Idle rows fill the card page only when nothing active is hidden (`fill` in `v_large`).
+          // Idle rows fill the card page only when nothing active is hidden.
           let hidden = active.count - 1 - below.count > 0
           let fill = hidden ? [] : Array(idle.prefix(max(0, (usage ? 2 : 4) - below.count)))
           return .approval(card, index: index, of: count, part: part, parts: parts, preview: preview, below: below + fill)
@@ -746,11 +746,11 @@ public enum GhostexWidgetTimes {
 
 // MARK: - Header rules
 
-/// The set's header rules (`hcounts_html`, `words_fit_header`, `text_w`): words ("3 Needs you") while they fit the
-/// header's room, numbers only otherwise; the same calibrated advance widths as the set's renderer, so the choice
-/// is the approved one for every case.
+/// The approved design's header rules: words ("3 Needs you") while they fit the header's room, numbers only otherwise;
+/// the same calibrated advance widths as the design's pictures were drawn with, so the choice is the approved one for
+/// every case.
 public enum GhostexHeaderFit {
-  /// Calibrated advance width of SF Pro Text at `size` (`text_w`).
+  /// Calibrated advance width of SF Pro Text at `size`.
   public static func textWidth(_ text: String, size: Double, bold: Bool) -> Double {
     text.reduce(0) { width, character in
       let factor: Double
@@ -767,7 +767,7 @@ public enum GhostexHeaderFit {
     }
   }
 
-  /// All counts as "● N Word" fit `maxWidth` in one line (`words_fit_header`).
+  /// All counts as "● N Word" fit `maxWidth` in one line.
   public static func wordsFit(_ counts: [GhostexCountGroup], maxWidth: Double, fontSize: Double) -> Bool {
     let dot = fontSize < 11 ? 5.5 : 7.0
     let perDot = dot + 2.5
@@ -791,7 +791,8 @@ public enum GhostexHeaderFit {
     counts.count == 5 && counts.allSatisfy { $0.count >= 10 }
   }
 
-  /// Whether a Lock Screen row keeps its project beside the name (`proj_fits_lock`).
+  /// Whether a Lock Screen row keeps its project beside the name. The app's preview of the card draws by the same rule
+  /// (`src/screens/settings/LiveActivityPreview.tsx`).
   public static func lockProjectFits(
     name: String, project: String, status: GhostexSessionStatus, extraRight: Double, rowWidth: Double
   ) -> Bool {

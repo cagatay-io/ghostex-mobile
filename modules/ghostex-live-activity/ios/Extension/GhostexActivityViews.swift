@@ -149,7 +149,7 @@ struct ActivityClock {
 
   let frozenAt: Date?
 
-  /// A row's time column (`.row.lk .time`: `width`, text-align end, no clipping): a time that fits stands flush right
+  /// A row's time column, `width` wide and without clipping: a time that fits stands flush right
   /// in it; a longer one ("1h 2m") is drawn whole from the column's start and runs past its end.
   ///
   /// CDXC:LiveActivity 2026-12-22 WHY: A running time needs a fixed width. Sized to its text (`fixedSize`) it made iOS
@@ -191,7 +191,7 @@ extension GhostexBoardSession {
   var unconfirmedAnswer: GhostexTappedAnswer? { answer?.state == .noReply ? answer : nil }
 }
 
-/// A Lock-Screen row (`.row.lk`): mark, name and (when both fit) project, state flush right, a 28 pt time column.
+/// A Lock-Screen row: mark, name and (when both fit) project, state flush right, a 28 pt time column.
 struct LockRow: View {
   struct Style {
     var height: CGFloat
@@ -277,7 +277,7 @@ struct LockRow: View {
   }
 }
 
-/// The hairline footer of the Lock Screen and the expanded island (`.lfoot`): the unlock hint (a locked phone shows no
+/// The hairline footer of the Lock Screen and the expanded island: the unlock hint (a locked phone shows no
 /// command and no buttons), "Updated … · Approvals paused" (old data pauses the buttons) or "Approvals paused" (a
 /// request the app cannot answer here), and on the last list page "+N more" for the sessions the content carries no
 /// row for (as the expanded island said before the set).
@@ -427,7 +427,7 @@ struct LockScreenBoard: View {
   static let commandRoom = GhostexCommandRoom(lines: 4, start: 2)
 }
 
-/// The open approval card (`.ab`) of the Lock Screen and the expanded islands.
+/// The open approval card of the Lock Screen and the expanded islands.
 struct ApprovalCardBody: View {
   let session: GhostexBoardSession
   let part: Int
@@ -510,7 +510,7 @@ struct ExpandedIsland {
     return GhostexHeaderFit.gapBesideMark(board.countList).map { CGFloat($0) }
   }
 
-  /// The counts sit beside the mark (`use_inline_counts`): the numbers alone on a card with a long command, else at most
+  /// The counts sit beside the mark: the numbers alone on a card with a long command, else at most
   /// two groups whose words fit 96 pt.
   var inlineCounts: Bool {
     if case let .approval(_, _, _, _, parts, _, _) = plan.page, parts > 1 { return numbersGap != nil }
@@ -800,7 +800,7 @@ struct IslandWidthReader<Content: View>: View {
 
 // MARK: - Compact, minimal, width-limited
 
-/// One state count in the island (`.di-c`): dot and bold neutral number.
+/// One state count in the island: dot and bold neutral number.
 struct IslandChip: View {
   let status: GhostexSessionStatus
   let count: Int
@@ -814,7 +814,7 @@ struct IslandChip: View {
   var body: some View {
     HStack(spacing: gap) {
       StatusDot(color: BoardPalette.island.dot(status), size: dot)
-      // Proportional digits: the set's `.di-c { font: … }` shorthand resets its surface's tabular-nums.
+      // Proportional digits, as the approved design draws them here.
       BoardLine("\(count)", size: size, weight: .bold, lineHeight: lineHeight, color: Color(hex: 0xFAFAFA), tabular: false)
         .fixedSize()
         .gxTag("di-n")
@@ -826,7 +826,7 @@ struct IslandChip: View {
   }
 }
 
-/// Status dots under the most urgent count where a circle has no room for every number (`.di-subdots`).
+/// Status dots under the most urgent count where a circle has no room for every number.
 struct IslandSubdots: View {
   let statuses: [GhostexSessionStatus]
   var size: CGFloat = 4
@@ -859,7 +859,7 @@ struct SpokenCounts: ViewModifier {
 }
 
 /// The minimal island (37 pt circle): one group, two stacked, three or four in a 2 × 2 grid, five as the top count
-/// with four status dots (`.g1`, `.g2`, `.g4`, `.g5`).
+/// with four status dots.
 struct MinimalIsland: View {
   let counts: [GhostexCountGroup]
 

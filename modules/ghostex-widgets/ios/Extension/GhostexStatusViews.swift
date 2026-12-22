@@ -5,7 +5,8 @@ import WidgetKit
 // (364 × 170, 338 × 158) and large (364 × 382, 338 × 354), dark, light and tinted. One header everywhere: the Ghostex
 // mark and a dot with a neutral number per active state, and the closed `X/N [‹][›]` pager flush right on the same
 // axis. Open approvals come first as cards with Deny / Approve (≥ 44 pt), then the other sessions; old data pauses
-// the buttons and says "Updated … · Approvals paused". Every value is the set's CSS (`mock.css`, `build4.py`).
+// the buttons and says "Updated … · Approvals paused". Every value is the
+// approved design's ("the set" below).
 
 /// Which widget the entry is drawn in.
 struct WidgetFrame {
@@ -41,7 +42,7 @@ struct StatusWidgetView: View {
         }
       }
     }
-    // The set's sizes are fixed; larger text would clip rows (A11Y-04: the reason for the cap).
+    // The set's sizes are fixed; larger text would clip rows, which is the reason for the cap.
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .modifier(TerminalCardsGate(fullColor: renderingMode == .fullColor))
     .widgetBackground(palette.background)
@@ -117,7 +118,7 @@ struct BoardWidget: View {
 
 // MARK: - Header
 
-/// The widgets' one header line (`.hl`): mark, counts or the empty sentence, pager flush right; a hairline under it.
+/// The widgets' one header line: mark, counts or the empty sentence, pager flush right; a hairline under it.
 struct WidgetHeader<Left: View>: View {
   let height: CGFloat
   let gap: CGFloat
@@ -202,7 +203,7 @@ struct RowTimeText: View {
   }
 }
 
-/// A medium or large row (`.row`): mark, name over project on the left, dot and state over time flush right.
+/// A medium or large row: mark, name over project on the left, dot and state over time flush right.
 struct GridRowView: View {
   struct Style {
     var height: CGFloat
@@ -282,14 +283,14 @@ struct SessionLink: ViewModifier {
   }
 }
 
-/// Dot and state word (`.st`), neutral text.
+/// Dot and state word, neutral text.
 struct StateLabel: View {
   let status: GhostexSessionStatus
   let size: CGFloat
   let lineHeight: CGFloat
   let dot: CGFloat
   let gap: CGFloat
-  /// A row of a computer whose data is old: the dot at 45 % (`.stale-host .st .dot`), text at full contrast.
+  /// A row of a computer whose data is old: the dot at 45 %, text at full contrast.
   var dimmed: Bool = false
   var weight: Font.Weight = .medium
   var text: String? = nil
@@ -331,7 +332,7 @@ struct PositionLabel: View {
   }
 }
 
-/// A Lock-Screen-style row (`.row.lk`), used in the widgets' approval cards: mark, name (+ project), state flush right
+/// A Lock-Screen-style row, used in the widgets' approval cards: mark, name (+ project), state flush right
 /// against a fixed time column.
 struct LineRowView: View {
   struct Style {
@@ -409,7 +410,7 @@ struct LineRowView: View {
   }
 }
 
-/// The command lines of a card (`.ab-cmd`, `.sa-cmd`); a gap stands on a quiet ground, so it reads as no part of the
+/// The command lines of a card; a gap stands on a quiet ground, so it reads as no part of the
 /// command.
 struct CommandLines: View {
   let lines: [GhostexCommandLine]
@@ -813,8 +814,7 @@ struct LargeBoard: View {
     .padding(.vertical, 8)
     .padding(.horizontal, 12)  }
 
-  /// The list's row class (`v_large`): `with-usage` 38, `fixed8` 35 from 7 rows, `compact2` 52 for one or two rows, else
-  /// `grow` 37.
+  /// The list's row height: 38 with usage bars, 35 from 7 rows, 52 for one or two rows, else 37.
   private func listStyle(rows: Int, pages: Int) -> GridRowView.Style {
     if usage { return Self.regular(38) }
     if rows >= 7 { return Self.regular(35) }

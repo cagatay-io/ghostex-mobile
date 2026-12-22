@@ -3,10 +3,10 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-// The building blocks every surface of the approved design shares (`mock.css` "vorschlag" and "pill"
-// layers): colours per appearance, the status dot, the header with its counts and the closed `X/N [‹][›]` pager,
-// the rows, the approval card's command lines and buttons. Sizes are the set's CSS values, 1 CSS px = 1 pt; every
-// text line sits in a frame of the set's line height, so a surface is exactly as tall as the set's.
+// The building blocks every surface of the approved design ("the set" below) shares: colours per appearance, the status
+// dot, the header with its counts and the closed `X/N [‹][›]` pager, the rows, the approval card's command lines and
+// buttons. Sizes are the set's; every text line sits in a frame of the set's line height, so a surface is exactly as
+// tall as the set's.
 
 // MARK: - Geometry tags (audit build only)
 
@@ -54,7 +54,7 @@ import WidgetKit
   }
 
   extension View {
-    /// Names this element after the set's CSS class, so the audit can compare it with the set's element.
+    /// Names this element, so the audit can compare it with the set's element of that name.
     func gxTag(_ name: String) -> some View {
       transformAnchorPreference(key: GeometryTagKey.self, value: .bounds) { $0.append(GeometryTag(name: name, anchor: $1)) }
     }
@@ -117,7 +117,7 @@ struct BoardPalette {
   var restingCommand: Double
   /// Tinted rendering: every dot and agent mark in one grey.
   var markOverride: Color?
-  /// Light appearance: the white Codex mark is drawn dark (`.light.vw --tint-codex`).
+  /// Light appearance: the white Codex mark is drawn dark.
   var light: Bool
 
   func dot(_ status: GhostexSessionStatus) -> Color {
@@ -157,7 +157,7 @@ struct BoardPalette {
     track: .black.opacity(0.08), failed: Color(hex: 0xC4261D), restingInk: .black.opacity(0.38),
     restingLine: .black.opacity(0.10), restingCommand: 0.8, markOverride: nil, light: true)
 
-  /// Tinted / monochrome (`.mono`): the system tints the widget; status words keep the meaning.
+  /// Tinted / monochrome: the system tints the widget; status words keep the meaning.
   static let tinted: BoardPalette = {
     var palette = dark
     let grey = Color(hex: 0x9A9A9A)
@@ -175,7 +175,7 @@ struct BoardPalette {
     return palette
   }()
 
-  /// The Lock Screen card (`.la.vl`): white text on the system's material, pager pills at 12 % / 20 %.
+  /// The Lock Screen card: white text on the system's material, pager pills at 12 % / 20 %.
   static let lockScreen: BoardPalette = {
     var palette = dark
     palette.background = Color(red: 12 / 255, green: 12 / 255, blue: 14 / 255).opacity(0.74)
@@ -187,7 +187,7 @@ struct BoardPalette {
     return palette
   }()
 
-  /// The Dynamic Island (`.di`): black, text `#fafafa`, pager like the Lock Screen.
+  /// The Dynamic Island: black, text `#fafafa`, pager like the Lock Screen.
   static let island: BoardPalette = {
     var palette = lockScreen
     palette.background = .black
@@ -307,7 +307,7 @@ struct StatusDot: View {
 
 // MARK: - Header counts
 
-/// The type of a header's counts (`.hc`) on one surface.
+/// The type of a header's counts on one surface.
 struct CountStyle {
   var size: CGFloat
   var lineHeight: CGFloat
@@ -330,7 +330,7 @@ struct CountStyle {
   static let lock = CountStyle(
     size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
     separatorSize: 11, separatorLineHeight: 14)
-  /// The expanded island: the `·` inherits the island's 15 px / 22.5 px.
+  /// The expanded island: the `·` has the island's 15 pt on a 22.5 pt line.
   static let island = CountStyle(
     size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
     separatorSize: 15, separatorLineHeight: 22.5)
@@ -357,7 +357,7 @@ struct HeaderCounts: View {
         }
       }
     }
-    // `.hcounts` is `flex: 1 1 auto; min-width: 0; overflow: hidden`: it takes the header's free room and clips there.
+    // The counts take the header's free room and clip there.
     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .clipped()
     .gxTag("hcounts")
@@ -474,7 +474,7 @@ enum BoardActions {
   }
 }
 
-/// The pager's sizes (`.wpager`, `.p-slot`, `.p-pill`, `.p-ov`).
+/// The pager's sizes: its label, the arrows' pills and their tap areas.
 struct PagerStyle {
   var labelSize: CGFloat
   var labelLineHeight: CGFloat
@@ -611,7 +611,7 @@ struct IntentButton<Label: View>: View {
 
 // MARK: - Buttons
 
-/// "See part 2/4 ›" / Deny / Approve (`.btn-hit` ≥ 44 pt with the `.btn` pill inside).
+/// "See part 2/4 ›" / Deny / Approve: a tap area of at least 44 pt with the pill inside.
 struct CardButtons: View {
   struct Style {
     var buttonHeight: CGFloat = 32
@@ -843,7 +843,7 @@ extension EnvironmentValues {
 // MARK: - Times
 
 enum BoardTime {
-  /// "11m", "1h 1m" (`elapsed` in the set); nil without a start (a session whose computer sends no time for it).
+  /// "11m", "1h 1m"; nil without a start (a session whose computer sends no time for it).
   static func elapsed(from start: Date?, to end: Date) -> String? {
     guard let start else { return nil }
     let minutes = max(0, Int(end.timeIntervalSince(start) / 60))
@@ -862,7 +862,7 @@ enum BoardTime {
     return date.formatted(style)
   }
 
-  /// "Updated 10:42", "Laptop: Updated 10:24", each with " · Approvals paused" while approvals pause (`updated_html`).
+  /// "Updated 10:42", "Laptop: Updated 10:24", each with " · Approvals paused" while approvals pause.
   static func footer(host: String?, time: Date, paused: Bool, compact: Bool) -> String {
     let clock = clock(time)
     if compact, let host { return paused ? "\(host) \(clock) · paused" : "\(host) \(clock)" }
