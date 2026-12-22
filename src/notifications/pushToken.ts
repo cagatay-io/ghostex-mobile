@@ -27,8 +27,10 @@
  * error switch or the permission changes, a computer is added, shown again or paired anew (`tokenChanged`: iOS
  * issued a new token), or a computer's warm link finishes a handshake (what it offers may be new). A computer that
  * took exactly what is wanted now (token, key, switches, pairing id) is not asked
- * again; one that did not take a request is asked again at the next occasion, never in a loop, so a switch change
- * that does not reach a computer takes effect there at the next registration it takes. A computer whose Ghostex does
+ * again; one that did not confirm a request is asked again at the next occasion, never in a loop, for what is wanted
+ * then, also when that is what it confirmed before: a request whose answer was lost may have been carried out. So a
+ * switch change that does not reach a computer takes effect there at the next registration it takes. A request the
+ * computer carries out only after it confirmed a later one stands there; the phone cannot see that. A computer whose Ghostex does
  * not know the route has no push, and one the phone reaches only on the exec route cannot be asked: neither is asked
  * again (also not for a switch change) until the app starts again, the token changes, or its link shows that this is
  * over: the exec route once the link reads an endpoint, the unknown route once that endpoint lists push. Push is
@@ -67,8 +69,8 @@
  * well, since the app counts on the pushes of a computer that offers push only. Anything else confirms nothing,
  * because a computer keeps the token it holds until it takes a new registration or a removal: a refused request,
  * an answer the phone cannot read,
- * a computer out of reach or on the exec route. What it took before then stays as the app knew it; the app keeps
- * that across launches (`setPushAccepted` in `eventIdentity.ts`), ids only. A computer the app never heard confirm
+ * a computer out of reach or on the exec route. What it took before then stays as the app knew it here (a pass asks
+ * it again all the same); the app keeps that across launches (`setPushAccepted` in `eventIdentity.ts`), ids only. A computer the app never heard confirm
  * is not counted as holding the token, also when a request went out and its answer was lost.
  *
  * The token is a send credential: it is kept in memory only, goes nowhere but the computers' warm link, and no
@@ -427,6 +429,9 @@ export class PushTokenRegistration {
       }
       // Its removal started meanwhile: what it answered to this request goes with it.
       if (this.removed.has(machine.id)) continue;
+      // Only `done` confirms. A request that got no answer, or one that says no, may have changed what the computer
+      // holds, so nothing it confirmed before keeps the next occasion from asking.
+      if (outcome !== 'done') this.taken.delete(machine.id);
       if (outcome === 'noPush') {
         this.offersNoPush(machine);
         continue;
@@ -467,7 +472,6 @@ export class PushTokenRegistration {
         }
         this.deps.log(`${machine.label}: this computer has no push yet; not asked again until the app starts again`);
       } else {
-        // Not taken: the computer keeps what it held before, so nothing is confirmed.
         if (params.action === 'register') notTaken ??= machine.label;
         const next = params.action === 'register' ? this.nextRetryMs() : null;
         this.deps.log(
