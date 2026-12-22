@@ -635,6 +635,13 @@ export function askIdentity(key: string, title: string, answers: JsonRecord[]): 
 }
 
 /**
+ * What a row's button can send that answers nothing (Open thread, Seen, Retry, Pick model): it goes at once. Anything
+ * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake.
+ */
+const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
+const answersNothing = (command: JsonRecord | null) => ANSWER_NOTHING.includes(str(command, 'type'));
+
+/**
  * An item's answers and its Reply on one line, never wrapped: when they do not all fit the line,
  * the answers fold into "Choose an answer" (desktop `answers_dropdown`), which opens them one a
  * row, each whole: a sheet on the dock, a list in place on the Work sheet (`chooser`), as iOS shows
@@ -919,7 +926,7 @@ export function WorkAnswerLine({
     ) : null;
   }
   const answer = (command: JsonRecord) => {
-    if (busy || locked || !guard.armed()) return;
+    if (busy || locked || (!answersNothing(command) && !guard.armed())) return;
     setChoosing(false);
     before?.('answer');
     dispatch(command as never);
@@ -965,7 +972,7 @@ export function WorkAnswerLine({
       ) : undefined;
     return (
       <WorkButton
-        key={`answer:${index}:${guard.key}`}
+        key={answersNothing(command) ? `opens:${index}` : `answer:${index}:${guard.key}`}
         keep={keep}
         label={label}
         trailing={trailing}

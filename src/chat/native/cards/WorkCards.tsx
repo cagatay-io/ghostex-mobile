@@ -1653,6 +1653,8 @@ function DockRow({
     if (onClose !== undefined) onClose();
     chat.dispatch(action);
   }) as RustChat['dispatch'];
+  // Keeping Autopilot off a question decides about it too.
+  const leaveIt: RustChat['dispatch'] = (action) => guard.press(() => dispatch(action))();
   const busy = isTrue(row, 'busy');
   // An answered approval says so quietly for its few seconds, then leaves (gx-chat-core
   // extras/dock_approvals.rs); there is nothing to open.
@@ -2047,13 +2049,15 @@ function DockRow({
           {/* A thread's relayed buttons do not fold, so "Leave it" goes before them as a button of its own; the
               answers fold, so they place it themselves and count it. */}
           <AutopilotLine
+            // The answers that fold keep their own state, and take the key on "Leave it" alone (`leading`).
+            key={relayed !== null ? `relayed:${guard.key}` : 'folds'}
             line={row.autopilot}
-            dispatch={dispatch}
+            dispatch={leaveIt}
             buttons={relayed !== null ? [answerButtons] : (leave) => answerButtonsFor(leave)}
           />
         </View>
       ) : (
-        <AutopilotLine line={row.autopilot} dispatch={dispatch} />
+        <AutopilotLine key={guard.key} line={row.autopilot} dispatch={leaveIt} />
       )}
       {dupesOpen && duplicates.length > 0 ? (
         <View style={styles.subRowsWrap}>
