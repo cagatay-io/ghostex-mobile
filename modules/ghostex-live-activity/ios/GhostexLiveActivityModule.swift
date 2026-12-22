@@ -21,12 +21,11 @@ public final class GhostexLiveActivityModule: Module {
   /// The activities whose token updates are already observed, by activity id.
   private var observed: Set<String> = []
   private var startTokenTask: Task<Void, Never>?
-  /// The pager's taps (`GhostexActivityPageIntent`, run by iOS in this process), removed in `OnDestroy`.
-  private var pageObserver: NSObjectProtocol?
   /// The states of the tapped answers (`GhostexAnswerLog`), removed in `OnDestroy`.
   private var answersObserver: NSObjectProtocol?
-  /// Every write to the activity (start, update, end and the pager's taps), one after another; closed in `OnDestroy`.
-  private let writes = GhostexActivityWrites<Activity<GhostexActivityAttributes>>()
+  /// Every write of this module to the activity (start, update, end), one after another and in one order with the
+  /// pager's taps (`GhostexActivityPageIntent`, which writes by itself); closed in `OnDestroy`.
+  private let writes = GhostexActivityWrites(in: GhostexActivityAttributes.order)
   /// Guards `latestTokens` and `observed`: the async functions and the token streams run on different threads.
   private let lock = NSLock()
 
@@ -37,31 +36,27 @@ public final class GhostexLiveActivityModule: Module {
 
     OnCreate {
       // An activity that outlived the last run keeps its token: observe it again.
-      for activity in Self.liveActivities() {
+      for activity in GhostexActivityAttributes.liveActivities() {
         self.observeTokens(of: activity)
       }
       self.observeStartTokens()
-      self.observePager()
       self.observeAnswers()
     }
 
     OnDestroy {
       self.startTokenTask?.cancel()
-      if let pageObserver = self.pageObserver {
-        NotificationCenter.default.removeObserver(pageObserver)
-        self.pageObserver = nil
-      }
       if let answersObserver = self.answersObserver {
         NotificationCenter.default.removeObserver(answersObserver)
         self.answersObserver = nil
       }
-      // A tap or update still queued writes nothing after this, and no ActivityKit call is admitted any more.
+      // An update still queued writes nothing after this, and no ActivityKit call is admitted any more; a tap on the
+      // pager writes again once the next module is up.
       self.writes.close()
     }
 
     // Reads ActivityKit's in-process list; no I/O.
     Function("hasActivity") { () -> Bool in
-      !Self.liveActivities().isEmpty
+      !GhostexActivityAttributes.liveActivities().isEmpty
     }
 
     // The latest tokens by kind ("update", "start"); empty until iOS issued one.
@@ -72,7 +67,7 @@ public final class GhostexLiveActivityModule: Module {
     AsyncFunction("start") { (stateJson: String, staleDateMs: Double) async throws in
       let (state, staleDate) = try Self.decode(stateJson, staleDateMs)
       try await self.writes.run {
-        if let activity = Self.liveActivities().first {
+        if let activity = GhostexActivityAttributes.liveActivities().first {
           let next = try self.content(state, staleDate: staleDate, on: activity)
           guard await self.writes.call({ await activity.show(next.state, staleDate: next.staleDate) }) != nil else { return }
           self.observeTokens(of: activity)
@@ -106,7 +101,7 @@ public final class GhostexLiveActivityModule: Module {
       try await self.writes.run {
         // One activity per phone: any other one, left from an earlier run, is ended. Each ActivityKit call is
         // admitted only while the module is not torn down, after its payload is read and built.
-        for (index, activity) in Self.liveActivities().enumerated() {
+        for (index, activity) in GhostexActivityAttributes.liveActivities().enumerated() {
           if index == 0 {
             let next = try self.content(state, staleDate: staleDate, on: activity)
             guard await self.writes.call({ await activity.show(next.state, staleDate: next.staleDate) }) != nil else { return }
@@ -167,25 +162,6 @@ public final class GhostexLiveActivityModule: Module {
     sendEvent("onPushToken", ["kind": kind, "token": hex])
   }
 
-  /// A tap on the Live Activity's ‹ or › (`GhostexActivityPageIntent` in `modules/ghostex-widgets/ios/Shared`, which
-  /// posts this notification; keep the name and keys in step): the activity the tapped view draws shows that place,
-  /// written in turn with the app's updates onto what it shows at that moment.
-  private func observePager() {
-    pageObserver = NotificationCenter.default.addObserver(
-      forName: Notification.Name("io.ghostex.liveActivity.page"), object: nil, queue: nil
-    ) { [weak self] note in
-      guard let text = note.userInfo?["place"] as? String, let activityID = note.userInfo?["activityID"] as? String else {
-        return
-      }
-      do {
-        let place = try JSONDecoder().decode(GhostexActivityPlace.self, from: Data(text.utf8))
-        self?.writes.show(place, activityID: activityID, in: Self.liveActivities)
-      } catch {
-        NSLog("GhostexLiveActivity: a page tap named no readable place: %@", "\(error)")
-      }
-    }
-  }
-
   /// What became of the answers tapped on the widgets and the Live Activity (`GhostexAnswerLog` in
   /// `modules/ghostex-widgets/ios/Shared`, which posts them on every change; keep the names and the key in step). Asks
   /// for them once, since the answer that started the app is older than this module.
@@ -196,17 +172,12 @@ public final class GhostexLiveActivityModule: Module {
       guard let text = note.userInfo?["entries"] as? String else { return }
       do {
         let answers = try JSONDecoder().decode([GhostexActivityAnswer].self, from: Data(text.utf8))
-        self?.writes.show(answers, in: Self.liveActivities)
+        self?.writes.show(answers, in: GhostexActivityAttributes.liveActivities)
       } catch {
         NSLog("GhostexLiveActivity: the state of an answer could not be read: %@", "\(error)")
       }
     }
     NotificationCenter.default.post(name: Notification.Name("io.ghostex.liveActivity.answersAsked"), object: nil)
-  }
-
-  /// Activities that are on screen: neither ended nor dismissed.
-  private static func liveActivities() -> [Activity<GhostexActivityAttributes>] {
-    Activity<GhostexActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
   }
 
   /// The app's content state and stale date from JavaScript.
@@ -230,14 +201,6 @@ public final class GhostexLiveActivityModule: Module {
     } catch {
       throw InvalidLiveActivityStateException(String(describing: error))
     }
-  }
-}
-
-extension Activity: GhostexActivityHandle where Attributes == GhostexActivityAttributes {
-  public var shown: (state: GhostexActivityContent, staleDate: Date?) { (content.state, content.staleDate) }
-
-  public func show(_ state: GhostexActivityContent, staleDate: Date?) async {
-    await update(ActivityContent(state: state, staleDate: staleDate))
   }
 }
 

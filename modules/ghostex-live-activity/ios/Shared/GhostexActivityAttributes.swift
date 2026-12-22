@@ -1,10 +1,11 @@
 import ActivityKit
+import AppIntents
 import CryptoKit
 import Foundation
 
 /// The one Ghostex Live Activity. This file is compiled into the app (the Expo
-/// module that starts and updates the activity) and into the widget extension (the views); ActivityKit matches
-/// the two by this type.
+/// module that starts and updates the activity) and into the widget extension (the views and their page buttons);
+/// ActivityKit matches the two by this type.
 ///
 /// The content state carries per row the agent, the project, the state, when that state began and the session's
 /// identifiers, and no prompt, reply or title text.
@@ -355,27 +356,23 @@ public protocol GhostexActivityHandle: AnyObject {
   func show(_ state: GhostexActivityContent, staleDate: Date?) async
 }
 
-/// The one owner of every write to the app's Live Activity: the app's start, update and end and the pager's taps run
-/// one after another in the order they arrive, each against what the activity shows when it runs, so no write puts
-/// back a state read before an earlier write. After `close()` (the app module's `OnDestroy`) returns, no queued or
-/// later write starts.
+/// The one order of every write to the app's Live Activity in the app's process: the app module's start, update and end
+/// and the pager's taps run one after another in the order they arrive, each against what the activity shows when it
+/// runs, so no write puts back a state read before an earlier write.
 ///
-/// Every ActivityKit call a write makes goes through `callLocked` (synchronous calls) or `call` (asynchronous ones),
-/// after the write has read what it needs and built the payload:
-/// - A synchronous call (`Activity.request`) runs under the same lock `close()` takes, so the check and the call are
-///   one step against it: once `close()` returns, no such call begins; one that began before waits `close()` out.
-/// - An asynchronous call (`update`, `end`) is admitted only if the owner is open at its check, the last synchronous
-///   step before the call with no suspension between them. That is admission before close, not more: the check and
-///   the call's entry cannot share the lock (a lock cannot be held across the `await` that enters the call), so a
-///   `close()` on another thread that lands between them returns while that call still begins. A call ActivityKit
-///   already has cannot be withdrawn either.
-public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
-  private let lock = NSLock()
+/// An app module writes through its own `GhostexActivityWrites`. A tap on the pager writes by itself
+/// (`show(_:activityID:in:)`): iOS may start the app for it and run it before any module is up. Once the module is torn
+/// down and until the next one is up, a tap starts no write either.
+public final class GhostexActivityOrder<Handle: GhostexActivityHandle> {
+  /// Guards everything here except `shortened`, and every module's `closed`.
+  fileprivate let lock = NSLock()
   /// The last write queued; each write starts once the one before it finished.
   private var tail: Task<Void, Never>?
-  private var closed = false
+  /// The modules that are up: a reload can bring the next one up before the last one is torn down.
+  private var modules = 0
+  private var tornDown = false
   /// The answers tapped since the app's process started, as the app told them last, and every approval they were for:
-  /// for these, what the activity shows of an answer no longer counts. Guarded by `lock`.
+  /// for these, what the activity shows of an answer no longer counts.
   private var answers: [GhostexActivityAnswer] = []
   private var answered: Set<GhostexActivityPlace.Card> = []
   /// The stale date written while an answer is under way, and the data's own, which returns with the answer's result.
@@ -384,42 +381,131 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
 
   public init() {}
 
-  /// Runs `write` after every earlier write; false, with nothing run, once the owner is closed.
+  /// A pager tap on the activity `activityID` (the one the tapped view draws): `place` on what that activity shows
+  /// when this write runs, its latest content and stale date, with the tapped answers. Nothing when that activity is no
+  /// longer running. Returns once it is written: iOS may suspend the app as soon as the tap's intent ends.
+  /// The content is fitted into ActivityKit's 4 KB again: a computer's pushed content (its rows in `agents` and
+  /// `moreAgents`) is written back with this side's encoding, which can be larger than the computer's own.
+  public func show(
+    _ place: GhostexActivityPlace, activityID: String, in activities: @escaping () -> [Handle]
+  ) async throws {
+    _ = try await enqueue(while: { self.admitsTaps }) {
+      guard let activity = activities().first(where: { $0.id == activityID }) else { return }
+      let shown = activity.shown
+      var next = try self.content(shown.state, staleDate: self.dataStaleDate(shown.staleDate), on: activity)
+      next.state.place = place
+      guard self.admitsTaps else { return }
+      await activity.show(next.state, staleDate: next.staleDate)
+    }.value
+  }
+
+  private var admitsTaps: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return modules > 0 || !tornDown
+  }
+
+  fileprivate func moduleIsUp() {
+    lock.lock()
+    defer { lock.unlock() }
+    modules += 1
+  }
+
+  /// Under `lock`.
+  fileprivate func moduleIsTornDown() {
+    modules -= 1
+    tornDown = true
+  }
+
+  fileprivate func tell(_ answers: [GhostexActivityAnswer]) {
+    lock.lock()
+    defer { lock.unlock() }
+    self.answers = answers
+    answered.formUnion(answers.map(\.card))
+  }
+
+  /// Within a write: `state` and its stale date as they go onto `activity`, with the tapped answers.
+  fileprivate func content(_ state: GhostexActivityContent, staleDate: Date?, on activity: Handle?) throws
+    -> (state: GhostexActivityContent, staleDate: Date?)
+  {
+    lock.lock()
+    let (answers, answered) = (answers, answered)
+    lock.unlock()
+    let earlier = (activity?.shown.state.answers ?? []).filter { !answered.contains($0.card) }
+    let content = try GhostexActivityWrites<Handle>.content(
+      state, keepingPlaceOf: activity, answers: earlier + answers)
+    return (content, self.staleDate(of: content, data: staleDate))
+  }
+
+  private func staleDate(of state: GhostexActivityContent, data: Date?) -> Date? {
+    let date = state.staleDate(data: data, now: Date())
+    shortened = date.flatMap { $0 == data ? nil : ($0, data) }
+    return date
+  }
+
+  /// The stale date of the data an activity shows, which now goes stale at `shown`.
+  fileprivate func dataStaleDate(_ shown: Date?) -> Date? {
+    guard let shortened, let shown, abs(shown.timeIntervalSince(shortened.written)) < 0.5 else { return shown }
+    return shortened.data
+  }
+
+  /// Runs `write` after every earlier one, if `admitted` still holds then; false, with nothing run, if not.
+  @discardableResult
+  fileprivate func enqueue(while admitted: @escaping () -> Bool, _ write: @escaping () async throws -> Void)
+    -> Task<Bool, Error>
+  {
+    lock.lock()
+    defer { lock.unlock() }
+    let previous = tail
+    let task = Task<Bool, Error> {
+      await previous?.value
+      guard admitted() else { return false }
+      try await write()
+      return true
+    }
+    tail = Task { _ = await task.result }
+    return task
+  }
+}
+
+/// What one app module writes to the Live Activity, in the one order of the app's process (`GhostexActivityOrder`).
+/// After `close()` (the module's `OnDestroy`) returns, no queued or later write of it starts.
+///
+/// Every ActivityKit call a write makes goes through `callLocked` (synchronous calls) or `call` (asynchronous ones),
+/// after the write has read what it needs and built the payload:
+/// - A synchronous call (`Activity.request`) runs under the same lock `close()` takes, so the check and the call are
+///   one step against it: once `close()` returns, no such call begins; one that began before waits `close()` out.
+/// - An asynchronous call (`update`, `end`) is admitted only if the module is open at its check, the last synchronous
+///   step before the call with no suspension between them. That is admission before close, not more: the check and
+///   the call's entry cannot share the lock (a lock cannot be held across the `await` that enters the call), so a
+///   `close()` on another thread that lands between them returns while that call still begins. A call ActivityKit
+///   already has cannot be withdrawn either.
+public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
+  private let order: GhostexActivityOrder<Handle>
+  /// Guarded by the order's lock.
+  private var closed = false
+
+  public init(in order: GhostexActivityOrder<Handle>) {
+    self.order = order
+    order.moduleIsUp()
+  }
+
+  /// Runs `write` after every earlier write; false, with nothing run, once the module is closed.
   @discardableResult
   public func run(_ write: @escaping () async throws -> Void) async throws -> Bool {
     try await enqueue(write).value
   }
 
-  /// A pager tap on the activity `activityID` (the one the tapped view draws): `place` on what that activity shows
-  /// when this write runs, its latest content and stale date. Nothing when that activity is no longer running.
-  /// The content is fitted into ActivityKit's 4 KB again: a computer's pushed content (its rows in `agents` and
-  /// `moreAgents`) is written back with this side's encoding, which can be larger than the computer's own.
-  public func show(_ place: GhostexActivityPlace, activityID: String, in activities: @escaping () -> [Handle]) {
-    enqueue { [weak self] in
-      guard let activity = activities().first(where: { $0.id == activityID }) else { return }
-      let shown = activity.shown
-      var state = shown.state
-      state.place = place
-      state = try state.fitted(with: GhostexActivityAttributes())
-      guard let self else { return }
-      let staleDate = self.staleDate(of: state, data: self.dataStaleDate(shown.staleDate))
-      await self.call { await activity.show(state, staleDate: staleDate) }
-    }
-  }
-
   /// What became of the tapped answers, all the app knows of: written onto what the running activity shows when this
-  /// write runs, and into every later write of the app, so a computer's push that replaced the content does not lose
+  /// write runs, and into every later write, also a tap's, so a computer's push that replaced the content does not lose
   /// them for good.
   public func show(_ answers: [GhostexActivityAnswer], in activities: @escaping () -> [Handle]) {
-    lock.lock()
-    self.answers = answers
-    answered.formUnion(answers.map(\.card))
-    lock.unlock()
+    order.tell(answers)
     enqueue { [weak self] in
       guard let self, let activity = activities().first else { return }
       let shown = activity.shown
       do {
-        let next = try self.content(shown.state, staleDate: self.dataStaleDate(shown.staleDate), on: activity)
+        let next = try self.content(shown.state, staleDate: self.order.dataStaleDate(shown.staleDate), on: activity)
         guard next.state != shown.state || next.staleDate != shown.staleDate else { return }
         await self.call { await activity.show(next.state, staleDate: next.staleDate) }
       } catch {
@@ -432,27 +518,10 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
   public func content(_ state: GhostexActivityContent, staleDate: Date?, on activity: Handle?) throws
     -> (state: GhostexActivityContent, staleDate: Date?)
   {
-    lock.lock()
-    let (answers, answered) = (answers, answered)
-    lock.unlock()
-    let earlier = (activity?.shown.state.answers ?? []).filter { !answered.contains($0.card) }
-    let content = try Self.content(state, keepingPlaceOf: activity, answers: earlier + answers)
-    return (content, self.staleDate(of: content, data: staleDate))
+    try order.content(state, staleDate: staleDate, on: activity)
   }
 
-  private func staleDate(of state: GhostexActivityContent, data: Date?) -> Date? {
-    let date = state.staleDate(data: data, now: Date())
-    shortened = date.flatMap { $0 == data ? nil : ($0, data) }
-    return date
-  }
-
-  /// The stale date of the data an activity shows, which now goes stale at `shown`.
-  private func dataStaleDate(_ shown: Date?) -> Date? {
-    guard let shortened, let shown, abs(shown.timeIntervalSince(shortened.written)) < 0.5 else { return shown }
-    return shortened.data
-  }
-
-  /// Within a write: the asynchronous ActivityKit call `sdkCall`, admitted only while the owner is open; nil, with
+  /// Within a write: the asynchronous ActivityKit call `sdkCall`, admitted only while the module is open; nil, with
   /// nothing called, once it is closed. Read and build everything the call needs before: between this check and the
   /// call's entry nothing suspends, but a `close()` on another thread can still land there (see the type's comment).
   @discardableResult
@@ -462,27 +531,29 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
   }
 
   /// Within a write: the synchronous ActivityKit call `sdkCall` under the lock `close()` takes, so it either begins
-  /// before `close()` returns or not at all; nil, with nothing called, once the owner is closed.
+  /// before `close()` returns or not at all; nil, with nothing called, once the module is closed.
   @discardableResult
   public func callLocked<Result>(_ sdkCall: () throws -> Result) rethrows -> Result? {
-    lock.lock()
-    defer { lock.unlock() }
+    order.lock.lock()
+    defer { order.lock.unlock() }
     guard !closed else { return nil }
     return try sdkCall()
   }
 
-  /// Stops the writes: nothing queued runs any more, nothing is queued later, no call is admitted any more. Waits for
-  /// a synchronous call that already holds the lock (`callLocked`).
+  /// Stops this module's writes: nothing queued runs any more, nothing is queued later, no call is admitted any more.
+  /// Waits for a synchronous call that already holds the lock (`callLocked`).
   public func close() {
-    lock.lock()
+    order.lock.lock()
+    defer { order.lock.unlock() }
+    guard !closed else { return }
     closed = true
-    lock.unlock()
+    order.moduleIsTornDown()
   }
 
   /// The app's content as a write puts it on `activity`, fitted into ActivityKit's 4 KB. The app's content names no
   /// place: it shows page 1 whenever its rows, their states or its counts differ from what that activity shows at that
   /// moment, as every computer's push does, so the most urgent come first after any change; the place shown stays only
-  /// when nothing but times changed (`sameBoard`). A pager tap is a write of its own (`show(_:activityID:in:)`).
+  /// when nothing but times changed (`sameBoard`). A pager tap is a write of its own (`GhostexActivityOrder.show`).
   ///
   /// CDXC:LiveActivity 2026-12-07 WHY: A page kept across a change would hide a session that just became the most
   /// urgent. So every change to rows, states or counts shows page 1, on the app's own updates and on a computer's push
@@ -508,25 +579,64 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
 
   @discardableResult
   private func enqueue(_ write: @escaping () async throws -> Void) -> Task<Bool, Error> {
-    lock.lock()
-    defer { lock.unlock() }
-    let previous = tail
-    let task = Task<Bool, Error> { [weak self] in
-      await previous?.value
-      guard let self, self.isOpen else { return false }
-      try await write()
-      return true
-    }
-    tail = Task { _ = await task.result }
-    return task
+    order.enqueue(while: { [weak self] in self?.isOpen ?? false }, write)
   }
 
   private var isOpen: Bool {
-    lock.lock()
-    defer { lock.unlock() }
+    order.lock.lock()
+    defer { order.lock.unlock() }
     return !closed
   }
 }
+
+// ActivityKit's `Activity` and `LiveActivityIntent` exist only on iOS; everything above also builds on macOS, where the
+// tests of the writes run.
+#if os(iOS)
+extension Activity: GhostexActivityHandle where Attributes == GhostexActivityAttributes {
+  public var shown: (state: GhostexActivityContent, staleDate: Date?) { (content.state, content.staleDate) }
+
+  public func show(_ state: GhostexActivityContent, staleDate: Date?) async {
+    await update(ActivityContent(state: state, staleDate: staleDate))
+  }
+}
+
+extension GhostexActivityAttributes {
+  /// The order of the app's process.
+  static let order = GhostexActivityOrder<Activity<GhostexActivityAttributes>>()
+
+  /// Activities that are on screen: neither ended nor dismissed.
+  static func liveActivities() -> [Activity<GhostexActivityAttributes>] {
+    Activity<GhostexActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+  }
+}
+
+/// The Live Activity's ‹ and ›: writes the place into the content state of exactly the activity the tapped view draws.
+/// iOS runs it in the app's process and starts the app for it if need be; it needs no app module.
+@available(iOS 17.0, *)
+public struct GhostexActivityPageIntent: LiveActivityIntent {
+  public static let title: LocalizedStringResource = "Show page"
+  public static let isDiscoverable = false
+
+  @Parameter(title: "Activity") public var activityID: String
+  /// `GhostexPlace.text`; nil on an arrow an earlier version drew, which leads to the start.
+  @Parameter(title: "Place") public var place: String?
+
+  public init() {}
+
+  public init(activityID: String, place: String) {
+    self.activityID = activityID
+    self.place = place
+  }
+
+  public func perform() async throws -> some IntentResult {
+    let target = try place.map { try JSONDecoder().decode(GhostexActivityPlace.self, from: Data($0.utf8)) }
+    try await GhostexActivityAttributes.order.show(
+      target ?? GhostexActivityPlace(card: nil, index: nil), activityID: activityID,
+      in: GhostexActivityAttributes.liveActivities)
+    return .result()
+  }
+}
+#endif
 
 /// The request an approval row answers (the widget snapshot's `GhostexApprovalRequest`, same keys).
 public struct GhostexActivityApproval: Codable, Hashable, Sendable {

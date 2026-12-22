@@ -98,8 +98,7 @@ public enum GhostexAnswerStore {
 /// a widget is drawn late.
 ///
 /// Every change is stored for the widgets (`GhostexAnswerStore`) and told to the app's Live Activity module, which
-/// writes it into the activity; the two pods do not know each other, so that goes through `NotificationCenter`, as the
-/// pager's taps do.
+/// writes it into the activity; the two pods do not know each other, so that goes through `NotificationCenter`.
 @MainActor
 public final class GhostexAnswerLog {
   /// Keep in step with `GhostexLiveActivityModule.swift`.

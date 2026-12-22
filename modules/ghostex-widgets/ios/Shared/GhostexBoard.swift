@@ -5,7 +5,7 @@ import Foundation
 // widgets (small, medium, large, StandBy), the Lock Screen card and every Dynamic Island presentation read their
 // sessions, counts and pages from here, so they agree on order, paging and when Approve/Deny are offered.
 //
-// Compiled into the app (the `GhostexWidgets` pod, where the answer and pager intents run) and into the widget
+// Compiled into the app (the `GhostexWidgets` pod, where the answer intent runs) and into the widget
 // extension (the views). It holds no view code; `GhostexBoardPlan` holds the page rules of every surface.
 
 /// A session's state in urgency order: approval → question → error → finished and waiting → working,

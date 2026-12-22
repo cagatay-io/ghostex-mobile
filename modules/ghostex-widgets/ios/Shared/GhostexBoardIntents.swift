@@ -2,13 +2,14 @@ import AppIntents
 import Foundation
 import WidgetKit
 
-// Approve/Deny and the pager of the widgets and the Live Activity: an answer names exactly the shown request and the
-// command its card showed, on every part of a long one alike, never leaves a locked phone and pauses on old data.
+// Approve/Deny of the widgets and the Live Activity, and the widgets' pager: an answer names exactly the shown request
+// and the command its card showed, on every part of a long one alike, never leaves a locked phone and pauses on old
+// data. The Live Activity's pager is `GhostexActivityPageIntent` in `modules/ghostex-live-activity/ios/Shared`.
 //
 // Compiled into the app (`GhostexWidgets` pod) and the widget extension: the extension needs the types for
-// `Button(intent:)`; the answer and the Live Activity pager are `LiveActivityIntent`s, which iOS runs in the app's
-// process, where the app's link to its computers is. The answer goes through `GhostexAnswerTransport`, which the app's
-// module registers (`GhostexAnswerRelay`); the intent may start the app, so it waits a bounded time for the module.
+// `Button(intent:)`; the answer is a `LiveActivityIntent`, which iOS runs in the app's process, where the app's link to
+// its computers is. It goes through `GhostexAnswerTransport`, which the app's module registers (`GhostexAnswerRelay`);
+// the intent may start the app, so it waits a bounded time for the module.
 
 /// The answer to one request, naming exactly the request id and the command the card showed.
 public struct GhostexAnswer: Hashable, Sendable {
@@ -251,16 +252,6 @@ public enum GhostexIntentError: Error, CustomLocalizedStringResourceConvertible 
   }
 }
 
-/// The Live Activity's pager: posted to the app's Live Activity module, which keeps the place in the content state of
-/// exactly the activity the tapped view draws.
-public enum GhostexActivityPaging {
-  /// Keep in step with `GhostexLiveActivityModule.swift`.
-  public static let notification = Notification.Name("io.ghostex.liveActivity.page")
-  /// The place as text (`GhostexPlace.text`).
-  public static let placeKey = "place"
-  public static let activityKey = "activityID"
-}
-
 @available(iOS 17.0, *)
 public struct GhostexWidgetPageIntent: AppIntent {
   public static let title: LocalizedStringResource = "Show page"
@@ -288,31 +279,6 @@ public struct GhostexWidgetPageIntent: AppIntent {
 
 // `LiveActivityIntent` exists only on iOS; the rules above also build on macOS, where the answer path's tests run.
 #if os(iOS)
-@available(iOS 17.0, *)
-public struct GhostexActivityPageIntent: LiveActivityIntent {
-  public static let title: LocalizedStringResource = "Show page"
-  public static let isDiscoverable = false
-
-  @Parameter(title: "Activity") public var activityID: String
-  /// `GhostexPlace.text`; nil on an arrow an earlier version drew, which leads to the start.
-  @Parameter(title: "Place") public var place: String?
-
-  public init() {}
-
-  public init(activityID: String, place: String) {
-    self.activityID = activityID
-    self.place = place
-  }
-
-  public func perform() async throws -> some IntentResult {
-    let target = try place ?? GhostexPlace.start.text
-    NotificationCenter.default.post(
-      name: GhostexActivityPaging.notification, object: nil,
-      userInfo: [GhostexActivityPaging.activityKey: activityID, GhostexActivityPaging.placeKey: target])
-    return .result()
-  }
-}
-
 @available(iOS 17.0, *)
 public struct GhostexAnswerIntent: LiveActivityIntent {
   public static let title: LocalizedStringResource = "Answer request"
