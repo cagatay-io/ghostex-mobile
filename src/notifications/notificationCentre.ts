@@ -29,6 +29,8 @@ import { logAppEvent } from '../app/appLog';
 import { useSettingsStore } from '../settings/store';
 import type { BackgroundPushResult } from './backgroundPush';
 import type { PermissionAdapter } from './firstAsk';
+import { maskScreenTextsAsync } from '../broadcast/wasmMask';
+import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
 import type { NotificationCentre, NotificationData } from './notify';
 import { effectiveSound, notificationSoundName } from './sounds';
 
@@ -106,8 +108,25 @@ function soundFile(data: NotificationData): string {
   return chosenSoundName(data.kind === 'needsInput' ? 'needsYou' : 'finished');
 }
 
+/** How long a notification waits for the Broadcast-mode mask before it posts the generic words. */
+const NOTIFICATION_MASK_TIMEOUT_MS = 1_500;
+
 export const expoNotificationCentre: NotificationCentre = {
-  post: (request) => nativeNotificationCentre(native(), soundFile).post(request),
+  post: async (request) => {
+    /*
+     * CDXC:ScreenshotMode 2026-12-19 WHY: the mask comes from the chat-core page, which Android and iOS hold back in
+     * the background, so waiting for it with no limit could hold a notification for the page's 20 s start wait or lose
+     * it (phone review 3). Past the limit the notification still posts, with gxserver's own Broadcast-mode words
+     * (`broadcast_words` in server/src/push/message.rs) and none of the request's text.
+     */
+    const masked = await maskScreenTextsAsync([request.title, request.line], {
+      timeoutMs: NOTIFICATION_MASK_TIMEOUT_MS,
+      always: broadcastModeForOutsideText(),
+    });
+    const [title, body] =
+      masked ?? ['Ghostex', request.data.kind === 'finished' ? 'An agent finished.' : 'An agent needs you.'];
+    await nativeNotificationCentre(native(), soundFile).post({ ...request, title: title ?? '', line: body ?? '' });
+  },
 };
 
 /**

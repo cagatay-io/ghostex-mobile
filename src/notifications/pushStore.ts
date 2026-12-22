@@ -36,6 +36,7 @@ import { useInventoryStore } from '../inventory/store';
 import { onPairingChanged } from '../machines/pairingEpoch';
 import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
+import { ensureSettingsSyncLoaded } from '../settingsSync/settingsSync';
 import { handleBackgroundPush } from './backgroundPush';
 import { pushAccepted, recordPushShownByIos, setPushSplitSupported, useAttentionFeedStore } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
@@ -241,7 +242,12 @@ handleBackgroundPushes((payload, appState) =>
   handleBackgroundPush(payload, {
     // A launch in the background mounts no screen, so nothing else loads these.
     prepare: async () => {
-      await Promise.all([useMachinesStore.getState().hydrate(), useSettingsStore.getState().hydrate()]);
+      // The synced settings too: Broadcast mode lives there, and the Live Activity and widgets mask by it.
+      await Promise.all([
+        useMachinesStore.getState().hydrate(),
+        useSettingsStore.getState().hydrate(),
+        ensureSettingsSyncLoaded().catch(() => undefined),
+      ]);
     },
     refreshSessions: async () => {
       // A successful read sets `loadedAt`; an unreachable computer keeps it and gets an error.
