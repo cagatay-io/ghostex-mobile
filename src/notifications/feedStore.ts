@@ -1559,6 +1559,8 @@ export function initAttentionNotifications(): void {
   if (installed) return;
   installed = true;
   installNotificationCentre(openTapped, takeForegroundPush, () => openDeepLink(notificationsSettingsDeepLink()));
+  // The bell's update cards show only while iOS lets Ghostex notify (`computersToUpdateForPush`).
+  void refreshNotificationPermission();
   // A tapped Android persistent notification row opens its session as the bell's row does.
   setSessionOpenedMarker(markSessionOpened);
   // What was announced before this launch, so a late copy of it stays silent (`eventIdentity.ts`, rule 4).

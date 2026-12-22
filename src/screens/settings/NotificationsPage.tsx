@@ -1,11 +1,12 @@
 /**
  * Settings > Notifications (was Sounds): one master switch and separate Sound, Silent or Off choices for
  * Approvals, Questions (with an Include worker questions sub-switch while Questions is not Off), Waiting,
- * Finished, Errors and Workers, plus the older-computer notice when a push computer predates separate kinds,
- * the delivery text, test notification, quiet the phone while at a computer, hide project names and the attention
- * sound with the Agent finished and Agent needs you sounds. When the master switch is off, the per-kind controls
- * stay hidden (while keeping their stored choices). When iOS blocks notifications the page says so and leads to
- * iOS Settings, because iOS asks only once.
+ * Finished, Errors and Workers, plus the delivery text, test notification, quiet the phone while at a computer,
+ * hide project names and the attention sound with the Agent finished and Agent needs you sounds. When the master
+ * switch is off, the per-kind controls stay hidden (while keeping their stored choices). When iOS blocks
+ * notifications the page says so and leads to iOS Settings, because iOS asks only once. A computer whose Ghostex is
+ * too old to notify while the app is closed has its update card in the master switch's row
+ * (`computersToUpdateForPush`).
  * Agent notifications are iOS only; Android also controls which chats the ongoing notification lists.
  *
  * The delivery text follows what the app knows: while an enabled computer confirmed it accepted this phone's push
@@ -22,7 +23,9 @@ import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 're
 import { SwitchRow as RowToggle } from '../../components/common/SwitchRow';
 import type { RootStackParamList } from '../../navigation/types';
 import { NotificationChoicesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
-import { enabledMachines, useMachinesStore } from '../../machines/store';
+import { enabledMachines, machineName, useMachinesStore } from '../../machines/store';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { useComputersToUpdateForPush } from '../../notifications/attentionInbox';
 import {
   askForNotificationsOnce,
   refreshNotificationPermission,
@@ -54,6 +57,7 @@ import {
   useRowStyle,
   useSettingsStyles,
   type RowCards,
+  type RowCardSpec,
 } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
@@ -279,6 +283,7 @@ function AgentNotifications() {
   const machines = useMachinesStore((state) => state.machines);
   const enabled = enabledMachines({ machines });
   const pushing = pushComputers === null || enabled.some((machine) => pushComputers.includes(machine.id));
+  const toUpdate = useComputersToUpdateForPush();
   const copy = NotificationsCopy.settings;
 
   useFocusEffect(
@@ -300,7 +305,8 @@ function AgentNotifications() {
     <>
       <SectionHeader title={copy.sectionAgents} />
       {/* iOS blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
-          because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). */}
+          because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). A computer too
+          old to notify while the app is closed is about it too: its update card folds into the yellow i. */}
       <SwitchRow
         label={copy.master}
         value={notifications.enabled}
@@ -313,7 +319,22 @@ function AgentNotifications() {
                 detail: copy.blockedText,
                 action: { label: copy.openSettings, onPress: () => void Linking.openSettings() },
               }
-            : null
+            : toUpdate.map((computer): RowCardSpec => {
+                const name = machineName(computer);
+                return {
+                  tone: 'warning',
+                  title: `Update Ghostex on ${name}`,
+                  dismissKey: `push-update:${computer.id}`,
+                  render: ({ style, dismiss }) => (
+                    <UpdateComputerCard
+                      machineId={computer.id}
+                      detail={NotificationsCopy.olderPushDetail(name)}
+                      secondaryAction={dismiss}
+                      style={style}
+                    />
+                  ),
+                };
+              })
         }
       />
       <Caption>{pushing ? NotificationChoicesCopy.pushCaption : copy.limit}</Caption>
