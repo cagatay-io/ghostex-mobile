@@ -193,8 +193,11 @@ public enum GhostexPagerStore {
     for (size, surface) in surfaces where places[size]?.card != card {
       var shows = size == family
       if !shows, let board {
+        // How many rows a card leaves room for is known only where it is drawn: with none, a widget left on its list
+        // counts as standing there.
         let plan = GhostexBoardPlan(
-          board: board, surface: surface, place: places[size] ?? .start, controls: true, terminalCards: true)
+          board: board, surface: surface, place: places[size] ?? .start, controls: true, terminalCards: true,
+          rowsBelow: { _ in 0 })
         if case let .approval(session, _, _, _, _, _) = plan.page { shows = GhostexCardKey(session) == card }
       }
       if shows { next[size] = .card(card) }

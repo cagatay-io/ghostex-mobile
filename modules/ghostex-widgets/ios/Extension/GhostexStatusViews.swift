@@ -752,6 +752,9 @@ struct LargeBoard: View {
       board: board, surface: .large(usage: usage), place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
       CommandLayout.parts(command, size: 12, width: contentWidth, room: commandRoom).count
+    } rowsBelow: { session in
+      let lines = CommandLayout.cardLines(session, part: 0, size: 12, width: contentWidth, room: commandRoom).count
+      return max(0, Int((cardRoom - Self.cardHeight - CGFloat(lines) * 15) / Self.belowCard.height))
     }
     let pager = plan.pager.map { PagerView(pager: $0, style: .widget, palette: palette, actions: actions) }
     VStack(spacing: 0) {
@@ -768,7 +771,7 @@ struct LargeBoard: View {
         }, palette: palette)
         switch plan.page {
         case let .approval(session, _, _, part, _, below):
-          card(session, part: part, below: below, page: plan.page)
+          card(session, part: part, page: plan.page)
           rowList(below, style: usage ? Self.belowCardUsage : Self.belowCard, grow: true)
         case let .rows(active, idle):
           rowList(active + idle, style: listStyle(rows: active.count + idle.count, pages: plan.pages.count), grow: true)
@@ -810,10 +813,20 @@ struct LargeBoard: View {
     height: 38, mark: 20, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, stateSize: 12, stateLine: 15,
     stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
 
+  /// Free between the command and the buttons' tap area, and between that and the row below: enough that a tap on either
+  /// rarely answers. "Not sent" stands in the upper one.
+  private static let airAbove: CGFloat = 11
+  private static let airBelow: CGFloat = 8
+
+  /// The approval card without its command lines: its paddings, the name's row, the air and the buttons.
+  private static let cardHeight: CGFloat = 4 + 22 + 3 + airAbove + 44 + airBelow
+
+  /// The height an approval card and the rows below it have.
+  private var cardRoom: CGFloat { size.height - 16 - 24 - (usage ? 89 : 0) }
+
   /// Up to four lines. Part 1 of a long command keeps the last one for the gap and the command's end.
   private var commandRoom: GhostexCommandRoom {
-    let room = size.height - 16 - 24 - (4 + 22 + 3 + 1 + 44 + 2 + 1) - (usage ? 89 : 0)
-    let lines = max(1, min(4, Int((room / 15).rounded(.down))))
+    let lines = max(1, min(4, Int(((cardRoom - Self.cardHeight) / 15).rounded(.down))))
     return GhostexCommandRoom(lines: lines, start: lines - 1)
   }
 
@@ -833,17 +846,10 @@ struct LargeBoard: View {
   }
 
   @ViewBuilder
-  private func card(_ session: GhostexBoardSession, part: Int, below: [GhostexBoardSession], page: GhostexBoardPage)
-    -> some View
-  {
+  private func card(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
     let lines = CommandLayout.cardLines(session, part: part, size: 12, width: contentWidth, room: commandRoom)
     let answer = session.answer
     let sending = answer?.state == .sending
-    // The line makes the card 10 pt higher; what the rows below leave free (the sum as in `commandRoom`).
-    let rows: CGFloat = CGFloat(lines.count) * 15 + CGFloat(below.count) * 38
-    let free: CGFloat = size.height - 16 - 24 - 77 - (usage ? 89 : 0) - rows
-    // Without that room "Not sent" stands beside the name, as in the expanded island.
-    let failureFits = free >= FailureLine.height - 3
     VStack(alignment: .leading, spacing: 0) {
       LineRowView(
         session: session,
@@ -851,19 +857,17 @@ struct LargeBoard: View {
           height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
           stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
         position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }), palette: palette,
-        answer: sending || !failureFits ? answer : nil)
+        answer: sending ? answer : nil)
       CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
         .opacity(sending ? palette.restingCommand : 1)
         .padding(.top, 3)
-        .padding(.bottom, 1)
-      if let answer, !sending, failureFits {
-        // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
-        FailureLine(answer: answer, palette: palette).padding(.bottom, -3)
-      }
+        .padding(.bottom, Self.airAbove)
       CardButtons(page: page, style: .regular, palette: palette, actions: actions)
+        .failureLine(sending ? nil : answer, reach: 3, palette: palette)
     }
     .padding(.top, 4)
-    .padding(.bottom, 2)
+    // The last point is the hairline over the rows below.
+    .padding(.bottom, Self.airBelow - 1)
     .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
     .padding(.bottom, 1)
     .gxTag("ab")

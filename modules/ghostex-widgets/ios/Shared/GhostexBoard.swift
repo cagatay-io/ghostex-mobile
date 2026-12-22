@@ -505,13 +505,16 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   /// `parts(text)`: the command as drawn (`shownText`) split into the parts the surface's text area holds (one part when it fits).
   /// `terminalCards`: the surface shows the "Terminal view" card (an approved picture of it exists for the surface as
   /// drawn); without it such an approval stays a "Needs you" row, as before.
+  /// `rowsBelow(session)`: how many whole rows the large widget has room for under that approval's card.
   public init(
     board: GhostexBoard, surface: GhostexSurface, place: GhostexPlace, controls: Bool, terminalCards: Bool = false,
-    parts: (String) -> Int = { _ in 1 }
+    parts: (String) -> Int = { _ in 1 }, rowsBelow: (GhostexBoardSession) -> Int = { _ in .max }
   ) {
     self.surface = surface
     self.controls = controls
-    var pages = Self.pages(board: board, surface: surface, controls: controls, terminalCards: terminalCards, parts: parts)
+    var pages = Self.pages(
+      board: board, surface: surface, controls: controls, terminalCards: terminalCards, parts: parts,
+      rowsBelow: rowsBelow)
     // The sessions without a row are named on a list page: after the last card when no list page follows it.
     if board.moreCount > 0, case .approval? = pages.last { pages.append(.rows(active: [], idle: [])) }
     var more = board.moreCount
@@ -600,7 +603,8 @@ public struct GhostexBoardPlan: Hashable, Sendable {
 
   // swiftlint:disable:next cyclomatic_complexity function_body_length
   static func pages(
-    board: GhostexBoard, surface: GhostexSurface, controls: Bool, terminalCards: Bool, parts: (String) -> Int
+    board: GhostexBoard, surface: GhostexSurface, controls: Bool, terminalCards: Bool, parts: (String) -> Int,
+    rowsBelow: (GhostexBoardSession) -> Int
   ) -> [GhostexBoardPage] {
     let active = board.active
     let idle = board.idle
@@ -655,21 +659,22 @@ public struct GhostexBoardPlan: Hashable, Sendable {
         return [.empty(idle: Array(idle.prefix(usage ? 5 : 7)))]
       }
       if !cards.isEmpty {
-        let belowCap = usage ? 2 : 5
+        // Only as many as stand there whole; the others are on the list behind ›.
+        func belowCap(_ card: GhostexBoardSession) -> Int { min(usage ? 2 : 5, rowsBelow(card)) }
         let perList = usage ? 5 : 8
         let listPages: [[GhostexBoardSession]]
         // Every other session stands under the one short command; under a long one nothing does, so the list follows.
-        if cards.count == 1 && partCount(cards[0]) == 1 && rest.count <= belowCap {
+        if cards.count == 1 && partCount(cards[0]) == 1 && rest.count <= belowCap(cards[0]) {
           listPages = []
         } else {
           listPages = chunks(rest, perList)
         }
-        let cardsPart = cardPages(below: { offset in Array(after(offset).prefix(belowCap)) })
+        let cardsPart = cardPages(below: { offset in Array(after(offset).prefix(belowCap(cards[offset]))) })
         let withFill = cardsPart.map { page -> GhostexBoardPage in
           guard case let .approval(card, index, count, part, parts, below) = page, parts == 1 else { return page }
           // Idle rows fill the card page only when nothing active is hidden.
           let hidden = active.count - 1 - below.count > 0
-          let fill = hidden ? [] : Array(idle.prefix(max(0, (usage ? 2 : 4) - below.count)))
+          let fill = hidden ? [] : Array(idle.prefix(max(0, min(4, belowCap(card)) - below.count)))
           return .approval(card, index: index, of: count, part: part, parts: parts, below: below + fill)
         }
         return withFill + listPages.map { .rows(active: $0, idle: []) }
