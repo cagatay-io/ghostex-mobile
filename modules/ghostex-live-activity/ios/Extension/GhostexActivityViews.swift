@@ -82,6 +82,8 @@ struct ElapsedText: View {
   let size: CGFloat
   let lineHeight: CGFloat
   let color: Color
+  /// The edge the text keeps to in a frame wider than itself.
+  var alignment: TextAlignment = .trailing
 
   private static let minutes = Date.ComponentsFormatStyle(style: .narrow, fields: [.hour, .minute])
 
@@ -103,17 +105,47 @@ struct ElapsedText: View {
     .monospacedDigit()
     .foregroundStyle(color)
     .lineLimit(1)
-    .multilineTextAlignment(.trailing)
+    .multilineTextAlignment(alignment)
     .frame(height: lineHeight)
   }
 }
 
 /// The time text of a row on an activity surface: frozen at `frozenAt` (old content, and the geometry audit).
 struct ActivityClock {
+  /// The width of a running time: room for "23h 59m", or "1:02:03" of the timer before iOS 18.
+  static let runningWidth: CGFloat = 52
+
   let frozenAt: Date?
 
-  func text(_ session: GhostexBoardSession, size: CGFloat, palette: BoardPalette) -> some View {
-    ElapsedText(since: session.since, frozenAt: frozenAt, size: size, lineHeight: 13, color: palette.secondary)
+  /// A row's time column (`.row.lk .time`: `width`, text-align end, no clipping): a time that fits stands flush right
+  /// in it; a longer one ("1h 2m") is drawn whole from the column's start and runs past its end.
+  ///
+  /// CDXC:LiveActivity 2026-12-22 WHY: A running time needs a fixed width. Sized to its text (`fixedSize`) it made iOS
+  /// leave out everything after the first row on the Lock Screen and in the expanded island: the command, Deny and
+  /// Approve, and every other row. iOS lays the text out once and then only counts it on, so a time from one hour on
+  /// starts at the column's start from the beginning, where the next minutes have room. A time that passes the hour
+  /// without new content stays flush right until the next content.
+  @ViewBuilder
+  func column(_ session: GhostexBoardSession, size: CGFloat, width: CGFloat, palette: BoardPalette) -> some View {
+    if frozenAt == nil, let since = session.since {
+      let long = Date().timeIntervalSince(since) >= 3600
+      text(session, size: size, palette: palette, alignment: long ? .leading : .trailing)
+        .frame(width: Self.runningWidth, alignment: long ? .leading : .trailing)
+        .frame(width: width, alignment: long ? .leading : .trailing)
+    } else {
+      text(session, size: size, palette: palette)
+        .fixedSize()
+        .frame(minWidth: width, alignment: .trailing)
+        .fixedSize()
+        .frame(width: width, alignment: .leading)
+    }
+  }
+
+  private func text(
+    _ session: GhostexBoardSession, size: CGFloat, palette: BoardPalette, alignment: TextAlignment = .trailing
+  ) -> some View {
+    ElapsedText(
+      since: session.since, frozenAt: frozenAt, size: size, lineHeight: 13, color: palette.secondary, alignment: alignment)
   }
 }
 
@@ -192,14 +224,7 @@ struct LockRow: View {
         StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
           dimmed: session.lastKnown, palette: palette)
       }
-      // The set's time column (`.row.lk .time`: a fixed width, text-align end, no clipping): a time that fits stands
-      // flush right in it; a longer one ("1h 2m") is drawn whole from the column's start and runs past its end.
-      clock.text(session, size: 11, palette: palette)
-        .fixedSize()
-        .frame(minWidth: style.timeWidth, alignment: .trailing)
-        .fixedSize()
-        .frame(width: style.timeWidth, alignment: .leading)
-        .gxTag("time")
+      clock.column(session, size: 11, width: style.timeWidth, palette: palette).gxTag("time")
     }
     .frame(height: style.height)
     .accessibilityElement(children: .combine)
@@ -297,7 +322,9 @@ struct LockScreenBoard: View {
       Self.parts(command, width: commandWidth).count
     }
     let footer = LockFooter.kind(board: board, locked: locked, controls: plan.controls)
-    let hasCards = plan.pages.contains { if case .approval = $0 { return true } else { return false } }
+    // The list after approval cards has taller rows, except when one of its pages holds four: four lower rows and the
+    // footer stay well inside the card's 160 pt, and every page then has them, so no row changes height while paging.
+    let tallRows = plan.hasCards && !plan.pages.contains { if case let .rows(active, _) = $0 { active.count > 3 } else { false } }
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
         GhostexLogo(size: 15)
@@ -330,7 +357,7 @@ struct LockScreenBoard: View {
       case let .rows(active, _):
         VStack(spacing: 0) {
           ForEach(Array(active.enumerated()), id: \.offset) { _, session in
-            LockRow(session: session, style: hasCards ? .regular : .compact, position: nil, clock: clock, palette: palette)
+            LockRow(session: session, style: tallRows ? .regular : .compact, position: nil, clock: clock, palette: palette)
           }
         }
         .gxTag("rows")
@@ -625,8 +652,13 @@ struct ActivityIsland {
       actions: .activity(id: activityID), duo: false)
   }
 
-  var expandedLeading: some View { expanded.leading }
-  var expandedTrailing: some View { expanded.trailing }
+  /// iOS cuts the upper corners of the expanded island's two head regions along its rounding, so the mark and the pager
+  /// stand in from the edge and a little lower.
+  private static let headInset: CGFloat = 6
+  private static let headDrop: CGFloat = 2
+
+  var expandedLeading: some View { expanded.leading.padding(.leading, Self.headInset).padding(.top, Self.headDrop) }
+  var expandedTrailing: some View { expanded.trailing.padding(.trailing, Self.headInset).padding(.top, Self.headDrop) }
   var expandedBottom: some View { expanded.bottom }
 
   /// The compact island draws its two places as 28 pt circles in every state, in portrait as while the island is

@@ -425,7 +425,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
     case .lock:
       if !cards.isEmpty {
         return cardPages(preview: { offset in after(offset).first }, below: { _ in [] })
-          + chunks(rest, 3).map { .rows(active: $0, idle: []) }
+          + chunks(rest, 4).map { .rows(active: $0, idle: []) }
       }
       if active.isEmpty { return [.empty(idle: [])] }
       return chunks(active, 4).map { .rows(active: $0, idle: []) }
