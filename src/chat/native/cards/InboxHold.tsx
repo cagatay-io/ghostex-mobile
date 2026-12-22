@@ -79,7 +79,14 @@ export function InboxHoldArea({
     onRelease();
   };
   useEffect(() => {
-    if (touched.current.length > 0 && !touched.current.some((view) => view.isConnected)) letGo();
+    const letGoIfNoneIsLeft = () => {
+      if (touched.current.length > 0 && !touched.current.some((view) => view.isConnected)) letGo();
+    };
+    letGoIfNoneIsLeft();
+    if (waiting === 0) return undefined;
+    // A row can also take a button away on its own (its answers fold once measured), and nothing draws this list then.
+    const timer = setInterval(letGoIfNoneIsLeft, 200);
+    return () => clearInterval(timer);
   });
   const label = newLabel(waiting);
   return (
