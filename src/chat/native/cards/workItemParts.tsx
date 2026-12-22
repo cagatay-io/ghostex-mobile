@@ -725,10 +725,14 @@ export function WorkAnswerLine({
     card,
     answers.map((choice) => str(choice, 'label')),
   );
-  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. They belong to the list they
-  // were ticked in: another question or list starts with none.
-  const [ticks, setTicks] = useState<{ list: string; labels: string[] }>({ list: '', labels: [] });
-  const ticked = ticks.list === guard.key ? ticks.labels : [];
+  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
+  // starts with none, and so does this one when it comes back.
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [tickedIn, setTickedIn] = useState(guard.key);
+  if (tickedIn !== guard.key) {
+    setTickedIn(guard.key);
+    setTicked([]);
+  }
   // The answer whose description shows under the line, by its label (`AnswerInfo`).
   const [info, setInfo] = useState<string | null>(null);
   // The line's own width and each button's whole width, measured (`measured`), so the fold holds at
@@ -962,22 +966,19 @@ export function WorkAnswerLine({
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
   const togglePick = (label: string) => {
     if (!guard.armed()) return;
-    // From the last ticks, not the drawn ones: two boxes can be tapped before the card is drawn again.
-    setTicks((last) => {
-      const was = last.list === guard.key ? last.labels : [];
-      return { list: guard.key, labels: was.includes(label) ? was.filter((one) => one !== label) : [...was, label] };
-    });
+    setTicked((was) => (was.includes(label) ? was.filter((one) => one !== label) : [...was, label]));
   };
   const sendPicks = () => {
     const first = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
     const picks = answers.map((choice) => str(choice, 'label')).filter((label) => ticked.includes(label));
-    if (command === null || picks.length === 0 || busy || locked || !guard.armed()) return;
+    // A box takes a tick only once its list is armed, so Send needs no wait of its own.
+    if (command === null || picks.length === 0 || busy || locked) return;
     setChoosing(false);
     before?.('answer');
     dispatch({ ...command, picks } as never);
-    setTicks({ list: '', labels: [] });
+    setTicked([]);
   };
   const answerKey = (choice: JsonRecord) =>
     `answer:${str(choice, 'label')}:${isTrue(choice, 'picked')}:${isTrue(choice, 'recommended')}`;

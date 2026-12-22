@@ -68,8 +68,13 @@ export function RelayedApprovalCard({
   const [codeOpen, setCodeOpen] = useState(false);
   const choices = relayedChoices(card);
   const guard = useRelayedGuard(card, choices);
-  // A pick belongs to the list it was made in: another card or list starts at its first answer again.
-  const [picked, setPicked] = useState({ list: '', index: 0 });
+  // Another card or list starts at its first answer, and so does this one when it comes back.
+  const [picked, setPicked] = useState(0);
+  const [pickedIn, setPickedIn] = useState(guard.key);
+  if (pickedIn !== guard.key) {
+    setPickedIn(guard.key);
+    setPicked(0);
+  }
   if (!isTrue(card, 'open')) return <RelayedSettledRow card={card} />;
   const key = str(card, 'key');
   const busy = isTrue(card, 'busy');
@@ -84,28 +89,28 @@ export function RelayedApprovalCard({
   const detail = [str(card, 'header'), str(card, 'threadTitle'), pickList ? '' : source]
     .filter((part) => part.length > 0)
     .join(' · ');
-  const pick = picked.list === guard.key ? picked.index : 0;
+  const pick = picked < choices.length ? picked : 0;
   const lasting = choices.map((choice) => str(choice, 'tooltip')).filter((tip) => tip.length > 0);
   const buttons = pickList
     ? [
-      <ToneButton
-        key={`continue:${guard.key}`}
-        kind="secondary"
-        label="Continue"
-        accessibilityLabel={`Continue: ${str(choices[pick] ?? {}, 'label')}`}
-        disabled={busy}
-        onPress={guard.press(() => dispatch({ type: 'answerRelayedApproval', key, choice: pick }))}
-      />,
-    ]
+        <ToneButton
+          key={`continue:${guard.key}`}
+          kind="secondary"
+          label="Continue"
+          accessibilityLabel={`Continue: ${str(choices[pick] ?? {}, 'label')}`}
+          disabled={busy}
+          onPress={guard.press(() => dispatch({ type: 'answerRelayedApproval', key, choice: pick }))}
+        />,
+      ]
     : choices.map((choice, index) => (
-      <ToneButton
-        key={`choice:${index}:${guard.key}`}
-        kind="secondary"
-        label={str(choice, 'label')}
-        disabled={busy}
-        onPress={guard.press(() => dispatch({ type: 'answerRelayedApproval', key, choice: index }))}
-      />
-    ));
+        <ToneButton
+          key={`choice:${index}:${guard.key}`}
+          kind="secondary"
+          label={str(choice, 'label')}
+          disabled={busy}
+          onPress={guard.press(() => dispatch({ type: 'answerRelayedApproval', key, choice: index }))}
+        />
+      ));
   // Autopilot's line, as on the thread's own card, takes the card's buttons on its row (`AutopilotLine`), pinned at
   // the card's bottom as the buttons were.
   const autopilot = hasAutopilotLine(card.autopilot);
@@ -168,7 +173,7 @@ export function RelayedApprovalCard({
               picked={pick}
               busy={busy}
               onPick={(index) => {
-                if (guard.armed()) setPicked({ list: guard.key, index });
+                if (guard.armed()) setPicked(index);
               }}
             />
           ) : null,
