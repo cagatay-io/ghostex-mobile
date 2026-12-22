@@ -533,13 +533,14 @@ export function maskedContentState(
  * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle and the agents that
  * finished longer ago excluded; `moreCount` the candidates without a row, including one whose
  * identifiers cannot be routed (outside the id pattern) or, neither approval nor question, whose start the summary does
- * not give: counted, never given a row. An open question of a resting session has its row and is in `statusCounts`, but
- * not in `counts`. The finished agents come from `memory`, which this call
- * updates with what the summaries show; without one, only the finishes the summaries still show count.
+ * not give: counted, never given a row. A session at rest that has an open question, is still blocked, or failed and is
+ * unread has its row and is in `statusCounts`, but not in `counts`. The finished agents come from `memory`, which this
+ * call updates with what the summaries show; without one, only the finishes the summaries still show count.
  * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
  * `approvals`: the app's own requests (`approvalKey`); an approval row without one carries no request, so its
  * Approve/Deny pause. A computer read longer ago than the stale interval while another shown computer is current is
- * named in `staleComputers` and its rows are `lastKnown`; an open question of its resting sessions is only counted.
+ * named in `staleComputers` and its rows are `lastKnown`; its sessions at rest with a question or an error are only
+ * counted.
  */
 export function buildContentState(
   sources: readonly ActivitySource[],
@@ -558,8 +559,8 @@ export function buildContentState(
   const candidates: Candidate[] = [];
   const counts = { working: 0, waiting: 0 };
   /**
-   * Every agent session per set state, as the widgets count: the candidates, and the agents that are no candidate but
-   * whose Sessions list row still says error (blocked while idle).
+   * Every agent session per set state, as the widgets count: the candidates, and the questions and errors of sessions
+   * at rest on a computer with old data, which are no candidates.
    */
   const statusCounts: NonNullable<LiveActivityContentState['statusCounts']> = {};
   const countStatus = (status: BoardStatus) => {
@@ -569,8 +570,8 @@ export function buildContentState(
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
   const machinesShown = new Set<string>();
-  /** The computers with the row of a resting session's question: they name their rows, but do not decide the data time. */
-  const machinesAsking = new Set<string>();
+  /** The computers with a question or error of a session at rest: they name their rows, not the data time. */
+  const machinesResting = new Set<string>();
   /** The remembered finishes the summaries still show as unread. */
   const unread = new Set<string>();
   /** The remembered finishes whose sessions are read and still blocked: these have their row and count as an error. */
@@ -602,25 +603,24 @@ export function buildContentState(
       if (candidate !== null || session.activity === 'attention') memory.delete(key);
       if (candidate === null) {
         const resting = boardRowFor(source.machineId, session, source.summary.capabilities, source.summary.agents);
-        if (resting?.status === 'question') {
-          // Its turn is over and read, its question still open: a row, but not in `counts`, which start and end the
-          // activity; from a computer with old data it is only counted. The question is a new wait, so a finish
-          // remembered for the session is over.
+        if (resting?.status !== 'question' && resting?.status !== 'error') continue;
+        // Its turn is over, but its question is still open, or it is still blocked or failed and is unread: a row, but
+        // not in `counts`, which start and end the activity.
+        const finish = memory.get(key)?.candidate;
+        if (resting.status === 'question') {
+          // A new wait, so a finish remembered for the session is over.
           memory.delete(key);
-          if (now - source.loadedAt > STALE_AFTER_MS) countStatus('question');
-          else {
-            candidates.push({ state: 'waiting', ...resting });
-            machinesAsking.add(source.machineId);
-          }
-        } else if (resting?.status === 'error') {
-          // Still blocked. While its finish is remembered, its one row says so in the finish's place; after that, and
-          // for one that failed longer ago and is unread, it is only counted.
-          const finish = memory.get(key)?.candidate;
-          if (finish !== undefined && now - finish.finishedAt < FINISHED_ROW_MS) {
-            candidates.push({ state: 'waiting', ...resting });
-            machinesShown.add(source.machineId);
-            blocked.add(key);
-          } else countStatus('error');
+        } else if (finish !== undefined && now - finish.finishedAt < FINISHED_ROW_MS) {
+          // Blocked while its finish is remembered: its one row stands in the finish's place.
+          candidates.push({ state: 'waiting', ...resting });
+          machinesShown.add(source.machineId);
+          blocked.add(key);
+          continue;
+        }
+        if (now - source.loadedAt > STALE_AFTER_MS) countStatus(resting.status);
+        else {
+          candidates.push({ state: 'waiting', ...resting });
+          machinesResting.add(source.machineId);
         }
         continue;
       }
@@ -638,7 +638,7 @@ export function buildContentState(
     }
   }
   const stale = staleMachines(machinesRead, machinesShown, now);
-  const machinesWithRows = new Set([...machinesShown, ...machinesAsking]).size;
+  const machinesWithRows = new Set([...machinesShown, ...machinesResting]).size;
   for (const candidate of candidates) countStatus(candidate.status);
   const rows = candidates
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
