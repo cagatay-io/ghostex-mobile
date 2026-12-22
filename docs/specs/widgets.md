@@ -92,7 +92,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   usage pane lists them (`agentAccounts` with `operation: "list"`, `src/usage/client.ts`), one bar per usage window in
   the pane's order, the first six. Label "{Provider} {window}" ("Claude 5h"); where the computer has more than one
   account of a provider, "{account name} {window}". Percent as the pane rounds it, kept within 0 to 100; "Resets
-  {time left}" ("Resets 2h 18m"), drawn again each minute by the widget's timeline, gone once the reset has passed.
+  {time left}" ("Resets 2h 18m"), counted down like the rows' times ("11m") by iOS 18 itself and before it by an entry
+  each minute, for 60 minutes after the last drawing (`GhostexWidgetTimes`); gone once the reset has passed.
 - Read while the summary poll runs, when no read of the selected computer started in the last 2 minutes, also after
   switching to another computer and back; the computer answers from a reading of up to 2 minutes anyway. Never in the
   background. Each computer keeps its last reading, so switching back shows its bars again while they are fresh.

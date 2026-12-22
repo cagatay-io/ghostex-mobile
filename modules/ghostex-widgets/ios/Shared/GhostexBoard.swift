@@ -674,6 +674,44 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   }
 }
 
+// MARK: - A widget's times
+
+/// When a widget is drawn again without new data. Its times ("11m", "Resets 2h 18m") run for an hour after the last
+/// drawing and then stand still. Where iOS counts them on by itself (iOS 18, `counting`), an entry is needed only where
+/// something else changes: iOS draws every entry of a timeline in advance, for one size after the other, so an entry
+/// per minute makes new data appear seconds later.
+public enum GhostexWidgetTimes {
+  public static let span: TimeInterval = 3600
+
+  /// The entries after `now`: `marks` (whatever else changes at a known time), each reset, and for the times themselves
+  /// either each minute of the hour or, counted by iOS, where a time since `starts` gets longer than its room and where a
+  /// countdown reaches its last minute, and the end of the hour.
+  public static func entries(after now: Date, marks: [Date], starts: [Date], resets: [Date], counting: Bool) -> [Date] {
+    let end = now.addingTimeInterval(span)
+    let own: [Date]
+    if counting {
+      let longer = starts.flatMap { start in lengths.map { start.addingTimeInterval(TimeInterval($0.from * 60)) } }
+      own = (longer + resets.map { $0.addingTimeInterval(-60) }).filter { $0 < end } + [end]
+    } else {
+      own = (1...60).map { now.addingTimeInterval(TimeInterval($0) * 60) }
+    }
+    return Array(Set((marks + resets + own).filter { $0 > now })).sorted()
+  }
+
+  /// Whether iOS counts the times of the entry at `date` on, in a timeline drawn at `now`.
+  public static func counts(at date: Date, from now: Date, counting: Bool) -> Bool {
+    counting && date < now.addingTimeInterval(span)
+  }
+
+  /// The longest text a time of `minutes` becomes before an entry gives it more room.
+  public static func widest(minutes: Int) -> String {
+    lengths.last { minutes >= $0.from }?.text ?? "59m"
+  }
+
+  /// From how many minutes on a time needs the room of `text`.
+  private static let lengths: [(from: Int, text: String)] = [(60, "9h 59m"), (600, "99h 59m"), (6000, "999h 59m")]
+}
+
 // MARK: - Header rules
 
 /// The set's header rules (`hcounts_html`, `words_fit_header`, `text_w`): words ("3 Needs you") while they fit the

@@ -34,7 +34,7 @@ struct StatusWidgetView: View {
         if let board = entry.board {
           BoardWidget(
             board: board, frame: WidgetFrame(family: family, size: proxy.size), place: entry.place, now: entry.date,
-            palette: palette, actions: .widget(family: WidgetFrame(family: family, size: proxy.size).familyKey))
+            counting: entry.counting, palette: palette, actions: .widget(family: WidgetFrame(family: family, size: proxy.size).familyKey))
         } else {
           // Nothing written yet, or a snapshot this widget cannot read: no numbers rather than invented ones.
           GhostexLogo(size: 16).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -90,15 +90,23 @@ struct BoardWidget: View {
   let frame: WidgetFrame
   let place: GhostexPlace
   let now: Date
+  /// iOS counts the times on from `now`; else they stand at it.
+  var counting = false
   let palette: BoardPalette
   let actions: BoardActions
 
   var body: some View {
     Group {
       switch frame.family {
-      case .systemMedium: MediumBoard(board: board, size: frame.size, place: place, now: now, palette: palette, actions: actions)
-      case .systemLarge: LargeBoard(board: board, size: frame.size, place: place, now: now, palette: palette, actions: actions)
-      default: SmallBoard(board: board, size: frame.size, place: place, now: now, palette: palette, actions: actions)
+      case .systemMedium:
+        MediumBoard(
+          board: board, size: frame.size, place: place, now: now, counting: counting, palette: palette, actions: actions)
+      case .systemLarge:
+        LargeBoard(
+          board: board, size: frame.size, place: place, now: now, counting: counting, palette: palette, actions: actions)
+      default:
+        SmallBoard(
+          board: board, size: frame.size, place: place, now: now, counting: counting, palette: palette, actions: actions)
       }
     }
     .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
@@ -141,6 +149,59 @@ struct WidgetHeader<Left: View>: View {
 
 // MARK: - Rows
 
+/// The time at the end of a widget's row.
+enum RowTime {
+  /// "since 10:31", "last known", or nothing.
+  case text(String?)
+  /// "11m": counted on by iOS from `now`, or standing at it; nothing without a start.
+  case elapsed(since: Date?, now: Date, counting: Bool)
+
+  /// The room an elapsed time takes until an entry gives it more (`GhostexWidgetTimes`); nil for a text, which takes its
+  /// own.
+  func room(size: CGFloat) -> CGFloat? {
+    guard case let .elapsed(since?, now, _) = self else { return nil }
+    let widest = GhostexWidgetTimes.widest(minutes: Int(now.timeIntervalSince(since) / 60))
+    let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    return (widest as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+  }
+}
+
+/// A row's time, whole and flush right. One iOS counts on gets a fixed room: sized to its text it made iOS leave out
+/// what follows it (`ActivityClock`).
+struct RowTimeText: View {
+  let time: RowTime
+  let size: CGFloat
+  let lineHeight: CGFloat
+  let color: Color
+  var tabular = true
+  /// The least width; nil: the time's own.
+  var column: CGFloat? = nil
+
+  var body: some View {
+    content
+      .frame(minWidth: column, alignment: .trailing)
+      .fixedSize(horizontal: true, vertical: false)
+      .gxTag("time")
+  }
+
+  @ViewBuilder
+  private var content: some View {
+    switch time {
+    case .text(let text):
+      BoardLine(text ?? "", size: size, lineHeight: lineHeight, color: color, tabular: tabular).fixedSize()
+    case let .elapsed(since, now, counting):
+      let elapsed = BoardTime.elapsed(from: since, to: now) ?? ""
+      if counting, since != nil {
+        ElapsedText(since: since, frozenAt: nil, size: size, lineHeight: lineHeight, color: color)
+          .frame(width: time.room(size: size), alignment: .trailing)
+          .gxValue(elapsed)
+      } else {
+        BoardLine(elapsed, size: size, lineHeight: lineHeight, color: color, tabular: tabular).fixedSize()
+      }
+    }
+  }
+}
+
 /// A medium or large row (`.row`): mark, name over project on the left, dot and state over time flush right.
 struct GridRowView: View {
   struct Style {
@@ -160,7 +221,8 @@ struct GridRowView: View {
 
   let session: GhostexBoardSession
   let style: Style
-  let time: String?
+  /// Not drawn on an idle row.
+  let time: RowTime
   let first: Bool
   let palette: BoardPalette
 
@@ -193,9 +255,7 @@ struct GridRowView: View {
             BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary)
               .frame(maxWidth: .infinity, alignment: .leading)
               .gxTag("proj")
-            BoardLine(time ?? "", size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary)
-              .fixedSize()
-              .gxTag("time")
+            RowTimeText(time: time, size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary)
           }
         }
       }
@@ -263,7 +323,8 @@ struct LineRowView: View {
     var positionSize: CGFloat = 11
     var timeSize: CGFloat
     var timeLine: CGFloat = 13
-    /// nil: the time's own width ("since 10:31" in the large card).
+    /// The time column's least width, which a time under an hour keeps to; nil: the time's own width ("since 10:31" in
+    /// the large card).
     var timeWidth: CGFloat?
     var rowWidth: Double
     /// Tabular digits in the row's texts. The large card's row draws proportional ones, as the set computes them
@@ -275,14 +336,17 @@ struct LineRowView: View {
   let session: GhostexBoardSession
   let style: Style
   let position: String?
-  let time: String?
+  /// Not drawn on an idle row.
+  let time: RowTime
   let palette: BoardPalette
 
   var body: some View {
     let extra = max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
+    // The rule leaves 28 pt for the time; a longer one takes its room from the project, then from the name.
+    let longer = max(0, Double(time.room(size: style.timeSize) ?? 0) - 28)
     let showsProject = GhostexHeaderFit.lockProjectFits(
-      name: session.name, project: session.whereText, status: session.status, extraRight: position == nil ? 0 : extra,
-      rowWidth: style.rowWidth)
+      name: session.name, project: session.whereText, status: session.status,
+      extraRight: (position == nil ? 0 : extra) + longer, rowWidth: style.rowWidth)
     let idle = session.status == .idle
     HStack(spacing: style.gap) {
       AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
@@ -306,11 +370,9 @@ struct LineRowView: View {
           StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
             dimmed: session.lastKnown, tabular: style.tabular, palette: palette)
         }
-        BoardLine(time ?? "", size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary,
-          tabular: style.tabular)
-          .frame(width: style.timeWidth, alignment: .trailing)
-          .fixedSize(horizontal: style.timeWidth == nil, vertical: false)
-          .gxTag("time")
+        RowTimeText(
+          time: time, size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary, tabular: style.tabular,
+          column: style.timeWidth)
       }
     }
     .frame(height: style.height)
@@ -355,6 +417,7 @@ struct SmallBoard: View {
   let size: CGSize
   let place: GhostexPlace
   let now: Date
+  let counting: Bool
   let palette: BoardPalette
   let actions: BoardActions
   @Environment(\.boardTerminalCards) private var terminalCards
@@ -508,10 +571,9 @@ struct SmallBoard: View {
             dimmed: session.lastKnown, palette: palette)
           // `justify-content: space-between` with a 4 pt gap.
           Spacer(minLength: 4)
-          BoardLine(session.lastKnown ? "last known" : BoardTime.elapsed(from: session.since, to: now) ?? "",
+          RowTimeText(
+            time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
             size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary)
-            .fixedSize()
-            .gxTag("time")
         }
       }
       .padding(.leading, 17)
@@ -534,6 +596,7 @@ struct MediumBoard: View {
   let size: CGSize
   let place: GhostexPlace
   let now: Date
+  let counting: Bool
   let palette: BoardPalette
   let actions: BoardActions
   @Environment(\.boardTerminalCards) private var terminalCards
@@ -594,7 +657,7 @@ struct MediumBoard: View {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         GridRowView(
           session: session, style: style,
-          time: session.status == .idle ? nil : BoardTime.elapsed(from: session.since, to: now),
+          time: .elapsed(since: session.since, now: now, counting: counting),
           first: offset == 0, palette: palette)
       }
       Spacer(minLength: 0)
@@ -621,7 +684,7 @@ struct MediumBoard: View {
         style: LineRowView.Style(
           height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
           timeSize: 11, timeWidth: 28, rowWidth: 314),
-        position: page.positionLabel, time: BoardTime.elapsed(from: session.since, to: now), palette: palette)
+        position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting), palette: palette)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
         .padding(.top, 1)
       Spacer(minLength: 0)
@@ -638,8 +701,7 @@ struct MediumBoard: View {
           style: LineRowView.Style(
             height: 18, mark: 16, gap: 5, nameSize: 12.5, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11,
             stateLine: 14, timeSize: 11, timeWidth: 28, rowWidth: 314),
-          position: nil, time: preview.status == .idle ? nil : BoardTime.elapsed(from: preview.since, to: now),
-          palette: palette)
+          position: nil, time: .elapsed(since: preview.since, now: now, counting: counting), palette: palette)
           .padding(.top, 1)
       }
       .frame(height: 20, alignment: .top)
@@ -655,6 +717,7 @@ struct LargeBoard: View {
   let size: CGSize
   let place: GhostexPlace
   let now: Date
+  let counting: Bool
   let palette: BoardPalette
   let actions: BoardActions
   @Environment(\.boardTerminalCards) private var terminalCards
@@ -741,7 +804,7 @@ struct LargeBoard: View {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         GridRowView(
           session: session, style: style,
-          time: session.status == .idle ? nil : session.since.map { "since \(BoardTime.clock($0))" },
+          time: .text(session.since.map { "since \(BoardTime.clock($0))" }),
           first: offset == 0, palette: palette)
       }
       if grow { Spacer(minLength: 0) }
@@ -761,7 +824,7 @@ struct LargeBoard: View {
         style: LineRowView.Style(
           height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
           stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
-        position: page.positionLabel, time: session.since.map { "since \(BoardTime.clock($0))" }, palette: palette)
+        position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }), palette: palette)
       CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
         .padding(.top, 3)
         .padding(.bottom, 1)
@@ -811,7 +874,7 @@ struct LargeBoard: View {
         }
       }
       .frame(height: 5)
-      ResetLine(resetsAt: bar.resetsAt, now: now, palette: palette)
+      ResetLine(resetsAt: bar.resetsAt, now: now, counting: counting, palette: palette)
     }
     .frame(maxWidth: .infinity)
     .gxTag("ubar")
@@ -823,7 +886,13 @@ struct LargeBoard: View {
 struct ResetLine: View {
   let resetsAt: Date?
   let now: Date
+  let counting: Bool
   let palette: BoardPalette
+
+  /// Counted down by iOS as `remaining` writes it: whole units, never rounded up.
+  private static let units = Duration.UnitsFormatStyle(
+    allowedUnits: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2,
+    fractionalPart: .hide(rounded: .down))
 
   /// "2h 18m", "3d 6h": the two largest units, as the set writes them.
   static func remaining(_ seconds: TimeInterval) -> String {
@@ -837,7 +906,12 @@ struct ResetLine: View {
   var body: some View {
     Group {
       if let resetsAt, resetsAt > now {
-        Text("Resets \(Self.remaining(resetsAt.timeIntervalSince(now)))")
+        // The last minute stands ("1m"): its entry comes from `GhostexWidgetTimes`.
+        if counting, resetsAt.timeIntervalSince(now) > 60, #available(iOS 18.0, *) {
+          Text("Resets \(Text(.durationOffset(to: resetsAt), format: Self.units))")
+        } else {
+          Text("Resets \(Self.remaining(resetsAt.timeIntervalSince(now)))")
+        }
       } else {
         Text(" ")
       }

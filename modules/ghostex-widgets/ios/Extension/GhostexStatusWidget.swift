@@ -4,9 +4,10 @@ import WidgetKit
 /// The Ghostex Home Screen widget in three sizes (StandBy shows the small one): what the app last wrote into the App
 /// Group (`GhostexBoardSnapshot`, version 3; a version 2 file from before an update is still drawn). The app asks for a
 /// reload after each write (`GhostexWidgetsModule`), and a tap on the pager reloads it (`GhostexWidgetPageIntent`), so
-/// the timeline never asks for one itself; it adds an entry each minute for the next hour (the rows' "11m" and the
-/// "Resets 2h 18m" count on), when the data turns old (the footer and the paused buttons appear without a reload)
-/// and at each shown reset. The widget never reaches the network.
+/// the timeline never asks for one itself; it adds an entry when the data turns old (the footer and the paused buttons
+/// appear without a reload), at each shown reset and when a finished session leaves the counts. The rows' "11m" and
+/// "Resets 2h 18m" are counted on by iOS 18, before it by an entry each minute (`GhostexWidgetTimes`). The widget never
+/// reaches the network.
 struct GhostexStatusWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: GhostexWidgetStore.kind, provider: StatusProvider()) { entry in
@@ -35,24 +36,38 @@ struct StatusEntry: TimelineEntry {
   let board: GhostexBoard?
   /// Where the widget's pager stands (`GhostexPagerStore`).
   let place: GhostexPlace
+  /// iOS counts this entry's times on from its date; else they stand at it.
+  var counting = false
 }
 
 struct StatusProvider: TimelineProvider {
+  /// iOS counts a widget's times on by itself.
+  private static var counting: Bool {
+    if #available(iOS 18.0, *) { return true }
+    return false
+  }
+
   func placeholder(in context: Context) -> StatusEntry {
     StatusEntry(date: Date(), board: nil, place: .start)
   }
 
   func getSnapshot(in context: Context, completion: @escaping (StatusEntry) -> Void) {
     let now = Date()
-    completion(StatusEntry(date: now, board: Self.load()?.board(now), place: Self.place(context.family)))
+    completion(StatusEntry(
+      date: now, board: Self.load()?.board(now), place: Self.place(context.family), counting: Self.counting))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<StatusEntry>) -> Void) {
     let now = Date()
     let source = Self.load()
     let place = Self.place(context.family)
-    let dates = [now] + (source?.laterDates(after: now) ?? [])
-    completion(Timeline(entries: dates.map { StatusEntry(date: $0, board: source?.board($0), place: place) }, policy: .never))
+    let dates = [now] + (source?.laterDates(after: now, large: context.family == .systemLarge, counting: Self.counting) ?? [])
+    let entries = dates.map { date in
+      StatusEntry(
+        date: date, board: source?.board(date), place: place,
+        counting: GhostexWidgetTimes.counts(at: date, from: now, counting: Self.counting))
+    }
+    completion(Timeline(entries: entries, policy: .never))
   }
 
   private static func place(_ family: WidgetFamily) -> GhostexPlace {
@@ -95,16 +110,22 @@ enum WidgetSource {
     }
   }
 
-  /// When an entry must be drawn again without a reload: each minute for the next hour, the data turning old, each
-  /// shown reset, and each finished session leaving the counts.
-  func laterDates(after now: Date) -> [Date] {
-    let marks: [Date]
+  /// When an entry must be drawn again without a reload: the data turning old, each finished session leaving the counts,
+  /// each shown reset, and what the times need (`GhostexWidgetTimes`). The large widget names a clock time per row
+  /// ("since 10:31"), so only the other sizes have times that run in their rows.
+  func laterDates(after now: Date, large: Bool, counting: Bool) -> [Date] {
+    let marks: [Date], starts: [Date], resets: [Date]
     switch self {
     case .current(let snapshot):
-      marks = [snapshot.staleAt] + snapshot.usageBars.compactMap(\.resetsAt) + snapshot.sessions.compactMap(\.expiresAt)
-    case .previous(let snapshot): marks = [snapshot.staleAt] + snapshot.resets(after: now)
+      marks = [snapshot.staleAt] + snapshot.sessions.compactMap(\.expiresAt)
+      starts = snapshot.sessions.filter { $0.status.isActive }.compactMap(\.sinceAt)
+      resets = snapshot.usageBars.compactMap(\.resetsAt)
+    case .previous(let snapshot):
+      marks = [snapshot.staleAt]
+      starts = snapshot.agents.map(\.sinceAt)
+      resets = snapshot.resets(after: now)
     }
-    let minutes = (1...60).map { now.addingTimeInterval(TimeInterval($0) * 60) }
-    return Array(Set((marks + minutes).filter { $0 > now })).sorted()
+    return GhostexWidgetTimes.entries(
+      after: now, marks: marks, starts: large ? [] : starts, resets: resets, counting: counting)
   }
 }
