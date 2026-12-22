@@ -3,7 +3,7 @@
  * container after each session refresh (`widgetWriter.ts`), the widget extension only reads it, and the extension's
  * answer intents read it to check a request before they answer it. It carries what the approved widget set
  * shows: every open agent session in the set's states (approval, question,
- * error, waiting, working, idle), except a coordinator's finished threads (`isFinishedThread`), with the ids its row opens, the counts per state, the time from which the data counts
+ * error, finished, waiting, working, idle), except a coordinator's finished threads (`isFinishedThread`), with the ids its row opens, the counts per state, the time from which the data counts
  * as old, the computers whose data is old while another one is current, and the account usage bars where the app has
  * them. The extension still draws a version 2 snapshot an older app left behind.
  *
@@ -27,6 +27,7 @@ import {
   boardRowFor,
   compareShown,
   dataTimeOf,
+  finishedCountsUntil,
   isFinishedThread,
   leadingName,
   staleMachines,
@@ -54,10 +55,15 @@ export type WidgetSession = {
   computer?: string;
   status: BoardStatus;
   /**
-   * Working: since the stint began; approval, question, error, waiting: since it waits; idle: its last use. Absent on
-   * an active session whose computer sends no time for its state: its row shows no time.
+   * Working: since the stint began; approval, question, error, waiting: since it waits; finished: when it finished;
+   * idle: its last use. Absent on an active session whose computer sends no time for its state: its row shows no time.
    */
   sinceAt?: string;
+  /**
+   * Only on a finished session that `counts` holds: from then on the widget takes it out of them without new data. Its
+   * row stays until the finish is read.
+   */
+  expiresAt?: string;
   /** Only while this session's computer has old data and another computer is current. */
   lastKnown?: true;
   /** Only on an approval session whose request the app has. */
@@ -72,7 +78,10 @@ export type WidgetSnapshot = {
   writtenAt: string;
   /** From then on the data counts as old: the widgets say "Updated …" and pause Approve/Deny. */
   staleAt: string;
-  /** Every session per state, idle and a coordinator's finished threads (`isFinishedThread`) excluded; zeros left out. */
+  /**
+   * Every session per state; zeros left out. Not counted: idle ones, a coordinator's finished threads
+   * (`isFinishedThread`) and those that finished longer ago than `finishedCountsUntil`.
+   */
   counts: Partial<Record<Exclude<BoardStatus, 'idle'>, number>>;
   sessions: WidgetSession[];
   /** Only while a computer's data is old and another one is current. */
@@ -106,9 +115,13 @@ export function buildSnapshot(
       if (isFinishedThread(session, source.summary.capabilities)) continue;
       const entry = boardRowFor(source.machineId, session, source.summary.capabilities, source.summary.agents);
       if (entry === null || (entry.status === 'idle' && entry.shown === null)) continue;
-      if (entry.status !== 'idle') counts[entry.status] = (counts[entry.status] ?? 0) + 1;
+      const until = entry.status === 'finished' ? finishedCountsUntil(session) : null;
+      const expired = entry.status === 'finished' && (until === null || now >= until);
+      if (entry.status !== 'idle' && !expired) counts[entry.status] = (counts[entry.status] ?? 0) + 1;
       machinesShown.add(source.machineId);
-      if (entry.shown !== null) shown.push(entry.shown);
+      if (entry.shown === null) continue;
+      if (until !== null && !expired) entry.shown.row.expiresAt = new Date(until).toISOString();
+      shown.push(entry.shown);
     }
   }
   const stale = staleMachines(readAt, machinesShown, now);
@@ -127,6 +140,7 @@ export function buildSnapshot(
       status,
     };
     if (entry.row.startedAt.length > 0) session.sinceAt = entry.row.startedAt;
+    if (entry.row.expiresAt !== undefined) session.expiresAt = entry.row.expiresAt;
     const name = named ? computerName(machineId) : '';
     if (name.length > 0) session.computer = name;
     if (stale.has(machineId)) session.lastKnown = true;

@@ -44,10 +44,12 @@ export type LiveActivityAgentState = 'working' | 'waiting' | 'finished';
 /**
  * A session's state on the widgets and the Live Activity, in its urgency order: the
  * session row's own dot (`rowActivityIndicator`) plus the question indicator, so the surfaces say what the Sessions
- * list says. `idle`: an open session that neither works nor waits (grey, no dot).
+ * list says. `finished`: a turn that is over and unread; it shares the dot, the place in the order and the colour of
+ * `waiting`, and has its own word and count. `idle`: an open session that neither works nor waits (grey, no dot).
  */
-export type BoardStatus = 'approval' | 'question' | 'error' | 'waiting' | 'working' | 'idle';
-export const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
+export type BoardStatus = 'approval' | 'question' | 'error' | 'finished' | 'waiting' | 'working' | 'idle';
+/** The order of the dots; `finished` stands at `waiting` (`boardRank`). */
+const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
   'approval',
   'question',
   'error',
@@ -55,6 +57,10 @@ export const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
   'working',
   'idle',
 ];
+
+function boardRank(status: BoardStatus): number {
+  return BOARD_STATUS_ORDER.indexOf(status === 'finished' ? 'waiting' : status);
+}
 
 /**
  * The request of an approval, from the app's own approval card data only (never from a computer's push): its id, the
@@ -122,8 +128,7 @@ export type LiveActivityRow = {
   computer?: string;
   /**
    * The set's state beside `state`, which keeps its three values for older builds (a new value there would fail
-   * the whole content on an old phone); a build that does not know it ignores it. A finished agent is `waiting`, as
-   * its Sessions list row's dot says.
+   * the whole content on an old phone); a build that does not know it ignores it.
    */
   status: BoardStatus;
   /** Only on an approval row whose request the app has. */
@@ -186,8 +191,17 @@ export function boardStatusOf(session: GhostexSession, capabilities: GhostexSumm
   }
   if (dot === 'failed') return 'error';
   if (dot === 'working') return 'working';
-  if (dot === 'attention') return 'waiting';
+  if (dot === 'attention') return session.attentionKind === 'finished' ? 'finished' : 'waiting';
   return 'idle';
+}
+
+/**
+ * Until when a finished session counts (epoch ms): 2 minutes after its finish, on the widgets and the Live Activity
+ * alike; null without a readable finish time, and then it does not count.
+ */
+export function finishedCountsUntil(session: GhostexSession): number | null {
+  const finishedAt = hostTime(session.attentionEnteredAt);
+  return finishedAt === null ? null : finishedAt + FINISHED_ROW_MS;
 }
 
 /**
@@ -364,9 +378,10 @@ export function candidateFor(
   const routable = TARGET_ID.test(machineId) && TARGET_ID.test(session.sessionId);
 
   if (attention && session.attentionKind === 'finished' && !waitsOnUser) {
-    const finishedAt = hostTime(session.attentionEnteredAt);
+    const until = finishedCountsUntil(session);
     // Only agents that finished less than 2 minutes ago are candidates.
-    if (finishedAt === null || now - finishedAt >= FINISHED_ROW_MS) return null;
+    if (until === null || now >= until) return null;
+    const finishedAt = until - FINISHED_ROW_MS;
     const workStart = hostTime(session.attentionWorkingStartedAt);
     if (!routable || workStart === null || workStart > finishedAt)
       return { state: 'finished', status, shown: null, finishedAt };
@@ -375,7 +390,7 @@ export function candidateFor(
       state: 'finished',
       startedAt: isoTime(workStart),
       finishedAt: isoTime(finishedAt),
-      expiresAt: isoTime(finishedAt + FINISHED_ROW_MS),
+      expiresAt: isoTime(until),
     };
     return { state: 'finished', status, shown: { row, sortTime: finishedAt, sessionName }, finishedAt };
   }
@@ -402,11 +417,11 @@ export function candidateFor(
 }
 
 /**
- * Display priority in urgency order (approval, question, error, waiting, working, idle);
+ * Display priority in urgency order (approval, question, error, finished and waiting together, working, idle);
  * inside a state the one waiting or working longest first; ties by session id, then machine id.
  */
 export function compareShown(a: Shown, b: Shown): number {
-  const rank = BOARD_STATUS_ORDER.indexOf(a.row.status) - BOARD_STATUS_ORDER.indexOf(b.row.status);
+  const rank = boardRank(a.row.status) - boardRank(b.row.status);
   if (rank !== 0) return rank;
   if (a.sortTime !== b.sortTime) return a.sortTime - b.sortTime;
   if (a.row.target.sessionId !== b.row.target.sessionId)
@@ -448,8 +463,8 @@ export function dataTimeOf(readAt: ReadonlyMap<string, number>, shown: ReadonlyS
  * The content state at `now` (epoch ms) for every working and waiting agent plus every agent that finished
  * less than 2 minutes ago, over all given computers, without the finished threads of a coordinator
  * (`isFinishedThread`). `counts` hold every working and waiting agent (finished
- * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle excluded; `moreCount` the candidates without a
- * row, including a candidate whose identifiers cannot be routed (outside the id pattern) or whose start the summary
+ * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle and the agents that
+ * finished longer ago excluded; `moreCount` the candidates without a row, including a candidate whose identifiers cannot be routed (outside the id pattern) or whose start the summary
  * does not give, which is counted but never given a row. The finished agents come from `memory`, which this call
  * updates with what the summaries show; without one, only the finishes the summaries still show count.
  * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
@@ -470,7 +485,7 @@ export function buildContentState(
   const counts = { working: 0, waiting: 0 };
   /**
    * Every agent session per set state, as the widgets count: the candidates, and the agents that are no candidate but
-   * whose Sessions list row still says error or waiting (blocked while idle, finished longer ago than 2 minutes).
+   * whose Sessions list row still says error (blocked while idle).
    */
   const statusCounts: NonNullable<LiveActivityContentState['statusCounts']> = {};
   const countStatus = (status: BoardStatus) => {
@@ -504,7 +519,9 @@ export function buildContentState(
       if (candidate !== null || session.activity === 'attention') memory.delete(key);
       if (candidate === null) {
         if (agentNameOf(session, source.summary.agents).length > 0) {
-          countStatus(boardStatusOf(session, source.summary.capabilities));
+          const status = boardStatusOf(session, source.summary.capabilities);
+          // A finished agent that is no candidate finished longer ago than it counts (`finishedCountsUntil`).
+          if (status !== 'finished') countStatus(status);
         }
         continue;
       }

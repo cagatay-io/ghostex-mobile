@@ -8,20 +8,28 @@ import Foundation
 // Compiled into the app (the `GhostexWidgets` pod, where the answer and pager intents run) and into the widget
 // extension (the views). It holds no view code; `GhostexBoardPlan` holds the page rules of every surface.
 
-/// A session's state in urgency order: approval → question → error → waiting → working,
+/// A session's state in urgency order: approval → question → error → finished and waiting → working,
 /// idle last (grey, no dot).
 public enum GhostexSessionStatus: String, Codable, Hashable, Sendable, CaseIterable {
   case approval
   case question
   case error
+  /// A turn that is over and unread: the dot, the place in the order and the symbol of `waiting`, its own word and count.
+  case finished
   case waiting
   case working
   case idle
 
-  /// The active states in the set's order; idle is not counted.
+  /// The dots in the set's order; idle has none, finished sessions stand under the one of `waiting`.
   public static let urgencyOrder: [GhostexSessionStatus] = [.approval, .question, .error, .waiting, .working]
 
-  public var rank: Int { Self.allCases.firstIndex(of: self) ?? Self.allCases.count }
+  /// The states that share this dot, in the order their numbers are named.
+  public var statesOfDot: [GhostexSessionStatus] { self == .waiting ? [.finished, .waiting] : [self] }
+
+  public var rank: Int {
+    let place: GhostexSessionStatus = self == .finished ? .waiting : self
+    return Self.allCases.firstIndex(of: place) ?? Self.allCases.count
+  }
 
   public var isActive: Bool { self != .idle }
 
@@ -31,6 +39,7 @@ public enum GhostexSessionStatus: String, Codable, Hashable, Sendable, CaseItera
     case .approval: return "Needs you"
     case .question: return "has a question"
     case .error: return "failed"
+    case .finished: return "finished"
     case .waiting: return "waiting"
     case .working: return "working"
     case .idle: return ""
@@ -39,6 +48,33 @@ public enum GhostexSessionStatus: String, Codable, Hashable, Sendable, CaseItera
 
   /// The compact island groups the urgent states on the leading wing and the passive ones on the trailing wing.
   public var isUrgent: Bool { self == .approval || self == .question || self == .error }
+}
+
+/// One dot of a header or an island with its number. Finished and waiting sessions share a dot: the number is their sum,
+/// the words name each with its own ("1 finished, 1 waiting").
+public struct GhostexCountGroup: Hashable, Sendable {
+  public struct Part: Hashable, Sendable {
+    public var status: GhostexSessionStatus
+    public var count: Int
+  }
+  /// The dot's state.
+  public var status: GhostexSessionStatus
+  /// Each counted state of the dot, none of them zero.
+  public var parts: [Part]
+
+  public init(status: GhostexSessionStatus, parts: [Part]) {
+    self.status = status
+    self.parts = parts
+  }
+
+  public init(status: GhostexSessionStatus, count: Int) {
+    self.init(status: status, parts: [Part(status: status, count: count)])
+  }
+
+  public var count: Int { parts.reduce(0) { $0 + $1.count } }
+
+  /// The number and word of each part, as the header shows and VoiceOver reads them.
+  public var text: String { parts.map { "\($0.count) \($0.status.word)" }.joined(separator: ", ") }
 }
 
 /// The request an approval card answers. Only the app's own approval data fills it: the command text is never part of
@@ -192,7 +228,8 @@ public struct GhostexStaleComputer: Hashable, Sendable {
 public struct GhostexBoard: Hashable, Sendable {
   /// Active sessions in urgency order, the longest in its state first; then idle sessions, the longest idle first.
   public var sessions: [GhostexBoardSession]
-  /// Every counted session per active state, also those without a row (a computer that sends no time).
+  /// Every counted session per active state, also those without a row (a computer that sends no time). A session that
+  /// finished longer ago than 2 minutes is not counted.
   public var counts: [GhostexSessionStatus: Int]
   /// The data time: when the oldest summary behind the board was read.
   public var dataTime: Date
@@ -236,11 +273,14 @@ public struct GhostexBoard: Hashable, Sendable {
   public var active: [GhostexBoardSession] { sessions.filter { $0.status.isActive } }
   public var idle: [GhostexBoardSession] { sessions.filter { !$0.status.isActive } }
 
-  /// The non-zero counts in urgency order (zeros are not shown).
-  public var countList: [(status: GhostexSessionStatus, count: Int)] {
-    GhostexSessionStatus.urgencyOrder.compactMap { status in
-      let count = counts[status] ?? 0
-      return count > 0 ? (status, count) : nil
+  /// The dots with a number above zero, in urgency order.
+  public var countList: [GhostexCountGroup] {
+    GhostexSessionStatus.urgencyOrder.compactMap { dot in
+      let parts = dot.statesOfDot.compactMap { status -> GhostexCountGroup.Part? in
+        let count = counts[status] ?? 0
+        return count > 0 ? .init(status: status, count: count) : nil
+      }
+      return parts.isEmpty ? nil : GhostexCountGroup(status: dot, parts: parts)
     }
   }
 
@@ -658,12 +698,10 @@ public enum GhostexHeaderFit {
   }
 
   /// All counts as "● N Word" fit `maxWidth` in one line (`words_fit_header`).
-  public static func wordsFit(
-    _ counts: [(status: GhostexSessionStatus, count: Int)], maxWidth: Double, fontSize: Double
-  ) -> Bool {
+  public static func wordsFit(_ counts: [GhostexCountGroup], maxWidth: Double, fontSize: Double) -> Bool {
     let dot = fontSize < 11 ? 5.5 : 7.0
     let perDot = dot + 2.5
-    var width = counts.reduce(0) { $0 + perDot + textWidth("\($1.count) \($1.status.word)", size: fontSize, bold: true) }
+    var width = counts.reduce(0) { $0 + perDot + textWidth($1.text, size: fontSize, bold: true) }
     width += 0.9 * fontSize * Double(max(0, counts.count - 1))
     return width <= maxWidth
   }
@@ -672,14 +710,14 @@ public enum GhostexHeaderFit {
   /// 4 pt where only that fits, nil where they need a line of their own. The mark and the pager's side are separate
   /// views there, so both read this one rule. `room`: free beside the mark on the narrowest island (364 pt).
   public static func gapBesideMark(
-    _ counts: [(status: GhostexSessionStatus, count: Int)], room: Double = 82, fontSize: Double = 11
+    _ counts: [GhostexCountGroup], room: Double = 82, fontSize: Double = 11
   ) -> Double? {
     let groups = counts.reduce(0) { $0 + 10 + textWidth("\($1.count)", size: fontSize, bold: true) }
     return [6.0, 4.0].first { groups + $0 * Double(max(0, counts.count - 1)) <= room }
   }
 
   /// The small widget's one exception: all five groups two-digit split the header into two lines.
-  public static func smallTwoLine(_ counts: [(status: GhostexSessionStatus, count: Int)]) -> Bool {
+  public static func smallTwoLine(_ counts: [GhostexCountGroup]) -> Bool {
     counts.count == 5 && counts.allSatisfy { $0.count >= 10 }
   }
 
@@ -689,7 +727,7 @@ public enum GhostexHeaderFit {
   ) -> Bool {
     guard !project.isEmpty, status != .idle else { return false }
     let stateWidth: [GhostexSessionStatus: Double] = [
-      .approval: 78, .question: 100, .error: 48, .waiting: 60, .working: 64,
+      .approval: 78, .question: 100, .error: 48, .finished: 64, .waiting: 60, .working: 64,
     ]
     let room = rowWidth - 18 - 6 - (stateWidth[status] ?? 64) - 6 - 28 - 10 - extraRight
     return textWidth(name, size: 14.5, bold: true) + 8 + textWidth(project, size: 12.5, bold: false) <= room

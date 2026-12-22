@@ -4,7 +4,7 @@ import Foundation
 /// the requests the answer intents may answer. Written by the app into the App Group after each session refresh; the
 /// widget extension reads it to draw, the app's intents read it to check a request before answering it.
 ///
-/// Version 3 adds what the approved set shows: every state (approval, question, error, waiting, working, idle), the
+/// Version 3 adds what the approved set shows: every state (approval, question, error, finished, waiting, working, idle), the
 /// session ids a row opens, per request the id, the app's command text and whether the app's card answers it with
 /// exact buttons, the time the data counts as old and the computers whose data is old. Version 2 snapshots are still
 /// read by the extension (`GhostexWidgetSnapshot`); any other version is the widget's empty state.
@@ -24,6 +24,8 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
     public let status: GhostexSessionStatus
     /// Absent on an active session whose computer sends no time for its state: the row shows no time.
     public let sinceAt: Date?
+    /// Only on a finished session the counts hold: from then on it is taken out of them (`board(at:)`).
+    public let expiresAt: Date?
     public let lastKnown: Bool
     public let approval: GhostexApprovalRequest?
     /// The app's card for this approval offers only Terminal view (`answerInTerminal`); absent counts as false.
@@ -31,7 +33,7 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
       case machineId, sessionId, agentName, agentIcon, agentTint, project, computer, status, sinceAt, lastKnown, approval
-      case answerInTerminal
+      case answerInTerminal, expiresAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -45,6 +47,7 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
       computer = try container.decodeIfPresent(String.self, forKey: .computer).flatMap { $0.isEmpty ? nil : $0 }
       status = try container.decode(GhostexSessionStatus.self, forKey: .status)
       sinceAt = try GhostexSnapshotTime.decodeIfPresent(container, .sinceAt)
+      expiresAt = status == .finished ? try GhostexSnapshotTime.decodeIfPresent(container, .expiresAt) : nil
       lastKnown = try container.decodeIfPresent(Bool.self, forKey: .lastKnown) ?? false
       // Only an approval row carries a request.
       approval = status == .approval ? try container.decodeIfPresent(GhostexApprovalRequest.self, forKey: .approval) : nil
@@ -114,7 +117,7 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
     staleAt = try GhostexSnapshotTime.decode(container, .staleAt)
     let rawCounts = try container.decode([String: Int].self, forKey: .counts)
     var counts: [GhostexSessionStatus: Int] = [:]
-    for status in GhostexSessionStatus.urgencyOrder {
+    for status in GhostexSessionStatus.allCases where status.isActive {
       counts[status] = max(0, rawCounts[status.rawValue] ?? 0)
     }
     self.counts = counts
@@ -151,9 +154,13 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
     }
   }
 
-  /// The board at `now`.
+  /// The board at `now`: a finished session past its `expiresAt` keeps its row and leaves the counts, also when no new
+  /// data came.
   public func board(at now: Date) -> GhostexBoard {
-    GhostexBoard(
+    var counts = counts
+    let expired = sessions.compactMap(\.expiresAt).filter { $0 <= now }.count
+    counts[.finished] = max(0, (counts[.finished] ?? 0) - expired)
+    return GhostexBoard(
       sessions: sessions.map(\.boardSession), counts: counts, dataTime: writtenAt, isStale: now >= staleAt,
       staleComputers: staleComputers.map { GhostexStaleComputer(name: $0.name, readAt: $0.readAt) },
       usageBars: usageBars.map { GhostexBoardUsageBar(label: $0.label, usedPercent: $0.usedPercent, resetsAt: $0.resetsAt) },

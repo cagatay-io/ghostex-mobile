@@ -95,12 +95,13 @@ enum WidgetSource {
     }
   }
 
-  /// When an entry must be drawn again without a reload: each minute for the next hour, the data turning old, and
-  /// each shown reset.
+  /// When an entry must be drawn again without a reload: each minute for the next hour, the data turning old, each
+  /// shown reset, and each finished session leaving the counts.
   func laterDates(after now: Date) -> [Date] {
     let marks: [Date]
     switch self {
-    case .current(let snapshot): marks = [snapshot.staleAt] + snapshot.usageBars.compactMap(\.resetsAt)
+    case .current(let snapshot):
+      marks = [snapshot.staleAt] + snapshot.usageBars.compactMap(\.resetsAt) + snapshot.sessions.compactMap(\.expiresAt)
     case .previous(let snapshot): marks = [snapshot.staleAt] + snapshot.resets(after: now)
     }
     let minutes = (1...60).map { now.addingTimeInterval(TimeInterval($0) * 60) }

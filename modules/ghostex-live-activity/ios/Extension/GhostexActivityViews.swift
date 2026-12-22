@@ -16,31 +16,35 @@ import WidgetKit
 
 extension GhostexActivityContent {
   /// The board this content shows at `now`. Content from a computer or an older app has only the three-valued `state`
-  /// and `counts`: its waiting rows read as waiting (or a question). A finished row, from a computer (no `status`) or
-  /// from the app (`status` as the Sessions list shows it, waiting), reads as that status until its `expiresAt` (its 2
-  /// minutes after the finish) and as idle at or after it, or without one, so it is no longer drawn on the Lock Screen
-  /// or in the island. The header counts stay the content's: a computer's `counts` leave finished agents out; the app's
-  /// `statusCounts` count a finished row by its status, so each finished row past its window is taken out of them
-  /// again. `moreCount` (rows the producer cut for the 4 KB limit or could not give a row) stays on the board, so the
+  /// and `counts`: its waiting rows read as waiting (or a question). A finished row reads as finished, also from a
+  /// computer that sends it as waiting, until its `expiresAt` (its 2 minutes after the finish) and as idle at or after
+  /// it, or without one, so it is no longer drawn on the Lock Screen or in the island. The header counts stay the
+  /// content's: `counts` leave finished agents out; `statusCounts` count a finished row under `finished`, or under the
+  /// status it was sent with where the sender has no such count, so each finished row past its window is taken out of
+  /// there again. `moreCount` (rows the producer cut for the 4 KB limit or could not give a row) stays on the board, so the
   /// last list page names them ("+N more"). The expiry applies only to finished rows the content carries: a finished
   /// agent the producer already cut into `moreCount`, or counted without a row, has no `expiresAt` here, so "+N more"
   /// and the app's counts keep it until new content arrives.
   func board(isStale: Bool, now: Date) -> GhostexBoard {
-    var expiredCounted: [String: Int] = [:]
+    var expiredCounted: [GhostexSessionStatus: Int] = [:]
+    let countsFinished = statusCounts?[GhostexSessionStatus.finished.rawValue] != nil
     let sessions = agents.map { row -> GhostexBoardSession in
       let sent = row.status.flatMap(GhostexSessionStatus.init(rawValue:))
-      let status: GhostexSessionStatus
-      if row.state == .finished, row.expiresAt.map({ now < $0 }) != true {
-        status = .idle
-        if let sent, sent != .idle { expiredCounted[sent.rawValue, default: 0] += 1 }
-      } else {
-        status = sent ?? {
-          switch row.state {
-          case .working: return .working
-          case .waiting: return row.asksQuestion ? .question : .waiting
-          case .finished: return .waiting
+      var status = sent ?? {
+        switch row.state {
+        case .working: return .working
+        case .waiting: return row.asksQuestion ? .question : .waiting
+        case .finished: return .finished
+        }
+      }()
+      if row.state == .finished {
+        if status == .waiting { status = .finished }
+        if row.expiresAt.map({ now < $0 }) != true {
+          if let counted = status == .finished && countsFinished ? status : sent {
+            expiredCounted[counted, default: 0] += 1
           }
-        }()
+          status = .idle
+        }
       }
       let approval = row.approval.map {
         GhostexApprovalRequest(
@@ -54,8 +58,8 @@ extension GhostexActivityContent {
     }
     var counts: [GhostexSessionStatus: Int] = [:]
     if let statusCounts {
-      for status in GhostexSessionStatus.urgencyOrder {
-        counts[status] = max(0, (statusCounts[status.rawValue] ?? 0) - expiredCounted[status.rawValue, default: 0])
+      for status in GhostexSessionStatus.allCases where status.isActive {
+        counts[status] = max(0, (statusCounts[status.rawValue] ?? 0) - expiredCounted[status, default: 0])
       }
     } else {
       counts[.working] = self.counts.working
@@ -784,7 +788,7 @@ struct IslandSubdots: View {
 /// The minimal island (37 pt circle): one group, two stacked, three or four in a 2 × 2 grid, five as the top count
 /// with four status dots (`.g1`, `.g2`, `.g4`, `.g5`).
 struct MinimalIsland: View {
-  let counts: [(status: GhostexSessionStatus, count: Int)]
+  let counts: [GhostexCountGroup]
 
   var body: some View {
     Group {
@@ -792,11 +796,14 @@ struct MinimalIsland: View {
       case 0:
         GhostexLogo(size: 14, radius: 3.5)
       case 1:
-        IslandChip(status: counts[0].status, count: counts[0].count, size: 11.5, lineHeight: 13, dot: 6, gap: 2.5)
+        IslandChip(
+          status: counts[0].status, count: counts[0].count, size: 11.5, lineHeight: 13, dot: 6, gap: 2.5,
+          label: counts[0].text)
       case 2:
         VStack(spacing: 1) {
           ForEach(Array(counts.enumerated()), id: \.offset) { _, item in
-            IslandChip(status: item.status, count: item.count, size: 10, lineHeight: 11.5, dot: 5, gap: 2)
+            IslandChip(
+              status: item.status, count: item.count, size: 10, lineHeight: 11.5, dot: 5, gap: 2, label: item.text)
           }
         }
       case 3, 4:
@@ -806,7 +813,9 @@ struct MinimalIsland: View {
         }
       default:
         VStack(spacing: 2) {
-          IslandChip(status: counts[0].status, count: counts[0].count, size: 10, lineHeight: 11, dot: 5, gap: 2)
+          IslandChip(
+            status: counts[0].status, count: counts[0].count, size: 10, lineHeight: 11, dot: 5, gap: 2,
+            label: counts[0].text)
           IslandSubdots(statuses: counts.dropFirst().map(\.status))
         }
       }
@@ -816,9 +825,9 @@ struct MinimalIsland: View {
   }
 
   @ViewBuilder
-  private func chips(_ items: [(status: GhostexSessionStatus, count: Int)]) -> some View {
+  private func chips(_ items: [GhostexCountGroup]) -> some View {
     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-      IslandChip(status: item.status, count: item.count, size: 7.5, lineHeight: 8.5, dot: 4, gap: 1)
+      IslandChip(status: item.status, count: item.count, size: 7.5, lineHeight: 8.5, dot: 4, gap: 1, label: item.text)
     }
   }
 }
@@ -845,16 +854,21 @@ struct LimitedCircle: View {
           ForEach(Array(groups.enumerated()), id: \.offset) { _, group in side(group) }
         }
       } else if groups.count == 1 {
-        IslandChip(status: groups[0].status, count: groups[0].count, size: 10.5, lineHeight: 12, dot: 5, gap: 1.5)
+        IslandChip(
+          status: groups[0].status, count: groups[0].count, size: 10.5, lineHeight: 12, dot: 5, gap: 1.5,
+          label: groups[0].label)
       } else if groups.count == 2 {
         VStack(spacing: 0.5) {
           ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-            IslandChip(status: group.status, count: group.count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5)
+            IslandChip(
+              status: group.status, count: group.count, size: 8.5, lineHeight: 9.5, dot: 4, gap: 1.5, label: group.label)
           }
         }
       } else {
         VStack(spacing: 1.5) {
-          IslandChip(status: groups[0].status, count: groups[0].count, size: 9.5, lineHeight: 10, dot: 4.5, gap: 1.5)
+          IslandChip(
+            status: groups[0].status, count: groups[0].count, size: 9.5, lineHeight: 10, dot: 4.5, gap: 1.5,
+            label: groups[0].label)
           IslandSubdots(statuses: groups.dropFirst().map(\.status))
         }
       }
@@ -931,7 +945,8 @@ struct LimitedWidthIsland: View {
     case .leading:
       LimitedCircle(groups: places.first, form: .side, size: places.size)
     case .minimal:
-      LimitedCircle(groups: board.countList.map { IslandGroup(status: $0.status, count: $0.count) }, form: .minimal)
+      LimitedCircle(
+        groups: board.countList.map { IslandGroup(status: $0.status, count: $0.count, label: $0.text) }, form: .minimal)
     }
   }
 }
@@ -979,7 +994,7 @@ struct IslandPlaceSize: Equatable {
 
 extension GhostexBoard {
   /// The compact island's colour groups in rank order: red (approvals and errors as one group, their sum), pink
-  /// (questions), light blue (waiting), amber (working); a group without sessions is left out. Red's symbol is the
+  /// (questions), light blue (finished and waiting, their sum), amber (working); a group without sessions is left out. Red's symbol is the
   /// error's as soon as one session failed: its count and label still name the approvals.
   var colourGroups: [IslandGroup] {
     let counts = countList
@@ -988,11 +1003,11 @@ extension GhostexBoard {
     if !red.isEmpty {
       groups.append(IslandGroup(
         status: red[0].status, count: red.reduce(0) { $0 + $1.count }, symbol: red.last?.status,
-        label: red.map { "\($0.count) \($0.status.word)" }.joined(separator: ", ")))
+        label: red.map(\.text).joined(separator: ", ")))
     }
     for status in [GhostexSessionStatus.question, .waiting, .working] {
       if let item = counts.first(where: { $0.status == status }) {
-        groups.append(IslandGroup(status: status, count: item.count))
+        groups.append(IslandGroup(status: status, count: item.count, label: item.text))
       }
     }
     return groups

@@ -77,7 +77,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
   public var hasQuestion: Bool?
   /// The computer the session runs on, by its name, only while the activity shows more than one computer.
   public var computer: String?
-  /// The approved set's state (`approval`, `question`, `error`, `waiting`, `working`), beside the three-valued `state`
+  /// The approved set's state (`approval`, `question`, `error`, `finished`, `waiting`, `working`), beside the three-valued `state`
   /// an older build decodes. Kept as text: a value this build does not know falls back to `state`, never fails the
   /// whole content.
   public var status: String?
@@ -179,7 +179,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   /// Agents that are not shown as a row. A computer's `moreCount` also counts its `moreAgents` rows (for phones that do
   /// not read them), so the decoder takes those out again.
   public var moreCount: Int
-  /// Per state of the approved set (`approval`, `question`, `error`, `waiting`, `working`), beside `counts`, which an
+  /// Per state of the approved set (`approval`, `question`, `error`, `finished`, `waiting`, `working`), beside `counts`, which an
   /// older build reads. Absent from a computer that does not send it: then `counts` alone is shown.
   public var statusCounts: [String: Int]?
   /// The computers whose data is old while others are current: the footer names them.

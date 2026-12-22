@@ -118,7 +118,7 @@ struct BoardPalette {
     case .approval: return approval
     case .question: return question
     case .error: return error
-    case .waiting: return waiting
+    case .finished, .waiting: return waiting
     case .working: return working
     case .idle: return secondary
     }
@@ -326,7 +326,7 @@ struct CountStyle {
 }
 
 struct HeaderCounts: View {
-  let counts: [(status: GhostexSessionStatus, count: Int)]
+  let counts: [GhostexCountGroup]
   /// Nil: with words where all of them fit the room beside the pager, whatever its label says, else numbers only.
   var words: Bool? = nil
   let style: CountStyle
@@ -361,19 +361,28 @@ struct HeaderCounts: View {
         }
         HStack(spacing: style.innerGap) {
           StatusDot(color: palette.dot(item.status), size: style.dot, offsetY: style.dotOffset)
-          BoardLine("\(item.count)", size: style.size, weight: .bold, lineHeight: style.lineHeight, color: palette.text)
-            .fixedSize()
           if words {
-            BoardLine(item.status.word, size: style.size, weight: .medium, lineHeight: style.lineHeight, color: palette.text)
-              .fixedSize()
+            ForEach(Array(item.parts.enumerated()), id: \.offset) { index, part in
+              number(part.count)
+              BoardLine(
+                index + 1 < item.parts.count ? "\(part.status.word)," : part.status.word, size: style.size,
+                weight: .medium, lineHeight: style.lineHeight, color: palette.text)
+                .fixedSize()
+            }
+          } else {
+            number(item.count)
           }
         }
         .gxTag("hc")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(item.count) \(item.status.word)"))
+        .accessibilityLabel(Text(item.text))
       }
     }
     .fixedSize()
+  }
+
+  private func number(_ count: Int) -> some View {
+    BoardLine("\(count)", size: style.size, weight: .bold, lineHeight: style.lineHeight, color: palette.text).fixedSize()
   }
 }
 
