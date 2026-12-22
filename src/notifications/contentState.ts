@@ -539,8 +539,7 @@ export function maskedContentState(
  * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
  * `approvals`: the app's own requests (`approvalKey`); an approval row without one carries no request, so its
  * Approve/Deny pause. A computer read longer ago than the stale interval while another shown computer is current is
- * named in `staleComputers` and its rows are `lastKnown`; one that shows only questions of resting sessions has
- * `lastKnown` rows too, but leaves the data time and `staleComputers` as they are.
+ * named in `staleComputers` and its rows are `lastKnown`; an open question of its resting sessions is only counted.
  */
 export function buildContentState(
   sources: readonly ActivitySource[],
@@ -570,10 +569,7 @@ export function buildContentState(
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
   const machinesShown = new Set<string>();
-  /**
-   * The computers with an open question of a resting session. Without an agent in `machinesShown` too, such a computer
-   * names its rows but does not decide the data time, which would make the whole content old.
-   */
+  /** The computers with the row of a resting session's question: they name their rows, but do not decide the data time. */
   const machinesAsking = new Set<string>();
   /** The remembered finishes the summaries still show as unread. */
   const unread = new Set<string>();
@@ -608,10 +604,14 @@ export function buildContentState(
         const resting = boardRowFor(source.machineId, session, source.summary.capabilities, source.summary.agents);
         if (resting?.status === 'question') {
           // Its turn is over and read, its question still open: a row, but not in `counts`, which start and end the
-          // activity. The question is a new wait, so a finish remembered for the session is over.
+          // activity; from a computer with old data it is only counted. The question is a new wait, so a finish
+          // remembered for the session is over.
           memory.delete(key);
-          candidates.push({ state: 'waiting', ...resting });
-          machinesAsking.add(source.machineId);
+          if (now - source.loadedAt > STALE_AFTER_MS) countStatus('question');
+          else {
+            candidates.push({ state: 'waiting', ...resting });
+            machinesAsking.add(source.machineId);
+          }
         } else if (resting?.status === 'error') {
           // Still blocked. While its finish is remembered, its one row says so in the finish's place; after that, and
           // for one that failed longer ago and is unread, it is only counted.
@@ -638,15 +638,6 @@ export function buildContentState(
     }
   }
   const stale = staleMachines(machinesRead, machinesShown, now);
-  const dataTime = dataTimeOf(machinesRead, machinesShown, now);
-  /** The computers whose rows say "last known": the stale ones, and an old one that only asks beside current data. */
-  const lastKnown = new Set(stale);
-  if (stale.size > 0 || now - dataTime <= STALE_AFTER_MS) {
-    for (const machineId of machinesAsking) {
-      if (!machinesShown.has(machineId) && now - (machinesRead.get(machineId) ?? now) > STALE_AFTER_MS)
-        lastKnown.add(machineId);
-    }
-  }
   const machinesWithRows = new Set([...machinesShown, ...machinesAsking]).size;
   for (const candidate of candidates) countStatus(candidate.status);
   const rows = candidates
@@ -659,18 +650,17 @@ export function buildContentState(
         agentName: leadingName(shown, showSessionNames),
         project: hideProjectNames ? '' : shown.row.project,
       };
-      const old = lastKnown.has(row.target.machineId);
-      const name = machinesWithRows > 1 || old ? truncateName(computerName(row.target.machineId)) : '';
+      const name = machinesWithRows > 1 ? truncateName(computerName(row.target.machineId)) : '';
       if (name.length > 0) row.computer = name;
       const entry =
         row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
       Object.assign(row, approvalFields(entry));
-      if (old) row.lastKnown = true;
+      if (stale.has(row.target.machineId)) row.lastKnown = true;
       return row;
     });
   const agents = cutNames ? cutRowNames(rows) : rows;
   const content: LiveActivityContentState = {
-    updatedAt: new Date(dataTime).toISOString(),
+    updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
     counts,
     agents,
     moreCount: candidates.length - agents.length,
