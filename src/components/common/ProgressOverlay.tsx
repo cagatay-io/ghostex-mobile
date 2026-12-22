@@ -4,7 +4,7 @@
  * held to its band, where a longer message scrolls (`useFoldCardPlacement`).
  */
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -23,6 +23,9 @@ export default function ProgressOverlay({ visible, message }: ProgressOverlayPro
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const safe = useModalSafeArea();
   const placement = useFoldCardPlacement({ avoidsKeyboard: false });
+  // Callers empty the message as they close it, and the card still shows while it fades out.
+  const [shownMessage, setShownMessage] = useState(message);
+  if (visible && message !== shownMessage) setShownMessage(message);
   return (
     <Modal visible={visible} transparent animationType="fade">
       <View style={[styles.backdrop, safe.cardPadding(24), placement.style]}>
@@ -32,7 +35,7 @@ export default function ProgressOverlay({ visible, message }: ProgressOverlayPro
         >
           <ActivityIndicator size="small" color={appearance.accent} />
           <ScrollView style={styles.messageScroll} contentContainerStyle={styles.messageContent} bounces={false}>
-            <Text style={styles.message}>{message}</Text>
+            <Text style={styles.message}>{shownMessage}</Text>
           </ScrollView>
         </View>
       </View>
