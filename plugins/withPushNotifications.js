@@ -7,21 +7,20 @@
 // - the `remote-notification` background mode to the app's Info.plist, added once next to the modes already there;
 // - the notification service extension that decrypts an alert's text: the target `GhostexNotificationService`, bundle
 //   id `<app bundle id>.notificationservice`, the app's team and deployment target, its sources compiled in place from
-//   `modules/ghostex-push/ios/Extension`, its Info.plist with the app's version and build number, and its
-//   entitlements: `aps-environment` and the app's keychain group (`keychain-access-groups` of app.json), where the
-//   pairing keys are. The app embeds the `.appex` and depends on the target.
+//   `modules/ghostex-push/ios` (`Extension/`, and `Shared/` with the pairing keys, which the app compiles too), its
+//   Info.plist with the app's version and build number, and its entitlements: `aps-environment` and the app's keychain
+//   group (`keychain-access-groups` of app.json), where the pairing keys are. The app embeds the `.appex` and depends
+//   on the target.
 // Off, none of them: no extension target, and `aps-environment` and `remote-notification` are taken out even when
-// another plugin (expo-notifications) added them, so no target of the build carries a push entitlement.
-// Off is only for builds made push-less on purpose. It takes push away from the whole app, Expo's route included:
-// without the entitlement iOS issues no device token (so no Expo push token either), and without the background mode
-// the background push task cannot be registered; local notifications still work. An off build has an iOS runtime
-// version of its own (`scripts/ota-runtime-version.js` reads this switch through `pushEnabled`), so it only gets
-// over-the-air updates exported with the switch off too. Never build a release with it off. For a release build or an
-// update export, set the switch in the environment, not in a .env file: the runtime version script refuses one from a
-// .env file there, because Expo commands load those files and its plain `node` run for the update's ota.json does not.
+// another plugin added them, so no target of the build carries a push entitlement.
+// Off is only for builds made push-less on purpose: without the entitlement iOS issues no device token, and without
+// the background mode it hands the app no background push; local notifications still work. An off build has an iOS
+// runtime version of its own (`scripts/ota-runtime-version.js` reads this switch through `pushEnabled`), so it only
+// gets over-the-air updates exported with the switch off too. Never build a release with it off. For a release build
+// or an update export, set the switch in the environment, not in a .env file: the runtime version script refuses one
+// from a .env file there, because Expo commands load those files and its plain `node` run for the update's ota.json
+// does not.
 //
-// Expo runs the mods of a later plugin in app.json's list first, so this plugin is listed before expo-notifications:
-// it then sees what that plugin wrote. The plugin checks the order and stops the prebuild when it is wrong.
 // The target is created once and its files and settings are set on every prebuild, as `plugins/withWidgets.js` does
 // for its target.
 //
@@ -43,6 +42,7 @@ const SOURCE_ROOT = '../modules';
 const SOURCE_FILES = [
   'ghostex-push/ios/Extension/GhostexAlertEnvelope.swift',
   'ghostex-push/ios/Extension/GhostexNotificationService.swift',
+  'ghostex-push/ios/Shared/GhostexPairingKeys.swift',
 ];
 /** The target's build phases, all of them this plugin's: name, type and files. */
 const BUILD_PHASES = [
@@ -54,7 +54,7 @@ const ENTITLEMENTS = `${TARGET_NAME}/${TARGET_NAME}.entitlements`;
 const APS_ENVIRONMENT = 'aps-environment';
 const KEYCHAIN_GROUPS = 'keychain-access-groups';
 const REMOTE_NOTIFICATION_MODE = 'remote-notification';
-/** What expo-notifications writes by default; Xcode sets production when it exports for distribution. */
+/** For development-signed builds; Xcode sets production when it exports for distribution. */
 const DEFAULT_APS_ENVIRONMENT = 'development';
 
 /** The switch: on unless set to "0". */
@@ -63,20 +63,6 @@ function pushEnabled() {
   if (raw === undefined || raw === '' || raw === '1') return true;
   if (raw === '0') return false;
   throw new Error(`withPushNotifications: ${SWITCH} must be 0 or 1, got ${raw}`);
-}
-
-function pluginName(entry) {
-  return Array.isArray(entry) ? entry[0] : entry;
-}
-
-/** Stops the prebuild when expo-notifications is listed before this plugin (its mods would then run after ours). */
-function checkOrder(config) {
-  const names = (config.plugins ?? []).map(pluginName);
-  const own = names.findIndex((name) => typeof name === 'string' && name.endsWith('withPushNotifications.js'));
-  const expo = names.indexOf('expo-notifications');
-  if (own !== -1 && expo !== -1 && expo < own) {
-    throw new Error('withPushNotifications: list it before expo-notifications in app.json plugins');
-  }
 }
 
 function xmlText(value) {
@@ -305,7 +291,6 @@ function withExtensionTarget(config, enabled) {
 }
 
 module.exports = function withPushNotifications(config) {
-  checkOrder(config);
   const enabled = pushEnabled();
   config = withAppEntitlements(config, enabled);
   config = withBackgroundMode(config, enabled);

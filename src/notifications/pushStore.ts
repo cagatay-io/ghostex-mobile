@@ -1,51 +1,50 @@
 /**
- * Push, wired to the app: the phone's Expo push token on its computers (`pushToken.ts`) and the background task
- * iOS runs for a push with content-available (`backgroundPush.ts`). How a push is announced while the app runs
+ * Push, wired to the app: the phone's device token from Apple on its computers (`pushToken.ts`) and the run iOS gives
+ * the app for a push with content-available (`backgroundPush.ts`). How a push is announced while the app runs
  * is in `feedStore.ts`, with the feed's notifications; what each computer confirms about the token goes to the
  * record of announced events there (`pushAccepted`), which keeps across launches which computers accepted this
  * phone's registration, because while the app is out of front only their pushes announce their events, and
  * Settings says what that means for delivery.
  *
- * The token goes to every enabled computer whose `ghostex server endpoint` lists `pushNotifications` over its warm
- * link (`POST /api/registerPushToken` on the computer's gxserver, with the link's bearer token like every other
- * request of that link), and nowhere else; a computer that does not list it gets no registration, counts as one
- * whose pushes the app does not count on (Settings says so) and is looked at again at the next occasion, while a
- * removal of the token still goes to it.
+ * The token goes to every enabled computer whose `ghostex server endpoint` lists `pushNotifications` and
+ * `pushRelayAlerts` over its warm link (`POST /api/registerPushToken` on the computer's gxserver, with the link's
+ * bearer token like every other request of that link), and nowhere else; a computer that does not list the first gets
+ * no registration, counts as one whose pushes the app does not count on (Settings says so) and is looked at again at
+ * the next occasion, while a removal of the token still goes to it. One that lists only the first cannot send through
+ * Apple and is asked to remove what it holds; it counts the same way.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
  * at the app's start, when the app comes back to the front, when the master switch, the finished, waiting or error
  * switch or the first ask's answer changes, when a computer is added, shown again or paired anew, and when iOS issues
  * a new token. A computer on the exec route (no gxserver API for the phone) and one whose gxserver does not know the
- * route are not asked again until the app starts again or the token changes; only the second is known to hold no
- * token. When the person removes a computer, the screen that removes it first asks it to remove this phone's token
+ * route are not asked again until the app starts again, the token changes or their link shows that this is over;
+ * only the second is known to hold no token. When the person removes a computer, the screen that removes it first asks it to remove this phone's token
  * (`unregisterBeforeRemoval`, bounded by `REMOVAL_WAIT_MS` in `pushToken.ts`), before its link is closed.
  *
- * The background task is defined when this module loads: iOS can start the app in the background for a push,
- * and then no screen is mounted and `initPushNotifications` does not run. The task brings the Live Activity and
+ * Background pushes are taken from when this module loads: iOS can start the app in the background for a push,
+ * and then no screen is mounted and `initPushNotifications` does not run. The run brings the Live Activity and
  * widgets in line after reading the session list (`updateLiveActivity`, `updateWidgets`). iOS only.
  */
 
-import * as TaskManager from 'expo-task-manager';
 import { AppState } from 'react-native';
 
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { useInventoryStore } from '../inventory/store';
-import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
+import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
 import { handleBackgroundPush } from './backgroundPush';
 import { pushAccepted, recordPushShownByIos, setPushSplitSupported } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
-  BACKGROUND_PUSH_TASK,
-  backgroundTaskResult,
   expoPermission,
-  expoPushToken,
+  forgetPairingKey,
+  handleBackgroundPushes,
   NOTIFICATIONS_SUPPORTED,
-  pushProjectId,
-  registerBackgroundPushTask,
+  obtainDeviceToken,
+  pairingKey,
   watchPushToken,
 } from './notificationCentre';
-import { PUSH_NOTIFICATIONS_CAPABILITY, REGISTER_PUSH_TOKEN_METHOD } from './pushMessage';
+import { PUSH_NOTIFICATIONS_CAPABILITY, PUSH_RELAY_ALERTS_CAPABILITY, REGISTER_PUSH_TOKEN_METHOD } from './pushMessage';
 import { PushTokenRegistration, type PushSounds, type PushTokenParams, type PushTokenSendOutcome } from './pushToken';
 import { effectiveSound, notificationSoundName } from './sounds';
 import { updateWidgets } from './widgets';
@@ -67,6 +66,13 @@ function offersPush(machineId: string): boolean | null {
   const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
   if (machine === undefined) return null;
   return chatMachineLink(machine).capabilities()?.includes(PUSH_NOTIFICATIONS_CAPABILITY) ?? null;
+}
+
+/** Whether the computer's endpoint lists `pushRelayAlerts`; null like `offersPush`. */
+function offersRelay(machineId: string): boolean | null {
+  const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
+  if (machine === undefined) return null;
+  return chatMachineLink(machine).capabilities()?.includes(PUSH_RELAY_ALERTS_CAPABILITY) ?? null;
 }
 
 /** gxserver's capability for `sessionNames` in `/api/registerPushToken`. */
@@ -124,9 +130,10 @@ function offersSessionNames(machineId: string): boolean {
  * again once the route is known, and nothing is sent when it no longer holds (`superseded`). A registration built
  * while the link knew nothing of the computer's endpoint is not sent either (`superseded`): the pass that follows
  * builds it by what the computer offers. A registration goes
- * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise); a removal goes to any, since
- * an earlier registration may still be there. Any saved computer can be asked: a pass asks only enabled ones (it
- * checks that right before), a removal also a hidden one.
+ * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and `pushRelayAlerts`
+ * (`superseded` when the link reads now that it does not: the pass that follows asks for the removal); a removal goes
+ * to any, since an earlier registration may still be there. Any saved computer can be asked: a pass registers
+ * with enabled ones only (it checks that right before), a removal goes to a hidden one as well.
  */
 async function sendPushToken(
   machineId: string,
@@ -146,7 +153,7 @@ async function sendPushToken(
     const offers = offersPush(machineId);
     if (offers === null) return 'unreachable';
     if (!offers) return 'noPush';
-    if (!offersKnownBefore) return 'superseded';
+    if (!offersKnownBefore || offersRelay(machineId) !== true) return 'superseded';
   }
   let answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
   if (
@@ -188,15 +195,21 @@ async function sendPushToken(
 const registration = new PushTokenRegistration({
   permission: () => expoPermission.current(),
   settings: () => useSettingsStore.getState().settings.notifications,
-  projectId: pushProjectId,
-  obtainToken: expoPushToken,
-  machines: () =>
-    enabledMachines(useMachinesStore.getState()).map((machine) => ({
+  obtainToken: () => obtainDeviceToken(startTimer),
+  pairingKey,
+  forgetPairingKey,
+  machines: () => {
+    const saved = useMachinesStore.getState();
+    const hidden = saved.machines.filter((machine) => !isMachineEnabled(machine));
+    return [...enabledMachines(saved), ...hidden].map((machine) => ({
       id: machine.id,
       label: machineDisplayLabel(machine),
+      hidden: !isMachineEnabled(machine),
       ...(machine.deviceId === undefined ? {} : { deviceId: machine.deviceId }),
-    })),
+    }));
+  },
   offersPush,
+  offersRelay,
   offersSessionNames,
   offersAlertChoices,
   offersSounds,
@@ -213,34 +226,29 @@ const registration = new PushTokenRegistration({
   inFront: () => AppState.currentState === 'active',
 });
 
-if (NOTIFICATIONS_SUPPORTED) {
-  TaskManager.defineTask(BACKGROUND_PUSH_TASK, async ({ data, executionInfo }) =>
-    backgroundTaskResult(
-      await handleBackgroundPush(data, {
-        // A launch in the background mounts no screen, so nothing else loads these.
-        prepare: async () => {
-          await Promise.all([useMachinesStore.getState().hydrate(), useSettingsStore.getState().hydrate()]);
-        },
-        refreshSessions: async () => {
-          // A successful read sets `loadedAt`; an unreachable computer keeps it and gets an error.
-          const before = useInventoryStore.getState().inventoriesByMachineId;
-          await useInventoryStore.getState().refreshAll();
-          return Object.entries(useInventoryStore.getState().inventoriesByMachineId).some(
-            ([machineId, inventory]) =>
-              inventory.loadedAt !== null && inventory.loadedAt !== before[machineId]?.loadedAt,
-          );
-        },
-        updateActivityAndWidgets: async () => {
-          await Promise.all([updateLiveActivity(), updateWidgets()]);
-        },
-        inBackground: () => (executionInfo.appState ?? AppState.currentState) === 'background',
-        shownByIos: recordPushShownByIos,
-        startTimer,
-        log: logAppEvent,
-      }),
-    ),
-  );
-}
+handleBackgroundPushes((payload, appState) =>
+  handleBackgroundPush(payload, {
+    // A launch in the background mounts no screen, so nothing else loads these.
+    prepare: async () => {
+      await Promise.all([useMachinesStore.getState().hydrate(), useSettingsStore.getState().hydrate()]);
+    },
+    refreshSessions: async () => {
+      // A successful read sets `loadedAt`; an unreachable computer keeps it and gets an error.
+      const before = useInventoryStore.getState().inventoriesByMachineId;
+      await useInventoryStore.getState().refreshAll();
+      return Object.entries(useInventoryStore.getState().inventoriesByMachineId).some(
+        ([machineId, inventory]) => inventory.loadedAt !== null && inventory.loadedAt !== before[machineId]?.loadedAt,
+      );
+    },
+    updateActivityAndWidgets: async () => {
+      await Promise.all([updateLiveActivity(), updateWidgets()]);
+    },
+    inBackground: () => appState === 'background',
+    shownByIos: recordPushShownByIos,
+    startTimer,
+    log: logAppEvent,
+  }),
+);
 
 /** Whether removing a computer now asks it to remove this phone's push token (`unregisterBeforeRemoval`). */
 export function removalAsksComputer(): boolean {
@@ -328,8 +336,5 @@ export function initPushNotifications(): void {
   // A link's handshake settles what its computer offers (also after Ghostex there was updated): a pass registers by
   // it now instead of at the next occasion, so a computer that takes separate choices gets them.
   onChatLinkHandshake(() => sync());
-  void registerBackgroundPushTask().catch(() => {
-    logAppEvent('Push: the background task for pushes was not registered');
-  });
   sync();
 }

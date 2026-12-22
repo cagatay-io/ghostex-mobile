@@ -6,9 +6,9 @@ import Foundation
 /// Format, fixed by the relay's check: standard base64, at most 3,072 characters, of version byte 1, a 12-byte
 /// nonce, then the ciphertext with its 16-byte tag.
 ///
-/// Working assumption until the computer's side is built, and it may change there before it ships: the cipher is
-/// ChaCha20-Poly1305 with the 32-byte key of the phone's pairing with that computer, without associated data, and
-/// the plaintext is UTF-8 JSON `{"title": "…", "body": "…"}`.
+/// The computer seals it (gxserver's `push/relay_alert.rs`) with ChaCha20-Poly1305 and the 32-byte key the phone sent
+/// with its registration there (`GhostexPairingKeys`), without associated data; the plaintext is UTF-8 JSON
+/// `{"title": "…", "body": "…"}`.
 enum GhostexAlertEnvelope {
   static let version: UInt8 = 1
   static let maxCharacters = 3072

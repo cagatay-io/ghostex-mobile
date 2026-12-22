@@ -16,9 +16,10 @@ Pod::Spec.new do |s|
   s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
+  s.dependency 'GhostexNotificationSettings'
 
-  # The app side only. Extension/ is compiled by the notification service extension target.
-  s.source_files = ['*.swift']
+  # The app side. Extension/ is compiled by the notification service extension target only, Shared/ by both.
+  s.source_files = ['*.swift', 'Shared/*.swift']
   s.frameworks = 'UserNotifications'
 
   s.pod_target_xcconfig = {

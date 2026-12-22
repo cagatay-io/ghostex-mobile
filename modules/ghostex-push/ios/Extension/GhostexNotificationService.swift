@@ -1,5 +1,4 @@
 import Foundation
-import Security
 import UserNotifications
 
 /// The notification service extension: iOS runs it for an alert marked `mutable-content` before it shows the alert.
@@ -9,7 +8,7 @@ import UserNotifications
 /// the thread stay as they came, so a tap opens the session whether or not this ran.
 final class GhostexNotificationService: UNNotificationServiceExtension {
   /// The pairing key the computer named by `machineId` shares with this phone; replaced in tests.
-  var pairingKey: (String) throws -> Data = GhostexPairingKeys.key(for:)
+  var pairingKey: (String) throws -> Data = GhostexPairingKeys().key(for:)
   /// Where the decryption runs, off the thread iOS calls the extension on.
   var workQueue = DispatchQueue(label: "io.ghostex.notification-service", qos: .userInitiated)
   /// Runs on the expiry thread after it claimed the delivery and before it delivers; a test holds it there to show
@@ -79,34 +78,5 @@ final class GhostexNotificationService: UNNotificationServiceExtension {
     replaced.title = alert.title
     replaced.body = alert.body
     return replaced
-  }
-}
-
-/// The pairing keys in the keychain group the app and its extensions share.
-///
-/// Working assumption until the pairing side is built: one generic password per paired computer, service
-/// `ghostex.pairing-key`, account the computer's id as the phone names it (`machineId`), 32 raw bytes, readable after
-/// the first unlock so a locked phone can decrypt.
-enum GhostexPairingKeys {
-  static let service = "ghostex.pairing-key"
-
-  enum Failure: Error {
-    case missing
-    case unreadable(OSStatus)
-  }
-
-  static func key(for machineId: String) throws -> Data {
-    let query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrAccount as String: machineId,
-      kSecReturnData as String: true,
-      kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
-    var item: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &item)
-    if status == errSecItemNotFound { throw Failure.missing }
-    guard status == errSecSuccess, let key = item as? Data else { throw Failure.unreadable(status) }
-    return key
   }
 }

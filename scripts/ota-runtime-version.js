@@ -24,8 +24,8 @@
  * Android product's input list, which keeps the core as an input of the bundled page).
  *
  * CDXC:Release 2026-11-10 WHY: app.json counts by what each platform's native build reads from it,
- * not by its bytes. `owner` and `extra` (the EAS project id for push tokens) are data the
- * JavaScript reads through Constants.expoConfig, and an update carries its own copy
+ * not by its bytes. `owner` and `extra` (the EAS project id) are data only the
+ * JavaScript can read, through Constants.expoConfig, and an update carries its own copy
  * (ota-export.sh's expo-config.json), so they are not native; iOS never reads the `android`
  * section and Android never reads `ios`. `expo prebuild` of the 11.2.1 app.json and of the one
  * that added `owner`, `extra.eas.projectId` and `android.googleServicesFile` (phone 9deedc0) made

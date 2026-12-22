@@ -14,6 +14,9 @@ public final class GhostexPushModule: Module {
   /// How the profile is read; the module's bridge test replaces it before the first call to count the reads.
   static var readEnvironment: () -> GhostexPushEnvironment = GhostexPushEnvironment.resolve
   private static let environment = readEnvironment()
+  /// The keychain's reads and writes, one after the other: a deletion asked for after a read runs after it, so a key
+  /// that read makes does not outlive it.
+  static let keyQueue = DispatchQueue(label: "io.ghostex.push-keys", qos: .userInitiated)
 
   private var ledger: GhostexPushLedger { GhostexPushCentre.shared.ledger }
 
@@ -82,22 +85,46 @@ public final class GhostexPushModule: Module {
       Self.environment.rawValue
     }.runOnQueue(Self.environmentQueue)
 
-    /// Whether this module, not another part of the app, receives the notification centre's calls.
-    Function("ownsNotificationCentre") { () -> Bool in
-      GhostexPushCentre.shared.ownsNotificationCentre
+    /// Whether iOS shows the app's own entry in its notification settings; null without full authorization.
+    AsyncFunction("providesAppNotificationSettings") { () async -> Bool? in
+      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      return settings.authorizationStatus == .authorized ? settings.providesAppNotificationSettings : nil
     }
 
-    /// Posts a local notification now.
+    /// The key the phone shares with the computer `machineId`, in standard base64; made and saved when there is none.
+    /// Null when it cannot be saved or read now: the registration then goes out without one, and the computer's
+    /// notifications come with the relay's fixed words until a later registration carries the key.
+    AsyncFunction("pairingKey") { (machineId: String) -> String? in
+      do {
+        return try GhostexPairingKeys().ensureKey(for: machineId).base64EncodedString()
+      } catch {
+        return nil
+      }
+    }.runOnQueue(Self.keyQueue)
+
+    /// Deletes the key shared with the computer `machineId`.
+    AsyncFunction("forgetPairingKey") { (machineId: String) throws in
+      do {
+        try GhostexPairingKeys().forgetKey(for: machineId)
+      } catch {
+        throw PushKeyNotDeletedException()
+      }
+    }.runOnQueue(Self.keyQueue)
+
+    /// Posts a local notification, now or after `delaySeconds`.
     AsyncFunction("post") { (request: PushPostRequest) async throws in
       let content = UNMutableNotificationContent()
       content.title = request.title
       content.body = request.body
-      if request.sound { content.sound = .default }
+      if let sound = request.sound {
+        content.sound = sound == "default" ? .default : UNNotificationSound(named: UNNotificationSoundName(sound))
+      }
       if let threadId = request.threadId { content.threadIdentifier = threadId }
       content.userInfo = ["data": request.data]
+      let trigger = request.delaySeconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
       do {
         try await UNUserNotificationCenter.current().add(
-          UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)
+          UNNotificationRequest(identifier: request.identifier, content: content, trigger: trigger)
         )
       } catch {
         throw PushNotPostedException()
@@ -144,8 +171,10 @@ struct PushPostRequest: Record {
   @Field var identifier: String = ""
   @Field var title: String = ""
   @Field var body: String = ""
-  @Field var sound: Bool = false
+  /// A sound file in the app's bundle, or `default` for the system's; none when null.
+  @Field var sound: String?
   @Field var threadId: String?
+  @Field var delaySeconds: Double?
   /// The routing identifiers a tap needs; never shown.
   @Field var data: [String: Any] = [:]
 }
@@ -158,4 +187,9 @@ final class PushPermissionException: Exception, @unchecked Sendable {
 final class PushNotPostedException: Exception, @unchecked Sendable {
   override var code: String { "E_PUSH_NOT_POSTED" }
   override var reason: String { "iOS did not take the notification" }
+}
+
+final class PushKeyNotDeletedException: Exception, @unchecked Sendable {
+  override var code: String { "E_PUSH_KEY_NOT_DELETED" }
+  override var reason: String { "iOS did not delete the key" }
 }

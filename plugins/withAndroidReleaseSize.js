@@ -49,8 +49,7 @@ const RELEASE_GRADLE_PROPERTIES = {
 /**
  * CDXC:RemotePairing 2026-12-03 WHY: The ML Kit registrar rule added for issue #394 (2026-11-02:
  * `-keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }`)
- * is gone with ML Kit (Q5948). Firebase Cloud Messaging, the one Firebase user left, resolves
- * firebase-components 19.0.0, which ships that same rule as a consumer rule.
+ * is gone with ML Kit (Q5948). The app links no other Firebase library, so nothing needs that rule.
  *
  * CDXC:RemotePairing 2026-12-03 WHY: With the scanner property off, expo-camera's classes still name
  * ML Kit's (compiled against it, compile-only) and expo-camera ships no rule for that, so R8 stops on

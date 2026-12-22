@@ -1,10 +1,10 @@
 /**
- * What the app reads from a push message of a computer (gxserver through the Expo Push Service): its `data`
+ * What the app reads from a push message of a computer (gxserver through Ghostex's push relay and Apple): its `data`
  * carries the event kind (`finished`, `needsInput`, `failed`, or `agentStarted` for a push without alert), the
  * computer and session it belongs to, and the feed row it was written for (`notificationId`, optional);
- * identifiers only, never text. Expo hands the data to the app as the notification's `data` and, in the
- * background task, under `body` (also as the JSON string `dataString`). Kept free of React Native so it is
- * testable under `bun test`.
+ * identifiers only, never text. The app gets the data as the notification's `data` and, in a background run, under
+ * `body` (`backgroundPayload` in `modules/ghostex-push`). Kept free of React Native so it is testable under
+ * `bun test`.
  */
 
 /** The warm link's method that registers or removes the phone's push token on a computer (`POST /api/<method>`). */
@@ -12,6 +12,9 @@ export const REGISTER_PUSH_TOKEN_METHOD = 'registerPushToken';
 
 /** What `ghostex server endpoint` lists for a computer that offers push: only such a computer gets a registration. */
 export const PUSH_NOTIFICATIONS_CAPABILITY = 'pushNotifications';
+
+/** What it lists when the computer takes Apple's device token and sends through Ghostex's push relay. */
+export const PUSH_RELAY_ALERTS_CAPABILITY = 'pushRelayAlerts';
 
 /**
  * One push message's event: any kind (only the notifying ones notify, `mapEvent`), '' without a feed row id.

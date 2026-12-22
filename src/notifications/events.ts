@@ -27,7 +27,7 @@ import { isSessionlessRow, type FeedRow } from './feedContract';
 export type AttentionKind = 'finished' | 'approval' | 'question' | 'waiting' | 'failed';
 
 /**
- * The host kinds that can notify. An Expo push message names its event
+ * The host kinds that can notify. A push message names its event
  * with the same three values, so a push and a feed row of one event map through the same code.
  */
 export const HOST_EVENT_KINDS = ['finished', 'needsInput', 'failed'] as const;

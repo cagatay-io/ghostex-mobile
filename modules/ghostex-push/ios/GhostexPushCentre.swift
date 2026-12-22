@@ -1,16 +1,14 @@
 import ExpoModulesCore
+import GhostexNotificationSettings
 import UIKit
 import UserNotifications
 
-/// The app's side of notifications through Apple's push service, without Expo's push service: the device token and
-/// its push environment, local notifications, the presentation of a notification while the app is in front, taps
-/// (also the one that launched the app) and pushes iOS hands to the app in the background.
+/// The app's side of notifications through Apple's push service: the device token and its push environment, local
+/// notifications, the presentation of a notification while the app is in front, taps (also the one that launched the
+/// app), pushes iOS hands to the app in the background, and the link from iOS's notification settings.
 ///
-/// It takes the notification centre only when no other part of the app holds it: at launch it becomes the
-/// `UNUserNotificationCenter` delegate only when the delegate is still free. While `expo-notifications` is installed,
-/// its app delegate subscriber sets its own delegate when it is created, before any launch callback runs, so this
-/// centre stays out: it neither presents, nor routes taps, nor holds a background push open, and a background push
-/// completes at once for this centre. Two delegates would each see half of the calls.
+/// It is the notification centre's one delegate, set at launch: iOS hands the tap that launched the app to the
+/// delegate it finds when the launch callback returns.
 ///
 /// Every callback reaches the JavaScript side through `GhostexPushModule`; what waits for it, and what happens to that
 /// when a JavaScript context goes away (a reload), is `GhostexPushLedger`'s.
@@ -24,8 +22,6 @@ final class GhostexPushCentre: @unchecked Sendable {
   let ledger = GhostexPushLedger(foregroundSeconds: 3, backgroundSeconds: 28) { seconds, deadline in
     DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: deadline)
   }
-  /// Whether this centre is the notification centre's delegate (decided once, at launch).
-  private var owns = false
   /// The latest device token iOS issued, hex; nil until one came.
   private var token: String?
 
@@ -35,15 +31,11 @@ final class GhostexPushCentre: @unchecked Sendable {
     return body()
   }
 
-  var ownsNotificationCentre: Bool { locked { owns } }
   var deviceToken: String? { locked { token } }
 
-  /// Becomes the notification centre's delegate when no one holds it yet; at launch, on the main thread.
-  func adoptNotificationCentreIfFree() {
-    let center = UNUserNotificationCenter.current()
-    let free = center.delegate == nil
-    if free { center.delegate = delegate }
-    locked { owns = free }
+  /// Becomes the notification centre's delegate; at launch, on the main thread.
+  func adoptNotificationCentre() {
+    UNUserNotificationCenter.current().delegate = delegate
   }
 
   private func module(_ context: AnyObject?) -> GhostexPushModule? {
@@ -84,27 +76,38 @@ final class GhostexPushCentre: @unchecked Sendable {
       present(false)
       return
     }
+    let content = notification.request.content
     module(asked.context)?.sendEvent(GhostexPushEvents.foregroundPush, [
       "id": asked.id,
-      "data": GhostexPushRouting.routingData(notification.request.content.userInfo) ?? NSNull(),
+      "data": GhostexPushRouting.routingData(content.userInfo) ?? NSNull(),
+      "sound": content.sound != nil,
     ])
   }
 
   // MARK: Background
 
-  /// A push with content-available. Not this centre's while another holds the notification centre: it completes at
-  /// once, so it never delays the other's answer to iOS. Otherwise the app takes it now or when its JavaScript is
-  /// up (a launch in the background); without an outcome in time, iOS hears that the run failed.
-  func backgroundPush(userInfo: [AnyHashable: Any], complete: @escaping (UIBackgroundFetchResult) -> Void) {
-    guard ownsNotificationCentre else {
-      complete(.noData)
-      return
-    }
+  /// A push with content-available: the app takes it now or when its JavaScript is up (a launch in the background);
+  /// without an outcome in time, iOS hears that the run failed. On the main thread.
+  func backgroundPush(
+    userInfo: [AnyHashable: Any],
+    appState: UIApplication.State,
+    complete: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
     let pushed = ledger.backgroundPush(
-      GhostexPushRouting.jsonObject(userInfo),
+      GhostexPushRouting.backgroundPayload(userInfo, appState: Self.name(appState)),
       event: GhostexPushEvents.backgroundPush
     ) { result in complete(Self.fetchResult(result)) }
     module(pushed.context)?.sendEvent(GhostexPushEvents.backgroundPush, pushed.payload)
+  }
+
+  /// The app's state as React Native's `AppState` names it.
+  private static func name(_ state: UIApplication.State) -> String {
+    switch state {
+    case .active: return "active"
+    case .background: return "background"
+    case .inactive: return "inactive"
+    @unknown default: return "inactive"
+    }
   }
 
   private static func fetchResult(_ result: GhostexFetchResult) -> UIBackgroundFetchResult {
@@ -127,36 +130,7 @@ enum GhostexPushEvents {
   static let all = [deviceToken, registrationFailed, tap, foregroundPush, backgroundPush]
 }
 
-/// What a notification carries for its tap, read the same way for the app's own notifications and for pushes.
-enum GhostexPushRouting {
-  /// The routing identifiers under `data`: the app's own notifications carry them there, and so does a relay push,
-  /// in the clear next to its encrypted text. The notification service extension changes only the title and body,
-  /// so a tap routes whether or not it ran.
-  static func routingData(_ userInfo: [AnyHashable: Any]) -> [String: Any]? {
-    guard let data = userInfo["data"] as? [AnyHashable: Any] else { return nil }
-    let routing = jsonObject(data)
-    return routing.isEmpty ? nil : routing
-  }
-
-  /// The JSON-representable part of a dictionary with string keys: what can cross to JavaScript.
-  static func jsonObject(_ dictionary: [AnyHashable: Any]) -> [String: Any] {
-    var result: [String: Any] = [:]
-    for (key, value) in dictionary {
-      guard let key = key as? String, JSONSerialization.isValidJSONObject(["value": value]) else { continue }
-      result[key] = value
-    }
-    return result
-  }
-
-  /// In front: the app's own notification shows as a banner and in the list, with its sound when it has one; a push
-  /// the app took shows nothing; a push it did not take shows as it came.
-  static func presentationOptions(remote: Bool, taken: Bool) -> UNNotificationPresentationOptions {
-    if remote && taken { return [] }
-    return [.banner, .list, .sound]
-  }
-}
-
-/// The notification centre's delegate, set only by `adoptNotificationCentreIfFree`.
+/// The notification centre's delegate, set only by `adoptNotificationCentre`.
 final class GhostexNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
   func userNotificationCenter(
     _ center: UNUserNotificationCenter,
@@ -177,6 +151,10 @@ final class GhostexNotificationDelegate: NSObject, UNUserNotificationCenterDeleg
     }
     completionHandler()
   }
+
+  func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
+    GhostexNotificationSettingsBridge.shared.noteOpenSettings()
+  }
 }
 
 /// The app delegate's push callbacks, forwarded by Expo; a subscriber of its own beside the crash reports' one.
@@ -185,7 +163,7 @@ public class GhostexPushAppDelegate: ExpoAppDelegateSubscriber {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
-    GhostexPushCentre.shared.adoptNotificationCentreIfFree()
+    GhostexPushCentre.shared.adoptNotificationCentre()
     return true
   }
 
@@ -202,6 +180,10 @@ public class GhostexPushAppDelegate: ExpoAppDelegateSubscriber {
     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
   ) {
-    GhostexPushCentre.shared.backgroundPush(userInfo: userInfo, complete: completionHandler)
+    GhostexPushCentre.shared.backgroundPush(
+      userInfo: userInfo,
+      appState: application.applicationState,
+      complete: completionHandler
+    )
   }
 }
