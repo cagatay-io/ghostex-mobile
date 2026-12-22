@@ -15,8 +15,9 @@ enum GhostexFetchResult: String {
 ///   older context after a reload has attached a newer one change nothing.
 /// - A context's part ends when it is detached or a newer context is attached, whichever comes first: what it was
 ///   asked and can no longer answer is answered then (a push in front shows as it came, a background push it took
-///   fails). A background push no context took yet waits for the next one, within its deadline. Taps that came
-///   before any context listened stay buffered for the next one.
+///   fails). A background push no context took yet waits for the next one, within its deadline. Taps and a device
+///   token that came before any context listened stay buffered for the next one.
+/// - What waits is handed out once: to the context that takes it, or with the report that its listener counts.
 /// - Every answer, deadline and end of a context's part settles each item once and cancels its deadline.
 ///
 /// Callbacks run outside the lock. Kept free of UIKit and Expo so it is tested on its own.
@@ -29,7 +30,9 @@ final class GhostexPushLedger: @unchecked Sendable {
 
   private weak var context: AnyObject?
   private var observed: Set<String> = []
-  private var pendingTaps: [[String: Any]] = []
+  private var pendingTaps: [(event: String, tap: [String: Any])] = []
+  /// Per event of which only the latest counts (the device token), the one that came while it had no listener.
+  private var pendingLatest: [String: [String: Any]] = [:]
   private var foreground: [String: Waiter<Bool>] = [:]
   private var background: [String: Background] = [:]
 
@@ -39,6 +42,7 @@ final class GhostexPushLedger: @unchecked Sendable {
   }
 
   private struct Background {
+    let event: String
     let payload: [String: Any]
     let waiter: Waiter<GhostexFetchResult>
     /// Handed to the attached context; only that context can take one, so the end of its part fails all taken ones.
@@ -104,10 +108,22 @@ final class GhostexPushLedger: @unchecked Sendable {
     for waiter in ended.failures { settle(waiter, .failed) }
   }
 
-  func setObserved(_ event: String, _ on: Bool, by context: AnyObject) {
+  /// `context` listens to `event` from now on, or no longer. Returns what still waits for that listener, now the
+  /// context's to hand over: Expo reports a listener on a queue of its own, after JavaScript took what waited, so
+  /// something can come in between.
+  @discardableResult
+  func setObserved(_ event: String, _ on: Bool, by context: AnyObject) -> [[String: Any]] {
     locked {
-      guard self.context === context else { return }
-      if on { observed.insert(event) } else { observed.remove(event) }
+      guard self.context === context else { return [] }
+      guard on else {
+        observed.remove(event)
+        return []
+      }
+      observed.insert(event)
+      let taps = pendingTaps.filter { $0.event == event }.map(\.tap)
+      pendingTaps.removeAll { $0.event == event }
+      let latest = pendingLatest.removeValue(forKey: event).map { [$0] } ?? []
+      return taps + latest + takeBackground { $0.event == event }
     }
   }
 
@@ -116,13 +132,23 @@ final class GhostexPushLedger: @unchecked Sendable {
     locked { observed.contains(event) ? context : nil }
   }
 
+  /// The context to hand `payload` to now, or nil when it waits for a listener, in place of an earlier one.
+  func latest(_ payload: [String: Any], event: String) -> AnyObject? {
+    locked {
+      if observed.contains(event), let context { return context }
+      pendingLatest[event] = payload
+      return nil
+    }
+  }
+
   // MARK: Taps
 
-  /// The context to hand the tap to now, or nil when it is kept for the next context that takes the pending taps.
+  /// The context to hand the tap to now, or nil when it is kept for the next context that takes the pending taps or
+  /// listens.
   func tap(_ tap: [String: Any], event: String) -> AnyObject? {
     locked {
       if observed.contains(event), let context { return context }
-      pendingTaps.append(tap)
+      pendingTaps.append((event, tap))
       return nil
     }
   }
@@ -133,7 +159,7 @@ final class GhostexPushLedger: @unchecked Sendable {
     locked {
       guard self.context === context else { return [] }
       defer { pendingTaps.removeAll() }
-      return pendingTaps
+      return pendingTaps.map(\.tap)
     }
   }
 
@@ -181,6 +207,7 @@ final class GhostexPushLedger: @unchecked Sendable {
     let taker = locked { () -> AnyObject? in
       let taker = observed.contains(event) ? context : nil
       background[id] = Background(
+        event: event,
         payload: withId,
         waiter: Waiter(answer: complete, deadline: deadline),
         taken: taker != nil
@@ -193,16 +220,18 @@ final class GhostexPushLedger: @unchecked Sendable {
 
   /// The background pushes no context took yet, now taken by `context` (when it is the attached one).
   func takePendingBackground(by context: AnyObject) -> [[String: Any]] {
-    locked {
-      guard self.context === context else { return [] }
-      var payloads: [[String: Any]] = []
-      for (id, var entry) in background where !entry.taken {
-        entry.taken = true
-        background[id] = entry
-        payloads.append(entry.payload)
-      }
-      return payloads
+    locked { self.context === context ? takeBackground { _ in true } : [] }
+  }
+
+  /// Under the lock: the background pushes of `matching` no context took yet, now taken by the attached one.
+  private func takeBackground(_ matching: (Background) -> Bool) -> [[String: Any]] {
+    var payloads: [[String: Any]] = []
+    for (id, var entry) in background where !entry.taken && matching(entry) {
+      entry.taken = true
+      background[id] = entry
+      payloads.append(entry.payload)
     }
+    return payloads
   }
 
   /// The outcome reported by `context`, which counts only for a push it took while it is the attached one. Only the

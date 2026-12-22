@@ -37,8 +37,9 @@ public final class GhostexPushModule: Module {
       self.ledger.detach(self)
     }
 
-    // Which events have a JavaScript listener: an event without one is kept (taps, background pushes) or answered
-    // natively (a push in front shows as it came).
+    // Which events have a JavaScript listener: an event without one is kept (taps, background pushes, the device
+    // token), answered natively (a push in front shows as it came) or dropped (a failed registration: the app gives
+    // up waiting for the token by itself).
     OnStartObserving(GhostexPushEvents.deviceToken, observer(GhostexPushEvents.deviceToken, true))
     OnStopObserving(GhostexPushEvents.deviceToken, observer(GhostexPushEvents.deviceToken, false))
     OnStartObserving(GhostexPushEvents.registrationFailed, observer(GhostexPushEvents.registrationFailed, true))
@@ -162,11 +163,12 @@ public final class GhostexPushModule: Module {
     }
   }
 
-  /// Records whether `event` has a JavaScript listener in this context; holds the module weakly.
+  /// Records whether `event` has a JavaScript listener in this context, and hands a new one what came before it
+  /// counted; holds the module weakly.
   private func observer(_ event: String, _ on: Bool) -> () -> Void {
     { [weak self] in
       guard let self else { return }
-      self.ledger.setObserved(event, on, by: self)
+      for payload in self.ledger.setObserved(event, on, by: self) { self.sendEvent(event, payload) }
     }
   }
 }

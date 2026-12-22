@@ -47,7 +47,8 @@ final class GhostexPushCentre: @unchecked Sendable {
   func didRegister(deviceToken data: Data) {
     let hex = data.map { String(format: "%02x", $0) }.joined()
     locked { token = hex }
-    module(ledger.listener(for: GhostexPushEvents.deviceToken))?.sendEvent(GhostexPushEvents.deviceToken, ["token": hex])
+    let issued: [String: Any] = ["token": hex]
+    module(ledger.latest(issued, event: GhostexPushEvents.deviceToken))?.sendEvent(GhostexPushEvents.deviceToken, issued)
   }
 
   func didFailToRegister() {
