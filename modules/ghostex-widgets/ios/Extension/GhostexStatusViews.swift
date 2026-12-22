@@ -319,9 +319,10 @@ struct LineRowView: View {
   }
 }
 
-/// The command lines of a card (`.ab-cmd`, `.sa-cmd`).
+/// The command lines of a card (`.ab-cmd`, `.sa-cmd`); a gap stands on a quiet ground, so it reads as no part of the
+/// command.
 struct CommandLines: View {
-  let lines: [String]
+  let lines: [GhostexCommandLine]
   let size: CGFloat
   let lineHeight: CGFloat
   let palette: BoardPalette
@@ -329,7 +330,16 @@ struct CommandLines: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-        BoardLine(line, size: size, lineHeight: lineHeight, color: palette.secondary)
+        HStack(spacing: 0) {
+          if let gap = line.gap {
+            BoardLine(gap, size: size, lineHeight: lineHeight, color: palette.secondary)
+              .fixedSize()
+              .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(palette.buttonNeutral))
+              .gxTag("gap")
+          }
+          BoardLine(line.gap == nil || line.text.isEmpty ? line.text : " " + line.text, size: size,
+            lineHeight: lineHeight, color: palette.secondary)
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -358,20 +368,25 @@ struct SmallBoard: View {
     return max(1, Int((commandRoom / 13).rounded(.down)))
   }
 
+  /// Part 1 of a long command: its start, the gap and the end on a line each. Under a header of two lines there is room
+  /// for the start alone.
+  private var commandRoom: GhostexCommandRoom {
+    GhostexCommandRoom(lines: maxLines, start: maxLines - 2, endOnOwnLine: true)
+  }
+
   var plan: GhostexBoardPlan {
-    let maxLines = maxLines
+    let room = commandRoom
     let width = contentWidth
     return GhostexBoardPlan(
       board: board, surface: .small, place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
-      CommandLayout.parts(command, size: 10.5, width: width, maxLines: maxLines).count
+      CommandLayout.parts(command, size: 10.5, width: width, room: room).count
     }
   }
 
   var body: some View {
     let counts = board.countList
     let twoLine = GhostexHeaderFit.smallTwoLine(counts)
-    let maxLines = maxLines
     let plan = plan
     if case .empty = plan.page {
       VStack(spacing: 0) {
@@ -403,7 +418,7 @@ struct SmallBoard: View {
         }
         switch plan.page {
         case let .approval(session, _, _, part, _, _, _):
-          approval(session, part: part, maxLines: maxLines)
+          approval(session, part: part, page: plan.page)
         case let .rows(active, idle):
           rows(active + idle, paged: pager != nil)
         case .empty:
@@ -423,12 +438,8 @@ struct SmallBoard: View {
   }
 
   @ViewBuilder
-  private func approval(_ session: GhostexBoardSession, part: Int, maxLines: Int) -> some View {
-    let parts = CommandLayout.cardParts(session, size: 10.5, width: contentWidth) {
-      CommandLayout.parts($0, size: 10.5, width: contentWidth, maxLines: maxLines)
-    }
-    let page = GhostexBoardPage.approval(
-      session, index: 0, of: 1, part: part, parts: parts.count, preview: nil, below: [])
+  private func approval(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
+    let lines = CommandLayout.cardLines(session, part: part, size: 10.5, width: contentWidth, room: commandRoom)
     let partButton = page.readOn.map { PartButton(readOn: $0, palette: palette, actions: actions) }
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
@@ -440,7 +451,7 @@ struct SmallBoard: View {
       }
       .frame(height: 13.5)
       .gxTag("sa-who")
-      CommandLines(lines: parts[min(part, parts.count - 1)], size: 10.5, lineHeight: 13, palette: palette)
+      CommandLines(lines: lines, size: 10.5, lineHeight: 13, palette: palette)
     }
     .padding(.top, 5)
     .padding(.bottom, 2)
@@ -534,7 +545,7 @@ struct MediumBoard: View {
     let plan = GhostexBoardPlan(
       board: board, surface: .medium, place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
-      CommandLayout.parts(command, size: 11, width: contentWidth, maxLines: commandLines(preview: true)).count
+      CommandLayout.parts(command, size: 11, width: contentWidth, room: commandRoom).count
     }
     let pager = plan.pager.map { PagerView(pager: $0, style: .widget, palette: palette, actions: actions) }
     let isCard: Bool = { if case .approval = plan.page { return true } else { return false } }()
@@ -551,8 +562,8 @@ struct MediumBoard: View {
           }
         }, palette: palette)
         switch plan.page {
-        case let .approval(session, _, _, part, parts, preview, _):
-          card(session, part: part, parts: parts, preview: preview, page: plan.page)
+        case let .approval(session, _, _, part, _, preview, _):
+          card(session, part: part, preview: preview, page: plan.page)
         case let .rows(active, idle):
           listRows(active + idle)
         case let .empty(idle):
@@ -564,9 +575,12 @@ struct MediumBoard: View {
     .padding(.horizontal, 12)
     .padding(.bottom, isCard ? 3 : 6)  }
 
-  private func commandLines(preview: Bool) -> Int {
-    let room = size.height - 10 - 24 - (preview ? 20 : 0) - (2 + 18 + 2 + 1 + 2 + 44)
-    return max(1, Int((room / 12.5).rounded(.down)))
+  /// The lines beside a preview row, whether one shows or not. Part 1 of a long command keeps the last one for the gap
+  /// and the command's end.
+  private var commandRoom: GhostexCommandRoom {
+    let room = size.height - 10 - 24 - 20 - (2 + 18 + 2 + 1 + 2 + 44)
+    let lines = max(1, Int((room / 12.5).rounded(.down)))
+    return GhostexCommandRoom(lines: lines, start: lines - 1)
   }
 
   private var stale: Bool { board.approvalsPaused }
@@ -598,11 +612,9 @@ struct MediumBoard: View {
 
   @ViewBuilder
   private func card(
-    _ session: GhostexBoardSession, part: Int, parts: Int, preview: GhostexBoardSession?, page: GhostexBoardPage
+    _ session: GhostexBoardSession, part: Int, preview: GhostexBoardSession?, page: GhostexBoardPage
   ) -> some View {
-    let lines = CommandLayout.cardParts(session, size: 11, width: contentWidth) {
-      CommandLayout.parts($0, size: 11, width: contentWidth, maxLines: commandLines(preview: true))
-    }
+    let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
     VStack(alignment: .leading, spacing: 2) {
       LineRowView(
         session: session,
@@ -610,7 +622,7 @@ struct MediumBoard: View {
           height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
           timeSize: 10.5, timeWidth: 28, rowWidth: 314),
         position: page.positionLabel, time: BoardTime.elapsed(from: session.since, to: now), palette: palette)
-      CommandLines(lines: lines[min(part, lines.count - 1)], size: 11, lineHeight: 12.5, palette: palette)
+      CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
         .padding(.top, 1)
       Spacer(minLength: 0)
       CardButtons(page: page, style: .medium, palette: palette, actions: actions)
@@ -656,7 +668,7 @@ struct LargeBoard: View {
     let plan = GhostexBoardPlan(
       board: board, surface: .large(usage: usage), place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
-      CommandLayout.parts(command, size: 12, width: contentWidth, maxLines: commandLines(below: 0)).count
+      CommandLayout.parts(command, size: 12, width: contentWidth, room: commandRoom).count
     }
     let pager = plan.pager.map { PagerView(pager: $0, style: .widget, palette: palette, actions: actions) }
     VStack(spacing: 0) {
@@ -716,9 +728,11 @@ struct LargeBoard: View {
     height: 38, mark: 20, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, stateSize: 12, stateLine: 15,
     stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
 
-  private func commandLines(below: Int) -> Int {
-    let room = size.height - 16 - 24 - (4 + 22 + 3 + 1 + 44 + 2 + 1) - CGFloat(below) * 38 - (usage ? 89 : 0)
-    return max(1, min(4, Int((room / 15).rounded(.down))))
+  /// Up to four lines. Part 1 of a long command keeps the last one for the gap and the command's end.
+  private var commandRoom: GhostexCommandRoom {
+    let room = size.height - 16 - 24 - (4 + 22 + 3 + 1 + 44 + 2 + 1) - (usage ? 89 : 0)
+    let lines = max(1, min(4, Int((room / 15).rounded(.down))))
+    return GhostexCommandRoom(lines: lines, start: lines - 1)
   }
 
   @ViewBuilder
@@ -740,9 +754,7 @@ struct LargeBoard: View {
   private func card(_ session: GhostexBoardSession, part: Int, below: [GhostexBoardSession], page: GhostexBoardPage)
     -> some View
   {
-    let lines = CommandLayout.cardParts(session, size: 12, width: contentWidth) {
-      CommandLayout.parts($0, size: 12, width: contentWidth, maxLines: commandLines(below: 0))
-    }
+    let lines = CommandLayout.cardLines(session, part: part, size: 12, width: contentWidth, room: commandRoom)
     VStack(alignment: .leading, spacing: 0) {
       LineRowView(
         session: session,
@@ -750,7 +762,7 @@ struct LargeBoard: View {
           height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
           stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
         position: page.positionLabel, time: session.since.map { "since \(BoardTime.clock($0))" }, palette: palette)
-      CommandLines(lines: lines[min(part, lines.count - 1)], size: 12, lineHeight: 15, palette: palette)
+      CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
         .padding(.top, 3)
         .padding(.bottom, 1)
       CardButtons(page: page, style: .regular, palette: palette, actions: actions)

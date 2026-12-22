@@ -49,28 +49,36 @@ public struct GhostexApprovalRequest: Codable, Hashable, Sendable {
   /// The command as the app's approval card shows it; nil when the app does not have it (a request known only from a
   /// push). Without it Approve/Deny pause (a lasting rule: they return only once the app has the text).
   public var command: String?
+  /// The command with its hidden characters written out, as the app's approval card draws it; only where that differs
+  /// from `command`. For the eye alone: an answer and its fingerprint are for `command`.
+  public var display: String?
   /// Whether the app's approval card answers it with exact buttons. False: no Approve/Deny here; the set has no
   /// approved card for it yet, so it renders like a request without text (paused).
   public var answerable: Bool
 
-  public init(requestId: String, command: String?, answerable: Bool) {
+  public init(requestId: String, command: String?, display: String? = nil, answerable: Bool) {
     self.requestId = requestId
     self.command = command
+    self.display = display
     self.answerable = answerable
   }
 
-  private enum CodingKeys: String, CodingKey { case requestId, command, answerable }
+  private enum CodingKeys: String, CodingKey { case requestId, command, display, answerable }
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     requestId = try container.decode(String.self, forKey: .requestId)
     command = try container.decodeIfPresent(String.self, forKey: .command).flatMap { $0.isEmpty ? nil : $0 }
+    display = try container.decodeIfPresent(String.self, forKey: .display).flatMap { $0.isEmpty ? nil : $0 }
     // Absent means "not known to be answerable": no button is offered on a guess.
     answerable = try container.decodeIfPresent(Bool.self, forKey: .answerable) ?? false
   }
 
   /// Approve/Deny may be offered for it: its text is in the app and the app's card answers it with exact buttons.
   public var offersButtons: Bool { answerable && command != nil && !requestId.isEmpty }
+
+  /// The text a card draws; nil without the command.
+  public var shownText: String? { command.map { display ?? $0 } }
 
   /// Tells this command from any other: SHA-256 of its text, in hex; nil without the text.
   public var fingerprint: String? {
@@ -421,7 +429,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   public var page: GhostexBoardPage { pages[index] }
 
   /// `place`: where the pager was left; a place that is gone shows the first page.
-  /// `parts(command)`: the command split into the parts the surface's text area holds (one part when it fits).
+  /// `parts(text)`: the command as drawn (`shownText`) split into the parts the surface's text area holds (one part when it fits).
   /// `terminalCards`: the surface shows the "Terminal view" card (an approved picture of it exists for the surface as
   /// drawn); without it such an approval stays a "Needs you" row, as before.
   public init(
@@ -547,7 +555,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
           preview: count > 1 ? nil : preview(offset), below: count > 1 ? [] : below(offset))
       }
     }
-    func partCount(_ card: GhostexBoardSession) -> Int { max(1, card.approval?.command.map(parts) ?? 1) }
+    func partCount(_ card: GhostexBoardSession) -> Int { max(1, card.approval?.shownText.map(parts) ?? 1) }
     func after(_ offset: Int) -> [GhostexBoardSession] { Array(cards.dropFirst(offset + 1)) + rest }
 
     switch surface {
@@ -658,6 +666,16 @@ public enum GhostexHeaderFit {
     var width = counts.reduce(0) { $0 + perDot + textWidth("\($1.count) \($1.status.word)", size: fontSize, bold: true) }
     width += 0.9 * fontSize * Double(max(0, counts.count - 1))
     return width <= maxWidth
+  }
+
+  /// The gap between the numbers when they stand beside the expanded island's mark, on a card with a long command: 6 pt,
+  /// 4 pt where only that fits, nil where they need a line of their own. The mark and the pager's side are separate
+  /// views there, so both read this one rule. `room`: free beside the mark on the narrowest island (364 pt).
+  public static func gapBesideMark(
+    _ counts: [(status: GhostexSessionStatus, count: Int)], room: Double = 82, fontSize: Double = 11
+  ) -> Double? {
+    let groups = counts.reduce(0) { $0 + 10 + textWidth("\($1.count)", size: fontSize, bold: true) }
+    return [6.0, 4.0].first { groups + $0 * Double(max(0, counts.count - 1)) <= room }
   }
 
   /// The small widget's one exception: all five groups two-digit split the header into two lines.

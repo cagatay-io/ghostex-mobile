@@ -90,6 +90,8 @@ export type ShownApproval = {
   requestId: string;
   tool: string;
   command: string;
+  /** gxserver left part of the command out (`summaryCutAt`): what is asked cannot be shown whole. */
+  cut: boolean;
   busy: boolean;
   screen: ScreenRows | null;
 };
@@ -165,7 +167,8 @@ export function shownApproval(document: ApprovalDocument | null): ShownApproval 
   if (card === undefined || card.loading === true || str(prompt, 'kind') !== 'approval') return null;
   const requestId = str(prompt, 'toolUseId');
   if (requestId.length === 0) return null;
-  const hook = { requestId, tool: str(prompt, 'tool'), command: str(prompt, 'summary') };
+  const cut = num(prompt, 'summaryCutAt') !== null;
+  const hook = { requestId, tool: str(prompt, 'tool'), command: str(prompt, 'summary'), cut };
   if (card.visible === true) return { ...hook, busy: card.busy, screen: null };
   const screen = screenRows(document);
   if (screen === null || !screenAsksHookCommand(document, prompt)) return null;
@@ -175,11 +178,11 @@ export function shownApproval(document: ApprovalDocument | null): ShownApproval 
 
 /**
  * Whether Approve and Deny may answer the shown approval with exact buttons (the computer's gxserver binding named
- * answers aside): not while an answer is on its way, only with the command the card shows, and on the screen card only
- * with the hook's tool beside it.
+ * answers aside): not while an answer is on its way, only with the whole command the card shows, and on the screen card
+ * only with the hook's tool beside it.
  */
 export function answersExactly(shown: ShownApproval): boolean {
-  return !shown.busy && shown.command.length > 0 && (shown.screen === null || shown.tool.length > 0);
+  return !shown.busy && !shown.cut && shown.command.length > 0 && (shown.screen === null || shown.tool.length > 0);
 }
 
 /** The request the widgets and the Live Activity get for a chat's document; null when it has none. */
@@ -190,9 +193,12 @@ export function approvalFromDocument(
   const shown = shownApproval(document);
   if (shown === null) return null;
   const answerable = bindsNamedAnswers && answersExactly(shown);
-  return answerable
-    ? { requestId: shown.requestId, command: shown.command, answerable }
-    : { requestId: shown.requestId, answerable };
+  if (!answerable) return { requestId: shown.requestId, answerable };
+  const request: LiveActivityApproval = { requestId: shown.requestId, command: shown.command, answerable };
+  // The app's cards write hidden characters out (gx-chat-core `questions/approval_text.rs`); so do these.
+  const display = document?.questionCard?.approvalDisplay?.command?.fullText ?? '';
+  if (display.length > 0 && display !== shown.command) request.display = display;
+  return request;
 }
 
 /** The title gxserver gives OMP's tool approval that the chat leaves to the terminal (`OMP_TOOL_APPROVAL_TITLE`). */

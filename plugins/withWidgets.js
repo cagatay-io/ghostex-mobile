@@ -39,6 +39,7 @@ const SOURCE_FILES = [
   'ghostex-live-activity/ios/Extension/GhostexAgentMarks.swift',
   'ghostex-widgets/ios/Shared/GhostexWidgetStore.swift',
   'ghostex-widgets/ios/Shared/GhostexBoard.swift',
+  'ghostex-widgets/ios/Shared/GhostexCommandParts.swift',
   'ghostex-widgets/ios/Shared/GhostexBoardSnapshot.swift',
   'ghostex-widgets/ios/Shared/GhostexBoardIntents.swift',
   'ghostex-widgets/ios/Extension/GhostexWidgetSnapshot.swift',

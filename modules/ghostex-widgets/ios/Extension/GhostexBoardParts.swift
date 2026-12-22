@@ -235,59 +235,26 @@ extension View {
   }
 }
 
-/// A command split into the lines and parts the card's text area holds (CSS `white-space: pre-line`,
-/// `overflow-wrap: anywhere`), measured with the system font the card draws it in.
+/// A card's text split into the lines and parts its text area holds (`GhostexCommandParts`), measured with the system
+/// font the card draws it in (`BoardLine`: tabular digits).
 enum CommandLayout {
-  static func lines(_ command: String, size: CGFloat, width: CGFloat) -> [String] {
-    let font = UIFont.systemFont(ofSize: size)
-    func measure(_ text: String) -> CGFloat {
-      (text as NSString).size(withAttributes: [.font: font]).width
-    }
-    var lines: [String] = []
-    for paragraph in command.components(separatedBy: "\n") {
-      let words = paragraph.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
-      var current = ""
-      for word in words {
-        let candidate = current.isEmpty ? word : current + " " + word
-        if measure(candidate) <= width {
-          current = candidate
-          continue
-        }
-        if !current.isEmpty { lines.append(current) }
-        // A word wider than the line breaks anywhere.
-        var rest = word
-        while measure(rest) > width {
-          var cut = rest.count
-          while cut > 1 && measure(String(rest.prefix(cut))) > width { cut -= 1 }
-          lines.append(String(rest.prefix(cut)))
-          rest = String(rest.dropFirst(cut))
-        }
-        current = rest
-      }
-      lines.append(current)
-    }
-    return lines
+  static func parts(_ command: String, size: CGFloat, width: CGFloat, room: GhostexCommandRoom) -> [[GhostexCommandLine]] {
+    let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    return GhostexCommandParts(command: command, width: Double(width)) {
+      Double(($0 as NSString).size(withAttributes: [.font: font]).width)
+    }.parts(room)
   }
 
-  /// The parts a card's text area shows for `session`: the parts of its command (`commandParts`), or, on the "Terminal
-  /// view" card, the card's two sentences in one part, wrapped as a command is.
-  static func cardParts(
-    _ session: GhostexBoardSession, size: CGFloat, width: CGFloat, commandParts: (String) -> [[String]]
-  ) -> [[String]] {
-    session.hasTerminalCard
-      ? [lines(TerminalCard.hint, size: size, width: width)] : commandParts(session.approval?.command ?? "")
-  }
-
-  /// The parts of a command: one when all its lines fit `maxLines`; otherwise the first `firstLines` lines, then parts
-  /// of up to `maxLines` lines. Approve is offered only on the last (part 1 shows lines 1–3, so the card stays
-  /// ≤ 160 pt).
-  static func parts(_ command: String, size: CGFloat, width: CGFloat, maxLines: Int, firstLines: Int? = nil) -> [[String]] {
-    let all = lines(command, size: size, width: width)
-    let perPart = max(1, maxLines)
-    guard all.count > perPart else { return [all] }
-    let first = min(max(1, firstLines ?? perPart), perPart)
-    return [Array(all[0..<first])]
-      + stride(from: first, to: all.count, by: perPart).map { Array(all[$0..<min($0 + perPart, all.count)]) }
+  /// The lines `part` of a card's text area shows for `session`: of its command, or, on the "Terminal view" card, the
+  /// card's two sentences, wrapped as a command is.
+  static func cardLines(_ session: GhostexBoardSession, part: Int, size: CGFloat, width: CGFloat, room: GhostexCommandRoom)
+    -> [GhostexCommandLine]
+  {
+    if session.hasTerminalCard {
+      return parts(TerminalCard.hint, size: size, width: width, room: GhostexCommandRoom(lines: 8, start: 0))[0]
+    }
+    let parts = parts(session.approval?.shownText ?? "", size: size, width: width, room: room)
+    return parts[min(part, parts.count - 1)]
   }
 }
 

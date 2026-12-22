@@ -43,7 +43,8 @@ extension GhostexActivityContent {
         }()
       }
       let approval = row.approval.map {
-        GhostexApprovalRequest(requestId: $0.requestId, command: $0.command, answerable: $0.answerable ?? false)
+        GhostexApprovalRequest(
+          requestId: $0.requestId, command: $0.command, display: $0.display, answerable: $0.answerable ?? false)
       }
       return GhostexBoardSession(
         machineId: row.target.machineId, sessionId: row.target.sessionId, name: row.agentName, icon: row.agentIcon,
@@ -327,7 +328,7 @@ struct LockScreenBoard: View {
     let plan = GhostexBoardPlan(
       board: board, surface: .lock(locked: locked), place: place, controls: actions.controls, terminalCards: true
     ) { command in
-      Self.parts(command, width: commandWidth).count
+      CommandLayout.parts(command, size: 11, width: commandWidth, room: Self.commandRoom).count
     }
     let footer = LockFooter.kind(board: board, locked: locked, controls: plan.controls)
     // The list after approval cards has taller rows, except when one of its pages holds four: four lower rows and the
@@ -347,7 +348,7 @@ struct LockScreenBoard: View {
       switch plan.page {
       case let .approval(session, _, _, part, _, preview, _):
         ApprovalCardBody(
-          session: session, part: part, page: plan.page, width: commandWidth,
+          session: session, part: part, page: plan.page, width: commandWidth, room: Self.commandRoom,
           row: .card, buttons: .regular, commandColor: palette.secondary,
           clock: clock, palette: palette, actions: actions)
         if let preview {
@@ -383,11 +384,9 @@ struct LockScreenBoard: View {
     .gxTag("surface")
   }
 
-  /// A command whose card would pass 160 pt shows lines 1–3 first, then the
-  /// rest in parts of up to 4 lines, the most the ≤ 160 pt card holds; a command of up to 4 lines is one part.
-  static func parts(_ command: String, width: CGFloat) -> [[String]] {
-    CommandLayout.parts(command, size: 11, width: width, maxLines: 4, firstLines: 3)
-  }
+  /// Up to four lines, the most the ≤ 160 pt card holds; part 1 of a longer command shows its first two and, on a third,
+  /// the gap and its end.
+  static let commandRoom = GhostexCommandRoom(lines: 4, start: 2)
 }
 
 /// The open approval card (`.ab`) of the Lock Screen and the expanded islands.
@@ -396,6 +395,7 @@ struct ApprovalCardBody: View {
   let part: Int
   let page: GhostexBoardPage
   let width: CGFloat
+  let room: GhostexCommandRoom
   let row: LockRow.Style
   let buttons: CardButtons.Style
   let commandColor: Color
@@ -405,12 +405,12 @@ struct ApprovalCardBody: View {
   var topPadding: CGFloat = 0
 
   var body: some View {
-    let parts = CommandLayout.cardParts(session, size: 11, width: width) { LockScreenBoard.parts($0, width: width) }
+    let lines = CommandLayout.cardLines(session, part: part, size: 11, width: width, room: room)
     var commandPalette = palette
     commandPalette.secondary = commandColor
     return VStack(alignment: .leading, spacing: 0) {
       LockRow(session: session, style: row, position: page.positionLabel, clock: clock, palette: palette)
-      CommandLines(lines: parts[min(part, parts.count - 1)], size: 11, lineHeight: 12.5, palette: commandPalette)
+      CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: commandPalette)
         .padding(.top, 1)
         // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
         .privacySensitive()
@@ -442,12 +442,25 @@ struct ExpandedIsland {
   var plan: GhostexBoardPlan {
     GhostexBoardPlan(board: board, surface: duo ? .duoExpanded : .expanded, place: place, controls: actions.controls) {
       command in
-      LockScreenBoard.parts(command, width: contentWidth).count
+      CommandLayout.parts(command, size: 11, width: contentWidth, room: Self.commandRoom).count
     }
   }
 
-  /// The counts sit beside the mark (`use_inline_counts`): at most two groups whose words fit 96 pt.
+  /// Two lines, so the card with its three buttons stays within the island's 160 pt; part 1 of a longer command shows
+  /// its first line and, on the second, the gap and its end.
+  static let commandRoom = GhostexCommandRoom(lines: 2, start: 1)
+
+  /// The gap between the numbers beside the mark on a card with a long command, which leaves the counts no line of
+  /// their own; nil on every other page, and where the numbers do not fit there.
+  private var numbersGap: CGFloat? {
+    guard case let .approval(_, _, _, _, parts, _, _) = plan.page, parts > 1 else { return nil }
+    return GhostexHeaderFit.gapBesideMark(board.countList).map { CGFloat($0) }
+  }
+
+  /// The counts sit beside the mark (`use_inline_counts`): the numbers alone on a card with a long command, else at most
+  /// two groups whose words fit 96 pt.
   var inlineCounts: Bool {
+    if case let .approval(_, _, _, _, parts, _, _) = plan.page, parts > 1 { return numbersGap != nil }
     let counts = board.countList
     if GhostexHeaderFit.wordsFit(counts, maxWidth: 96, fontSize: 10) && counts.count <= 2 { return true }
     if case .rows = plan.page, counts.count <= 2, board.active.count == 1, !plan.hasCards { return true }
@@ -458,13 +471,21 @@ struct ExpandedIsland {
   var leading: some View {
     HStack(spacing: 5) {
       GhostexLogo(size: 15, radius: 3.5)
-      if inlineCounts {
+      if let numbersGap {
+        HeaderCounts(counts: board.countList, words: false, style: numbersStyle(gap: numbersGap), palette: palette)
+      } else if inlineCounts {
         HeaderCounts(
           counts: board.countList, words: GhostexHeaderFit.wordsFit(board.countList, maxWidth: 96, fontSize: 10),
           style: .island, palette: palette)
       }
     }
     .gxTag("di-exp-lead")
+  }
+
+  private func numbersStyle(gap: CGFloat) -> CountStyle {
+    var style = CountStyle.island
+    style.gapNumbers = gap
+    return style
   }
 
   @ViewBuilder
@@ -509,7 +530,7 @@ struct ExpandedIsland {
     switch plan.page {
     case .approval(let session, _, _, let part, _, _, _):
       ApprovalCardBody(
-        session: session, part: part, page: plan.page, width: contentWidth,
+        session: session, part: part, page: plan.page, width: contentWidth, room: Self.commandRoom,
         row: rowStyle(.islandCard, island: island),
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
         actions: actions, topPadding: 2)

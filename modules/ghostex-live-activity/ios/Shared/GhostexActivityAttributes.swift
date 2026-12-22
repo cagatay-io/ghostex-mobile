@@ -431,12 +431,15 @@ public struct GhostexActivityApproval: Codable, Hashable, Sendable {
   public var requestId: String
   /// The app's command text; nil when the app does not have it (Approve/Deny pause).
   public var command: String?
+  /// The command with its hidden characters written out, only where that differs from `command`.
+  public var display: String?
   /// The app's card answers it with exact buttons; absent counts as false.
   public var answerable: Bool?
 
-  public init(requestId: String, command: String?, answerable: Bool?) {
+  public init(requestId: String, command: String?, display: String? = nil, answerable: Bool?) {
     self.requestId = requestId
     self.command = command
+    self.display = display
     self.answerable = answerable
   }
 }

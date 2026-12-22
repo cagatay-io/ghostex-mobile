@@ -61,9 +61,11 @@ export const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
  * command text the card shows (absent when the app does not have it: Approve/Deny pause) and whether the card answers
  * it with exact buttons. Never derived from command text. Where Claude Code's screen card stands in for the hook's
  * card, it is a request only while that card draws the hook approval's command, and whether it answers also rests on
- * that card's Yes and No rows as the chat shows them (`approvalSource.ts`).
+ * that card's Yes and No rows as the chat shows them (`approvalSource.ts`). `display` is the command with its hidden
+ * characters written out, as the app's cards draw it, only where that differs from `command`; an answer is always for
+ * `command`.
  */
-export type LiveActivityApproval = { requestId: string; command?: string; answerable: boolean };
+export type LiveActivityApproval = { requestId: string; command?: string; display?: string; answerable: boolean };
 
 /**
  * A waiting approval whose card in the app offers only Terminal view, no Approve or Deny (`answeredOnlyInTerminal` in
