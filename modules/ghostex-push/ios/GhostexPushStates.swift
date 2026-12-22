@@ -31,29 +31,44 @@ enum GhostexPushEnvironment: String {
     do {
       return environment(ofProfile: try Data(contentsOf: url))
     } catch {
-      // A profile the app cannot read is not a development one it could prove; App Store builds have none.
+      logUnreadable()
       return .production
     }
     #endif
   }
 
-  /// The profile is a signed container around a property list; the list is read as it stands in it.
-  static func environment(ofProfile profile: Data) -> GhostexPushEnvironment {
+  /// The profile is a signed container around a property list; the list is read as it stands in it. One the app cannot
+  /// read is not a development one it could prove, so it counts as production, and `unreadable` says so.
+  static func environment(
+    ofProfile profile: Data,
+    unreadable: () -> Void = logUnreadable
+  ) -> GhostexPushEnvironment {
     guard
       let start = profile.range(of: Data("<?xml".utf8)),
       let end = profile.range(of: Data("</plist>".utf8), in: start.lowerBound..<profile.endIndex)
-    else { return .production }
+    else {
+      unreadable()
+      return .production
+    }
     let plist: Any
     do {
       plist = try PropertyListSerialization.propertyList(
         from: profile.subdata(in: start.lowerBound..<end.upperBound), format: nil
       )
     } catch {
+      unreadable()
       return .production
     }
     guard
       let entitlements = (plist as? [String: Any])?["Entitlements"] as? [String: Any]
-    else { return .production }
+    else {
+      unreadable()
+      return .production
+    }
     return entitlements["aps-environment"] as? String == "development" ? .sandbox : .production
+  }
+
+  private static func logUnreadable() {
+    NSLog("GhostexPush: the provisioning profile could not be read; notifications use Apple's production service")
   }
 }

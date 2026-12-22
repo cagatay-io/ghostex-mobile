@@ -366,8 +366,11 @@ export class PushTokenRegistration {
     // A request not yet handed to the link is not sent once the removal stopped waiting; a later answer is moot.
     waiting = false;
     timer.cancel();
-    // A key iOS did not delete opens nothing but this computer's own notifications, and the phone never uses it again.
-    await this.deps.forgetPairingKey(machine.id).catch(() => undefined);
+    // A key iOS did not delete opens nothing but this computer's own notifications, so the removal goes on.
+    await this.deps.forgetPairingKey(machine.id).catch(() => {
+      // iOS's own error text stays out of the app log.
+      this.deps.log(`${machine.label}: its notification key was not deleted from this phone`);
+    });
     if (outcome === null) {
       const seconds = REMOVAL_WAIT_MS / 1000;
       this.deps.log(
@@ -450,6 +453,11 @@ export class PushTokenRegistration {
             ? `${machine.label}: push token removed`
             : `Push: ${machine.label} registered this phone's push token; its notifications reach the phone`,
         );
+        if (params.action === 'register' && params.pairingKey === undefined) {
+          this.deps.log(
+            `${machine.label}: registered without a notification key (not saved or not readable on this phone); its notifications come with fixed words`,
+          );
+        }
       } else if (outcome === 'unsupported' || outcome === 'legacy') {
         this.blocked.set(machine.id, outcome);
         // Only a Ghostex that answered it knows no push route surely holds no token.
