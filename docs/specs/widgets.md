@@ -10,16 +10,19 @@ Code: `src/notifications/widgetSnapshot.ts`,
 
 ## 1. Sizes and content
 
-| Size                 | Shows                                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Small (also StandBy) | Head: mark and the counts per state; rows: up to four sessions (three when the head takes two lines); pager when more; an approval card with Deny/Approve where the request allows it |
-| Medium               | Head and pager; up to three sessions, or the approval card with one preview row below                                                                                                 |
-| Large                | Head and pager; the sessions as a list (8 per page, every session reachable), the approval card on top; usage bars where the app has usage (below)                                    |
+| Size                 | Shows                                                                                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Small (also StandBy) | Head: mark and the counts per state; rows: up to four sessions, or three per page with a pager when there are more; an approval card with Deny/Approve where the request allows it |
+| Medium               | Head and pager; three sessions per page, or the approval card with one preview row below (none below a command in parts)                                                         |
+| Large                | Head and pager; the sessions as a list (8 per page, 5 with usage bars), the approval card on top; usage bars where the app has usage (below)                                     |
 
 - States and order as the Sessions list row says them (`boardStatusOf` in `contentState.ts`, from the row's own dot
   `rowActivityIndicator` and the question indicator): approval ("Needs you"), question ("has a question"), error
-  ("failed"), waiting, working, idle (grey, no dot); inside a state the longest wait or work first. Idle sessions are
-  rows but not counted.
+  ("failed"), finished and waiting (one dot and one place in the order, each with its own word and number), working, idle
+  (grey, no dot); inside a place the longest wait or work first. The pager reaches every session that is not idle; idle
+  ones fill the room that is left. Idle sessions are rows but not counted; a finished one counts for 2 minutes after its
+  finish (`finishedCountsUntil`) and keeps its row until it is read. A coordinator's finished threads are neither rows nor
+  counted (`isFinishedThread`).
 - Agent marks and tints come from the same resolved identity as the session list and Live Activity, not from the
   displayed name. An explicit icon keeps its identity even when the agent has a custom name.
 - An approval session shows the approval card only with its request from the app's own approval data: request id,
@@ -28,8 +31,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
   a request they cannot answer, only old data adds "Updated {time} · Approvals paused" ("· Approvals paused" only where
   the widget has answer buttons, iOS 17 and later; the Lock Screen
   and the expanded island also say "Approvals paused" for such a request). Approve and Deny are App Intents
-  (`GhostexAnswerIntent`): locked, they send nothing and the card asks to unlock; a long command offers Approve only
-  on its last part; the answer names exactly the shown request. The transport (`GhostexAnswerTransport`) is the app
+  (`GhostexAnswerIntent`): locked, they send nothing and iOS asks to unlock; a command too long for the card is shown in
+  parts, each with Deny, Approve and a button to the next part; the answer is for the whole command and names exactly the
+  shown request and command. The transport (`GhostexAnswerTransport`) is the app
   module's `GhostexAnswerRelay`: it hands the answer to the app's JavaScript as an `onAnswer` event and waits up to
   20 s for its word (`settleAnswer`); an intent that starts the app first waits up to 5 s for the module to register
   it (iOS gives an App Intent about 30 s), else nothing is sent. The JavaScript side
@@ -39,8 +43,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   tool and command) on Approve and on Deny; on Claude Code's screen card that stands in for it (below) it sends what
   that card sends for its Yes or No row (`terminalChoice` with the row's `choiceIndex` and the notice's
   `noticeDetectedAt`), which gxserver applies only while that prompt still shows and refuses otherwise, typing
-  nothing. The tap counts as sent only on gxserver's successful reply to that call within 12 s; a refusal, no reply
-  or no chat is "not sent", and a hidden card proves nothing.
+  nothing. The tap counts as sent only on gxserver's successful reply to that call within 12 s; a refusal or no chat is
+  "Not sent", no reply in time is "No reply", and a hidden card proves nothing.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
   unlocked Lock Screen and on the expanded island: its row, the two lines "No Approve or Deny for this request." /
@@ -72,7 +76,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   the widgets offer the hook card's Approve and Deny there, as the app does.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
   name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
-  on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's name; the mark tells the
+  on (`liveActivitySessionNames`, on by default) and the session has one, else the agent's name; the mark tells the
   agent either way. The Live Activity's rows follow the same switch and rule (`leadingName` in
   `src/notifications/contentState.ts`).
 - In Broadcast mode the names, projects and commands drawn are masked, while the snapshot keeps the real command
@@ -100,7 +104,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   computer whose data is old while another one is current is named there with its rows marked "last known".
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A
   version 2 snapshot an older app left behind is drawn (no session ids: rows open the app, no approval card).
-- Colour never carries meaning alone: every state dot comes with its word. Dark, light and tinted palettes are the
+- Colour never carries meaning alone: in a row every state dot comes with its word; the head shows dots with their numbers
+  only where the words do not fit, and VoiceOver reads the words there. Dark, light and tinted palettes are the
   approved design's; StandBy and tinted mode remove the background (`containerBackground`).
 - Tapping a row opens its session (a "has a question" row opens the question); the pager pages without opening the
   app (`GhostexWidgetPageIntent`, page kept in the App Group file `widget-pager.json`). On iOS 16, which has no
@@ -125,11 +130,12 @@ Code: `src/notifications/widgetSnapshot.ts`,
 ## 3. Data path
 
 - After every session refresh the app builds the snapshot (`buildSnapshot`, `widget-snapshot` format version 3:
-  `schemaVersion`, `writtenAt`, `staleAt` (`writtenAt` + `STALE_AFTER_MS`), `counts` per state (idle and zeros left
-  out), `sessions` (every session with a row, no cut, each with `machineId`, `sessionId`, leading `agentName`, resolved artwork `agentIcon`
+  `schemaVersion`, `writtenAt`, `staleAt` (`writtenAt` + `STALE_AFTER_MS`), `counts` per state (idle, zeros and
+  finished ones past their 2 minutes left out), `sessions` (every session with a row, no cut, each with `machineId`, `sessionId`, leading `agentName`, resolved artwork `agentIcon`
   and packed RGB `agentTint`, `project`, `computer` while more than one computer shows sessions, `status`, `sinceAt`
-  (absent when the computer sends no time for the session's state),
-  `lastKnown` on a computer whose data is old while another is current, `approval` {`requestId`, `command`?,
+  (absent when the computer sends no time for the session's state), `expiresAt` on a finished session that `counts` holds
+  (from then on the widget takes it out of them by itself),
+  `lastKnown` on a computer whose data is old while another is current, `approval` {`requestId`, `command`?, `display`?,
   `answerable`} only from the app's own approval data, or instead `answerInTerminal` (true) on an approval whose card
   in the app offers only Terminal view; a build that does not know the key draws the row as before), optional `staleComputers` [{`name`, `readAt`}], optional
   `usage.bars` (at most 6)) over every enabled computer's summary (`boardRowFor` in `contentState.ts`), and writes it
