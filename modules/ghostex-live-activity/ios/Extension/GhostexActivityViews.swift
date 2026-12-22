@@ -777,17 +777,17 @@ struct MinimalIsland: View {
 }
 
 /// A 28 pt circle of the compact island, its fill without a light ring; the Ghostex mark when it has no group. A
-/// place of the island (`side`) holds at most two colour groups, stacked, every number at the island's one size; a
-/// group from 1000 on shows only its dot. The minimal circle holds one or two counts, or the top count with status
-/// dots for three or more.
+/// place of the island (`side`) holds at most two colour groups, stacked, every number and its dot at the island's one
+/// size; a group from 1000 on shows only a dot. The minimal circle holds one or two counts, or the top count with
+/// status dots for three or more.
 /// CDXC:Notifications 2026-12-07 WHY: The circles stay as structure (their fill); a light ring only takes room from
 /// the numbers.
 struct LimitedCircle: View {
   enum Form { case side, minimal }
   let groups: [IslandGroup]
   let form: Form
-  /// The side's number size, the same for every number of the island (`GhostexBoard.limitedPlaces`).
-  var numberSize: CGFloat = GhostexBoard.placeNumberSize(digits: 1)
+  /// The side's number and dot size, the same for every number of the island (`GhostexBoard.limitedPlaces`).
+  var size = IslandPlaceSize(digits: 1, stacked: true)
 
   var body: some View {
     Group {
@@ -813,11 +813,13 @@ struct LimitedCircle: View {
       }
     }
     .frame(width: 28, height: 28)
-    .background(Circle().fill(form == .side ? Color(red: 14 / 255, green: 16 / 255, blue: 20 / 255) : .black))
+    .background(Circle().fill(form == .side ? Self.placeFill : .black))
     .gxTag("di-circle")
   }
 
-  /// One group of a place: its dot and number, or from 1000 on its dot alone (no number of any length fits there).
+  static let placeFill = Color(red: 14 / 255, green: 16 / 255, blue: 20 / 255)
+
+  /// One group of a place: its dot and number, or from 1000 on a dot alone (no number of any length fits there).
   @ViewBuilder
   private func side(_ group: IslandGroup) -> some View {
     if group.count >= 1000 {
@@ -826,9 +828,33 @@ struct LimitedCircle: View {
         .accessibilityLabel(Text(group.label))
     } else {
       IslandChip(
-        status: group.status, count: group.count, size: numberSize, lineHeight: numberSize * 9.5 / 8.5, dot: 4,
+        status: group.status, count: group.count, size: size.number, lineHeight: size.number * 9.5 / 8.5, dot: size.dot,
         gap: 1.5, label: group.label)
     }
+  }
+}
+
+/// The compact island's second place while there is only one group: the symbol the Sessions list draws for that
+/// group's state, in its colour, on the place's fill. The working circle stands still here, while the list's turns.
+/// VoiceOver skips the symbol: the first place already names the state and its count.
+///
+/// The five image sets `IslandStatus/IslandStatus-<state>` are the shapes of the app's
+/// `src/components/sessions/unified/glyphs.tsx` (Tabler Icons, MIT, see THIRD_PARTY_NOTICES.md), drawn at one stroke
+/// width that stays readable at this size.
+struct IslandSymbol: View {
+  let status: GhostexSessionStatus
+
+  var body: some View {
+    Image("IslandStatus-\(status.rawValue)", bundle: BoardAssets.bundle)
+      .resizable()
+      .foregroundStyle(BoardPalette.island.dot(status))
+      .frame(width: 17, height: 17)
+      .gxTag("di-symbol")
+      .gxValue(status.rawValue)
+      .frame(width: 28, height: 28)
+      .background(Circle().fill(LimitedCircle.placeFill))
+      .gxTag("di-circle")
+      .accessibilityHidden(true)
   }
 }
 
@@ -839,8 +865,8 @@ struct LimitedCircle: View {
 /// second activity), and the minimal circle while limited in width. Every place draws its 28 pt circle, whatever size
 /// iOS offers it. The two places hold the colour groups by rank (`limitedPlaces`): the leading place the most urgent,
 /// the trailing place the next, at most two in each, red the sum of approvals and errors; with one group the trailing
-/// place draws nothing (an empty view, which the system hides), with none both draw the Ghostex mark. The minimal
-/// circle keeps every count.
+/// place draws that group's symbol (`IslandSymbol`), with none both draw the Ghostex mark. The minimal circle keeps
+/// every count and draws no symbol.
 struct LimitedWidthIsland: View {
   enum Region { case leading, trailing, minimal }
   let board: GhostexBoard
@@ -850,13 +876,13 @@ struct LimitedWidthIsland: View {
     let places = board.limitedPlaces
     switch region {
     case .trailing:
-      if places.second.isEmpty && !places.first.isEmpty {
-        EmptyView()
+      if places.second.isEmpty, let only = places.first.first {
+        IslandSymbol(status: only.symbol)
       } else {
-        LimitedCircle(groups: places.second, form: .side, numberSize: places.numberSize)
+        LimitedCircle(groups: places.second, form: .side, size: places.size)
       }
     case .leading:
-      LimitedCircle(groups: places.first, form: .side, numberSize: places.numberSize)
+      LimitedCircle(groups: places.first, form: .side, size: places.size)
     case .minimal:
       LimitedCircle(groups: board.countList.map { IslandGroup(status: $0.status, count: $0.count) }, form: .minimal)
     }
@@ -867,26 +893,54 @@ struct LimitedWidthIsland: View {
 struct IslandGroup {
   let status: GhostexSessionStatus
   let count: Int
+  /// The state whose symbol stands for the group (`IslandSymbol`).
+  let symbol: GhostexSessionStatus
   /// What VoiceOver reads for it: each state it counts, with its own number.
   var label: String
 
-  init(status: GhostexSessionStatus, count: Int, label: String? = nil) {
+  init(status: GhostexSessionStatus, count: Int, symbol: GhostexSessionStatus? = nil, label: String? = nil) {
     self.status = status
     self.count = count
+    self.symbol = symbol ?? status
     self.label = label ?? "\(count) \(status.word)"
+  }
+}
+
+/// The size of the compact island's numbers and of the dot before each.
+struct IslandPlaceSize: Equatable {
+  let number: CGFloat
+  let dot: CGFloat
+
+  /// By the digits of the longest number the two places draw. `stacked`: a place holds two groups; then the largest
+  /// size on a 0.5 pt grid at which two groups of that many digits (dot, bold system font with proportional digits)
+  /// stay inside its 28 pt circle, measured on the numbers of that length whose ink reaches farthest (the widest, and
+  /// those of one repeated digit such as 888). A place with one group has room for more: its numbers grow to about the
+  /// size of the clock beside the island, and the dot grows with them, so its colour stays as easy to see.
+  init(digits: Int, stacked: Bool) {
+    let two: CGFloat
+    let one: CGFloat
+    switch digits {
+    case ...1: (two, one) = (12.5, 16.5)
+    case 2: (two, one) = (11, 12.5)
+    default: (two, one) = (8.5, 9)
+    }
+    let stackedDot: CGFloat = 4
+    number = stacked ? two : one
+    dot = stacked ? stackedDot : stackedDot * one / two
   }
 }
 
 extension GhostexBoard {
   /// The compact island's colour groups in rank order: red (approvals and errors as one group, their sum), pink
-  /// (questions), light blue (waiting), amber (working); a group without sessions is left out.
+  /// (questions), light blue (waiting), amber (working); a group without sessions is left out. Red's symbol is the
+  /// error's as soon as one session failed: its count and label still name the approvals.
   var colourGroups: [IslandGroup] {
     let counts = countList
     let red = counts.filter { $0.status == .approval || $0.status == .error }
     var groups: [IslandGroup] = []
     if !red.isEmpty {
       groups.append(IslandGroup(
-        status: red[0].status, count: red.reduce(0) { $0 + $1.count },
+        status: red[0].status, count: red.reduce(0) { $0 + $1.count }, symbol: red.last?.status,
         label: red.map { "\($0.count) \($0.status.word)" }.joined(separator: ", ")))
     }
     for status in [GhostexSessionStatus.question, .waiting, .working] {
@@ -899,27 +953,13 @@ extension GhostexBoard {
 
   /// The two places of the compact island: one group in the first; two, one in each; three, the first two in
   /// the first and the third in the second; four, two in each. Never more than two in a place, the more urgent first.
-  /// One number size for both, set by the longest number the places draw; a group from 1000 on draws only its dot
-  /// and sets no size.
-  /// CDXC:Notifications 2026-12-07 WHY: Two sizes side by side would read as two ranks, so the longest number sets both.
-  var limitedPlaces: (first: [IslandGroup], second: [IslandGroup], numberSize: CGFloat) {
+  /// One size for both, set by the longest number the places draw and by whether a place holds two groups; a group from
+  /// 1000 on draws only a dot and sets no size.
+  var limitedPlaces: (first: [IslandGroup], second: [IslandGroup], size: IslandPlaceSize) {
     let groups = colourGroups
     let first = groups.count <= 2 ? 1 : 2
     let digits = groups.filter { $0.count < 1000 }.map { String($0.count).count }.max() ?? 1
-    return (Array(groups.prefix(first)), Array(groups.dropFirst(first)), Self.placeNumberSize(digits: digits))
-  }
-
-  /// The number size of the compact island's places by the digits of the longest number they draw: the largest size
-  /// on a 0.5 pt grid at which two groups of that many digits, stacked in one 28 pt place (dot, bold system font with
-  /// proportional digits), stay inside its circle, measured on the numbers of that length whose ink reaches farthest
-  /// (the widest, and those of one repeated digit such as 888).
-  /// CDXC:Notifications 2026-12-07 WHY: The numbers get smaller step by step, so they use the circle's room at every
-  /// length (before: 8.5 pt, and 7 pt from three digits).
-  static func placeNumberSize(digits: Int) -> CGFloat {
-    switch digits {
-    case ...1: return 12.5
-    case 2: return 11
-    default: return 8.5
-    }
+    return (
+      Array(groups.prefix(first)), Array(groups.dropFirst(first)), IslandPlaceSize(digits: digits, stacked: first > 1))
   }
 }
