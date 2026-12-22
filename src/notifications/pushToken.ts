@@ -11,7 +11,13 @@
  * or a new token, and a kind just turned off would go on coming.
  *
  * A computer that offers push but not through Apple (an older Ghostex) is asked to remove what it holds, so nothing
- * goes on through another service; once its Ghostex offers it, the next pass registers.
+ * goes on through another service once it did; also while it is hidden, the permission is missing or Apple gives no
+ * token. Once its Ghostex sends through Apple, the next pass registers it when it is shown.
+ *
+ * A hidden computer that confirmed a registration and has no key holds the one of an app version from before Apple's
+ * token. What happens to it depends on that computer's Ghostex: the registration with Apple replaces it, so nothing is
+ * missed, or an older Ghostex removes it. Until the computer confirmed that, the key made for it is deleted again, so
+ * the next occasion or launch tries anew; afterwards a hidden computer is not even dialed.
  *
  * An entry paired with another computer, or whose address was edited, may mean another computer (`pairingChanged`):
  * the key shared with the one before is deleted, nothing it confirmed or still answers counts, and the entry is
@@ -27,7 +33,7 @@
  * switch off the app asks every saved computer to remove it (`{action: 'unregister', machineId}`), so no push
  * leaves the computers; turned on again, it registers again. A hidden computer is asked, too, because it holds the
  * registration it took while it was shown and would go on sending with notifications off; hiding one asks it nothing,
- * and it gets no registration until it is shown again.
+ * so its notifications go on, and it gets no new registration until it is shown again (but see above).
  *
  * Each pass (`sync`) runs at an occasion: the app starts or returns, the master switch, the finished, waiting or
  * error switch or the permission changes, a computer is added, shown again or paired anew (`tokenChanged`: iOS
@@ -168,6 +174,8 @@ export type PushTokenDeps = {
   obtainToken(): Promise<DeviceToken>;
   /** The key the phone shares with a computer, made when there is none; null when it cannot be saved or read now. */
   pairingKey(machineId: string): Promise<string | null>;
+  /** Whether there is a key shared with a computer, also one that cannot be read now; makes none. */
+  hasPairingKey(machineId: string): Promise<boolean>;
   /** Deletes the key shared with a computer. */
   forgetPairingKey(machineId: string): Promise<void>;
   /**
@@ -203,8 +211,12 @@ export type PushTokenDeps = {
    * checked right before it is handed to the link.
    */
   send(machineId: string, params: PushTokenParams, current: () => boolean): Promise<PushTokenSendOutcome>;
+  /** Has the computer's link read its endpoint. Nobody waits for it: what it finds comes with its handshake. */
+  lookUp(machineId: string): void;
   /** A computer confirmed that it holds this phone's token (true) or that it holds none (false). */
   accepted(machineId: string, holds: boolean): void;
+  /** What `accepted` last heard of a computer, across launches and app versions; null while that is not read yet. */
+  acceptedBefore(machineId: string): boolean | null;
   /**
    * Whether a computer that took this phone's request pushes Approvals, Questions and Waiting by one bundled choice
    * (false: it took a single Needs you choice) or not (true: it takes separate choices, only the finished, waiting
@@ -294,6 +306,8 @@ export class PushTokenRegistration {
   private readonly pairings = new Map<string, number>();
   /** Computers whose key in the keychain is the one of the computer their entry meant before: it goes to nobody. */
   private readonly foreignKeys = new Set<string>();
+  /** Computers that took a registration with Apple in this launch: none from an earlier app version is left there. */
+  private readonly registeredWithApple = new Set<string>();
   /** The registration a pass handed to a computer's link and that is not answered yet; it settles with the answer. */
   private registering: { id: string; answered: Promise<unknown> } | null = null;
   private running: Promise<void> | null = null;
@@ -423,6 +437,8 @@ export class PushTokenRegistration {
   }
 
   private async pass(): Promise<void> {
+    // Before the first ask was answered this phone never registered.
+    if (!this.asksOnRemoval()) return;
     const machines = this.deps.machines();
     const pairings = new Map(this.pairings);
     // A hidden or removed computer gets the token again when it is shown again; a hidden one that took a removal is
@@ -432,12 +448,20 @@ export class PushTokenRegistration {
       if (machine === undefined || (machine.hidden && taken.action === 'register')) this.taken.delete(id);
     }
     const wanted = await this.wantedToken();
-    if (wanted === undefined) return;
     let notTaken: string | null = null;
     for (const machine of machines) {
-      if (machine.hidden && wanted !== null) continue;
       if (this.removed.has(machine.id)) continue;
       const samePairing = (): boolean => this.pairings.get(machine.id) === pairings.get(machine.id);
+      // With notifications on, an older Ghostex is asked to drop its registration whatever Apple or the permission
+      // say, and a hidden computer that holds one from an earlier app version is treated like a shown one.
+      const older = wanted !== null && this.sendsThroughOtherService(machine.id);
+      const earlier = wanted !== null && (await this.holdsEarlierRegistration(machine));
+      if (machine.hidden && earlier && this.deps.offersPush(machine.id) === null) {
+        // Its handshake is the occasion to ask it; one out of reach holds up nobody.
+        this.deps.lookUp(machine.id);
+        continue;
+      }
+      if (wanted !== null && !older && (wanted === undefined || (machine.hidden && !earlier))) continue;
       // Before the caches below: they would keep a computer that took the token before its endpoint stopped listing
       // the flag. Read locally, so a computer on the exec route is not asked again.
       if (wanted !== null && this.deps.offersPush(machine.id) === false) {
@@ -445,25 +469,33 @@ export class PushTokenRegistration {
         continue;
       }
       if (this.stillBlocked(machine.id)) continue;
-      const params = await this.request(machine, wanted);
+      const params: PushTokenParams =
+        older || wanted === null || wanted === undefined
+          ? { action: 'unregister', machineId: machine.id }
+          : await this.request(machine, wanted);
       const taken = this.taken.get(machine.id);
       if (taken !== undefined && holdsAlready(taken, params)) continue;
       const now = this.deps.machines().find((entry) => entry.id === machine.id);
-      if (now === undefined || (now.hidden && wanted !== null)) continue;
-      const current = (): boolean => !this.removed.has(machine.id) && samePairing() && this.stillWanted(wanted);
-      if (!current()) {
-        // The master switch, the token or the computer changed meanwhile: the pass that follows sends what is wanted
-        // now.
-        void this.sync();
-        return;
-      }
-      const answer = this.deps
-        .send(machine.id, params, current)
-        .catch((): PushTokenSendOutcome => 'unreachable');
+      if (now === undefined || (now.hidden && params.action === 'register' && !earlier)) continue;
+      const current = (): boolean =>
+        !this.removed.has(machine.id) &&
+        samePairing() &&
+        (older ? this.sendsThroughOtherService(machine.id) : this.stillWanted(wanted));
+      const answer: Promise<PushTokenSendOutcome> = current()
+        ? this.deps.send(machine.id, params, current).catch((): PushTokenSendOutcome => 'unreachable')
+        : Promise.resolve('superseded');
       if (params.action === 'register') this.registering = { id: machine.id, answered: answer };
       const outcome = await answer;
       this.registering = null;
+      // The registration from before this app used Apple may still be there, and only a missing key tells so later,
+      // also after a restart: the key just made for its successor goes until one is confirmed.
+      const madeKey = earlier && params.action === 'register' && params.pairingKey !== undefined;
+      if (madeKey && outcome !== 'done' && samePairing() && !this.removed.has(machine.id)) {
+        await this.forgetKey(machine);
+      }
       if (outcome === 'superseded') {
+        // The master switch, the token or the computer changed meanwhile: the pass that follows sends what is wanted
+        // now.
         void this.sync();
         return;
       }
@@ -488,6 +520,7 @@ export class PushTokenRegistration {
       const what = params.action === 'unregister' ? 'removal' : 'registration';
       if (outcome === 'done') {
         this.taken.set(machine.id, params);
+        if (params.action === 'register') this.registeredWithApple.add(machine.id);
         this.deps.accepted(machine.id, params.action === 'register');
         // Only a registration that sent one Needs you choice for the three bundles them. A computer that takes only
         // the switches (`kinds`) gets them as before and has no choices to bundle.
@@ -579,21 +612,38 @@ export class PushTokenRegistration {
     return true;
   }
 
+  /** Whether the computer's Ghostex sends pushes, but not through Apple: what it holds goes through another service. */
+  private sendsThroughOtherService(machineId: string): boolean {
+    return this.deps.offersPush(machineId) === true && this.deps.offersRelay(machineId) === false;
+  }
+
   /**
-   * What `machine` is asked for now: the registration of `wanted` with its key, the switches as they are now and its
-   * pairing device id when the route takes it (an empty one is none; one it does not take is left out), or the
-   * removal (`wanted` null, or the computer cannot send through Apple).
+   * Whether `machine` holds, as far as the phone knows, the registration of an app version that did not use Apple
+   * yet: it confirmed one, and the phone has no key for it, which every registration with Apple makes. A shown one is
+   * registered in any case, so for it "not known yet" counts, too.
+   */
+  private async holdsEarlierRegistration(machine: { id: string; hidden: boolean }): Promise<boolean> {
+    if (this.registeredWithApple.has(machine.id)) return false;
+    const accepted = this.deps.acceptedBefore(machine.id);
+    if (accepted === false || (accepted === null && machine.hidden)) return false;
+    return !(await this.deps.hasPairingKey(machine.id));
+  }
+
+  /**
+   * The registration of `wanted` with `machine`: its key, the switches as they are now and its pairing device id when
+   * the route takes it (an empty one is none; one it does not take is left out).
    */
   private async request(
     machine: { id: string; label: string; deviceId?: string },
-    wanted: DeviceToken | null,
+    wanted: DeviceToken,
   ): Promise<PushTokenParams> {
-    const relay = this.deps.offersRelay(machine.id);
-    if (wanted === null || relay === false) return { action: 'unregister', machineId: machine.id };
     if (this.foreignKeys.has(machine.id)) await this.forgetKey(machine);
-    // Not known yet: `send` finds out first and does not send this one, so no key is made for a computer that may
-    // not take it.
-    const key = relay === null || this.foreignKeys.has(machine.id) ? null : await this.deps.pairingKey(machine.id);
+    // While it is not known whether the computer sends through Apple, `send` finds out first and does not send this
+    // one, so no key is made for a computer that may not take it.
+    const key =
+      this.deps.offersRelay(machine.id) !== true || this.foreignKeys.has(machine.id)
+        ? null
+        : await this.deps.pairingKey(machine.id);
     const { finished, waiting, error, choices, workerQuestions } = this.deps.settings();
     const deviceId = machine.deviceId ?? '';
     const wantsSplit = this.deps.offersSeparateNeedsYou(machine.id);
@@ -660,22 +710,19 @@ export class PushTokenRegistration {
   }
 
   /** Whether the master switch and the phone's token still ask each computer to hold `wanted`. */
-  private stillWanted(wanted: DeviceToken | null): boolean {
+  private stillWanted(wanted: DeviceToken | null | undefined): boolean {
     const settings = this.deps.settings();
-    if (settings.askedAt === undefined) return false;
+    if (settings.askedAt === undefined || wanted === undefined) return false;
     if (!settings.enabled) return wanted === null;
     return wanted !== null && wanted === this.token;
   }
 
   /**
-   * The token each computer should hold: the phone's (master switch on, permission), null (master switch off after
-   * the first ask: none), or undefined when nothing is to be sent now.
+   * The token each computer should hold: the phone's (master switch on, permission), null (master switch off: none),
+   * or undefined when there is none to register now.
    */
   private async wantedToken(): Promise<DeviceToken | null | undefined> {
-    const settings = this.deps.settings();
-    // Before the first ask was answered this phone never registered.
-    if (settings.askedAt === undefined) return undefined;
-    if (!settings.enabled) return null;
+    if (!this.deps.settings().enabled) return null;
     if ((await this.deps.permission()) !== 'granted') return undefined;
     if (this.token !== null) return this.token;
     const issued = this.tokenIssues;

@@ -64,6 +64,8 @@ export declare class GhostexPushModule extends NativeModule<GhostexPushEvents> {
    * or read now. It goes to that computer only, never into a log.
    */
   pairingKey(machineId: string): Promise<string | null>;
+  /** Whether there is a key shared with a computer, also one that cannot be read now; makes none. */
+  hasPairingKey(machineId: string): Promise<boolean>;
   forgetPairingKey(machineId: string): Promise<void>;
   post(request: PushPostRequest): Promise<void>;
   takePendingTaps(): PushTap[];

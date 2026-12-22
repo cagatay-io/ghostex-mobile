@@ -102,6 +102,11 @@ public final class GhostexPushModule: Module {
       }
     }.runOnQueue(Self.keyQueue)
 
+    /// Whether there is a key shared with the computer `machineId`, also one that cannot be read now; makes none.
+    AsyncFunction("hasPairingKey") { (machineId: String) -> Bool in
+      GhostexPairingKeys().hasKey(for: machineId)
+    }.runOnQueue(Self.keyQueue)
+
     /// Deletes the key shared with the computer `machineId`.
     AsyncFunction("forgetPairingKey") { (machineId: String) throws in
       do {

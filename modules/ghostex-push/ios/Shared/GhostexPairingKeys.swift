@@ -50,6 +50,18 @@ struct GhostexPairingKeys {
     }
   }
 
+  /// Whether the computer has a key. One that cannot be read now is there all the same.
+  func hasKey(for machineId: String) -> Bool {
+    do {
+      _ = try key(for: machineId)
+      return true
+    } catch Failure.missing {
+      return false
+    } catch {
+      return true
+    }
+  }
+
   /// Deletes the computer's key and no other; one that is not there is deleted already.
   func forgetKey(for machineId: String) throws {
     let status = delete(Self.item(machineId) as CFDictionary)

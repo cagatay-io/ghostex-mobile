@@ -11,7 +11,9 @@
  * bearer token like every other request of that link), and nowhere else; a computer that does not list the first gets
  * no registration, counts as one whose pushes the app does not count on (Settings says so) and is looked at again at
  * the next occasion, while a removal of the token still goes to it. One that lists only the first cannot send through
- * Apple and is asked to remove what it holds; it counts the same way. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
+ * Apple and is asked to remove what it holds, also while it is hidden, the permission is missing or Apple gives no
+ * token; it counts the same way. A hidden computer that still holds the registration of an app version from before
+ * Apple's token gets the new one once in its place. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
  * nor what the computer before confirmed, and is registered anew.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
  * at the app's start, when the app comes back to the front, when the master switch, the finished, waiting or error
@@ -35,12 +37,13 @@ import { onPairingChanged } from '../machines/pairingEpoch';
 import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
 import { handleBackgroundPush } from './backgroundPush';
-import { pushAccepted, recordPushShownByIos, setPushSplitSupported } from './feedStore';
+import { pushAccepted, recordPushShownByIos, setPushSplitSupported, useAttentionFeedStore } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
   expoPermission,
   forgetPairingKey,
   handleBackgroundPushes,
+  hasPairingKey,
   NOTIFICATIONS_SUPPORTED,
   obtainDeviceToken,
   pairingKey,
@@ -134,8 +137,8 @@ function offersSessionNames(machineId: string): boolean {
  * builds it by what the computer offers. A registration goes
  * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and `pushRelayAlerts`
  * (`superseded` when the link reads now that it does not: the pass that follows asks for the removal); a removal goes
- * to any, since an earlier registration may still be there. Any saved computer can be asked: a pass registers
- * with enabled ones only (it checks that right before), a removal goes to a hidden one as well.
+ * to any, since an earlier registration may still be there. Any saved computer can be asked, a hidden one as well:
+ * whom a pass asks is `pushToken.ts`'s to say.
  */
 async function sendPushToken(
   machineId: string,
@@ -199,6 +202,7 @@ const registration = new PushTokenRegistration({
   settings: () => useSettingsStore.getState().settings.notifications,
   obtainToken: () => obtainDeviceToken(startTimer),
   pairingKey,
+  hasPairingKey,
   forgetPairingKey,
   machines: () => {
     const saved = useMachinesStore.getState();
@@ -221,7 +225,12 @@ const registration = new PushTokenRegistration({
   hideProjectNames: () => useSettingsStore.getState().settings.hideProjectNames,
   quietWhileActive: () => useSettingsStore.getState().settings.quietPhoneWhileActive,
   send: sendPushToken,
+  lookUp: (machineId) => {
+    const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
+    if (machine !== undefined) void chatMachineLink(machine).route();
+  },
   accepted: pushAccepted,
+  acceptedBefore: (machineId) => useAttentionFeedStore.getState().pushComputers?.includes(machineId) ?? null,
   splitSupported: setPushSplitSupported,
   log: logAppEvent,
   startTimer,
@@ -348,6 +357,10 @@ export function initPushNotifications(): void {
     if (next === computers && saved.length === 0) return;
     computers = next;
     sync();
+  });
+  // Which hidden computers confirmed a registration is known once the stored record is read.
+  useAttentionFeedStore.subscribe((state, previous) => {
+    if (previous.pushComputers === null && state.pushComputers !== null) sync();
   });
   // Back in front: the permission may have changed, and a computer that could not be reached is asked again.
   AppState.addEventListener('change', (next) => {

@@ -173,6 +173,11 @@ export function pairingKey(machineId: string): Promise<string | null> {
   return native().pairingKey(machineId);
 }
 
+/** Whether the phone shares a key with the computer `machineId`, also one that cannot be read now; makes none. */
+export function hasPairingKey(machineId: string): Promise<boolean> {
+  return native().hasPairingKey(machineId);
+}
+
 /** Deletes the key shared with the computer `machineId`, and no other. */
 export function forgetPairingKey(machineId: string): Promise<void> {
   return native().forgetPairingKey(machineId);
