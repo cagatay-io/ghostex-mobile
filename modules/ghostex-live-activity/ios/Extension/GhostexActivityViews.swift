@@ -258,7 +258,7 @@ struct LockFooter: View {
   var marginTop: CGFloat = 1
   var paddingTop: CGFloat = 2
   var inset: CGFloat = 0
-  var textSize: CGFloat = 10.5
+  var weight: Font.Weight = .medium
 
   /// The footer of a list page: old data first, then the unlock hint while answerable approvals wait on a locked
   /// phone, then "Approvals paused" without a data time while an approval shows whose request the app
@@ -285,11 +285,11 @@ struct LockFooter: View {
             HStack(spacing: 4) {
               Image(systemName: "lock").font(.system(size: 9, weight: .medium)).frame(width: 10, height: 11).opacity(0.85)
                 .accessibilityHidden(true)
-              BoardLine("Unlock for approvals", size: 10.5, weight: .medium, lineHeight: 13, color: palette.secondary)
+              BoardLine("Unlock for approvals", size: 11, weight: .medium, lineHeight: 13, color: palette.secondary)
             }
             .foregroundStyle(palette.secondary)
           case .updated(let text)?:
-            BoardLine(text, size: textSize, weight: textSize == 10.5 ? .medium : .regular, lineHeight: 13,
+            BoardLine(text, size: 11, weight: weight, lineHeight: 13,
               color: palette.secondary)
           case nil:
             EmptyView()
@@ -298,7 +298,7 @@ struct LockFooter: View {
         .gxTag("lfoot-hint")
         if more > 0 {
           Spacer(minLength: 0)
-          BoardLine("+\(more) more", size: textSize, weight: .semibold, lineHeight: 13, color: palette.secondary)
+          BoardLine("+\(more) more", size: 11, weight: .semibold, lineHeight: 13, color: palette.secondary)
             .fixedSize()
             .gxTag("lfoot-more")
         }
@@ -462,7 +462,7 @@ struct ExpandedIsland {
   var inlineCounts: Bool {
     if case let .approval(_, _, _, _, parts, _, _) = plan.page, parts > 1 { return numbersGap != nil }
     let counts = board.countList
-    if GhostexHeaderFit.wordsFit(counts, maxWidth: 96, fontSize: 10) && counts.count <= 2 { return true }
+    if GhostexHeaderFit.wordsFit(counts, maxWidth: 96, fontSize: 11) && counts.count <= 2 { return true }
     if case .rows = plan.page, counts.count <= 2, board.active.count == 1, !plan.hasCards { return true }
     return false
   }
@@ -475,7 +475,7 @@ struct ExpandedIsland {
         HeaderCounts(counts: board.countList, words: false, style: numbersStyle(gap: numbersGap), palette: palette)
       } else if inlineCounts {
         HeaderCounts(
-          counts: board.countList, words: GhostexHeaderFit.wordsFit(board.countList, maxWidth: 96, fontSize: 10),
+          counts: board.countList, words: GhostexHeaderFit.wordsFit(board.countList, maxWidth: 96, fontSize: 11),
           style: .island, palette: palette)
       }
     }
@@ -556,7 +556,7 @@ struct ExpandedIsland {
     if kind != nil || plan.moreCount > 0 {
       LockFooter(
         kind: kind, more: plan.moreCount, hairline: hairline, palette: palette, marginTop: 2, paddingTop: 3,
-        inset: duo ? 0 : 4, textSize: 11)
+        inset: duo ? 0 : 4, weight: .regular)
     }
   }
 

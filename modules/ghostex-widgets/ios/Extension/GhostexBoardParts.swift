@@ -195,7 +195,8 @@ extension Color {
 
 // MARK: - Text
 
-/// One line of text in a frame of the set's line height.
+/// One line of text in a frame of the set's line height. No text on a widget, the Lock Screen or the expanded island is
+/// smaller than 11 pt; only the compact island's numbers are, where their circle leaves no more room.
 struct BoardLine: View {
   let text: String
   let size: CGFloat
@@ -305,22 +306,22 @@ struct CountStyle {
   /// Gap between counts: with words (and the `·` between them), and numbers only.
   var gapWords: CGFloat
   var gapNumbers: CGFloat
-  /// The `·` inherits the surface's font: 15 pt normal line height on widgets, 10 / 9.5 pt where the set sets it.
+  /// The `·` inherits the surface's font: 15 pt normal line height on widgets, 11 pt where the set sets it.
   var separatorSize: CGFloat
   var separatorLineHeight: CGFloat
 
   static let small = CountStyle(
-    size: 10, lineHeight: 12, dot: 5.5, dotOffset: 1, innerGap: 1.5, gapWords: 2.5, gapNumbers: 3,
-    separatorSize: 9.5, separatorLineHeight: 12)
+    size: 11, lineHeight: 12, dot: 5.5, dotOffset: 1, innerGap: 1.5, gapWords: 2.5, gapNumbers: 3,
+    separatorSize: 11, separatorLineHeight: 12)
   static let regular = CountStyle(
-    size: 10.5, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 3,
+    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 3,
     separatorSize: 15, separatorLineHeight: 18)
   static let lock = CountStyle(
-    size: 10.5, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
-    separatorSize: 10, separatorLineHeight: 14)
+    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
+    separatorSize: 11, separatorLineHeight: 14)
   /// The expanded island: the `·` inherits the island's 15 px / 22.5 px.
   static let island = CountStyle(
-    size: 10.5, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
+    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
     separatorSize: 15, separatorLineHeight: 22.5)
 }
 
@@ -403,7 +404,7 @@ struct NoneLine: View {
     case .header:
       HStack(spacing: 4) {
         CheckGlyph(size: 12, color: palette.secondary)
-        BoardLine("No agent is working or waiting.", size: 10.5, lineHeight: 12.5, color: palette.secondary)
+        BoardLine("No agent is working or waiting.", size: 11, lineHeight: 12.5, color: palette.secondary)
       }
       .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
       .gxTag("none-hdr")
@@ -457,12 +458,11 @@ struct PagerStyle {
   var glyphSize: CGFloat
   var previousTap: CGSize
   var nextTap: CGSize
-  /// The set's small pager label draws its digits proportionally (measured 15.05 pt for "1/5" at 10 pt; tabular
-  /// digits would be 16.7 pt and move the pager 2 pt).
+  /// The set's small pager label draws its digits proportionally; tabular ones would take the counts' room.
   var tabularLabel = true
 
   static let small = PagerStyle(
-    labelSize: 10, labelLineHeight: 12, gap: 2, slot: CGSize(width: 16, height: 15), radius: 5, glyphSize: 10.5,
+    labelSize: 11, labelLineHeight: 12, gap: 2, slot: CGSize(width: 16, height: 15), radius: 5, glyphSize: 11,
     previousTap: CGSize(width: 22, height: 29), nextTap: CGSize(width: 22, height: 29), tabularLabel: false)
   static let widget = PagerStyle(
     labelSize: 11, labelLineHeight: 14, gap: 3, slot: CGSize(width: 22, height: 18), radius: 6, glyphSize: 12,

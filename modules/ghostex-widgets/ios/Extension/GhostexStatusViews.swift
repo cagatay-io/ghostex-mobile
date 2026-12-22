@@ -380,7 +380,7 @@ struct SmallBoard: View {
     return GhostexBoardPlan(
       board: board, surface: .small, place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
-      CommandLayout.parts(command, size: 10.5, width: width, room: room).count
+      CommandLayout.parts(command, size: 11, width: width, room: room).count
     }
   }
 
@@ -439,7 +439,7 @@ struct SmallBoard: View {
 
   @ViewBuilder
   private func approval(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
-    let lines = CommandLayout.cardLines(session, part: part, size: 10.5, width: contentWidth, room: commandRoom)
+    let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
     let partButton = page.readOn.map { PartButton(readOn: $0, palette: palette, actions: actions) }
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
@@ -451,7 +451,7 @@ struct SmallBoard: View {
       }
       .frame(height: 13.5)
       .gxTag("sa-who")
-      CommandLines(lines: lines, size: 10.5, lineHeight: 13, palette: palette)
+      CommandLines(lines: lines, size: 11, lineHeight: 13, palette: palette)
     }
     .padding(.top, 5)
     .padding(.bottom, 2)
@@ -467,12 +467,12 @@ struct SmallBoard: View {
   @ViewBuilder
   private func rows(_ sessions: [GhostexBoardSession], paged: Bool) -> some View {
     let stale = board.approvalsPaused
-    // `stale-1p` (≤ 4 rows, one page) packs rows to 27 pt; `stale-p` keeps 29 pt with smaller type.
+    // `stale-1p` (≤ 4 rows, one page) packs rows to 27 pt; `stale-p` keeps 29 pt with tighter lines.
     let height: CGFloat = stale && !paged ? 27 : 29
-    let smallType = stale && paged
+    let tight = stale && paged
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
-        smallRow(session, first: offset == 0, height: height, smallType: smallType)
+        smallRow(session, first: offset == 0, height: height, tight: tight)
       }
       Spacer(minLength: 0)
     }
@@ -487,13 +487,13 @@ struct SmallBoard: View {
     }
   }
 
-  private func smallRow(_ session: GhostexBoardSession, first: Bool, height: CGFloat, smallType: Bool) -> some View {
+  private func smallRow(_ session: GhostexBoardSession, first: Bool, height: CGFloat, tight: Bool) -> some View {
     let idle = session.status == .idle
     let name = session.lastKnown ? "\(session.name) · \(session.computer ?? "")" : session.name
     return VStack(alignment: .leading, spacing: 0.5) {
       HStack(spacing: 4) {
         AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
-        BoardLine(name, size: smallType ? 10.5 : 11, weight: idle ? .medium : .semibold, lineHeight: smallType ? 11.5 : 13,
+        BoardLine(name, size: 11, weight: idle ? .medium : .semibold, lineHeight: tight ? 11.5 : 13,
           color: idle ? palette.secondary : palette.text)
           .frame(maxWidth: .infinity, alignment: .leading)
           .gxTag("name")
@@ -501,21 +501,21 @@ struct SmallBoard: View {
       .frame(height: 13)
       HStack(alignment: .firstTextBaseline, spacing: 0) {
         if idle {
-          BoardLine(session.whereText, size: 10, lineHeight: 11.5, color: palette.secondary)
+          BoardLine(session.whereText, size: 11, lineHeight: 11.5, color: palette.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-          StateLabel(status: session.status, size: smallType ? 9.5 : 10.5, lineHeight: smallType ? 11 : 12, dot: 6.5, gap: 4,
+          StateLabel(status: session.status, size: 11, lineHeight: tight ? 11 : 12, dot: 6.5, gap: 4,
             dimmed: session.lastKnown, palette: palette)
           // `justify-content: space-between` with a 4 pt gap.
           Spacer(minLength: 4)
           BoardLine(session.lastKnown ? "last known" : BoardTime.elapsed(from: session.since, to: now) ?? "",
-            size: smallType ? 9.5 : 10, lineHeight: smallType ? 11 : 12, color: palette.secondary)
+            size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary)
             .fixedSize()
             .gxTag("time")
         }
       }
       .padding(.leading, 17)
-      .frame(height: smallType ? 11.25 : 12.75)
+      .frame(height: tight ? 11.25 : 12.75)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .frame(height: height - 2 - (first ? 0 : 1))
@@ -589,7 +589,7 @@ struct MediumBoard: View {
   private func listRows(_ sessions: [GhostexBoardSession]) -> some View {
     let style = GridRowView.Style(
       height: stale ? 32 : 36, mark: 18, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11.5,
-      stateLine: 14, stateDot: 7, timeSize: 10.5, timeLine: 12.5, idleWeight: .semibold)
+      stateLine: 14, stateDot: 7, timeSize: 11, timeLine: 12.5, idleWeight: .semibold)
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         GridRowView(
@@ -620,7 +620,7 @@ struct MediumBoard: View {
         session: session,
         style: LineRowView.Style(
           height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
-          timeSize: 10.5, timeWidth: 28, rowWidth: 314),
+          timeSize: 11, timeWidth: 28, rowWidth: 314),
         position: page.positionLabel, time: BoardTime.elapsed(from: session.since, to: now), palette: palette)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
         .padding(.top, 1)
@@ -637,7 +637,7 @@ struct MediumBoard: View {
           session: preview,
           style: LineRowView.Style(
             height: 18, mark: 16, gap: 5, nameSize: 12.5, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11,
-            stateLine: 14, timeSize: 10.5, timeWidth: 28, rowWidth: 314),
+            stateLine: 14, timeSize: 11, timeWidth: 28, rowWidth: 314),
           position: nil, time: preview.status == .idle ? nil : BoardTime.elapsed(from: preview.since, to: now),
           palette: palette)
           .padding(.top, 1)
