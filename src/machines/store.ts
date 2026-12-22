@@ -44,7 +44,7 @@ import { EASY_CONNECT_LINK_KEYS_STORAGE_KEY, forgetRegisteredLinkKeys } from './
 import { migrateMachineData } from './machineDataMigration';
 import { beginMachineRemoval, isMachineBeingRemoved, machineWritesSettled } from './machineWrites';
 import { noteDuplicateEntries } from './duplicateNotice';
-import { notePairingChanged } from './pairingEpoch';
+import { notePairingChanged, notePairingSaved } from './pairingEpoch';
 import { forgetProvenServerKeys, loadMachineProofs, PROVEN_SERVER_KEYS_STORAGE_KEY } from './provenComputer';
 import { demoMachineRecord, DEMO_MACHINE_ID, DEMO_MACHINE_NAME, isDemoMachine } from '../demo/identity';
 import { resetDemoWorld } from '../demo/world';
@@ -761,6 +761,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
     const nextMachines = get().machines.map((entry) => (entry.id === id ? machine : entry));
     clearCleanHealSignature();
     set({ machines: nextMachines });
+    if (routeGone || computerMayDiffer) notePairingSaved(machine.id);
     persistMachines(nextMachines);
     return { ok: true, machine };
   },
