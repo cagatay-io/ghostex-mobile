@@ -34,6 +34,7 @@ import {
 
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
+import { useAnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
@@ -606,6 +607,17 @@ function PickChoices({
 }
 
 /**
+ * What tells the question on a card from the next one on it (`useAnswerGuard`): the card's key and the question's tag,
+ * or its words when it has none, as all of a work item's questions without a tag share one key.
+ */
+export function askIdentity(key: string, title: string, answers: JsonRecord[]): string {
+  const command = answers.map((answer) => obj(answer.command)).find((one) => one !== null) ?? null;
+  const tag = str(command, 'ask');
+  const words = str(command, 'type') === 'coordinatorBoardAnswer' && tag.length === 0 ? title : '';
+  return JSON.stringify([key, tag, words]);
+}
+
+/**
  * An item's answers and its Reply on one line, never wrapped: when they do not all fit the line,
  * the answers fold into "Choose an answer" (desktop `answers_dropdown`), which opens them one a
  * row, each whole: a sheet on the dock, a list in place on the Work sheet (`chooser`), as iOS shows
@@ -615,6 +627,7 @@ function PickChoices({
  * lines rather than cut its words (`WorkButton`).
  */
 export function WorkAnswerLine({
+  card,
   answers,
   reply,
   replied,
@@ -642,6 +655,8 @@ export function WorkAnswerLine({
   context = null,
   fit = false,
 }: {
+  /** The question these answers belong to (`askIdentity`). */
+  card: string;
   answers: JsonRecord[];
   reply: JsonRecord | null;
   replied: string;
@@ -706,8 +721,14 @@ export function WorkAnswerLine({
   const P = useTranscriptTheme();
   const { width, fontScale } = useWindowDimensions();
   const [choosing, setChoosing] = useState(initialChoosing);
-  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send.
-  const [ticked, setTicked] = useState<string[]>([]);
+  const guard = useAnswerGuard(
+    card,
+    answers.map((choice) => str(choice, 'label')),
+  );
+  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. They belong to the list they
+  // were ticked in: another question or list starts with none.
+  const [ticks, setTicks] = useState<{ list: string; labels: string[] }>({ list: '', labels: [] });
+  const ticked = ticks.list === guard.key ? ticks.labels : [];
   // The answer whose description shows under the line, by its label (`AnswerInfo`).
   const [info, setInfo] = useState<string | null>(null);
   // The line's own width and each button's whole width, measured (`measured`), so the fold holds at
@@ -877,7 +898,7 @@ export function WorkAnswerLine({
     ) : null;
   }
   const answer = (command: JsonRecord) => {
-    if (busy || locked) return;
+    if (busy || locked || !guard.armed()) return;
     setChoosing(false);
     before?.('answer');
     dispatch(command as never);
@@ -923,7 +944,7 @@ export function WorkAnswerLine({
       ) : undefined;
     return (
       <WorkButton
-        key={`answer:${index}`}
+        key={`answer:${index}:${guard.key}`}
         keep={keep}
         label={label}
         trailing={trailing}
@@ -939,18 +960,23 @@ export function WorkAnswerLine({
   const sentPicks = answers.filter((choice) => isTrue(choice, 'picked')).length;
   const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(str(choice, 'label'))).length;
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
-  const togglePick = (label: string) =>
-    setTicked((was) => (was.includes(label) ? was.filter((one) => one !== label) : [...was, label]));
+  const togglePick = (label: string) => {
+    if (!guard.armed()) return;
+    setTicks({
+      list: guard.key,
+      labels: ticked.includes(label) ? ticked.filter((one) => one !== label) : [...ticked, label],
+    });
+  };
   const sendPicks = () => {
     const first = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
     const picks = answers.map((choice) => str(choice, 'label')).filter((label) => ticked.includes(label));
-    if (command === null || picks.length === 0 || busy || locked) return;
+    if (command === null || picks.length === 0 || busy || locked || !guard.armed()) return;
     setChoosing(false);
     before?.('answer');
     dispatch({ ...command, picks } as never);
-    setTicked([]);
+    setTicks({ list: '', labels: [] });
   };
   const answerKey = (choice: JsonRecord) =>
     `answer:${str(choice, 'label')}:${isTrue(choice, 'picked')}:${isTrue(choice, 'recommended')}`;
@@ -994,6 +1020,7 @@ export function WorkAnswerLine({
       : undefined;
   const list = multiple ? (
     <PickChoices
+      key={guard.key}
       answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
       ticked={ticked}
       disabled={busy || locked}
@@ -1001,7 +1028,13 @@ export function WorkAnswerLine({
       onSend={sendPicks}
     />
   ) : (
-    <AnswerChoices answers={answers} disabled={busy || locked} onPick={answer} onReply={replyFromList} />
+    <AnswerChoices
+      key={guard.key}
+      answers={answers}
+      disabled={busy || locked}
+      onPick={answer}
+      onReply={replyFromList}
+    />
   );
   const used = fold
     ? chooseWidth + (replyInList ? 0 : replyWidth)

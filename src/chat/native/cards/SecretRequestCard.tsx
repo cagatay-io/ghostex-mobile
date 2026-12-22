@@ -19,6 +19,7 @@ import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
 import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import type { RustChat } from '../../rust/useRustChat';
+import { useAnswerGuard } from './AnswerGuard';
 import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { arr, isTrue, str, type JsonRecord, obj } from './json';
@@ -114,6 +115,9 @@ function SecretRequestCard({
   const id = str(card, 'id');
   const open = isTrue(card, 'open');
   const busy = isTrue(card, 'busy');
+  const declineLabel = str(card, 'declineLabel');
+  // Save sends only what is typed in this very card, so it needs no guard of its own.
+  const guard = useAnswerGuard(`${id}:${open}`, [declineLabel]);
   useEffect(() => {
     if (!paste) return;
     if (open && !busy) {
@@ -270,11 +274,11 @@ function SecretRequestCard({
       }
       footerEnd={[
         <ToneButton
-          key='decline'
+          key={`decline:${guard.key}`}
           kind='secondary'
-          label={str(card, 'declineLabel')}
+          label={declineLabel}
           disabled={busy}
-          onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, decline: true })}
+          onPress={guard.press(() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, decline: true }))}
         />,
         <ToneButton
           key='save'

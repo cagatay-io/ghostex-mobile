@@ -47,6 +47,7 @@ import { attachSessionKey } from '../../../terminal/sessions';
 import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette, GhostexUiScale } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
+import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import { ASKS_GROUP_NAME, ASKS_GROUP_PLURAL, ASKS_GROUP_SINGULAR, INBOX_NAME, asksCountWords } from './inboxLabels';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
@@ -88,6 +89,7 @@ import {
   WorkDescription,
   SnoozeLine,
   WorkMenuList,
+  askIdentity,
   snoozeChoiceSpoken,
   isClearLabel,
   openWorkReply,
@@ -1633,15 +1635,19 @@ function DockRow({
       : !opened && (isTrue(row, 'details') || isTrue(row, 'hasDetail')) && onShow !== undefined
         ? onShow
         : null;
-  // An approval row's answers take no tap for a moment after it appears, so a tap meant for the row
-  // that was there before lands on nothing (desktop `approval_armed`).
-  const shownAt = useRef<{ key: string; at: number }>({ key: '', at: 0 });
-  if (shownAt.current.key !== str(row, 'key')) shownAt.current = { key: str(row, 'key'), at: Date.now() };
-  // A Collab message's row too: a guest chooses when it arrives (security review N5).
-  const armed = () => !['approval', 'collab'].includes(kind) || Date.now() - shownAt.current.at >= APPROVAL_ARM_MS;
+  const rawButtons = arr(row.buttons)
+    .map(obj)
+    .filter((button): button is JsonRecord => button !== null);
+  // Nothing an approval row sends goes out for a moment after it or its answers appear, so a tap meant for what was
+  // there before lands on nothing. A Collab message's row too: a guest chooses when it arrives (security review N5).
+  // Other rows hold back only their answers (`WorkAnswerLine`).
+  const guard = useAnswerGuard(
+    str(row, 'key'),
+    rawButtons.map((button) => str(button, 'label')),
+  );
   // In the sheet, whatever a row's buttons send closes it first.
   const dispatch: RustChat['dispatch'] = ((action: never) => {
-    if (!armed()) return;
+    if (['approval', 'collab'].includes(kind) && !guard.armed()) return;
     if (onClose !== undefined) onClose();
     chat.dispatch(action);
   }) as RustChat['dispatch'];
@@ -1656,9 +1662,6 @@ function DockRow({
   // Why the agent flagged an approval ("Dangerous rm operation …"), on the row itself.
   const note = obj(row.note);
   const noteText = note === null ? '' : str(note, 'text');
-  const rawButtons = arr(row.buttons)
-    .map(obj)
-    .filter((button): button is JsonRecord => button !== null);
   // A thread-wait row shows its single direct action button (Open approval / Open thread), never a
   // bare Done button (gx-chat-core `thread_wait_dock_row`, Q4477).
   const answers = isThreadWait
@@ -1752,6 +1755,7 @@ function DockRow({
     ) : answers.length > 0 || (needs && (reply !== null || obj(row.open) !== null)) ? (
       <WorkAnswerLine
         key="answers"
+        card={askIdentity(str(row, 'key'), str(row, 'title'), answers)}
         fit={autopilot !== undefined}
         leadingBeside={autopilot == null && statusAction === null && snoozedAge.length > 0}
         leading={
@@ -1794,6 +1798,7 @@ function DockRow({
   const answerLine =
     suggestion !== null ? (
       <SuggestionFoot
+        card={str(row, 'key')}
         actions={suggestion}
         busy={busy}
         dispatch={dispatch}
@@ -2443,9 +2448,6 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
   );
 }
 
-/** How long a new approval row's answers wait before they take a tap. */
-const APPROVAL_ARM_MS = 400;
-
 /** A thread's logo button: 28 points square, like the buttons beside it. */
 const THREAD_LOGO = 28;
 
@@ -2690,6 +2692,11 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
   const buttons = arr(card.buttons)
     .map(obj)
     .filter((button): button is JsonRecord => button !== null);
+  const ask = askIdentity(str(card, 'key'), str(card, 'title'), buttons);
+  const guard = useAnswerGuard(
+    ask,
+    buttons.map((button) => str(button, 'label')),
+  );
   const busy = isTrue(card, 'busy');
   const body = useBodyColor();
   return (
@@ -2750,6 +2757,7 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
           {buttons.some((button) => isTrue(button, 'multiple')) ? (
             <View style={styles.buttons}>
               <WorkAnswerLine
+                card={ask}
                 answers={buttons}
                 reply={null}
                 replied=""
@@ -2765,7 +2773,7 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
             <View style={styles.buttons}>
               {buttons.map((button, index) => (
                 <ToneButton
-                  key={`answer:${index}`}
+                  key={`answer:${index}:${guard.key}`}
                   kind="secondary"
                   label={str(button, 'label')}
                   // The recommended answer carries the question forms' star (`askCard.tsx` `RecommendedMark`).
@@ -2779,7 +2787,7 @@ function WorkCard({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) 
                   }
                   icon={isTrue(button, 'picked') ? 'check' : undefined}
                   disabled={busy}
-                  onPress={() => dispatch(button.command as never)}
+                  onPress={guard.press(() => dispatch(button.command as never))}
                 />
               ))}
             </View>

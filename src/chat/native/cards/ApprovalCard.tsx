@@ -10,6 +10,7 @@ import { Text, View } from 'react-native';
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
 import { APPROVAL_ASK_FALLBACK, APPROVAL_TITLE_FALLBACK, RECONNECTING_NOTE, approvalAnswer } from './answers';
+import { useAnswerGuard } from './AnswerGuard';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { Glyph } from './icons';
 import { str } from './json';
@@ -33,6 +34,8 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
   const { dispatch } = chat;
   const prompt = document.prompt;
   const card = document.questionCard;
+  // The whole request tells one from the next: not every agent sends an id with it.
+  const guard = useAnswerGuard(JSON.stringify(prompt), ['Deny', 'Allow']);
   // An answered approval waits here, dimmed and held, until its prompt is gone (the chat core's questions/pending_approval.rs).
   const pending = document.approvalPending?.card === 'prompt';
   const busy = card.busy || pending;
@@ -93,18 +96,18 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
     ) : null;
   const answers = [
     <ToneButton
-      key="deny"
+      key={`deny:${guard.key}`}
       kind="secondary"
       label="Deny"
       disabled={busy}
-      onPress={() => dispatch(approvalAnswer(false))}
+      onPress={guard.press(() => dispatch(approvalAnswer(false)))}
     />,
     <ToneButton
-      key="allow"
+      key={`allow:${guard.key}`}
       kind="primary"
       label="Allow"
       disabled={busy}
-      onPress={() => dispatch(approvalAnswer(true))}
+      onPress={guard.press(() => dispatch(approvalAnswer(true)))}
     />,
   ];
   // Autopilot's line takes the card's buttons on its own row (`AutopilotLine`); "Sending…" stays in the footer.
@@ -115,13 +118,24 @@ export function ApprovalCard({ chat, document }: { chat: RustChat; document: Cha
       title={card.approvalTitle || APPROVAL_TITLE_FALLBACK}
       detail={card.approvalDetail}
       detailDisplay={display?.detail}
-      trailing={pending ? undefined : <ToneDismiss onPress={() => dispatch({ type: 'questionCancel' })} />}
+      trailing={
+        pending ? undefined : (
+          <ToneDismiss key={guard.key} onPress={guard.press(() => dispatch({ type: 'questionCancel' }))} />
+        )
+      }
       body={dimPending(body, pending)}
       footerStart={
         pending
           ? [<PendingAnswerNote key="pending" words={document.approvalPending?.sending ?? 'Sending…'} />]
           : autopilot
-            ? [<AutopilotLine key="autopilot" line={card.autopilot} dispatch={dispatch} buttons={[copy, ...answers]} />]
+            ? [
+                <AutopilotLine
+                  key={`autopilot:${guard.key}`}
+                  line={card.autopilot}
+                  dispatch={(action) => guard.press(() => dispatch(action))()}
+                  buttons={[copy, ...answers]}
+                />,
+              ]
             : [copy]
       }
       footerEnd={autopilot ? [] : answers}
