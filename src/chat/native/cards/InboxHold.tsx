@@ -10,8 +10,8 @@
  * `native_chat/inbox_hold.rs`. It is copied here because the phone's core answers over a bridge,
  * and a touch needs the rows at once.
  */
-import { useEffect, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Pressable, Text, View, type HostInstance } from 'react-native';
 
 import { themedStyles } from '../transcript/theme';
 import { str, type JsonRecord } from './json';
@@ -51,8 +51,8 @@ export function newLabel(waiting: number): string {
 
 /**
  * The Inbox's list inside the hold: a finger landing on it holds the rows (`onHold`), lifting or
- * leaving lets go (`onRelease`, also when the list goes away under it), and the "N new" pill floats
- * over its top while rows wait. A tap on the pill shows them (`onShowWaiting`).
+ * leaving lets go (`onRelease`, also when the list or what the finger is on goes away under it), and
+ * the "N new" pill floats over its top while rows wait. A tap on the pill shows them (`onShowWaiting`).
  */
 export function InboxHoldArea({
   waiting,
@@ -71,9 +71,26 @@ export function InboxHoldArea({
   // The list folding or closing mid-touch sends no touch end: let go then too.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => onRelease, []);
+  // The views under the fingers. One that goes (the answers of a card that changes) sends no touch end either: let go
+  // once none of them is left, so another finger still holds the rows.
+  const touched = useRef<HostInstance[]>([]);
+  const letGo = () => {
+    touched.current = [];
+    onRelease();
+  };
+  useEffect(() => {
+    if (touched.current.length > 0 && !touched.current.some((view) => view.isConnected)) letGo();
+  });
   const label = newLabel(waiting);
   return (
-    <View onTouchStart={onHold} onTouchEnd={onRelease} onTouchCancel={onRelease}>
+    <View
+      onTouchStart={({ target }) => {
+        if (typeof target === 'object') touched.current.push(target);
+        onHold();
+      }}
+      onTouchEnd={letGo}
+      onTouchCancel={letGo}
+    >
       {children}
       {waiting > 0 ? (
         <View style={styles.pillRow} pointerEvents="box-none">
