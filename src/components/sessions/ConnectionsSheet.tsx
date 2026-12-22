@@ -12,9 +12,10 @@
  */
 
 import { useMemo, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ConnectionsCopy } from '../../copy';
+import Modal from '../common/AppModal';
 import { recentDropCount, latestRoundTrip } from '../../machines/connectionHealthModel';
 import { machineName } from '../../machines/store';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';

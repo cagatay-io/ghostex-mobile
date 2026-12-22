@@ -6,8 +6,9 @@
 
 import { useMemo } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Modal from './AppModal';
 import { useFoldSheetMaxHeight } from './foldAvoidance';
 import { useModalSafeArea } from './modalSafeArea';
 

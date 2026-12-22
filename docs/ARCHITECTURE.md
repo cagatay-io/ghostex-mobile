@@ -57,6 +57,10 @@ Chat pill sheets belong to `NativeChatScreen`, not the composer: a live question
 a sheet is dismissing. On iOS, a Subagents or Resources pick opens its destination from the sheet's native
 dismissal callback, not a timed delay. Android dispatches the pick immediately.
 
+Every window takes `Modal` from `src/components/common/AppModal.tsx`, never from `react-native`. On iOS it lets only one
+window move at a time: the next one opens once the last has gone, and an outer one closes after those inside it. Two
+that move at once can leave an unseen window over the app that takes every tap. On Android it is React Native's `Modal`.
+
 ### Project file previews
 
 `DocsScreen` opens a Ghostex page as its page in the Web preview (`openComputerPage` in `src/docs/openComputerFile.ts`,

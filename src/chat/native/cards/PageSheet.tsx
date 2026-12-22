@@ -22,7 +22,6 @@ import {
   AppState,
   Image,
   Linking,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -30,6 +29,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Modal from '../../../components/common/AppModal';
 import { useModalSafeArea } from '../../../components/common/modalSafeArea';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';

@@ -14,8 +14,9 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Modal from '../common/AppModal';
 import { useFoldSheetMaxHeight } from '../common/foldAvoidance';
 import { useModalSafeArea } from '../common/modalSafeArea';
 import * as Clipboard from 'expo-clipboard';

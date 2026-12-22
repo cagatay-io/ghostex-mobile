@@ -6,9 +6,10 @@
 
 import { useMemo } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { GhostexStrokeWidth } from '../../theme/palette';
+import Modal from './AppModal';
 import { useFoldCardPlacement } from './foldAvoidance';
 import { useModalSafeArea } from './modalSafeArea';
 
