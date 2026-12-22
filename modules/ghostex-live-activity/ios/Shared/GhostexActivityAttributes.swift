@@ -71,8 +71,9 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
   public var state: GhostexAgentState
   /// Working: when the current stint began (`workingStartedAt`); finished: when the stint that ended began
   /// (`attention.workingStartedAt`; the row shows `finishedAt` − `startedAt`); waiting: since the agent waits
-  /// (`attention.enteredAt`). Required, so every row has its time.
-  public var startedAt: Date
+  /// (`attention.enteredAt`). Nil on an approval, a question or an error whose computer sends no time for it: the row
+  /// shows none. The key is always there; "" says there is no time.
+  public var startedAt: Date?
   /// When the turn ended. A row that has one but reads as another state than finished (its last message needs the user,
   /// or it failed) is in that state since then.
   public var finishedAt: Date?
@@ -96,7 +97,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
   public init(
     target: GhostexActivityTarget, agentName: String, agentIcon: String, agentTint: UInt32,
     project: String, state: GhostexAgentState,
-    startedAt: Date, finishedAt: Date? = nil, expiresAt: Date? = nil, hasQuestion: Bool? = nil,
+    startedAt: Date?, finishedAt: Date? = nil, expiresAt: Date? = nil, hasQuestion: Bool? = nil,
     computer: String? = nil, status: String? = nil, approval: GhostexActivityApproval? = nil, lastKnown: Bool? = nil,
     answerInTerminal: Bool? = nil
   ) {
@@ -130,7 +131,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     agentTint = try container.decode(UInt32.self, forKey: .agentTint)
     project = try container.decode(String.self, forKey: .project)
     state = try container.decode(GhostexAgentState.self, forKey: .state)
-    startedAt = try ActivityTime.decode(container, .startedAt)
+    startedAt = try ActivityTime.decodeOrNone(container, .startedAt)
     finishedAt = try ActivityTime.decodeIfPresent(container, .finishedAt)
     expiresAt = try ActivityTime.decodeIfPresent(container, .expiresAt)
     hasQuestion = try container.decodeIfPresent(Bool.self, forKey: .hasQuestion)
@@ -149,7 +150,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
     try container.encode(agentTint, forKey: .agentTint)
     try container.encode(project, forKey: .project)
     try container.encode(state, forKey: .state)
-    try container.encode(ActivityTime.text(startedAt), forKey: .startedAt)
+    try container.encode(startedAt.map(ActivityTime.text) ?? "", forKey: .startedAt)
     try container.encodeIfPresent(finishedAt.map(ActivityTime.text), forKey: .finishedAt)
     try container.encodeIfPresent(expiresAt.map(ActivityTime.text), forKey: .expiresAt)
     try container.encodeIfPresent(hasQuestion, forKey: .hasQuestion)
@@ -335,7 +336,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     content.answers = nil
     content.agents = agents.map { row in
       var row = row
-      row.startedAt = .distantPast
+      row.startedAt = nil
       row.finishedAt = nil
       row.expiresAt = nil
       return row
@@ -795,6 +796,11 @@ enum ActivityTime {
       throw DecodingError.dataCorruptedError(forKey: key, in: container, debugDescription: "Not an ISO 8601 time: \(text)")
     }
     return date
+  }
+
+  /// A time whose key is required and whose text is "" where there is none.
+  static func decodeOrNone<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, _ key: Key) throws -> Date? {
+    try container.decode(String.self, forKey: key).isEmpty ? nil : decode(container, key)
   }
 
   static func decodeIfPresent<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, _ key: Key) throws -> Date? {

@@ -11,10 +11,12 @@
  * `attention.kind` (`finished` or `needsInput`). A waiting row says "has a question" when the session has an open
  * question card (`awaitingAnswer`, read only from a computer whose summary announces it in `capabilities`) or a
  * counted pending question (`pendingQuestionCount`). The Live Activity runs only when every computer with agents
- * sends these start times and `attention.kind`; `computersNeedingUpdate` names the ones that do not. A waiting agent
- * without `attention.enteredAt` is counted but gets no row: no row without its time. Likewise a finished agent
- * without `attention.workingStartedAt`, which a current computer leaves out when the attention came from idle (also
- * after an acknowledgement): no row, since its duration is unknown, but its computer is current.
+ * sends these start times and `attention.kind`; `computersNeedingUpdate` names the ones that do not. An approval or a
+ * question without `attention.enteredAt` (an approval that stands only on the agent's screen, a question of a session
+ * whose turn is over and read) gets its row without a time: `startedAt` '', after the timed rows of its state; no time
+ * is invented. Another waiting or failed agent without it is counted, in "+N more" too, but gets no row. Likewise a
+ * finished agent without `attention.workingStartedAt`, which a current computer leaves out when the attention came from
+ * idle (also after an acknowledgement): no row, since its duration is unknown, but its computer is current.
  *
  * The computer drops `attention` once a finished session is acknowledged on any device, so the app remembers every
  * finished event it has seen (`FinishedMemory`) and keeps it a row candidate for its 2 minutes. The memory lives
@@ -113,7 +115,10 @@ export type LiveActivityRow = {
   agentTint: number;
   project: string;
   state: LiveActivityAgentState;
-  /** Working: since the stint began; waiting: since the agent waits; finished: when its last stint began. */
+  /**
+   * Working: since the stint began; waiting: since the agent waits; finished: when its last stint began. '' on an
+   * approval, a question or an error whose computer sends no time for it: the row shows none.
+   */
   startedAt: string;
   finishedAt?: string;
   expiresAt?: string;
@@ -418,10 +423,12 @@ export function candidateFor(
 
   if (attention || session.awaitingApproval) {
     const since = hostTime(session.attentionEnteredAt);
-    if (!routable || since === null) return { state: 'waiting', status, shown: null };
-    const row: LiveActivityRow = { ...base, state: 'waiting', startedAt: isoTime(since) };
+    // An approval or a question keeps its row without a time, in the form of `boardRowFor`.
+    const timeless = since === null && (status === 'approval' || status === 'question');
+    if (!routable || (since === null && !timeless)) return { state: 'waiting', status, shown: null };
+    const row: LiveActivityRow = { ...base, state: 'waiting', startedAt: since === null ? '' : isoTime(since) };
     if (question) row.hasQuestion = true;
-    return { state: 'waiting', status, shown: { row, sortTime: since, sessionName } };
+    return { state: 'waiting', status, shown: { row, sortTime: since ?? Number.POSITIVE_INFINITY, sessionName } };
   }
 
   if (session.activity === 'working') {
@@ -521,13 +528,16 @@ export function maskedContentState(
  * less than 2 minutes ago, over all given computers, without the finished threads of a coordinator
  * (`isFinishedThread`). `counts` hold every working and waiting agent (finished
  * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle and the agents that
- * finished longer ago excluded; `moreCount` the candidates without a row, including a candidate whose identifiers cannot be routed (outside the id pattern) or whose start the summary
- * does not give, which is counted but never given a row. The finished agents come from `memory`, which this call
+ * finished longer ago excluded; `moreCount` the candidates without a row, including one whose
+ * identifiers cannot be routed (outside the id pattern) or, neither approval nor question, whose start the summary does
+ * not give: counted, never given a row. An open question of a resting session has its row and is in `statusCounts`, but
+ * not in `counts`. The finished agents come from `memory`, which this call
  * updates with what the summaries show; without one, only the finishes the summaries still show count.
  * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
  * `approvals`: the app's own requests (`approvalKey`); an approval row without one carries no request, so its
  * Approve/Deny pause. A computer read longer ago than the stale interval while another shown computer is current is
- * named in `staleComputers` and its rows are `lastKnown`.
+ * named in `staleComputers` and its rows are `lastKnown`; one that shows only questions of resting sessions has
+ * `lastKnown` rows too, but leaves the data time and `staleComputers` as they are.
  */
 export function buildContentState(
   sources: readonly ActivitySource[],
@@ -557,6 +567,11 @@ export function buildContentState(
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
   const machinesShown = new Set<string>();
+  /**
+   * The computers with an open question of a resting session. Without an agent in `machinesShown` too, such a computer
+   * names its rows but does not decide the data time, which would make the whole content old.
+   */
+  const machinesAsking = new Set<string>();
   /** The remembered finishes the summaries still show as unread. */
   const unread = new Set<string>();
   for (const source of sources) {
@@ -585,10 +600,16 @@ export function buildContentState(
       // Working, waiting or in another attention: a finish remembered for this session is over.
       if (candidate !== null || session.activity === 'attention') memory.delete(key);
       if (candidate === null) {
-        if (agentNameOf(session, source.summary.agents).length > 0) {
-          const status = boardStatusOf(session, source.summary.capabilities);
+        const resting = boardRowFor(source.machineId, session, source.summary.capabilities, source.summary.agents);
+        if (resting?.status === 'question') {
+          // Its turn is over and read, its question still open: a row, but not in `counts`, which start and end the
+          // activity. The question is a new wait, so a finish remembered for the session is over.
+          memory.delete(key);
+          candidates.push({ state: 'waiting', ...resting });
+          machinesAsking.add(source.machineId);
+        } else if (resting !== null && resting.status !== 'finished') {
           // A finished agent that is no candidate finished longer ago than it counts (`finishedCountsUntil`).
-          if (status !== 'finished') countStatus(status);
+          countStatus(resting.status);
         }
         continue;
       }
@@ -606,6 +627,16 @@ export function buildContentState(
     }
   }
   const stale = staleMachines(machinesRead, machinesShown, now);
+  const dataTime = dataTimeOf(machinesRead, machinesShown, now);
+  /** The computers whose rows say "last known": the stale ones, and an old one that only asks beside current data. */
+  const lastKnown = new Set(stale);
+  if (stale.size > 0 || now - dataTime <= STALE_AFTER_MS) {
+    for (const machineId of machinesAsking) {
+      if (!machinesShown.has(machineId) && now - (machinesRead.get(machineId) ?? now) > STALE_AFTER_MS)
+        lastKnown.add(machineId);
+    }
+  }
+  const machinesWithRows = new Set([...machinesShown, ...machinesAsking]).size;
   for (const candidate of candidates) countStatus(candidate.status);
   const rows = candidates
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
@@ -617,17 +648,18 @@ export function buildContentState(
         agentName: leadingName(shown, showSessionNames),
         project: hideProjectNames ? '' : shown.row.project,
       };
-      const name = machinesShown.size > 1 ? truncateName(computerName(shown.row.target.machineId)) : '';
+      const old = lastKnown.has(row.target.machineId);
+      const name = machinesWithRows > 1 || old ? truncateName(computerName(row.target.machineId)) : '';
       if (name.length > 0) row.computer = name;
       const entry =
         row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
       Object.assign(row, approvalFields(entry));
-      if (stale.has(row.target.machineId)) row.lastKnown = true;
+      if (old) row.lastKnown = true;
       return row;
     });
   const agents = cutNames ? cutRowNames(rows) : rows;
   const content: LiveActivityContentState = {
-    updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
+    updatedAt: new Date(dataTime).toISOString(),
     counts,
     agents,
     moreCount: candidates.length - agents.length,
