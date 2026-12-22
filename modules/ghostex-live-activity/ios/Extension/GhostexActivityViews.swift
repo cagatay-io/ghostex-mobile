@@ -444,9 +444,12 @@ struct ApprovalCardBody: View {
   /// "Not sent: Approve" stands on a line of its own above the buttons; without the room for one (the expanded island)
   /// "Not sent" stands beside the name.
   var failureLine = true
+  /// What the "Terminal view" card says in the command's place.
+  var terminalHint = TerminalCard.hint
 
   var body: some View {
-    let lines = CommandLayout.cardLines(session, part: part, size: 11, width: width, room: room)
+    let lines = CommandLayout.cardLines(
+      session, part: part, size: 11, width: width, room: room, terminalHint: terminalHint)
     var commandPalette = palette
     commandPalette.secondary = commandColor
     let answer = session.answer
@@ -487,11 +490,11 @@ struct ExpandedIsland {
   var horizontalPadding: CGFloat { duo ? 16 : 20 }
   var contentWidth: CGFloat { width - 2 - 2 * horizontalPadding }
 
-  /// No "Terminal view" card here: no picture of it is approved at the widths iOS gives the expanded islands, so such
-  /// an approval stays a "Needs you" row, as before.
   var plan: GhostexBoardPlan {
-    GhostexBoardPlan(board: board, surface: duo ? .duoExpanded : .expanded, place: place, controls: actions.controls) {
-      command in
+    GhostexBoardPlan(
+      board: board, surface: duo ? .duoExpanded : .expanded, place: place, controls: actions.controls,
+      terminalCards: true
+    ) { command in
       CommandLayout.parts(command, size: 11, width: contentWidth, room: Self.commandRoom).count
     }
   }
@@ -583,7 +586,9 @@ struct ExpandedIsland {
         session: session, part: part, page: plan.page, width: contentWidth, room: Self.commandRoom,
         row: rowStyle(.islandCard, island: island),
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
-        actions: actions, topPadding: 2, failureLine: false)
+        actions: actions, topPadding: 2, failureLine: false,
+        // Counts on a line of their own leave the "Terminal view" card one line; the Duo's head holds them all.
+        terminalHint: duo || inlineCounts ? TerminalCard.hint : TerminalCard.shortHint)
     case .rows(let active, _):
       VStack(spacing: 0) {
         ForEach(Array(active.enumerated()), id: \.offset) { _, session in

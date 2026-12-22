@@ -256,13 +256,14 @@ enum CommandLayout {
     }.parts(room)
   }
 
-  /// The lines `part` of a card's text area shows for `session`: of its command, or, on the "Terminal view" card, the
-  /// card's two sentences, wrapped as a command is.
-  static func cardLines(_ session: GhostexBoardSession, part: Int, size: CGFloat, width: CGFloat, room: GhostexCommandRoom)
-    -> [GhostexCommandLine]
-  {
+  /// The lines `part` of a card's text area shows for `session`: of its command, or, on the "Terminal view" card,
+  /// `terminalHint`, wrapped as a command is.
+  static func cardLines(
+    _ session: GhostexBoardSession, part: Int, size: CGFloat, width: CGFloat, room: GhostexCommandRoom,
+    terminalHint: String = TerminalCard.hint
+  ) -> [GhostexCommandLine] {
     if session.hasTerminalCard {
-      return parts(TerminalCard.hint, size: size, width: width, room: GhostexCommandRoom(lines: 8, start: 0))[0]
+      return parts(terminalHint, size: size, width: width, room: GhostexCommandRoom(lines: 8, start: 0))[0]
     }
     let parts = parts(session.approval?.shownText ?? "", size: size, width: width, room: room)
     return parts[min(part, parts.count - 1)]
@@ -557,7 +558,9 @@ enum BoardIntent: Equatable {
 /// The "Terminal view" card's words, the approved mockup's: why there are no Approve or Deny (in the command's place
 /// and style) and its one button, which opens the session's terminal (`view=terminal`).
 enum TerminalCard {
-  static let hint = "No Approve or Deny for this request.\nAnswer it in the session's terminal."
+  static let hint = "No Approve or Deny for this request.\n" + shortHint
+  /// Where the counts leave the card one line (the expanded island).
+  static let shortHint = "Answer it in the session's terminal."
   static let button = "Terminal view"
 }
 
