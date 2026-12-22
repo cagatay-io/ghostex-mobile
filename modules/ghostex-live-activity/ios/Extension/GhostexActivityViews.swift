@@ -263,11 +263,17 @@ struct LockRow: View {
       clock.column(session, size: 11, width: 28, palette: palette).gxTag("time")
     }
     .frame(height: style.height)
-    .accessibilityElement(children: .combine)
-    // A row without a session to open (a computer the phone is not paired with) says nothing.
-    .accessibilityHint(session.deepLink == nil ? Text(verbatim: "") : Text("Opens this session"))
     .gxTag("row")
-    .modifier(SessionLink(session: session))
+  }
+}
+
+extension View {
+  /// This opens `session` on a tap and is one element for VoiceOver, which says so. A row without a session to open (a
+  /// computer the phone is not paired with) says nothing.
+  func opens(_ session: GhostexBoardSession) -> some View {
+    accessibilityElement(children: .combine)
+      .accessibilityHint(session.deepLink == nil ? Text(verbatim: "") : Text("Opens this session"))
+      .modifier(SessionLink(session: session))
   }
 }
 
@@ -383,6 +389,7 @@ struct LockScreenBoard: View {
             LockRow(
               session: session, style: .regular, position: nil, clock: clock, palette: palette,
               answer: locked ? nil : session.unconfirmedAnswer)
+              .opens(session)
           }
         }
         .gxTag("rows")
@@ -440,14 +447,19 @@ struct ApprovalCardBody: View {
     let answer = session.answer
     let sending = answer?.state == .sending
     return VStack(alignment: .leading, spacing: 0) {
-      LockRow(
-        session: session, style: row, position: page.positionLabel, clock: clock, palette: palette,
-        answer: sending || air == 0 ? answer : nil)
-      CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: commandPalette)
-        .opacity(sending ? palette.restingCommand : 1)
-        .padding(.top, 1)
-        // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
-        .privacySensitive()
+      // One link: the name's line alone is lower than the 28 pt a tap needs.
+      VStack(alignment: .leading, spacing: 0) {
+        LockRow(
+          session: session, style: row, position: page.positionLabel, clock: clock, palette: palette,
+          answer: sending || air == 0 ? answer : nil)
+        CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: commandPalette)
+          .opacity(sending ? palette.restingCommand : 1)
+          .padding(.top, 1)
+          // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
+          .privacySensitive()
+      }
+      .gxTag("ab-link")
+      .opens(session)
       Color.clear
         .frame(height: air)
         .overlay(alignment: .bottomLeading) {
@@ -591,6 +603,7 @@ struct ExpandedIsland {
           LockRow(
             session: session, style: rowStyle(duo ? Self.duoRow : .island, island: island), position: nil, clock: clock,
             palette: palette, answer: session.unconfirmedAnswer)
+            .opens(session)
         }
       }
       .gxTag("rows")

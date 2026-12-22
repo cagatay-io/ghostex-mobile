@@ -269,14 +269,15 @@ struct GridRowView: View {
   }
 }
 
-/// A row opens its session; a question row its question card. A row without a session to open (the file of the version
-/// before names none) is one VoiceOver element too.
+/// A row opens its session, a question row its question card, and on an approval card the name with the command its
+/// session: a tap counts anywhere in it, also between the texts. Without a session to open (the file of the version
+/// before names none) it is one VoiceOver element too.
 struct SessionLink: ViewModifier {
   let session: GhostexBoardSession
 
   func body(content: Content) -> some View {
     if let url = session.deepLink {
-      Link(destination: url) { content }
+      Link(destination: url) { content.contentShape(Rectangle()) }
     } else {
       content.accessibilityElement(children: .combine)
     }
@@ -333,7 +334,7 @@ struct PositionLabel: View {
 }
 
 /// A Lock-Screen-style row, used in the widgets' approval cards: mark, name (+ project), state flush right
-/// against a fixed time column.
+/// against a fixed time column. The card links it together with its command.
 struct LineRowView: View {
   struct Style {
     var height: CGFloat
@@ -400,7 +401,6 @@ struct LineRowView: View {
     }
     .frame(height: style.height)
     .gxTag("row")
-    .modifier(SessionLink(session: session))
   }
 }
 
@@ -710,16 +710,20 @@ struct MediumBoard: View {
     let answer = session.answer
     let sending = answer?.state == .sending
     VStack(alignment: .leading, spacing: 2) {
-      LineRowView(
-        session: session,
-        style: LineRowView.Style(
-          height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
-          timeSize: 11, timeWidth: 28, rowWidth: 314),
-        position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting), palette: palette,
-        answer: sending ? answer : nil)
-      CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
-        .opacity(sending ? palette.restingCommand : 1)
-        .padding(.top, 1)
+      VStack(alignment: .leading, spacing: 2) {
+        LineRowView(
+          session: session,
+          style: LineRowView.Style(
+            height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12,
+            stateLine: 15, timeSize: 11, timeWidth: 28, rowWidth: 314),
+          position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting),
+          palette: palette, answer: sending ? answer : nil)
+        CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
+          .opacity(sending ? palette.restingCommand : 1)
+          .padding(.top, 1)
+      }
+      .gxTag("ab-link")
+      .modifier(SessionLink(session: session))
       Spacer(minLength: 0)
       CardButtons(page: page, style: .medium, palette: palette, actions: actions)
         .failureLine(sending ? nil : answer, reach: 2, palette: palette)
@@ -851,17 +855,21 @@ struct LargeBoard: View {
     let answer = session.answer
     let sending = answer?.state == .sending
     VStack(alignment: .leading, spacing: 0) {
-      LineRowView(
-        session: session,
-        style: LineRowView.Style(
-          height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
-          stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
-        position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }), palette: palette,
-        answer: sending ? answer : nil)
-      CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
-        .opacity(sending ? palette.restingCommand : 1)
-        .padding(.top, 3)
-        .padding(.bottom, Self.airAbove)
+      VStack(alignment: .leading, spacing: 0) {
+        LineRowView(
+          session: session,
+          style: LineRowView.Style(
+            height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
+            stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
+          position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }),
+          palette: palette, answer: sending ? answer : nil)
+        CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
+          .opacity(sending ? palette.restingCommand : 1)
+          .padding(.top, 3)
+      }
+      .gxTag("ab-link")
+      .modifier(SessionLink(session: session))
+      .padding(.bottom, Self.airAbove)
       CardButtons(page: page, style: .regular, palette: palette, actions: actions)
         .failureLine(sending ? nil : answer, reach: 3, palette: palette)
     }
