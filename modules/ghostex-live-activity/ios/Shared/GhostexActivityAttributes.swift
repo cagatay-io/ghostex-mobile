@@ -71,6 +71,8 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
   /// (`attention.workingStartedAt`; the row shows `finishedAt` − `startedAt`); waiting: since the agent waits
   /// (`attention.enteredAt`). Required, so every row has its time.
   public var startedAt: Date
+  /// When the turn ended. A row that has one but reads as another state than finished (its last message needs the user,
+  /// or it failed) is in that state since then.
   public var finishedAt: Date?
   public var expiresAt: Date?
   /// True on a waiting row with a pending question: it says "has a question".
@@ -204,19 +206,21 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case updatedAt, counts, agents, moreAgents, moreCount, statusCounts, staleComputers, place
+    case updatedAt, counts, agents, moreAgents, moreCount, hiddenCount, statusCounts, staleComputers, place
   }
 
   /// Reads a computer's `moreAgents` (the rows after its first four) after `agents`, and hides only the candidates
-  /// without any row: `moreCount` minus those rows, never below 0. Without the key everything reads as before. Writing
-  /// puts every row into `agents` with the hidden count, the form the app's own content has.
+  /// without any row: `hiddenCount`, which a computer sends where `moreAgents` holds rows its `moreCount` does not count,
+  /// else `moreCount` minus those rows, never below 0. Without the keys everything reads as before. Writing puts every
+  /// row into `agents` with the hidden count, the form the app's own content has.
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     updatedAt = try ActivityTime.decode(container, .updatedAt)
     counts = try container.decode(GhostexActivityCounts.self, forKey: .counts)
     let more = try container.decodeIfPresent([GhostexActivityRow].self, forKey: .moreAgents) ?? []
     agents = try container.decode([GhostexActivityRow].self, forKey: .agents) + more
-    moreCount = max(0, (try container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0) - more.count)
+    let hidden = try container.decodeIfPresent(Int.self, forKey: .hiddenCount)
+    moreCount = max(0, try hidden ?? (container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0) - more.count)
     statusCounts = try container.decodeIfPresent([String: Int].self, forKey: .statusCounts)
     staleComputers = try container.decodeIfPresent([GhostexActivityStaleComputer].self, forKey: .staleComputers)
     place = try container.decodeIfPresent(GhostexActivityPlace.self, forKey: .place)

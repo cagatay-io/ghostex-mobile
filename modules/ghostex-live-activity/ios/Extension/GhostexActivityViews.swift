@@ -16,35 +16,29 @@ import WidgetKit
 
 extension GhostexActivityContent {
   /// The board this content shows at `now`. Content from a computer or an older app has only the three-valued `state`
-  /// and `counts`: its waiting rows read as waiting (or a question). A finished row reads as finished, also from a
-  /// computer that sends it as waiting, until its `expiresAt` (its 2 minutes after the finish) and as idle at or after
-  /// it, or without one, so it is no longer drawn on the Lock Screen or in the island. The header counts stay the
-  /// content's: `counts` leave finished agents out; `statusCounts` count a finished row under `finished`, or under the
-  /// status it was sent with where the sender has no such count, so each finished row past its window is taken out of
-  /// there again. `moreCount` (rows the producer cut for the 4 KB limit or could not give a row) stays on the board, so the
+  /// and `counts`: its waiting rows read as waiting (or a question). Where a row has a `status`, that is its state,
+  /// also for a turn that is over: one whose last message needs the user waits, since it finished, until new content
+  /// arrives. A finished row reads as finished until its `expiresAt` (its 2 minutes after the finish) and as idle at or
+  /// after it, or without one, so it is no longer drawn on the Lock Screen or in the island. The header counts stay the
+  /// content's: `counts` leave finished agents out; `statusCounts` count them under `finished`, so each finished row
+  /// past its window is taken out of there again. `moreCount` (rows the producer cut for the 4 KB limit or could not give a row) stays on the board, so the
   /// last list page names them ("+N more"). The expiry applies only to finished rows the content carries: a finished
   /// agent the producer already cut into `moreCount`, or counted without a row, has no `expiresAt` here, so "+N more"
   /// and the app's counts keep it until new content arrives.
   func board(isStale: Bool, now: Date) -> GhostexBoard {
-    var expiredCounted: [GhostexSessionStatus: Int] = [:]
-    let countsFinished = statusCounts?[GhostexSessionStatus.finished.rawValue] != nil
+    var expired = 0
     let sessions = agents.map { row -> GhostexBoardSession in
-      let sent = row.status.flatMap(GhostexSessionStatus.init(rawValue:))
-      var status = sent ?? {
+      var status = row.status.flatMap(GhostexSessionStatus.init(rawValue:)) ?? {
         switch row.state {
         case .working: return .working
         case .waiting: return row.asksQuestion ? .question : .waiting
         case .finished: return .finished
         }
       }()
-      if row.state == .finished {
-        if status == .waiting { status = .finished }
-        if row.expiresAt.map({ now < $0 }) != true {
-          if let counted = status == .finished && countsFinished ? status : sent {
-            expiredCounted[counted, default: 0] += 1
-          }
-          status = .idle
-        }
+      let since = status == .finished ? row.startedAt : row.finishedAt ?? row.startedAt
+      if status == .finished, row.expiresAt.map({ now < $0 }) != true {
+        expired += 1
+        status = .idle
       }
       let approval = row.approval.map {
         GhostexApprovalRequest(
@@ -52,15 +46,16 @@ extension GhostexActivityContent {
       }
       return GhostexBoardSession(
         machineId: row.target.machineId, sessionId: row.target.sessionId, name: row.agentName, icon: row.agentIcon,
-        tint: row.agentTint, project: row.project, computer: row.computer, status: status, since: row.startedAt,
+        tint: row.agentTint, project: row.project, computer: row.computer, status: status, since: since,
         lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil,
         answerInTerminal: status == .approval && row.answerInTerminal == true)
     }
     var counts: [GhostexSessionStatus: Int] = [:]
     if let statusCounts {
       for status in GhostexSessionStatus.allCases where status.isActive {
-        counts[status] = max(0, (statusCounts[status.rawValue] ?? 0) - expiredCounted[status, default: 0])
+        counts[status] = max(0, statusCounts[status.rawValue] ?? 0)
       }
+      counts[.finished] = max(0, (counts[.finished] ?? 0) - expired)
     } else {
       counts[.working] = self.counts.working
       counts[.waiting] = self.counts.waiting

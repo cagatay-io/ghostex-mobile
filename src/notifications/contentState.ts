@@ -191,7 +191,10 @@ export function boardStatusOf(session: GhostexSession, capabilities: GhostexSumm
   }
   if (dot === 'failed') return 'error';
   if (dot === 'working') return 'working';
-  if (dot === 'attention') return session.attentionKind === 'finished' ? 'finished' : 'waiting';
+  if (dot === 'attention') {
+    // A finished turn whose last message needs the user waits, as the Sessions list groups it.
+    return session.attentionKind === 'finished' && !session.attentionHandoverNeedsYou ? 'finished' : 'waiting';
+  }
   return 'idle';
 }
 
@@ -252,6 +255,17 @@ type RememberedFinish = { machineId: string; candidate: Extract<Candidate, { sta
  * memory only: an app restart forgets it.
  */
 export type FinishedMemory = Map<string, RememberedFinish>;
+
+/** A finish the user has read: nothing waits for the user any more, also where the last message asked for them. */
+function readFinish(finish: RememberedFinish['candidate']): RememberedFinish['candidate'] {
+  if (finish.status !== 'waiting') return finish;
+  const { shown } = finish;
+  return {
+    ...finish,
+    status: 'finished',
+    shown: shown === null ? null : { ...shown, row: { ...shown.row, status: 'finished' } },
+  };
+}
 
 /** Cuts by code points, so a four-byte character is never split into half a surrogate pair. */
 function truncateName(value: string): string {
@@ -377,10 +391,8 @@ export function candidateFor(
   const sessionName = truncateName(session.displayTitle);
   const routable = TARGET_ID.test(machineId) && TARGET_ID.test(session.sessionId);
 
-  if (attention && session.attentionKind === 'finished' && !waitsOnUser) {
-    const until = finishedCountsUntil(session);
-    // Only agents that finished less than 2 minutes ago are candidates.
-    if (until === null || now >= until) return null;
+  const until = attention && session.attentionKind === 'finished' && !waitsOnUser ? finishedCountsUntil(session) : null;
+  if (until !== null && now < until) {
     const finishedAt = until - FINISHED_ROW_MS;
     const workStart = hostTime(session.attentionWorkingStartedAt);
     if (!routable || workStart === null || workStart > finishedAt)
@@ -394,6 +406,8 @@ export function candidateFor(
     };
     return { state: 'finished', status, shown: { row, sortTime: finishedAt, sessionName }, finishedAt };
   }
+  // Finished longer ago: no candidate, unless its last message needs the user; then it waits since its finish.
+  if (attention && session.attentionKind === 'finished' && !waitsOnUser && status !== 'waiting') return null;
 
   if (attention || session.awaitingApproval) {
     const since = hostTime(session.attentionEnteredAt);
@@ -495,6 +509,8 @@ export function buildContentState(
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
   const machinesShown = new Set<string>();
+  /** The remembered finishes the summaries still show as unread. */
+  const unread = new Set<string>();
   for (const source of sources) {
     machinesRead.set(source.machineId, source.loadedAt);
     for (const session of source.summary.sessions) {
@@ -513,6 +529,9 @@ export function buildContentState(
       );
       if (candidate?.state === 'finished') {
         memory.set(key, { machineId: source.machineId, candidate });
+        unread.add(key);
+        // One whose last message needs the user waits from its finish on, so the activity stays as for any other wait.
+        if (candidate.status === 'waiting') counts.waiting += 1;
         continue;
       }
       // Working, waiting or in another attention: a finish remembered for this session is over.
@@ -534,7 +553,7 @@ export function buildContentState(
   for (const [key, { machineId, candidate }] of memory) {
     if (now - candidate.finishedAt >= FINISHED_ROW_MS) memory.delete(key);
     else if (machinesRead.has(machineId)) {
-      candidates.push(candidate);
+      candidates.push(unread.has(key) ? candidate : readFinish(candidate));
       machinesShown.add(machineId);
     }
   }
