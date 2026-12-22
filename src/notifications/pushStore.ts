@@ -12,7 +12,8 @@
  * no registration, counts as one whose pushes the app does not count on (Settings says so) and is looked at again at
  * the next occasion, while a removal of the token still goes to it. One that lists only the first cannot send through
  * Apple and is asked to remove what it holds, also while it is hidden, the permission is missing or Apple gives no
- * token; it counts the same way. A hidden computer that still holds the registration of an app version from before
+ * token; it counts the same way, and the app remembers it as too old (`noteOlderPush`), for the card that asks to
+ * update it. A hidden computer that still holds the registration of an app version from before
  * Apple's token gets the new one once in its place. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
  * nor what the computer before confirmed, and is registered anew, a hidden one once it is shown again.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
@@ -37,7 +38,7 @@ import { onPairingChanged } from '../machines/pairingEpoch';
 import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
 import { handleBackgroundPush } from './backgroundPush';
-import { pushAccepted, recordPushShownByIos, useAttentionFeedStore } from './feedStore';
+import { noteOlderPush, pushAccepted, recordPushShownByIos, useAttentionFeedStore } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
   expoPermission,
@@ -339,6 +340,8 @@ export function initPushNotifications(): void {
   // as well, once the new record is there.
   const changing = new Map<string, ReturnType<typeof savedComputer>>();
   const pairingChanged = (id: string): void => {
+    // What the computer before said about its Ghostex says nothing about this one.
+    noteOlderPush(id, false);
     const machine = savedComputer(id);
     if (machine !== undefined) registration.pairingChanged({ id, label: machineDisplayLabel(machine) });
   };
@@ -366,7 +369,11 @@ export function initPushNotifications(): void {
     if (next === 'active') sync();
   });
   // A link's handshake settles what its computer offers (also after Ghostex there was updated): a pass registers by
-  // it now instead of at the next occasion, so a computer that takes separate choices gets them.
-  onChatLinkHandshake(() => sync());
+  // it now instead of at the next occasion, so a computer that takes separate choices gets them. It also says whether
+  // that Ghostex is too old to push through Apple.
+  onChatLinkHandshake((machine, capabilities) => {
+    noteOlderPush(machine.id, !capabilities.includes(PUSH_RELAY_ALERTS_CAPABILITY));
+    sync();
+  });
   sync();
 }

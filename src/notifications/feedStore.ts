@@ -134,6 +134,12 @@ type AttentionFeedState = {
    */
   pushComputers: readonly string[] | null;
   /**
+   * The saved computers whose last answer in this launch came from a Ghostex that cannot push through Apple
+   * (`noteOlderPush`): their endpoint does not list `pushRelayAlerts`, or they are too old for the feed itself. A
+   * computer that has not answered yet is not here, one that answered stays while it cannot be reached or is hidden.
+   */
+  olderPushComputers: readonly string[];
+  /**
    * Per computer: the sessions it lists as closed, read for the attention list when it shows sessions its session
    * list does not hold (`endedCandidates`), the last good read kept through a failed one (`readClosedSessions`); a
    * Done or Failed session reads "Ended" only when it is here.
@@ -147,6 +153,7 @@ export const useAttentionFeedStore = create<AttentionFeedState>()(() => ({
   feeds: {},
   permission: null,
   pushComputers: null,
+  olderPushComputers: [],
   closed: {},
   restores: {},
 }));
@@ -494,6 +501,19 @@ export function pushAccepted(machineId: string, holds: boolean): void {
   announcedEvents.whenLoaded(() => {
     announcedEvents.setPushAccepted(machineId, holds);
     showPushComputers();
+  });
+}
+
+/**
+ * What a computer's answer said about its Ghostex: too old to push through Apple (`olderPushComputers`), or not. An
+ * answer that comes after the computer was removed is not kept.
+ */
+export function noteOlderPush(machineId: string, older: boolean): void {
+  const known = useAttentionFeedStore.getState().olderPushComputers;
+  if (known.includes(machineId) === older) return;
+  if (older && !useMachinesStore.getState().machines.some((machine) => machine.id === machineId)) return;
+  useAttentionFeedStore.setState({
+    olderPushComputers: older ? [...known, machineId] : known.filter((id) => id !== machineId),
   });
 }
 
@@ -854,6 +874,7 @@ const source = new FeedEventSource({
     const previous = useAttentionFeedStore.getState().feeds[machineId];
     // Rows already read stay visible under the notice that the computer cannot be reached now.
     setFeed(machineId, { ...previous, status: outcome.reason, rows: previous?.rows ?? [] });
+    if (outcome.reason === 'legacy') noteOlderPush(machineId, true);
   },
   onNewRows: (machineId, rows) => {
     const events = rows
@@ -1564,6 +1585,7 @@ export function initAttentionNotifications(): void {
   useMachinesStore.subscribe(() => {
     const saved = new Set(useMachinesStore.getState().machines.map((machine) => machine.id));
     for (const id of [...heldByChoice.keys()]) if (!saved.has(id)) dropHeld(id);
+    for (const id of useAttentionFeedStore.getState().olderPushComputers) if (!saved.has(id)) noteOlderPush(id, false);
     keepKnownComputers();
     const ids = new Set(enabledMachines(useMachinesStore.getState()).map((machine) => machine.id));
     const feeds = useAttentionFeedStore.getState().feeds;
