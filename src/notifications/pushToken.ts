@@ -13,6 +13,12 @@
  * A computer that offers push but not through Apple (an older Ghostex) is asked to remove what it holds, so nothing
  * goes on through another service; once its Ghostex offers it, the next pass registers.
  *
+ * An entry paired with another computer, or whose address was edited, may mean another computer (`pairingChanged`):
+ * the key shared with the one before is deleted, nothing it confirmed or still answers counts, and the entry is
+ * registered anew with a new key. The computer before is no longer reachable through the entry: it keeps its
+ * registration, and what it still sends shows fixed words. The app cannot tell the same computer at a new address
+ * from another one, so its notifications come with fixed words, too, until it took the new registration.
+ *
  * `kinds` are the finished, waiting and error switches: the computer pushes no kind that is off.
  * `deviceId` is the pairing device id of a computer paired by QR code (none for one added by SSH), so unpairing the
  * phone on that computer can delete its token; a pairing id the route does not take is left out (logged, without
@@ -284,6 +290,10 @@ export class PushTokenRegistration {
   private readonly blocked = new Map<string, 'unsupported' | 'legacy'>();
   /** Computers the person removes in this launch, from the start of their removal: no pass sends them anything. */
   private readonly removed = new Set<string>();
+  /** Per computer, how often its entry came to mean another one: a request begun before the last time is not its own. */
+  private readonly pairings = new Map<string, number>();
+  /** Computers whose key in the keychain is the one of the computer their entry meant before: it goes to nobody. */
+  private readonly foreignKeys = new Set<string>();
   /** The registration a pass handed to a computer's link and that is not answered yet; it settles with the answer. */
   private registering: { id: string; answered: Promise<unknown> } | null = null;
   private running: Promise<void> | null = null;
@@ -369,10 +379,7 @@ export class PushTokenRegistration {
     waiting = false;
     timer.cancel();
     // A key iOS did not delete opens nothing but this computer's own notifications, so the removal goes on.
-    await this.deps.forgetPairingKey(machine.id).catch(() => {
-      // iOS's own error text stays out of the app log.
-      this.deps.log(`${machine.label}: its notification key was not deleted from this phone`);
-    });
+    await this.forgetKey(machine);
     if (outcome === null) {
       const seconds = REMOVAL_WAIT_MS / 1000;
       this.deps.log(
@@ -386,8 +393,38 @@ export class PushTokenRegistration {
     }
   }
 
+  /**
+   * The entry of `machine` may mean another computer now (paired with another one, or its address edited): what the
+   * computer before confirmed and an answer it still gives count no more, and the key shared with it is deleted, so
+   * the next registration makes a new one. Asks nothing by itself.
+   */
+  pairingChanged(machine: { id: string; label: string }): void {
+    // Removing the computer deletes its key itself.
+    if (this.removed.has(machine.id)) return;
+    this.pairings.set(machine.id, (this.pairings.get(machine.id) ?? 0) + 1);
+    this.taken.delete(machine.id);
+    this.blocked.delete(machine.id);
+    this.deps.accepted(machine.id, false);
+    this.deps.splitSupported(machine.id, true);
+    void this.forgetKey(machine);
+  }
+
+  /** Deletes the key shared with `machine`; until iOS did, `request` sends none. */
+  private async forgetKey(machine: { id: string; label: string }): Promise<void> {
+    this.foreignKeys.add(machine.id);
+    try {
+      await this.deps.forgetPairingKey(machine.id);
+      this.foreignKeys.delete(machine.id);
+    } catch {
+      this.foreignKeys.add(machine.id);
+      // iOS's own error text stays out of the app log.
+      this.deps.log(`${machine.label}: its notification key was not deleted from this phone`);
+    }
+  }
+
   private async pass(): Promise<void> {
     const machines = this.deps.machines();
+    const pairings = new Map(this.pairings);
     // A hidden or removed computer gets the token again when it is shown again; a hidden one that took a removal is
     // not asked for it again.
     for (const [id, taken] of [...this.taken]) {
@@ -400,6 +437,7 @@ export class PushTokenRegistration {
     for (const machine of machines) {
       if (machine.hidden && wanted !== null) continue;
       if (this.removed.has(machine.id)) continue;
+      const samePairing = (): boolean => this.pairings.get(machine.id) === pairings.get(machine.id);
       // Before the caches below: they would keep a computer that took the token before its endpoint stopped listing
       // the flag. Read locally, so a computer on the exec route is not asked again.
       if (wanted !== null && this.deps.offersPush(machine.id) === false) {
@@ -412,13 +450,15 @@ export class PushTokenRegistration {
       if (taken !== undefined && holdsAlready(taken, params)) continue;
       const now = this.deps.machines().find((entry) => entry.id === machine.id);
       if (now === undefined || (now.hidden && wanted !== null)) continue;
-      if (!this.stillWanted(wanted)) {
-        // The master switch or the token changed meanwhile: the pass that follows sends what is wanted now.
+      const current = (): boolean => !this.removed.has(machine.id) && samePairing() && this.stillWanted(wanted);
+      if (!current()) {
+        // The master switch, the token or the computer changed meanwhile: the pass that follows sends what is wanted
+        // now.
         void this.sync();
         return;
       }
       const answer = this.deps
-        .send(machine.id, params, () => this.stillWanted(wanted) && !this.removed.has(machine.id))
+        .send(machine.id, params, current)
         .catch((): PushTokenSendOutcome => 'unreachable');
       if (params.action === 'register') this.registering = { id: machine.id, answered: answer };
       const outcome = await answer;
@@ -429,6 +469,8 @@ export class PushTokenRegistration {
       }
       // Its removal started meanwhile: what it answered to this request goes with it.
       if (this.removed.has(machine.id)) continue;
+      // The entry means another computer now: this answer says nothing about it.
+      if (!samePairing()) continue;
       // Only `done` confirms. A request that got no answer, or one that says no, may have changed what the computer
       // holds, so nothing it confirmed before keeps the next occasion from asking.
       if (outcome !== 'done') this.taken.delete(machine.id);
@@ -543,14 +585,15 @@ export class PushTokenRegistration {
    * removal (`wanted` null, or the computer cannot send through Apple).
    */
   private async request(
-    machine: { id: string; deviceId?: string },
+    machine: { id: string; label: string; deviceId?: string },
     wanted: DeviceToken | null,
   ): Promise<PushTokenParams> {
     const relay = this.deps.offersRelay(machine.id);
     if (wanted === null || relay === false) return { action: 'unregister', machineId: machine.id };
+    if (this.foreignKeys.has(machine.id)) await this.forgetKey(machine);
     // Not known yet: `send` finds out first and does not send this one, so no key is made for a computer that may
     // not take it.
-    const key = relay === null ? null : await this.deps.pairingKey(machine.id);
+    const key = relay === null || this.foreignKeys.has(machine.id) ? null : await this.deps.pairingKey(machine.id);
     const { finished, waiting, error, choices, workerQuestions } = this.deps.settings();
     const deviceId = machine.deviceId ?? '';
     const wantsSplit = this.deps.offersSeparateNeedsYou(machine.id);

@@ -11,7 +11,8 @@
  * bearer token like every other request of that link), and nowhere else; a computer that does not list the first gets
  * no registration, counts as one whose pushes the app does not count on (Settings says so) and is looked at again at
  * the next occasion, while a removal of the token still goes to it. One that lists only the first cannot send through
- * Apple and is asked to remove what it holds; it counts the same way.
+ * Apple and is asked to remove what it holds; it counts the same way. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
+ * nor what the computer before confirmed, and is registered anew.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
  * at the app's start, when the app comes back to the front, when the master switch, the finished, waiting or error
  * switch or the first ask's answer changes, when a computer is added, shown again or paired anew, and when iOS issues
@@ -30,6 +31,7 @@ import { AppState } from 'react-native';
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { useInventoryStore } from '../inventory/store';
+import { onPairingChanged } from '../machines/pairingEpoch';
 import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
 import { handleBackgroundPush } from './backgroundPush';
@@ -323,9 +325,27 @@ export function initPushNotifications(): void {
       .map((machine) => `${machine.id}\t${machine.deviceId ?? ''}`)
       .join('\n');
   let computers = enabledIds();
+  const savedComputer = (id: string) => useMachinesStore.getState().machines.find((machine) => machine.id === id);
+  // Entries that mean another computer now, each with its record as it was: the change is announced before the new
+  // address is saved. A pass in between still reaches the computer before, so what it learned and the key it made go
+  // as well, once the new record is there.
+  const changing = new Map<string, ReturnType<typeof savedComputer>>();
+  const pairingChanged = (id: string): void => {
+    const machine = savedComputer(id);
+    if (machine !== undefined) registration.pairingChanged({ id, label: machineDisplayLabel(machine) });
+  };
+  onPairingChanged((id) => {
+    changing.set(id, savedComputer(id));
+    pairingChanged(id);
+  });
   useMachinesStore.subscribe(() => {
+    const saved = [...changing].filter(([id, before]) => savedComputer(id) !== before).map(([id]) => id);
+    for (const id of saved) {
+      changing.delete(id);
+      pairingChanged(id);
+    }
     const next = enabledIds();
-    if (next === computers) return;
+    if (next === computers && saved.length === 0) return;
     computers = next;
     sync();
   });
