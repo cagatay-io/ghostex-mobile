@@ -427,12 +427,18 @@ struct SmallBoard: View {
     let parts = CommandLayout.cardParts(session, size: 10.5, width: contentWidth) {
       CommandLayout.parts($0, size: 10.5, width: contentWidth, maxLines: maxLines)
     }
+    let page = GhostexBoardPage.approval(
+      session, index: 0, of: 1, part: part, parts: parts.count, preview: nil, below: [])
+    let partButton = page.readOn.map { PartButton(readOn: $0, palette: palette, actions: actions) }
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
         AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
         BoardLine(session.name, size: 11.5, weight: .semibold, lineHeight: 13.5, color: palette.text)
           .frame(maxWidth: .infinity, alignment: .leading)
+        // Keeps the button's place; the button itself lies over the card's link, not inside it.
+        if let partButton { partButton.face.hidden().accessibilityHidden(true) }
       }
+      .frame(height: 13.5)
       .gxTag("sa-who")
       CommandLines(lines: parts[min(part, parts.count - 1)], size: 10.5, lineHeight: 13, palette: palette)
     }
@@ -441,9 +447,10 @@ struct SmallBoard: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .gxTag("sa-body")
     .modifier(SessionLink(session: session))
-    CardButtons(
-      page: .approval(session, index: 0, of: 1, part: part, parts: parts.count, preview: nil, below: []),
-      style: .small, palette: palette, actions: actions)
+    .overlay(alignment: .topTrailing) {
+      if let partButton { partButton.frame(height: 13.5).padding(.top, 5) }
+    }
+    CardButtons(page: page, style: .small, palette: palette, actions: actions)
   }
 
   @ViewBuilder

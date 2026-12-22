@@ -557,7 +557,7 @@ struct PagerView: View {
 /// What a button does.
 enum BoardIntent: Equatable {
   case show(GhostexPlace)
-  case answer(GhostexApprovalRequest, GhostexBoardSession, approve: Bool, part: Int, parts: Int)
+  case answer(GhostexApprovalRequest, GhostexBoardSession, approve: Bool)
   /// Opens the app at this link, as a row's tap does (the "Terminal view" button).
   case open(URL)
 }
@@ -603,8 +603,8 @@ struct IntentButton<Label: View>: View {
         let handed = GhostexActivityPageIntent(activityID: id, place: text)
         Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
       }
-    case (_, .answer(let request, let session, let approve, let part, let parts)):
-      let handed = GhostexAnswerIntent(request: request, session: session, approve: approve, part: part, parts: parts)
+    case (_, .answer(let request, let session, let approve)):
+      let handed = GhostexAnswerIntent(request: request, session: session, approve: approve)
       Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
     case (_, .open(let url)):
       Link(destination: url, label: label)
@@ -616,7 +616,7 @@ struct IntentButton<Label: View>: View {
 
 // MARK: - Buttons
 
-/// Deny / Approve / "See part 2/2 ›" (`.btn-hit` ≥ 44 pt with the `.btn` pill inside).
+/// "See part 2/4 ›" / Deny / Approve (`.btn-hit` ≥ 44 pt with the `.btn` pill inside).
 struct CardButtons: View {
   struct Style {
     var buttonHeight: CGFloat = 32
@@ -625,8 +625,10 @@ struct CardButtons: View {
     var padTop: CGFloat = 6
     var padBottom: CGFloat = 6
     var gap: CGFloat = 6
+    /// The button that reads on stands beside Deny and Approve; false where it stands beside the name (`PartButton`).
+    var readsOn = true
 
-    static let small = Style(fontSize: 12, lineHeight: 14)
+    static let small = Style(fontSize: 12, lineHeight: 14, readsOn: false)
     static let regular = Style()
     static let medium = Style(padTop: 4, padBottom: 4)
     static let island = Style(padTop: 4, padBottom: 2)
@@ -637,37 +639,38 @@ struct CardButtons: View {
   let palette: BoardPalette
   let actions: BoardActions
 
-  /// One button of a card: its title, its look and what a tap runs.
+  /// A button's look: only a line for the one that answers nothing, grey for Deny, white for Approve.
+  enum Look { case outline, neutral, primary }
+
+  /// One button of a card: its title, its look, what a tap runs and what VoiceOver reads (nil: the title).
   struct Choice: Equatable {
     let title: String
-    let primary: Bool
+    let look: Look
     let intent: BoardIntent
+    var spoken: String? = nil
   }
 
   /// The buttons of `page`. None unless it is an approval card whose request
-  /// offers buttons (its text and exact buttons from the app's own data); then Deny, and "See part n/N ›" until the
-  /// last part of the command was shown, Approve only on that part. Each answer names the shown request and
-  /// part. The "Terminal view" card has its one neutral button, which opens the session's terminal.
+  /// offers buttons (its text and exact buttons from the app's own data); then the one that reads on in a long command,
+  /// Deny and Approve, on every part alike: an answer is for the whole command and names the request and the command the
+  /// card shows. The "Terminal view" card has its one neutral button, which opens the session's terminal.
   static func choices(for page: GhostexBoardPage) -> [Choice] {
-    guard case let .approval(session, _, _, part, parts, _, _) = page else { return [] }
+    guard case let .approval(session, _, _, _, _, _, _) = page else { return [] }
     if session.hasTerminalCard, let link = session.terminalLink {
-      return [Choice(title: TerminalCard.button, primary: false, intent: .open(link))]
+      return [Choice(title: TerminalCard.button, look: .neutral, intent: .open(link))]
     }
     guard let request = session.approval, request.offersButtons else { return [] }
-    let deny = Choice(
-      title: "Deny", primary: false, intent: .answer(request, session, approve: false, part: part, parts: parts))
-    if part + 1 < parts {
-      let next = GhostexPlace.card(GhostexCardKey(session), part: part + 1)
-      return [deny, Choice(title: "See part \(part + 2)/\(parts) ›", primary: true, intent: .show(next))]
+    let readOn = page.readOn.map {
+      Choice(title: $0.title, look: .outline, intent: .show($0.place), spoken: $0.spoken)
     }
-    return [
-      deny,
-      Choice(title: "Approve", primary: true, intent: .answer(request, session, approve: true, part: part, parts: parts)),
+    return (readOn.map { [$0] } ?? []) + [
+      Choice(title: "Deny", look: .neutral, intent: .answer(request, session, approve: false)),
+      Choice(title: "Approve", look: .primary, intent: .answer(request, session, approve: true)),
     ]
   }
 
   var body: some View {
-    let choices = Self.choices(for: page)
+    let choices = Self.choices(for: page).filter { style.readsOn || $0.look != .outline }
     if !choices.isEmpty {
       HStack(spacing: style.gap) {
         ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
@@ -678,26 +681,80 @@ struct CardButtons: View {
     }
   }
 
+  /// The least width of the button that reads on.
+  private static let readOnWidth: CGFloat = 114
+
+  /// The longest title the button that reads on has on any part of this command: it keeps that width, so Deny and
+  /// Approve stay where they are while paging through the parts.
+  private var widestReadOn: String {
+    guard case let .approval(_, _, _, _, parts, _, _) = page else { return "" }
+    return "See part \(parts)/\(parts) ›"
+  }
+
+  private func label(_ title: String) -> some View {
+    Text(title).font(.system(size: style.fontSize, weight: .semibold)).monospacedDigit().lineLimit(1)
+  }
+
+  @ViewBuilder
   private func button(_ choice: Choice) -> some View {
     let title = choice.title
-    let primary = choice.primary
     let pill = Capsule(style: .continuous)
-    let face = Text(title)
-      .font(.system(size: style.fontSize, weight: .semibold))
-      .foregroundStyle(primary ? palette.buttonPrimaryInk : palette.text)
-      .lineLimit(1)
-      .padding(.horizontal, 8)
-      .frame(maxWidth: .infinity)
-      .frame(height: style.buttonHeight)
-      .background(pill.fill(primary ? palette.buttonPrimary : palette.buttonNeutral))
-      .overlay(pill.strokeBorder(primary ? .clear : palette.buttonNeutralBorder, lineWidth: 1))
-      .gxTag("btn")
-    return VStack(spacing: 0) { face }
+    let fill: Color = {
+      switch choice.look {
+      case .outline: return .clear
+      case .neutral: return palette.buttonNeutral
+      case .primary: return palette.buttonPrimary
+      }
+    }()
+    let face = ZStack {
+      if choice.look == .outline { label(widestReadOn).fixedSize().hidden().accessibilityHidden(true) }
+      label(title)
+    }
+    .foregroundStyle(choice.look == .primary ? palette.buttonPrimaryInk : palette.text)
+    .padding(.horizontal, 8)
+    .frame(minWidth: choice.look == .outline ? Self.readOnWidth : nil, maxWidth: choice.look == .outline ? nil : .infinity)
+    .frame(height: style.buttonHeight)
+    .background(pill.fill(fill))
+    .overlay(pill.strokeBorder(choice.look == .primary ? .clear : palette.buttonNeutralBorder, lineWidth: 1))
+    .gxTag("btn")
+    VStack(spacing: 0) { face }
       .padding(.top, style.padTop)
       .padding(.bottom, style.padBottom)
-      .frame(maxWidth: .infinity, minHeight: 44)
+      .frame(maxWidth: choice.look == .outline ? nil : .infinity, minHeight: 44)
       .contentShape(Rectangle())
-      .modifier(CardButtonAction(actions: actions, intent: choice.intent, title: title))
+      .modifier(CardButtonAction(actions: actions, intent: choice.intent, title: title, spoken: choice.spoken ?? title))
+  }
+}
+
+/// The small widget's button that reads on in a long command, beside the session's name: it also says which part shows.
+/// It looks like the header's arrows and takes no more height than the name's line.
+struct PartButton: View {
+  let readOn: GhostexReadOn
+  let palette: BoardPalette
+  let actions: BoardActions
+
+  /// The button as drawn, without its tap area.
+  var face: some View {
+    let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+    return BoardLine(readOn.badge, size: 11, weight: .semibold, lineHeight: 13, color: palette.text)
+      .fixedSize()
+      .padding(.horizontal, 6)
+      .frame(height: 17)
+      .background(shape.fill(palette.pagerPill))
+      .overlay(shape.strokeBorder(palette.pagerPillBorder, lineWidth: 1))
+      .gxTag("sa-part")
+      .padding(.vertical, -2)
+  }
+
+  var body: some View {
+    face
+      .accessibilityHidden(true)
+      .overlay {
+        // Reaches past the button, down to the command's first lines and out to the card's edge.
+        TapTarget(actions: actions, intent: .show(readOn.place), label: "\(readOn.badge), \(readOn.spoken)")
+          .padding(EdgeInsets(top: -5, leading: -5, bottom: -12, trailing: -10))
+          .gxTag("sa-part-tap")
+      }
   }
 }
 
@@ -706,11 +763,12 @@ private struct CardButtonAction: ViewModifier {
   let actions: BoardActions
   let intent: BoardIntent
   let title: String
+  let spoken: String
 
   func body(content: Content) -> some View {
     let face = content.gxValue(title, intent: intent)
     if actions.interactive, #available(iOS 17.0, *) {
-      return AnyView(IntentButton(actions: actions, intent: intent) { face }.accessibilityLabel(Text(title)))
+      return AnyView(IntentButton(actions: actions, intent: intent) { face }.accessibilityLabel(Text(spoken)))
     }
     return AnyView(face)
   }

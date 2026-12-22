@@ -21,17 +21,17 @@ public actor GhostexAnswerRelay: GhostexAnswerTransport {
   /// and within iOS's limit for an App Intent (about 30 s) together with `GhostexAnswerEnvironment.coldStartWait`.
   public static let timeout: UInt64 = 20 * NSEC_PER_SEC
 
-  private let emit: @Sendable (String, GhostexAnswer) async -> Void
+  private let emit: @Sendable (String, GhostexAnswer, String) async -> Void
   private let sleep: @Sendable (UInt64) async throws -> Void
   private let timeout: UInt64
   private var waiting: [String: (continuation: CheckedContinuation<Void, Error>, timer: Task<Void, Never>)] = [:]
   private var closed = false
 
-  /// `emit` hands the answer and its id to JavaScript; `sleep` is the clock the timeout runs on.
+  /// `emit` hands the id, the answer and the command it is for to JavaScript; `sleep` is the clock the timeout runs on.
   public init(
     timeout: UInt64 = GhostexAnswerRelay.timeout,
     sleep: @escaping @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) },
-    emit: @escaping @Sendable (String, GhostexAnswer) async -> Void
+    emit: @escaping @Sendable (String, GhostexAnswer, String) async -> Void
   ) {
     self.timeout = timeout
     self.sleep = sleep
@@ -41,7 +41,7 @@ public actor GhostexAnswerRelay: GhostexAnswerTransport {
   /// The answers handed over and not yet settled.
   public var pendingCount: Int { waiting.count }
 
-  public func send(_ answer: GhostexAnswer) async throws {
+  public func send(_ answer: GhostexAnswer, command: String) async throws {
     if closed { throw Failure.closed }
     let id = UUID().uuidString
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -54,7 +54,7 @@ public actor GhostexAnswerRelay: GhostexAnswerTransport {
         await self?.finish(id, .failure(Failure.timedOut))
       }
       waiting[id] = (continuation, timer)
-      Task { [emit] in await emit(id, answer) }
+      Task { [emit] in await emit(id, answer, command) }
     }
   }
 

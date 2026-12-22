@@ -2,34 +2,38 @@ import AppIntents
 import Foundation
 import WidgetKit
 
-// Approve/Deny and the pager of the widgets and the Live Activity: an answer names exactly the
-// shown request, never leaves a locked phone, pauses on old data and approves a long command only after its last part.
+// Approve/Deny and the pager of the widgets and the Live Activity: an answer names exactly the shown request and the
+// command its card showed, on every part of a long one alike, never leaves a locked phone and pauses on old data.
 //
 // Compiled into the app (`GhostexWidgets` pod) and the widget extension: the extension needs the types for
 // `Button(intent:)`; the answer and the Live Activity pager are `LiveActivityIntent`s, which iOS runs in the app's
 // process, where the app's link to its computers is. The answer goes through `GhostexAnswerTransport`, which the app's
 // module registers (`GhostexAnswerRelay`); the intent may start the app, so it waits a bounded time for the module.
 
-/// The answer to one request, naming exactly the request id the card showed.
+/// The answer to one request, naming exactly the request id and the command the card showed.
 public struct GhostexAnswer: Hashable, Sendable {
   public enum Decision: String, Hashable, Sendable { case approve, deny }
 
   public let requestId: String
   public let machineId: String
   public let sessionId: String
+  /// The shown command's `GhostexApprovalRequest.fingerprint`; nil on a button an earlier version drew.
+  public let command: String?
   public let decision: Decision
 
-  public init(requestId: String, machineId: String, sessionId: String, decision: Decision) {
+  public init(requestId: String, machineId: String, sessionId: String, command: String?, decision: Decision) {
     self.requestId = requestId
     self.machineId = machineId
     self.sessionId = sessionId
+    self.command = command
     self.decision = decision
   }
 }
 
 /// How an answer reaches the computer. The app's module registers `GhostexAnswerRelay`.
 public protocol GhostexAnswerTransport: Sendable {
-  func send(_ answer: GhostexAnswer) async throws
+  /// `command`: the text the answer is for, so the app can compare it with the chat's card once more before it sends.
+  func send(_ answer: GhostexAnswer, command: String) async throws
 }
 
 /// What became of a tap on Approve or Deny.
@@ -43,8 +47,8 @@ public enum GhostexAnswerOutcome: Equatable, Sendable {
   case stale
   /// The app's card does not answer it with exact buttons, or the app has no text for it.
   case notAnswerable
-  /// Approve before the last part of a long command was shown.
-  case unreadParts
+  /// The request asks another command than the card showed, or the button names none: nothing is sent.
+  case changed
   /// No transport is registered in this build.
   case transportUnavailable
   case failed(String)
@@ -52,9 +56,9 @@ public enum GhostexAnswerOutcome: Equatable, Sendable {
 
 /// The rules every answer passes before anything is sent, independent of where it was tapped.
 public enum GhostexAnswerCore {
-  /// `snapshot`: the app's current data; `part`/`parts`: which part of the command the card showed.
+  /// `snapshot`: the app's current data.
   public static func answer(
-    _ answer: GhostexAnswer, part: Int, parts: Int, now: Date, unlocked: Bool, snapshot: GhostexBoardSnapshot?,
+    _ answer: GhostexAnswer, now: Date, unlocked: Bool, snapshot: GhostexBoardSnapshot?,
     transport: GhostexAnswerTransport?
   ) async -> GhostexAnswerOutcome {
     guard unlocked else { return .locked }
@@ -65,11 +69,11 @@ public enum GhostexAnswerCore {
       let request = session.approval
     else { return .gone }
     guard now < snapshot.staleAt, !session.lastKnown, snapshot.staleComputers.isEmpty else { return .stale }
-    guard request.offersButtons else { return .notAnswerable }
-    if answer.decision == .approve && part + 1 < parts { return .unreadParts }
+    guard request.offersButtons, let command = request.command else { return .notAnswerable }
+    guard let shown = answer.command, shown == request.fingerprint else { return .changed }
     guard let transport else { return .transportUnavailable }
     do {
-      try await transport.send(answer)
+      try await transport.send(answer, command: command)
       return .sent
     } catch {
       return .failed(String(describing: error))
@@ -81,7 +85,7 @@ public enum GhostexAnswerCore {
   /// passes the rules of `answer`. Nothing registered in time: the answer is not sent.
   @MainActor
   public static func answerWhenReady(
-    _ answer: GhostexAnswer, part: Int, parts: Int, now: () -> Date, snapshot: () -> GhostexBoardSnapshot?,
+    _ answer: GhostexAnswer, now: () -> Date, snapshot: () -> GhostexBoardSnapshot?,
     within: UInt64 = GhostexAnswerEnvironment.coldStartWait,
     sleep: @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
   ) async -> GhostexAnswerOutcome {
@@ -89,7 +93,7 @@ public enum GhostexAnswerCore {
       return .failed("the app did not register its answer path in time")
     }
     return await self.answer(
-      answer, part: part, parts: parts, now: now(), unlocked: environment.isDeviceUnlocked(), snapshot: snapshot(),
+      answer, now: now(), unlocked: environment.isDeviceUnlocked(), snapshot: snapshot(),
       transport: environment.transport)
   }
 }
@@ -182,7 +186,7 @@ public enum GhostexIntentError: Error, CustomLocalizedStringResourceConvertible 
     case .notSent(.gone): return "This request was already answered or is gone."
     case .notSent(.stale): return "Approvals are paused until Ghostex has current data."
     case .notSent(.notAnswerable): return "Answer this request in Ghostex."
-    case .notSent(.unreadParts): return "Read the whole command before approving."
+    case .notSent(.changed): return "This request asks something else now."
     case .notSent(.transportUnavailable): return "Answering from here is not available in this build."
     case .notSent: return "The answer did not reach the computer."
     }
@@ -205,8 +209,8 @@ public struct GhostexWidgetPageIntent: AppIntent {
   public static let isDiscoverable = false
 
   @Parameter(title: "Widget size") public var family: String
-  /// `GhostexPlace.text`.
-  @Parameter(title: "Place") public var place: String
+  /// `GhostexPlace.text`; nil on an arrow an earlier version drew, which leads to the start.
+  @Parameter(title: "Place") public var place: String?
 
   public init() {}
 
@@ -218,7 +222,8 @@ public struct GhostexWidgetPageIntent: AppIntent {
   public func perform() async throws -> some IntentResult {
     // The widget may show older data than the app has: an approval that changed since is not opened.
     let sessions = GhostexBoardSnapshot.stored()?.sessions.map(\.boardSession) ?? []
-    try GhostexPagerStore.set(GhostexPlace(text: place).ifCurrent(in: sessions), for: family)
+    let target = try place.map(GhostexPlace.init(text:)) ?? .start
+    try GhostexPagerStore.set(target.ifCurrent(in: sessions), for: family)
     return .result()
   }
 }
@@ -231,8 +236,8 @@ public struct GhostexActivityPageIntent: LiveActivityIntent {
   public static let isDiscoverable = false
 
   @Parameter(title: "Activity") public var activityID: String
-  /// `GhostexPlace.text`.
-  @Parameter(title: "Place") public var place: String
+  /// `GhostexPlace.text`; nil on an arrow an earlier version drew, which leads to the start.
+  @Parameter(title: "Place") public var place: String?
 
   public init() {}
 
@@ -242,9 +247,10 @@ public struct GhostexActivityPageIntent: LiveActivityIntent {
   }
 
   public func perform() async throws -> some IntentResult {
+    let target = try place ?? GhostexPlace.start.text
     NotificationCenter.default.post(
       name: GhostexActivityPaging.notification, object: nil,
-      userInfo: [GhostexActivityPaging.activityKey: activityID, GhostexActivityPaging.placeKey: place])
+      userInfo: [GhostexActivityPaging.activityKey: activityID, GhostexActivityPaging.placeKey: target])
     return .result()
   }
 }
@@ -259,25 +265,26 @@ public struct GhostexAnswerIntent: LiveActivityIntent {
   @Parameter(title: "Request") public var requestId: String
   @Parameter(title: "Computer") public var machineId: String
   @Parameter(title: "Session") public var sessionId: String
+  /// `GhostexApprovalRequest.fingerprint`; nil on a button an earlier version drew, whose tap sends nothing.
+  @Parameter(title: "Command") public var command: String?
   @Parameter(title: "Approve") public var approve: Bool
-  @Parameter(title: "Part shown") public var part: Int
-  @Parameter(title: "Parts") public var parts: Int
 
   public init() {}
 
-  public init(request: GhostexApprovalRequest, session: GhostexBoardSession, approve: Bool, part: Int, parts: Int) {
+  public init(request: GhostexApprovalRequest, session: GhostexBoardSession, approve: Bool) {
     requestId = request.requestId
     machineId = session.machineId
     sessionId = session.sessionId
+    command = request.fingerprint
     self.approve = approve
-    self.part = part
-    self.parts = parts
   }
 
   public func perform() async throws -> some IntentResult {
     let outcome = await GhostexAnswerCore.answerWhenReady(
-      GhostexAnswer(requestId: requestId, machineId: machineId, sessionId: sessionId, decision: approve ? .approve : .deny),
-      part: part, parts: parts, now: Date.init, snapshot: GhostexBoardSnapshot.stored)
+      GhostexAnswer(
+        requestId: requestId, machineId: machineId, sessionId: sessionId, command: command,
+        decision: approve ? .approve : .deny),
+      now: Date.init, snapshot: GhostexBoardSnapshot.stored)
     guard outcome == .sent else { throw GhostexIntentError.notSent(outcome) }
     WidgetCenter.shared.reloadTimelines(ofKind: GhostexWidgetStore.kind)
     return .result()

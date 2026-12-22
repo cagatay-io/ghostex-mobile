@@ -16,7 +16,7 @@ public final class GhostexWidgetsModule: Module {
 
     Events("onAnswer")
 
-    let relay = GhostexAnswerRelay { [weak self] id, answer in
+    let relay = GhostexAnswerRelay { [weak self] id, answer, command in
       await MainActor.run {
         self?.sendEvent(
           "onAnswer",
@@ -25,6 +25,7 @@ public final class GhostexWidgetsModule: Module {
             "requestId": answer.requestId,
             "machineId": answer.machineId,
             "sessionId": answer.sessionId,
+            "command": command,
             "decision": answer.decision.rawValue,
             "unlocked": UIApplication.shared.isProtectedDataAvailable,
           ])

@@ -18,6 +18,8 @@ export type WidgetAnswerEvent = {
   requestId: string;
   machineId: string;
   sessionId: string;
+  /** The command the tapped card showed. */
+  command: string;
   decision: 'approve' | 'deny';
   /** Whether the device was unlocked when the tap was handed over. */
   unlocked: boolean;

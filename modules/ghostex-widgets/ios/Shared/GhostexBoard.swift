@@ -339,6 +339,17 @@ public struct GhostexPager: Hashable, Sendable {
   public let next: Step?
 }
 
+/// The button that reads on in a long command.
+public struct GhostexReadOn: Hashable, Sendable {
+  public let place: GhostexPlace
+  /// Beside Deny and Approve, naming where it leads.
+  public let title: String
+  /// In the small widget, beside the session's name, where it also says which part shows.
+  public let badge: String
+  /// What VoiceOver reads for it.
+  public let spoken: String
+}
+
 // MARK: - Pages
 
 /// What one page of a surface shows.
@@ -346,7 +357,7 @@ public enum GhostexBoardPage: Hashable, Sendable {
   /// Nothing is counted: the set's "No agent is working or waiting." with the idle rows the surface shows. A board that
   /// counts sessions without a row for them (ids the app cannot open) gets a list page with its counts instead.
   case empty(idle: [GhostexBoardSession])
-  /// An open approval card; `part` of `parts` of its command (Approve only on the last part).
+  /// An open approval card; `part` of `parts` of its command (Deny and Approve on every part, for the whole command).
   case approval(GhostexBoardSession, index: Int, of: Int, part: Int, parts: Int, preview: GhostexBoardSession?,
     below: [GhostexBoardSession])
   /// Rows: active sessions, then idle fill.
@@ -355,7 +366,20 @@ public enum GhostexBoardPage: Hashable, Sendable {
   /// Which part of a long command the card shows; the pager's label says which approval it is.
   public var positionLabel: String? {
     guard case let .approval(_, _, _, part, parts, _, _) = self, parts > 1 else { return nil }
-    return part + 1 < parts ? "Part \(part + 1)/\(parts) · approve on \(parts)/\(parts)" : "Part \(part + 1)/\(parts)"
+    return "Part \(part + 1)/\(parts)"
+  }
+
+  /// Reading on in a long command: to its next part, from the last back to part 1; nil on a command of one part.
+  public var readOn: GhostexReadOn? {
+    guard case let .approval(session, _, _, part, parts, _, _) = self, parts > 1 else { return nil }
+    let key = GhostexCardKey(session)
+    guard part + 1 < parts else {
+      return GhostexReadOn(
+        place: .card(key), title: "‹ Part 1", badge: "‹ Part \(parts)/\(parts)", spoken: "First part")
+    }
+    return GhostexReadOn(
+      place: .card(key, part: part + 1), title: "See part \(part + 2)/\(parts) ›", badge: "Part \(part + 1)/\(parts) ›",
+      spoken: "Next part")
   }
 }
 

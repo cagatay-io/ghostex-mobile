@@ -5,10 +5,11 @@
  *
  * - Nothing is sent from a locked phone, nor to a computer whose gxserver does not refuse an answer naming a card it
  *   no longer shows (`gxserverBindsNamedAnswers`).
- * - The chat must show exactly the tapped request: the hook's approval with the tapped `toolUseId`, not sending an
- *   answer of its own, with its command text, on its own card or on Claude Code's screen card that stands in for it
- *   while asking that same command (`shownApproval`), read again at the moment of sending. Any other card, also one
- *   that replaced it between the tap and now, is left unanswered.
+ * - The chat must show exactly the tapped request: the hook's approval with the tapped `toolUseId` and the command the
+ *   tapped card showed, not sending an answer of its own, on its own card or on Claude Code's screen card that stands
+ *   in for it while asking that same command (`shownApproval`), read again at the moment of sending. Any other card,
+ *   also one that replaced it between the tap and now or that asks another command under the same id, is left
+ *   unanswered.
  * - The answer is the one the shown card sends. The hook's card names itself (`toolUseId`, tool and command), on
  *   Approve and on Deny, so gxserver refuses it when the session asks something else by the time it arrives. The
  *   screen card picks its Yes or No row (`terminalChoice`, `choiceIndex`) and names its notice (`noticeDetectedAt`),
@@ -149,7 +150,9 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
         if ((await shownCard(chat.host, deps.after, CARD_WAIT_MS)) === null) return notSent('noCard');
         // Read at the moment of sending: the card may have changed since it first showed.
         const now = shownApproval(chat.host.getState().document);
-        if (now === null || now.requestId !== tap.requestId || !answersExactly(now)) return notSent('changed');
+        if (now === null || now.requestId !== tap.requestId || now.command !== tap.command || !answersExactly(now)) {
+          return notSent('changed');
+        }
         const { answer, isCall } = answerFor(now, tap.decision);
         const outcome = reply(chat.host, deps.after, isCall);
         chat.host.dispatch({ type: 'answer', answer });
