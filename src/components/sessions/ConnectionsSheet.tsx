@@ -14,6 +14,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Masked } from '../../broadcast/Masked';
 import { ConnectionsCopy } from '../../copy';
 import Modal from '../common/AppModal';
 import { recentDropCount, latestRoundTrip } from '../../machines/connectionHealthModel';
@@ -185,7 +186,7 @@ export default function ConnectionsSheet({
             </Text>
             <Text numberOfLines={1} style={styles.rowRoute}>
               {quietStatus}
-              {entry.route}
+              <Masked text={entry.route} />
             </Text>
           </View>
           {trailing === 'remoteSettings' ? (
@@ -231,7 +232,7 @@ export default function ConnectionsSheet({
               {title}
             </Text>
             <Text selectable={problem.kind === 'other'} style={styles.groupWhy}>
-              {fixFor(problem)}
+              <Masked text={fixFor(problem)} />
             </Text>
           </View>
           {heading !== null ? (

@@ -10,6 +10,7 @@ import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { Masked } from '../../broadcast/Masked';
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import Modal from '../common/AppModal';
 import type { DelayedSendTrigger } from '../../commands/ghostexCli';
@@ -209,7 +210,7 @@ export default function DelayedSendDialog({
               <View style={styles.sessionTarget}>
                 <TargetIcon size={14} color={agentIconTint(targetIconId)} />
                 <Text numberOfLines={1} style={styles.sessionTargetTitle}>
-                  {sessionTargetLabel}
+                  <Masked text={sessionTargetLabel} />
                 </Text>
               </View>
               <View style={styles.automationStack}>

@@ -17,6 +17,7 @@ import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Masked } from '../../broadcast/Masked';
 import Modal from './AppModal';
 import { useFoldSheetMaxHeight } from './foldAvoidance';
 import KeyboardAvoidingContainer from './keyboard/KeyboardAvoidingContainer';
@@ -157,7 +158,7 @@ export default function LogsSheet({ visible, onClose, exportNow = false }: LogsS
                       <View key={`${entry.at}-${index}`} style={styles.row}>
                         <Text style={styles.rowTime}>{formatLogTime(entry.at)}</Text>
                         <Text selectable style={styles.rowMessage}>
-                          {`${logEntryText(entry)}${logEntryBuild(entry)}`}
+                          <Masked text={`${logEntryText(entry)}${logEntryBuild(entry)}`} />
                         </Text>
                       </View>
                     ))
