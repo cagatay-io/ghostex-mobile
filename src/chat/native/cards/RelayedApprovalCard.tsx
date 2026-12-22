@@ -10,6 +10,8 @@
  * the chat's glass (the user's standing rule, no black fills on glass).
  */
 
+import { Masked } from '../../../broadcast/Masked';
+import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
@@ -75,6 +77,8 @@ export function RelayedApprovalCard({
     setPickedIn(guard.key);
     setPicked(0);
   }
+  // `path` is a key the chat core keeps real: masked where drawn.
+  const shownPath = useWasmMaskedText(str(card, 'path'));
   if (!isTrue(card, 'open')) return <RelayedSettledRow card={card} />;
   const key = str(card, 'key');
   const busy = isTrue(card, 'busy');
@@ -131,7 +135,7 @@ export function RelayedApprovalCard({
             </Text>
           ) : null,
           path.length > 0 ? (
-            <ApprovalSpansText key="path" display={card.pathDisplay} fallback={path} style={styles.path} />
+            <ApprovalSpansText key="path" display={card.pathDisplay} fallback={shownPath} style={styles.path} />
           ) : null,
           code.length > 0 ? (
             <ApprovalCommandBox
@@ -201,7 +205,9 @@ export function RelayedApprovalCard({
                 }
                 style={styles.note}
               >
-                <Text style={styles.noteText}>{str(card, 'note')}</Text>
+                <Text style={styles.noteText}>
+                  <Masked text={str(card, 'note')} />
+                </Text>
               </Pressable>,
             ]),
         autopilot ? (
