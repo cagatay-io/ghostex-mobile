@@ -196,14 +196,12 @@ struct LockRow: View {
   struct Style {
     var height: CGFloat
     var mark: CGFloat
-    var gap: CGFloat = 6
     var nameSize: CGFloat
     var nameLine: CGFloat
     var projectSize: CGFloat
     var projectLine: CGFloat
     var stateSize: CGFloat
     var stateLine: CGFloat
-    var timeWidth: CGFloat = 28
     var rowWidth: Double = 336
 
     /// A list row of the Lock Screen: four of them and the footer make a card of 159 pt.
@@ -211,9 +209,6 @@ struct LockRow: View {
       height: 28, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
     static let card = Style(
       height: 18, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
-    static let lower = Style(
-      height: 18, mark: 18, gap: 5, nameSize: 13, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5,
-      stateLine: 14, timeWidth: 24)
     static let island = Style(
       height: 21, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14)
     static let islandCard = Style(
@@ -248,7 +243,7 @@ struct LockRow: View {
       }
       return nil
     }()
-    HStack(spacing: style.gap) {
+    HStack(spacing: 6) {
       AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         BoardLine(session.name, size: style.nameSize, weight: .semibold, lineHeight: style.nameLine, color: palette.text)
@@ -265,7 +260,7 @@ struct LockRow: View {
         StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
           dimmed: session.lastKnown, palette: palette)
       }
-      clock.column(session, size: 11, width: style.timeWidth, palette: palette).gxTag("time")
+      clock.column(session, size: 11, width: 28, palette: palette).gxTag("time")
     }
     .frame(height: style.height)
     .accessibilityElement(children: .combine)
@@ -377,19 +372,11 @@ struct LockScreenBoard: View {
       .padding(.bottom, 1)
       .gxTag("lhead")
       switch plan.page {
-      case let .approval(session, _, _, part, _, preview, _):
+      case let .approval(session, _, _, part, _, _):
         ApprovalCardBody(
           session: session, part: part, page: plan.page, width: commandWidth, room: Self.commandRoom,
           row: .card, buttons: .regular, commandColor: palette.secondary,
-          clock: clock, palette: palette, actions: actions)
-        if let preview {
-          VStack(spacing: 0) {
-            palette.line.frame(height: 1)
-            LockRow(session: preview, style: .lower, position: nil, clock: clock, palette: palette).padding(.top, 1)
-          }
-          .frame(height: 20, alignment: .top)
-          .gxTag("ab-lower")
-        }
+          clock: clock, palette: palette, actions: actions, air: 14)
       case let .rows(active, _):
         VStack(spacing: 0) {
           ForEach(Array(active.enumerated()), id: \.offset) { _, session in
@@ -419,8 +406,8 @@ struct LockScreenBoard: View {
     .gxTag("surface")
   }
 
-  /// Up to four lines, the most the ≤ 160 pt card holds; part 1 of a longer command shows its first two and, on a third,
-  /// the gap and its end.
+  /// Up to four lines, the most the ≤ 160 pt card holds (159 pt with the air above the buttons); part 1 of a longer
+  /// command shows its first two and, on a third, the gap and its end.
   static let commandRoom = GhostexCommandRoom(lines: 4, start: 2)
 }
 
@@ -438,9 +425,10 @@ struct ApprovalCardBody: View {
   let palette: BoardPalette
   let actions: BoardActions
   var topPadding: CGFloat = 0
-  /// "Not sent: Approve" stands on a line of its own above the buttons; without the room for one (the expanded island)
-  /// "Not sent" stands beside the name.
-  var failureLine = true
+  /// Free between the command and the buttons' tap area, so that a tap on the command does not answer. "Not sent:
+  /// Approve" stands in it, so the card keeps its height; without it (the expanded island) "Not sent" stands beside the
+  /// name.
+  var air: CGFloat = 0
   /// What the "Terminal view" card says in the command's place.
   var terminalHint = TerminalCard.hint
 
@@ -454,16 +442,20 @@ struct ApprovalCardBody: View {
     return VStack(alignment: .leading, spacing: 0) {
       LockRow(
         session: session, style: row, position: page.positionLabel, clock: clock, palette: palette,
-        answer: sending || !failureLine ? answer : nil)
+        answer: sending || air == 0 ? answer : nil)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: commandPalette)
         .opacity(sending ? palette.restingCommand : 1)
         .padding(.top, 1)
         // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
         .privacySensitive()
-      if let answer, !sending, failureLine {
-        // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
-        FailureLine(answer: answer, palette: palette).padding(.bottom, -3)
-      }
+      Color.clear
+        .frame(height: air)
+        .overlay(alignment: .bottomLeading) {
+          if let answer, !sending, air > 0 {
+            // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
+            FailureLine(answer: answer, palette: palette).fixedSize().offset(y: 3)
+          }
+        }
       CardButtons(page: page, style: buttons, palette: palette, actions: actions)
     }
     .padding(.top, topPadding)
@@ -503,14 +495,14 @@ struct ExpandedIsland {
   /// The gap between the numbers beside the mark on a card with a long command, which leaves the counts no line of
   /// their own; nil on every other page, and where the numbers do not fit there.
   private var numbersGap: CGFloat? {
-    guard case let .approval(_, _, _, _, parts, _, _) = plan.page, parts > 1 else { return nil }
+    guard case let .approval(_, _, _, _, parts, _) = plan.page, parts > 1 else { return nil }
     return GhostexHeaderFit.gapBesideMark(board.countList).map { CGFloat($0) }
   }
 
   /// The counts sit beside the mark: the numbers alone on a card with a long command, else at most
   /// two groups whose words fit 96 pt.
   var inlineCounts: Bool {
-    if case let .approval(_, _, _, _, parts, _, _) = plan.page, parts > 1 { return numbersGap != nil }
+    if case let .approval(_, _, _, _, parts, _) = plan.page, parts > 1 { return numbersGap != nil }
     let counts = board.countList
     if GhostexHeaderFit.wordsFit(counts, maxWidth: 96, fontSize: 11) && counts.count <= 2 { return true }
     if case .rows = plan.page, counts.count <= 2, board.active.count == 1, !plan.hasCards { return true }
@@ -578,12 +570,12 @@ struct ExpandedIsland {
   @ViewBuilder
   private func body(_ plan: GhostexBoardPlan, island: CGFloat) -> some View {
     switch plan.page {
-    case .approval(let session, _, _, let part, _, _, _):
+    case .approval(let session, _, _, let part, _, _):
       ApprovalCardBody(
         session: session, part: part, page: plan.page, width: contentWidth, room: Self.commandRoom,
         row: rowStyle(.islandCard, island: island),
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
-        actions: actions, topPadding: 2, failureLine: false,
+        actions: actions, topPadding: 2,
         // Counts on a line of their own leave the "Terminal view" card one line; the Duo's head holds them all.
         terminalHint: duo || inlineCounts ? TerminalCard.hint : TerminalCard.shortHint)
     case .rows(let active, _):

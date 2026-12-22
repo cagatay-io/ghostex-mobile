@@ -13,7 +13,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
 | Size                 | Shows                                                                                                                                                                            |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Small (also StandBy) | Head: mark and the counts per state; rows: up to four sessions, or three per page with a pager when there are more; an approval card with Deny/Approve where the request allows it |
-| Medium               | Head and pager; three sessions per page, or the approval card with one preview row below (none below a command in parts)                                                         |
+| Medium               | Head and pager; three sessions per page, or the approval card alone                                                                                                              |
 | Large                | Head and pager; the sessions as a list (8 per page, 5 with usage bars), the approval card on top; usage bars where the app has usage (below)                                     |
 
 - States and order as the Sessions list row says them (`boardStatusOf` in `contentState.ts`, from the row's own dot
@@ -93,7 +93,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   it sends and with the result, and asks WidgetKit for new timelines each time. iOS keeps the tapped widget as it is
   until the intent ends, so that one goes straight to the result; the others say "Sending…" as soon as iOS draws them,
   the command paler and both buttons resting. A failed answer says "Not sent: Approve" or "No reply: Approve" above the
-  buttons, which are back; where a medium or large widget has no room for that line, "Not sent" or "No reply" stands
+  buttons, which are back; where a large widget has no room for that line, "Not sent" or "No reply" stands
   beside the name. The timeline has an entry at `until`, so "Sending…" turns to "No reply" also when iOS ended the app on
   the way; an approval the computer took that is still there then is a "Needs you" row.
 - An entry shows only on the approval and the command it is for, and is dropped with a later answer once that approval

@@ -195,7 +195,7 @@ public enum GhostexPagerStore {
       if !shows, let board {
         let plan = GhostexBoardPlan(
           board: board, surface: surface, place: places[size] ?? .start, controls: true, terminalCards: true)
-        if case let .approval(session, _, _, _, _, _, _) = plan.page { shows = GhostexCardKey(session) == card }
+        if case let .approval(session, _, _, _, _, _) = plan.page { shows = GhostexCardKey(session) == card }
       }
       if shows { next[size] = .card(card) }
     }

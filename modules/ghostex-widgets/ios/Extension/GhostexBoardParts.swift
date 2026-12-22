@@ -655,7 +655,7 @@ struct CardButtons: View {
   /// While an answer is under way Deny and Approve rest: a tap shows the same page again, so it neither sends a second
   /// answer nor opens the app, as a tap beside the buttons does.
   static func choices(for page: GhostexBoardPage) -> [Choice] {
-    guard case let .approval(session, _, _, part, _, _, _) = page else { return [] }
+    guard case let .approval(session, _, _, part, _, _) = page else { return [] }
     if session.hasTerminalCard, let link = session.terminalLink {
       return [Choice(title: TerminalCard.button, look: .neutral, intent: .open(link))]
     }
@@ -696,7 +696,7 @@ struct CardButtons: View {
   /// The longest title the button that reads on has on any part of this command: it keeps that width, so Deny and
   /// Approve stay where they are while paging through the parts.
   private var widestReadOn: String {
-    guard case let .approval(_, _, _, _, parts, _, _) = page else { return "" }
+    guard case let .approval(_, _, _, _, parts, _) = page else { return "" }
     return "See part \(parts)/\(parts) ›"
   }
 

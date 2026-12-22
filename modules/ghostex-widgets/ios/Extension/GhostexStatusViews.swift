@@ -338,7 +338,6 @@ struct LineRowView: View {
   struct Style {
     var height: CGFloat
     var mark: CGFloat
-    var gap: CGFloat = 6
     var nameSize: CGFloat
     var nameLine: CGFloat
     var projectSize: CGFloat
@@ -360,7 +359,6 @@ struct LineRowView: View {
   let session: GhostexBoardSession
   let style: Style
   let position: String?
-  /// Not drawn on an idle row.
   let time: RowTime
   let palette: BoardPalette
   /// What became of a tapped answer, in the position's place.
@@ -374,34 +372,31 @@ struct LineRowView: View {
     let showsProject = GhostexHeaderFit.lockProjectFits(
       name: session.name, project: session.whereText, status: session.status,
       extraRight: (position == nil ? 0 : extra) + longer, rowWidth: style.rowWidth)
-    let idle = session.status == .idle
-    HStack(spacing: style.gap) {
+    HStack(spacing: 6) {
       AgentMarkView(iconId: session.icon, tint: session.tint, size: style.mark, color: palette.markColor(tint: session.tint))
       HStack(alignment: .firstTextBaseline, spacing: 6) {
-        BoardLine(session.name, size: style.nameSize, weight: idle ? .medium : .semibold, lineHeight: style.nameLine,
-          color: idle ? palette.secondary : palette.text, tabular: style.tabular)
+        BoardLine(session.name, size: style.nameSize, weight: .semibold, lineHeight: style.nameLine, color: palette.text,
+          tabular: style.tabular)
           .layoutPriority(1)
           .gxTag("name")
-        if showsProject || idle {
+        if showsProject {
           BoardLine(session.whereText, size: style.projectSize, lineHeight: style.projectLine, color: palette.secondary,
             tabular: style.tabular)
             .gxTag("proj")
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      if !idle {
-        if let position {
-          PositionLabel(
-            text: position, answer: answer, status: session.status, size: style.positionSize, tabular: style.tabular,
-            palette: palette)
-        } else {
-          StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
-            dimmed: session.lastKnown, tabular: style.tabular, palette: palette)
-        }
-        RowTimeText(
-          time: time, size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary, tabular: style.tabular,
-          column: style.timeWidth)
+      if let position {
+        PositionLabel(
+          text: position, answer: answer, status: session.status, size: style.positionSize, tabular: style.tabular,
+          palette: palette)
+      } else {
+        StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
+          dimmed: session.lastKnown, tabular: style.tabular, palette: palette)
       }
+      RowTimeText(
+        time: time, size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary, tabular: style.tabular,
+        column: style.timeWidth)
     }
     .frame(height: style.height)
     .gxTag("row")
@@ -508,7 +503,7 @@ struct SmallBoard: View {
           }, palette: palette)
         }
         switch plan.page {
-        case let .approval(session, _, _, part, _, _, _):
+        case let .approval(session, _, _, part, _, _):
           approval(session, part: part, page: plan.page)
         case let .rows(active, idle):
           rows(active + idle, paged: pager != nil)
@@ -661,8 +656,8 @@ struct MediumBoard: View {
           }
         }, palette: palette)
         switch plan.page {
-        case let .approval(session, _, _, part, _, preview, _):
-          card(session, part: part, preview: preview, page: plan.page)
+        case let .approval(session, _, _, part, _, _):
+          card(session, part: part, page: plan.page)
         case let .rows(active, idle):
           listRows(active + idle)
         case let .empty(idle):
@@ -674,10 +669,10 @@ struct MediumBoard: View {
     .padding(.horizontal, 12)
     .padding(.bottom, isCard ? 3 : 6)  }
 
-  /// The lines beside a preview row, whether one shows or not. Part 1 of a long command keeps the last one for the gap
-  /// and the command's end.
+  /// The lines that leave at least 22 pt free above the buttons' tap area, so that a tap on the command does not answer
+  /// and "Not sent" stands there. Part 1 of a long command keeps the last one for the gap and the command's end.
   private var commandRoom: GhostexCommandRoom {
-    let room = size.height - 10 - 24 - 20 - (2 + 18 + 2 + 1 + 2 + 44)
+    let room = size.height - 10 - 24 - (2 + 18 + 2 + 1 + 22 + 44)
     let lines = max(1, Int((room / 12.5).rounded(.down)))
     return GhostexCommandRoom(lines: lines, start: lines - 1)
   }
@@ -710,16 +705,10 @@ struct MediumBoard: View {
   }
 
   @ViewBuilder
-  private func card(
-    _ session: GhostexBoardSession, part: Int, preview: GhostexBoardSession?, page: GhostexBoardPage
-  ) -> some View {
+  private func card(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
     let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
     let answer = session.answer
     let sending = answer?.state == .sending
-    // Between the command and the buttons: the paddings and the header, the row below, the name's row and the lines.
-    let free: CGFloat = size.height - 36 - (preview == nil ? 0 : 20) - 21 - CGFloat(lines.count) * 12.5 - 44
-    // On a widget too low for the line "Not sent" stands beside the name, as in the expanded island.
-    let failureFits = free >= FailureLine.height - 2
     VStack(alignment: .leading, spacing: 2) {
       LineRowView(
         session: session,
@@ -727,31 +716,17 @@ struct MediumBoard: View {
           height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
           timeSize: 11, timeWidth: 28, rowWidth: 314),
         position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting), palette: palette,
-        answer: sending || !failureFits ? answer : nil)
+        answer: sending ? answer : nil)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
         .opacity(sending ? palette.restingCommand : 1)
         .padding(.top, 1)
       Spacer(minLength: 0)
       CardButtons(page: page, style: .medium, palette: palette, actions: actions)
-        .failureLine(sending || !failureFits ? nil : answer, reach: 2, palette: palette)
+        .failureLine(sending ? nil : answer, reach: 2, palette: palette)
     }
     .padding(.top, 2)
     .frame(maxHeight: .infinity)
     .gxTag("ab")
-    if let preview {
-      VStack(spacing: 0) {
-        palette.line.frame(height: 1)
-        LineRowView(
-          session: preview,
-          style: LineRowView.Style(
-            height: 18, mark: 16, gap: 5, nameSize: 12.5, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11,
-            stateLine: 14, timeSize: 11, timeWidth: 28, rowWidth: 314),
-          position: nil, time: .elapsed(since: preview.since, now: now, counting: counting), palette: palette)
-          .padding(.top, 1)
-      }
-      .frame(height: 20, alignment: .top)
-      .gxTag("ab-lower")
-    }
   }
 }
 
@@ -792,7 +767,7 @@ struct LargeBoard: View {
           }
         }, palette: palette)
         switch plan.page {
-        case let .approval(session, _, _, part, _, _, below):
+        case let .approval(session, _, _, part, _, below):
           card(session, part: part, below: below, page: plan.page)
           rowList(below, style: usage ? Self.belowCardUsage : Self.belowCard, grow: true)
         case let .rows(active, idle):

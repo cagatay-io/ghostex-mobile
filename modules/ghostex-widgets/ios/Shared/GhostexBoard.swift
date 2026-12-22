@@ -438,20 +438,21 @@ public enum GhostexBoardPage: Hashable, Sendable {
   /// counts sessions without a row for them (ids the app cannot open) gets a list page with its counts instead.
   case empty(idle: [GhostexBoardSession])
   /// An open approval card; `part` of `parts` of its command (Deny and Approve on every part, for the whole command).
-  case approval(GhostexBoardSession, index: Int, of: Int, part: Int, parts: Int, preview: GhostexBoardSession?,
-    below: [GhostexBoardSession])
+  /// `below`: the sessions under it, on the large widget alone. Elsewhere none stands under the buttons, where a tap
+  /// meant for it could answer instead.
+  case approval(GhostexBoardSession, index: Int, of: Int, part: Int, parts: Int, below: [GhostexBoardSession])
   /// Rows: active sessions, then idle fill.
   case rows(active: [GhostexBoardSession], idle: [GhostexBoardSession])
 
   /// Which part of a long command the card shows; the pager's label says which approval it is.
   public var positionLabel: String? {
-    guard case let .approval(_, _, _, part, parts, _, _) = self, parts > 1 else { return nil }
+    guard case let .approval(_, _, _, part, parts, _) = self, parts > 1 else { return nil }
     return "Part \(part + 1)/\(parts)"
   }
 
   /// Reading on in a long command: to its next part, from the last back to part 1; nil on a command of one part.
   public var readOn: GhostexReadOn? {
-    guard case let .approval(session, _, _, part, parts, _, _) = self, parts > 1 else { return nil }
+    guard case let .approval(session, _, _, part, parts, _) = self, parts > 1 else { return nil }
     let key = GhostexCardKey(session)
     guard part + 1 < parts else {
       return GhostexReadOn(
@@ -543,12 +544,12 @@ public struct GhostexBoardPlan: Hashable, Sendable {
       return cards + min(max(0, listPage), pages.count - cards - 1)
     }
     for index in 0..<cards {
-      guard case let .approval(session, offset, count, _, parts, preview, below) = pages[index] else { continue }
+      guard case let .approval(session, offset, count, _, parts, below) = pages[index] else { continue }
       let shown = GhostexCardKey(session)
       guard shown.isSameRequest(as: key) else { continue }
       guard shown == key else { return surface.isLiveActivity ? 0 : index }
       let part = min(max(0, place.index ?? 0), parts - 1)
-      pages[index] = .approval(session, index: offset, of: count, part: part, parts: parts, preview: preview, below: below)
+      pages[index] = .approval(session, index: offset, of: count, part: part, parts: parts, below: below)
       return index
     }
     return 0
@@ -558,7 +559,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   /// part 1 first; from the list it leads to the last approval. An approval reached this way starts at part 1.
   private static func pager(_ pages: [GhostexBoardPage], at index: Int, surface: GhostexSurface) -> GhostexPager? {
     let keys = pages.compactMap { page -> GhostexCardKey? in
-      if case let .approval(session, _, _, _, _, _, _) = page { return GhostexCardKey(session) } else { return nil }
+      if case let .approval(session, _, _, _, _, _) = page { return GhostexCardKey(session) } else { return nil }
     }
     guard !keys.isEmpty else {
       guard pages.count > 1 else { return nil }
@@ -569,7 +570,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
         next: index + 1 < pages.count ? .init(place: .list(index + 1), spoken: "Next page") : nil)
     }
     let lists = pages.count - keys.count
-    if case let .approval(_, _, _, part, _, _, _) = pages[index] {
+    if case let .approval(_, _, _, part, _, _) = pages[index] {
       let first = GhostexPager.Step(place: .card(keys[index]), spoken: "First part")
       if pages.count == 1 {
         return part > 0 ? GhostexPager(label: nil, spokenLabel: nil, previous: first, next: nil) : nil
@@ -619,12 +620,11 @@ public struct GhostexBoardPlan: Hashable, Sendable {
     func chunks<T>(_ items: [T], _ size: Int) -> [[T]] {
       stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
     }
-    func cardPages(preview: (Int) -> GhostexBoardSession?, below: (Int) -> [GhostexBoardSession]) -> [GhostexBoardPage] {
+    func cardPages(below: (Int) -> [GhostexBoardSession] = { _ in [] }) -> [GhostexBoardPage] {
       cards.enumerated().map { offset, card in
         let count = partCount(card)
         return .approval(
-          card, index: offset, of: cards.count, part: 0, parts: count,
-          preview: count > 1 ? nil : preview(offset), below: count > 1 ? [] : below(offset))
+          card, index: offset, of: cards.count, part: 0, parts: count, below: count > 1 ? [] : below(offset))
       }
     }
     func partCount(_ card: GhostexBoardSession) -> Int { max(1, card.approval?.shownText.map(parts) ?? 1) }
@@ -633,9 +633,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
     switch surface {
     case .small:
       if active.isEmpty { return [counted ? .rows(active: [], idle: []) : .empty(idle: [])] }
-      if !cards.isEmpty {
-        return cardPages(preview: { _ in nil }, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
-      }
+      if !cards.isEmpty { return cardPages() + chunks(rest, 3).map { .rows(active: $0, idle: []) } }
       if active.count == 1 { return [.rows(active: active, idle: Array(idle.prefix(3)))] }
       if active.count <= 4 { return [.rows(active: active, idle: [])] }
       return chunks(active, 3).map { .rows(active: $0, idle: []) }
@@ -645,11 +643,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
         if idle.isEmpty { return [counted ? .rows(active: [], idle: []) : .empty(idle: [])] }
         return chunks(idle, 3).map { .empty(idle: $0) }
       }
-      if !cards.isEmpty {
-        // The quiet preview row under the card: the next session, else the first idle one.
-        let previewOf: (Int) -> GhostexBoardSession? = { offset in after(offset).first ?? idle.first }
-        return cardPages(preview: previewOf, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
-      }
+      if !cards.isEmpty { return cardPages() + chunks(rest, 3).map { .rows(active: $0, idle: []) } }
       let pages = chunks(active, 3)
       return pages.map { shown in
         .rows(active: shown, idle: pages.count == 1 ? Array(idle.prefix(3 - shown.count)) : [])
@@ -670,15 +664,13 @@ public struct GhostexBoardPlan: Hashable, Sendable {
         } else {
           listPages = chunks(rest, perList)
         }
-        let cardsPart = cardPages(
-          preview: { _ in nil },
-          below: { offset in Array(after(offset).prefix(belowCap)) })
+        let cardsPart = cardPages(below: { offset in Array(after(offset).prefix(belowCap)) })
         let withFill = cardsPart.map { page -> GhostexBoardPage in
-          guard case let .approval(card, index, count, part, parts, preview, below) = page, parts == 1 else { return page }
+          guard case let .approval(card, index, count, part, parts, below) = page, parts == 1 else { return page }
           // Idle rows fill the card page only when nothing active is hidden.
           let hidden = active.count - 1 - below.count > 0
           let fill = hidden ? [] : Array(idle.prefix(max(0, (usage ? 2 : 4) - below.count)))
-          return .approval(card, index: index, of: count, part: part, parts: parts, preview: preview, below: below + fill)
+          return .approval(card, index: index, of: count, part: part, parts: parts, below: below + fill)
         }
         return withFill + listPages.map { .rows(active: $0, idle: []) }
       }
@@ -689,18 +681,13 @@ public struct GhostexBoardPlan: Hashable, Sendable {
       }
 
     case .lock:
-      if !cards.isEmpty {
-        return cardPages(preview: { offset in after(offset).first }, below: { _ in [] })
-          + chunks(rest, 4).map { .rows(active: $0, idle: []) }
-      }
+      if !cards.isEmpty { return cardPages() + chunks(rest, 4).map { .rows(active: $0, idle: []) } }
       if active.isEmpty { return [.empty(idle: [])] }
       return chunks(active, 4).map { .rows(active: $0, idle: []) }
 
     case .expanded, .duoExpanded:
       if active.isEmpty { return [.empty(idle: [])] }
-      if !cards.isEmpty {
-        return cardPages(preview: { _ in nil }, below: { _ in [] }) + chunks(rest, 3).map { .rows(active: $0, idle: []) }
-      }
+      if !cards.isEmpty { return cardPages() + chunks(rest, 3).map { .rows(active: $0, idle: []) } }
       return chunks(active, 3).map { .rows(active: $0, idle: []) }
     }
   }
