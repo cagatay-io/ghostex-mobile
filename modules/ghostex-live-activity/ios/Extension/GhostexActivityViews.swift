@@ -688,9 +688,9 @@ struct ActivityIsland {
 
   /// The compact island draws its two places as 28 pt circles in every state, in portrait as while the island is
   /// limited in width: one rule for every compact island (`LimitedWidthIsland`).
-  var compactLeading: some View { LimitedWidthIsland(board: board, region: .leading) }
+  var compactLeading: some View { LimitedWidthIsland(board: board, region: .leading).opacity(strength) }
 
-  var compactTrailing: some View { LimitedWidthIsland(board: board, region: .trailing) }
+  var compactTrailing: some View { LimitedWidthIsland(board: board, region: .trailing).opacity(strength) }
 
   var minimal: some View {
     IslandWidthReader { limited in
@@ -700,7 +700,11 @@ struct ActivityIsland {
         MinimalIsland(counts: board.countList)
       }
     }
+    .opacity(strength)
   }
+
+  /// The compact and the minimal island have no room for "Updated …": old data shows at half strength.
+  private var strength: Double { board.isStale ? 0.5 : 1 }
 
   var dynamicIsland: DynamicIsland {
     DynamicIsland {
@@ -791,6 +795,22 @@ struct IslandSubdots: View {
   }
 }
 
+/// The minimal island as one VoiceOver element that names every group with its number, also those the circle has only a
+/// dot for; without labels the view stays as it is.
+struct SpokenCounts: ViewModifier {
+  let labels: [String]
+
+  func body(content: Content) -> some View {
+    if labels.isEmpty {
+      content
+    } else {
+      content
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(labels.joined(separator: ", ")))
+    }
+  }
+}
+
 /// The minimal island (37 pt circle): one group, two stacked, three or four in a 2 × 2 grid, five as the top count
 /// with four status dots (`.g1`, `.g2`, `.g4`, `.g5`).
 struct MinimalIsland: View {
@@ -828,6 +848,7 @@ struct MinimalIsland: View {
     }
     .frame(width: 31, height: 31)
     .gxTag("di-minimal")
+    .modifier(SpokenCounts(labels: counts.map(\.text)))
   }
 
   @ViewBuilder
@@ -882,6 +903,7 @@ struct LimitedCircle: View {
     .frame(width: 28, height: 28)
     .background(Circle().fill(form == .side ? Self.placeFill : .black))
     .gxTag("di-circle")
+    .modifier(SpokenCounts(labels: form == .minimal ? groups.map(\.label) : []))
   }
 
   static let placeFill = Color(red: 14 / 255, green: 16 / 255, blue: 20 / 255)

@@ -268,7 +268,8 @@ struct GridRowView: View {
   }
 }
 
-/// A row opens its session; a question row its question card.
+/// A row opens its session; a question row its question card. A row without a session to open (the file of the version
+/// before names none) is one VoiceOver element too.
 struct SessionLink: ViewModifier {
   let session: GhostexBoardSession
 
@@ -276,7 +277,7 @@ struct SessionLink: ViewModifier {
     if let url = session.deepLink {
       Link(destination: url) { content }
     } else {
-      content
+      content.accessibilityElement(children: .combine)
     }
   }
 }
