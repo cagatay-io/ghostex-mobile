@@ -25,6 +25,10 @@ import { useSettingsStore } from '../settings/store';
 import { readAccountsAnswer } from '../usage/client';
 import { onMeterChange } from '../usage/meterChanges';
 import { buildUsageBars, withUsageAccounts } from '../usage/usageMeters';
+import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
+import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
+import { subscribeMaskGeneration, wasmMaskGeneration } from '../broadcast/wasmMask';
+import { maskRowNames } from './broadcastRows';
 import { createAnswerTransport } from './answerTransport';
 import {
   approvalChatFor,
@@ -66,6 +70,8 @@ function currentInputs(): WidgetInputs | null {
     showSessionNames: settings.settings.liveActivitySessionNames,
     computerName,
     approvals: currentApprovals(),
+    broadcastMode: broadcastModeForOutsideText(),
+    maskGeneration: wasmMaskGeneration(),
   };
 }
 
@@ -103,6 +109,7 @@ export function initWidgets(): void {
       return buildUsageBars(answer, columns);
     },
     onError: logAppEvent,
+    maskNames: maskRowNames,
   });
   onMeterChange((machineId) => {
     writer?.invalidateUsage(machineId);
@@ -131,6 +138,14 @@ export function initWidgets(): void {
         );
     });
   }
+  subscribeMaskGeneration(() => void syncWidgets());
+  // Broadcast mode flips through sync; the snapshot is written again masked or plain.
+  let broadcastMode = broadcastModeForOutsideText();
+  useSyncedEntriesStore.subscribe(() => {
+    if (broadcastModeForOutsideText() === broadcastMode) return;
+    broadcastMode = broadcastModeForOutsideText();
+    void syncWidgets();
+  });
   // Of the settings only these two reach the snapshot; any other change would rebuild it to write nothing.
   useSettingsStore.subscribe((state, previous) => {
     if (

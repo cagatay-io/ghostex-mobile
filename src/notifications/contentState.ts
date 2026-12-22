@@ -176,7 +176,14 @@ export const MAX_ACTIVITY_ROWS = 24;
 export const MAX_CONTENT_BYTES = 3_584;
 /** A finished agent stays a row candidate this long. */
 export const FINISHED_ROW_MS = 120_000;
-/** `agentName`, the session's name and `project` are cut to this many characters. */
+/**
+ * `agentName`, the session's name and `project` are cut to this many characters as a row leaves for the Live Activity
+ * or the widgets (`cutRowNames`), never before Broadcast mode masks them.
+ *
+ * CDXC:ScreenshotMode 2026-12-17 WHY: the names were cut where a row was built and masked afterwards, so a value the
+ * cut split (`alice@exam`) was no longer found and reached the lock screen; the same rule as the Reply sheet's title
+ * (Astra fifteenth check). The full names are masked first, then cut.
+ */
 export const MAX_NAME_CHARACTERS = 64;
 
 /** The pattern for `target.machineId` and `target.sessionId`: printable ASCII, 1 to 64 characters. */
@@ -268,7 +275,7 @@ function readFinish(finish: RememberedFinish['candidate']): RememberedFinish['ca
 }
 
 /** Cuts by code points, so a four-byte character is never split into half a surrogate pair. */
-function truncateName(value: string): string {
+export function truncateName(value: string): string {
   const characters = Array.from(value);
   return characters.length <= MAX_NAME_CHARACTERS ? value : characters.slice(0, MAX_NAME_CHARACTERS).join('');
 }
@@ -289,7 +296,7 @@ function isoTime(time: number): string {
  * plain terminal, which is not an agent and never a row.
  */
 export function agentNameOf(session: GhostexSession, agents: readonly GhostexAgentLauncher[] = []): string {
-  return truncateName(sessionAgentName(session, agents));
+  return sessionAgentName(session, agents);
 }
 
 /** What every row of a session carries, whatever its state: its target, names, artwork, project and set state. */
@@ -308,7 +315,7 @@ function rowBase(
     agentName,
     agentIcon,
     agentTint: Number.parseInt(agentIconTint(agentIcon).slice(1), 16),
-    project: truncateName(session.projectName),
+    project: session.projectName,
     status: boardStatusOf(session, capabilities),
   };
 }
@@ -347,7 +354,7 @@ export function boardRowFor(
   if (status === 'question') row.hasQuestion = true;
   return {
     status,
-    shown: { row, sortTime: since ?? Number.POSITIVE_INFINITY, sessionName: truncateName(session.displayTitle) },
+    shown: { row, sortTime: since ?? Number.POSITIVE_INFINITY, sessionName: session.displayTitle },
   };
 }
 
@@ -388,7 +395,7 @@ export function candidateFor(
   const base = rowBase(machineId, session, capabilities, agentName);
   const status = base.status;
   // The Sessions list's title of the row (`displayTitle`), without its "Ghostex Session" stand-in for an empty one.
-  const sessionName = truncateName(session.displayTitle);
+  const sessionName = session.displayTitle;
   const routable = TARGET_ID.test(machineId) && TARGET_ID.test(session.sessionId);
 
   const until = attention && session.attentionKind === 'finished' && !waitsOnUser ? finishedCountsUntil(session) : null;
@@ -444,6 +451,19 @@ export function compareShown(a: Shown, b: Shown): number {
   return a.row.target.machineId < b.row.target.machineId ? -1 : 1;
 }
 
+/** `rows` with their names cut to `MAX_NAME_CHARACTERS`, the last step before they leave the app. */
+export function cutRowNames<T extends { agentName: string; project: string }>(rows: readonly T[]): T[] {
+  return rows.map((row) => ({ ...row, agentName: truncateName(row.agentName), project: truncateName(row.project) }));
+}
+
+/**
+ * Broadcast mode's rows when their names could not be masked in time (`broadcastRows.ts`): the name "Agent" and no
+ * project. Not the agent's own name, since a custom launcher may be named like `alice@example.com` (Astra re-review).
+ */
+export function genericRowNames<T extends { agentName: string; project: string }>(rows: readonly T[]): T[] {
+  return rows.map((row) => ({ ...row, agentName: 'Agent', project: '' }));
+}
+
 /**
  * The name a row leads with: the session's name where session names are shown and the session has one, else its
  * agent's name, as before the names. The Live Activity's rows and the widgets' agents both take it from here.
@@ -494,6 +514,8 @@ export function buildContentState(
   computerName: (machineId: string) => string = () => '',
   hideProjectNames = false,
   approvals: ApprovalSource = NO_APPROVALS,
+  /** False in Broadcast mode: the rows keep their full names for the mask, and are cut after it (`cutRowNames`). */
+  cutNames = true,
 ): LiveActivityContentState {
   const candidates: Candidate[] = [];
   const counts = { working: 0, waiting: 0 };
@@ -559,7 +581,7 @@ export function buildContentState(
   }
   const stale = staleMachines(machinesRead, machinesShown, now);
   for (const candidate of candidates) countStatus(candidate.status);
-  const agents = candidates
+  const rows = candidates
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
     .sort(compareShown)
     .slice(0, MAX_ACTIVITY_ROWS)
@@ -577,6 +599,7 @@ export function buildContentState(
       if (stale.has(row.target.machineId)) row.lastKnown = true;
       return row;
     });
+  const agents = cutNames ? cutRowNames(rows) : rows;
   const content: LiveActivityContentState = {
     updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
     counts,

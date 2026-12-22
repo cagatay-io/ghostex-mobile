@@ -16,8 +16,18 @@ import { AppState, Platform } from 'react-native';
 import { GhostexLiveActivity } from '../../modules/ghostex-live-activity/src/GhostexLiveActivity';
 import { logAppEvent } from '../app/appLog';
 import { useInventoryStore, type MachineInventory } from '../inventory/store';
-import { enabledMachines, machineDisplayLabel, useMachinesStore, type MachineRecord } from '../machines/store';
+import {
+  enabledMachines,
+  machineDisplayLabel,
+  machineDisplayLabelForBroadcast,
+  useMachinesStore,
+  type MachineRecord,
+} from '../machines/store';
 import { useSettingsStore } from '../settings/store';
+import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
+import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
+import { subscribeMaskGeneration, wasmMaskGeneration } from '../broadcast/wasmMask';
+import { maskRowNames } from './broadcastRows';
 import {
   createActivityController,
   STALE_AFTER_MS,
@@ -28,6 +38,8 @@ import { currentApprovals, initApprovals, onApprovalsChange } from './approvals'
 import { LOCKED_STALE_AFTER_MS, lockedPushesOn } from './liveActivityPushState';
 import {
   buildContentState,
+  cutRowNames,
+  genericRowNames,
   computersNeedingUpdate,
   workingStints,
   type ActivitySource,
@@ -51,9 +63,16 @@ let lastInputs: {
   enabled: boolean;
   showSessionNames: boolean;
   hideProjectNames: boolean;
+  broadcastMode: boolean;
+  /** The masks' generation (`wasmMaskGeneration`): new private values mask the rows again. */
+  maskGeneration: number;
   inFront: boolean;
   approvals: ApprovalSource;
 } | null = null;
+/** Goes up with each pass, so a pass still masking its names never sends after a newer one. */
+let syncSequence = 0;
+/** The latest pass, settled once the controller has its content (after the Broadcast-mode mask). */
+let latestSync: Promise<void> = Promise.resolve();
 /** The finished events seen while the app runs (in memory: a restart forgets them). */
 const finishedMemory: FinishedMemory = new Map();
 
@@ -120,12 +139,16 @@ function sameInputs(
   enabled: boolean,
   showSessionNames: boolean,
   hideProjectNames: boolean,
+  broadcastMode: boolean,
+  maskGeneration: number,
   inFront: boolean,
   approvals: ApprovalSource,
 ): boolean {
   if (
     lastInputs === null ||
     lastInputs.enabled !== enabled ||
+    lastInputs.broadcastMode !== broadcastMode ||
+    (broadcastMode && lastInputs.maskGeneration !== maskGeneration) ||
     lastInputs.showSessionNames !== showSessionNames ||
     lastInputs.hideProjectNames !== hideProjectNames ||
     lastInputs.inFront !== inFront ||
@@ -148,7 +171,8 @@ function sameInputs(
 /** A computer's name as the app shows it, for a row while the activity or the widgets show more than one computer. */
 export function computerName(machineId: string): string {
   const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
-  return machine === undefined ? '' : machineDisplayLabel(machine);
+  if (machine === undefined) return '';
+  return broadcastModeForOutsideText() ? machineDisplayLabelForBroadcast(machine) : machineDisplayLabel(machine);
 }
 
 /** Brings the activity in line with the latest summaries, the settings and whether the app is in front. */
@@ -163,17 +187,59 @@ function syncLiveActivity(): void {
   } = settings.settings;
   const sources = currentSources();
   const inFront = AppState.currentState === 'active';
+  const broadcastMode = broadcastModeForOutsideText();
+  const maskGeneration = wasmMaskGeneration();
   const approvals = currentApprovals();
-  if (sameInputs(sources, enabled, showSessionNames, hideProjectNames, inFront, approvals)) return;
-  lastInputs = { sources, enabled, showSessionNames, hideProjectNames, inFront, approvals };
-  const now = Date.now();
-  controller.process(
-    buildContentState(sources, now, finishedMemory, showSessionNames, computerName, hideProjectNames, approvals),
-    workingStints(sources, now),
+  if (
+    sameInputs(
+      sources,
+      enabled,
+      showSessionNames,
+      hideProjectNames,
+      broadcastMode,
+      maskGeneration,
+      inFront,
+      approvals,
+    )
+  ) {
+    return;
+  }
+  lastInputs = {
+    sources,
     enabled,
-    computersNeedingUpdate(sources).length === 0,
+    showSessionNames,
+    hideProjectNames,
+    broadcastMode,
+    maskGeneration,
     inFront,
+    approvals,
+  };
+  const now = Date.now();
+  const sequence = ++syncSequence;
+  const content = buildContentState(
+    sources,
+    now,
+    finishedMemory,
+    showSessionNames,
+    computerName,
+    hideProjectNames,
+    approvals,
+    !broadcastMode,
   );
+  const stints = workingStints(sources, now);
+  const current = computersNeedingUpdate(sources).length === 0;
+  const send = (state: typeof content): void => {
+    if (sequence === syncSequence) controller?.process(state, stints, enabled, current, inFront);
+  };
+  if (!broadcastMode) {
+    send(content);
+    latestSync = Promise.resolve();
+    return;
+  }
+  // Broadcast mode: the rows' names are masked first (broadcastRows.ts); not masked in time, they carry generic names.
+  latestSync = maskRowNames(content.agents).then((agents) => {
+    send({ ...content, agents: cutRowNames(agents ?? genericRowNames(content.agents)) });
+  });
 }
 
 /** Install once at app startup; subscriptions live for the app's lifetime. */
@@ -194,7 +260,9 @@ export function initLiveActivity(): void {
   });
   useInventoryStore.subscribe(syncLiveActivity);
   useMachinesStore.subscribe(syncLiveActivity);
+  subscribeMaskGeneration(syncLiveActivity);
   useSettingsStore.subscribe(syncLiveActivity);
+  useSyncedEntriesStore.subscribe(syncLiveActivity);
   initApprovals(currentSources);
   onApprovalsChange(syncLiveActivity);
   AppState.addEventListener('change', syncLiveActivity);
@@ -208,5 +276,6 @@ export function initLiveActivity(): void {
 export async function updateLiveActivity(): Promise<void> {
   initLiveActivity();
   syncLiveActivity();
+  await latestSync;
   await queue;
 }

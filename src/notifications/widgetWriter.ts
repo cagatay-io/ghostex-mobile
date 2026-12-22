@@ -23,8 +23,8 @@
  */
 
 import type { UsageBar } from '../usage/usageMeters';
-import type { ActivitySource, ApprovalSource } from './contentState';
-import { buildSnapshot } from './widgetSnapshot';
+import { cutRowNames, genericRowNames, type ActivitySource, type ApprovalSource } from './contentState';
+import { buildSnapshot, type WidgetSession } from './widgetSnapshot';
 
 export const USAGE_READ_EVERY_MS = 120_000;
 export const USAGE_MAX_AGE_MS = 300_000;
@@ -61,6 +61,10 @@ export type WidgetInputs = {
   computerName: (machineId: string) => string;
   /** The app's approval requests (`approvals.ts`); absent, no session carries one. */
   approvals?: ApprovalSource;
+  /** Broadcast mode (`screenshotMode`): the agents' names are masked before they are written (`maskNames`). */
+  broadcastMode?: boolean;
+  /** The masks' generation (`wasmMaskGeneration`): new private values mask the names again. */
+  maskGeneration?: number;
 };
 
 export type WidgetWriterDeps = {
@@ -69,6 +73,11 @@ export type WidgetWriterDeps = {
   /** The selected computer's usage bars (`buildUsageBars` over its `agentAccounts` answer). */
   readUsageBars: (machineId: string) => Promise<readonly UsageBar[]>;
   onError: (message: string) => void;
+  /**
+   * Masks the agents' names while Broadcast mode is on (`broadcastRows.ts`); null when they could not be masked in
+   * time, and the snapshot is then written with generic names (`genericRowNames`).
+   */
+  maskNames?: (sessions: readonly WidgetSession[]) => Promise<WidgetSession[] | null>;
 };
 
 export type WidgetWriter = {
@@ -86,6 +95,8 @@ const REMOVED = 'removed';
 export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
   /** The last written state (`REMOVED` after a delete); null before the first write or after a failed one. */
   let lastShown: string | null = null;
+  /** The last state a native call finished writing (`REMOVED` after a delete); null before one or after a failure. */
+  let lastCommitted: string | null = null;
   /** Native calls run one after another. */
   let queue: Promise<void> = Promise.resolve();
   /** Per computer: its last usage reading and its last read, so switching back within 2 minutes reads nothing. */
@@ -107,11 +118,15 @@ export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
     queue = queue
       .then(() => (names && deps.host.namesRecord() !== 'names' ? deps.host.rememberNames(true) : undefined))
       .then(call)
+      .then(() => {
+        lastCommitted = shown;
+      })
       .then(() => deps.host.reloadTimelines())
       .then(() => (!names && deps.host.namesRecord() !== 'none' ? deps.host.rememberNames(false) : undefined))
       .catch((error: unknown) => {
         // The next refresh writes again.
         lastShown = null;
+        lastCommitted = null;
         deps.onError(`widgets: ${error instanceof Error ? error.message : String(error)}`);
       });
     return queue;
@@ -123,30 +138,66 @@ export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
   const write = (inputs: WidgetInputs): Promise<void> => {
     if (!inputs.computersSaved) return remove();
     if (inputs.sources.length === 0) {
-      // No summary to build rows without names from: with names switched off, a file that may carry them goes,
-      // also one whose record is unknown.
+      /*
+       * No summary to build rows without names from: with names switched off, a file that may carry them goes,
+       * also one whose record is unknown.
+       * CDXC:ScreenshotMode 2026-12-19 WHY: with Broadcast mode on and no summary to write a masked snapshot from
+       * (offline after a restart), the snapshot left from before could carry raw names and account emails (Astra
+       * re-review). It goes unless this writer itself wrote it masked with the current private values (a snapshot
+       * masked before a new computer's SSH user was known would still show it, Astra sixth check).
+       */
+      // A write still queued is not written yet, and one that failed left the file as it was (CodeRabbit review): only
+      // what a native call finished writing counts.
+      const writtenMasked =
+        lastShown === lastCommitted &&
+        lastCommitted !== null &&
+        lastCommitted.endsWith(`"maskGeneration":${inputs.maskGeneration ?? 0},"broadcastMode":true}`);
+      if (inputs.broadcastMode === true && !writtenMasked) return remove();
       return !inputs.showSessionNames && (namesQueued || deps.host.namesRecord() !== 'none') ? remove() : queue;
     }
     const now = deps.now();
     const reading = inputs.selectedMachineId === null ? undefined : usage.get(inputs.selectedMachineId);
     const fresh = reading !== undefined && now - reading.readAt <= USAGE_MAX_AGE_MS;
+    const broadcastMode = inputs.broadcastMode === true;
+    // Only the label the widget shows goes into the file: an account's slot while Broadcast mode is on.
+    const bars = (fresh ? reading.bars : []).map(
+      ({ label, broadcastLabel, ...bar }): UsageBar => ({
+        ...bar,
+        label: broadcastMode ? (broadcastLabel ?? label) : label,
+      }),
+    );
+    const maskNames = deps.maskNames;
+    // Broadcast mode: full names, masked and then cut (`cutRowNames`).
+    const masking = broadcastMode && maskNames !== undefined;
     const snapshot = buildSnapshot(
       inputs.sources,
       now,
-      fresh ? reading.bars : [],
+      bars,
       inputs.showSessionNames,
       inputs.computerName,
       inputs.approvals,
+      !masking,
     );
     // The data time and the stale time follow each other; the widgets show both to the minute.
+    // `broadcastMode` stays last: a snapshot written masked is told by how this ends (`writtenMasked`).
     const shown = JSON.stringify({
       ...snapshot,
       writtenAt: snapshot.writtenAt.slice(0, 16),
       staleAt: snapshot.staleAt.slice(0, 16),
+      maskGeneration: broadcastMode ? (inputs.maskGeneration ?? 0) : 0,
+      broadcastMode,
     });
     if (shown === lastShown) return queue;
-    const json = JSON.stringify(snapshot);
-    return run(shown, inputs.showSessionNames, () => deps.host.write(json));
+    if (!masking) {
+      const json = JSON.stringify(snapshot);
+      return run(shown, inputs.showSessionNames, () => deps.host.write(json));
+    }
+    return run(shown, inputs.showSessionNames, async () => {
+      const sessions = await maskNames(snapshot.sessions);
+      await deps.host.write(
+        JSON.stringify({ ...snapshot, sessions: cutRowNames(sessions ?? genericRowNames(snapshot.sessions)) }),
+      );
+    });
   };
 
   /** Starts the selected computer's usage read when one is due; resolves after it and the write it leads to. */

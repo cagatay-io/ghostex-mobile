@@ -26,6 +26,7 @@ import {
   approvalKey,
   boardRowFor,
   compareShown,
+  cutRowNames,
   dataTimeOf,
   finishedCountsUntil,
   isFinishedThread,
@@ -104,6 +105,8 @@ export function buildSnapshot(
   showSessionNames = false,
   computerName: (machineId: string) => string = () => '',
   approvals: ApprovalSource = new Map(),
+  /** False in Broadcast mode: the sessions keep their full names for the mask, and are cut after it (`cutRowNames`). */
+  cutNames = true,
 ): WidgetSnapshot {
   const counts: WidgetSnapshot['counts'] = {};
   const shown: Shown[] = [];
@@ -127,7 +130,7 @@ export function buildSnapshot(
   const stale = staleMachines(readAt, machinesShown, now);
   const named = machinesShown.size > 1;
   // Every session with a row, no cut: the widgets' pager reaches each one (X/N covers them all).
-  const sessions = shown.sort(compareShown).map((entry): WidgetSession => {
+  const rows = shown.sort(compareShown).map((entry): WidgetSession => {
     const { machineId, sessionId } = entry.row.target;
     const status = entry.row.status;
     const session: WidgetSession = {
@@ -148,6 +151,7 @@ export function buildSnapshot(
     Object.assign(session, approvalFields(approval));
     return session;
   });
+  const sessions = cutNames ? cutRowNames(rows) : rows;
   const writtenAt = dataTimeOf(readAt, machinesShown, now);
   const snapshot: WidgetSnapshot = {
     schemaVersion: WIDGET_SNAPSHOT_VERSION,
