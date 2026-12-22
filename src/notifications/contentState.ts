@@ -539,8 +539,8 @@ export function maskedContentState(
  * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
  * `approvals`: the app's own requests (`approvalKey`); an approval row without one carries no request, so its
  * Approve/Deny pause. A computer read longer ago than the stale interval while another shown computer is current is
- * named in `staleComputers` and its rows are `lastKnown`; its sessions at rest with a question or an error are only
- * counted.
+ * named in `staleComputers` and its rows are `lastKnown`; its sessions at rest with a question or an error have no
+ * row and are in `moreCount`.
  */
 export function buildContentState(
   sources: readonly ActivitySource[],
@@ -558,14 +558,8 @@ export function buildContentState(
 ): LiveActivityContentState {
   const candidates: Candidate[] = [];
   const counts = { working: 0, waiting: 0 };
-  /**
-   * Every agent session per set state, as the widgets count: the candidates, and the questions and errors of sessions
-   * at rest on a computer with old data, which are no candidates.
-   */
+  /** The candidates per set state, as the widgets count. */
   const statusCounts: NonNullable<LiveActivityContentState['statusCounts']> = {};
-  const countStatus = (status: BoardStatus) => {
-    if (status !== 'idle') statusCounts[status] = (statusCounts[status] ?? 0) + 1;
-  };
   /** When each computer's summary was read. */
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
@@ -617,11 +611,10 @@ export function buildContentState(
           blocked.add(key);
           continue;
         }
-        if (now - source.loadedAt > STALE_AFTER_MS) countStatus(resting.status);
-        else {
-          candidates.push({ state: 'waiting', ...resting });
-          machinesResting.add(source.machineId);
-        }
+        // From a computer with old data it has no row and is in "+N more".
+        const old = now - source.loadedAt > STALE_AFTER_MS;
+        candidates.push({ state: 'waiting', status: resting.status, shown: old ? null : resting.shown });
+        if (!old) machinesResting.add(source.machineId);
         continue;
       }
       if (candidate.state === 'working') counts.working += 1;
@@ -639,7 +632,9 @@ export function buildContentState(
   }
   const stale = staleMachines(machinesRead, machinesShown, now);
   const machinesWithRows = new Set([...machinesShown, ...machinesResting]).size;
-  for (const candidate of candidates) countStatus(candidate.status);
+  for (const { status } of candidates) {
+    if (status !== 'idle') statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+  }
   const rows = candidates
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
     .sort(compareShown)
