@@ -14,6 +14,19 @@ import WidgetKit
 
 // MARK: - Board from the content state
 
+extension GhostexActivityAnswer {
+  /// What the card says of this answer at `now`. One the computer took still reads "Sending…" until its approval goes;
+  /// one whose time is up without a word reads "No reply", also when iOS ended the app on the way.
+  func shown(at now: Date) -> GhostexTappedAnswer? {
+    switch state {
+    case .sending: return .init(approve: approve, state: isUnderWay(at: now) ? .sending : .noReply)
+    case .sent: return isUnderWay(at: now) ? .init(approve: approve, state: .sending) : nil
+    case .notSent: return .init(approve: approve, state: .notSent)
+    case .noReply: return .init(approve: approve, state: .noReply)
+    }
+  }
+}
+
 extension GhostexActivityContent {
   /// The board this content shows at `now`. Content from a computer or an older app has only the three-valued `state`
   /// and `counts`: its waiting rows read as waiting (or a question). Where a row has a `status`, that is its state,
@@ -42,15 +55,19 @@ extension GhostexActivityContent {
         expired += 1
         status = .idle
       }
+      let tapped = answers?.first(where: row.isAsked(by:))
+      // An answer the computer took, whose approval is still here when its time is up, gets no second one.
+      let taken = tapped.map { $0.state == .sent && !$0.isUnderWay(at: now) } ?? false
       let approval = row.approval.map {
         GhostexApprovalRequest(
-          requestId: $0.requestId, command: $0.command, display: $0.display, answerable: $0.answerable ?? false)
+          requestId: $0.requestId, command: $0.command, display: $0.display,
+          answerable: $0.answerable == true && !taken)
       }
       return GhostexBoardSession(
         machineId: row.target.machineId, sessionId: row.target.sessionId, name: row.agentName, icon: row.agentIcon,
         tint: row.agentTint, project: row.project, computer: row.computer, status: status, since: since,
         until: until, lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil,
-        answerInTerminal: status == .approval && row.answerInTerminal == true)
+        answerInTerminal: status == .approval && row.answerInTerminal == true, answer: tapped?.shown(at: now))
     }
     var counts: [GhostexSessionStatus: Int] = [:]
     if let statusCounts {
@@ -165,6 +182,12 @@ struct ActivityClock {
 
 // MARK: - Lock Screen card
 
+extension GhostexBoardSession {
+  /// The answer a list row names in its state's place: one without a word from the computer, also when iOS ended the
+  /// app on the way. By then the data is old and its card is gone.
+  var unconfirmedAnswer: GhostexTappedAnswer? { answer?.state == .noReply ? answer : nil }
+}
+
 /// A Lock-Screen row (`.row.lk`): mark, name and (when both fit) project, state flush right, a 28 pt time column.
 struct LockRow: View {
   struct Style {
@@ -195,13 +218,19 @@ struct LockRow: View {
       height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14)
   }
 
+  /// The words of an answer that did not arrive.
+  static let failedInk = Color(hex: 0xFF7B72)
+
   let session: GhostexBoardSession
   let style: Style
   let position: String?
   let clock: ActivityClock
   let palette: BoardPalette
+  /// What became of a tapped answer, in the state's place.
+  var answer: GhostexTappedAnswer? = nil
 
   var body: some View {
+    let position = answer?.word ?? position
     let extra = max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
     let project: String? = {
       if GhostexHeaderFit.lockProjectFits(
@@ -233,7 +262,10 @@ struct LockRow: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       if let position {
         StateLabel(status: session.status, size: 11, lineHeight: 14, dot: 7, gap: 4, weight: .semibold, text: position,
+          ink: answer.map { $0.state == .sending ? palette.text : Self.failedInk }, showsDot: answer?.state != .sending,
           palette: palette)
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(answer?.state == .sending ? "Sending, \(answer?.choice ?? "")" : position)
       } else {
         StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
           dimmed: session.lastKnown, palette: palette)
@@ -368,7 +400,9 @@ struct LockScreenBoard: View {
       case let .rows(active, _):
         VStack(spacing: 0) {
           ForEach(Array(active.enumerated()), id: \.offset) { _, session in
-            LockRow(session: session, style: tallRows ? .regular : .compact, position: nil, clock: clock, palette: palette)
+            LockRow(
+              session: session, style: tallRows ? .regular : .compact, position: nil, clock: clock, palette: palette,
+              answer: locked ? nil : session.unconfirmedAnswer)
           }
         }
         .gxTag("rows")
@@ -411,17 +445,31 @@ struct ApprovalCardBody: View {
   let palette: BoardPalette
   let actions: BoardActions
   var topPadding: CGFloat = 0
+  /// "Not sent: Approve" stands on a line of its own above the buttons; without the room for one (the expanded island)
+  /// "Not sent" stands beside the name.
+  var failureLine = true
 
   var body: some View {
     let lines = CommandLayout.cardLines(session, part: part, size: 11, width: width, room: room)
     var commandPalette = palette
     commandPalette.secondary = commandColor
+    let answer = session.answer
+    let sending = answer?.state == .sending
     return VStack(alignment: .leading, spacing: 0) {
-      LockRow(session: session, style: row, position: page.positionLabel, clock: clock, palette: palette)
+      LockRow(
+        session: session, style: row, position: page.positionLabel, clock: clock, palette: palette,
+        answer: sending || !failureLine ? answer : nil)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: commandPalette)
+        .opacity(sending ? 0.65 : 1)
         .padding(.top, 1)
         // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
         .privacySensitive()
+      if let answer, !sending, failureLine {
+        // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
+        BoardLine("\(answer.word): \(answer.choice)", size: 11, weight: .semibold, lineHeight: 13, color: LockRow.failedInk)
+          .padding(.bottom, -3)
+          .gxTag("ab-failed")
+      }
       CardButtons(page: page, style: buttons, palette: palette, actions: actions)
     }
     .padding(.top, topPadding)
@@ -541,13 +589,13 @@ struct ExpandedIsland {
         session: session, part: part, page: plan.page, width: contentWidth, room: Self.commandRoom,
         row: rowStyle(.islandCard, island: island),
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
-        actions: actions, topPadding: 2)
+        actions: actions, topPadding: 2, failureLine: false)
     case .rows(let active, _):
       VStack(spacing: 0) {
         ForEach(Array(active.enumerated()), id: \.offset) { _, session in
           LockRow(
             session: session, style: rowStyle(duo ? Self.duoRow : .island, island: island), position: nil, clock: clock,
-            palette: palette)
+            palette: palette, answer: session.unconfirmedAnswer)
         }
       }
       .gxTag("rows")

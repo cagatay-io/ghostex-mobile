@@ -52,6 +52,15 @@ public enum GhostexAnswerOutcome: Equatable, Sendable {
   /// No transport is registered in this build.
   case transportUnavailable
   case failed(String)
+  /// Handed over, and no word came back in time: the answer may still count.
+  case noReply
+  /// An earlier answer to the same approval is still under way (`GhostexAnswerLog`): nothing is sent.
+  case underWay
+}
+
+/// An error of a transport that says what became of the answer; any other one counts as `failed`.
+public protocol GhostexAnswerFailure: Error {
+  var outcome: GhostexAnswerOutcome { get }
 }
 
 /// The rules every answer passes before anything is sent, independent of where it was tapped.
@@ -76,8 +85,22 @@ public enum GhostexAnswerCore {
       try await transport.send(answer, command: command)
       return .sent
     } catch {
-      return .failed(String(describing: error))
+      return (error as? GhostexAnswerFailure)?.outcome ?? .failed(String(describing: error))
     }
+  }
+
+  /// A tap on Approve or Deny: logged as on its way before anything is sent, then with what became of it. While an
+  /// earlier answer to the same approval is under way nothing is sent.
+  @MainActor
+  public static func tap(
+    _ answer: GhostexAnswer, log: GhostexAnswerLog, now: () -> Date, snapshot: () -> GhostexBoardSnapshot?,
+    within: UInt64 = GhostexAnswerEnvironment.coldStartWait,
+    sleep: @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
+  ) async -> GhostexAnswerOutcome {
+    guard let tap = log.begin(answer, now: now()) else { return .underWay }
+    let outcome = await answerWhenReady(answer, now: now, snapshot: snapshot, within: within, sleep: sleep)
+    log.settle(tap, outcome, now: now(), snapshot: snapshot())
+    return outcome
   }
 
   /// An answer intent's run: waits up to `within` for the app's module to register the lock reader and the transport
@@ -188,6 +211,7 @@ public enum GhostexIntentError: Error, CustomLocalizedStringResourceConvertible 
     case .notSent(.notAnswerable): return "Answer this request in Ghostex."
     case .notSent(.changed): return "This request asks something else now."
     case .notSent(.transportUnavailable): return "Answering from here is not available in this build."
+    case .notSent(.noReply): return "The computer did not reply."
     case .notSent: return "The answer did not reach the computer."
     }
   }
@@ -280,11 +304,13 @@ public struct GhostexAnswerIntent: LiveActivityIntent {
   }
 
   public func perform() async throws -> some IntentResult {
-    let outcome = await GhostexAnswerCore.answerWhenReady(
+    let outcome = await GhostexAnswerCore.tap(
       GhostexAnswer(
         requestId: requestId, machineId: machineId, sessionId: sessionId, command: command,
         decision: approve ? .approve : .deny),
-      now: Date.init, snapshot: GhostexBoardSnapshot.stored)
+      log: .shared, now: Date.init, snapshot: GhostexBoardSnapshot.stored)
+    // The earlier answer says what became of it.
+    if outcome == .underWay { return .result() }
     guard outcome == .sent else { throw GhostexIntentError.notSent(outcome) }
     WidgetCenter.shared.reloadTimelines(ofKind: GhostexWidgetStore.kind)
     return .result()

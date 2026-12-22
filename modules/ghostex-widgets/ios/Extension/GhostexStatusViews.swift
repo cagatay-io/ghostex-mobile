@@ -295,13 +295,17 @@ struct StateLabel: View {
   var text: String? = nil
   /// Tabular digits; false where the set draws proportional ones (`LineRowView.Style.tabular`).
   var tabular: Bool = true
+  /// The words' colour where they are not neutral.
+  var ink: Color? = nil
+  var showsDot: Bool = true
   let palette: BoardPalette
 
   var body: some View {
     HStack(spacing: gap) {
-      StatusDot(color: palette.dot(status), size: dot).opacity(dimmed ? 0.45 : 1)
+      if showsDot { StatusDot(color: palette.dot(status), size: dot).opacity(dimmed ? 0.45 : 1) }
       BoardLine(
-        text ?? status.word, size: size, weight: weight, lineHeight: lineHeight, color: palette.text, tabular: tabular)
+        text ?? status.word, size: size, weight: weight, lineHeight: lineHeight, color: ink ?? palette.text,
+        tabular: tabular)
     }
     .fixedSize()
     .gxTag("st")

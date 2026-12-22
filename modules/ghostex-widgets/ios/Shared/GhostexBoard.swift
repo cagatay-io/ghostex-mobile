@@ -122,6 +122,31 @@ public struct GhostexApprovalRequest: Codable, Hashable, Sendable {
   }
 }
 
+/// An answer tapped for an approval, as its card shows it: on its way (the buttons rest), or not confirmed (the
+/// buttons are back). A confirmed one says nothing of its own; its approval goes.
+public struct GhostexTappedAnswer: Hashable, Sendable {
+  public enum State: Hashable, Sendable { case sending, notSent, noReply }
+
+  public var approve: Bool
+  public var state: State
+
+  public init(approve: Bool, state: State) {
+    self.approve = approve
+    self.state = state
+  }
+
+  /// The tapped button's title.
+  public var choice: String { approve ? "Approve" : "Deny" }
+
+  public var word: String {
+    switch state {
+    case .sending: return "Sending…"
+    case .notSent: return "Not sent"
+    case .noReply: return "No reply"
+    }
+  }
+}
+
 /// One session as every surface shows it.
 public struct GhostexBoardSession: Hashable, Sendable {
   /// The session a row opens (`ghostex://session?machineId=…&sessionId=…`); empty ids open the app.
@@ -147,12 +172,15 @@ public struct GhostexBoardSession: Hashable, Sendable {
   /// An approval session whose card in the app offers only Terminal view (the app's `answerInTerminal`): the surfaces
   /// with an approved picture of it show the "Terminal view" card in the approval card's place.
   public var answerInTerminal: Bool
+  /// What became of the last answer tapped for `approval`; nil without one, and always on the widgets.
+  public var answer: GhostexTappedAnswer?
 
   public init(
     machineId: String, sessionId: String, name: String, icon: String, tint: UInt32, project: String,
     computer: String?, status: GhostexSessionStatus, since: Date?, until: Date? = nil, lastKnown: Bool = false,
-    approval: GhostexApprovalRequest? = nil, answerInTerminal: Bool = false
+    approval: GhostexApprovalRequest? = nil, answerInTerminal: Bool = false, answer: GhostexTappedAnswer? = nil
   ) {
+    self.answer = answer
     self.machineId = machineId
     self.sessionId = sessionId
     self.name = name

@@ -7,7 +7,7 @@
  * command must not be drawn yet (Broadcast mode, `MaskState`) can still be answered: the answer reads the chat itself.
  */
 
-import { isWasmScreenMaskUnsupported } from '../broadcast/wasmMask';
+import { isWasmScreenMaskUnsupported, wasmMaskGeneration } from '../broadcast/wasmMask';
 import { acquireRustChatHost, type RustChatHost } from '../chat/rust/host';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
@@ -15,7 +15,13 @@ import { connectionTrace } from '../remote/connectionTrace';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { broadcastModeForOutsideText, isBroadcastModeOn } from '../settingsSync/broadcastMode';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
-import { approvalWaits, createApprovalHolder, gxserverBindsNamedAnswers, type ApprovalHolder } from './approvalSource';
+import {
+  approvalWaits,
+  createApprovalHolder,
+  gxserverBindsNamedAnswers,
+  type ApprovalHolder,
+  type TappedApproval,
+} from './approvalSource';
 import type { ActivitySource, ApprovalSource } from './contentState';
 
 let holder: ApprovalHolder | null = null;
@@ -39,7 +45,12 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
     maskState: () => ({
       outsideText: broadcastModeForOutsideText(),
       inChat: isBroadcastModeOn() && !isWasmScreenMaskUnsupported(),
+      generation: wasmMaskGeneration(),
     }),
+    after: (ms, run) => {
+      const timer = setTimeout(run, ms);
+      return () => clearTimeout(timer);
+    },
     onChange: () => {
       for (const listener of [...listeners]) listener();
     },
@@ -67,6 +78,11 @@ export function approvalChatFor(
   return wait === undefined
     ? null
     : acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId });
+}
+
+/** Keeps the tapped approval on the widgets and the Live Activity until the returned call (`ApprovalHolder.hold`). */
+export function holdApproval(tapped: TappedApproval): () => void {
+  return holder?.hold(tapped) ?? (() => undefined);
 }
 
 /** The requests by `approvalKey`; the same map until they change. */

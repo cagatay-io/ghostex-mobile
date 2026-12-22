@@ -23,6 +23,8 @@ public final class GhostexLiveActivityModule: Module {
   private var startTokenTask: Task<Void, Never>?
   /// The pager's taps (`GhostexActivityPageIntent`, run by iOS in this process), removed in `OnDestroy`.
   private var pageObserver: NSObjectProtocol?
+  /// The states of the tapped answers (`GhostexAnswerLog`), removed in `OnDestroy`.
+  private var answersObserver: NSObjectProtocol?
   /// Every write to the activity (start, update, end and the pager's taps), one after another; closed in `OnDestroy`.
   private let writes = GhostexActivityWrites<Activity<GhostexActivityAttributes>>()
   /// Guards `latestTokens` and `observed`: the async functions and the token streams run on different threads.
@@ -40,6 +42,7 @@ public final class GhostexLiveActivityModule: Module {
       }
       self.observeStartTokens()
       self.observePager()
+      self.observeAnswers()
     }
 
     OnDestroy {
@@ -47,6 +50,10 @@ public final class GhostexLiveActivityModule: Module {
       if let pageObserver = self.pageObserver {
         NotificationCenter.default.removeObserver(pageObserver)
         self.pageObserver = nil
+      }
+      if let answersObserver = self.answersObserver {
+        NotificationCenter.default.removeObserver(answersObserver)
+        self.answersObserver = nil
       }
       // A tap or update still queued writes nothing after this, and no ActivityKit call is admitted any more.
       self.writes.close()
@@ -66,12 +73,13 @@ public final class GhostexLiveActivityModule: Module {
       let (state, staleDate) = try Self.decode(stateJson, staleDateMs)
       try await self.writes.run {
         if let activity = Self.liveActivities().first {
-          let content = try Self.content(state, keepingPlaceOf: activity)
-          guard await self.writes.call({ await activity.show(content, staleDate: staleDate) }) != nil else { return }
+          let next = try self.content(state, staleDate: staleDate, on: activity)
+          guard await self.writes.call({ await activity.show(next.state, staleDate: next.staleDate) }) != nil else { return }
           self.observeTokens(of: activity)
           return
         }
-        let content = ActivityContent(state: try Self.content(state, keepingPlaceOf: nil), staleDate: staleDate)
+        let first = try self.content(state, staleDate: staleDate, on: nil)
+        let content = ActivityContent(state: first.state, staleDate: first.staleDate)
         let requested: Activity<GhostexActivityAttributes>?
         do {
           requested = try self.writes.callLocked {
@@ -100,8 +108,8 @@ public final class GhostexLiveActivityModule: Module {
         // admitted only while the module is not torn down, after its payload is read and built.
         for (index, activity) in Self.liveActivities().enumerated() {
           if index == 0 {
-            let content = try Self.content(state, keepingPlaceOf: activity)
-            guard await self.writes.call({ await activity.show(content, staleDate: staleDate) }) != nil else { return }
+            let next = try self.content(state, staleDate: staleDate, on: activity)
+            guard await self.writes.call({ await activity.show(next.state, staleDate: next.staleDate) }) != nil else { return }
           } else {
             let ended: Void? = await self.writes.call { await activity.end(nil, dismissalPolicy: .immediate) }
             guard ended != nil else { return }
@@ -178,6 +186,24 @@ public final class GhostexLiveActivityModule: Module {
     }
   }
 
+  /// What became of the answers tapped on the widgets and the Live Activity (`GhostexAnswerLog` in
+  /// `modules/ghostex-widgets/ios/Shared`, which posts them on every change; keep the names and the key in step). Asks
+  /// for them once, since the answer that started the app is older than this module.
+  private func observeAnswers() {
+    answersObserver = NotificationCenter.default.addObserver(
+      forName: Notification.Name("io.ghostex.liveActivity.answers"), object: nil, queue: nil
+    ) { [weak self] note in
+      guard let text = note.userInfo?["entries"] as? String else { return }
+      do {
+        let answers = try JSONDecoder().decode([GhostexActivityAnswer].self, from: Data(text.utf8))
+        self?.writes.show(answers, in: Self.liveActivities)
+      } catch {
+        NSLog("GhostexLiveActivity: the state of an answer could not be read: %@", "\(error)")
+      }
+    }
+    NotificationCenter.default.post(name: Notification.Name("io.ghostex.liveActivity.answersAsked"), object: nil)
+  }
+
   /// Activities that are on screen: neither ended nor dismissed.
   private static func liveActivities() -> [Activity<GhostexActivityAttributes>] {
     Activity<GhostexActivityAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
@@ -193,14 +219,14 @@ public final class GhostexLiveActivityModule: Module {
     }
   }
 
-  /// The pager's place lives in the content state and the app's state carries none: the place `activity` shows when the
-  /// write runs stays only while nothing but times changed, else page 1 (`GhostexActivityWrites.content`); fitted into
-  /// ActivityKit's 4 KB.
-  private static func content(_ state: GhostexActivityContent, keepingPlaceOf activity: Activity<GhostexActivityAttributes>?)
-    throws -> GhostexActivityContent
-  {
+  /// The pager's place and the tapped answers live in the content state and the app's state carries neither: the place
+  /// `activity` shows when the write runs stays while nothing but times changed or an answer is under way, else page 1
+  /// (`GhostexActivityWrites.content`); fitted into ActivityKit's 4 KB.
+  private func content(
+    _ state: GhostexActivityContent, staleDate: Date, on activity: Activity<GhostexActivityAttributes>?
+  ) throws -> (state: GhostexActivityContent, staleDate: Date?) {
     do {
-      return try GhostexActivityWrites.content(state, keepingPlaceOf: activity)
+      return try writes.content(state, staleDate: staleDate, on: activity)
     } catch {
       throw InvalidLiveActivityStateException(String(describing: error))
     }

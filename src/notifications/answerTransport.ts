@@ -140,14 +140,19 @@ function reply(
 }
 
 export function createAnswerTransport(deps: AnswerTransportDeps) {
+  /** By request: the last tap. An earlier one still waiting for its card then sends nothing. */
+  const lastTaps = new Map<string, WidgetAnswer>();
   return {
     async answer(tap: WidgetAnswer): Promise<AnswerOutcome> {
       if (!tap.unlocked) return notSent('locked');
       if (!deps.bindsNamedAnswers(tap.machineId)) return notSent('notAnswerable');
       const chat = deps.chatFor(tap.machineId, tap.sessionId);
       if (chat === null) return notSent('noChat');
+      const request = [tap.machineId, tap.sessionId, tap.requestId].join('\n');
+      lastTaps.set(request, tap);
       try {
         if ((await shownCard(chat.host, deps.after, CARD_WAIT_MS)) === null) return notSent('noCard');
+        if (lastTaps.get(request) !== tap) return notSent('changed');
         // Read at the moment of sending: the card may have changed since it first showed.
         const now = shownApproval(chat.host.getState().document);
         if (now === null || now.requestId !== tap.requestId || now.command !== tap.command || !answersExactly(now)) {
@@ -159,6 +164,7 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
         return await outcome;
       } finally {
         chat.release();
+        if (lastTaps.get(request) === tap) lastTaps.delete(request);
       }
     },
   };

@@ -8,13 +8,23 @@ import Foundation
 /// Compiled into the app only (the `GhostexWidgets` pod); the widget extension's file list (`plugins/withWidgets.js`)
 /// leaves it out, since only the app's module creates one.
 public actor GhostexAnswerRelay: GhostexAnswerTransport {
-  public enum Failure: Error, Equatable {
-    /// JavaScript reported that the answer was not sent, with its reason.
+  public enum Failure: GhostexAnswerFailure, Equatable {
+    /// JavaScript reported that the answer was not sent, with its reason (`NotSentReason` in `answerTransport.ts`).
     case notSent(String)
     /// No word from JavaScript in time.
     case timedOut
-    /// The module went away while the answer waited, or before it was handed over.
+    /// The module went away while the answer waited.
     case closed
+    /// The module had gone away before the answer was handed over.
+    case notHandedOver
+
+    public var outcome: GhostexAnswerOutcome {
+      switch self {
+      case .timedOut, .closed, .notSent("noReply"): return .noReply
+      case .notSent("changed"): return .changed
+      case .notSent, .notHandedOver: return .failed(String(describing: self))
+      }
+    }
   }
 
   /// Longer than the JavaScript side's wait for the chat's card and gxserver's reply (18 s), so its word comes first,
@@ -42,7 +52,7 @@ public actor GhostexAnswerRelay: GhostexAnswerTransport {
   public var pendingCount: Int { waiting.count }
 
   public func send(_ answer: GhostexAnswer, command: String) async throws {
-    if closed { throw Failure.closed }
+    if closed { throw Failure.notHandedOver }
     let id = UUID().uuidString
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
       let timer = Task { [weak self, sleep, timeout] in

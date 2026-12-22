@@ -77,6 +77,11 @@ Code: `src/notifications/widgetSnapshot.ts`,
 - In Broadcast mode the names, projects and commands drawn are masked, while the snapshot keeps the real command
   beside its masked `display` because an answer names it, and an approval whose chat has no masked text for it yet is a
   "Needs you" row without Approve or Deny.
+- A tapped answer is logged in the app's process before it goes out (`GhostexAnswerLog`), and while it is under way (at
+  most 30 s) no second one goes out for the same approval, wherever it is tapped. The app keeps the approval in its data
+  meanwhile (`hold` in `approvalSource.ts`): until the answer failed, or, once the computer took it, until the next
+  summary no longer has that approval. The Lock Screen and the expanded island show the answer's state
+  (`docs/specs/sessions-drawer.md`); the widgets do not yet.
 - Old data: "Updated {time}" in the footer only once the data is older than its stale time (`staleAt`), and a
   computer whose data is old while another one is current is named there with its rows marked "last known".
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A

@@ -34,6 +34,7 @@ import {
   approvalChatFor,
   computerBindsNamedAnswers,
   currentApprovals,
+  holdApproval,
   initApprovals,
   onApprovalsChange,
 } from './approvals';
@@ -132,9 +133,16 @@ export function initWidgets(): void {
       },
     });
     native.addListener('onAnswer', (event) => {
+      const release = holdApproval(event);
       void transport
         .answer(event)
-        .then((outcome) => native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason))
+        .then(async (outcome) => {
+          if (!outcome.sent) release();
+          await native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason);
+          // Taken: the approval stays until the computer's next summary no longer has it, so that is read now.
+          const machine = useMachinesStore.getState().machines.find((entry) => entry.id === event.machineId);
+          if (outcome.sent && machine !== undefined) await useInventoryStore.getState().refreshMachineFresh(machine);
+        })
         .catch((error: unknown) =>
           logAppEvent(`widgets answer: ${error instanceof Error ? error.message : String(error)}`),
         );

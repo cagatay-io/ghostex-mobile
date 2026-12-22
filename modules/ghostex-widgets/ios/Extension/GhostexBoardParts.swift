@@ -615,8 +615,9 @@ struct CardButtons: View {
   let palette: BoardPalette
   let actions: BoardActions
 
-  /// A button's look: only a line for the one that answers nothing, grey for Deny, white for Approve.
-  enum Look { case outline, neutral, primary }
+  /// A button's look: only a line for the one that answers nothing, grey for Deny, white for Approve, and pale for the
+  /// one not tapped while the other's answer is under way.
+  enum Look { case outline, neutral, primary, resting }
 
   /// One button of a card: its title, its look, what a tap runs and what VoiceOver reads (nil: the title).
   struct Choice: Equatable {
@@ -630,14 +631,25 @@ struct CardButtons: View {
   /// offers buttons (its text and exact buttons from the app's own data); then the one that reads on in a long command,
   /// Deny and Approve, on every part alike: an answer is for the whole command and names the request and the command the
   /// card shows. The "Terminal view" card has its one neutral button, which opens the session's terminal.
+  /// While an answer is under way Deny and Approve rest: a tap shows the same page again, so it neither sends a second
+  /// answer nor opens the app, as a tap beside the buttons does.
   static func choices(for page: GhostexBoardPage) -> [Choice] {
-    guard case let .approval(session, _, _, _, _, _, _) = page else { return [] }
+    guard case let .approval(session, _, _, part, _, _, _) = page else { return [] }
     if session.hasTerminalCard, let link = session.terminalLink {
       return [Choice(title: TerminalCard.button, look: .neutral, intent: .open(link))]
     }
     guard let request = session.approval, request.offersButtons else { return [] }
     let readOn = page.readOn.map {
       Choice(title: $0.title, look: .outline, intent: .show($0.place), spoken: $0.spoken)
+    }
+    if let answer = session.answer, answer.state == .sending {
+      let stay = BoardIntent.show(.card(GhostexCardKey(session), part: part))
+      return (readOn.map { [$0] } ?? []) + [
+        Choice(
+          title: "Deny", look: answer.approve ? .resting : .neutral, intent: stay, spoken: "Deny, not available"),
+        Choice(
+          title: "Approve", look: answer.approve ? .primary : .resting, intent: stay, spoken: "Approve, not available"),
+      ]
     }
     return (readOn.map { [$0] } ?? []) + [
       Choice(title: "Deny", look: .neutral, intent: .answer(request, session, approve: false)),
@@ -677,21 +689,35 @@ struct CardButtons: View {
     let pill = Capsule(style: .continuous)
     let fill: Color = {
       switch choice.look {
-      case .outline: return .clear
+      case .outline, .resting: return .clear
       case .neutral: return palette.buttonNeutral
       case .primary: return palette.buttonPrimary
+      }
+    }()
+    let ink: Color = {
+      switch choice.look {
+      case .primary: return palette.buttonPrimaryInk
+      case .resting: return Color.white.opacity(0.38)
+      case .outline, .neutral: return palette.text
+      }
+    }()
+    let line: Color = {
+      switch choice.look {
+      case .primary: return .clear
+      case .resting: return Color.white.opacity(0.12)
+      case .outline, .neutral: return palette.buttonNeutralBorder
       }
     }()
     let face = ZStack {
       if choice.look == .outline { label(widestReadOn).fixedSize().hidden().accessibilityHidden(true) }
       label(title)
     }
-    .foregroundStyle(choice.look == .primary ? palette.buttonPrimaryInk : palette.text)
+    .foregroundStyle(ink)
     .padding(.horizontal, 8)
     .frame(minWidth: choice.look == .outline ? Self.readOnWidth : nil, maxWidth: choice.look == .outline ? nil : .infinity)
     .frame(height: style.buttonHeight)
     .background(pill.fill(fill))
-    .overlay(pill.strokeBorder(choice.look == .primary ? .clear : palette.buttonNeutralBorder, lineWidth: 1))
+    .overlay(pill.strokeBorder(line, lineWidth: 1))
     .gxTag("btn")
     VStack(spacing: 0) { face }
       .padding(.top, style.padTop)

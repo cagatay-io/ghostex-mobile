@@ -310,7 +310,15 @@ export type MaskState = {
   outsideText: boolean;
   /** The chat core masks what its cards draw: the setting is known to be on, and the chat page can mask. */
   inChat: boolean;
+  /** Goes up with new private values (`wasmMaskGeneration`). */
+  generation?: number;
 };
+
+/** An approval as a tap on a widget or the Live Activity names it. */
+export type TappedApproval = { machineId: string; sessionId: string; requestId: string; command: string };
+
+/** How long the answer a tap started may take at most; `GhostexAnswerLog.limit` on the native side. */
+export const ANSWER_LIMIT_MS = 30_000;
 
 export type ApprovalHolderDeps = {
   /** Holds a session's chat until `release` (`acquireRustChatHost`). */
@@ -319,6 +327,8 @@ export type ApprovalHolderDeps = {
   bindsNamedAnswers(machineId: string): boolean;
   /** Absent, nothing is masked. */
   maskState?(): MaskState;
+  /** Runs `run` after `ms` unless the returned cancel was called first; absent, a hold ends only as `hold` says. */
+  after?(ms: number, run: () => void): () => void;
   /** The requests changed. */
   onChange(): void;
 };
@@ -332,6 +342,13 @@ export type ApprovalHolder = {
    * private values before a chat does, and would else write the text it drew before.
    */
   approvals(): ApprovalSource;
+  /**
+   * Keeps giving the tapped approval as it was shown while its answer is under way: the chat gives none while it sends
+   * one, and the card that says "Sending…" would go. Ends with the returned call, after `ANSWER_LIMIT_MS`, and at once
+   * when the chat shows another request or another command or the session no longer waits. A command shown under other
+   * masks than now is never given again.
+   */
+  hold(tapped: TappedApproval): () => void;
 };
 
 export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
@@ -341,14 +358,42 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   /** `current` as text, and the text `onChange` was last called for. */
   let shown = '[]';
   let announced = '[]';
+  /** By `approvalKey`: the approval kept while its answer is under way, and how it was last shown, under which masks. */
+  const holds = new Map<string, { tapped: TappedApproval; request: LiveActivityApproval | null; masks: string }>();
+
+  /** What the held approval gives where the chat gives `answer`; ends the hold when the chat asks something else. */
+  const held = (
+    key: string,
+    answer: LiveActivityApproval | TerminalOnlyApproval | null,
+    masks: string,
+    unmasked: boolean,
+  ): LiveActivityApproval | TerminalOnlyApproval | null => {
+    const hold = holds.get(key);
+    if (hold === undefined) return answer;
+    // Drawn before the masks that count now: never to be given again.
+    if (unmasked) hold.request = null;
+    const { requestId, command } = hold.tapped;
+    const other = answer !== null && (!('requestId' in answer) || answer.requestId !== requestId);
+    if (other || (answer !== null && 'command' in answer && answer.command !== command)) {
+      holds.delete(key);
+      return answer;
+    }
+    if (answer !== null && 'command' in answer) {
+      if (!unmasked) Object.assign(hold, { request: answer, masks });
+      return answer;
+    }
+    return hold.masks === masks && hold.request !== null ? hold.request : { requestId, answerable: false };
+  };
 
   const read = (): void => {
     const mask = deps.maskState?.() ?? { outsideText: false, inChat: false };
+    const masks = JSON.stringify([mask.outsideText, mask.inChat, mask.outsideText ? (mask.generation ?? 0) : 0]);
     const next = new Map<string, LiveActivityApproval | TerminalOnlyApproval>();
     for (const [key, chat] of chats) {
-      const answer = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
-      if (answer === null) continue;
       const unmasked = mask.outsideText && (!mask.inChat || chat.host.masksHeld?.() === true);
+      const now = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
+      const answer = held(key, now, masks, unmasked);
+      if (answer === null) continue;
       next.set(
         key,
         unmasked && 'requestId' in answer ? { requestId: answer.requestId, answerable: false } : answer,
@@ -370,15 +415,35 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   const drop = (key: string): void => {
     chats.get(key)?.drop();
     chats.delete(key);
+    holds.delete(key);
   };
 
   return {
+    hold(tapped) {
+      const key = approvalKey(tapped.machineId, tapped.sessionId);
+      const hold = { tapped, request: null, masks: '' };
+      // Read before the answer goes out: the card as it is shown now.
+      holds.set(key, hold);
+      read();
+      const end = (): void => {
+        cancel?.();
+        if (holds.get(key) !== hold) return;
+        holds.delete(key);
+        recompute();
+      };
+      const cancel = deps.after?.(ANSWER_LIMIT_MS, end);
+      return end;
+    },
     sync(waits) {
+      const entries = waits.map((wait) => [approvalKey(wait.machine.id, wait.sessionId), wait] as const);
+      // A session whose answer is under way keeps its chat, also when others wait longer now.
       const wanted = new Map(
-        waits
-          .slice(0, MAX_HELD_APPROVAL_CHATS)
-          .map((wait) => [approvalKey(wait.machine.id, wait.sessionId), wait] as const),
+        [...entries.filter(([key]) => holds.has(key)), ...entries.filter(([key]) => !holds.has(key))].slice(
+          0,
+          MAX_HELD_APPROVAL_CHATS,
+        ),
       );
+      for (const key of [...holds.keys()]) if (!wanted.has(key)) holds.delete(key);
       for (const [key, chat] of [...chats]) {
         const wait = wanted.get(key);
         if (wait === undefined || wait.projectId !== chat.projectId) drop(key);

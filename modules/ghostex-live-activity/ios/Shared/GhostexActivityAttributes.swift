@@ -1,4 +1,5 @@
 import ActivityKit
+import CryptoKit
 import Foundation
 
 /// The one Ghostex Live Activity. This file is compiled into the app (the Expo
@@ -190,12 +191,16 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   /// but times changed (`GhostexActivityWrites.content(_:keepingPlaceOf:)`); a computer's push carries none, and the
   /// `page` number an earlier version wrote is not read.
   public var place: GhostexActivityPlace?
+  /// The answers tapped for approvals this content has a row of; absent without one. Only the app writes them, into the
+  /// activity itself (`GhostexActivityWrites.show(_:in:)`): they never leave the phone.
+  public var answers: [GhostexActivityAnswer]?
 
   public init(
     updatedAt: Date, counts: GhostexActivityCounts, agents: [GhostexActivityRow], moreCount: Int,
     statusCounts: [String: Int]? = nil, staleComputers: [GhostexActivityStaleComputer]? = nil,
-    place: GhostexActivityPlace? = nil
+    place: GhostexActivityPlace? = nil, answers: [GhostexActivityAnswer]? = nil
   ) {
+    self.answers = answers
     self.updatedAt = updatedAt
     self.counts = counts
     self.agents = agents
@@ -206,7 +211,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case updatedAt, counts, agents, moreAgents, moreCount, hiddenCount, statusCounts, staleComputers, place
+    case updatedAt, counts, agents, moreAgents, moreCount, hiddenCount, statusCounts, staleComputers, place, answers
   }
 
   /// Reads a computer's `moreAgents` (the rows after its first four) after `agents`, and hides only the candidates
@@ -224,6 +229,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     statusCounts = try container.decodeIfPresent([String: Int].self, forKey: .statusCounts)
     staleComputers = try container.decodeIfPresent([GhostexActivityStaleComputer].self, forKey: .staleComputers)
     place = try container.decodeIfPresent(GhostexActivityPlace.self, forKey: .place)
+    answers = try container.decodeIfPresent([GhostexActivityAnswer].self, forKey: .answers)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -235,6 +241,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     try container.encodeIfPresent(statusCounts, forKey: .statusCounts)
     try container.encodeIfPresent(staleComputers, forKey: .staleComputers)
     try container.encodeIfPresent(place, forKey: .place)
+    try container.encodeIfPresent(answers, forKey: .answers)
   }
 
   /// ActivityKit's limit for the static attributes plus the content state, in bytes (platform, 4 KB).
@@ -283,16 +290,48 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   /// The same rows in the same order, with the same states, requests and marks, the same counts and the same computers
-  /// with old data as `other`: only times differ (the data time, the rows' times, when old data was read) and the place.
+  /// with old data as `other`: only times differ (the data time, the rows' times, when old data was read), the place and
+  /// what became of tapped answers.
   public func sameBoard(as other: Self) -> Bool {
     withoutTimes == other.withoutTimes
   }
 
-  /// This content with every time and the place set to one value, so two contents compare by what they show.
+  /// Those of `all` whose approval this content has a row of, asking the same command. A row that names no request or
+  /// no command (the app's chat is not read yet, or must not show it) keeps them: it says nothing else.
+  func answered(_ all: [GhostexActivityAnswer]) -> [GhostexActivityAnswer]? {
+    let kept = all.filter { answer in agents.contains { $0.isAsked(by: answer) } }
+    return kept.isEmpty ? nil : kept
+  }
+
+  /// The place this content shows, named so that rows coming before it do not move it: at the start the first approval
+  /// with a card.
+  var standingPlace: GhostexActivityPlace? {
+    if let place, place.card != nil || place.index != nil { return place }
+    let first = agents.first { row in
+      row.answerInTerminal == true || (row.approval?.answerable == true && row.approval?.command != nil)
+    }
+    guard let first else { return place }
+    return GhostexActivityPlace(
+      card: .init(
+        machineId: first.target.machineId, sessionId: first.target.sessionId, requestId: first.approval?.requestId,
+        command: first.approval?.fingerprint),
+      index: 0)
+  }
+
+  /// The stale date of this content over data that is old at `data`: while an answer is under way at the latest when it
+  /// ends, so iOS draws the activity anew then also without the app, and it says "No reply" instead of "Sending…".
+  func staleDate(data: Date?, now: Date) -> Date? {
+    guard let end = answers?.filter({ $0.isUnderWay(at: now) }).map(\.until).min() else { return data }
+    let ends = Date(timeIntervalSince1970: TimeInterval(end))
+    return data.map { min($0, ends) } ?? ends
+  }
+
+  /// This content with every time, the place and the answers set to one value, so two contents compare by what they show.
   private var withoutTimes: Self {
     var content = self
     content.updatedAt = .distantPast
     content.place = nil
+    content.answers = nil
     content.agents = agents.map { row in
       var row = row
       row.startedAt = .distantPast
@@ -335,6 +374,13 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
   /// The last write queued; each write starts once the one before it finished.
   private var tail: Task<Void, Never>?
   private var closed = false
+  /// The answers tapped since the app's process started, as the app told them last, and every approval they were for:
+  /// for these, what the activity shows of an answer no longer counts. Guarded by `lock`.
+  private var answers: [GhostexActivityAnswer] = []
+  private var answered: Set<GhostexActivityPlace.Card> = []
+  /// The stale date written while an answer is under way, and the data's own, which returns with the answer's result.
+  /// Only the writes, which run one after another, use it.
+  private var shortened: (written: Date, data: Date?)?
 
   public init() {}
 
@@ -355,8 +401,55 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
       var state = shown.state
       state.place = place
       state = try state.fitted(with: GhostexActivityAttributes())
-      await self?.call { await activity.show(state, staleDate: shown.staleDate) }
+      guard let self else { return }
+      let staleDate = self.staleDate(of: state, data: self.dataStaleDate(shown.staleDate))
+      await self.call { await activity.show(state, staleDate: staleDate) }
     }
+  }
+
+  /// What became of the tapped answers, all the app knows of: written onto what the running activity shows when this
+  /// write runs, and into every later write of the app, so a computer's push that replaced the content does not lose
+  /// them for good.
+  public func show(_ answers: [GhostexActivityAnswer], in activities: @escaping () -> [Handle]) {
+    lock.lock()
+    self.answers = answers
+    answered.formUnion(answers.map(\.card))
+    lock.unlock()
+    enqueue { [weak self] in
+      guard let self, let activity = activities().first else { return }
+      let shown = activity.shown
+      do {
+        let next = try self.content(shown.state, staleDate: self.dataStaleDate(shown.staleDate), on: activity)
+        guard next.state != shown.state || next.staleDate != shown.staleDate else { return }
+        await self.call { await activity.show(next.state, staleDate: next.staleDate) }
+      } catch {
+        NSLog("GhostexLiveActivity: the state of an answer could not be shown: %@", "\(error)")
+      }
+    }
+  }
+
+  /// Within a write: the app's content and its stale date as they go onto `activity`, with the tapped answers.
+  public func content(_ state: GhostexActivityContent, staleDate: Date?, on activity: Handle?) throws
+    -> (state: GhostexActivityContent, staleDate: Date?)
+  {
+    lock.lock()
+    let (answers, answered) = (answers, answered)
+    lock.unlock()
+    let earlier = (activity?.shown.state.answers ?? []).filter { !answered.contains($0.card) }
+    let content = try Self.content(state, keepingPlaceOf: activity, answers: earlier + answers)
+    return (content, self.staleDate(of: content, data: staleDate))
+  }
+
+  private func staleDate(of state: GhostexActivityContent, data: Date?) -> Date? {
+    let date = state.staleDate(data: data, now: Date())
+    shortened = date.flatMap { $0 == data ? nil : ($0, data) }
+    return date
+  }
+
+  /// The stale date of the data an activity shows, which now goes stale at `shown`.
+  private func dataStaleDate(_ shown: Date?) -> Date? {
+    guard let shortened, let shown, abs(shown.timeIntervalSince(shortened.written)) < 0.5 else { return shown }
+    return shortened.data
   }
 
   /// Within a write: the asynchronous ActivityKit call `sdkCall`, admitted only while the owner is open; nil, with
@@ -394,11 +487,22 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
   /// CDXC:LiveActivity 2026-12-07 WHY: A page kept across a change would hide a session that just became the most
   /// urgent. So every change to rows, states or counts shows page 1, on the app's own updates and on a computer's push
   /// alike; a tap on ‹ › and a change of times alone do not.
-  public static func content(_ state: GhostexActivityContent, keepingPlaceOf activity: Handle?) throws
-    -> GhostexActivityContent
-  {
-    var state = try state.fitted(with: GhostexActivityAttributes())
-    if state.place == nil, let shown = activity?.shown.state, state.sameBoard(as: shown) { state.place = shown.place }
+  ///
+  /// `answers`: the tapped answers; the content takes those for its rows. While one of them is under way the place
+  /// shown stays through every change, so the card that says "Sending…" is there when the result comes.
+  public static func content(
+    _ state: GhostexActivityContent, keepingPlaceOf activity: Handle?, answers: [GhostexActivityAnswer] = [],
+    now: Date = Date()
+  ) throws -> GhostexActivityContent {
+    var state = state
+    let shown = activity?.shown.state
+    state.answers = state.answered(answers)
+    if let shown, state.answers?.contains(where: { $0.isUnderWay(at: now) }) == true {
+      state.place = shown.standingPlace
+      return try state.fitted(with: GhostexActivityAttributes())
+    }
+    state = try state.fitted(with: GhostexActivityAttributes())
+    if state.place == nil, let shown, state.sameBoard(as: shown) { state.place = shown.place }
     return state
   }
 
@@ -439,6 +543,62 @@ public struct GhostexActivityApproval: Codable, Hashable, Sendable {
     self.command = command
     self.display = display
     self.answerable = answerable
+  }
+}
+
+extension GhostexActivityApproval {
+  /// The command's SHA-256 in hex, as `GhostexApprovalRequest.fingerprint`; nil without the command.
+  var fingerprint: String? {
+    command.map { SHA256.hash(data: Data($0.utf8)).map { String(format: "%02x", $0) }.joined() }
+  }
+}
+
+/// What became of one tapped answer (`GhostexAnswerEntry` in `modules/ghostex-widgets/ios/Shared`, same keys and
+/// states): which approval, Approve or Deny, its state and when that ends. The command is only named by its fingerprint.
+public struct GhostexActivityAnswer: Codable, Hashable, Sendable {
+  public enum State: String, Codable, Hashable, Sendable { case sending, sent, notSent, noReply }
+
+  public var machineId: String
+  public var sessionId: String
+  public var requestId: String
+  /// The answered command's SHA-256 in hex.
+  public var command: String
+  public var approve: Bool
+  public var state: State
+  /// When `sending` and `sent` end without a word, in seconds since 1970.
+  public var until: Int
+
+  public init(
+    machineId: String, sessionId: String, requestId: String, command: String, approve: Bool, state: State, until: Int
+  ) {
+    self.machineId = machineId
+    self.sessionId = sessionId
+    self.requestId = requestId
+    self.command = command
+    self.approve = approve
+    self.state = state
+    self.until = until
+  }
+
+  public func isUnderWay(at now: Date) -> Bool {
+    (state == .sending || state == .sent) && now.timeIntervalSince1970 < Double(until)
+  }
+
+  var card: GhostexActivityPlace.Card {
+    .init(machineId: machineId, sessionId: sessionId, requestId: requestId, command: command)
+  }
+}
+
+extension GhostexActivityRow {
+  /// The row waits for the approval `answer` is for. A row without a request, or without its command, does not say
+  /// that it asks anything else.
+  public func isAsked(by answer: GhostexActivityAnswer) -> Bool {
+    guard
+      status == "approval", answerInTerminal != true, target.machineId == answer.machineId,
+      target.sessionId == answer.sessionId
+    else { return false }
+    guard let approval else { return true }
+    return approval.requestId == answer.requestId && (approval.fingerprint ?? answer.command) == answer.command
   }
 }
 
