@@ -74,6 +74,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
   on (`liveActivitySessionNames`, off by default) and the session has one, else the agent's name; the mark tells the
   agent either way. The Live Activity's rows follow the same switch and rule (`leadingName` in
   `src/notifications/contentState.ts`).
+- In Broadcast mode the names, projects and commands drawn are masked, while the snapshot keeps the real command
+  beside its masked `display` because an answer names it, and an approval whose chat has no masked text for it yet is a
+  "Needs you" row without Approve or Deny.
 - Old data: "Updated {time}" in the footer only once the data is older than its stale time (`staleAt`), and a
   computer whose data is old while another one is current is named there with its rows marked "last known".
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A

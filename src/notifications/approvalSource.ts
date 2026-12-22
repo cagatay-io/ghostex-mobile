@@ -207,10 +207,12 @@ export function approvalFromDocument(
   if (shown === null) return null;
   const answerable = bindsNamedAnswers && answersExactly(shown);
   if (!answerable) return { requestId: shown.requestId, answerable };
-  const request: LiveActivityApproval = { requestId: shown.requestId, command: shown.command, answerable };
   // The app's cards write hidden characters out (gx-chat-core `questions/approval_text.rs`) and mask private values in
   // Broadcast mode; so do these. Without that text the card's own `summary` is drawn, masked as well.
   const display = document?.questionCard?.approvalDisplay?.command?.fullText || str(document?.prompt, 'summary');
+  // An empty `display` reads as none there, and the real command would be drawn (`shownText` in GhostexBoard.swift).
+  if (display.length === 0) return { requestId: shown.requestId, answerable: false };
+  const request: LiveActivityApproval = { requestId: shown.requestId, command: shown.command, answerable };
   if (display !== shown.command) request.display = display;
   return request;
 }
