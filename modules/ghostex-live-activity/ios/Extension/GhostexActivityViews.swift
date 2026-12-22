@@ -369,7 +369,9 @@ struct LockScreenBoard: View {
           LockFooter(kind: footer, more: plan.moreCount, hairline: !active.isEmpty, palette: palette)
         }
       case .empty:
-        if plan.moreCount > 0 {
+        // Without rows but with a count (a session without the time its row needs) the counts and "+N more" speak alone.
+        if board.countList.isEmpty { NoneLine(form: .header, palette: palette).padding(.top, 2) }
+        if footer != nil || plan.moreCount > 0 {
           LockFooter(kind: footer, more: plan.moreCount, hairline: false, palette: palette)
         }
       }
@@ -544,14 +546,16 @@ struct ExpandedIsland {
       .gxTag("rows")
       footer(plan, hairline: !active.isEmpty)
     case .empty:
-      if plan.moreCount > 0 { footer(plan, hairline: false) }
+      // With nothing counted the island would hold only the mark: its footer then names the app.
+      footer(plan, hairline: false, otherwise: board.countList.isEmpty ? .updated("Ghostex") : nil)
     }
   }
 
   /// The expanded island's footer (old data, "+N more" on its last page). The island draws no lock state of its own.
+  /// `otherwise`: what stands there on current data.
   @ViewBuilder
-  private func footer(_ plan: GhostexBoardPlan, hairline: Bool) -> some View {
-    let kind = LockFooter.kind(board: board, locked: false, controls: plan.controls)
+  private func footer(_ plan: GhostexBoardPlan, hairline: Bool, otherwise: LockFooter.Kind? = nil) -> some View {
+    let kind = LockFooter.kind(board: board, locked: false, controls: plan.controls) ?? otherwise
     if kind != nil || plan.moreCount > 0 {
       LockFooter(
         kind: kind, more: plan.moreCount, hairline: hairline, palette: palette, marginTop: 2, paddingTop: 3,
