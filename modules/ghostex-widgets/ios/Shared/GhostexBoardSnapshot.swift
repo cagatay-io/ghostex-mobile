@@ -155,13 +155,14 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
   }
 
   /// The board at `now`: a finished session past its `expiresAt` keeps its row and leaves the counts, also when no new
-  /// data came.
-  public func board(at now: Date) -> GhostexBoard {
+  /// data came. `answers`: the tapped ones; each shows on the approval it is for.
+  public func board(at now: Date, answers: [GhostexAnswerEntry] = []) -> GhostexBoard {
     var counts = counts
     let expired = sessions.compactMap(\.expiresAt).filter { $0 <= now }.count
     counts[.finished] = max(0, (counts[.finished] ?? 0) - expired)
     return GhostexBoard(
-      sessions: sessions.map(\.boardSession), counts: counts, dataTime: writtenAt, isStale: now >= staleAt,
+      sessions: sessions.map { $0.boardSession.answered(answers, at: now) }, counts: counts, dataTime: writtenAt,
+      isStale: now >= staleAt,
       staleComputers: staleComputers.map { GhostexStaleComputer(name: $0.name, readAt: $0.readAt) },
       usageBars: usageBars.map { GhostexBoardUsageBar(label: $0.label, usedPercent: $0.usedPercent, resetsAt: $0.resetsAt) },
       // The app writes every session with a row (`widgetSnapshot.ts`): the pager reaches each one.

@@ -15,15 +15,19 @@ import WidgetKit
 // MARK: - Board from the content state
 
 extension GhostexActivityAnswer {
-  /// What the card says of this answer at `now`. One the computer took still reads "Sending…" until its approval goes;
-  /// one whose time is up without a word reads "No reply", also when iOS ended the app on the way.
-  func shown(at now: Date) -> GhostexTappedAnswer? {
-    switch state {
-    case .sending: return .init(approve: approve, state: isUnderWay(at: now) ? .sending : .noReply)
-    case .sent: return isUnderWay(at: now) ? .init(approve: approve, state: .sending) : nil
-    case .notSent: return .init(approve: approve, state: .notSent)
-    case .noReply: return .init(approve: approve, state: .noReply)
-    }
+  /// The same answer as the widgets carry it, which says what a card shows of it.
+  var entry: GhostexAnswerEntry {
+    let state: GhostexAnswerEntry.State = {
+      switch self.state {
+      case .sending: return .sending
+      case .sent: return .sent
+      case .notSent: return .notSent
+      case .noReply: return .noReply
+      }
+    }()
+    return GhostexAnswerEntry(
+      machineId: machineId, sessionId: sessionId, requestId: requestId, command: command, approve: approve, state: state,
+      until: until)
   }
 }
 
@@ -55,9 +59,8 @@ extension GhostexActivityContent {
         expired += 1
         status = .idle
       }
-      let tapped = answers?.first(where: row.isAsked(by:))
-      // An answer the computer took, whose approval is still here when its time is up, gets no second one.
-      let taken = tapped.map { $0.state == .sent && !$0.isUnderWay(at: now) } ?? false
+      let tapped = answers?.first(where: row.isAsked(by:))?.entry
+      let taken = tapped?.isSpent(at: now) ?? false
       let approval = row.approval.map {
         GhostexApprovalRequest(
           requestId: $0.requestId, command: $0.command, display: $0.display,
@@ -218,9 +221,6 @@ struct LockRow: View {
       height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14)
   }
 
-  /// The words of an answer that did not arrive.
-  static let failedInk = Color(hex: 0xFF7B72)
-
   let session: GhostexBoardSession
   let style: Style
   let position: String?
@@ -261,11 +261,7 @@ struct LockRow: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if let position {
-        StateLabel(status: session.status, size: 11, lineHeight: 14, dot: 7, gap: 4, weight: .semibold, text: position,
-          ink: answer.map { $0.state == .sending ? palette.text : Self.failedInk }, showsDot: answer?.state != .sending,
-          palette: palette)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(answer?.state == .sending ? "Sending, \(answer?.choice ?? "")" : position)
+        PositionLabel(text: position, answer: answer, status: session.status, palette: palette)
       } else {
         StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
           dimmed: session.lastKnown, palette: palette)
@@ -460,15 +456,13 @@ struct ApprovalCardBody: View {
         session: session, style: row, position: page.positionLabel, clock: clock, palette: palette,
         answer: sending || !failureLine ? answer : nil)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: commandPalette)
-        .opacity(sending ? 0.65 : 1)
+        .opacity(sending ? palette.restingCommand : 1)
         .padding(.top, 1)
         // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
         .privacySensitive()
       if let answer, !sending, failureLine {
         // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
-        BoardLine("\(answer.word): \(answer.choice)", size: 11, weight: .semibold, lineHeight: 13, color: LockRow.failedInk)
-          .padding(.bottom, -3)
-          .gxTag("ab-failed")
+        FailureLine(answer: answer, palette: palette).padding(.bottom, -3)
       }
       CardButtons(page: page, style: buttons, palette: palette, actions: actions)
     }

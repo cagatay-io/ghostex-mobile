@@ -108,6 +108,13 @@ struct BoardPalette {
   var pagerLabel: Color
   var bar: Color
   var track: Color
+  /// The words of a tapped answer that did not arrive.
+  var failed: Color
+  /// The words and the line of a button that rests while an answer is under way.
+  var restingInk: Color
+  var restingLine: Color
+  /// How much of the command's colour stays while its answer is under way.
+  var restingCommand: Double
   /// Tinted rendering: every dot and agent mark in one grey.
   var markOverride: Color?
   /// Light appearance: the white Codex mark is drawn dark (`.light.vw --tint-codex`).
@@ -136,8 +143,9 @@ struct BoardPalette {
     error: Color(hex: 0xEF4444), waiting: Color(hex: 0x95D7F6), working: Color(hex: 0xC68A06),
     buttonNeutral: .white.opacity(0.14), buttonNeutralBorder: .white.opacity(0.18), buttonPrimary: .white,
     buttonPrimaryInk: Color(hex: 0x0B0B0B), pagerPill: .white.opacity(0.14), pagerPillBorder: .white.opacity(0.18),
-    pagerLabel: Color(hex: 0xB5B5B5), bar: Color(hex: 0x7DD3FC), track: .white.opacity(0.10), markOverride: nil,
-    light: false)
+    pagerLabel: Color(hex: 0xB5B5B5), bar: Color(hex: 0x7DD3FC), track: .white.opacity(0.10),
+    failed: Color(hex: 0xFF7B72), restingInk: .white.opacity(0.38), restingLine: .white.opacity(0.12),
+    restingCommand: 0.65, markOverride: nil, light: false)
 
   static let light = BoardPalette(
     background: .white, text: Color(hex: 0x1C1C1E), secondary: Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.72),
@@ -146,7 +154,8 @@ struct BoardPalette {
     buttonNeutral: .black.opacity(0.07), buttonNeutralBorder: .black.opacity(0.16), buttonPrimary: Color(hex: 0x1C1C1E),
     buttonPrimaryInk: .white, pagerPill: .black.opacity(0.07), pagerPillBorder: .black.opacity(0.16),
     pagerLabel: Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255).opacity(0.72), bar: Color(hex: 0x0369A1),
-    track: .black.opacity(0.08), markOverride: nil, light: true)
+    track: .black.opacity(0.08), failed: Color(hex: 0xC4261D), restingInk: .black.opacity(0.38),
+    restingLine: .black.opacity(0.10), restingCommand: 0.8, markOverride: nil, light: true)
 
   /// Tinted / monochrome (`.mono`): the system tints the widget; status words keep the meaning.
   static let tinted: BoardPalette = {
@@ -159,6 +168,7 @@ struct BoardPalette {
     palette.waiting = grey
     palette.working = grey
     palette.bar = grey
+    palette.failed = palette.text
     palette.buttonPrimary = Color(hex: 0xD4D4D4)
     palette.buttonPrimaryInk = Color(hex: 0x111111)
     palette.markOverride = grey
@@ -455,6 +465,12 @@ enum BoardActions {
     if case .preview = self { return false }
     return controls
   }
+
+  /// The widget's size as its pager keeps it; nil on the Live Activity.
+  var family: String? {
+    if case .widget(let family) = self { return family }
+    return nil
+  }
 }
 
 /// The pager's sizes (`.wpager`, `.p-slot`, `.p-pill`, `.p-ov`).
@@ -580,7 +596,7 @@ struct IntentButton<Label: View>: View {
         Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
       }
     case (_, .answer(let request, let session, let approve)):
-      let handed = GhostexAnswerIntent(request: request, session: session, approve: approve)
+      let handed = GhostexAnswerIntent(request: request, session: session, approve: approve, family: actions.family)
       Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
     case (_, .open(let url)):
       Link(destination: url, label: label)
@@ -605,6 +621,8 @@ struct CardButtons: View {
     var readsOn = true
 
     static let small = Style(fontSize: 12, lineHeight: 14, readsOn: false)
+    /// Under a `FailureLine`: the buttons stand 3 pt lower, their tap area stays.
+    static let smallFailed = Style(fontSize: 12, lineHeight: 14, padTop: 9, padBottom: 3, readsOn: false)
     static let regular = Style()
     static let medium = Style(padTop: 4, padBottom: 4)
     static let island = Style(padTop: 4, padBottom: 2)
@@ -697,14 +715,14 @@ struct CardButtons: View {
     let ink: Color = {
       switch choice.look {
       case .primary: return palette.buttonPrimaryInk
-      case .resting: return Color.white.opacity(0.38)
+      case .resting: return palette.restingInk
       case .outline, .neutral: return palette.text
       }
     }()
     let line: Color = {
       switch choice.look {
       case .primary: return .clear
-      case .resting: return Color.white.opacity(0.12)
+      case .resting: return palette.restingLine
       case .outline, .neutral: return palette.buttonNeutralBorder
       }
     }()
@@ -725,6 +743,35 @@ struct CardButtons: View {
       .frame(maxWidth: choice.look == .outline ? nil : .infinity, minHeight: 44)
       .contentShape(Rectangle())
       .modifier(CardButtonAction(actions: actions, intent: choice.intent, title: title, spoken: choice.spoken ?? title))
+  }
+}
+
+/// "Not sent: Approve" or "No reply: Deny", directly above a card's buttons.
+struct FailureLine: View {
+  static let height: CGFloat = 13
+
+  let answer: GhostexTappedAnswer
+  let palette: BoardPalette
+
+  var body: some View {
+    BoardLine(
+      "\(answer.word): \(answer.choice)", size: 11, weight: .semibold, lineHeight: Self.height, color: palette.failed)
+      .gxTag("ab-failed")
+  }
+}
+
+extension View {
+  /// The `FailureLine` of `answer` behind a widget card's buttons, taking no room of its own: its last `reach` points
+  /// lie in the buttons' tap area, whose upper edge is empty. VoiceOver reads it before them.
+  func failureLine(_ answer: GhostexTappedAnswer?, reach: CGFloat, palette: BoardPalette) -> some View {
+    background(alignment: .topLeading) {
+      if let answer {
+        FailureLine(answer: answer, palette: palette)
+          .fixedSize()
+          .offset(y: reach - FailureLine.height)
+          .accessibilitySortPriority(1)
+      }
+    }
   }
 }
 

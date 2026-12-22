@@ -312,6 +312,25 @@ struct StateLabel: View {
   }
 }
 
+/// What stands in the state's place on an approval card: its position ("Approval 1/3"), or `answer`'s word, "Sending…"
+/// without a dot, "Not sent" and "No reply" with the red one.
+struct PositionLabel: View {
+  let text: String
+  var answer: GhostexTappedAnswer? = nil
+  let status: GhostexSessionStatus
+  var size: CGFloat = 11
+  var tabular: Bool = true
+  let palette: BoardPalette
+
+  var body: some View {
+    let sending = answer?.state == .sending
+    StateLabel(status: status, size: size, lineHeight: 14, dot: 7, gap: 4, weight: .semibold, text: text, tabular: tabular,
+      ink: answer == nil || sending ? palette.text : palette.failed, showsDot: !sending, palette: palette)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(answer.map { sending ? "Sending, \($0.choice)" : text } ?? text)
+  }
+}
+
 /// A Lock-Screen-style row (`.row.lk`), used in the widgets' approval cards: mark, name (+ project), state flush right
 /// against a fixed time column.
 struct LineRowView: View {
@@ -344,8 +363,11 @@ struct LineRowView: View {
   /// Not drawn on an idle row.
   let time: RowTime
   let palette: BoardPalette
+  /// What became of a tapped answer, in the position's place.
+  var answer: GhostexTappedAnswer? = nil
 
   var body: some View {
+    let position = answer?.word ?? position
     let extra = max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
     // The rule leaves 28 pt for the time; a longer one takes its room from the project, then from the name.
     let longer = max(0, Double(time.room(size: style.timeSize) ?? 0) - 28)
@@ -369,8 +391,9 @@ struct LineRowView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       if !idle {
         if let position {
-          StateLabel(status: session.status, size: style.positionSize, lineHeight: 14, dot: 7, gap: 4,
-            weight: .semibold, text: position, tabular: style.tabular, palette: palette)
+          PositionLabel(
+            text: position, answer: answer, status: session.status, size: style.positionSize, tabular: style.tabular,
+            palette: palette)
         } else {
           StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
             dimmed: session.lastKnown, tabular: style.tabular, palette: palette)
@@ -508,7 +531,10 @@ struct SmallBoard: View {
   @ViewBuilder
   private func approval(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
     let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
-    let partButton = page.readOn.map { PartButton(readOn: $0, palette: palette, actions: actions) }
+    let sending = session.answer.flatMap { $0.state == .sending ? $0 : nil }
+    let failed = sending == nil ? session.answer : nil
+    // "Sending…" takes the place of the button that reads on.
+    let partButton = sending == nil ? page.readOn.map { PartButton(readOn: $0, palette: palette, actions: actions) } : nil
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 4) {
         AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
@@ -516,10 +542,14 @@ struct SmallBoard: View {
           .frame(maxWidth: .infinity, alignment: .leading)
         // Keeps the button's place; the button itself lies over the card's link, not inside it.
         if let partButton { partButton.face.hidden().accessibilityHidden(true) }
+        if let sending {
+          PositionLabel(text: sending.word, answer: sending, status: session.status, palette: palette)
+        }
       }
       .frame(height: 13.5)
       .gxTag("sa-who")
       CommandLines(lines: lines, size: 11, lineHeight: 13, palette: palette)
+        .opacity(sending == nil ? 1 : palette.restingCommand)
     }
     .padding(.top, 5)
     .padding(.bottom, 2)
@@ -529,7 +559,8 @@ struct SmallBoard: View {
     .overlay(alignment: .topTrailing) {
       if let partButton { partButton.frame(height: 13.5).padding(.top, 5) }
     }
-    CardButtons(page: page, style: .small, palette: palette, actions: actions)
+    CardButtons(page: page, style: failed == nil ? .small : .smallFailed, palette: palette, actions: actions)
+      .failureLine(failed, reach: 8, palette: palette)
   }
 
   @ViewBuilder
@@ -683,17 +714,26 @@ struct MediumBoard: View {
     _ session: GhostexBoardSession, part: Int, preview: GhostexBoardSession?, page: GhostexBoardPage
   ) -> some View {
     let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
+    let answer = session.answer
+    let sending = answer?.state == .sending
+    // Between the command and the buttons: the paddings and the header, the row below, the name's row and the lines.
+    let free: CGFloat = size.height - 36 - (preview == nil ? 0 : 20) - 21 - CGFloat(lines.count) * 12.5 - 44
+    // On a widget too low for the line "Not sent" stands beside the name, as in the expanded island.
+    let failureFits = free >= FailureLine.height - 2
     VStack(alignment: .leading, spacing: 2) {
       LineRowView(
         session: session,
         style: LineRowView.Style(
           height: 18, mark: 16, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12, stateLine: 15,
           timeSize: 11, timeWidth: 28, rowWidth: 314),
-        position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting), palette: palette)
+        position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting), palette: palette,
+        answer: sending || !failureFits ? answer : nil)
       CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
+        .opacity(sending ? palette.restingCommand : 1)
         .padding(.top, 1)
       Spacer(minLength: 0)
       CardButtons(page: page, style: .medium, palette: palette, actions: actions)
+        .failureLine(sending || !failureFits ? nil : answer, reach: 2, palette: palette)
     }
     .padding(.top, 2)
     .frame(maxHeight: .infinity)
@@ -823,16 +863,29 @@ struct LargeBoard: View {
     -> some View
   {
     let lines = CommandLayout.cardLines(session, part: part, size: 12, width: contentWidth, room: commandRoom)
+    let answer = session.answer
+    let sending = answer?.state == .sending
+    // The line makes the card 10 pt higher; what the rows below leave free (the sum as in `commandRoom`).
+    let rows: CGFloat = CGFloat(lines.count) * 15 + CGFloat(below.count) * 38
+    let free: CGFloat = size.height - 16 - 24 - 77 - (usage ? 89 : 0) - rows
+    // Without that room "Not sent" stands beside the name, as in the expanded island.
+    let failureFits = free >= FailureLine.height - 3
     VStack(alignment: .leading, spacing: 0) {
       LineRowView(
         session: session,
         style: LineRowView.Style(
           height: 22, mark: 18, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
           stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
-        position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }), palette: palette)
+        position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }), palette: palette,
+        answer: sending || !failureFits ? answer : nil)
       CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
+        .opacity(sending ? palette.restingCommand : 1)
         .padding(.top, 3)
         .padding(.bottom, 1)
+      if let answer, !sending, failureFits {
+        // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
+        FailureLine(answer: answer, palette: palette).padding(.bottom, -3)
+      }
       CardButtons(page: page, style: .regular, palette: palette, actions: actions)
     }
     .padding(.top, 4)

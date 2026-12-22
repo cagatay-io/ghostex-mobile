@@ -3,9 +3,11 @@ import WidgetKit
 
 /// The Ghostex Home Screen widget in three sizes (StandBy shows the small one): what the app last wrote into the App
 /// Group (`GhostexBoardSnapshot`, version 3; a version 2 file from before an update is still drawn). The app asks for a
-/// reload after each write (`GhostexWidgetsModule`), and a tap on the pager reloads it (`GhostexWidgetPageIntent`), so
+/// reload after each write (`GhostexWidgetsModule`), a tap on Approve or Deny asks before it sends and with its result
+/// (`GhostexAnswerIntent`), and a tap on the pager reloads it (`GhostexWidgetPageIntent`), so
 /// the timeline never asks for one itself; it adds an entry when the data turns old (the footer and the paused buttons
-/// appear without a reload), at each shown reset and when a finished session leaves the counts. The rows' "11m" and
+/// appear without a reload), at each shown reset, when a finished session leaves the counts and when an answer under way
+/// ends without a word. The rows' "11m" and
 /// "Resets 2h 18m" are counted on by iOS 18, before it by an entry each minute (`GhostexWidgetTimes`). The widget never
 /// reaches the network.
 struct GhostexStatusWidget: Widget {
@@ -54,17 +56,20 @@ struct StatusProvider: TimelineProvider {
   func getSnapshot(in context: Context, completion: @escaping (StatusEntry) -> Void) {
     let now = Date()
     completion(StatusEntry(
-      date: now, board: Self.load()?.board(now), place: Self.place(context.family), counting: Self.counting))
+      date: now, board: Self.load()?.board(now, answers: GhostexAnswerStore.entries()), place: Self.place(context.family),
+      counting: Self.counting))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<StatusEntry>) -> Void) {
     let now = Date()
     let source = Self.load()
+    let answers = GhostexAnswerStore.entries()
     let place = Self.place(context.family)
-    let dates = [now] + (source?.laterDates(after: now, large: context.family == .systemLarge, counting: Self.counting) ?? [])
-    let entries = dates.map { date in
+    let later = source?.laterDates(
+      after: now, large: context.family == .systemLarge, counting: Self.counting, answers: answers)
+    let entries = ([now] + (later ?? [])).map { date in
       StatusEntry(
-        date: date, board: source?.board(date), place: place,
+        date: date, board: source?.board(date, answers: answers), place: place,
         counting: GhostexWidgetTimes.counts(at: date, from: now, counting: Self.counting))
     }
     completion(Timeline(entries: entries, policy: .never))
@@ -103,21 +108,24 @@ enum WidgetSource {
   case current(GhostexBoardSnapshot)
   case previous(GhostexWidgetSnapshot)
 
-  func board(_ now: Date) -> GhostexBoard {
+  /// `answers`: the tapped ones (`GhostexAnswerStore`); the previous version's data has no approval to answer.
+  func board(_ now: Date, answers: [GhostexAnswerEntry]) -> GhostexBoard {
     switch self {
-    case .current(let snapshot): return snapshot.board(at: now)
+    case .current(let snapshot): return snapshot.board(at: now, answers: answers)
     case .previous(let snapshot): return snapshot.board(at: now)
     }
   }
 
   /// When an entry must be drawn again without a reload: the data turning old, each finished session leaving the counts,
-  /// each shown reset, and what the times need (`GhostexWidgetTimes`). The large widget names a clock time per row
-  /// ("since 10:31"), so only the other sizes have times that run in their rows.
-  func laterDates(after now: Date, large: Bool, counting: Bool) -> [Date] {
+  /// each shown reset, the end of an answer under way ("Sending…" turns to "No reply" also without the app), and what the
+  /// times need (`GhostexWidgetTimes`). The large widget names a clock time per row ("since 10:31"), so only the other
+  /// sizes have times that run in their rows.
+  func laterDates(after now: Date, large: Bool, counting: Bool, answers: [GhostexAnswerEntry]) -> [Date] {
     let marks: [Date], starts: [Date], resets: [Date]
     switch self {
     case .current(let snapshot):
       marks = [snapshot.staleAt] + snapshot.sessions.compactMap(\.expiresAt)
+        + answers.filter { $0.isUnderWay(at: now) }.map { Date(timeIntervalSince1970: TimeInterval($0.until)) }
       starts = snapshot.sessions.filter { $0.status.isActive }.compactMap(\.sinceAt)
       resets = snapshot.usageBars.compactMap(\.resetsAt)
     case .previous(let snapshot):

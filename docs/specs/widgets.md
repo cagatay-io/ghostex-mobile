@@ -78,10 +78,23 @@ Code: `src/notifications/widgetSnapshot.ts`,
   beside its masked `display` because an answer names it, and an approval whose chat has no masked text for it yet is a
   "Needs you" row without Approve or Deny.
 - A tapped answer is logged in the app's process before it goes out (`GhostexAnswerLog`), and while it is under way (at
-  most 30 s) no second one goes out for the same approval, wherever it is tapped. The app keeps the approval in its data
-  meanwhile (`hold` in `approvalSource.ts`): until the answer failed, or, once the computer took it, until the next
-  summary no longer has that approval. The Lock Screen and the expanded island show the answer's state
-  (`docs/specs/sessions-drawer.md`); the widgets do not yet.
+  most 30 s) no second one goes out for the same approval, wherever it is tapped, also after a restart of the app. The app
+  keeps the approval in its data meanwhile (`hold` in `approvalSource.ts`): until the answer failed, or, once the
+  computer took it, until the next summary no longer has that approval. The Lock Screen and the expanded island show the
+  answer's state as `docs/specs/sessions-drawer.md` says.
+- The widgets read the answer's state from `widget-answers.json` in the App Group (`GhostexAnswerStore`, written only by
+  the answer intent in the app's process): [{`machineId`, `sessionId`, `requestId`, `command` (the command's SHA-256,
+  never its text), `approve`, `state` (`sending`, `sent`, `notSent`, `noReply`), `until`}]. The intent writes it before
+  it sends and with the result, and asks WidgetKit for new timelines each time. iOS keeps the tapped widget as it is
+  until the intent ends, so that one goes straight to the result; the others say "Sending…" as soon as iOS draws them,
+  the command paler and both buttons resting. A failed answer says "Not sent: Approve" or "No reply: Approve" above the
+  buttons, which are back; where a medium or large widget has no room for that line, "Not sent" or "No reply" stands
+  beside the name. The timeline has an entry at `until`, so "Sending…" turns to "No reply" also when iOS ended the app on
+  the way; an approval the computer took that is still there then is a "Needs you" row.
+- An entry shows only on the approval and the command it is for, and is dropped with a later answer once that approval
+  is gone. A widget that shows the tapped card stays on it (`GhostexPagerStore.staying`) until the approval goes or ‹ or
+  › is tapped. A file that cannot be read counts as no entries; when it cannot be written the answer goes out all the
+  same.
 - Old data: "Updated {time}" in the footer only once the data is older than its stale time (`staleAt`), and a
   computer whose data is old while another one is current is named there with its rows marked "last known".
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A

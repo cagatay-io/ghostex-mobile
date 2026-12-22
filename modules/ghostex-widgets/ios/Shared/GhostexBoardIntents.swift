@@ -90,16 +90,20 @@ public enum GhostexAnswerCore {
   }
 
   /// A tap on Approve or Deny: logged as on its way before anything is sent, then with what became of it. While an
-  /// earlier answer to the same approval is under way nothing is sent.
+  /// earlier answer to the same approval is under way nothing is sent. `redraw` asks iOS for new widgets, once the
+  /// answer is logged and once its result is, whatever that is. iOS keeps the tapped widget as it is until the intent
+  /// ends; the others say "Sending…" as soon as iOS draws them.
   @MainActor
   public static func tap(
     _ answer: GhostexAnswer, log: GhostexAnswerLog, now: () -> Date, snapshot: () -> GhostexBoardSnapshot?,
-    within: UInt64 = GhostexAnswerEnvironment.coldStartWait,
+    redraw: () -> Void, within: UInt64 = GhostexAnswerEnvironment.coldStartWait,
     sleep: @Sendable (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
   ) async -> GhostexAnswerOutcome {
     guard let tap = log.begin(answer, now: now()) else { return .underWay }
+    redraw()
     let outcome = await answerWhenReady(answer, now: now, snapshot: snapshot, within: within, sleep: sleep)
     log.settle(tap, outcome, now: now(), snapshot: snapshot())
+    redraw()
     return outcome
   }
 
@@ -160,19 +164,49 @@ public enum GhostexAnswerEnvironment {
 public enum GhostexPagerStore {
   static let fileName = "widget-pager.json"
 
-  private static func url() -> URL? {
-    GhostexWidgetStore.snapshotURL()?.deletingLastPathComponent().appendingPathComponent(fileName, isDirectory: false)
-  }
-
   public static func place(for family: String) -> GhostexPlace {
-    guard let url = url() else { return .start }
+    guard let url = GhostexWidgetStore.url(fileName) else { return .start }
     return stored(at: url)[family] ?? .start
   }
 
   public static func set(_ place: GhostexPlace, for family: String) throws {
-    guard let url = url() else { throw GhostexIntentError.noAppGroup }
-    var places = stored(at: url)
-    places[family] = place
+    try change { $0[family] = place }
+  }
+
+  /// An answer was tapped for `card`: see `staying`. `family`: the widget it was tapped on, nil on the Live Activity.
+  static func stay(on card: GhostexCardKey, tappedIn family: String?, board: GhostexBoard?) throws {
+    try change { $0 = staying($0, on: card, tappedIn: family, board: board) }
+  }
+
+  /// `places` with every widget that shows `card` standing on it by name, so an approval that comes before it does not
+  /// take its place while the answer is under way or after it failed; once the approval is gone the widget shows its
+  /// first page, as for any place that is gone. The tapped widget shows it for certain; it may have been drawn from
+  /// older data than `board`, which tells what the others show.
+  static func staying(
+    _ places: [String: GhostexPlace], on card: GhostexCardKey, tappedIn family: String?, board: GhostexBoard?
+  ) -> [String: GhostexPlace] {
+    let surfaces: [String: GhostexSurface] = [
+      "small": .small, "medium": .medium, "large": .large(usage: board?.usageBars.isEmpty == false),
+    ]
+    var next = places
+    for (size, surface) in surfaces where places[size]?.card != card {
+      var shows = size == family
+      if !shows, let board {
+        let plan = GhostexBoardPlan(
+          board: board, surface: surface, place: places[size] ?? .start, controls: true, terminalCards: true)
+        if case let .approval(session, _, _, _, _, _, _) = plan.page { shows = GhostexCardKey(session) == card }
+      }
+      if shows { next[size] = .card(card) }
+    }
+    return next
+  }
+
+  private static func change(_ body: (inout [String: GhostexPlace]) -> Void) throws {
+    guard let url = GhostexWidgetStore.url(fileName) else { throw GhostexIntentError.noAppGroup }
+    let kept = stored(at: url)
+    var places = kept
+    body(&places)
+    guard places != kept else { return }
     try JSONEncoder().encode(places).write(to: url, options: .atomic)
   }
 
@@ -292,27 +326,39 @@ public struct GhostexAnswerIntent: LiveActivityIntent {
   /// `GhostexApprovalRequest.fingerprint`; nil on a button an earlier version drew, whose tap sends nothing.
   @Parameter(title: "Command") public var command: String?
   @Parameter(title: "Approve") public var approve: Bool
+  /// The widget the button stands on; nil on the Live Activity and on a button an earlier version drew.
+  @Parameter(title: "Widget size") public var family: String?
 
   public init() {}
 
-  public init(request: GhostexApprovalRequest, session: GhostexBoardSession, approve: Bool) {
+  public init(request: GhostexApprovalRequest, session: GhostexBoardSession, approve: Bool, family: String?) {
     requestId = request.requestId
     machineId = session.machineId
     sessionId = session.sessionId
     command = request.fingerprint
     self.approve = approve
+    self.family = family
   }
 
   public func perform() async throws -> some IntentResult {
+    if let command {
+      let card = GhostexCardKey(machineId: machineId, sessionId: sessionId, requestId: requestId, command: command)
+      do {
+        try GhostexPagerStore.stay(on: card, tappedIn: family, board: GhostexBoardSnapshot.stored()?.board(at: Date()))
+      } catch {
+        // Only the widgets' page hangs on it: the answer goes out all the same.
+        NSLog("GhostexWidgets: the widgets' place could not be kept: %@", "\(error)")
+      }
+    }
     let outcome = await GhostexAnswerCore.tap(
       GhostexAnswer(
         requestId: requestId, machineId: machineId, sessionId: sessionId, command: command,
         decision: approve ? .approve : .deny),
-      log: .shared, now: Date.init, snapshot: GhostexBoardSnapshot.stored)
+      log: .shared, now: Date.init, snapshot: GhostexBoardSnapshot.stored,
+      redraw: { WidgetCenter.shared.reloadTimelines(ofKind: GhostexWidgetStore.kind) })
     // The earlier answer says what became of it.
     if outcome == .underWay { return .result() }
     guard outcome == .sent else { throw GhostexIntentError.notSent(outcome) }
-    WidgetCenter.shared.reloadTimelines(ofKind: GhostexWidgetStore.kind)
     return .result()
   }
 }

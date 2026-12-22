@@ -172,7 +172,7 @@ public struct GhostexBoardSession: Hashable, Sendable {
   /// An approval session whose card in the app offers only Terminal view (the app's `answerInTerminal`): the surfaces
   /// with an approved picture of it show the "Terminal view" card in the approval card's place.
   public var answerInTerminal: Bool
-  /// What became of the last answer tapped for `approval`; nil without one, and always on the widgets.
+  /// What became of the last answer tapped for `approval`; nil without one.
   public var answer: GhostexTappedAnswer?
 
   public init(

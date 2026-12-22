@@ -36,6 +36,8 @@ public final class GhostexWidgetsModule: Module {
       Task { @MainActor in
         GhostexAnswerEnvironment.isDeviceUnlocked = { UIApplication.shared.isProtectedDataAvailable }
         GhostexAnswerEnvironment.transport = relay
+        // Brings the answers an earlier process left under way back, also for the Live Activity.
+        _ = GhostexAnswerLog.shared
       }
     }
 
