@@ -512,32 +512,30 @@ struct ExpandedIsland {
     return CommandLayout.cardLines(session, part: 0, size: 11, width: contentWidth, room: Self.commandRoom).count > 1
   }
 
-  /// The gap between the numbers beside the mark on a two-line card; nil on every other page, and where the numbers do
-  /// not fit there.
-  private var numbersGap: CGFloat? {
-    isTwoLineCard ? GhostexHeaderFit.gapBesideMark(board.countList).map { CGFloat($0) } : nil
+  /// Where the counts stand; the mark's side and the part below the camera are separate views, so both read this.
+  private var countsPlace: GhostexHeaderFit.IslandCounts {
+    let plan = plan
+    let singleRow: Bool = {
+      guard case .rows = plan.page else { return false }
+      return board.active.count == 1 && !plan.hasCards
+    }()
+    return GhostexHeaderFit.islandCounts(board.countList, twoLineCard: isTwoLineCard, singleRow: singleRow)
   }
 
-  /// The counts sit beside the mark: the numbers alone on a two-line card, else at most two groups whose words fit
-  /// 96 pt.
-  var inlineCounts: Bool {
-    if isTwoLineCard { return numbersGap != nil }
-    let counts = board.countList
-    if GhostexHeaderFit.wordsFit(counts, maxWidth: 96, fontSize: 11) && counts.count <= 2 { return true }
-    if case .rows = plan.page, counts.count <= 2, board.active.count == 1, !plan.hasCards { return true }
-    return false
-  }
+  /// The counts take a line of their own below the camera.
+  private var countsOnOwnLine: Bool { countsPlace == .ownLine }
 
   @ViewBuilder
   var leading: some View {
     HStack(spacing: 5) {
       GhostexLogo(size: 15, radius: 3.5)
-      if let numbersGap {
-        HeaderCounts(counts: board.countList, words: false, style: numbersStyle(gap: numbersGap), palette: palette)
-      } else if inlineCounts {
-        HeaderCounts(
-          counts: board.countList, words: GhostexHeaderFit.wordsFit(board.countList, maxWidth: 96, fontSize: 11),
-          style: .island, palette: palette)
+      switch countsPlace {
+      case .numbers(let gap):
+        HeaderCounts(counts: board.countList, words: false, style: numbersStyle(gap: CGFloat(gap)), palette: palette)
+      case .besideMark(let words):
+        HeaderCounts(counts: board.countList, words: words, style: .island, palette: palette)
+      case .ownLine, .hidden:
+        EmptyView()
       }
     }
     .gxTag("di-exp-lead")
@@ -568,12 +566,12 @@ struct ExpandedIsland {
     }
   }
 
-  /// The counts (when not beside the mark), the card or rows judged for an island `island` pt wide, the footer.
+  /// The counts (where they have a line of their own), the card or rows judged for an island `island` pt wide, the footer.
   @ViewBuilder
   private func bottom(rowsAt island: CGFloat) -> some View {
     let plan = plan
     VStack(alignment: .leading, spacing: 0) {
-      if !inlineCounts {
+      if countsOnOwnLine {
         HeaderCounts(counts: board.countList, style: .island, palette: palette)
           // `min-height: 16px` includes the 3 pt padding and the hairline (border-box).
           .frame(minHeight: 12)
@@ -596,7 +594,7 @@ struct ExpandedIsland {
         buttons: .island, commandColor: duo ? palette.secondary : Color(hex: 0xB5B5B5), clock: clock, palette: palette,
         actions: actions, topPadding: 2,
         // Counts on a line of their own leave the "Terminal view" card one line; the Duo's head holds them all.
-        terminalHint: duo || inlineCounts ? TerminalCard.hint : TerminalCard.shortHint)
+        terminalHint: duo || !countsOnOwnLine ? TerminalCard.hint : TerminalCard.shortHint)
     case .rows(let active, _):
       VStack(spacing: 0) {
         ForEach(Array(active.enumerated()), id: \.offset) { _, session in
@@ -665,8 +663,8 @@ struct ExpandedIsland {
         }
         .frame(minHeight: 24)
         .padding(.bottom, 3)
-        .overlay(alignment: .bottom) { if inlineCounts { palette.line.frame(height: 1).offset(y: 1) } }
-        .padding(.bottom, inlineCounts ? 1 : 0)
+        .overlay(alignment: .bottom) { if !countsOnOwnLine { palette.line.frame(height: 1).offset(y: 1) } }
+        .padding(.bottom, countsOnOwnLine ? 0 : 1)
         .gxTag("di-exp-top")
         bottom
       }

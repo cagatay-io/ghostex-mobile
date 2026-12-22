@@ -768,10 +768,38 @@ public enum GhostexHeaderFit {
     return width <= maxWidth
   }
 
+  /// Where the expanded island shows its counts.
+  public enum IslandCounts: Hashable, Sendable {
+    /// Beside the mark, the numbers alone, `gap` pt apart.
+    case numbers(gap: Double)
+    /// Beside the mark, with their words or, where these do not fit, without.
+    case besideMark(words: Bool)
+    /// On a line of their own below the camera.
+    case ownLine
+    /// Nowhere: only on a two-line card whose numbers do not fit beside the mark.
+    case hidden
+  }
+
+  /// The place of the counts on the expanded island. `twoLineCard`: its page is the card of a command of two lines or of
+  /// several parts, which leaves them no line of their own. `singleRow`: its page is the list of one session and there
+  /// is no card.
+  ///
+  /// CDXC:LiveActivity 2026-12-22 DECISION: A two-line card whose numbers do not fit beside the mark (five states, or four
+  /// with a two-digit number) shows no counts, the one exception to showing all of them: the start and the end of the
+  /// command are read before answering, and a line for the counts would make the card higher than the island. Lists keep
+  /// them.
+  public static func islandCounts(
+    _ counts: [GhostexCountGroup], twoLineCard: Bool, singleRow: Bool
+  ) -> IslandCounts {
+    if twoLineCard { return gapBesideMark(counts).map { .numbers(gap: $0) } ?? .hidden }
+    let words = wordsFit(counts, maxWidth: 96, fontSize: 11)
+    return counts.count <= 2 && (words || singleRow) ? .besideMark(words: words) : .ownLine
+  }
+
   /// The gap between the numbers when they stand beside the expanded island's mark, on a card with two command lines: 6 pt,
-  /// 4 pt where only that fits, nil where they need a line of their own. The mark and the pager's side are separate
-  /// views there, so both read this one rule. `room`: free beside the mark on the narrowest island (364 pt).
-  public static func gapBesideMark(
+  /// 4 pt where only that fits, nil where they do not fit there. `room`: free beside the mark on the narrowest island
+  /// (364 pt).
+  static func gapBesideMark(
     _ counts: [GhostexCountGroup], room: Double = 82, fontSize: Double = 11
   ) -> Double? {
     let groups = counts.reduce(0) { $0 + 10 + textWidth("\($1.count)", size: fontSize, bold: true) }
