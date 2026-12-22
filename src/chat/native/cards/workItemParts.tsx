@@ -962,9 +962,10 @@ export function WorkAnswerLine({
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
   const togglePick = (label: string) => {
     if (!guard.armed()) return;
-    setTicks({
-      list: guard.key,
-      labels: ticked.includes(label) ? ticked.filter((one) => one !== label) : [...ticked, label],
+    // From the last ticks, not the drawn ones: two boxes can be tapped before the card is drawn again.
+    setTicks((last) => {
+      const was = last.list === guard.key ? last.labels : [];
+      return { list: guard.key, labels: was.includes(label) ? was.filter((one) => one !== label) : [...was, label] };
     });
   };
   const sendPicks = () => {
