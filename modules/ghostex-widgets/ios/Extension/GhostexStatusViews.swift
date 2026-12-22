@@ -352,9 +352,8 @@ struct LineRowView: View {
     /// the large card).
     var timeWidth: CGFloat?
     var rowWidth: Double
-    /// Tabular digits in the row's texts. The large card's row draws proportional ones, as the set computes them
-    /// (its `font` shorthand resets the surface's `tabular-nums`): tabular "Approval 1/3" and "since 10:31" take
-    /// 6 pt more and would cut the title.
+    /// Tabular digits in the row's texts. The large card's row draws proportional ones, as the set does: tabular
+    /// "Approval 1/3" and "since 10:31" take 6 pt more and would cut the title.
     var tabular: Bool = true
   }
 
@@ -567,7 +566,7 @@ struct SmallBoard: View {
   @ViewBuilder
   private func rows(_ sessions: [GhostexBoardSession], paged: Bool) -> some View {
     let stale = board.approvalsPaused
-    // `stale-1p` (≤ 4 rows, one page) packs rows to 27 pt; `stale-p` keeps 29 pt with tighter lines.
+    // Old data on one page (up to 4 rows) packs the rows to 27 pt; on several pages they keep 29 pt with tighter lines.
     let height: CGFloat = stale && !paged ? 27 : 29
     let tight = stale && paged
     VStack(spacing: 0) {

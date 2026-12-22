@@ -288,7 +288,7 @@ public struct GhostexBoard: Hashable, Sendable {
     self.moreCount = max(0, moreCount)
   }
 
-  /// The set's order (`v_order`, `idle`): state rank, then the earliest `since` first; a session without a time after
+  /// The set's order: state rank, then the earliest `since` first; a session without a time after
   /// the timed ones of its state.
   public static func ordered(_ sessions: [GhostexBoardSession]) -> [GhostexBoardSession] {
     sessions.enumerated().sorted { lhs, rhs in

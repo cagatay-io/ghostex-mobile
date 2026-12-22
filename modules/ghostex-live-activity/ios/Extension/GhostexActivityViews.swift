@@ -621,7 +621,7 @@ struct ExpandedIsland {
     height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5,
     stateLine: 14)
 
-  /// A row judged at the set's row width for an island `island` pt wide (`row_avail_w`: the island's width less 32 pt;
+  /// A row judged at the set's row width for an island `island` pt wide (the island's width less 32 pt;
   /// 332 at 364, 339 at 371, 376 at 408), so whether its project or "<computer> · last known" fits follows the width
   /// the island has.
   private func rowStyle(_ style: LockRow.Style, island: CGFloat) -> LockRow.Style {
