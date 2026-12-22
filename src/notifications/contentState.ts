@@ -263,14 +263,17 @@ type RememberedFinish = { machineId: string; candidate: Extract<Candidate, { sta
 /**
  * The finished events the app has seen, one per computer and session. Each stays a row candidate until 2 minutes
  * after its finish, also once the computer no longer sends its `attention` (it drops it when the finish is
- * acknowledged on any device); it goes earlier when the session works again or enters a new attention. Held in
+ * acknowledged on any device); it goes earlier when the session works again, enters a new attention or asks a question. Held in
  * memory only: an app restart forgets it.
  */
 export type FinishedMemory = Map<string, RememberedFinish>;
 
-/** A finish the user has read: nothing waits for the user any more, also where the last message asked for them. */
+/**
+ * A finish the user has read: nothing waits for the user any more, also where the last message asked for them, and an
+ * error it ended with is seen. A session that is still blocked does not come here (`buildContentState`).
+ */
 function readFinish(finish: RememberedFinish['candidate']): RememberedFinish['candidate'] {
-  if (finish.status !== 'waiting') return finish;
+  if (finish.status !== 'waiting' && finish.status !== 'error') return finish;
   const { shown } = finish;
   return {
     ...finish,
@@ -574,6 +577,8 @@ export function buildContentState(
   const machinesAsking = new Set<string>();
   /** The remembered finishes the summaries still show as unread. */
   const unread = new Set<string>();
+  /** The remembered finishes whose sessions are read and still blocked: these have their row and count as an error. */
+  const blocked = new Set<string>();
   for (const source of sources) {
     machinesRead.set(source.machineId, source.loadedAt);
     for (const session of source.summary.sessions) {
@@ -607,9 +612,15 @@ export function buildContentState(
           memory.delete(key);
           candidates.push({ state: 'waiting', ...resting });
           machinesAsking.add(source.machineId);
-        } else if (resting !== null && resting.status !== 'finished') {
-          // A finished agent that is no candidate finished longer ago than it counts (`finishedCountsUntil`).
-          countStatus(resting.status);
+        } else if (resting?.status === 'error') {
+          // Still blocked. While its finish is remembered, its one row says so in the finish's place; after that, and
+          // for one that failed longer ago and is unread, it is only counted.
+          const finish = memory.get(key)?.candidate;
+          if (finish !== undefined && now - finish.finishedAt < FINISHED_ROW_MS) {
+            candidates.push({ state: 'waiting', ...resting });
+            machinesShown.add(source.machineId);
+            blocked.add(key);
+          } else countStatus('error');
         }
         continue;
       }
@@ -621,7 +632,7 @@ export function buildContentState(
   }
   for (const [key, { machineId, candidate }] of memory) {
     if (now - candidate.finishedAt >= FINISHED_ROW_MS) memory.delete(key);
-    else if (machinesRead.has(machineId)) {
+    else if (machinesRead.has(machineId) && !blocked.has(key)) {
       candidates.push(unread.has(key) ? candidate : readFinish(candidate));
       machinesShown.add(machineId);
     }
