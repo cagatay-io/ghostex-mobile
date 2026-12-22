@@ -206,10 +206,9 @@ struct LockRow: View {
     var timeWidth: CGFloat = 28
     var rowWidth: Double = 336
 
+    /// A list row of the Lock Screen: four of them and the footer make a card of 159 pt.
     static let regular = Style(
-      height: 26, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
-    static let compact = Style(
-      height: 22, mark: 16, nameSize: 13, nameLine: 16, projectSize: 11.5, projectLine: 14, stateSize: 11.5, stateLine: 14)
+      height: 28, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
     static let card = Style(
       height: 18, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
     static let lower = Style(
@@ -289,8 +288,9 @@ struct LockFooter: View {
   /// Off where no row stands between the header's hairline and the footer (a list page that only names "+N more").
   var hairline = true
   let palette: BoardPalette
-  var marginTop: CGFloat = 1
-  var paddingTop: CGFloat = 2
+  /// Around the hairline; with it and the 13 pt line the footer takes 15 pt.
+  var marginTop: CGFloat = 0
+  var paddingTop: CGFloat = 1
   var inset: CGFloat = 0
   var weight: Font.Weight = .medium
 
@@ -339,7 +339,7 @@ struct LockFooter: View {
       }
       .padding(.top, paddingTop)
       .padding(.horizontal, inset)
-      .frame(maxWidth: .infinity, minHeight: 16 - 1 - paddingTop, alignment: .leading)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.top, marginTop)
     .gxTag("lfoot")
@@ -365,9 +365,6 @@ struct LockScreenBoard: View {
       CommandLayout.parts(command, size: 11, width: commandWidth, room: Self.commandRoom).count
     }
     let footer = LockFooter.kind(board: board, locked: locked, controls: plan.controls)
-    // The list after approval cards has taller rows, except when one of its pages holds four: four lower rows and the
-    // footer stay well inside the card's 160 pt, and every page then has them, so no row changes height while paging.
-    let tallRows = plan.hasCards && !plan.pages.contains { if case let .rows(active, _) = $0 { active.count > 3 } else { false } }
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
         GhostexLogo(size: 15)
@@ -375,7 +372,7 @@ struct LockScreenBoard: View {
         if let pager = plan.pager { PagerView(pager: pager, style: .card, palette: palette, actions: actions) }
       }
       .frame(height: 19)
-      .padding(.bottom, 4)
+      .padding(.bottom, 2)
       .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
       .padding(.bottom, 1)
       .gxTag("lhead")
@@ -397,7 +394,7 @@ struct LockScreenBoard: View {
         VStack(spacing: 0) {
           ForEach(Array(active.enumerated()), id: \.offset) { _, session in
             LockRow(
-              session: session, style: tallRows ? .regular : .compact, position: nil, clock: clock, palette: palette,
+              session: session, style: .regular, position: nil, clock: clock, palette: palette,
               answer: locked ? nil : session.unconfirmedAnswer)
           }
         }
@@ -413,7 +410,7 @@ struct LockScreenBoard: View {
         }
       }
     }
-    .padding(.top, 8)
+    .padding(.top, 6)
     .padding(.horizontal, 14)
     .padding(.bottom, 4)
     .frame(width: width, alignment: .topLeading)

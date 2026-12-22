@@ -2,7 +2,7 @@
  * What the Live Activity switches control, drawn once with sample agents, so that it is clear what they change. A
  * picture of the Lock Screen card, not live data: the real one is drawn by the widget extension
  * (modules/ghostex-live-activity/ios/Extension/GhostexActivityViews.swift, `LockScreenBoard` with rows of
- * `LockRow.Style.compact`), and the sizes, colours and words here are that card's. It is dark on a light page too, as on
+ * `LockRow.Style.regular`), and the sizes, colours and words here are that card's. It is dark on a light page too, as on
  * the Lock Screen. The samples hold no approval, so no button stands here that does nothing.
  *
  * `showSessionNames` is the "Show session names" switch: a row leads with its session's sample name, or with its
@@ -34,7 +34,7 @@ const STATE_ORDER = Object.keys(STATES) as PreviewState[];
 /** The widths the real card is drawn in (`LockScreenPresentation.widths`): the widest one that fits. */
 const CARD_WIDTHS = [371, 364, 338, 320];
 const FRAME_PADDING = 14;
-const MARK_SIZE = 16;
+const MARK_SIZE = 18;
 const TIME_WIDTH = 28;
 
 function cardWidth(room: number): number {
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     // The real card's translucent black lies on iOS's own material, which an app cannot draw: this is how both look.
     backgroundColor: '#121317',
-    paddingTop: 8,
+    paddingTop: 6,
     paddingHorizontal: 14,
     paddingBottom: 4,
   },
@@ -166,8 +166,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 24,
-    paddingBottom: 4,
+    minHeight: 22,
+    paddingBottom: 2,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: 6,
-    minHeight: 22,
+    minHeight: 28,
   },
   rowWraps: {
     flexWrap: 'wrap',
@@ -233,14 +233,14 @@ const styles = StyleSheet.create({
   },
   name: {
     color: INK,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     flexShrink: 1,
   },
   /** The project gives way before the name does. */
   project: {
     color: SECONDARY_INK,
-    fontSize: 11.5,
+    fontSize: 12,
     flexShrink: 1000,
   },
   tail: {
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   stateText: {
     color: INK,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '500',
   },
   time: {
