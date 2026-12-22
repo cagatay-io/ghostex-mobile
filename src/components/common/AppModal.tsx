@@ -2,6 +2,9 @@
  * The app's `Modal`: React Native's own, with one rule on iOS: only one window moves at a time. Take `Modal` from here,
  * never from React Native, or its window slips past the rule. Android gets React Native's `Modal` unchanged.
  *
+ * The rule holds only under the app's root (`App.tsx`), which gives `WindowPages`: this is a shared building block and
+ * doesn't know the navigation itself. Drawn anywhere else, a window is React Native's own.
+ *
  * - A window opens once no other one is coming or going, and only the windows it stands in are open. One that belongs
  *   to a page also waits for that page to be in front. A window that waits holds up no other.
  * - It closes once iOS has shown it and the windows inside it have gone. They go with it, whoever controls them.
@@ -17,7 +20,7 @@
  * can meet every other, so the order is kept here and not in each sheet.
  */
 
-import { NavigationContext } from '@react-navigation/native';
+import type { NavigationContext } from '@react-navigation/native';
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Modal, Platform, type ModalProps } from 'react-native';
 
@@ -177,13 +180,17 @@ function onLeftTree(window: AppWindow): void {
   settle();
 }
 
+type Pages = typeof NavigationContext;
+
+/** Where a window finds the page it belongs to. The app's root gives it, and with it the rule. */
+export const WindowPages = createContext<Pages | null>(null);
 const OuterWindow = createContext<AppWindow | null>(null);
 
-function OneAtATimeModal(props: ModalProps) {
+function OneAtATimeModal({ pages, ...props }: ModalProps & { pages: Pages }) {
   const { visible = true, animationType, onShow, onDismiss, children } = props;
   const outer = useContext(OuterWindow);
   // Missing outside the navigator, as for a question asked from the app's root.
-  const page = useContext(NavigationContext);
+  const page = useContext(pages);
   const [shown, setShown] = useState(false);
   const [self] = useState<AppWindow>(() => ({
     outer,
@@ -226,4 +233,9 @@ function OneAtATimeModal(props: ModalProps) {
   );
 }
 
-export default Platform.OS === 'ios' ? OneAtATimeModal : Modal;
+function AppModal(props: ModalProps) {
+  const pages = useContext(WindowPages);
+  return pages === null ? <Modal {...props} /> : <OneAtATimeModal {...props} pages={pages} />;
+}
+
+export default Platform.OS === 'ios' ? AppModal : Modal;
