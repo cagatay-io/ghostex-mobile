@@ -170,6 +170,8 @@ export type ServerEndpointAnswer =
 
 export type FastPathEndpointResult = Extract<ServerEndpointAnswer, { kind: 'endpoint' }> & {
   localPort: number;
+  /** The version gxserver named while its cached capabilities were confirmed; null when it named none. */
+  version: string | null;
 };
 
 /**
@@ -304,6 +306,7 @@ export async function tryFastPathServerEndpoint(
     protocolVersion: PROTOCOL_VERSION,
     capabilities: [...cached.capabilities],
     localPort,
+    version: health.version,
   };
 }
 

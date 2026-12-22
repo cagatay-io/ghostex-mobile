@@ -167,6 +167,8 @@ type Endpoint = {
   authToken: string;
   sendLedger: boolean;
   capabilities: readonly string[];
+  /** The Ghostex version these capabilities are from (`noteServerVersion`), once gxserver named it. */
+  version?: string;
   /** A Cloud Box's gxserver (`cloudbox:` machine): reached through `cloudBoxes/boxLink.ts`, not SSH. */
   box?: BoxEndpoint;
 };
@@ -760,6 +762,7 @@ class ChatMachineLink {
             authToken: fast.authToken,
             sendLedger,
             capabilities: fast.capabilities,
+            version: fast.version ?? undefined,
           },
         };
       }
@@ -770,29 +773,29 @@ class ChatMachineLink {
       // A computer on another wire protocol keeps the exec path, whose CLI speaks its own daemon's.
       if (answer.protocolVersion !== PROTOCOL_VERSION) return { route: 'legacy' };
       const forward = await GhostexNative.startPortForward(this.machine.id, answer.port, GXSERVER_FORWARD_HOST);
-      // Record the daemon's version & build identity (for logs and future cold-launch fast-path verification).
+      const endpoint: Endpoint = {
+        port: answer.port,
+        localPort: forward.localPort,
+        authToken: answer.authToken,
+        sendLedger: answer.capabilities.includes('sendRequestLedger'),
+        capabilities: answer.capabilities,
+      };
+      // Record the daemon's version & build identity (for logs, `noteServerVersion` and future cold-launch
+      // fast-path verification).
       void probeServerHealth(forward.localPort, answer.authToken).then((health) => {
         if (health !== null && health.status === 200 && health.version !== null) {
+          // The first version read stands: a later one that differs is a change.
+          endpoint.version ??= health.version;
           noteGxserverVersion(this.machine.id, health.version);
           noteServerEndpointIdentity(this.machine.id, answer.port, health.version, health.buildIdentity ?? undefined);
         } else {
           void readGxserverVersion(this.machine.id, forward.localPort);
         }
       });
-      const sendLedger = answer.capabilities.includes('sendRequestLedger');
       const machine = this.machine;
       // After this handshake settles, so a listener's own requests don't wait on it.
       setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, answer.capabilities)), 0);
-      return {
-        route: 'socket',
-        endpoint: {
-          port: answer.port,
-          localPort: forward.localPort,
-          authToken: answer.authToken,
-          sendLedger,
-          capabilities: answer.capabilities,
-        },
-      };
+      return { route: 'socket', endpoint };
     } catch (error) {
       // An sshd with `AllowTcpForwarding no` will never carry the link; anything else may pass.
       const code = errorCode(error);
@@ -846,6 +849,27 @@ class ChatMachineLink {
   forgetEndpoint(): void {
     forgetCachedServerEndpoint(this.machine.id);
     this.recheck();
+  }
+
+  /**
+   * gxserver just named the version it runs (the health check, an update status). The capabilities here are those of
+   * the version the handshake met, so another one now means that Ghostex there was updated or put back and no request
+   * failed on the way: the endpoint is forgotten and asked for once, and the handshake's listeners hear what this
+   * version offers. The open socket and running requests go on. Says nothing while no endpoint is settled.
+   */
+  noteServerVersion(version: string): void {
+    if (this.state.kind !== 'socket') return;
+    const { endpoint } = this.state;
+    if (endpoint.box !== undefined || endpoint.version === version) return;
+    if (endpoint.version === undefined) {
+      // The handshake's own look at it got no answer: this is the version to compare with, on the fast path too.
+      endpoint.version = version;
+      noteServerEndpointIdentity(this.machine.id, endpoint.port, version);
+      return;
+    }
+    logAppEvent(`Chat link: ${this.machine.id} runs Ghostex ${version} now, was ${endpoint.version}; asked anew`);
+    this.forgetEndpoint();
+    void this.route();
   }
 
   /**

@@ -270,6 +270,9 @@ async function request(machine: MachineConnectionTarget, method: string, params:
   }
   const status = (answer.result as { status?: unknown } | null)?.status;
   if (typeof status !== 'object' || status === null) return { error: 'The computer sent an unreadable update status.' };
+  // After an update no request failed on, only this version tells the link to ask what the new Ghostex offers.
+  const version = text((status as AppUpdateStatus).version);
+  if (version !== null) link.noteServerVersion(version);
   return { status: status as AppUpdateStatus };
 }
 

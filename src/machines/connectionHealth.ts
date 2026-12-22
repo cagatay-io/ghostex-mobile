@@ -4,6 +4,9 @@
  * dropped, and the Easy Connect path it is on. `connectionHealthModel.ts` holds the slow rule; the Sessions screen's
  * computer icons and the Connections sheet read this store.
  *
+ * The answer also names the Ghostex version that computer runs, and the chat link hears it (`noteServerVersion`): a
+ * computer updated while no request met its restart, as with the app in the background, is noticed by that alone.
+ *
  * CDXC:RemoteMachines 2026-11-12 WHY:
  * The round trip is timed on what the phone already asks of every computer, never a new kind of request: gxserver's
  * open `GET /api/health` over the chat link's port forward when the computer has one (the chat's own quiet check), else
@@ -159,6 +162,17 @@ async function timed(run: (signal: AbortSignal) => Promise<unknown>): Promise<nu
   return Math.min(Date.now() - startedAt, CHECK_TIMEOUT_MS);
 }
 
+/** The version gxserver names in its `GET /api/health` answer; null when this is not one (none came in time). */
+function healthVersion(answer: string): string | null {
+  try {
+    const health = JSON.parse(answer) as { ok?: unknown; product?: unknown; version?: unknown } | null;
+    if (health?.ok !== true || health.product !== 'gxserver') return null;
+    return typeof health.version === 'string' && health.version.length > 0 ? health.version : null;
+  } catch {
+    return null;
+  }
+}
+
 async function roundTrip(machine: MachineRecord): Promise<number | null> {
   const link = chatMachineLink(machine);
   const route = link.current();
@@ -166,10 +180,14 @@ async function roundTrip(machine: MachineRecord): Promise<number | null> {
     if (route === 'socket') {
       const localPort = await link.healthLocalPort(CHECK_TIMEOUT_MS);
       if (localPort === null) return null;
-      return await timed(async (signal) => {
+      let answer = '';
+      const ms = await timed(async (signal) => {
         const response = await fetch(`http://127.0.0.1:${localPort}/api/health`, { signal });
-        await response.text();
+        answer = await response.text();
       });
+      const version = healthVersion(answer);
+      if (version !== null) link.noteServerVersion(version);
+      return ms;
     }
     // Skip RTT while a modern computer's socket handshake is still settling or unavailable: falling back to SSH
     // `echo` competes with startup/reconnect commands on Android's 2 command slots and measures queue/shell wait.
