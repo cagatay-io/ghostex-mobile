@@ -1178,23 +1178,24 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const ink = headerChrome.foreground;
   useStatusBarStyle(headerChrome.light);
 
+  const panesButton = (buttonStyle: StyleProp<ViewStyle>) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={panesLabel}
+      accessibilityState={{ selected: showsTwoPanes }}
+      hitSlop={8}
+      style={buttonStyle}
+      onPress={pressPanes}
+    >
+      <PanesIcon across={!panesUpright} size={20} color={showsTwoPanes ? GhostexPalette.ACCENT : ink} />
+    </Pressable>
+  );
   // The header's buttons on top, or in the iPhone Duo's status band (band); in the rail they are
   // `railButtons` below.
   const headerButtons = (buttonStyle: StyleProp<ViewStyle>) => (
     <>
       <VoiceButton machine={activeMachine} style={buttonStyle} color={ink} size={20} activeFill={false} />
-      {panesAvailable && bandOverflow.shows('panes') && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={panesLabel}
-          accessibilityState={{ selected: showsTwoPanes }}
-          hitSlop={8}
-          style={buttonStyle}
-          onPress={pressPanes}
-        >
-          <PanesIcon across={!panesUpright} size={20} color={showsTwoPanes ? GhostexPalette.ACCENT : ink} />
-        </Pressable>
-      )}
+      {panesAvailable && bandOverflow.shows('panes') ? panesButton(buttonStyle) : null}
       {chatCapable && bandOverflow.shows('view') && (
         <Pressable
           accessibilityRole="button"
@@ -1271,8 +1272,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
   });
   useRailButtons(railButtons, surfaceBackground, inRail && isFocused);
   const railOverflow = useRailOverflow(railButtons, inRail && isFocused);
-  // The status band's row: Back, the tab strip (one tab wide at least, it scrolls), the chat
-  // toggle and "…"; the toggle moves into the "…" menu when the band is too narrow for all of them.
+  // The status band's row in the terminal view and with two panes: Back, the tab strip (one tab wide at least, it
+  // scrolls), the chat toggle and "…"; the toggle moves into the "…" menu when the band is too narrow for all of them.
+  // The chat view's row has no "…" and moves nothing (`chatTabsOnly` below).
   const inBand = headerPlacement.kind === 'band';
   const bandOverflow = useBandOverflow(
     railButtons,
@@ -1311,9 +1313,12 @@ export default function TerminalScreen({ navigation, route }: Props) {
    * User, on the phone's chat: "I want top bar just to show tabs", with the voice agent and the terminal switch moved
    * to the chat box and the top bar's ⋯ merged into the chat box's (`moreActionsRows`). In the chat view the top bar
    * holds the tab strip alone (on the iPhone also Back, below); the terminal view keeps its buttons and its ⋯ menu, as
-   * it has no chat box, and so do the iPhone Duo's status band and side bar and two panes, which serve both.
+   * it has no chat box, and so do the iPhone Duo's side bar and two panes, which serve both.
+   *
+   * The Duo's status band follows it too: beside the clock those buttons left the tabs too little room to be read. Only
+   * the Panes button stays there, as the chat box has none.
    */
-  const chatTabsOnly = headerPlacement.kind === 'top' && chatModeActive && twoPanes === null;
+  const chatTabsOnly = headerPlacement.kind !== 'rail' && chatModeActive && twoPanes === null;
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
   // The terminal view's bottom bar (`terminalBarPlace` above), with the top bar's buttons; the iPhone's also Panes.
   const terminalBar = (sessionKey: string) => (
@@ -1517,7 +1522,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
               }
             : null,
           headerPlacement.kind === 'band'
-            ? [styles.bandHeader, bandRowFrame(headerPlacement.frame, HEADER_HEIGHT)]
+            ? [
+                styles.bandHeader,
+                bandRowFrame(headerPlacement.frame, HEADER_HEIGHT),
+                chatTabsOnly && !panesAvailable ? { paddingRight: TABS_EDGE_MARGIN } : null,
+              ]
             : null,
           // In the side bar's poses: below the system's top margin, and its background runs to the
           // window edge under the side bar, as an iOS bar's does.
@@ -1554,6 +1563,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             dragBar="single"
           />
         )}
+        {chatTabsOnly && panesAvailable ? panesButton(styles.headerButton) : null}
         {inRail || tabsOnlyHeader ? null : headerButtons(styles.headerButton)}
       </View>
       {activeBoxEntry !== null ? (
