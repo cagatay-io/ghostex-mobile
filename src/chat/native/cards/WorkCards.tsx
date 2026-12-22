@@ -1760,7 +1760,7 @@ function DockRow({
         leadingBeside={autopilot == null && statusAction === null && snoozedAge.length > 0}
         leading={
           autopilot != null ? (
-            <WorkButton keep label={autopilot.label} onPress={autopilot.onPress} />
+            <WorkButton key={guard.key} keep label={autopilot.label} onPress={autopilot.onPress} />
           ) : statusAction !== null ? (
             <StatusActionButton action={statusAction} dispatch={dispatch} />
           ) : snoozedAge.length > 0 ? (
