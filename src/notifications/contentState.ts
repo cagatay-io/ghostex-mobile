@@ -189,6 +189,28 @@ export function boardStatusOf(session: GhostexSession, capabilities: GhostexSumm
 }
 
 /**
+ * A coordinator's thread whose turn is over, seen or not, while it waits for nobody: the widgets and the Live Activity
+ * leave it out of their rows and counts. A thread that works, asks, waits for an approval or failed stays.
+ *
+ * CDXC:Notifications 2026-12-22 WHY: A coordinator reads its threads' results itself, so a finished one is nothing for
+ * the user to look at. A thread is what a computer's own Live Activity takes for one (gxserver's
+ * server/src/live_activity/content.rs, `is_worker_thread`), a coordinator under another coordinator included, so the
+ * open app and the banner a computer pushes agree. `isCoordinatorWorker` leaves every coordinator out and does not fit.
+ * A computer without these fields sends no thread, and an attention without its kind may still wait for the user: both
+ * stay as they are.
+ */
+export function isFinishedThread(session: GhostexSession, capabilities: GhostexSummaryCapabilities): boolean {
+  const thread =
+    session.coordinatorSessionId.length > 0 ||
+    session.coordinatorThreadState.length > 0 ||
+    session.startedByCoordinator === true;
+  if (!thread) return false;
+  const status = boardStatusOf(session, capabilities);
+  if (status === 'approval' || status === 'question' || status === 'error') return false;
+  return session.activity === 'attention' ? session.attentionKind === 'finished' : session.activity !== 'working';
+}
+
+/**
  * A row under its agent's name, the time it sorts by (working, waiting: its start; finished: when it finished) and
  * the session's name as the Sessions list shows it ('' for a session without one).
  */
@@ -422,7 +444,8 @@ export function dataTimeOf(readAt: ReadonlyMap<string, number>, shown: ReadonlyS
 
 /**
  * The content state at `now` (epoch ms) for every working and waiting agent plus every agent that finished
- * less than 2 minutes ago, over all given computers. `counts` hold every working and waiting agent (finished
+ * less than 2 minutes ago, over all given computers, without the finished threads of a coordinator
+ * (`isFinishedThread`). `counts` hold every working and waiting agent (finished
  * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle excluded; `moreCount` the candidates without a
  * row, including a candidate whose identifiers cannot be routed (outside the id pattern) or whose start the summary
  * does not give, which is counted but never given a row. The finished agents come from `memory`, which this call
@@ -458,6 +481,12 @@ export function buildContentState(
   for (const source of sources) {
     machinesRead.set(source.machineId, source.loadedAt);
     for (const session of source.summary.sessions) {
+      const key = `${source.machineId}\n${session.sessionId}`;
+      if (isFinishedThread(session, source.summary.capabilities)) {
+        // Also when it finished before it became a thread.
+        memory.delete(key);
+        continue;
+      }
       const candidate = candidateFor(
         source.machineId,
         session,
@@ -465,7 +494,6 @@ export function buildContentState(
         now,
         source.summary.agents,
       );
-      const key = `${source.machineId}\n${session.sessionId}`;
       if (candidate?.state === 'finished') {
         memory.set(key, { machineId: source.machineId, candidate });
         continue;

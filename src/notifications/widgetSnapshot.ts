@@ -2,8 +2,8 @@
  * The Home Screen widgets' data (a versioned snapshot, format version 3): the app writes it into the App Group
  * container after each session refresh (`widgetWriter.ts`), the widget extension only reads it, and the extension's
  * answer intents read it to check a request before they answer it. It carries what the approved widget set
- * (`widgets-heute-verbessert/abgenommen`) shows: every open agent session in the set's states (approval, question,
- * error, waiting, working, idle) with the ids its row opens, the counts per state, the time from which the data counts
+ * shows: every open agent session in the set's states (approval, question,
+ * error, waiting, working, idle), except a coordinator's finished threads (`isFinishedThread`), with the ids its row opens, the counts per state, the time from which the data counts
  * as old, the computers whose data is old while another one is current, and the account usage bars where the app has
  * them. The extension still draws a version 2 snapshot an older app left behind.
  *
@@ -27,6 +27,7 @@ import {
   boardRowFor,
   compareShown,
   dataTimeOf,
+  isFinishedThread,
   leadingName,
   staleMachines,
   type ActivitySource,
@@ -71,7 +72,7 @@ export type WidgetSnapshot = {
   writtenAt: string;
   /** From then on the data counts as old: the widgets say "Updated …" and pause Approve/Deny. */
   staleAt: string;
-  /** Every session per state, idle excluded; zeros left out. */
+  /** Every session per state, idle and a coordinator's finished threads (`isFinishedThread`) excluded; zeros left out. */
   counts: Partial<Record<Exclude<BoardStatus, 'idle'>, number>>;
   sessions: WidgetSession[];
   /** Only while a computer's data is old and another one is current. */
@@ -102,6 +103,7 @@ export function buildSnapshot(
   for (const source of sources) {
     readAt.set(source.machineId, source.loadedAt);
     for (const session of source.summary.sessions) {
+      if (isFinishedThread(session, source.summary.capabilities)) continue;
       const entry = boardRowFor(source.machineId, session, source.summary.capabilities, source.summary.agents);
       if (entry === null || (entry.status === 'idle' && entry.shown === null)) continue;
       if (entry.status !== 'idle') counts[entry.status] = (counts[entry.status] ?? 0) + 1;
