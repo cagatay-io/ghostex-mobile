@@ -184,6 +184,13 @@ const TERMINAL_BAND_BUTTONS = { size: 44, gap: 0 } as const;
 
 /** The tab strip's margin from a screen edge with no header button beside it (the chat box's own side margin). */
 const TABS_EDGE_MARGIN = 10;
+
+/**
+ * How long a tab's close button takes no tap after the iPhone Duo's band changed between the tabs alone and all its
+ * buttons, as a new approval row's answers wait (`APPROVAL_ARM_MS` in chat/native/cards/WorkCards.tsx).
+ */
+const TAB_CLOSE_ARM_MS = 400;
+
 /** A parked chat's Terminal View, which it cannot be asked for (it takes no touches). */
 const NO_CHAT_SWITCH = (): void => undefined;
 
@@ -1320,6 +1327,20 @@ export default function TerminalScreen({ navigation, route }: Props) {
    */
   const chatTabsOnly = headerPlacement.kind !== 'rail' && chatModeActive && twoPanes === null;
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
+  // A second tap on the button that changed the band's row (Chat view, Panes) lands on the tab that lies there now,
+  // often on its ×, so the × waits a moment. No other phone's row changes under a finger: the × closes at once there.
+  const bandTabsOnly = inBand && chatTabsOnly;
+  const bandRow = useRef({ tabsOnly: bandTabsOnly, changedAt: Number.NEGATIVE_INFINITY });
+  useLayoutEffect(() => {
+    if (bandRow.current.tabsOnly === bandTabsOnly) return;
+    bandRow.current = { tabsOnly: bandTabsOnly, changedAt: performance.now() };
+  }, [bandTabsOnly]);
+  const closeHeaderTab = useCallback(
+    (sessionKey: string): void => {
+      if (performance.now() - bandRow.current.changedAt >= TAB_CLOSE_ARM_MS) closeTabByKey(sessionKey);
+    },
+    [closeTabByKey],
+  );
   // The terminal view's bottom bar (`terminalBarPlace` above), with the top bar's buttons; the iPhone's also Panes.
   const terminalBar = (sessionKey: string) => (
     <TerminalBottomBar
@@ -1558,7 +1579,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             tabs={tabs}
             selectedSessionKey={selectedSessionKey}
             onSelect={handleSelectTab}
-            onClose={closeTabByKey}
+            onClose={closeHeaderTab}
             drag={tabDrag}
             dragBar="single"
           />
