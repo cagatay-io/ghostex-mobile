@@ -359,11 +359,32 @@ struct CountStyle {
 
 struct HeaderCounts: View {
   let counts: [(status: GhostexSessionStatus, count: Int)]
-  let words: Bool
+  /// Nil: with words where all of them fit the room beside the pager, whatever its label says, else numbers only.
+  var words: Bool? = nil
   let style: CountStyle
   let palette: BoardPalette
 
+  /// Kept free between the last word and the pager.
+  private static let clearance: CGFloat = 4
+
   var body: some View {
+    Group {
+      if let words {
+        line(words: words)
+      } else {
+        ViewThatFits(in: .horizontal) {
+          line(words: true).padding(.trailing, Self.clearance)
+          line(words: false)
+        }
+      }
+    }
+    // `.hcounts` is `flex: 1 1 auto; min-width: 0; overflow: hidden`: it takes the header's free room and clips there.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    .clipped()
+    .gxTag("hcounts")
+  }
+
+  private func line(words: Bool) -> some View {
     HStack(spacing: words ? style.gapWords : style.gapNumbers) {
       ForEach(Array(counts.enumerated()), id: \.offset) { offset, item in
         if words && offset > 0 {
@@ -385,10 +406,6 @@ struct HeaderCounts: View {
       }
     }
     .fixedSize()
-    // `.hcounts` is `flex: 1 1 auto; min-width: 0; overflow: hidden`: it takes the header's free room and clips there.
-    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    .clipped()
-    .gxTag("hcounts")
   }
 }
 
@@ -489,35 +506,35 @@ struct PagerStyle {
 }
 
 struct PagerView: View {
-  let index: Int
-  let count: Int
+  let pager: GhostexPager
   let style: PagerStyle
   let palette: BoardPalette
   let actions: BoardActions
 
   var body: some View {
     HStack(spacing: style.gap) {
-      BoardLine("\(index + 1)/\(count)", size: style.labelSize, weight: .semibold, lineHeight: style.labelLineHeight,
-        color: palette.pagerLabel, tabular: style.tabularLabel)
-        .fixedSize()
-        .gxTag("p-lbl")
-        .padding(.trailing, 1)
-        .accessibilityLabel(Text("Page \(index + 1) of \(count)"))
+      if let label = pager.label {
+        BoardLine(label, size: style.labelSize, weight: .semibold, lineHeight: style.labelLineHeight,
+          color: palette.pagerLabel, tabular: style.tabularLabel)
+          .fixedSize()
+          .gxTag("p-lbl")
+          .padding(.trailing, 1)
+          .accessibilityLabel(Text(pager.spokenLabel ?? label))
+      }
       // iOS 16 runs no tap here: the label still says which page of how many shows, no arrow suggests paging.
       if actions.controls {
-        slot("‹", enabled: index > 0, target: index - 1, tap: style.previousTap, alignment: .topTrailing, name: "prev",
-          label: "Previous page")
-        slot("›", enabled: index + 1 < count, target: index + 1, tap: style.nextTap, alignment: .topLeading, name: "next",
-          label: "Next page")
+        slot("‹", pager.previous, tap: style.previousTap, alignment: .topTrailing, name: "prev")
+        slot("›", pager.next, tap: style.nextTap, alignment: .topLeading, name: "next")
       }
     }
     .fixedSize()
     .gxTag("wpager")
   }
 
-  private func slot(
-    _ glyph: String, enabled: Bool, target: Int, tap: CGSize, alignment: Alignment, name: String, label: LocalizedStringKey
-  ) -> some View {
+  private func slot(_ glyph: String, _ step: GhostexPager.Step?, tap: CGSize, alignment: Alignment, name: String)
+    -> some View
+  {
+    let enabled = step != nil
     let shape = RoundedRectangle(cornerRadius: style.radius, style: .continuous)
     return Text(glyph)
       .font(.system(size: style.glyphSize, weight: .bold))
@@ -529,7 +546,7 @@ struct PagerView: View {
       .gxTag("p-pill-\(name)")
       .overlay(alignment: alignment) {
         // The tap area adds no layout size (the set's overlay hit boxes), 7 pt above the pill's top.
-        TapTarget(enabled: enabled, actions: actions, intent: .page(target), label: label)
+        TapTarget(actions: actions, intent: step.map { .show($0.place) }, label: step?.spoken ?? "")
           .frame(width: tap.width, height: tap.height)
           .offset(y: -7)
           .gxTag("p-ov-\(name)")
@@ -539,7 +556,7 @@ struct PagerView: View {
 
 /// What a button does.
 enum BoardIntent: Equatable {
-  case page(Int)
+  case show(GhostexPlace)
   case answer(GhostexApprovalRequest, GhostexBoardSession, approve: Bool, part: Int, parts: Int)
   /// Opens the app at this link, as a row's tap does (the "Terminal view" button).
   case open(URL)
@@ -552,15 +569,14 @@ enum TerminalCard {
   static let button = "Terminal view"
 }
 
-/// An invisible tap area running `intent` (iOS 17 interactive widgets and Live Activities).
+/// An invisible tap area running `intent` (iOS 17 interactive widgets and Live Activities); without one it does nothing.
 struct TapTarget: View {
-  let enabled: Bool
   let actions: BoardActions
-  let intent: BoardIntent
-  let label: LocalizedStringKey
+  let intent: BoardIntent?
+  let label: String
 
   var body: some View {
-    if enabled && actions.interactive, #available(iOS 17.0, *) {
+    if let intent, actions.interactive, #available(iOS 17.0, *) {
       IntentButton(actions: actions, intent: intent) { Color.clear.contentShape(Rectangle()) }
         .accessibilityLabel(Text(label))
     } else {
@@ -577,16 +593,22 @@ struct IntentButton<Label: View>: View {
 
   var body: some View {
     switch (actions, intent) {
-    case (.widget(let family), .page(let page)):
-      Button(intent: GhostexWidgetPageIntent(family: family, page: page), label: label).buttonStyle(.plain)
-    case (.activity(let id), .page(let page)):
-      Button(intent: GhostexActivityPageIntent(activityID: id, page: page), label: label).buttonStyle(.plain)
+    case (.widget(let family), .show(let place)):
+      if let text = try? place.text {
+        let handed = GhostexWidgetPageIntent(family: family, place: text)
+        Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
+      }
+    case (.activity(let id), .show(let place)):
+      if let text = try? place.text {
+        let handed = GhostexActivityPageIntent(activityID: id, place: text)
+        Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
+      }
     case (_, .answer(let request, let session, let approve, let part, let parts)):
       let handed = GhostexAnswerIntent(request: request, session: session, approve: approve, part: part, parts: parts)
       Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
     case (_, .open(let url)):
       Link(destination: url, label: label)
-    case (.preview, .page):
+    case (.preview, .show):
       label()
     }
   }
@@ -614,7 +636,6 @@ struct CardButtons: View {
   let style: Style
   let palette: BoardPalette
   let actions: BoardActions
-  @Environment(\.boardPageIndex) private var pageIndex
 
   /// One button of a card: its title, its look and what a tap runs.
   struct Choice: Equatable {
@@ -623,11 +644,11 @@ struct CardButtons: View {
     let intent: BoardIntent
   }
 
-  /// The buttons of `page`, shown as page `pageIndex` of its surface. None unless it is an approval card whose request
+  /// The buttons of `page`. None unless it is an approval card whose request
   /// offers buttons (its text and exact buttons from the app's own data); then Deny, and "See part n/N ›" until the
   /// last part of the command was shown, Approve only on that part. Each answer names the shown request and
   /// part. The "Terminal view" card has its one neutral button, which opens the session's terminal.
-  static func choices(for page: GhostexBoardPage, at pageIndex: Int) -> [Choice] {
+  static func choices(for page: GhostexBoardPage) -> [Choice] {
     guard case let .approval(session, _, _, part, parts, _, _) = page else { return [] }
     if session.hasTerminalCard, let link = session.terminalLink {
       return [Choice(title: TerminalCard.button, primary: false, intent: .open(link))]
@@ -636,7 +657,8 @@ struct CardButtons: View {
     let deny = Choice(
       title: "Deny", primary: false, intent: .answer(request, session, approve: false, part: part, parts: parts))
     if part + 1 < parts {
-      return [deny, Choice(title: "See part \(part + 2)/\(parts) ›", primary: true, intent: .page(pageIndex + 1))]
+      let next = GhostexPlace.card(GhostexCardKey(session), part: part + 1)
+      return [deny, Choice(title: "See part \(part + 2)/\(parts) ›", primary: true, intent: .show(next))]
     }
     return [
       deny,
@@ -645,7 +667,7 @@ struct CardButtons: View {
   }
 
   var body: some View {
-    let choices = Self.choices(for: page, at: pageIndex)
+    let choices = Self.choices(for: page)
     if !choices.isEmpty {
       HStack(spacing: style.gap) {
         ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
@@ -694,21 +716,11 @@ private struct CardButtonAction: ViewModifier {
   }
 }
 
-private struct BoardPageIndexKey: EnvironmentKey {
-  static let defaultValue = 0
-}
-
 private struct BoardTerminalCardsKey: EnvironmentKey {
   static let defaultValue = false
 }
 
 extension EnvironmentValues {
-  /// The page a surface shows, for "See part n/N ›".
-  var boardPageIndex: Int {
-    get { self[BoardPageIndexKey.self] }
-    set { self[BoardPageIndexKey.self] = newValue }
-  }
-
   /// The widget shows the "Terminal view" card: only as its approved pictures show it, in full colour on the widget's
   /// own background (`StatusWidgetView`). StandBy and the tinted Home Screen have no approved picture of it, so there
   /// such an approval stays a "Needs you" row, as before.

@@ -66,12 +66,12 @@ public final class GhostexLiveActivityModule: Module {
       let (state, staleDate) = try Self.decode(stateJson, staleDateMs)
       try await self.writes.run {
         if let activity = Self.liveActivities().first {
-          let content = try Self.content(state, keepingPageOf: activity)
+          let content = try Self.content(state, keepingPlaceOf: activity)
           guard await self.writes.call({ await activity.show(content, staleDate: staleDate) }) != nil else { return }
           self.observeTokens(of: activity)
           return
         }
-        let content = ActivityContent(state: try Self.content(state, keepingPageOf: nil), staleDate: staleDate)
+        let content = ActivityContent(state: try Self.content(state, keepingPlaceOf: nil), staleDate: staleDate)
         let requested: Activity<GhostexActivityAttributes>?
         do {
           requested = try self.writes.callLocked {
@@ -100,7 +100,7 @@ public final class GhostexLiveActivityModule: Module {
         // admitted only while the module is not torn down, after its payload is read and built.
         for (index, activity) in Self.liveActivities().enumerated() {
           if index == 0 {
-            let content = try Self.content(state, keepingPageOf: activity)
+            let content = try Self.content(state, keepingPlaceOf: activity)
             guard await self.writes.call({ await activity.show(content, staleDate: staleDate) }) != nil else { return }
           } else {
             let ended: Void? = await self.writes.call { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -160,16 +160,21 @@ public final class GhostexLiveActivityModule: Module {
   }
 
   /// A tap on the Live Activity's ‹ or › (`GhostexActivityPageIntent` in `modules/ghostex-widgets/ios/Shared`, which
-  /// posts this notification; keep the name and keys in step): the activity the tapped view draws shows that page,
+  /// posts this notification; keep the name and keys in step): the activity the tapped view draws shows that place,
   /// written in turn with the app's updates onto what it shows at that moment.
   private func observePager() {
     pageObserver = NotificationCenter.default.addObserver(
       forName: Notification.Name("io.ghostex.liveActivity.page"), object: nil, queue: nil
     ) { [weak self] note in
-      guard let page = note.userInfo?["page"] as? Int, let activityID = note.userInfo?["activityID"] as? String else {
+      guard let text = note.userInfo?["place"] as? String, let activityID = note.userInfo?["activityID"] as? String else {
         return
       }
-      self?.writes.page(page, activityID: activityID, in: Self.liveActivities)
+      do {
+        let place = try JSONDecoder().decode(GhostexActivityPlace.self, from: Data(text.utf8))
+        self?.writes.show(place, activityID: activityID, in: Self.liveActivities)
+      } catch {
+        NSLog("GhostexLiveActivity: a page tap named no readable place: %@", "\(error)")
+      }
     }
   }
 
@@ -188,14 +193,14 @@ public final class GhostexLiveActivityModule: Module {
     }
   }
 
-  /// The pager's page lives in the content state and the app's state carries none: the page `activity` shows when the
-  /// write runs stays only while nothing but times changed, else page 1 (`GhostexActivityWrites.content`; the views
-  /// clamp a kept page to the pages there are); fitted into ActivityKit's 4 KB.
-  private static func content(_ state: GhostexActivityContent, keepingPageOf activity: Activity<GhostexActivityAttributes>?)
+  /// The pager's place lives in the content state and the app's state carries none: the place `activity` shows when the
+  /// write runs stays only while nothing but times changed, else page 1 (`GhostexActivityWrites.content`); fitted into
+  /// ActivityKit's 4 KB.
+  private static func content(_ state: GhostexActivityContent, keepingPlaceOf activity: Activity<GhostexActivityAttributes>?)
     throws -> GhostexActivityContent
   {
     do {
-      return try GhostexActivityWrites.content(state, keepingPageOf: activity)
+      return try GhostexActivityWrites.content(state, keepingPlaceOf: activity)
     } catch {
       throw InvalidLiveActivityStateException(String(describing: error))
     }

@@ -33,33 +33,33 @@ struct StatusEntry: TimelineEntry {
   let date: Date
   /// Nil before the app wrote one, or when it cannot be read: the widget shows its empty state.
   let board: GhostexBoard?
-  /// The page the widget's pager shows (`GhostexPagerStore`).
-  let page: Int
+  /// Where the widget's pager stands (`GhostexPagerStore`).
+  let place: GhostexPlace
 }
 
 struct StatusProvider: TimelineProvider {
   func placeholder(in context: Context) -> StatusEntry {
-    StatusEntry(date: Date(), board: nil, page: 0)
+    StatusEntry(date: Date(), board: nil, place: .start)
   }
 
   func getSnapshot(in context: Context, completion: @escaping (StatusEntry) -> Void) {
     let now = Date()
-    completion(StatusEntry(date: now, board: Self.load()?.board(now), page: Self.page(context.family)))
+    completion(StatusEntry(date: now, board: Self.load()?.board(now), place: Self.place(context.family)))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<StatusEntry>) -> Void) {
     let now = Date()
     let source = Self.load()
-    let page = Self.page(context.family)
+    let place = Self.place(context.family)
     let dates = [now] + (source?.laterDates(after: now) ?? [])
-    completion(Timeline(entries: dates.map { StatusEntry(date: $0, board: source?.board($0), page: page) }, policy: .never))
+    completion(Timeline(entries: dates.map { StatusEntry(date: $0, board: source?.board($0), place: place) }, policy: .never))
   }
 
-  private static func page(_ family: WidgetFamily) -> Int {
+  private static func place(_ family: WidgetFamily) -> GhostexPlace {
     switch family {
-    case .systemMedium: return GhostexPagerStore.page(for: "medium")
-    case .systemLarge: return GhostexPagerStore.page(for: "large")
-    default: return GhostexPagerStore.page(for: "small")
+    case .systemMedium: return GhostexPagerStore.place(for: "medium")
+    case .systemLarge: return GhostexPagerStore.place(for: "large")
+    default: return GhostexPagerStore.place(for: "small")
     }
   }
 

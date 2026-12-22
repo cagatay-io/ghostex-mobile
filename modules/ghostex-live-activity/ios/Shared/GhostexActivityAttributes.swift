@@ -184,13 +184,15 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   public var statusCounts: [String: Int]?
   /// The computers whose data is old while others are current: the footer names them.
   public var staleComputers: [GhostexActivityStaleComputer]?
-  /// The page the pager shows; absent shows page 1. The app keeps it across its own updates only while nothing but
-  /// times changed (`GhostexActivityWrites.content(_:keepingPageOf:)`); a computer's push carries none.
-  public var page: Int?
+  /// Where the pager stands; absent shows the first page. The app keeps it across its own updates only while nothing
+  /// but times changed (`GhostexActivityWrites.content(_:keepingPlaceOf:)`); a computer's push carries none, and the
+  /// `page` number an earlier version wrote is not read.
+  public var place: GhostexActivityPlace?
 
   public init(
     updatedAt: Date, counts: GhostexActivityCounts, agents: [GhostexActivityRow], moreCount: Int,
-    statusCounts: [String: Int]? = nil, staleComputers: [GhostexActivityStaleComputer]? = nil, page: Int? = nil
+    statusCounts: [String: Int]? = nil, staleComputers: [GhostexActivityStaleComputer]? = nil,
+    place: GhostexActivityPlace? = nil
   ) {
     self.updatedAt = updatedAt
     self.counts = counts
@@ -198,11 +200,11 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     self.moreCount = moreCount
     self.statusCounts = statusCounts
     self.staleComputers = staleComputers
-    self.page = page
+    self.place = place
   }
 
   private enum CodingKeys: String, CodingKey {
-    case updatedAt, counts, agents, moreAgents, moreCount, statusCounts, staleComputers, page
+    case updatedAt, counts, agents, moreAgents, moreCount, statusCounts, staleComputers, place
   }
 
   /// Reads a computer's `moreAgents` (the rows after its first four) after `agents`, and hides only the candidates
@@ -217,7 +219,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     moreCount = max(0, (try container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0) - more.count)
     statusCounts = try container.decodeIfPresent([String: Int].self, forKey: .statusCounts)
     staleComputers = try container.decodeIfPresent([GhostexActivityStaleComputer].self, forKey: .staleComputers)
-    page = try container.decodeIfPresent(Int.self, forKey: .page)
+    place = try container.decodeIfPresent(GhostexActivityPlace.self, forKey: .place)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -228,7 +230,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     try container.encode(moreCount, forKey: .moreCount)
     try container.encodeIfPresent(statusCounts, forKey: .statusCounts)
     try container.encodeIfPresent(staleComputers, forKey: .staleComputers)
-    try container.encodeIfPresent(page, forKey: .page)
+    try container.encodeIfPresent(place, forKey: .place)
   }
 
   /// No agent works or waits: both counts are 0. Not "no rows": an approval wait is counted without a row, so
@@ -248,13 +250,13 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   /// This content within `budget`: rows are dropped from the end and counted in `moreCount` until attributes
-  /// plus content fit. Measured with the widest page the pager can write (`Int.max`), so a later page tap, which
-  /// changes only `page`, never takes it past the budget. Throws only if even no rows do not fit.
+  /// plus content fit. Measured with the widest place the pager can write, so a later page tap, which changes only
+  /// `place`, never takes it past the budget. Throws only if even no rows do not fit.
   public func fitted<Attributes: Encodable>(with attributes: Attributes, budget: Int = byteBudget) throws -> Self {
     var content = self
     func size() throws -> Int {
       var widest = content
-      widest.page = Int.max
+      widest.place = try content.widestPlace()
       return try Self.encodedSize(widest, with: attributes)
     }
     while try size() > budget {
@@ -265,17 +267,34 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     return content
   }
 
+  /// The place that takes the most bytes among this content's approval cards, or a list page when it has none.
+  private func widestPlace() throws -> GhostexActivityPlace {
+    let encoder = JSONEncoder()
+    var widest = GhostexActivityPlace(card: nil, index: Int.max)
+    var most = 0
+    for row in agents where row.approval != nil || row.answerInTerminal == true {
+      let place = GhostexActivityPlace(
+        card: .init(
+          machineId: row.target.machineId, sessionId: row.target.sessionId, requestId: row.approval?.requestId,
+          command: row.approval.map { _ in String(repeating: "0", count: GhostexActivityPlace.fingerprintLength) }),
+        index: Int.max)
+      let bytes = try encoder.encode(place).count
+      if bytes > most { (widest, most) = (place, bytes) }
+    }
+    return widest
+  }
+
   /// The same rows in the same order, with the same states, requests and marks, the same counts and the same computers
-  /// with old data as `other`: only times differ (the data time, the rows' times, when old data was read) and the page.
+  /// with old data as `other`: only times differ (the data time, the rows' times, when old data was read) and the place.
   public func sameBoard(as other: Self) -> Bool {
     withoutTimes == other.withoutTimes
   }
 
-  /// This content with every time and the page set to one value, so two contents compare by what they show.
+  /// This content with every time and the place set to one value, so two contents compare by what they show.
   private var withoutTimes: Self {
     var content = self
     content.updatedAt = .distantPast
-    content.page = nil
+    content.place = nil
     content.agents = agents.map { row in
       var row = row
       row.startedAt = .distantPast
@@ -327,16 +346,16 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
     try await enqueue(write).value
   }
 
-  /// A pager tap on the activity `activityID` (the one the tapped view draws): `page` on what that activity shows
+  /// A pager tap on the activity `activityID` (the one the tapped view draws): `place` on what that activity shows
   /// when this write runs, its latest content and stale date. Nothing when that activity is no longer running.
   /// The content is fitted into ActivityKit's 4 KB again: a computer's pushed content (its rows in `agents` and
   /// `moreAgents`) is written back with this side's encoding, which can be larger than the computer's own.
-  public func page(_ page: Int, activityID: String, in activities: @escaping () -> [Handle]) {
+  public func show(_ place: GhostexActivityPlace, activityID: String, in activities: @escaping () -> [Handle]) {
     enqueue { [weak self] in
       guard let activity = activities().first(where: { $0.id == activityID }) else { return }
       let shown = activity.shown
       var state = shown.state
-      state.page = max(0, page)
+      state.place = place
       state = try state.fitted(with: GhostexActivityAttributes())
       await self?.call { await activity.show(state, staleDate: shown.staleDate) }
     }
@@ -370,18 +389,18 @@ public final class GhostexActivityWrites<Handle: GhostexActivityHandle> {
   }
 
   /// The app's content as a write puts it on `activity`, fitted into ActivityKit's 4 KB. The app's content names no
-  /// page: it shows page 1 whenever its rows, their states or its counts differ from what that activity shows at that
-  /// moment, as every computer's push does, so the most urgent come first after any change; the page shown stays only
-  /// when nothing but times changed (`sameBoard`). A pager tap is a write of its own (`page`).
+  /// place: it shows page 1 whenever its rows, their states or its counts differ from what that activity shows at that
+  /// moment, as every computer's push does, so the most urgent come first after any change; the place shown stays only
+  /// when nothing but times changed (`sameBoard`). A pager tap is a write of its own (`show(_:activityID:in:)`).
   ///
   /// CDXC:LiveActivity 2026-12-07 WHY: A page kept across a change would hide a session that just became the most
   /// urgent. So every change to rows, states or counts shows page 1, on the app's own updates and on a computer's push
   /// alike; a tap on ‹ › and a change of times alone do not.
-  public static func content(_ state: GhostexActivityContent, keepingPageOf activity: Handle?) throws
+  public static func content(_ state: GhostexActivityContent, keepingPlaceOf activity: Handle?) throws
     -> GhostexActivityContent
   {
     var state = try state.fitted(with: GhostexActivityAttributes())
-    if state.page == nil, let shown = activity?.shown.state, state.sameBoard(as: shown) { state.page = shown.page }
+    if state.place == nil, let shown = activity?.shown.state, state.sameBoard(as: shown) { state.place = shown.place }
     return state
   }
 
@@ -419,6 +438,35 @@ public struct GhostexActivityApproval: Codable, Hashable, Sendable {
     self.requestId = requestId
     self.command = command
     self.answerable = answerable
+  }
+}
+
+/// Where the pager stands (`GhostexPlace` in `modules/ghostex-widgets/ios/Shared`, same keys): this pod does not know
+/// that one, the extension compiles both.
+public struct GhostexActivityPlace: Codable, Hashable, Sendable {
+  public struct Card: Codable, Hashable, Sendable {
+    public var machineId: String
+    public var sessionId: String
+    public var requestId: String?
+    /// The command's SHA-256 in hex.
+    public var command: String?
+
+    public init(machineId: String, sessionId: String, requestId: String?, command: String?) {
+      self.machineId = machineId
+      self.sessionId = sessionId
+      self.requestId = requestId
+      self.command = command
+    }
+  }
+
+  static let fingerprintLength = 64
+
+  public var card: Card?
+  public var index: Int?
+
+  public init(card: Card?, index: Int?) {
+    self.card = card
+    self.index = index
   }
 }
 

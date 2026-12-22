@@ -128,8 +128,8 @@ public enum GhostexAnswerEnvironment {
   }
 }
 
-/// The page each widget size shows, kept in the App Group (a file, like the snapshot) so a tap on ‹ or › survives the
-/// widget's reload. Keyed by widget family; the Live Activity keeps its page in its content state instead.
+/// The place each widget size shows, kept in the App Group (a file, like the snapshot) so a tap on ‹ or › survives the
+/// widget's reload. Keyed by widget family; the Live Activity keeps its place in its content state instead.
 public enum GhostexPagerStore {
   static let fileName = "widget-pager.json"
 
@@ -137,28 +137,37 @@ public enum GhostexPagerStore {
     GhostexWidgetStore.snapshotURL()?.deletingLastPathComponent().appendingPathComponent(fileName, isDirectory: false)
   }
 
-  public static func page(for family: String) -> Int {
-    guard let url = url() else { return 0 }
-    return max(0, stored(at: url)[family] ?? 0)
+  public static func place(for family: String) -> GhostexPlace {
+    guard let url = url() else { return .start }
+    return stored(at: url)[family] ?? .start
   }
 
-  public static func set(_ page: Int, for family: String) throws {
+  public static func set(_ place: GhostexPlace, for family: String) throws {
     guard let url = url() else { throw GhostexIntentError.noAppGroup }
-    var pages = stored(at: url)
-    pages[family] = max(0, page)
-    try JSONEncoder().encode(pages).write(to: url, options: .atomic)
+    var places = stored(at: url)
+    places[family] = place
+    try JSONEncoder().encode(places).write(to: url, options: .atomic)
   }
 
-  /// The pages kept per family; none before the first tap wrote the file. A file that cannot be read or decoded also
-  /// counts as none (every widget shows page 1 and the next tap writes the file anew), with a line in the log.
-  private static func stored(at url: URL) -> [String: Int] {
+  /// The places kept per family; none before the first tap wrote the file. A file that cannot be read or decoded, also
+  /// the page numbers an earlier version kept, counts as none (every widget shows its first page and the next tap
+  /// writes the file anew), with a line in the log.
+  static func stored(at url: URL) -> [String: GhostexPlace] {
     guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
     do {
-      return try JSONDecoder().decode([String: Int].self, from: Data(contentsOf: url))
+      return try JSONDecoder().decode([String: GhostexPlace].self, from: Data(contentsOf: url))
     } catch {
-      NSLog("GhostexWidgets: the widget pager file could not be read, page 1 is shown: %@", "\(error)")
+      NSLog("GhostexWidgets: the widget pager file could not be read, the first page is shown: %@", "\(error)")
       return [:]
     }
+  }
+}
+
+extension GhostexBoardSnapshot {
+  /// The app's current data in the App Group, as an intent checks a tap against it; nil without a readable one.
+  static func stored() -> GhostexBoardSnapshot? {
+    guard let url = GhostexWidgetStore.snapshotURL() else { return nil }
+    return read(FileManager.default.contents(atPath: url.path))
   }
 }
 
@@ -180,12 +189,13 @@ public enum GhostexIntentError: Error, CustomLocalizedStringResourceConvertible 
   }
 }
 
-/// The Live Activity's pager: posted to the app's Live Activity module, which keeps the page in the content state of
+/// The Live Activity's pager: posted to the app's Live Activity module, which keeps the place in the content state of
 /// exactly the activity the tapped view draws.
 public enum GhostexActivityPaging {
   /// Keep in step with `GhostexLiveActivityModule.swift`.
   public static let notification = Notification.Name("io.ghostex.liveActivity.page")
-  public static let pageKey = "page"
+  /// The place as text (`GhostexPlace.text`).
+  public static let placeKey = "place"
   public static let activityKey = "activityID"
 }
 
@@ -195,17 +205,20 @@ public struct GhostexWidgetPageIntent: AppIntent {
   public static let isDiscoverable = false
 
   @Parameter(title: "Widget size") public var family: String
-  @Parameter(title: "Page") public var page: Int
+  /// `GhostexPlace.text`.
+  @Parameter(title: "Place") public var place: String
 
   public init() {}
 
-  public init(family: String, page: Int) {
+  public init(family: String, place: String) {
     self.family = family
-    self.page = page
+    self.place = place
   }
 
   public func perform() async throws -> some IntentResult {
-    try GhostexPagerStore.set(page, for: family)
+    // The widget may show older data than the app has: an approval that changed since is not opened.
+    let sessions = GhostexBoardSnapshot.stored()?.sessions.map(\.boardSession) ?? []
+    try GhostexPagerStore.set(GhostexPlace(text: place).ifCurrent(in: sessions), for: family)
     return .result()
   }
 }
@@ -218,19 +231,20 @@ public struct GhostexActivityPageIntent: LiveActivityIntent {
   public static let isDiscoverable = false
 
   @Parameter(title: "Activity") public var activityID: String
-  @Parameter(title: "Page") public var page: Int
+  /// `GhostexPlace.text`.
+  @Parameter(title: "Place") public var place: String
 
   public init() {}
 
-  public init(activityID: String, page: Int) {
+  public init(activityID: String, place: String) {
     self.activityID = activityID
-    self.page = page
+    self.place = place
   }
 
   public func perform() async throws -> some IntentResult {
     NotificationCenter.default.post(
       name: GhostexActivityPaging.notification, object: nil,
-      userInfo: [GhostexActivityPaging.activityKey: activityID, GhostexActivityPaging.pageKey: page])
+      userInfo: [GhostexActivityPaging.activityKey: activityID, GhostexActivityPaging.placeKey: place])
     return .result()
   }
 }
@@ -263,13 +277,7 @@ public struct GhostexAnswerIntent: LiveActivityIntent {
   public func perform() async throws -> some IntentResult {
     let outcome = await GhostexAnswerCore.answerWhenReady(
       GhostexAnswer(requestId: requestId, machineId: machineId, sessionId: sessionId, decision: approve ? .approve : .deny),
-      part: part, parts: parts, now: Date.init,
-      snapshot: {
-        guard let url = GhostexWidgetStore.snapshotURL(), let data = FileManager.default.contents(atPath: url.path) else {
-          return nil
-        }
-        return GhostexBoardSnapshot.read(data)
-      })
+      part: part, parts: parts, now: Date.init, snapshot: GhostexBoardSnapshot.stored)
     guard outcome == .sent else { throw GhostexIntentError.notSent(outcome) }
     WidgetCenter.shared.reloadTimelines(ofKind: GhostexWidgetStore.kind)
     return .result()

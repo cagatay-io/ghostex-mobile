@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // The one model behind every surface of the approved widget and Live Activity design: the Home Screen
@@ -70,6 +71,11 @@ public struct GhostexApprovalRequest: Codable, Hashable, Sendable {
 
   /// Approve/Deny may be offered for it: its text is in the app and the app's card answers it with exact buttons.
   public var offersButtons: Bool { answerable && command != nil && !requestId.isEmpty }
+
+  /// Tells this command from any other: SHA-256 of its text, in hex; nil without the text.
+  public var fingerprint: String? {
+    command.map { SHA256.hash(data: Data($0.utf8)).map { String(format: "%02x", $0) }.joined() }
+  }
 }
 
 /// One session as every surface shows it.
@@ -252,6 +258,87 @@ public struct GhostexBoard: Hashable, Sendable {
   }
 }
 
+// MARK: - Places
+
+/// Names one approval card: the session, the request and the command it shows. A "Terminal view" card has no request of
+/// its own, so `requestId` and `command` are nil there.
+public struct GhostexCardKey: Codable, Hashable, Sendable {
+  public var machineId: String
+  public var sessionId: String
+  public var requestId: String?
+  /// `GhostexApprovalRequest.fingerprint`.
+  public var command: String?
+
+  public init(machineId: String, sessionId: String, requestId: String?, command: String?) {
+    self.machineId = machineId
+    self.sessionId = sessionId
+    self.requestId = requestId
+    self.command = command
+  }
+
+  public init(_ session: GhostexBoardSession) {
+    self.init(
+      machineId: session.machineId, sessionId: session.sessionId, requestId: session.approval?.requestId,
+      command: session.approval?.fingerprint)
+  }
+
+  /// The same request, whatever command it shows now.
+  func isSameRequest(as other: Self) -> Bool {
+    machineId == other.machineId && sessionId == other.sessionId && requestId == other.requestId
+  }
+}
+
+/// Where the pager stands: on a part of one approval's command, on a page of the list, or, with neither, at the start
+/// (the first page, whatever it shows then). It names the approval instead of counting pages, so a session that comes
+/// or goes does not move it to another approval. Kept per widget size in `GhostexPagerStore`, for the Live Activity in
+/// its content state (`GhostexActivityPlace`, same keys).
+public struct GhostexPlace: Codable, Hashable, Sendable {
+  public var card: GhostexCardKey?
+  /// With a card the part of its command, without one the list page; both from 0.
+  public var index: Int?
+
+  public init(card: GhostexCardKey?, index: Int?) {
+    self.card = card
+    self.index = index
+  }
+
+  public static let start = GhostexPlace(card: nil, index: nil)
+  public static func card(_ key: GhostexCardKey, part: Int = 0) -> Self { GhostexPlace(card: key, index: part) }
+  public static func list(_ page: Int) -> Self { GhostexPlace(card: nil, index: page) }
+
+  /// The place as an intent carries it.
+  public var text: String {
+    get throws { String(decoding: try JSONEncoder().encode(self), as: UTF8.self) }
+  }
+
+  public init(text: String) throws {
+    self = try JSONDecoder().decode(Self.self, from: Data(text.utf8))
+  }
+
+  /// This place while `sessions` still have its approval with the same command, else the start: a tap never opens
+  /// another approval, or another command, than the one its card named.
+  public func ifCurrent(in sessions: [GhostexBoardSession]) -> Self {
+    guard let card else { return self }
+    return sessions.contains { $0.status == .approval && GhostexCardKey($0) == card } ? self : .start
+  }
+}
+
+/// A surface's `‹ ›`: the label before them and where each leads; nil is an arrow that leads nowhere.
+public struct GhostexPager: Hashable, Sendable {
+  public struct Step: Hashable, Sendable {
+    public let place: GhostexPlace
+    /// What VoiceOver reads for the arrow.
+    public let spoken: String
+  }
+
+  /// "1/3" counts the approvals, or the pages while there are none; "List" and "List 1/2" are the pages after the
+  /// approvals. Nil on a later part of the only approval, where ‹ leads back to part 1.
+  public let label: String?
+  public let spokenLabel: String?
+  public let previous: Step?
+  public let next: Step?
+}
+
 // MARK: - Pages
 
 /// What one page of a surface shows.
@@ -265,11 +352,10 @@ public enum GhostexBoardPage: Hashable, Sendable {
   /// Rows: active sessions, then idle fill.
   case rows(active: [GhostexBoardSession], idle: [GhostexBoardSession])
 
-  /// The position label on an approval card (`pos_label_for`), never repeating the header's X/N.
+  /// Which part of a long command the card shows; the pager's label says which approval it is.
   public var positionLabel: String? {
-    guard case let .approval(_, index, count, part, parts, _, _) = self else { return nil }
-    if parts > 1 { return part + 1 < parts ? "Part \(part + 1)/\(parts) · approve on \(parts)/\(parts)" : "Part \(part + 1)/\(parts)" }
-    return count > 1 ? "Approval \(index + 1)/\(count)" : nil
+    guard case let .approval(_, _, _, part, parts, _, _) = self, parts > 1 else { return nil }
+    return part + 1 < parts ? "Part \(part + 1)/\(parts) · approve on \(parts)/\(parts)" : "Part \(part + 1)/\(parts)"
   }
 }
 
@@ -283,14 +369,24 @@ public enum GhostexSurface: Hashable, Sendable {
   /// The expanded Dynamic Island, regular iPhone (364 pt) or iPhone Duo (364 / 371 pt).
   case expanded
   case duoExpanded
+
+  var isLiveActivity: Bool {
+    switch self {
+    case .small, .medium, .large: return false
+    case .lock, .expanded, .duoExpanded: return true
+    }
+  }
 }
 
 /// A surface's pages and the header rules that go with them.
 public struct GhostexBoardPlan: Hashable, Sendable {
   public let surface: GhostexSurface
+  /// One page per approval card, the one shown on its part, then the list pages.
   public let pages: [GhostexBoardPage]
-  /// The page shown, clamped.
+  /// The page shown.
   public let index: Int
+  /// Nil while there is nowhere to go.
+  public let pager: GhostexPager?
   /// Whether the surface can run its controls (pager, Approve/Deny): interactive widgets and Live Activities need iOS 17.
   /// Without them nothing tappable is drawn, every approval is a "Needs you" row and only the first page shows.
   public let controls: Bool
@@ -299,13 +395,13 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   public let moreCount: Int
 
   public var page: GhostexBoardPage { pages[index] }
-  public var hasPager: Bool { pages.count > 1 }
 
+  /// `place`: where the pager was left; a place that is gone shows the first page.
   /// `parts(command)`: the command split into the parts the surface's text area holds (one part when it fits).
   /// `terminalCards`: the surface shows the "Terminal view" card (an approved picture of it exists for the surface as
   /// drawn); without it such an approval stays a "Needs you" row, as before.
   public init(
-    board: GhostexBoard, surface: GhostexSurface, page requested: Int, controls: Bool, terminalCards: Bool = false,
+    board: GhostexBoard, surface: GhostexSurface, place: GhostexPlace, controls: Bool, terminalCards: Bool = false,
     parts: (String) -> Int = { _ in 1 }
   ) {
     self.surface = surface
@@ -326,9 +422,75 @@ public struct GhostexBoardPlan: Hashable, Sendable {
       }
       pages = [pages[0]]
     }
+    index = Self.show(place, in: &pages, surface: surface)
     self.pages = pages
-    index = min(max(0, requested), pages.count - 1)
+    pager = Self.pager(pages, at: index, surface: surface)
     moreCount = index == pages.count - 1 ? more : 0
+  }
+
+  /// The page `place` names, with its approval put on the named part. An approval that is gone, or a list that is,
+  /// shows the first page; a part or list page past the end the last there is. The same request with another command
+  /// starts over at part 1: in the widget on that approval, in the Live Activity on the first page, as after every
+  /// change there (`GhostexActivityWrites.content`).
+  private static func show(_ place: GhostexPlace, in pages: inout [GhostexBoardPage], surface: GhostexSurface) -> Int {
+    let cards = pages.prefix { if case .approval = $0 { true } else { false } }.count
+    guard let key = place.card else {
+      guard let listPage = place.index, cards < pages.count else { return 0 }
+      return cards + min(max(0, listPage), pages.count - cards - 1)
+    }
+    for index in 0..<cards {
+      guard case let .approval(session, offset, count, _, parts, preview, below) = pages[index] else { continue }
+      let shown = GhostexCardKey(session)
+      guard shown.isSameRequest(as: key) else { continue }
+      guard shown == key else { return surface.isLiveActivity ? 0 : index }
+      let part = min(max(0, place.index ?? 0), parts - 1)
+      pages[index] = .approval(session, index: offset, of: count, part: part, parts: parts, preview: preview, below: below)
+      return index
+    }
+    return 0
+  }
+
+  /// ‹ and › step from approval to approval and then through the list. From a later part of a command ‹ leads to its
+  /// part 1 first; from the list it leads to the last approval. An approval reached this way starts at part 1.
+  private static func pager(_ pages: [GhostexBoardPage], at index: Int, surface: GhostexSurface) -> GhostexPager? {
+    let keys = pages.compactMap { page -> GhostexCardKey? in
+      if case let .approval(session, _, _, _, _, _, _) = page { return GhostexCardKey(session) } else { return nil }
+    }
+    guard !keys.isEmpty else {
+      guard pages.count > 1 else { return nil }
+      return GhostexPager(
+        label: "\(index + 1)/\(pages.count)", spokenLabel: "Page \(index + 1) of \(pages.count)",
+        // Back on the first page the pager stands at the start again, so an approval that comes later is shown.
+        previous: index > 0 ? .init(place: index == 1 ? .start : .list(index - 1), spoken: "Previous page") : nil,
+        next: index + 1 < pages.count ? .init(place: .list(index + 1), spoken: "Next page") : nil)
+    }
+    let lists = pages.count - keys.count
+    if case let .approval(_, _, _, part, _, _, _) = pages[index] {
+      let first = GhostexPager.Step(place: .card(keys[index]), spoken: "First part")
+      if pages.count == 1 {
+        return part > 0 ? GhostexPager(label: nil, spokenLabel: nil, previous: first, next: nil) : nil
+      }
+      let next: GhostexPager.Step?
+      if index + 1 < keys.count {
+        next = .init(place: .card(keys[index + 1]), spoken: "Next approval")
+      } else {
+        next = lists > 0 ? .init(place: .list(0), spoken: "Show list") : nil
+      }
+      return GhostexPager(
+        label: "\(index + 1)/\(keys.count)", spokenLabel: "Approval \(index + 1) of \(keys.count)",
+        previous: part > 0
+          ? first : (index > 0 ? .init(place: .card(keys[index - 1]), spoken: "Previous approval") : nil),
+        next: next)
+    }
+    let list = index - keys.count
+    return GhostexPager(
+      // The small header has no room for the page.
+      label: lists > 1 && surface != .small ? "List \(list + 1)/\(lists)" : "List",
+      spokenLabel: lists > 1 ? "List, page \(list + 1) of \(lists)" : "List",
+      previous: list > 0
+        ? .init(place: .list(list - 1), spoken: "Previous page")
+        : .init(place: .card(keys[keys.count - 1]), spoken: "Last approval"),
+      next: list + 1 < lists ? .init(place: .list(list + 1), spoken: "Next page") : nil)
   }
 
   // swiftlint:disable:next cyclomatic_complexity function_body_length
@@ -354,15 +516,14 @@ public struct GhostexBoardPlan: Hashable, Sendable {
       stride(from: 0, to: items.count, by: size).map { Array(items[$0..<min($0 + size, items.count)]) }
     }
     func cardPages(preview: (Int) -> GhostexBoardSession?, below: (Int) -> [GhostexBoardSession]) -> [GhostexBoardPage] {
-      cards.enumerated().flatMap { offset, card -> [GhostexBoardPage] in
-        let count = max(1, card.approval?.command.map(parts) ?? 1)
-        return (0..<count).map { part in
-          .approval(
-            card, index: offset, of: cards.count, part: part, parts: count,
-            preview: count > 1 ? nil : preview(offset), below: count > 1 ? [] : below(offset))
-        }
+      cards.enumerated().map { offset, card in
+        let count = partCount(card)
+        return .approval(
+          card, index: offset, of: cards.count, part: 0, parts: count,
+          preview: count > 1 ? nil : preview(offset), below: count > 1 ? [] : below(offset))
       }
     }
+    func partCount(_ card: GhostexBoardSession) -> Int { max(1, card.approval?.command.map(parts) ?? 1) }
     func after(_ offset: Int) -> [GhostexBoardSession] { Array(cards.dropFirst(offset + 1)) + rest }
 
     switch surface {
@@ -399,7 +560,8 @@ public struct GhostexBoardPlan: Hashable, Sendable {
         let belowCap = usage ? 2 : 5
         let perList = usage ? 5 : 8
         let listPages: [[GhostexBoardSession]]
-        if cards.count == 1 && rest.count <= belowCap {
+        // Every other session stands under the one short command; under a long one nothing does, so the list follows.
+        if cards.count == 1 && partCount(cards[0]) == 1 && rest.count <= belowCap {
           listPages = []
         } else {
           listPages = chunks(rest, perList)
@@ -408,7 +570,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
           preview: { _ in nil },
           below: { offset in Array(after(offset).prefix(belowCap)) })
         let withFill = cardsPart.map { page -> GhostexBoardPage in
-          guard case let .approval(card, index, count, part, parts, preview, below) = page else { return page }
+          guard case let .approval(card, index, count, part, parts, preview, below) = page, parts == 1 else { return page }
           // Idle rows fill the card page only when nothing active is hidden (`fill` in `v_large`).
           let hidden = active.count - 1 - below.count > 0
           let fill = hidden ? [] : Array(idle.prefix(max(0, (usage ? 2 : 4) - below.count)))

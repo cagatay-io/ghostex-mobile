@@ -33,7 +33,7 @@ struct StatusWidgetView: View {
       Group {
         if let board = entry.board {
           BoardWidget(
-            board: board, frame: WidgetFrame(family: family, size: proxy.size), page: entry.page, now: entry.date,
+            board: board, frame: WidgetFrame(family: family, size: proxy.size), place: entry.place, now: entry.date,
             palette: palette, actions: .widget(family: WidgetFrame(family: family, size: proxy.size).familyKey))
         } else {
           // Nothing written yet, or a snapshot this widget cannot read: no numbers rather than invented ones.
@@ -88,7 +88,7 @@ extension View {
 struct BoardWidget: View {
   let board: GhostexBoard
   let frame: WidgetFrame
-  let page: Int
+  let place: GhostexPlace
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
@@ -96,9 +96,9 @@ struct BoardWidget: View {
   var body: some View {
     Group {
       switch frame.family {
-      case .systemMedium: MediumBoard(board: board, size: frame.size, page: page, now: now, palette: palette, actions: actions)
-      case .systemLarge: LargeBoard(board: board, size: frame.size, page: page, now: now, palette: palette, actions: actions)
-      default: SmallBoard(board: board, size: frame.size, page: page, now: now, palette: palette, actions: actions)
+      case .systemMedium: MediumBoard(board: board, size: frame.size, place: place, now: now, palette: palette, actions: actions)
+      case .systemLarge: LargeBoard(board: board, size: frame.size, place: place, now: now, palette: palette, actions: actions)
+      default: SmallBoard(board: board, size: frame.size, place: place, now: now, palette: palette, actions: actions)
       }
     }
     .frame(width: frame.size.width, height: frame.size.height, alignment: .topLeading)
@@ -343,7 +343,7 @@ struct CommandLines: View {
 struct SmallBoard: View {
   let board: GhostexBoard
   let size: CGSize
-  let page: Int
+  let place: GhostexPlace
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
@@ -362,7 +362,7 @@ struct SmallBoard: View {
     let maxLines = maxLines
     let width = contentWidth
     return GhostexBoardPlan(
-      board: board, surface: .small, page: page, controls: actions.controls, terminalCards: terminalCards
+      board: board, surface: .small, place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
       CommandLayout.parts(command, size: 10.5, width: width, maxLines: maxLines).count
     }
@@ -380,8 +380,7 @@ struct SmallBoard: View {
       }
       .padding(16)
     } else {
-      let pager = plan.hasPager
-        ? PagerView(index: plan.index, count: plan.pages.count, style: .small, palette: palette, actions: actions) : nil
+      let pager = plan.pager.map { PagerView(pager: $0, style: .small, palette: palette, actions: actions) }
       VStack(spacing: 0) {
         if twoLine {
           VStack(alignment: .leading, spacing: 2) {
@@ -398,16 +397,15 @@ struct SmallBoard: View {
           .padding(.bottom, 1)
           .gxTag("hl-2")
         } else {
-          let words = GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 64 : 112, fontSize: 10)
           WidgetHeader(height: 22, gap: 3, logo: 12, border: true, pager: pager, left: {
-            HeaderCounts(counts: counts, words: words, style: .small, palette: palette)
+            HeaderCounts(counts: counts, style: .small, palette: palette)
           }, palette: palette)
         }
         switch plan.page {
         case let .approval(session, _, _, part, _, _, _):
           approval(session, part: part, maxLines: maxLines)
         case let .rows(active, idle):
-          rows(active + idle, paged: plan.hasPager)
+          rows(active + idle, paged: pager != nil)
         case .empty:
           EmptyView()
         }
@@ -415,7 +413,6 @@ struct SmallBoard: View {
       .padding(.top, 8)
       .padding(.horizontal, 9)
       .padding(.bottom, 6)
-      .environment(\.boardPageIndex, plan.index)
     }
   }
 
@@ -517,7 +514,7 @@ struct SmallBoard: View {
 struct MediumBoard: View {
   let board: GhostexBoard
   let size: CGSize
-  let page: Int
+  let place: GhostexPlace
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
@@ -528,25 +525,22 @@ struct MediumBoard: View {
   var body: some View {
     let counts = board.countList
     let plan = GhostexBoardPlan(
-      board: board, surface: .medium, page: page, controls: actions.controls, terminalCards: terminalCards
+      board: board, surface: .medium, place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
       CommandLayout.parts(command, size: 11, width: contentWidth, maxLines: commandLines(preview: true)).count
     }
-    let pager = plan.hasPager
-      ? PagerView(index: plan.index, count: plan.pages.count, style: .widget, palette: palette, actions: actions) : nil
+    let pager = plan.pager.map { PagerView(pager: $0, style: .widget, palette: palette, actions: actions) }
     let isCard: Bool = { if case .approval = plan.page { return true } else { return false } }()
     VStack(spacing: 0) {
       if case let .empty(idle) = plan.page, idle.isEmpty {
         WidgetHeader(height: 24, gap: 5, logo: 15, border: false, pager: nil, left: { EmptyView() }, palette: palette)
         NoneLine(form: .wide, palette: palette)
       } else {
-        WidgetHeader(height: 24, gap: plan.hasPager ? 4 : 5, logo: 15, border: true, pager: pager, left: {
+        WidgetHeader(height: 24, gap: pager != nil ? 4 : 5, logo: 15, border: true, pager: pager, left: {
           if counts.isEmpty {
             NoneLine(form: .header, palette: palette)
           } else {
-            HeaderCounts(
-              counts: counts, words: GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 216 : 265, fontSize: 10.5),
-              style: .regular, palette: palette)
+            HeaderCounts(counts: counts, style: .regular, palette: palette)
           }
         }, palette: palette)
         switch plan.page {
@@ -561,9 +555,7 @@ struct MediumBoard: View {
     }
     .padding(.top, isCard ? 7 : 8)
     .padding(.horizontal, 12)
-    .padding(.bottom, isCard ? 3 : 6)
-    .environment(\.boardPageIndex, plan.index)
-  }
+    .padding(.bottom, isCard ? 3 : 6)  }
 
   private func commandLines(preview: Bool) -> Int {
     let room = size.height - 10 - 24 - (preview ? 20 : 0) - (2 + 18 + 2 + 1 + 2 + 44)
@@ -642,7 +634,7 @@ struct MediumBoard: View {
 struct LargeBoard: View {
   let board: GhostexBoard
   let size: CGSize
-  let page: Int
+  let place: GhostexPlace
   let now: Date
   let palette: BoardPalette
   let actions: BoardActions
@@ -655,24 +647,21 @@ struct LargeBoard: View {
   var body: some View {
     let counts = board.countList
     let plan = GhostexBoardPlan(
-      board: board, surface: .large(usage: usage), page: page, controls: actions.controls, terminalCards: terminalCards
+      board: board, surface: .large(usage: usage), place: place, controls: actions.controls, terminalCards: terminalCards
     ) { command in
       CommandLayout.parts(command, size: 12, width: contentWidth, maxLines: commandLines(below: 0)).count
     }
-    let pager = plan.hasPager
-      ? PagerView(index: plan.index, count: plan.pages.count, style: .widget, palette: palette, actions: actions) : nil
+    let pager = plan.pager.map { PagerView(pager: $0, style: .widget, palette: palette, actions: actions) }
     VStack(spacing: 0) {
       if case let .empty(idle) = plan.page, idle.isEmpty {
         WidgetHeader(height: 24, gap: 5, logo: 16, border: false, pager: nil, left: { EmptyView() }, palette: palette)
         NoneLine(form: .wide, palette: palette)
       } else {
-        WidgetHeader(height: 24, gap: plan.hasPager ? 4 : 5, logo: 16, border: true, pager: pager, left: {
+        WidgetHeader(height: 24, gap: pager != nil ? 4 : 5, logo: 16, border: true, pager: pager, left: {
           if counts.isEmpty {
             NoneLine(form: .header, palette: palette)
           } else {
-            HeaderCounts(
-              counts: counts, words: GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 216 : 265, fontSize: 10.5),
-              style: .regular, palette: palette)
+            HeaderCounts(counts: counts, style: .regular, palette: palette)
           }
         }, palette: palette)
         switch plan.page {
@@ -695,9 +684,7 @@ struct LargeBoard: View {
       }
     }
     .padding(.vertical, 8)
-    .padding(.horizontal, 12)
-    .environment(\.boardPageIndex, plan.index)
-  }
+    .padding(.horizontal, 12)  }
 
   /// The list's row class (`v_large`): `with-usage` 38, `fixed8` 35 from 7 rows, `compact2` 52 for one or two rows, else
   /// `grow` 37.

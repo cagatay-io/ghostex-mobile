@@ -71,6 +71,15 @@ extension GhostexActivityContent {
   func boardAtDrawing(isStale: Bool) -> GhostexBoard {
     board(isStale: isStale, now: Date())
   }
+
+  /// Where the pager stands on this content's board.
+  var boardPlace: GhostexPlace {
+    guard let place else { return .start }
+    let card = place.card.map {
+      GhostexCardKey(machineId: $0.machineId, sessionId: $0.sessionId, requestId: $0.requestId, command: $0.command)
+    }
+    return GhostexPlace(card: card, index: place.index)
+  }
 }
 
 /// The time in a row: minutes in the state ("11m"), counting on by itself while the content is current (iOS 18) and
@@ -306,7 +315,7 @@ struct LockScreenBoard: View {
   let board: GhostexBoard
   let width: CGFloat
   let locked: Bool
-  let page: Int
+  let place: GhostexPlace
   let clock: ActivityClock
   let actions: BoardActions
   var palette: BoardPalette = .lockScreen
@@ -314,10 +323,9 @@ struct LockScreenBoard: View {
   private var commandWidth: CGFloat { width - 28 }
 
   var body: some View {
-    let counts = board.countList
     // The Lock Screen shows the "Terminal view" card (one of its approved pictures); a locked phone offers no card.
     let plan = GhostexBoardPlan(
-      board: board, surface: .lock(locked: locked), page: page, controls: actions.controls, terminalCards: true
+      board: board, surface: .lock(locked: locked), place: place, controls: actions.controls, terminalCards: true
     ) { command in
       Self.parts(command, width: commandWidth).count
     }
@@ -328,12 +336,8 @@ struct LockScreenBoard: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
         GhostexLogo(size: 15)
-        HeaderCounts(
-          counts: counts, words: GhostexHeaderFit.wordsFit(counts, maxWidth: plan.hasPager ? 212 : 265, fontSize: 10.5),
-          style: .lock, palette: palette)
-        if plan.hasPager {
-          PagerView(index: plan.index, count: plan.pages.count, style: .card, palette: palette, actions: actions)
-        }
+        HeaderCounts(counts: board.countList, style: .lock, palette: palette)
+        if let pager = plan.pager { PagerView(pager: pager, style: .card, palette: palette, actions: actions) }
       }
       .frame(height: 19)
       .padding(.bottom, 4)
@@ -375,7 +379,6 @@ struct LockScreenBoard: View {
     .padding(.bottom, 4)
     .frame(width: width, alignment: .topLeading)
     .foregroundStyle(palette.text)
-    .environment(\.boardPageIndex, plan.index)
     .dynamicTypeSize(...DynamicTypeSize.xLarge)
     .gxTag("surface")
   }
@@ -423,7 +426,7 @@ struct ApprovalCardBody: View {
 /// The expanded island's parts, so the system's regions and the audit's whole card are the same views.
 struct ExpandedIsland {
   let board: GhostexBoard
-  let page: Int
+  let place: GhostexPlace
   let clock: ActivityClock
   let actions: BoardActions
   let duo: Bool
@@ -437,7 +440,7 @@ struct ExpandedIsland {
   /// No "Terminal view" card here: no picture of it is approved at the widths iOS gives the expanded islands, so such
   /// an approval stays a "Needs you" row, as before.
   var plan: GhostexBoardPlan {
-    GhostexBoardPlan(board: board, surface: duo ? .duoExpanded : .expanded, page: page, controls: actions.controls) {
+    GhostexBoardPlan(board: board, surface: duo ? .duoExpanded : .expanded, place: place, controls: actions.controls) {
       command in
       LockScreenBoard.parts(command, width: contentWidth).count
     }
@@ -466,10 +469,7 @@ struct ExpandedIsland {
 
   @ViewBuilder
   var trailing: some View {
-    let plan = plan
-    if plan.hasPager {
-      PagerView(index: plan.index, count: plan.pages.count, style: .card, palette: palette, actions: actions)
-    }
+    if let pager = plan.pager { PagerView(pager: pager, style: .card, palette: palette, actions: actions) }
   }
 
   /// The island widths a row can be judged at: Apple's expanded island (408 and 371 pt) and the set's 364 pt.
@@ -492,9 +492,7 @@ struct ExpandedIsland {
     let plan = plan
     VStack(alignment: .leading, spacing: 0) {
       if !inlineCounts {
-        HeaderCounts(
-          counts: board.countList, words: GhostexHeaderFit.wordsFit(board.countList, maxWidth: 330, fontSize: 10.5),
-          style: .island, palette: palette)
+        HeaderCounts(counts: board.countList, style: .island, palette: palette)
           // `min-height: 16px` includes the 3 pt padding and the hairline (border-box).
           .frame(minHeight: 12)
           .padding(.bottom, 3)
@@ -504,7 +502,6 @@ struct ExpandedIsland {
       }
       body(plan, island: island)
     }
-    .environment(\.boardPageIndex, plan.index)
   }
 
   @ViewBuilder
@@ -562,10 +559,7 @@ struct ExpandedIsland {
       if duo {
         HStack(spacing: 5) {
           GhostexLogo(size: 15, radius: 3.5)
-          HeaderCounts(
-            counts: board.countList,
-            words: GhostexHeaderFit.wordsFit(board.countList, maxWidth: plan.hasPager ? 220 : 305, fontSize: 10.5),
-            style: .island, palette: palette)
+          HeaderCounts(counts: board.countList, style: .island, palette: palette)
           trailing
         }
         // `min-height: 22px` includes the 3 pt padding and the hairline (border-box).
@@ -574,7 +568,7 @@ struct ExpandedIsland {
         .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
         .padding(.bottom, 1)
         .gxTag("di-duo-exp-head")
-        body(plan, island: width).environment(\.boardPageIndex, plan.index)
+        body(plan, island: width)
       } else {
         HStack(spacing: 6) {
           leading.frame(maxWidth: .infinity, alignment: .leading)
@@ -627,7 +621,7 @@ struct LockScreenPresentation: View {
     ViewThatFits(in: .horizontal) {
       ForEach(Self.widths, id: \.self) { width in
         LockScreenBoard(
-          board: board, width: width, locked: redaction.contains(.privacy), page: content.page ?? 0,
+          board: board, width: width, locked: redaction.contains(.privacy), place: content.boardPlace,
           clock: ActivityClock(frozenAt: isStale ? content.updatedAt : nil), actions: .activity(id: activityID))
       }
     }
@@ -648,7 +642,7 @@ struct ActivityIsland {
   init(content: GhostexActivityContent, isStale: Bool, activityID: String) {
     self.board = content.boardAtDrawing(isStale: isStale)
     expanded = ExpandedIsland(
-      board: board, page: content.page ?? 0, clock: ActivityClock(frozenAt: isStale ? content.updatedAt : nil),
+      board: board, place: content.boardPlace, clock: ActivityClock(frozenAt: isStale ? content.updatedAt : nil),
       actions: .activity(id: activityID), duo: false)
   }
 
