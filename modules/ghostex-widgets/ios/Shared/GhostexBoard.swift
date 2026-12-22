@@ -768,7 +768,7 @@ public enum GhostexHeaderFit {
     return width <= maxWidth
   }
 
-  /// The gap between the numbers when they stand beside the expanded island's mark, on a card with a long command: 6 pt,
+  /// The gap between the numbers when they stand beside the expanded island's mark, on a card with two command lines: 6 pt,
   /// 4 pt where only that fits, nil where they need a line of their own. The mark and the pager's side are separate
   /// views there, so both read this one rule. `room`: free beside the mark on the narrowest island (364 pt).
   public static func gapBesideMark(

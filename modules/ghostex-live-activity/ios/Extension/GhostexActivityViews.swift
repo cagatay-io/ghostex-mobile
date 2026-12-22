@@ -492,17 +492,24 @@ struct ExpandedIsland {
   /// its first line and, on the second, the gap and its end.
   static let commandRoom = GhostexCommandRoom(lines: 2, start: 1)
 
-  /// The gap between the numbers beside the mark on a card with a long command, which leaves the counts no line of
-  /// their own; nil on every other page, and where the numbers do not fit there.
-  private var numbersGap: CGFloat? {
-    guard case let .approval(_, _, _, _, parts, _) = plan.page, parts > 1 else { return nil }
-    return GhostexHeaderFit.gapBesideMark(board.countList).map { CGFloat($0) }
+  /// The page is the card of a command of two lines or of several parts. It leaves the counts no line of their own: iOS
+  /// gives the region below the camera 95.5 pt (read from one picture of one device), and with that line it needs 106.
+  /// Judged by part 1, so the head stays the same on every part.
+  private var isTwoLineCard: Bool {
+    guard case let .approval(session, _, _, _, _, _) = plan.page, !session.hasTerminalCard else { return false }
+    return CommandLayout.cardLines(session, part: 0, size: 11, width: contentWidth, room: Self.commandRoom).count > 1
   }
 
-  /// The counts sit beside the mark: the numbers alone on a card with a long command, else at most
-  /// two groups whose words fit 96 pt.
+  /// The gap between the numbers beside the mark on a two-line card; nil on every other page, and where the numbers do
+  /// not fit there.
+  private var numbersGap: CGFloat? {
+    isTwoLineCard ? GhostexHeaderFit.gapBesideMark(board.countList).map { CGFloat($0) } : nil
+  }
+
+  /// The counts sit beside the mark: the numbers alone on a two-line card, else at most two groups whose words fit
+  /// 96 pt.
   var inlineCounts: Bool {
-    if case let .approval(_, _, _, _, parts, _) = plan.page, parts > 1 { return numbersGap != nil }
+    if isTwoLineCard { return numbersGap != nil }
     let counts = board.countList
     if GhostexHeaderFit.wordsFit(counts, maxWidth: 96, fontSize: 11) && counts.count <= 2 { return true }
     if case .rows = plan.page, counts.count <= 2, board.active.count == 1, !plan.hasCards { return true }
@@ -601,7 +608,7 @@ struct ExpandedIsland {
     let kind = LockFooter.kind(board: board, locked: false, controls: plan.controls) ?? otherwise
     if kind != nil || plan.moreCount > 0 {
       LockFooter(
-        kind: kind, more: plan.moreCount, hairline: hairline, palette: palette, marginTop: 2, paddingTop: 3,
+        kind: kind, more: plan.moreCount, hairline: hairline, palette: palette, marginTop: 1, paddingTop: 0,
         inset: duo ? 0 : 4, weight: .regular)
     }
   }
