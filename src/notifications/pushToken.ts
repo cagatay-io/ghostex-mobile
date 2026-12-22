@@ -403,8 +403,6 @@ export class PushTokenRegistration {
       }
       if (this.stillBlocked(machine.id)) continue;
       const params = await this.request(machine, wanted);
-      // Its removal started while the key was read.
-      if (this.removed.has(machine.id)) continue;
       const taken = this.taken.get(machine.id);
       if (taken !== undefined && holdsAlready(taken, params)) continue;
       const now = this.deps.machines().find((entry) => entry.id === machine.id);
