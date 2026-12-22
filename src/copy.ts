@@ -2295,6 +2295,9 @@ export const NotificationsCopy = localized({
     `${machine} runs a Ghostex that can’t share its notifications with the phone. Update Ghostex on that computer.`,
   /** Under "Update Ghostex on <computer>" on the update card. */
   tooOldDetail: (machine: string) => `${machine}’s Ghostex is too old to send its notifications to this phone.`,
+  /** The same card for a computer whose Ghostex cannot send notifications through Apple. */
+  olderPushDetail: (machine: string) =>
+    `Until Ghostex on ${machine} is updated, it can’t notify this iPhone while Ghostex is closed.`,
   tryAgain: 'Try again',
   bell: 'Notifications',
   bellNeedsYou: (count: number) => `Notifications, ${plural(count, 'needs you', 'need you')}`,
@@ -2414,19 +2417,11 @@ export const NotificationChoicesCopy = localized({
   threadReportsDetail:
     'A coordinator’s worker finished, asked a question, stopped moving or hit an error. Its coordinator is told first, so this is Off unless you want them too. Approvals use Approvals; worker questions can be enabled under Questions.',
   kindsCaption:
-    'Turned-off kinds stay quiet even when an agent waits; check widgets, Live Activity, or the bell. Silent shows a notice without sound. Security notices never turn off and follow Approvals’ sound; an older Ghostex on a computer can still play a sound for them. Nothing notifies for a session open on screen, or for an agent starting or working.',
+    'Turned-off kinds stay quiet even when an agent waits; check widgets, Live Activity, or the bell. Silent shows a notice without sound. Security notices never turn off and follow Approvals’ sound. Nothing notifies for a session open on screen, or for an agent starting or working.',
   pushCaption:
-    'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. An older Ghostex on a computer can still push a kind set to Silent or Off, with sound. iOS decides when a push arrives, and one can come late or not at all.',
+    'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. iOS decides when a push arrives, and one can come late or not at all.',
   quietHours:
     'For quiet hours, use an iOS Focus (iOS Settings › Focus): it holds Ghostex’s notifications until it ends.',
-  olderComputerTitle: (names: readonly string[]) =>
-    names.length === 1
-      ? `${names[0]} needs a Ghostex update`
-      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} need a Ghostex update`,
-  olderComputerDetail: (names: readonly string[], effective: string) =>
-    names.length === 1
-      ? `Until Ghostex on ${names[0]} is updated, it bundles Approvals, Questions, and Waiting under one choice (currently ${effective}).`
-      : `Until Ghostex on ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} is updated, they bundle Approvals, Questions, and Waiting under one choice (currently ${effective}).`,
   test: 'Send a test notification',
   testWithSound: 'With sound',
   testSilent: 'Silent',

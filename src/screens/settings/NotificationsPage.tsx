@@ -22,7 +22,7 @@ import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 're
 import { SwitchRow as RowToggle } from '../../components/common/SwitchRow';
 import type { RootStackParamList } from '../../navigation/types';
 import { NotificationChoicesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
-import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../machines/store';
+import { enabledMachines, useMachinesStore } from '../../machines/store';
 import {
   askForNotificationsOnce,
   refreshNotificationPermission,
@@ -31,7 +31,6 @@ import {
 import { NOTIFICATIONS_SUPPORTED, postTestNotification } from '../../notifications/notificationCentre';
 import {
   hasAnySoundChoice,
-  olderComputerNotice,
   type AlertChoice,
   type AlertKindKey,
   type NotificationSettings,
@@ -45,7 +44,6 @@ import { useAppearance } from '../../theme/useAppearance';
 import {
   Caption,
   LinkRow,
-  NoticeCard,
   RowWithCard,
   SectionHeader,
   SegmentedRow,
@@ -278,16 +276,9 @@ function AgentNotifications() {
   const setSetting = useSettingsStore((state) => state.setSetting);
   const permission = useAttentionFeedStore((state) => state.permission);
   const pushComputers = useAttentionFeedStore((state) => state.pushComputers);
-  const legacySplitComputers = useAttentionFeedStore((state) => state.legacySplitComputers);
   const machines = useMachinesStore((state) => state.machines);
   const enabled = enabledMachines({ machines });
   const pushing = pushComputers === null || enabled.some((machine) => pushComputers.includes(machine.id));
-  const olderComputers = olderComputerNotice(
-    notifications,
-    enabled.map((machine) => ({ id: machine.id, label: machineDisplayLabel(machine) })),
-    legacySplitComputers,
-    pushComputers,
-  );
   const copy = NotificationsCopy.settings;
 
   useFocusEffect(
@@ -307,9 +298,6 @@ function AgentNotifications() {
 
   return (
     <>
-      {olderComputers !== null ? (
-        <NoticeCard tone="info" title={olderComputers.title} detail={olderComputers.detail} />
-      ) : null}
       <SectionHeader title={copy.sectionAgents} />
       {/* iOS blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
           because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). */}

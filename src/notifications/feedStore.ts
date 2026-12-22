@@ -134,11 +134,6 @@ type AttentionFeedState = {
    */
   pushComputers: readonly string[] | null;
   /**
-   * Enabled push computers that registered without `pushSeparateNeedsYou` in this launch, so Settings › Notifications
-   * can name them when Approvals, Questions and Waiting do not share one choice.
-   */
-  legacySplitComputers: readonly string[];
-  /**
    * Per computer: the sessions it lists as closed, read for the attention list when it shows sessions its session
    * list does not hold (`endedCandidates`), the last good read kept through a failed one (`readClosedSessions`); a
    * Done or Failed session reads "Ended" only when it is here.
@@ -152,7 +147,6 @@ export const useAttentionFeedStore = create<AttentionFeedState>()(() => ({
   feeds: {},
   permission: null,
   pushComputers: null,
-  legacySplitComputers: [],
   closed: {},
   restores: {},
 }));
@@ -500,23 +494,6 @@ export function pushAccepted(machineId: string, holds: boolean): void {
   announcedEvents.whenLoaded(() => {
     announcedEvents.setPushAccepted(machineId, holds);
     showPushComputers();
-  });
-}
-
-/**
- * Records whether a registered push computer supports separate Approvals, Questions and Waiting choices
- * (`pushSeparateNeedsYou`): false lists it for the older-computer notice in Settings › Notifications.
- */
-export function setPushSplitSupported(machineId: string, supported: boolean): void {
-  useAttentionFeedStore.setState((state) => {
-    const has = state.legacySplitComputers.includes(machineId);
-    if (supported && !has) return state;
-    if (!supported && has) return state;
-    return {
-      legacySplitComputers: supported
-        ? state.legacySplitComputers.filter((id) => id !== machineId)
-        : [...state.legacySplitComputers, machineId],
-    };
   });
 }
 
@@ -1590,8 +1567,7 @@ export function initAttentionNotifications(): void {
     keepKnownComputers();
     const ids = new Set(enabledMachines(useMachinesStore.getState()).map((machine) => machine.id));
     const feeds = useAttentionFeedStore.getState().feeds;
-    const legacySplit = useAttentionFeedStore.getState().legacySplitComputers;
-    if (Object.keys(feeds).some((id) => !ids.has(id)) || legacySplit.some((id) => !ids.has(id))) {
+    if (Object.keys(feeds).some((id) => !ids.has(id))) {
       for (const id of Object.keys(feeds)) {
         if (ids.has(id)) continue;
         feedSnapshots.delete(id);
@@ -1599,7 +1575,6 @@ export function initAttentionNotifications(): void {
       }
       useAttentionFeedStore.setState((state) => ({
         feeds: Object.fromEntries(Object.entries(feeds).filter(([id]) => ids.has(id))),
-        legacySplitComputers: state.legacySplitComputers.filter((id) => ids.has(id)),
         closed: Object.fromEntries(Object.entries(state.closed).filter(([id]) => ids.has(id))),
       }));
     }

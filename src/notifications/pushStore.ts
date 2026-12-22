@@ -37,7 +37,7 @@ import { onPairingChanged } from '../machines/pairingEpoch';
 import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
 import { handleBackgroundPush } from './backgroundPush';
-import { pushAccepted, recordPushShownByIos, setPushSplitSupported, useAttentionFeedStore } from './feedStore';
+import { pushAccepted, recordPushShownByIos, useAttentionFeedStore } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
   expoPermission,
@@ -231,7 +231,6 @@ const registration = new PushTokenRegistration({
   },
   accepted: pushAccepted,
   acceptedBefore: (machineId) => useAttentionFeedStore.getState().pushComputers?.includes(machineId) ?? null,
-  splitSupported: setPushSplitSupported,
   log: logAppEvent,
   startTimer,
   inFront: () => AppState.currentState === 'active',
