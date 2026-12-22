@@ -1329,17 +1329,18 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
   // A second tap on the button that changed the band's row (Chat view, Panes) lands on the tab that lies there now,
   // often on its ×, so the × waits a moment. No other phone's row changes under a finger: the × closes at once there.
-  const bandTabsOnly = inBand && chatTabsOnly;
-  const bandRow = useRef({ tabsOnly: bandTabsOnly, changedAt: Number.NEGATIVE_INFINITY });
+  // A header that only moves between the top and the band (a turn, the first bar report) keeps its row, so no wait.
+  const headerRow = useRef({ tabsOnly: chatTabsOnly, changedAt: Number.NEGATIVE_INFINITY });
   useLayoutEffect(() => {
-    if (bandRow.current.tabsOnly === bandTabsOnly) return;
-    bandRow.current = { tabsOnly: bandTabsOnly, changedAt: performance.now() };
-  }, [bandTabsOnly]);
+    if (headerRow.current.tabsOnly === chatTabsOnly) return;
+    headerRow.current = { tabsOnly: chatTabsOnly, changedAt: performance.now() };
+  }, [chatTabsOnly]);
   const closeHeaderTab = useCallback(
     (sessionKey: string): void => {
-      if (performance.now() - bandRow.current.changedAt >= TAB_CLOSE_ARM_MS) closeTabByKey(sessionKey);
+      const waits = inBand && performance.now() - headerRow.current.changedAt < TAB_CLOSE_ARM_MS;
+      if (!waits) closeTabByKey(sessionKey);
     },
-    [closeTabByKey],
+    [closeTabByKey, inBand],
   );
   // The terminal view's bottom bar (`terminalBarPlace` above), with the top bar's buttons; the iPhone's also Panes.
   const terminalBar = (sessionKey: string) => (
