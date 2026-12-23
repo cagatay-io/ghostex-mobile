@@ -10,6 +10,9 @@
  * - It closes once iOS has shown it and the windows inside it have gone. They go with it, whoever controls them.
  * - After a window left the tree, the next one waits `LEFT_TREE_MS`, because nobody hears when iOS is done with it.
  * - A window iOS doesn't show is taken back and tried again, `TRIES` times in all.
+ * - A page iOS shows as a sheet of its own (`presentation: 'modal'`) takes every window away and reports none of them.
+ *   `openSheetPage` has them closed first, and they come back once that page has gone (`useSheetPage`). Their callers
+ *   hear nothing of it. Such a page draws no window itself.
  *
  * `onDismiss` comes once each time the caller closes the window, also when it never got to show. It is never made up: a
  * window iOS showed and doesn't report as gone only stops holding up the others.
@@ -17,8 +20,8 @@
  * CDXC:AppModal 2026-12-23 WHY: iOS shows a window late if it is asked while another one leaves, even if the app has
  * taken it back by then, and otherwise refuses it without a word. Two that move at once leave an empty or unseen window
  * over the app, and it takes every tap until the app is restarted: a window that iOS shows after its caller took it
- * back, one it refused beside another, or an outer one that went before the one inside it. Every window can meet every
- * other, so the order is kept here and not in each sheet.
+ * back, one it refused beside another, an outer one that went before the one inside it, or one that iOS took away for a
+ * page it shows as a sheet. Every window can meet every other, so the order is kept here and not in each sheet.
  */
 
 import type { NavigationContext } from '@react-navigation/native';
@@ -58,6 +61,8 @@ type AppWindow = {
 const windows: AppWindow[] = [];
 /** What has to wait while iOS may still be taking down a window that left the tree. */
 const resting: { opening: Timer | null; closing: Timer | null } = { opening: null, closing: null };
+/** Pages iOS shows as a sheet of their own: the one that waits for the windows to go, and how many are there. */
+const sheetPages: { coming: (() => void) | null; standing: number } = { coming: null, standing: 0 };
 
 function rest(move: keyof typeof resting): void {
   if (resting[move] !== null) clearTimeout(resting[move]);
@@ -69,6 +74,7 @@ function rest(move: keyof typeof resting): void {
 
 /** Whether the window and all it stands in are meant to be open. One closed and asked for again has to go before that. */
 function wanted(window: AppWindow): boolean {
+  if (sheetPages.coming !== null || sheetPages.standing > 0) return false;
   for (let at: AppWindow | null = window; at !== null; at = at.outer) if (!at.asked || at.end === 'due') return false;
   return true;
 }
@@ -141,6 +147,13 @@ function settle(): void {
   if (resting.closing === null) windows.filter(mayClose).forEach(close);
   const next = resting.opening === null ? windows.find(mayOpen) : undefined;
   if (next !== undefined) open(next);
+  const openPage = sheetPages.coming;
+  if (openPage === null || resting.opening !== null || resting.closing !== null) return;
+  if (windows.some((window) => window.phase !== 'closed')) return;
+  sheetPages.coming = null;
+  // Holds the windows until the page is there and says so itself.
+  rest('opening');
+  openPage();
 }
 
 function onAsked(window: AppWindow, asked: boolean): void {
@@ -179,6 +192,24 @@ function onLeftTree(window: AppWindow): void {
   }
   enter(window, 'closed');
   settle();
+}
+
+/** Opens a page iOS shows as a sheet of its own, once the windows have gone. */
+export function openSheetPage(open: () => void): void {
+  if (Platform.OS !== 'ios') return open();
+  sheetPages.coming = open;
+  settle();
+}
+
+/** For such a page: no window opens while it is there, nor while iOS slides it away. */
+export function useSheetPage(): void {
+  useLayoutEffect(() => {
+    sheetPages.standing += 1;
+    return () => {
+      sheetPages.standing -= 1;
+      rest('opening');
+    };
+  }, []);
 }
 
 type Pages = typeof NavigationContext;

@@ -61,7 +61,8 @@ Every window takes `Modal` from `src/components/common/AppModal.tsx`, never from
 window move at a time: a window beside another opens once that one has gone, a window inside another opens over it while
 it stays open, and the outer one closes after those inside it. Two that move at once can leave an unseen window over the
 app that takes every tap. `App.tsx` switches this on for all it draws; a window under any other root is React Native's
-`Modal`, as every window is on Android.
+`Modal`, as every window is on Android. A page with `presentation: 'modal'` (`ShareToChat`) takes every open window
+away. It is opened through `openSheetPage` and calls `useSheetPage`, so the windows close first and come back after it.
 
 ### Project file previews
 
