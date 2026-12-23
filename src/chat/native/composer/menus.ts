@@ -624,6 +624,7 @@ export function moreActionsRows({
           : [];
       case 'files':
       case 'changes':
+      case 'beads':
       case 'newTerminal':
         return hostRow(id);
       case 'killSession':

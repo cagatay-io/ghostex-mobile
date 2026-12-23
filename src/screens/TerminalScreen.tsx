@@ -219,14 +219,17 @@ const COORDINATOR_CHAT_HOST_ACTIONS: readonly string[] = [...NATIVE_CHAT_HOST_AC
  */
 function chatShellActions({
   project,
+  beads,
   session,
 }: {
   agentActions: boolean;
   project: boolean;
+  beads: boolean;
   session: boolean;
 }): string[] {
   return [
     ...(project ? ['docs', 'changes'] : []),
+    ...(project && beads ? ['beads'] : []),
     'newTerminal',
     ...(session ? ['killSession'] : []),
   ];
@@ -1388,10 +1391,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
       ...chatShellActions({
         agentActions: agentActionsCapable && activeSession !== null,
         project: docsEnabled,
+        beads: beadsOn,
         session: activeSession !== null,
       }),
     ];
-  }, [activeSession, agentActionsCapable, docsEnabled, chatTabsOnly]);
+  }, [activeSession, agentActionsCapable, beadsOn, docsEnabled, chatTabsOnly]);
 
   // A sideways swipe on the chat's transcript, or anywhere on the terminal's state screen (Connecting, Connection
   // Failed, Disconnected: `TerminalStateOverlay`): the tab before or after it in the strip (`TabSwipe.tsx`), taken as
