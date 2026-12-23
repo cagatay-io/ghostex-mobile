@@ -23,13 +23,15 @@ import { useAppearance } from '../../theme/useAppearance';
 
 type PreviewState = (typeof LiveActivityCopy.previewRows)[number]['state'];
 
-/** The samples' states, most urgent first: the dot's colour, and the room dot and word take in a row. */
-const STATES: Record<PreviewState, { color: string; width: number }> = {
-  question: { color: SidebarPalette.ROW_QUESTION, width: 100 },
-  finished: { color: SidebarPalette.ROW_ATTENTION, width: 64 },
-  working: { color: SidebarPalette.ROW_WORKING, width: 64 },
+/** The samples' states: the place in the header, most urgent first, the dot's colour, and the room dot and word take. */
+const STATES: Record<PreviewState, { rank: number; color: string; width: number }> = {
+  question: { rank: 0, color: SidebarPalette.ROW_QUESTION, width: 100 },
+  finished: { rank: 1, color: SidebarPalette.ROW_ATTENTION, width: 64 },
+  working: { rank: 2, color: SidebarPalette.ROW_WORKING, width: 64 },
 };
-const STATE_ORDER = Object.keys(STATES) as PreviewState[];
+const STATE_ORDER = [...new Set(LiveActivityCopy.previewRows.map((row) => row.state))].sort(
+  (a, b) => STATES[a].rank - STATES[b].rank,
+);
 
 /** The widths the real card is drawn in (`LockScreenPresentation.widths`): the widest one that fits. */
 const CARD_WIDTHS = [371, 364, 338, 320];
