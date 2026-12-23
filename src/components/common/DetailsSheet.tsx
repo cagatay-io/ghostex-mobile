@@ -13,6 +13,7 @@ import { useFoldSheetMaxHeight } from './foldAvoidance';
 import { useModalSafeArea } from './modalSafeArea';
 
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { useHoldAutoReload } from '../../updates/reloadRestore';
 
 export type DetailsEntry = {
   label: string;
@@ -32,6 +33,7 @@ export default function DetailsSheet({ visible, title, subtitle, entries, onClos
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const safe = useModalSafeArea();
   const foldMaxHeight = useFoldSheetMaxHeight({ avoidsKeyboard: false });
+  useHoldAutoReload(visible, 'details');
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>

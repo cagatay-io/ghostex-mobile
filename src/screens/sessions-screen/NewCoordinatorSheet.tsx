@@ -36,6 +36,7 @@ import KeyboardAwareScrollView from '../../components/common/keyboard/KeyboardAw
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { coordinatorQualityWarning } from '../../sessions/coordinatorQuality';
 import { Masked } from '../../broadcast/Masked';
+import { useHoldAutoReload } from '../../updates/reloadRestore';
 
 /**
  * The (i) text beside "New Orchestrator…" in the agent menu.
@@ -115,6 +116,7 @@ export default function NewCoordinatorSheet({
 }: NewCoordinatorSheetProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  useHoldAutoReload(true, 'new-coordinator');
   const [name, setName] = useState('');
   const folders = copies !== undefined && copies.length > 1 ? copies : null;
   const [folder, setFolder] = useState(
