@@ -665,13 +665,25 @@ struct SmallBoard: View {
           BoardLine(session.whereText, size: 11, lineHeight: 11.5, color: palette.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-          StateLabel(status: session.status, size: 11, lineHeight: tight ? 11 : 12, dot: 6.5, gap: 4,
+          let state = StateLabel(status: session.status, size: 11, lineHeight: tight ? 11 : 12, dot: 6.5, gap: 4,
             dimmed: session.lastKnown, palette: palette)
           // `justify-content: space-between` with a 4 pt gap.
-          Spacer(minLength: 4)
-          RowTimeText(
-            time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
-            size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary)
+          let line = HStack(alignment: .firstTextBaseline, spacing: 0) {
+            state
+            Spacer(minLength: 4)
+            RowTimeText(
+              time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
+              size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary)
+          }
+          if session.lastKnown {
+            // Where both do not fit, the paler dot, the computer beside the name and the footer still say it is old.
+            ViewThatFits(in: .horizontal) {
+              line
+              state.frame(maxWidth: .infinity, alignment: .leading)
+            }
+          } else {
+            line
+          }
         }
       }
       .padding(.leading, 17)
