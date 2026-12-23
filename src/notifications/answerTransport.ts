@@ -28,6 +28,8 @@
  */
 
 import type { WidgetAnswerEvent } from '../../modules/ghostex-widgets/src/GhostexWidgets';
+import { str } from '../chat/native/cards/json';
+import type { AnsweredApproval } from '../chat/rust/host';
 import type { ComputerChat } from './answerDirect';
 import { answersExactly, awaitsScreenCard, shownApproval, type ApprovalWait } from './approvalSource';
 
@@ -80,6 +82,8 @@ export type AnswerTransportDeps = {
   answeredInChat(wait: ApprovalWait): boolean;
   /** What the computer has for the session now (`readComputerChat`). */
   readChat(wait: ApprovalWait, ms: number): Promise<ComputerChat | null>;
+  /** The computer took the answer, which the app's own chat of the session does not know of (`holdInChat`). */
+  taken(wait: ApprovalWait, answered: AnsweredApproval): void;
   after: After;
   /** Epoch ms, the clock of `handedOverAt`. */
   now(): number;
@@ -181,7 +185,10 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
           const now = deps.now();
           if (now >= sendBy || now - askedAt >= FRESH_MS) continue;
           const reply = await chat.send(answer, Math.min(REPLY_WAIT_MS, tap.handedOverAt + ANSWER_WITHIN_MS - now));
-          return reply === 'taken' ? { sent: true } : notSent(reply);
+          if (reply !== 'taken') return notSent(reply);
+          const noticeDetectedAt = str(answer, 'noticeDetectedAt') || null;
+          deps.taken(wait, { toolUseId: tap.requestId, command: tap.command, noticeDetectedAt });
+          return { sent: true };
         }
         return notSent('tooLate');
       } finally {

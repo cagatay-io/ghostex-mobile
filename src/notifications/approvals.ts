@@ -9,7 +9,7 @@
 
 import { logAppEvent } from '../app/appLog';
 import { isWasmScreenMaskUnsupported, wasmMaskGeneration } from '../broadcast/wasmMask';
-import { acquireRustChatHost, openRustChatHost } from '../chat/rust/host';
+import { acquireRustChatHost, holdAnsweredApproval, openRustChatHost, type AnsweredApproval } from '../chat/rust/host';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { useInventoryStore } from '../inventory/store';
@@ -176,14 +176,17 @@ export function answeredInChat({ machine, projectId, sessionId }: ApprovalWait):
   return document?.questionCard?.busy === true || (document?.approvalPending ?? null) !== null;
 }
 
+/**
+ * The computer took an answer to this approval: the app's chat of the session holds its card, dimmed, until it is gone,
+ * and the widgets and the Live Activity, which read that chat, give it no buttons again.
+ */
+export function holdInChat({ machine, projectId, sessionId }: ApprovalWait, answered: AnsweredApproval): void {
+  holdAnsweredApproval(machine.id, projectId, sessionId, answered);
+}
+
 /** Keeps the tapped approval on the widgets and the Live Activity until the returned call (`ApprovalHolder.hold`). */
 export function holdApproval(tapped: TappedApproval): () => void {
   return holder?.hold(tapped) ?? (() => undefined);
-}
-
-/** The computer took an answer to this approval, which gets no buttons again (`ApprovalHolder.take`). */
-export function takeApproval(tapped: TappedApproval): void {
-  holder?.take(tapped);
 }
 
 /** The requests by `approvalKey`; the same map until they change. */

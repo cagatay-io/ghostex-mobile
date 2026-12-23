@@ -211,17 +211,17 @@ export function shownApproval(document: ApprovalDocument | null): ShownApproval 
   if (requestId.length === 0) return null;
   const command = hookCommand(prompt);
   const cut = num(prompt, 'summaryCutAt') !== null || CUT_WITHOUT_WORD.test(command);
-  const hook = { requestId, tool: str(prompt, 'tool'), command, cut, answerCard: answerCardOf(document) };
+  // Held as the chat's own card is: while an answer to it is on its way, and after one until the card is gone.
+  const busy = card.busy || (document.approvalPending ?? null) !== null;
+  const hook = { requestId, tool: str(prompt, 'tool'), command, cut, busy, answerCard: answerCardOf(document) };
   if (card.visible === true) {
     // On Claude Code's screen without rows to pick: its hook card stands beside it, but no answer may go to that one.
     const asksOnScreen =
       document.noticeVisible === true && str(obj(document.terminalNotice), 'kind') === 'permissionPrompt';
-    return hook.answerCard === 'screen' && asksOnScreen ? null : { ...hook, busy: card.busy, screen: null };
+    return hook.answerCard === 'screen' && asksOnScreen ? null : { ...hook, screen: null };
   }
   const screen = screenRows(document);
-  if (screen === null || !screenAsksHookCommand(document, prompt)) return null;
-  // Held as the screen card itself is held (the chat's notice card): while an answer to it is on its way.
-  return { ...hook, busy: card.busy || document.approvalPending?.card === 'notice', screen };
+  return screen === null || !screenAsksHookCommand(document, prompt) ? null : { ...hook, screen };
 }
 
 /**
@@ -391,11 +391,6 @@ export type ApprovalHolder = {
    * masks than now is never given again.
    */
   hold(tapped: TappedApproval): () => void;
-  /**
-   * The computer took an answer to this approval: once its hold is over it is given without buttons. Claude Code keeps
-   * an allowed approval stored until the command is done, and a second answer would go into the running command.
-   */
-  take(tapped: TappedApproval): void;
 };
 
 export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
@@ -407,8 +402,6 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   let announced = '[]';
   /** By `approvalKey`: the approval kept while its answer is under way, and how it was last shown, under which masks. */
   const holds = new Map<string, { tapped: TappedApproval; request: LiveActivityApproval | null; masks: string }>();
-  /** By `approvalKey`: the request id of the session's last approval the computer took an answer to. */
-  const taken = new Map<string, string>();
 
   /** What the held approval gives where the chat gives `answer`; ends the hold when the chat asks something else. */
   const held = (
@@ -443,7 +436,7 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       const now = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
       const answer = held(key, now, masks, unmasked);
       if (answer === null) continue;
-      const bare = 'requestId' in answer && (unmasked || (!holds.has(key) && taken.get(key) === answer.requestId));
+      const bare = unmasked && 'requestId' in answer;
       next.set(key, bare ? { requestId: answer.requestId, answerable: false } : answer);
     }
     const text = JSON.stringify([...next]);
@@ -480,9 +473,6 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       };
       const cancel = deps.after?.(ANSWER_LIMIT_MS, end);
       return end;
-    },
-    take({ machineId, sessionId, requestId }) {
-      taken.set(approvalKey(machineId, sessionId), requestId);
     },
     sync(waits) {
       const entries = waits.map((wait) => [approvalKey(wait.machine.id, wait.sessionId), wait] as const);

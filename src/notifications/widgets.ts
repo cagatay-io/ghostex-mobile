@@ -38,12 +38,12 @@ import {
   computerBindsNamedAnswers,
   currentApprovals,
   holdApproval,
+  holdInChat,
   initApprovals,
   keepShownFor,
   mayWriteContent,
   onApprovalsChange,
   readSessionList,
-  takeApproval,
 } from './approvals';
 import { computerName, currentSources } from './liveActivity';
 import { createWidgetWriter, type NamesRecord, type WidgetInputs, type WidgetWriter } from './widgetWriter';
@@ -140,6 +140,7 @@ export function initWidgets(): void {
       readList: readSessionList,
       answeredInChat,
       readChat: (wait, ms) => readComputerChat(chatMachineLink(wait.machine), wait, ms),
+      taken: holdInChat,
       after: (ms, run) => {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);
@@ -156,8 +157,7 @@ export function initWidgets(): void {
           release = holdApproval(event);
         })
         .then(async (outcome) => {
-          if (outcome.sent) takeApproval(event);
-          else release();
+          if (!outcome.sent) release();
           await native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason);
           // Taken: the approval stays until the computer's next summary no longer has it, so that is read now.
           const machine = useMachinesStore.getState().machines.find((entry) => entry.id === event.machineId);
