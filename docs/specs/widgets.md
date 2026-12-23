@@ -123,6 +123,10 @@ Code: `src/notifications/widgetSnapshot.ts`,
   and Approve. A tap is checked once more against the app's newest data and the clock: an answer never goes to a request
   whose data is older than 2 minutes. Once all data is old every approval pauses and the footer names no computer, with
   the oldest time ("Updated 10:24 · Approvals paused").
+- In the small widget "last known" is left out where it does not fit beside the state: beside "has a question" in every
+  size, beside the others only in the smaller ones. The paler dot, the computer beside the name and the footer
+  ("Laptop 10:24") still say it. In that footer a long computer's name ends with "…", so that the time and "· paused"
+  always stand; of two names often only the first is left. No row, however wide, moves the header or the footer.
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A
   version 2 snapshot an older app left behind is drawn (no session ids: rows open the app, no approval card).
 - Colour never carries meaning alone: in a row every state dot comes with its word; the head shows dots with their numbers
