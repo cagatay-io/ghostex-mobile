@@ -640,11 +640,22 @@ struct SmallBoard: View {
   @ViewBuilder
   private var updatedLine: some View {
     if let footer {
-      BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
-        .gxTag("upd")
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 1)
-        .gxTag("upd-line")
+      let name = board.staleFooter?.host ?? ""
+      ViewThatFits(in: .horizontal) {
+        BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
+        // The computer's name gives way, so that the time and "paused" always stand.
+        HStack(spacing: 0) {
+          BoardLine(name, size: 11, lineHeight: 13, color: palette.secondary)
+          BoardLine(String(footer.dropFirst(name.count)), size: 11, lineHeight: 13, color: palette.secondary)
+            .fixedSize(horizontal: !name.isEmpty, vertical: false)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(footer)
+      }
+      .gxTag("upd")
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.top, 1)
+      .gxTag("upd-line")
     }
   }
 
