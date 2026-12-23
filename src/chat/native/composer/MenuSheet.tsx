@@ -6,7 +6,7 @@
  * agent mark), a `command` to run, `children` for a submenu (a pushed page here), the two
  * panel rows `accounts` (the Accounts & limits panel) and `context` (the context window panel), and `tiles`, the quick
  * row of the one session menu (session-menu/layout.ts): its rows side by side, each an icon over a label of up to two
- * lines, and `grid` (with its `group` name), a heading over tiles four to a row (the phone chat's More). A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
+ * lines (its `tileLabel` where it has one) or, with `empty`, a free place, and `grid` (with its `group` name), a heading over tiles four to a row (the phone chat's More). A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
  * session menus' shared map (session-menu/glyphs.tsx). A row with `confirm` asks "Are you sure?" in its own place
  * before its command runs (components/common/confirmInPlace.ts): the first tap changes its label and keeps the sheet
  * open.
@@ -492,7 +492,7 @@ const TILES_ICONS_ONLY_FONT_SCALE = 1.3;
  * Tiles to a row in a group's grid (a `grid` row: the phone chat's More, CDXC:ContextMenus 2026-12-06 in gx-core
  * layout.rs).
  */
-const GRID_COLUMNS = 4;
+export const GRID_COLUMNS = 4;
 
 /**
  * The quick row of tiles (Rename, Files & Links, Side Chat…): side by side, an icon over a label of up to two lines.
@@ -551,6 +551,7 @@ function MenuTilesRow({
         const icon =
           menuRowSharedIcon(tile, glyph, P.primary, 18) ??
           (glyph !== null ? <Glyph name={glyph} size={18} color={P.primary} /> : null);
+        if (isTrue(tile, 'empty')) return <View key={`empty:${index}`} style={styles.tileSpacer} />;
         return (
           <Pressable
             key={`${index}:${label}`}
@@ -573,7 +574,7 @@ function MenuTilesRow({
             {icon}
             {iconsOnly ? null : (
               <Text style={styles.tileLabel} numberOfLines={2}>
-                {label}
+                {str(tile, 'tileLabel') || label}
               </Text>
             )}
             {badge.length > 0 ? (

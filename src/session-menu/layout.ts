@@ -41,6 +41,8 @@ export type SessionMenuEntry = {
   icon: string;
   altLabel?: string;
   altIcon?: string;
+  /** The shorter name a tile of the chat's ⋯ shows; screen readers still read `label`. */
+  tileLabel?: string;
   /** The hotkey catalog action whose key the row shows on the desktop. */
   hotkey?: string;
   danger?: boolean;
