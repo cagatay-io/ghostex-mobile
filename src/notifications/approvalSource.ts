@@ -44,7 +44,7 @@
  */
 
 import { arr, num, obj, str, type JsonRecord } from '../chat/native/cards/json';
-import type { ChatDocument } from '../chat/rust/document';
+import type { ChatDocument, QuestionCard } from '../chat/rust/document';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import {
   approvalKey,
@@ -80,9 +80,13 @@ export function gxserverBindsNamedAnswers(version: string | null): boolean {
   return true;
 }
 
-/** The fields of the chat document the approval card and the screen's card beside it are drawn from. */
-export type ApprovalDocument = Pick<ChatDocument, 'prompt' | 'questionCard'> &
-  Partial<Pick<ChatDocument, 'terminalNotice' | 'noticeVisible' | 'approvalPending' | 'agent' | 'nonCliMode'>>;
+/**
+ * The fields of the chat document the approval card and the screen's card beside it are drawn from; of the card itself
+ * only what the rules here read, for a computer's state read without the chat has no more (`documentOf`).
+ */
+export type ApprovalDocument = Pick<ChatDocument, 'prompt'> & {
+  questionCard: Pick<QuestionCard, 'visible' | 'busy' | 'loading' | 'approvalDisplay'>;
+} & Partial<Pick<ChatDocument, 'terminalNotice' | 'noticeVisible' | 'approvalPending' | 'agent' | 'nonCliMode'>>;
 
 /** The card an answer from outside the app goes to; null: such an answer is not sent. */
 type AnswerCard = 'hook' | 'screen' | null;

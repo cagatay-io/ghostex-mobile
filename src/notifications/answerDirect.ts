@@ -29,15 +29,21 @@ export type ComputerChat = {
   send(answer: Readonly<Record<string, string | number>>, ms: number): Promise<DirectReply>;
 };
 
-/** The approval in a `readSessionChat` result as the chat document has it. */
+/** The approval in a `readSessionChat` result as the chat document has it: each field the rules read, checked here. */
 export function documentOf(chat: JsonRecord): ApprovalDocument {
+  const prompt = obj(chat.prompt);
   const notice = obj(chat.terminalNotice);
   const rows = arr(notice?.choices);
   const dialog = obj(notice?.dialog) !== null;
   const ownsInput = notice?.passthrough === true || rows.length > 0 || dialog;
   const request = obj(notice?.permissionRequest);
   const terminalNotice = notice && {
-    ...notice,
+    kind: str(notice, 'kind'),
+    title: str(notice, 'title'),
+    detectedAt: str(notice, 'detectedAt'),
+    // Only whether there is one counts.
+    dialog: dialog ? {} : null,
+    actions: arr(notice.actions).map((action) => ({ kind: str(action, 'kind') })),
     choices: rows.map((row) => ({
       index: num(row, 'index'),
       label: str(row, 'label').replace(KEY_HINT, ''),
@@ -54,11 +60,18 @@ export function documentOf(chat: JsonRecord): ApprovalDocument {
   return {
     agent: str(chat, 'agent') || null,
     nonCliMode: chat.nonCliMode === true,
-    prompt: chat.prompt ?? null,
+    prompt: prompt && {
+      kind: str(prompt, 'kind'),
+      toolUseId: str(prompt, 'toolUseId'),
+      tool: str(prompt, 'tool'),
+      summary: str(prompt, 'summary'),
+      realSummary: str(prompt, 'realSummary'),
+      summaryCutAt: num(prompt, 'summaryCutAt'),
+    },
     questionCard: { visible: !ownsInput, busy: false, loading: false },
     noticeVisible: notice !== null,
     terminalNotice,
-  } as unknown as ApprovalDocument;
+  };
 }
 
 /** What the computer has for the session now; null without a route to it or an answer within `ms`. */
