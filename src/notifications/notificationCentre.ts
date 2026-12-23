@@ -176,11 +176,16 @@ export function installNotificationCentre(
 /**
  * Apple's service the device token belongs to, asked and read as for the Live Activity (`liveActivityPushStore.ts`):
  * the sandbox for a development build, else production, also when Expo names none (TestFlight, App Store, simulator)
- * or the question fails.
+ * or the question fails, which the app log says without Expo's own words.
  */
 async function pushEnvironment(): Promise<PushEnvironment> {
-  const value = await Application.getIosPushNotificationServiceEnvironmentAsync().catch(() => null);
-  return value === 'development' ? 'sandbox' : 'production';
+  try {
+    const value = await Application.getIosPushNotificationServiceEnvironmentAsync();
+    return value === 'development' ? 'sandbox' : 'production';
+  } catch {
+    logAppEvent('Push: Expo did not say which Apple service this build uses; registering with production');
+    return 'production';
+  }
 }
 
 /** Asks iOS for the phone's device token and the Apple service it belongs to; rejects when it gives none. */
