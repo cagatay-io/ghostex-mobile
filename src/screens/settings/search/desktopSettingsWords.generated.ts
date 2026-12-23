@@ -824,7 +824,11 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Allow remote screen",
     "subtitle": "Let your other computers and phone view and control this screen. Off by default; each new device asks first.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "remote desktop",
+      "screen sharing",
+      "view screen"
+    ]
   },
   "screenshotMode": {
     "title": "Broadcast mode",
