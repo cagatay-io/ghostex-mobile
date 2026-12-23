@@ -640,23 +640,36 @@ struct SmallBoard: View {
   @ViewBuilder
   private var updatedLine: some View {
     if let footer {
-      let name = board.staleFooter?.host ?? ""
-      ViewThatFits(in: .horizontal) {
-        BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
-        // The computer's name gives way, so that the time and "paused" always stand.
-        HStack(spacing: 0) {
-          BoardLine(name, size: 11, lineHeight: 13, color: palette.secondary)
-          BoardLine(String(footer.dropFirst(name.count)), size: 11, lineHeight: 13, color: palette.secondary)
-            .fixedSize(horizontal: !name.isEmpty, vertical: false)
+      let line = { (text: String) in BoardLine(text, size: 11, lineHeight: 13, color: palette.secondary) }
+      wholeLine(line(footer)) {
+        // "Updated" or the computer's name gives way, so that the time and "paused" always stand.
+        if let name = board.staleFooter?.host {
+          HStack(spacing: 0) {
+            line(name)
+            line(String(footer.dropFirst(name.count))).fixedSize(horizontal: true, vertical: false)
+          }
+        } else {
+          line(footer.replacingOccurrences(of: "Updated ", with: ""))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(footer)
       }
       .gxTag("upd")
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.top, 1)
       .gxTag("upd-line")
     }
+  }
+
+  /// `line` whole, its letters a little closer where only that fits, else `shorter`; VoiceOver always reads it whole.
+  /// iOS moves the letters of a text closer by itself before it cuts it, but `ViewThatFits` measures them as they are:
+  /// alone it would shorten lines that stand there whole.
+  private func wholeLine(_ line: BoardLine, @ViewBuilder shorter: () -> some View) -> some View {
+    ViewThatFits(in: .horizontal) {
+      line
+      line.tracking(-0.27)
+      shorter()
+    }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(line.text)
   }
 
   private func smallRow(_ session: GhostexBoardSession, first: Bool, height: CGFloat, tight: Bool) -> some View {
