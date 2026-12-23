@@ -8,7 +8,7 @@
  * It installs the existing writer when a background launch mounted no screen and resolves after its write/reload.
  *
  * Approve and Deny tapped on a widget or the Live Activity reach the app as the native module's `onAnswer` events,
- * listened to here once; each is sent through its session's chat (`answerTransport.ts`) and settled back.
+ * listened to here once; each is sent to its session's computer (`answerTransport.ts`) and settled back.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +17,7 @@ import { Platform } from 'react-native';
 import { GhostexWidgets } from '../../modules/ghostex-widgets/src/GhostexWidgets';
 import { logAppEvent } from '../app/appLog';
 import { readStartupKey } from '../app/startupStorage';
+import { chatMachineLink } from '../chat/rust/machine-link';
 import { wasmCoreBridge } from '../chat/rust/wasm-core/bridge';
 import { useInventoryStore } from '../inventory/store';
 import { selectedMachine, useMachinesStore } from '../machines/store';
@@ -29,14 +30,20 @@ import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
 import { subscribeMaskGeneration, wasmMaskGeneration } from '../broadcast/wasmMask';
 import { maskRowNames } from './broadcastRows';
+import { readComputerChat } from './answerDirect';
 import { createAnswerTransport } from './answerTransport';
 import {
-  approvalChatFor,
+  answeredInChat,
+  approvalWaitFor,
   computerBindsNamedAnswers,
   currentApprovals,
   holdApproval,
+  holdInChat,
   initApprovals,
+  keepShownFor,
+  mayWriteContent,
   onApprovalsChange,
+  readSessionList,
 } from './approvals';
 import { computerName, currentSources } from './liveActivity';
 import { createWidgetWriter, type NamesRecord, type WidgetInputs, type WidgetWriter } from './widgetWriter';
@@ -65,9 +72,12 @@ function currentInputs(): WidgetInputs | null {
   const settings = useSettingsStore.getState();
   if (!machines.hydrated || !settings.hydrated || namesRecord === null) return null;
   if (!useSyncedEntriesStore.getState().loaded) return null;
+  const sources = currentSources();
+  // Without a list the writer writes nothing, but it may have to delete the file.
+  if (sources.length > 0 && !mayWriteContent(sources)) return null;
   return {
     computersSaved: machines.machines.length > 0,
-    sources: currentSources(),
+    sources,
     selectedMachineId: selectedMachine(machines)?.id ?? null,
     polling: useInventoryStore.getState().polling,
     showSessionNames: settings.settings.liveActivitySessionNames,
@@ -125,17 +135,27 @@ export function initWidgets(): void {
   // A build made before the widgets answered has no `settleAnswer` and sends no `onAnswer`.
   if (native.settleAnswer !== undefined) {
     const transport = createAnswerTransport({
-      chatFor: approvalChatFor,
+      waitFor: approvalWaitFor,
       bindsNamedAnswers: computerBindsNamedAnswers,
+      readList: readSessionList,
+      answeredInChat,
+      readChat: (wait, ms) => readComputerChat(chatMachineLink(wait.machine), wait, ms),
+      taken: holdInChat,
       after: (ms, run) => {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);
       },
+      now: Date.now,
+      log: logAppEvent,
     });
     native.addListener('onAnswer', (event) => {
-      const release = holdApproval(event);
+      keepShownFor(event);
+      let release = (): void => undefined;
       void transport
-        .answer(event)
+        .answer(event, () => {
+          // Not before the list was read: a session it does not have is let go.
+          release = holdApproval(event);
+        })
         .then(async (outcome) => {
           if (!outcome.sent) release();
           await native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason);

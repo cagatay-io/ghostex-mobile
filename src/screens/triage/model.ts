@@ -37,8 +37,11 @@ import {
 } from '../../contract/mobileSummary';
 import type { UnifiedView } from '../../contract/unified/build';
 
-/** The blocking prompt and the stored card or notice the session's chat draws. */
-export type TriageDocument = Pick<ChatDocument, 'prompt' | 'questionCard' | 'terminalNotice' | 'noticeVisible'>;
+/** The blocking prompt and the stored card or notice the session's chat draws, and which of the two holds an answer. */
+export type TriageDocument = Pick<
+  ChatDocument,
+  'prompt' | 'questionCard' | 'terminalNotice' | 'noticeVisible' | 'approvalPending'
+>;
 
 export type TriageEntry =
   | {
@@ -174,7 +177,8 @@ export function triageEntry(
         commandCut: card.approvalDisplay?.commandCut ?? '',
         ask: command.length > 0 ? '' : card.approvalAsk || APPROVAL_ASK_FALLBACK,
         tool: str(prompt, 'tool'),
-        busy: card.busy,
+        // An answered approval is held until its prompt is gone, as on the chat's own cards.
+        busy: card.busy || document?.approvalPending?.card === 'prompt',
         reconnecting: card.reconnecting === true,
         approve: { label: TriageCopy.allow, action: approvalAnswer(true) },
         deny: { label: TriageCopy.deny, action: approvalAnswer(false) },
@@ -222,7 +226,7 @@ export function triageEntry(
         commandCut: code.length > 0 ? str(approval, 'codeCut') : '',
         ask: command.length > 0 ? '' : str(notice, 'detail'),
         tool: '',
-        busy: card?.busy === true,
+        busy: card?.busy === true || document.approvalPending?.card === 'notice',
         reconnecting: card?.reconnecting === true,
         approve: { label: str(approve, 'collapsedLabel'), action: { type: 'answer', answer: asJson(approve.answer) } },
         deny: { label: str(deny, 'collapsedLabel'), action: { type: 'answer', answer: asJson(deny.answer) } },

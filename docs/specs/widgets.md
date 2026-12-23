@@ -36,15 +36,24 @@ Code: `src/notifications/widgetSnapshot.ts`,
   shown request and command. The transport (`GhostexAnswerTransport`) is the app
   module's `GhostexAnswerRelay`: it hands the answer to the app's JavaScript as an `onAnswer` event and waits up to
   20 s for its word (`settleAnswer`); an intent that starts the app first waits up to 5 s for the module to register
-  it (iOS gives an App Intent about 30 s), else nothing is sent. The JavaScript side
-  (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver; it takes the
-  session's chat, waits up to 6 s for its approval card and sends only if that card is still the tapped request
-  (`toolUseId`), read again at the moment of sending. On the hook's approval card it names that card (`toolUseId`,
-  tool and command) on Approve and on Deny; on Claude Code's screen card that stands in for it (below) it sends what
-  that card sends for its Yes or No row (`terminalChoice` with the row's `choiceIndex` and the notice's
-  `noticeDetectedAt`), which gxserver applies only while that prompt still shows and refuses otherwise, typing
-  nothing. The tap counts as sent only on gxserver's successful reply to that call within 12 s; a refusal or no chat is
-  "Not sent", no reply in time is "No reply", and a hidden card proves nothing.
+  it (iOS gives an App Intent about 30 s), else nothing is sent. The relay keeps an answer until the JavaScript listens;
+  one it never got within the 20 s is dropped and "Not sent". The JavaScript side
+  (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver. After a start by
+  the tap it waits for the computer's version and session list, which it reads itself, and sends nothing any more 15 s
+  after the hand-over; what the widgets and the Live Activity showed before stays until the app can draw the tapped
+  approval, the list no longer has it, or 30 s are over (`mayWriteContent`). It does not use the session's chat, which
+  may not run in the background: it asks the computer what it shows (`readSessionChat`,
+  `src/notifications/answerDirect.ts`) and sends only if that is still the tapped request (`toolUseId` and command),
+  once, at most 5 s after it put the question; older than that, it asks again. On the hook's approval card it
+  names that card (`toolUseId`, tool and command) on Approve and on Deny; on Claude Code's screen card
+  that stands in for it (below) it sends what that card sends for its Yes or No row (`terminalChoice` with the row's
+  `choiceIndex` and the notice's `noticeDetectedAt`), which gxserver applies only while that prompt still shows and
+  refuses otherwise, typing nothing. The tap counts as sent only on gxserver's successful reply to that call within
+  12 s; a refusal or an answer that never went out is "Not sent", no reply in time is "No reply". After either word
+  nothing goes out any more; an answer on its way when "No reply" shows can still arrive. An approval the computer took
+  an answer to gets no buttons again, though Claude Code's stays stored there until the command is done. In the
+  session's chat and in the folded triage it stands dimmed, its buttons held, until it is gone, as after an answer in
+  the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
   unlocked Lock Screen and on the expanded island: its row, the two lines "No Approve or Deny for this request." /
@@ -65,16 +74,22 @@ Code: `src/notifications/widgetSnapshot.ts`,
   beside it, the command the screen card draws is the hook approval's command (line breaks and spaces aside, cut by
   gxserver on neither side), and its Yes row (exactly "Yes") and its No row (beginning with "No") are each exactly
   one row; every other permission notice read off the terminal carries no request, and its session stays a "Needs
-  you" row. A request is answerable only while the card shows (not restoring an answer, not sending one), has command
-  text (on Claude Code's screen card also the hook approval's tool), and the computer's gxserver is 12.6.0 or later
-  (its `GET /api/health` version), the first that refuses an answer naming a card that is no longer shown, on Approve
-  and on Deny; an older or unknown gxserver gets no buttons. The command is the hook approval's text, carried only
+  you" row. Approve and Deny are offered only where the computer checks the live question itself before the answer
+  counts (`answerCardOf`): in a Native chat, for OMP, and for Claude Code in the terminal on its screen card. A Bash
+  command of Claude Code has them before the screen was read, and the answer then waits for the screen card; any other
+  tool of it only once its screen card asks the same text, which a file change (path against change) never does. Every
+  other agent in the terminal, one the app does not know included, stays a "Needs you" row: gxserver compares only the
+  approval it stored, which can stand on while the agent already asks something else. A request is answerable only
+  while the card shows (not restoring an answer, not sending one), has command text (on Claude Code's screen card also
+  the hook approval's tool), and the computer's gxserver is 12.6.0 or later (its `GET /api/health` version), the first
+  that refuses an answer naming a card that is no longer shown, on Approve and on Deny; an older or
+  unknown gxserver gets no buttons. The command is the hook approval's text, carried only
   for an answerable request. A session whose chat shows no hook card but a permission notice its card answers only in
   the terminal (Claude Code's or Antigravity's prompt read without rows or dialog, or OMP's tool approval, a notice
   `ompInputBlocked` titled "OMP is waiting for tool approval"), offering Terminal view (`switchToTerminal`), carries
   no request but the mark `answerInTerminal` (`answeredOnlyInTerminal`); read from the chat document as the app
-  draws it, never from the terminal's drawing. A screen prompt without rows beside a visible hook card gets no mark:
-  the widgets offer the hook card's Approve and Deny there, as the app does.
+  draws it, never from the terminal's drawing. A screen prompt without rows beside a visible hook card gets no mark and
+  no buttons: the app's own card still answers it, but from outside the app no answer goes to Claude Code's hook card.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
   name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
   on (`liveActivitySessionNames`, on by default) and the session has one, else the agent's name; the mark tells the

@@ -16,7 +16,7 @@ public final class GhostexWidgetsModule: Module {
 
     Events("onAnswer")
 
-    let relay = GhostexAnswerRelay { [weak self] id, answer, command in
+    let relay = GhostexAnswerRelay { [weak self] id, answer, command, since in
       await MainActor.run {
         self?.sendEvent(
           "onAnswer",
@@ -28,8 +28,14 @@ public final class GhostexWidgetsModule: Module {
             "command": command,
             "decision": answer.decision.rawValue,
             "unlocked": UIApplication.shared.isProtectedDataAvailable,
+            "handedOverAt": since.timeIntervalSince1970 * 1000,
           ])
       }
+    }
+
+    // A tap that starts the app is handed over before JavaScript listens; an event sent then would be lost.
+    OnStartObserving("onAnswer") {
+      Task { await relay.startListening() }
     }
 
     OnCreate {

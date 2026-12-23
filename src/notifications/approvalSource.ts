@@ -16,6 +16,11 @@
  *   screen card draws is the hook approval's command (line breaks and spaces aside, neither cut by gxserver), and the
  *   screen card's Yes row and No row are each exactly one row whose answer is the screen choice naming that notice;
  *   Approve and Deny then answer those rows (`answerTransport.ts`). Any other notice has no request here.
+ * - Approve and Deny are offered only where the computer checks the live question itself before an answer counts
+ *   (`answerCardOf`): a Native chat and OMP on the hook's card, Claude Code in the terminal on its screen card. A Bash
+ *   command of Claude Code has its buttons before the screen was read, and the answer waits for the screen card; every
+ *   other tool gets them only on a screen card that asks the same. No other agent has them, one the app does not know
+ *   included.
  * - Answerable with exact buttons only where the computer's gxserver refuses an answer that names a card no longer
  *   shown, on Allow and on Deny (`gxserverBindsNamedAnswers`). The command is the text the app's card shows (the
  *   prompt's `summary`), carried only for an answerable request; nothing else of the card travels.
@@ -77,7 +82,27 @@ export function gxserverBindsNamedAnswers(version: string | null): boolean {
 
 /** The fields of the chat document the approval card and the screen's card beside it are drawn from. */
 export type ApprovalDocument = Pick<ChatDocument, 'prompt' | 'questionCard'> &
-  Partial<Pick<ChatDocument, 'terminalNotice' | 'noticeVisible' | 'approvalPending'>>;
+  Partial<Pick<ChatDocument, 'terminalNotice' | 'noticeVisible' | 'approvalPending' | 'agent' | 'nonCliMode'>>;
+
+/** The card an answer from outside the app goes to; null: such an answer is not sent. */
+type AnswerCard = 'hook' | 'screen' | null;
+
+/**
+ * The agents an answer from outside the app may go to, and by which card. In a Native chat the chat's host takes
+ * exactly the request the answer names (`toolUseId`, which every answer from here carries) or none. For OMP gxserver
+ * compares the dialog on the screen, and for Claude Code it reads the screen again. For any other agent it compares only
+ * the approval it has stored, which can stand on while the agent already asks something else: Approve would allow a
+ * command the person never saw. A list of what is allowed, so an agent that is new here gets no buttons.
+ *
+ * SEE-ALSO: Ghostex server/src/session_chat_send/answer_http.rs (`verify_answer_targets_shown_prompt`).
+ */
+function answerCardOf(document: ApprovalDocument): AnswerCard {
+  if (document.nonCliMode === true || document.agent === 'omp') return 'hook';
+  return document.agent === 'claude' ? 'screen' : null;
+}
+
+/** Claude Code's tool whose hook approval and screen card show the same text, the command. */
+const COMMAND_TOOL = 'Bash';
 
 /**
  * The rows of the screen's permission card that Approve and Deny pick (their `choiceIndex`), and the `detectedAt` of
@@ -97,7 +122,11 @@ export type ShownApproval = {
   cut: boolean;
   busy: boolean;
   screen: ScreenRows | null;
+  answerCard: AnswerCard;
 };
+
+/** A summary gxserver 12.6 cut: its first 200 characters and "…", without the `summaryCutAt` a later one sends. */
+const CUT_WITHOUT_WORD = /^[\s\S]{200}…$/u;
 
 /** The row Approve picks: Claude Code's Yes for this one call, not a Yes that also allows later calls. */
 const APPROVE_ROW = 'Yes';
@@ -180,22 +209,35 @@ export function shownApproval(document: ApprovalDocument | null): ShownApproval 
   if (card === undefined || card.loading === true || str(prompt, 'kind') !== 'approval') return null;
   const requestId = str(prompt, 'toolUseId');
   if (requestId.length === 0) return null;
-  const cut = num(prompt, 'summaryCutAt') !== null;
-  const hook = { requestId, tool: str(prompt, 'tool'), command: hookCommand(prompt), cut };
-  if (card.visible === true) return { ...hook, busy: card.busy, screen: null };
+  const command = hookCommand(prompt);
+  const cut = num(prompt, 'summaryCutAt') !== null || CUT_WITHOUT_WORD.test(command);
+  // Held as the chat's own card is: while an answer to it is on its way, and after one until the card is gone.
+  const busy = card.busy || (document.approvalPending ?? null) !== null;
+  const hook = { requestId, tool: str(prompt, 'tool'), command, cut, busy, answerCard: answerCardOf(document) };
+  if (card.visible === true) {
+    // On Claude Code's screen without rows to pick: its hook card stands beside it, but no answer may go to that one.
+    const asksOnScreen =
+      document.noticeVisible === true && str(obj(document.terminalNotice), 'kind') === 'permissionPrompt';
+    return hook.answerCard === 'screen' && asksOnScreen ? null : { ...hook, screen: null };
+  }
   const screen = screenRows(document);
-  if (screen === null || !screenAsksHookCommand(document, prompt)) return null;
-  // Held as the screen card itself is held (the chat's notice card): while an answer to it is on its way.
-  return { ...hook, busy: card.busy || document.approvalPending?.card === 'notice', screen };
+  return screen === null || !screenAsksHookCommand(document, prompt) ? null : { ...hook, screen };
 }
 
 /**
  * Whether Approve and Deny may answer the shown approval with exact buttons (the computer's gxserver binding named
- * answers aside): not while an answer is on its way, only with the whole command the card shows, and on the screen card
- * only with the hook's tool beside it.
+ * answers aside): not while an answer is on its way, only with the whole command the card shows, on the screen card
+ * only with the hook's tool beside it, and on the hook's card only where the answer goes there (`answerCardOf`) or
+ * where Claude Code's screen card for the same command is still to come (`awaitsScreenCard`).
  */
 export function answersExactly(shown: ShownApproval): boolean {
-  return !shown.busy && !shown.cut && shown.command.length > 0 && (shown.screen === null || shown.tool.length > 0);
+  if (shown.busy || shown.cut || shown.command.length === 0) return false;
+  return shown.screen === null ? shown.answerCard === 'hook' || awaitsScreenCard(shown) : shown.tool.length > 0;
+}
+
+/** Whether the shown hook card of Claude Code is answered on the screen card that is still to come. */
+export function awaitsScreenCard(shown: ShownApproval): boolean {
+  return shown.answerCard === 'screen' && shown.screen === null && shown.tool === COMMAND_TOOL;
 }
 
 /** The request the widgets and the Live Activity get for a chat's document; null when it has none. */
@@ -343,8 +385,8 @@ export type ApprovalHolder = {
    */
   approvals(): ApprovalSource;
   /**
-   * Keeps giving the tapped approval as it was shown while its answer is under way: the chat gives none while it sends
-   * one, and the card that says "Sending…" would go. Ends with the returned call, after `ANSWER_LIMIT_MS`, and at once
+   * Keeps giving the tapped approval as it was shown while its answer is under way: Claude Code's screen card goes with
+   * the answer, before the computer's next list, and the card that says "Sending…" would go with it. Ends with the returned call, after `ANSWER_LIMIT_MS`, and at once
    * when the chat shows another request or another command or the session no longer waits. A command shown under other
    * masks than now is never given again.
    */
@@ -394,7 +436,8 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       const now = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
       const answer = held(key, now, masks, unmasked);
       if (answer === null) continue;
-      next.set(key, unmasked && 'requestId' in answer ? { requestId: answer.requestId, answerable: false } : answer);
+      const bare = unmasked && 'requestId' in answer;
+      next.set(key, bare ? { requestId: answer.requestId, answerable: false } : answer);
     }
     const text = JSON.stringify([...next]);
     if (text === shown) return;

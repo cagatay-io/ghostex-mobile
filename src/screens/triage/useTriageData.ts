@@ -4,7 +4,8 @@
  * - `useTriageChats`: the chat of each session whose approval or question the triage answers. It holds the session's
  *   chat host (`acquireRustChatHost`), the same chat core and warm link the session's Chat View uses (a Chat View
  *   opened meanwhile shares it), publishes only the card fields (`prompt`, `questionCard`, `terminalNotice`,
- *   `noticeVisible`) and hands taps to that core. Sessions no longer needing it, and the triage on leaving, release it.
+ *   `noticeVisible`, `approvalPending`) and hands taps to that core. Sessions no longer needing it, and the triage on
+ *   leaving, release it.
  * - `useTriageTails`: the last lines of a waiting session's screen for its short replies, read once per wait
  *   (`waitSignature`: a finished turn after a wait for the user is a new one) through the session wall's
  *   `readSessionTerminalTail` read; a refused read shows none.
@@ -77,7 +78,9 @@ export function useTriageChats(targets: readonly TriageTarget[]): Readonly<Recor
             shown.document?.prompt === document?.prompt &&
             shown.document?.questionCard === document?.questionCard &&
             shown.document?.terminalNotice === document?.terminalNotice &&
-            shown.document?.noticeVisible === document?.noticeVisible
+            shown.document?.noticeVisible === document?.noticeVisible &&
+            // Its card only: a held answer is a new object in every frame.
+            shown.document?.approvalPending?.card === document?.approvalPending?.card
           ) {
             return current;
           }
@@ -89,6 +92,7 @@ export function useTriageChats(targets: readonly TriageTarget[]): Readonly<Recor
                   questionCard: document.questionCard,
                   terminalNotice: document.terminalNotice,
                   noticeVisible: document.noticeVisible,
+                  approvalPending: document.approvalPending,
                 };
           return { ...current, [key]: { document: card, dispatch } };
         });
