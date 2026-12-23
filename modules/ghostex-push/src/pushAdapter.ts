@@ -28,7 +28,6 @@ export type PushNative = Pick<
   | 'requestPermission'
   | 'registerForRemoteNotifications'
   | 'deviceToken'
-  | 'environment'
   | 'post'
   | 'takePendingTaps'
   | 'answerForegroundPush'
@@ -126,9 +125,13 @@ export class DeviceTokenError extends Error {
  */
 export const DEVICE_TOKEN_WAIT_MS = 10_000;
 
-/** Asks iOS for the device token; rejects with a `DeviceTokenError` when it gives none in time. */
+/**
+ * Asks iOS for the device token, then `environment` for its Apple service; rejects with a `DeviceTokenError` when iOS
+ * gives no token in time.
+ */
 export async function obtainNativeDeviceToken(
   native: PushNative,
+  environment: () => Promise<PushEnvironment>,
   startTimer: (ms: number) => { expired: Promise<void>; cancel(): void },
 ): Promise<DeviceToken> {
   const answer = Promise.withResolvers<string>();
@@ -140,7 +143,7 @@ export async function obtainNativeDeviceToken(
   void timer.expired.then(() => answer.reject(new DeviceTokenError('noAnswer')));
   try {
     const [token] = await Promise.all([answer.promise, native.registerForRemoteNotifications()]);
-    return { token, environment: await native.environment() };
+    return { token, environment: await environment() };
   } finally {
     issued.remove();
     failed.remove();

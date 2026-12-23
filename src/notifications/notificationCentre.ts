@@ -8,6 +8,7 @@
  * notification (`src/app/persistentNotification.ts`) stays what it was.
  */
 
+import * as Application from 'expo-application';
 import { Platform } from 'react-native';
 
 import { GhostexNotificationSettings } from '../../modules/ghostex-notification-settings/src/GhostexNotificationSettings';
@@ -15,6 +16,7 @@ import {
   GhostexPush,
   type BackgroundPushPayload,
   type GhostexPushModule,
+  type PushEnvironment,
 } from '../../modules/ghostex-push/src/GhostexPush';
 import {
   installNativeBackgroundPush,
@@ -171,11 +173,21 @@ export function installNotificationCentre(
   void ensureProvidesAppNotificationSettings();
 }
 
+/**
+ * Apple's service the device token belongs to, asked and read as for the Live Activity (`liveActivityPushStore.ts`):
+ * the sandbox for a development build, else production, also when Expo names none (TestFlight, App Store, simulator)
+ * or the question fails.
+ */
+async function pushEnvironment(): Promise<PushEnvironment> {
+  const value = await Application.getIosPushNotificationServiceEnvironmentAsync().catch(() => null);
+  return value === 'development' ? 'sandbox' : 'production';
+}
+
 /** Asks iOS for the phone's device token and the Apple service it belongs to; rejects when it gives none. */
 export function obtainDeviceToken(
   startTimer: (ms: number) => { expired: Promise<void>; cancel(): void },
 ): Promise<DeviceToken> {
-  return obtainNativeDeviceToken(native(), startTimer);
+  return obtainNativeDeviceToken(native(), pushEnvironment, startTimer);
 }
 
 /**
