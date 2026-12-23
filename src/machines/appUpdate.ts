@@ -23,6 +23,7 @@ import { useInventoryStore } from '../inventory/store';
 import { machineRecordFor } from '../screens/terminal-screen/session-lookups';
 import { useTerminalStore } from '../terminal/sessions';
 import type { MachineConnectionTarget } from './credentials';
+import { onPairingChanged, pairingEpoch, samePairing } from './pairingEpoch';
 import { machineNameById } from './store';
 
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -114,6 +115,8 @@ function patch(machineId: string, change: Partial<RemoteAppUpdate>): void {
     byMachineId: { ...state.byMachineId, [machineId]: { ...(state.byMachineId[machineId] ?? EMPTY), ...change } },
   }));
 }
+// What the computer before answered, or still answers, says nothing about the one the entry means now.
+onPairingChanged((id) => useAppUpdateStore.setState(({ byMachineId: { [id]: _, ...all } }) => ({ byMachineId: all })));
 
 function text(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -311,9 +314,11 @@ export function setAppAutoUpdate(machine: MachineConnectionTarget, enabled: bool
 }
 
 async function run(machine: MachineConnectionTarget, op: AppUpdateOp | 'setAuto', params: unknown = {}): Promise<void> {
+  const epoch = pairingEpoch(machine.id);
   patch(machine.id, { busy: true });
   const method = op === 'setAuto' ? 'appUpdateSetAuto' : METHOD_FOR_OP[op];
   const answer = await request(machine, method, params);
+  if (!samePairing(machine.id, epoch)) return;
   const follow = (op === 'check' || op === 'install') && 'status' in answer;
   const before = current(machine.id).status;
   // A refused switch goes back to what the computer last said.
@@ -339,11 +344,14 @@ function sleep(ms: number): Promise<void> {
  * gone and the SSH connection may be too, so a failed read only waits for the next poll.
  */
 async function followAppUpdate(machine: MachineConnectionTarget): Promise<void> {
+  const epoch = pairingEpoch(machine.id);
   const started = Date.now();
   try {
     while (Date.now() - started < FOLLOW_LIMIT_MS) {
       await sleep(FOLLOW_POLL_MS);
+      if (!samePairing(machine.id, epoch)) return;
       const answer = await request(machine, 'appUpdateStatus', {});
+      if (!samePairing(machine.id, epoch)) return;
       if (!('status' in answer)) continue;
       const phase = text(answer.status.phase) ?? '';
       const pending = answer.status.pendingInstall != null;
@@ -352,7 +360,7 @@ async function followAppUpdate(machine: MachineConnectionTarget): Promise<void> 
       if (done) return;
     }
   } finally {
-    patch(machine.id, { following: false });
+    if (samePairing(machine.id, epoch)) patch(machine.id, { following: false });
   }
 }
 
