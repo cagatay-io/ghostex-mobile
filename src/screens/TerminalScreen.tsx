@@ -996,9 +996,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
 
   // What a touch, a pick, the Panes button and Back do with the two panes; the keyboard follows the active one.
   // `holdSwipeBack`: while a finger is on the pad or one of its layers, from its first touch until it is up, its touch
-  // is cancelled or what it touched is gone, the stack's swipe back to Sessions does not start, also when the session
-  // changes meanwhile. The native stack reads its two options at different times: `gestureEnabled` only as a
-  // touch begins, so turning it off keeps every touch that begins meanwhile (another finger) from starting the swipe,
+  // is cancelled or what it touched is gone, the stack's swipe back to Sessions or the Inbox does not start, also when
+  // the session changes meanwhile. The native stack reads its two options at different times: `gestureEnabled` only as
+  // a touch begins, so turning it off keeps every touch that begins meanwhile (another finger) from starting the swipe,
   // but not the pad's own touch, which began before; `gestureResponseDistance` as the full-width swipe is about to
   // begin, after the finger has moved, so an empty band keeps the pad's own touch from starting it. The swipe from the
   // screen's very left edge reads neither once the touch is down; the toggle's place on the left stands farther in to
