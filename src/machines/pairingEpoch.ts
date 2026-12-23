@@ -46,6 +46,12 @@ export function notePairingChanged(machineId: string): void {
  * replace the record in between (the time it was last connected, its pairing id, hiding it). Notifications took the
  * first of them for the save and gave the new computer the key of the one before. A corrected Easy Connect code changes
  * no field of the record, so the record cannot tell; only the save can.
+ *
+ * CDXC:RemotePairing 2026-12-23 WHY: the record is on the phone's storage before the app replaces its own and says so
+ * here. Said earlier, a failed write or the app ending just then brought the address before back at the next start, and
+ * the computer there got the key the new one already had. While a save runs, the phone can still connect to the
+ * computer before, which can take a key. So the change is announced again right before each write, and once more right
+ * before the record is replaced: that ends such a connection and deletes such a key.
  */
 export function notePairingSaved(machineId: string): void {
   tell(savedListeners, machineId);
