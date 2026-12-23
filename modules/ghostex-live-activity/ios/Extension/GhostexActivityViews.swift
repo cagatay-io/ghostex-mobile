@@ -292,7 +292,7 @@ struct LockFooter: View {
   /// Around the hairline; with it and the 13 pt line the footer takes 15 pt.
   var marginTop: CGFloat = 0
   var paddingTop: CGFloat = 1
-  var inset: CGFloat = 0
+  var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0)
   var weight: Font.Weight = .medium
 
   /// The footer of a list page: old data first, then the unlock hint while answerable approvals wait on a locked
@@ -339,7 +339,8 @@ struct LockFooter: View {
         }
       }
       .padding(.top, paddingTop)
-      .padding(.horizontal, inset)
+      .padding(.leading, insets.leading)
+      .padding(.trailing, insets.trailing)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.top, marginTop)
@@ -614,13 +615,18 @@ struct ExpandedIsland {
 
   /// The expanded island's footer (old data, "+N more" on its last page). The island draws no lock state of its own.
   /// `otherwise`: what stands there on current data.
+  ///
+  /// CDXC:LiveActivity 2026-12-23 WHY: The insets keep both ends clear of the round corner iOS cuts the island with (on an
+  /// iPhone 18 Pro Max a circle of 36.5 pt, 5 pt outside the content): at 4 pt it cut the "e" of "+2 more". That needs
+  /// 6.1 pt, a computer's name that begins with a descender up to 10.7 pt ("jupiter"). One inset for both ends would cut
+  /// more of the long texts. The Duo's corner is not measured.
   @ViewBuilder
   private func footer(_ plan: GhostexBoardPlan, hairline: Bool, otherwise: LockFooter.Kind? = nil) -> some View {
     let kind = LockFooter.kind(board: board, locked: false, controls: plan.controls) ?? otherwise
     if kind != nil || plan.moreCount > 0 {
       LockFooter(
         kind: kind, more: plan.moreCount, hairline: hairline, palette: palette, marginTop: 1, paddingTop: 0,
-        inset: duo ? 0 : 4, weight: .regular)
+        insets: duo ? (0, 0) : (11, 6.5), weight: .regular)
     }
   }
 
