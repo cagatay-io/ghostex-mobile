@@ -255,6 +255,13 @@ struct LockRow: View {
       {
         return "\(computer) · last known"
       }
+      // Where the computer's name does not fit either, the row still says that its data is old.
+      if session.lastKnown,
+        GhostexHeaderFit.lockProjectFits(
+          name: session.name, project: "last known", status: session.status, extraRight: extra, rowWidth: style.rowWidth)
+      {
+        return "last known"
+      }
       return nil
     }()
     HStack(spacing: 6) {

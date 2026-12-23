@@ -31,6 +31,7 @@ import {
   finishedCountsUntil,
   isFinishedThread,
   leadingName,
+  onlyAsks,
   staleMachines,
   type ActivitySource,
   type ApprovalSource,
@@ -130,8 +131,8 @@ export function buildSnapshot(
       shown.push(entry.shown);
     }
   }
-  const stale = staleMachines(readAt, machinesShown, now);
-  const named = machinesShown.size > 1;
+  const stale = staleMachines(readAt, machinesShown, now, onlyAsks(counts));
+  const named = machinesShown.size > 1 || stale.size > 0;
   // Every session with a row, no cut: the widgets' pager reaches each one (X/N covers them all).
   const rows = shown.sort(compareShown).map((entry): WidgetSession => {
     const { machineId, sessionId } = entry.row.target;

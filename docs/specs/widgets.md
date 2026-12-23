@@ -29,7 +29,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   the command text the app's card shows, and whether that card answers it with exact buttons. Without it, or while
   its computer's data is old, the session is an ordinary "Needs you" row without Approve or Deny; the widgets draw no
   footer for a request they cannot answer, only old data adds "Updated {time} · Approvals paused" ("· Approvals paused"
-  only where the widget has answer buttons, iOS 17 and later; the Lock Screen and the expanded island also say "Approvals paused" for such a request). Approve and Deny are App Intents
+  only where the widget has answer buttons, iOS 17 and later; the Lock Screen and the expanded island also say
+  "Approvals paused" for such a request). Approve and Deny are App Intents
   (`GhostexAnswerIntent`): locked, they send nothing and iOS asks to unlock; a command too long for the card is shown in
   parts, each with Deny, Approve and a button to the next part; the answer is for the whole command and names exactly the
   shown request and command. The transport (`GhostexAnswerTransport`) is the app
@@ -100,7 +101,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   › is tapped. A file that cannot be read counts as no entries; when it cannot be written the answer goes out all the
   same.
 - Old data: "Updated {time}" in the footer only once the data is older than its stale time (`staleAt`), and a
-  computer whose data is old while another one is current is named there with its rows marked "last known". Only that
+  computer whose data is old while another one is current is named there with its rows marked "last known"; the other
+  one shows a session too, or only questions and errors are left (`staleMachines` in `contentState.ts`). Only that
   computer's approvals pause, and "· Approvals paused" stands there only while one of them waits; the others keep Deny
   and Approve. A tap is checked once more against the app's newest data and the clock: an answer never goes to a request
   whose data is older than 2 minutes. Once all data is old every approval pauses and the footer names no computer, with

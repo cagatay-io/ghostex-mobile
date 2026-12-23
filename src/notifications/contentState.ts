@@ -552,9 +552,8 @@ export function maskedContentState(
  * call updates with what the summaries show; without one, only the finishes the summaries still show count.
  * `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every row leads with its agent's name.
  * `approvals`: the app's own requests (`approvalKey`); an approval row without one carries no request, so its
- * Approve/Deny pause. A computer read longer ago than the stale interval while another shown computer is current is
- * named in `staleComputers` and its rows are `lastKnown`; its sessions at rest with a question or an error have no
- * row and are in `moreCount`.
+ * Approve/Deny pause. A computer read longer ago than the stale interval while another one is current is named in
+ * `staleComputers` and its rows are `lastKnown` (`staleMachines`).
  */
 export function buildContentState(
   sources: readonly ActivitySource[],
@@ -578,8 +577,10 @@ export function buildContentState(
   const machinesRead = new Map<string, number>();
   /** The computers with an agent to show (a working, waiting or recently finished candidate). */
   const machinesShown = new Set<string>();
-  /** The computers with a question or error of a session at rest: they name their rows, not the data time. */
+  /** The computers with a question or error of a session at rest: while current they do not decide the data time. */
   const machinesResting = new Set<string>();
+  /** The computers with a session that waits for its quota. */
+  const machinesOnQuota = new Set<string>();
   /** The remembered finishes the summaries still show as unread. */
   const unread = new Set<string>();
   /** The remembered finishes whose sessions are read and still blocked: these have their row and count as an error. */
@@ -625,29 +626,25 @@ export function buildContentState(
           blocked.add(key);
           continue;
         }
-        // From a computer with old data it has no row and is in "+N more".
-        const old = now - source.loadedAt > STALE_AFTER_MS;
-        candidates.push({ state: 'waiting', status: resting.status, shown: old ? null : resting.shown });
-        if (!old) machinesResting.add(source.machineId);
+        candidates.push({ state: 'waiting', ...resting });
+        machinesResting.add(source.machineId);
         continue;
       }
       if (candidate.state === 'working') counts.working += 1;
       if (candidate.state === 'waiting') counts.waiting += 1;
       candidates.push(candidate);
-      machinesShown.add(source.machineId);
+      (candidate.status === 'idle' ? machinesOnQuota : machinesShown).add(source.machineId);
     }
   }
   for (const [key, { machineId, candidate }] of memory) {
     if (now - candidate.finishedAt >= FINISHED_ROW_MS) memory.delete(key);
     else if (machinesRead.has(machineId) && !blocked.has(key)) {
       candidates.push(unread.has(key) ? candidate : readFinish(candidate));
-      machinesShown.add(machineId);
+      (candidate.status === 'idle' ? machinesOnQuota : machinesShown).add(machineId);
     }
   }
-  const stale = staleMachines(machinesRead, machinesShown, now);
-  const machinesWithRows = new Set([...machinesShown, ...machinesResting]).size;
   // One that waits for its quota is idle in the Sessions list: it has no number in the header and no row, and
-  // "+N more" stands only for sessions the header counts. Its computer still counts as shown (above).
+  // "+N more" stands only for sessions the header counts.
   const counted: Candidate[] = [];
   for (const candidate of candidates) {
     const { status } = candidate;
@@ -655,6 +652,17 @@ export function buildContentState(
     statusCounts[status] = (statusCounts[status] ?? 0) + 1;
     counted.push(candidate);
   }
+  const isOld = (machineId: string): boolean => isOldRead(machinesRead, machineId, now);
+  // A computer with nothing but such a session shows nothing. It counts as shown only while all data is current or
+  // nothing else is there: an old one would be named without a word on what it has.
+  const quotaCounts =
+    machinesShown.size + machinesResting.size === 0 ||
+    ![...machinesShown, ...machinesResting, ...machinesOnQuota].some(isOld);
+  if (quotaCounts) for (const machineId of machinesOnQuota) machinesShown.add(machineId);
+  const machinesWithRows = new Set([...machinesShown, ...machinesResting]);
+  const stale = staleMachines(machinesRead, machinesWithRows, now, onlyAsks(statusCounts));
+  // A session at rest makes current content no older, but content that is old as a whole says its oldest read.
+  const machinesTimed = new Set([...machinesShown, ...[...machinesResting].filter(isOld)]);
   const withRow = counted
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
     .sort(compareShown)
@@ -665,7 +673,8 @@ export function buildContentState(
       agentName: leadingName(shown, showSessionNames),
       project: hideProjectNames ? '' : shown.row.project,
     };
-    const name = machinesWithRows > 1 ? truncateName(computerName(row.target.machineId)) : '';
+    const named = machinesWithRows.size > 1 || stale.size > 0;
+    const name = named ? truncateName(computerName(row.target.machineId)) : '';
     if (name.length > 0) row.computer = name;
     const entry =
       row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
@@ -675,7 +684,7 @@ export function buildContentState(
   });
   const agents = cutNames ? cutRowNames(rows) : rows;
   let content: LiveActivityContentState = {
-    updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, stale, now)).toISOString(),
+    updatedAt: new Date(dataTimeOf(machinesRead, machinesTimed, stale, now)).toISOString(),
     counts,
     agents,
     moreCount: counted.length - agents.length,
@@ -696,18 +705,32 @@ export function buildContentState(
   return cutNames ? fitContentState(content) : content;
 }
 
+/** Whether the last summary of `machineId` is older than the stale interval. */
+function isOldRead(readAt: ReadonlyMap<string, number>, machineId: string, now: number): boolean {
+  return now - (readAt.get(machineId) ?? now) > STALE_AFTER_MS;
+}
+
+/** Whether nothing but questions and errors is counted. */
+export function onlyAsks(counts: Partial<Record<Exclude<BoardStatus, 'idle'>, number>>): boolean {
+  const states = Object.keys(counts);
+  return states.length > 0 && states.every((status) => status === 'question' || status === 'error');
+}
+
 /**
  * The shown computers whose summary is older than the stale interval while at least one other shown computer is
  * current. When every shown computer is old, the whole content is old (its stale date passes) and none is
- * named alone.
+ * named alone. `onlyAsking`: only questions and errors are left; then any current computer is enough, also one with
+ * nothing to show, so that the question keeps its computer's name and does not look like a broken connection.
  */
 export function staleMachines(
   readAt: ReadonlyMap<string, number>,
   shown: ReadonlySet<string>,
   now: number,
+  onlyAsking: boolean,
 ): Set<string> {
-  const old = [...shown].filter((machineId) => now - (readAt.get(machineId) ?? now) > STALE_AFTER_MS);
-  return old.length > 0 && old.length < shown.size ? new Set(old) : new Set();
+  const compared = onlyAsking ? readAt.keys() : shown;
+  if ([...compared].every((machineId) => isOldRead(readAt, machineId, now))) return new Set();
+  return new Set([...shown].filter((machineId) => isOldRead(readAt, machineId, now)));
 }
 
 /**
