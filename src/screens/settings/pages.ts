@@ -14,7 +14,6 @@ import {
   LiveActivityCopy,
   NotificationSoundsCopy,
   NotificationsCopy,
-  ShortRepliesCopy,
 } from '../../copy';
 import { CrashReportsSettingsCopy } from '../../copy/crashReports';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../feedback/crashReports';
@@ -34,7 +33,6 @@ export type SettingsPageId =
   | 'phoneVoice'
   | 'terminal'
   | 'keyboard'
-  | 'shortReplies'
   | 'notifications'
   | 'liveActivity'
   | 'connection'
@@ -87,7 +85,6 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
     },
     terminal: { title: 'Terminal', description: 'Font size, background, screen and tab behavior.' },
     keyboard: { title: 'Keyboard', description: 'Command pad, its keys and agent hotkeys.' },
-    shortReplies: { title: ShortRepliesCopy.pageTitle, description: ShortRepliesCopy.pageDescription },
     notifications: { title: NotificationsCopy.title, description: NotificationsCopy.settings.pageDescription },
     liveActivity: { title: LiveActivityCopy.pageTitle, description: LiveActivityCopy.pageDescription },
     connection: {
@@ -162,7 +159,7 @@ export type SettingsSide = 'phone' | 'computer';
 /** The Settings home's lists: one card per group of pages. */
 export const SETTINGS_PAGE_GROUPS: Readonly<Record<SettingsSide, readonly (readonly SettingsPageId[])[]>> = {
   phone: [
-    ['experience', 'theme', 'sessionsList', 'chat', 'shortReplies'],
+    ['experience', 'theme', 'sessionsList', 'chat'],
     ['terminal', 'keyboard', ...(VOICE_SUPPORTED ? (['phoneVoice'] as const) : [])],
     ['notifications', ...(LIVE_ACTIVITY_SUPPORTED ? (['liveActivity'] as const) : [])],
     [
@@ -211,7 +208,6 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   theme: 'palette',
   sessionsList: 'layout-sidebar',
   chat: 'message-circle',
-  shortReplies: 'send',
   terminal: 'terminal-2',
   keyboard: 'keyboard',
   phoneVoice: 'microphone',
