@@ -20,7 +20,6 @@ import { FileMode, type FileHandle } from 'expo-file-system';
 import { GhostexNative, type ExecResult } from '../../modules/ghostex-native/src';
 import { logAppEvent } from '../app/appLog';
 import { inFrontCountdown, isInFront } from '../app/foregroundClock';
-import { keepScreenOn } from '../app/keepScreenOn';
 import { onPairingChanged, samePairing } from '../machines/pairingEpoch';
 import { enabledMachines, useMachinesStore } from '../machines/store';
 import { MAX_ADMISSION_WAIT_MS, withCommandChannel } from './channelBudget';
@@ -212,7 +211,6 @@ class PieceUpload {
       if (changed === machineId) this.end(connectionGone(machineId));
     });
     const place = queueIn(`${machineId} ${source.size > SMALL_FILE_BYTES ? 'large' : 'small'}`);
-    keepScreenOn(this, true);
     try {
       await this.orEnd(place.turn);
       if (!source.exists) throw new OwnUploadError('other', FILE_GONE);
@@ -226,7 +224,6 @@ class PieceUpload {
       this.over = true;
       this.stopLimits();
       stopListening();
-      keepScreenOn(this, false);
       place.leave();
       if (underWay.delete(this.note)) this.clearAway();
     }

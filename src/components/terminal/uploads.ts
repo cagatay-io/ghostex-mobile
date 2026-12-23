@@ -22,6 +22,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 import { logAppEvent } from '../../app/appLog';
+import { keepScreenOn } from '../../app/keepScreenOn';
 import { UploadFailedCopy } from '../../copy/terminal';
 import { isDemoMachineId } from '../../demo/identity';
 import { pairingEpoch, samePairing } from '../../machines/pairingEpoch';
@@ -229,7 +230,8 @@ export function assertPairedSince(machineId: string, epoch: number): void {
 /**
  * Sends the phone file at `localUri` to the computer and answers its path there; a failed step throws an
  * `UploadStepError`. `epoch` is the entry's pairing when the user picked the file: a file picked for one computer never
- * goes to another one paired since. The path joins `fileNames` once known.
+ * goes to another one paired since. The path joins `fileNames` once known. The iPhone's screen stays on meanwhile: once
+ * it locks, iOS stops the app and the upload with it.
  */
 export async function sendFileToComputer(
   machineId: string,
@@ -238,19 +240,25 @@ export async function sendFileToComputer(
   target: UploadTarget,
   fileNames: string[],
 ): Promise<string> {
-  let remotePath = await sendInPieces(machineId, epoch, localUri, target);
-  if (remotePath === null) {
+  const holdsScreen = Platform.OS === 'ios';
+  if (holdsScreen) keepScreenOn(target, true);
+  try {
+    let remotePath = await sendInPieces(machineId, epoch, localUri, target);
+    if (remotePath === null) {
+      assertPairedSince(machineId, epoch);
+      remotePath = await makeRemoteUploadPath(machineId, target.pathScript);
+      fileNames.push(remotePath);
+      assertPairedSince(machineId, epoch);
+      await sendUploadBytes(machineId, localUri, remotePath);
+    } else {
+      fileNames.push(remotePath);
+    }
+    // Its reference is for the computer the file was picked for.
     assertPairedSince(machineId, epoch);
-    remotePath = await makeRemoteUploadPath(machineId, target.pathScript);
-    fileNames.push(remotePath);
-    assertPairedSince(machineId, epoch);
-    await sendUploadBytes(machineId, localUri, remotePath);
-  } else {
-    fileNames.push(remotePath);
+    return remotePath;
+  } finally {
+    if (holdsScreen) keepScreenOn(target, false);
   }
-  // Its reference is for the computer the file was picked for.
-  assertPairedSince(machineId, epoch);
-  return remotePath;
 }
 
 /** The iPhone's way to a Mac or Linux computer (`posixUpload.ts`); null where the file goes another way. */
