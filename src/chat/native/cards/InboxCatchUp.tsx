@@ -196,11 +196,13 @@ function Bar({
     : arr(obj(ask?.row)?.buttons)
         .map(obj)
         .filter((button): button is JsonRecord => button !== null);
+  // The core sends no word with a coordinator's question or an approval, whose Inbox row says Dismiss too.
+  const dismissWord = dismiss === null ? '' : realStr(dismiss, 'label') || 'Dismiss';
   // The next card puts its buttons where the last one's were, so a quick second tap would answer it unread. Snooze's
   // lengths cover the answers, which wait again after them.
   const guard = useAnswerGuard(
     askIdentity(askKey, realStr(ask?.row, 'title'), answers),
-    [...answers, dismiss].map((button) => realStr(button, 'label')),
+    [...answers.map((button) => realStr(button, 'label')), dismissWord],
     useChatInView() && snoozing !== askKey,
   );
   if (phase === 'ask' && ask !== null && snoozing === askKey) {
@@ -261,7 +263,7 @@ function Bar({
         {dismiss !== null ? (
           <FilledButton
             key={guard.key}
-            label={str(dismiss, 'label')}
+            label={str(dismiss, 'label') || 'Dismiss'}
             onPress={guard.press(() => run(obj(dismiss.command)))}
           />
         ) : null}
