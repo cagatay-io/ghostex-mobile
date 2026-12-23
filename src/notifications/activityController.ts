@@ -86,9 +86,12 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The content without its data time, to tell a changed content from a newer read of the same one. */
+/**
+ * The content without its data time and the seconds that count from it, to tell a changed content from a newer read of
+ * the same one. A session those seconds are for is in the numbers, so one that comes or goes still changes this.
+ */
 function shapeOf(state: LiveActivityContentState): string {
-  return JSON.stringify({ ...state, updatedAt: '' });
+  return JSON.stringify({ ...state, updatedAt: '', hiddenFinishedUntil: undefined });
 }
 
 export function createActivityController<Handle>(deps: ActivityControllerDeps<Handle>): ActivityController {
