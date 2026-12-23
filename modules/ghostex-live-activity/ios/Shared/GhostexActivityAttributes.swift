@@ -257,8 +257,10 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   /// This content within `budget`: rows are dropped from the end and counted in `moreCount` until attributes
-  /// plus content fit. Measured with the widest place the pager can write, so a later page tap, which changes only
-  /// `place`, never takes it past the budget. Throws only if even no rows do not fit.
+  /// plus content fit. A row whose `status` is "idle" (a computer's, of a session that waits for its quota) is dropped
+  /// without being counted: the header does not count it either, and it is never drawn. Measured with the widest place
+  /// the pager can write, so a later page tap, which changes only `place`, never takes it past the budget. Throws only
+  /// if even no rows do not fit.
   public func fitted<Attributes: Encodable>(with attributes: Attributes, budget: Int = byteBudget) throws -> Self {
     var content = self
     func size() throws -> Int {
@@ -268,8 +270,8 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     }
     while try size() > budget {
       guard !content.agents.isEmpty else { throw ActivityContentTooLarge(budget: budget) }
-      content.agents.removeLast()
-      content.moreCount += 1
+      let dropped = content.agents.removeLast()
+      if dropped.status != "idle" { content.moreCount += 1 }
     }
     return content
   }
