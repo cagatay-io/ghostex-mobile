@@ -17,8 +17,8 @@
  * - It goes out once, at most 5 s after the question to the computer was put, and nothing goes out after the word on it.
  *   It counts as sent only on gxserver's successful reply. A refusal, or never sending it, is "not sent"; no reply is
  *   `noReply`, since it may have arrived.
- * - A tap can start the app. Then the answer waits until the session list is known, which it asks for itself: in the
- *   background nothing else reads it. A "no" ends it at once, "not known yet" does not.
+ * - A tap can start the app. Then the answer waits until the session list is known, which it asks for itself every
+ *   second: in the background nothing else reads it. A "no" ends it at once, "not known yet" does not.
  *
  * The time: the intent that waits for this runs under iOS's limit for an App Intent (about 30 s), and the native side
  * gives up 20 s after it took the tap (`GhostexAnswerRelay.timeout`); all of this counts from that moment on and stays
@@ -74,7 +74,7 @@ export type AnswerTransportDeps = {
   waitFor(machineId: string, sessionId: string): ApprovalWait | null | 'unread';
   /** Null while the computer's gxserver has not told its version since the app started. */
   bindsNamedAnswers(machineId: string): boolean | null;
-  /** Reads the computer's session list now; false when the app does not know its computers yet. */
+  /** Reads the computer's session list, together with a read under way; false when the app does not know it yet. */
   readList(machineId: string): boolean;
   /** Whether the app's own chat of the session has answered its approval. */
   answeredInChat(wait: ApprovalWait): boolean;
@@ -123,13 +123,14 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
 
   /** The tapped session's wait for an approval once its computer's list was read, or why nothing is sent. */
   const waitWhenRead = async (tap: WidgetAnswer, sendBy: number): Promise<ApprovalWait | NotSentReason> => {
-    let asked = false;
+    let nextAsk = 0;
     while (deps.now() < sendBy) {
       if (deps.bindsNamedAnswers(tap.machineId) === false) return 'notAnswerable';
       const wait = deps.waitFor(tap.machineId, tap.sessionId);
       if (wait === null) return 'noChat';
       if (wait !== 'unread') return wait;
-      asked ||= deps.readList(tap.machineId);
+      // Again until it is there: a read that fails leaves the list unread, and nothing else repeats it.
+      if (deps.now() >= nextAsk && deps.readList(tap.machineId)) nextAsk = deps.now() + ASK_EVERY_MS;
       await pause(LOOK_EVERY_MS);
     }
     return 'tooLate';
