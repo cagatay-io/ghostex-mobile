@@ -117,8 +117,11 @@ struct ElapsedText: View {
   let color: Color
   /// The edge the text keeps to in a frame wider than itself.
   var alignment: TextAlignment = .trailing
+  /// A counted time without its minutes ("1h").
+  var hoursOnly = false
 
   private static let minutes = Date.ComponentsFormatStyle(style: .narrow, fields: [.hour, .minute])
+  static let hours =Date.ComponentsFormatStyle(style: .narrow, fields: [.hour])
 
   var body: some View {
     Group {
@@ -126,7 +129,7 @@ struct ElapsedText: View {
         if let frozenAt {
           Text(BoardTime.elapsed(from: since, to: max(since, frozenAt)) ?? "")
         } else if #available(iOS 18.0, *) {
-          Text(.dateRange(startingAt: since), format: Self.minutes)
+          Text(.dateRange(startingAt: since), format: hoursOnly ? Self.hours : Self.minutes)
         } else {
           Text(timerInterval: since...Date.distantFuture, countsDown: false)
         }

@@ -159,9 +159,10 @@ enum RowTime {
 
   /// The room an elapsed time takes until an entry gives it more (`GhostexWidgetTimes`); nil for a text, which takes its
   /// own.
-  func room(size: CGFloat) -> CGFloat? {
+  func room(size: CGFloat, hoursOnly: Bool = false) -> CGFloat? {
     guard case let .elapsed(since?, now, _) = self else { return nil }
-    let widest = GhostexWidgetTimes.widest(minutes: Int(now.timeIntervalSince(since) / 60))
+    let whole = GhostexWidgetTimes.widest(minutes: Int(now.timeIntervalSince(since) / 60))
+    let widest = hoursOnly ? BoardTime.hours(whole) : whole
     let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
     return (widest as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
   }
@@ -177,6 +178,8 @@ struct RowTimeText: View {
   var tabular = true
   /// The least width; nil: the time's own.
   var column: CGFloat? = nil
+  /// An elapsed time from one hour on without its minutes ("1h").
+  var hoursOnly = false
 
   var body: some View {
     content
@@ -191,10 +194,11 @@ struct RowTimeText: View {
     case .text(let text):
       BoardLine(text ?? "", size: size, lineHeight: lineHeight, color: color, tabular: tabular).fixedSize()
     case let .elapsed(since, now, counting):
-      let elapsed = BoardTime.elapsed(from: since, to: now) ?? ""
+      let whole = BoardTime.elapsed(from: since, to: now) ?? ""
+      let elapsed = hoursOnly ? BoardTime.hours(whole) : whole
       if counting, since != nil {
-        ElapsedText(since: since, frozenAt: nil, size: size, lineHeight: lineHeight, color: color)
-          .frame(width: time.room(size: size), alignment: .trailing)
+        ElapsedText(since: since, frozenAt: nil, size: size, lineHeight: lineHeight, color: color, hoursOnly: hoursOnly)
+          .frame(width: time.room(size: size, hoursOnly: hoursOnly), alignment: .trailing)
           .gxValue(elapsed)
       } else {
         BoardLine(elapsed, size: size, lineHeight: lineHeight, color: color, tabular: tabular).fixedSize()
@@ -692,21 +696,27 @@ struct SmallBoard: View {
           let state = StateLabel(status: session.status, size: 11, lineHeight: tight ? 11 : 12, dot: 6.5, gap: 4,
             dimmed: session.lastKnown, palette: palette)
           // `justify-content: space-between` with a 4 pt gap.
-          let line = HStack(alignment: .firstTextBaseline, spacing: 0) {
-            state
-            Spacer(minLength: 4)
-            RowTimeText(
-              time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
-              size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary)
+          let line = { (hoursOnly: Bool) in
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+              state
+              Spacer(minLength: 4)
+              RowTimeText(
+                time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
+                size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary, hoursOnly: hoursOnly)
+            }
           }
-          if session.lastKnown {
-            // Where both do not fit, the paler dot, the computer beside the name and the footer still say it is old.
+          let long = session.since.map { now.timeIntervalSince($0) >= 3600 } ?? false
+          if session.lastKnown || long {
+            // A time from one hour on first loses its minutes, then it is left out. Without "last known" the paler dot,
+            // the computer beside the name and the footer still say it is old. VoiceOver reads the whole line.
             ViewThatFits(in: .horizontal) {
-              line
+              line(false)
+              if !session.lastKnown { line(true) }
               state.frame(maxWidth: .infinity, alignment: .leading)
             }
+            .accessibilityRepresentation { line(false) }
           } else {
-            line
+            line(false)
           }
         }
       }

@@ -885,6 +885,9 @@ extension EnvironmentValues {
 // MARK: - Times
 
 enum BoardTime {
+  /// "1h" of an elapsed "1h 20m".
+  static func hours(_ elapsed: String) -> String { String(elapsed.prefix { $0 != " " }) }
+
   /// "11m", "1h 1m"; nil without a start (a session whose computer sends no time for it).
   static func elapsed(from start: Date?, to end: Date) -> String? {
     guard let start else { return nil }

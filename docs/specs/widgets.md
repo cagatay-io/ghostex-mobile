@@ -129,6 +129,10 @@ Code: `src/notifications/widgetSnapshot.ts`,
   always stand; of two names often only the first is left. Once all data is old, "Updated" is left out for the same
   reason where the whole line does not fit: with a 12-hour clock in the smaller sizes ("10:24 AM · paused"). VoiceOver
   reads the whole line. No row, however wide, moves the header or the footer.
+- In the small widget a time from one hour on that does not fit beside the state shows its hours alone ("1h"), and nothing
+  where these do not fit either: beside "has a question" in the smallest size, from ten hours on in the next one too. iOS
+  counts the hours on as it does the whole time. VoiceOver reads the whole time, and "last known" where that is left out.
+  Under an hour the time always stands, beside "has a question" in the two smallest sizes a little past the row's end.
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A
   version 2 snapshot an older app left behind is drawn (no session ids: rows open the app, no approval card).
 - Colour never carries meaning alone: in a row every state dot comes with its word; the head shows dots with their numbers
