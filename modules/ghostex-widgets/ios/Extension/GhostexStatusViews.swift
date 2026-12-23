@@ -455,15 +455,19 @@ struct SmallBoard: View {
 
   private var contentWidth: CGFloat { size.width - 18 }
 
-  /// Command lines the card's text area holds between the header and the buttons.
+  /// Free between the command and the buttons' tap area, so that a tap on the command does not answer.
+  private static let air: CGFloat = 13.3
+
+  /// Command lines the card's text area holds between the header and the air above the buttons. One line always stands,
+  /// so the smallest widget (141 pt) under a header of two lines keeps only 11.3 pt of air.
   var maxLines: Int {
-    let headerHeight: CGFloat = GhostexHeaderFit.smallTwoLine(board.countList) ? 45 : 22
-    let commandRoom = size.height - 8 - 6 - headerHeight - 44 - 7 - 13.5 - 3
+    let headerHeight: CGFloat = GhostexHeaderFit.smallTwoLine(board.countList) ? 37 : 22
+    let commandRoom = size.height - 8 - 6 - headerHeight - 5 - 13.5 - 3 - Self.air - 44
     return max(1, Int((commandRoom / 13).rounded(.down)))
   }
 
-  /// Part 1 of a long command: its start, the gap and the end on a line each. Under a header of two lines there is room
-  /// for the start alone.
+  /// Part 1 of a long command: its start, the gap and the end on a line each. Where the card holds only two lines there
+  /// is room for the start alone.
   private var commandRoom: GhostexCommandRoom {
     GhostexCommandRoom(lines: maxLines, start: maxLines - 2, endOnOwnLine: true)
   }
