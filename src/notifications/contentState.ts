@@ -524,7 +524,7 @@ export function maskedContentState(
  * less than 2 minutes ago, over all given computers, without the finished threads of a coordinator
  * (`isFinishedThread`). `counts` hold every working and waiting agent (finished
  * excluded); `statusCounts` every agent session by the set's state as the widgets count, idle and the agents that
- * finished longer ago excluded; `moreCount` the candidates without a row, including one whose
+ * finished longer ago excluded; `moreCount` the counted ones without a row, including one whose
  * identifiers cannot be routed (outside the id pattern) or, neither approval nor question, whose start the summary does
  * not give: counted, never given a row. A session at rest that has an open question, is still blocked, or failed and is
  * unread has its row and is in `statusCounts`, but not in `counts`. The finished agents come from `memory`, which this
@@ -551,7 +551,7 @@ export function buildContentState(
 ): LiveActivityContentState {
   const candidates: Candidate[] = [];
   const counts = { working: 0, waiting: 0 };
-  /** The candidates per set state, as the widgets count. */
+  /** The candidates per set state, without the idle ones, as the widgets count. */
   const statusCounts: NonNullable<LiveActivityContentState['statusCounts']> = {};
   /** When each computer's summary was read. */
   const machinesRead = new Map<string, number>();
@@ -625,10 +625,16 @@ export function buildContentState(
   }
   const stale = staleMachines(machinesRead, machinesShown, now);
   const machinesWithRows = new Set([...machinesShown, ...machinesResting]).size;
-  for (const { status } of candidates) {
-    if (status !== 'idle') statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+  // One that waits for its quota is idle in the Sessions list: it has no number in the header and no row, and
+  // "+N more" stands only for sessions the header counts. Its computer still counts as shown (above).
+  const counted: Candidate[] = [];
+  for (const candidate of candidates) {
+    const { status } = candidate;
+    if (status === 'idle') continue;
+    statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+    counted.push(candidate);
   }
-  const rows = candidates
+  const rows = counted
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
     .sort(compareShown)
     .slice(0, MAX_ACTIVITY_ROWS)
@@ -651,7 +657,7 @@ export function buildContentState(
     updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
     counts,
     agents,
-    moreCount: candidates.length - agents.length,
+    moreCount: counted.length - agents.length,
     statusCounts,
   };
   if (stale.size > 0) {
