@@ -51,14 +51,7 @@ export type LiveActivityAgentState = 'working' | 'waiting' | 'finished';
  */
 export type BoardStatus = 'approval' | 'question' | 'error' | 'finished' | 'waiting' | 'working' | 'idle';
 /** The order of the dots; `finished` stands at `waiting` (`boardRank`). */
-const BOARD_STATUS_ORDER: readonly BoardStatus[] = [
-  'approval',
-  'question',
-  'error',
-  'waiting',
-  'working',
-  'idle',
-];
+const BOARD_STATUS_ORDER: readonly BoardStatus[] = ['approval', 'question', 'error', 'waiting', 'working', 'idle'];
 
 function boardRank(status: BoardStatus): number {
   return BOARD_STATUS_ORDER.indexOf(status === 'finished' ? 'waiting' : status);

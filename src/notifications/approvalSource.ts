@@ -394,10 +394,7 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       const now = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
       const answer = held(key, now, masks, unmasked);
       if (answer === null) continue;
-      next.set(
-        key,
-        unmasked && 'requestId' in answer ? { requestId: answer.requestId, answerable: false } : answer,
-      );
+      next.set(key, unmasked && 'requestId' in answer ? { requestId: answer.requestId, answerable: false } : answer);
     }
     const text = JSON.stringify([...next]);
     if (text === shown) return;

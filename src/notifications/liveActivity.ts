@@ -191,16 +191,7 @@ function syncLiveActivity(): void {
   const maskGeneration = wasmMaskGeneration();
   const approvals = currentApprovals();
   if (
-    sameInputs(
-      sources,
-      enabled,
-      showSessionNames,
-      hideProjectNames,
-      broadcastMode,
-      maskGeneration,
-      inFront,
-      approvals,
-    )
+    sameInputs(sources, enabled, showSessionNames, hideProjectNames, broadcastMode, maskGeneration, inFront, approvals)
   ) {
     return;
   }
