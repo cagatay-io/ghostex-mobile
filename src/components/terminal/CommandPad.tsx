@@ -104,6 +104,16 @@ const KEY_HIT_SLOPS: readonly Insets[] = Array.from({ length: COMMAND_PAD_KEY_CO
     bottom: row < 2 ? PAD_KEY_GAP / 2 : 0,
   };
 });
+/**
+ * How far a finger may slide off a pressed position before it lets go of it: React Native's own 20 pt (30 pt downwards)
+ * from the key's edge on every side. Pressable adds this to `KEY_HIT_SLOPS`, so their share is taken off again.
+ */
+const KEY_SLIDES: readonly Insets[] = KEY_HIT_SLOPS.map(({ left = 0, right = 0, top = 0, bottom = 0 }) => ({
+  left: 20 - left,
+  right: 20 - right,
+  top: 20 - top,
+  bottom: 30 - bottom,
+}));
 const MODIFIER_ORDER: readonly ExtraKeyModifier[] = ['ctrl', 'alt', 'shift'];
 /** The toggle's accessibility actions besides activating it. */
 const MOVE_ACTIONS = [
@@ -456,6 +466,7 @@ function CommandPad({
                 key={position}
                 padKey={padKey}
                 hitSlop={KEY_HIT_SLOPS[position]}
+                slide={KEY_SLIDES[position]}
                 input={input}
                 modifiers={modifiers}
                 upload={upload}
@@ -618,6 +629,8 @@ type PadKeyProps = {
   padKey: CommandPadKey;
   /** Its share of the gaps around it (`KEY_HIT_SLOPS`). */
   hitSlop: Insets;
+  /** How far past that a pressed finger may slide (`KEY_SLIDES`). */
+  slide: Insets;
   input: TerminalKeyInput;
   modifiers: ModifierState;
   upload: PadUpload & { uploading: boolean };
@@ -628,7 +641,7 @@ type PadKeyProps = {
  * One position. A key sends on touch-down (and repeats while held when it repeats); text, agent
  * hotkeys, Paste, Upload and modifier taps act on release; a held modifier locks.
  */
-function PadKey({ padKey, hitSlop, input, modifiers, upload, opaque }: PadKeyProps) {
+function PadKey({ padKey, hitSlop, slide, input, modifiers, upload, opaque }: PadKeyProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const { action } = padKey;
@@ -658,6 +671,7 @@ function PadKey({ padKey, hitSlop, input, modifiers, upload, opaque }: PadKeyPro
       disabled={!enabled}
       delayLongPress={MODIFIER_LONG_PRESS_MS}
       hitSlop={hitSlop}
+      pressRetentionOffset={slide}
       // Only the key's place, as with the ring buttons: a pressed key shrinks, and a view that shrinks is hit only where
       // it still is, so a quick second tap at the key's edge would go through to the pane under the pad.
       style={styles.keySlot}
