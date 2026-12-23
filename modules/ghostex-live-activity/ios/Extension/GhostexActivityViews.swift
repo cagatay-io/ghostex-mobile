@@ -647,15 +647,16 @@ struct ExpandedIsland {
   ///
   /// CDXC:LiveActivity 2026-12-23 WHY: The insets keep both ends clear of the round corner iOS cuts the island with (on an
   /// iPhone 18 Pro Max a circle of 36.5 pt, 5 pt outside the content): at 4 pt it cut the "e" of "+2 more". That needs
-  /// 6.1 pt, a computer's name that begins with a descender up to 10.7 pt ("jupiter"). One inset for both ends would cut
-  /// more of the long texts. The Duo's corner is not measured.
+  /// 6.1 pt, "+999 more" a little more than 6.5 pt, a computer's name that begins with a descender a little more than
+  /// 11 pt ("jupiter"). Both insets are whole pixels on a 3x screen. One inset for both ends would cut more of the long
+  /// texts. The Duo's corner is not measured.
   @ViewBuilder
   private func footer(_ plan: GhostexBoardPlan, hairline: Bool, otherwise: LockFooter.Kind? = nil) -> some View {
     let kind = LockFooter.kind(board: board, locked: false, controls: plan.controls) ?? otherwise
     if kind != nil || plan.moreCount > 0 {
       LockFooter(
         kind: kind, more: plan.moreCount, hairline: hairline, palette: palette, marginTop: 1, paddingTop: 0,
-        insets: duo ? (0, 0) : (11, 6.5), weight: .regular)
+        insets: duo ? (0, 0) : (11 + 1.0 / 3, 6 + 2.0 / 3), weight: .regular)
     }
   }
 
