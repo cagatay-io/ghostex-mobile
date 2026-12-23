@@ -252,7 +252,7 @@ export default function SessionLinksSheet({
   const allGuard = useAnswerGuard('worktrees', worktrees, visible);
   const rowGuard = useAnswerGuard('worktrees', worktrees, visible && !folded.includes('mergedWorktrees'));
   if (linksHidden || published === undefined) return null;
-  const links =sessionLinksWithoutRemoved(published, removing);
+  const links = sessionLinksWithoutRemoved(published, removing);
 
   const open = (url: string) => {
     if (openTarget !== 'external') onClose();
