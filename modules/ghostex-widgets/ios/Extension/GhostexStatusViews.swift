@@ -460,13 +460,20 @@ struct SmallBoard: View {
   /// Free between the command and the buttons' tap area, so that a tap on the command does not answer.
   private static let air: CGFloat = 13.3
 
+  /// The height between the name and the buttons' tap area.
+  private var textRoom: CGFloat {
+    let headerHeight: CGFloat = GhostexHeaderFit.smallTwoLine(board.countList) ? 37 : 22
+    return size.height - 8 - 6 - headerHeight - 5 - 13.5 - 3 - 44
+  }
+
   /// Command lines the card's text area holds between the header and the air above the buttons. One line always stands,
   /// so the smallest widget (141 pt) under a header of two lines keeps only 11.3 pt of air.
-  var maxLines: Int {
-    let headerHeight: CGFloat = GhostexHeaderFit.smallTwoLine(board.countList) ? 37 : 22
-    let commandRoom = size.height - 8 - 6 - headerHeight - 5 - 13.5 - 3 - Self.air - 44
-    return max(1, Int((commandRoom / 13).rounded(.down)))
-  }
+  var maxLines: Int { max(1, Int(((textRoom - Self.air) / 13).rounded(.down))) }
+
+  /// How far "Not sent" reaches into the buttons' tap area: it stands right under the last line of a full command, at the
+  /// same height under a shorter one, so that a tap on it does not answer. Only on the smallest widget under a header of
+  /// two lines a rest of it (1.7 pt) lies there.
+  private var failureReach: CGFloat { FailureLine.height - (textRoom - CGFloat(maxLines) * 13) }
 
   /// Part 1 of a long command: its start, the gap and the end on a line each. Where the card holds only two lines there
   /// is room for the start alone.
@@ -571,7 +578,7 @@ struct SmallBoard: View {
       if let partButton { partButton.frame(height: 13.5).padding(.top, 5) }
     }
     CardButtons(page: page, style: failed == nil ? .small : .smallFailed, palette: palette, actions: actions)
-      .failureLine(failed, reach: 8, palette: palette)
+      .failureLine(failed, reach: failureReach, palette: palette)
   }
 
   @ViewBuilder

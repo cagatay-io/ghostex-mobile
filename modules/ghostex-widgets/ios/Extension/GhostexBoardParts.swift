@@ -765,8 +765,8 @@ struct CardButtons: View {
   }
 }
 
-/// "Not sent: Approve" or "No reply: Deny", directly above a card's buttons. Only words: a tap on them counts for what
-/// lies under them.
+/// "Not sent: Approve" or "No reply: Deny", between a card's command and its buttons. Only words: a tap on them counts for
+/// what lies under them.
 struct FailureLine: View {
   static let height: CGFloat = 13
 
@@ -783,7 +783,8 @@ struct FailureLine: View {
 
 extension View {
   /// The `FailureLine` of `answer` behind a widget card's buttons, taking no room of its own: its last `reach` points
-  /// lie in the buttons' tap area, whose upper edge is empty. VoiceOver reads it before them.
+  /// lie in the buttons' tap area, whose upper edge is empty; below zero it ends that far above it. VoiceOver reads it
+  /// before the buttons.
   func failureLine(_ answer: GhostexTappedAnswer?, reach: CGFloat, palette: BoardPalette) -> some View {
     background(alignment: .topLeading) {
       if let answer {
