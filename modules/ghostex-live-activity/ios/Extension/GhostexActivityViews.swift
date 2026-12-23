@@ -121,7 +121,7 @@ struct ElapsedText: View {
   var hoursOnly = false
 
   private static let minutes = Date.ComponentsFormatStyle(style: .narrow, fields: [.hour, .minute])
-  static let hours =Date.ComponentsFormatStyle(style: .narrow, fields: [.hour])
+  static let hours = Date.ComponentsFormatStyle(style: .narrow, fields: [.hour])
 
   var body: some View {
     Group {
