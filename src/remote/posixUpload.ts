@@ -39,8 +39,12 @@ const MAX_PIECE_BYTES = 1024 * 1024;
 const MIN_PIECE_BYTES = 1024;
 /** The largest piece after one that got no answer. */
 const PIECE_AFTER_FAILURE_BYTES = 8 * 1024;
-/** Pieces are sized to take about this long, well inside `COMMAND_DEADLINE_MS`. */
+/** Pieces are sized so that their bytes take about this long. */
 const PIECE_TARGET_MS = 4_000;
+/** The bytes get less when the whole command would pass this, well inside `COMMAND_DEADLINE_MS` … */
+const COMMAND_TARGET_MS = 10_000;
+/** … but never less than this, or a computer that is slow to start a command would get hardly any bytes per command. */
+const PIECE_LEAST_MS = 1_500;
 /** How long one command may take; also how long a quiet link may stay unjudged (`TRANSFER_SILENCE_MS`). */
 const COMMAND_DEADLINE_MS = 15_000;
 /** An upload is given up after this long in front with nothing confirmed. */
@@ -180,6 +184,9 @@ class PieceUpload {
   private size = 0;
   private confirmed = 0;
   private piece = FIRST_PIECE_BYTES;
+  /** What one more byte takes, from the latest two pieces that differed in size, and the later one of them. */
+  private msPerByte = 0;
+  private measured = { count: 0, ms: 0 };
   /** When the latest piece left the phone. */
   private sentAt = 0;
   /** Earlier uploads the first piece's command clears away. */
@@ -347,12 +354,36 @@ class PieceUpload {
       // A full disk can end a piece without an error.
       if (!asking && gained <= 0) throw uploadRefused(exitCode);
       if (gained > 0) {
+        const ms = performance.now() - this.sentAt;
         // After an unanswered piece: that much of it fitted into the time since it was sent.
-        const perMs = gained / Math.max(asking ? 1_000 : 50, performance.now() - this.sentAt);
-        this.piece = pieceOf(Math.min(asking ? MAX_PIECE_BYTES : count * 4, perMs * PIECE_TARGET_MS));
+        this.piece = pieceOf(asking ? (gained / Math.max(1_000, ms)) * PIECE_TARGET_MS : this.nextPiece(count, ms));
       }
       asking = false;
     }
+  }
+
+  /**
+   * The size after a piece of `count` bytes that was confirmed in `ms`. A command also takes time that is not the
+   * line's: a busy computer needs seconds to start one, whatever its size. Sized by the whole time, pieces shrank to
+   * 1 KB there, and an upload took hours. Two pieces of different size show what the bytes alone take.
+   */
+  private nextPiece(count: number, ms: number): number {
+    const last = this.measured;
+    if (count > last.count * 1.15 || count < last.count / 1.15) {
+      this.msPerByte = (ms - last.ms) / (count - last.count);
+      this.measured = { count, ms };
+    } else if (ms > last.ms * 2) {
+      // The same size took twice as long: taken as a slower line; the next, smaller piece shows whether it was that.
+      this.msPerByte = ms / count;
+      this.measured = { count, ms };
+    } else {
+      // Pieces of one size show nothing new, so they grow until they do.
+      this.msPerByte *= 0.8;
+    }
+    const bytesMs = Math.max(50, this.msPerByte * count);
+    const room = Math.min(PIECE_TARGET_MS, Math.max(COMMAND_TARGET_MS - (ms - bytesMs), PIECE_LEAST_MS));
+    // The larger step only while even four times the whole command stays inside its deadline.
+    return count * Math.min(ms < 3_500 ? 4 : 2, room / bytesMs);
   }
 
   /** `count` bytes of the file from the confirmed length on, as base64. */
