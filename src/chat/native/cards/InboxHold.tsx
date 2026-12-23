@@ -120,6 +120,7 @@ export function InboxHoldArea({
     <GestureHandler.GestureDetector gesture={count}>
       <View
         collapsable={false}
+        style={styles.area}
         onTouchStart={({ target, nativeEvent }) => {
           if (typeof target === 'object') {
             for (const { identifier } of nativeEvent.changedTouches) touched.current.set(identifier, target);
@@ -152,6 +153,8 @@ export function InboxHoldArea({
 }
 
 const useStyles = themedStyles((P) => ({
+  // The list inside scrolls in what is left of it (WorkCards.tsx `dockColumn`).
+  area: { flexShrink: 1 },
   pillRow: { position: 'absolute', top: 6, left: 0, right: 0, alignItems: 'center' },
   pill: {
     height: 26,

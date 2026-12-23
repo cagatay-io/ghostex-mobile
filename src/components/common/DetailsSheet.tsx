@@ -6,11 +6,12 @@
 
 import { useMemo } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Masked } from '../../broadcast/Masked';
 import { useFoldSheetMaxHeight } from './foldAvoidance';
 import { useModalSafeArea } from './modalSafeArea';
+import SheetBackdrop from './SheetBackdrop';
 
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
@@ -36,10 +37,10 @@ export default function DetailsSheet({ visible, title, subtitle, entries, onClos
   useHoldAutoReload(visible, 'details');
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>
-        <Pressable
+      <View style={[styles.backdrop, safe.frame]}>
+        <SheetBackdrop onPress={onClose} hasCloseButton={false} />
+        <View
           style={[styles.sheet, safe.sheetFooter, foldMaxHeight !== undefined && { maxHeight: foldMaxHeight }]}
-          onPress={(event) => event.stopPropagation()}
         >
           <Text style={styles.title} numberOfLines={1}>
             <Masked text={title} />
@@ -59,8 +60,8 @@ export default function DetailsSheet({ visible, title, subtitle, entries, onClos
               </View>
             ))}
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

@@ -1235,7 +1235,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                       ) : null}
                       {isThreadWait && relayed === null && threadWaitPreview.length > 0 ? (
                         <Text style={[styles.cardLine, styles.threadWaitIndent]} numberOfLines={2}>
-                          <Masked text={threadWaitPreview} />
+                          <Masked text={threadWaitPreview} chat />
                         </Text>
                       ) : null}
                       {/* Folded card preview: first description line under the title when answers are
@@ -1262,7 +1262,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                           {line.length > 0 ? (
                             // A row's `note` is a key the chat core keeps real: masked where drawn.
                             <Text style={styles.cardLine}>
-                              <Masked text={line} />
+                              <Masked text={line} chat />
                             </Text>
                           ) : null}
                         </TextArea>
@@ -1351,7 +1351,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                               </>
                             ) : tags.length === 0 && !expanded ? (
                               <Text style={note.length > 0 ? styles.note : styles.noLinks} numberOfLines={1}>
-                                {note.length > 0 ? <Masked text={note} /> : 'No links yet'}
+                                {note.length > 0 ? <Masked text={note} chat /> : 'No links yet'}
                               </Text>
                             ) : null}
                             {(isThreadWait || answers.length > 0 || relayed !== null ? [] : shownTags).map(
