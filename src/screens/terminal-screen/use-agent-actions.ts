@@ -40,6 +40,7 @@ import {
   createAgentWithFirstInputDraft,
   machineAgents,
   projectTitle,
+  sessionRecord,
   stagedHandoffDraft,
 } from '../../chat/native/sessionShell';
 import type { GhostexSession } from '../../contract/mobileSummary';
@@ -457,12 +458,8 @@ export function useTerminalAgentActions({
    */
   const requestKillSession = useCallback((target: SessionMenuTarget): void => {
     const machine = machineRecordFor(target.machineId);
-    const session = useInventoryStore
-      .getState()
-      .inventoriesByMachineId[target.machineId]?.summary?.sessions.find(
-        (entry) => entry.sessionId === target.sessionId,
-      );
-    if (machine === null || session === undefined) return;
+    const session = sessionRecord(target.machineId, target.sessionId);
+    if (machine === null || session === null) return;
     const projectId = session.projectId.length > 0 ? session.projectId : undefined;
     void runSessionCommand(machine, killSessionCommand(session.sessionId, projectId, 'phone.terminalKill'), {
       closeWarmSessionId: session.sessionId,
