@@ -28,7 +28,7 @@ import { useSheetPresence } from '../../../components/common/useSheetPresence';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
 import { ChatInViewContext } from '../chatShown';
 import { Glyph } from './icons';
-import { PROSE_SIZE, themedStyles,useTranscriptTheme } from '../transcript/theme';
+import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 
 export type SheetProps = {
   visible: boolean;
