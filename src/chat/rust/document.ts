@@ -417,6 +417,9 @@ export type QuietStretch = {
   startedAt?: number;
   /** Starts open (Expand the last turn). */
   open?: boolean;
+  /** Opening it would show nothing: it has no arrow and stays shut (gx-chat-core `quiet_contents.rs`,
+   *  where the user's decision is). */
+  empty?: boolean;
   tail?: { row: number; turns: QuietTurnTail[] };
   /** The keys of the work item lines the line holds, drawn at the top of the opened line. */
   cards?: string[];
@@ -1234,11 +1237,10 @@ export type ComposerOverflow = { overflowed: string[]; optionsOverflowed: boolea
 
 /**
  * What the chat box row leaves out (Settings › Experience, gx-chat-core `composer/row.rs`): controls that sit in •••
- * (`folded`), no mode, no context ring, and why the terminal reads not ready while its button is off the row.
+ * (`folded`), no context ring, and why the terminal reads not ready while its button is off the row.
  */
 export type ComposerRow = {
   folded?: string[];
-  hideMode?: boolean;
   hideContextRing?: boolean;
   terminalIssue?: string;
 };

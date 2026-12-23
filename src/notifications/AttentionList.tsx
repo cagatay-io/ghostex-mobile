@@ -254,7 +254,7 @@ function RowContent({
   const rawBody = row.body ?? '';
   const rawSubtitle = subtitle ?? '';
   const maskInputs = useMemo(() => [rawTitle, rawBody, rawSubtitle], [rawBody, rawSubtitle, rawTitle]);
-  const maskText = useWasmMaskedTexts(maskInputs);
+  const maskText = useWasmMaskedTexts(maskInputs, { chat: true });
   const shownTitle = maskText(rawTitle);
   const shownBody = maskText(rawBody);
   const shownSubtitle = maskText(rawSubtitle);
@@ -403,7 +403,7 @@ const Row = memo(function Row({
     () => [feedRowTitle(row), row.body ?? '', feedRowMeta(row), row.removeDevice?.name ?? ''],
     [row],
   );
-  const maskText = useWasmMaskedTexts(labelInputs);
+  const maskText = useWasmMaskedTexts(labelInputs, { chat: true });
   return (
     <Pressable
       ref={ref}
