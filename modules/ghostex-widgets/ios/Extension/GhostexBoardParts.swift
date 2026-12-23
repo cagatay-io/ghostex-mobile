@@ -762,7 +762,8 @@ struct CardButtons: View {
   }
 }
 
-/// "Not sent: Approve" or "No reply: Deny", directly above a card's buttons.
+/// "Not sent: Approve" or "No reply: Deny", directly above a card's buttons. Only words: a tap on them counts for what
+/// lies under them.
 struct FailureLine: View {
   static let height: CGFloat = 13
 
@@ -773,6 +774,7 @@ struct FailureLine: View {
     BoardLine(
       "\(answer.word): \(answer.choice)", size: 11, weight: .semibold, lineHeight: Self.height, color: palette.failed)
       .gxTag("ab-failed")
+      .allowsHitTesting(false)
   }
 }
 

@@ -226,6 +226,8 @@ struct GridRowView: View {
   let time: RowTime
   let first: Bool
   let palette: BoardPalette
+  /// Free above the row and part of its link.
+  var airAbove: CGFloat = 0
 
   var body: some View {
     let idle = session.status == .idle
@@ -265,6 +267,8 @@ struct GridRowView: View {
     .frame(maxWidth: .infinity)
     .overlay(alignment: .top) { if !first { palette.line.frame(height: 1) } }
     .gxTag("row")
+    .padding(.top, airAbove)
+    .gxTag("row-link")
     .modifier(SessionLink(session: session))
   }
 }
@@ -272,6 +276,10 @@ struct GridRowView: View {
 /// A row opens its session, a question row its question card, and on an approval card the name with the command its
 /// session: a tap counts anywhere in it, also between the texts. Without a session to open (the file of the version
 /// before names none) it is one VoiceOver element too.
+///
+/// CDXC:Widgets 2026-12-23 WHY: Above and below a card's buttons the link reaches their tap area. In a strip that belonged
+/// to nothing iOS gave a tap up to 5 pt above "Deny" or "Approve" to the button (Lock Screen, iOS 27.2 simulator), so a
+/// tap meant for the command answered; where the link touches the buttons it got the tap from 1 pt on (expanded island).
 struct SessionLink: ViewModifier {
   let session: GhostexBoardSession
 
@@ -709,7 +717,7 @@ struct MediumBoard: View {
     let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
     let answer = session.answer
     let sending = answer?.state == .sending
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 0) {
       VStack(alignment: .leading, spacing: 2) {
         LineRowView(
           session: session,
@@ -722,9 +730,10 @@ struct MediumBoard: View {
           .opacity(sending ? palette.restingCommand : 1)
           .padding(.top, 1)
       }
+      // All the height above the buttons.
+      .frame(maxHeight: .infinity, alignment: .top)
       .gxTag("ab-link")
       .modifier(SessionLink(session: session))
-      Spacer(minLength: 0)
       CardButtons(page: page, style: .medium, palette: palette, actions: actions)
         .failureLine(sending ? nil : answer, reach: 2, palette: palette)
     }
@@ -775,8 +784,9 @@ struct LargeBoard: View {
         }, palette: palette)
         switch plan.page {
         case let .approval(session, _, _, part, _, below):
-          card(session, part: part, page: plan.page)
-          rowList(below, style: usage ? Self.belowCardUsage : Self.belowCard, grow: true)
+          card(session, part: part, page: plan.page, rowBelow: !below.isEmpty)
+          rowList(
+            below, style: usage ? Self.belowCardUsage : Self.belowCard, grow: true, airAbove: Self.airBelow)
         case let .rows(active, idle):
           rowList(active + idle, style: listStyle(rows: active.count + idle.count, pages: plan.pages.count), grow: true)
         case let .empty(idle):
@@ -818,7 +828,7 @@ struct LargeBoard: View {
     stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
 
   /// Free between the command and the buttons' tap area, and between that and the row below: enough that a tap on either
-  /// rarely answers. "Not sent" stands in the upper one.
+  /// rarely answers. Each belongs to the link beside it (`SessionLink`). "Not sent" stands in the upper one.
   private static let airAbove: CGFloat = 11
   private static let airBelow: CGFloat = 8
 
@@ -835,13 +845,15 @@ struct LargeBoard: View {
   }
 
   @ViewBuilder
-  private func rowList(_ sessions: [GhostexBoardSession], style: GridRowView.Style, grow: Bool) -> some View {
+  private func rowList(
+    _ sessions: [GhostexBoardSession], style: GridRowView.Style, grow: Bool, airAbove: CGFloat = 0
+  ) -> some View {
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         GridRowView(
           session: session, style: style,
           time: .text(session.since.map { "since \(BoardTime.clock($0))" }),
-          first: offset == 0, palette: palette)
+          first: offset == 0, palette: palette, airAbove: offset == 0 ? airAbove : 0)
       }
       if grow { Spacer(minLength: 0) }
     }
@@ -850,7 +862,7 @@ struct LargeBoard: View {
   }
 
   @ViewBuilder
-  private func card(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
+  private func card(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage, rowBelow: Bool) -> some View {
     let lines = CommandLayout.cardLines(session, part: part, size: 12, width: contentWidth, room: commandRoom)
     let answer = session.answer
     let sending = answer?.state == .sending
@@ -867,17 +879,16 @@ struct LargeBoard: View {
           .opacity(sending ? palette.restingCommand : 1)
           .padding(.top, 3)
       }
+      .padding(.bottom, Self.airAbove)
       .gxTag("ab-link")
       .modifier(SessionLink(session: session))
-      .padding(.bottom, Self.airAbove)
       CardButtons(page: page, style: .regular, palette: palette, actions: actions)
         .failureLine(sending ? nil : answer, reach: 3, palette: palette)
     }
     .padding(.top, 4)
-    // The last point is the hairline over the rows below.
-    .padding(.bottom, Self.airBelow - 1)
-    .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
-    .padding(.bottom, 1)
+    // The last point of the air below is the hairline over the rows; the air itself is the first row's, if there is one.
+    .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: Self.airBelow) }
+    .padding(.bottom, rowBelow ? 0 : Self.airBelow)
     .gxTag("ab")
   }
 

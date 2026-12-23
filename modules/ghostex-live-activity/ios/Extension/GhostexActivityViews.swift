@@ -432,9 +432,9 @@ struct ApprovalCardBody: View {
   let palette: BoardPalette
   let actions: BoardActions
   var topPadding: CGFloat = 0
-  /// Free between the command and the buttons' tap area, so that a tap on the command does not answer. "Not sent:
-  /// Approve" stands in it, so the card keeps its height; without it (the expanded island) "Not sent" stands beside the
-  /// name.
+  /// Free between the command and the buttons' tap area, so that a tap on the command does not answer; it opens the
+  /// session too (`SessionLink`). "Not sent: Approve" stands in it, so the card keeps its height; without it (the
+  /// expanded island) "Not sent" stands beside the name.
   var air: CGFloat = 0
   /// What the "Terminal view" card says in the command's place.
   var terminalHint = TerminalCard.hint
@@ -458,16 +458,16 @@ struct ApprovalCardBody: View {
           // A locked phone shows no command text; the plan offers no card there, this keeps it out of redaction too.
           .privacySensitive()
       }
+      .padding(.bottom, air)
       .gxTag("ab-link")
       .opens(session)
-      Color.clear
-        .frame(height: air)
-        .overlay(alignment: .bottomLeading) {
-          if let answer, !sending, air > 0 {
-            // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
-            FailureLine(answer: answer, palette: palette).fixedSize().offset(y: 3)
-          }
+      // Over the link, not in it: VoiceOver reads it as an element of its own.
+      .overlay(alignment: .bottomLeading) {
+        if let answer, !sending, air > 0 {
+          // Reaches 3 pt into the buttons' tap area, whose upper edge is empty.
+          FailureLine(answer: answer, palette: palette).fixedSize().offset(y: 3)
         }
+      }
       CardButtons(page: page, style: buttons, palette: palette, actions: actions)
     }
     .padding(.top, topPadding)

@@ -108,8 +108,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
   only where the words do not fit, and VoiceOver reads the words there. Dark, light and tinted palettes are the
   approved design's; StandBy and tinted mode remove the background (`containerBackground`).
 - Tapping a row opens its session (a "has a question" row opens the question), and so does the name or the command on
-  an approval card; the pager pages without opening the app (`GhostexWidgetPageIntent`, page kept in the App Group file
-  `widget-pager.json`). On iOS 16, which has no
+  an approval card, down to the tap area of its buttons (in the large widget the first row below reaches up to it, too),
+  so that a tap above or below "Deny" or "Approve" does not answer; the pager pages without opening the app
+  (`GhostexWidgetPageIntent`, page kept in the App Group file `widget-pager.json`). On iOS 16, which has no
   interactive widgets, nothing tappable is drawn: no pager and no X/N label, only the first page shows (the header
   still counts every session; the widget has no "+N more", so the rest is not named), approvals are "Needs you"
   rows, and old data says "Updated {time}" without "· Approvals paused".
