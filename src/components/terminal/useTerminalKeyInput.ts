@@ -2,10 +2,11 @@
  * The key bar and command pad's shared input for the shown session (`terminalKeyInput.ts`) wired to the native
  * module, platform haptics and the key haptics setting. Switching tabs starts with no armed modifier; the
  * native view's report that a software-keyboard key used a one-shot modifier clears it here too.
- * `useKeyPress`: a finger's press on a key of the pad or its Keys layer.
+ * `useKeyPress`: a finger's press on a key of the pad or its Keys layer; `useSwipeBackHold`: whether a finger is on the
+ * pad or a layer at all.
  */
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Platform, type GestureResponderEvent, type NativeTouchEvent } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -78,6 +79,49 @@ function landedHere({ nativeEvent }: GestureResponderEvent): TouchId[] {
   const landed = event.changedTouches.map((touch) => touch.identifier);
   if (event.targetTouches === undefined) return landed;
   return event.targetTouches.map((touch) => touch.identifier).filter((id) => landed.includes(id));
+}
+
+type TouchHandlers = Record<'onTouchStart' | 'onTouchEnd' | 'onTouchCancel', (event: GestureResponderEvent) => void>;
+
+/**
+ * Tells `onHold` while a finger is on what these handlers are given to: from the first finger down until the last one
+ * is up or its touch is cancelled. Told straight from the touch, without a render. A view that goes away under its
+ * finger never hears it lift, so after a render without that view the finger no longer counts; unmounting lets go too.
+ */
+export function useSwipeBackHold(onHold: (held: boolean) => void): TouchHandlers {
+  const fingers = useRef(new Map<TouchId, GestureResponderEvent['target']>());
+  const held = useRef(false);
+  const tell = useCallback((): void => {
+    const holds = fingers.current.size > 0;
+    if (holds === held.current) return;
+    held.current = holds;
+    onHold(holds);
+  }, [onHold]);
+  useLayoutEffect(() => {
+    for (const [id, target] of fingers.current) {
+      if (typeof target === 'object' && !target.isConnected) fingers.current.delete(id);
+    }
+    tell();
+  });
+  useLayoutEffect(
+    () => () => {
+      fingers.current.clear();
+      tell();
+    },
+    [tell],
+  );
+  const lift = (event: GestureResponderEvent): void => {
+    for (const { identifier } of event.nativeEvent.changedTouches) fingers.current.delete(identifier);
+    tell();
+  };
+  return {
+    onTouchStart: (event) => {
+      for (const id of landedHere(event)) fingers.current.set(id, event.target);
+      tell();
+    },
+    onTouchEnd: lift,
+    onTouchCancel: lift,
+  };
 }
 
 export type KeyPress = {
