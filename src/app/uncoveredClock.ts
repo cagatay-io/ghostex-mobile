@@ -1,6 +1,6 @@
 /**
  * Since when nothing has covered the app's screens, for what counts only while they are in sight (`AnswerGuard.tsx`).
- * They come in sight when the app is active again (`foregroundClock.ts`) and when the last sheet over them has closed
+ * They come in sight when the app is active again (`foregroundClock.ts`) and when a sheet over them has closed
  * (`reloadRestore.ts`). On `performance.now`, an elapsed-time clock, so a change of the device's clock does not move it.
  */
 
