@@ -19,6 +19,7 @@ import type { BackgroundPushResult } from '../../../src/notifications/background
 import { HOST_EVENT_KINDS } from '../../../src/notifications/events';
 import type { PermissionAdapter } from '../../../src/notifications/firstAsk';
 import type { NotificationCentre, NotificationData } from '../../../src/notifications/notify';
+import { parsePushScreenTarget } from '../../../src/notifications/screenTarget';
 import type { BackgroundPushPayload, GhostexPushModule, PushEnvironment, PushRoutingData } from './GhostexPush';
 
 /** The part of the native module the adapter uses; the real module or a fake. */
@@ -63,8 +64,8 @@ export function nativeNotificationCentre(
 }
 
 /**
- * The tap target of a notification's `data`: its computer and session, with the event kind, link and feed row when
- * it carries them; null when it names no computer or session.
+ * The tap target of a notification's `data`: its computer and session, with the event kind, link, feed row and
+ * waiting window when it carries them; null when it names no computer or session.
  */
 export function tapTarget(data: PushRoutingData | null): Partial<NotificationData> | null {
   if (data === null || typeof data.machineId !== 'string' || typeof data.sessionId !== 'string') return null;
@@ -72,12 +73,14 @@ export function tapTarget(data: PushRoutingData | null): Partial<NotificationDat
   // A thread's approval opens its coordinator, where the card is relayed (`openSessionId`,
   // CDXC:Notifications 2026-11-14 in server/src/worker_alerts.rs).
   const opens = typeof data.openSessionId === 'string' && data.openSessionId.length > 0 ? data.openSessionId : null;
+  const screenTarget = parsePushScreenTarget(data.screenTarget);
   return {
     machineId: data.machineId,
     sessionId: opens ?? data.sessionId,
     ...(kind !== undefined ? { kind } : {}),
     ...(typeof data.url === 'string' ? { url: data.url } : {}),
     ...(typeof data.notificationId === 'string' ? { notificationId: data.notificationId } : {}),
+    ...(screenTarget !== undefined ? { screenTarget } : {}),
   };
 }
 
