@@ -122,7 +122,6 @@ function SecretRequestCard({
   const open = isTrue(card, 'open');
   const busy = isTrue(card, 'busy');
   const declineLabel = str(card, 'declineLabel');
-  // Save sends only what is typed in this very card, so it needs no guard of its own.
   const guard = useAnswerGuard(`${id}:${open}`, [declineLabel]);
   useEffect(() => {
     if (!paste) return;
@@ -171,9 +170,10 @@ function SecretRequestCard({
     );
   }
   const canSave = !busy && secret.trim().length > 0;
-  const save = () => {
+  // Waits too: the field may still hold a value from before the card came back in sight.
+  const save = guard.press(() => {
     if (canSave) chat.dispatch({ type: 'answerSecretRequest', requestId: id, secret, name });
-  };
+  });
   const error = str(card, 'error');
   const keepRows: MenuRow[] = isTrue(card, 'keepChoice')
     ? arr(card.keepMenu)
@@ -296,7 +296,7 @@ function SecretRequestCard({
           onPress={guard.press(() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, decline: true }))}
         />,
         <ToneButton
-          key='save'
+          key={`save:${guard.key}`}
           kind='primary'
           icon='lock'
           label={str(card, 'saveLabel')}
