@@ -282,7 +282,9 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
     page.rows.length === 1 &&
     (obj(page.rows[0])?.accounts !== undefined || obj(page.rows[0])?.context !== undefined);
 
-  // The `confirm` row waiting for its second tap; any other tap in the sheet, or the sheet closing, ends it.
+  // The `confirm` row waiting for its second tap; any other tap in the sheet, or the sheet closing, ends it. Its key is
+  // what the row runs, not where it stands: when the rows change, the question must not pass to the one in its place
+  // (sessions-screen/sidebar-menu-view.tsx `confirmKey`, the other menus' same rule).
   const confirm = useConfirmInPlace(page !== null);
   const run = (command: MenuRow, keepOpen: boolean): void => {
     confirm.disarm();
@@ -338,7 +340,11 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
                 setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }]);
               }}
               confirm={confirm}
-              confirmKey={`${opened.map((step) => step.label).join('/')}:${index}`}
+              confirmKey={
+                isTrue(row, 'confirm')
+                  ? `${opened.map((step) => step.label).join('/')}:${JSON.stringify(row.command)}`
+                  : undefined
+              }
             />
           ))}
         </ScrollView>
