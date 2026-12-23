@@ -797,6 +797,8 @@ class ChatMachineLink {
       // Record the daemon's version & build identity (for logs, `noteServerVersion` and future cold-launch
       // fast-path verification).
       void probeServerHealth(forward.localPort, answer.authToken).then((health) => {
+        // The entry means another computer by now, and this one's version is not to stand beside its capabilities.
+        if (!samePairing(this.machine.id, epoch)) return;
         if (health !== null && health.status === 200 && health.version !== null) {
           // The first version read stands: a later one that differs is a change.
           endpoint.version ??= health.version;

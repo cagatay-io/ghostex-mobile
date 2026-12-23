@@ -259,6 +259,7 @@ type Answer = { status: AppUpdateStatus } | { error: string };
 
 /** One `/api/appUpdate*` request through the computer's gxserver forward. */
 async function request(machine: MachineConnectionTarget, method: string, params: unknown): Promise<Answer> {
+  const epoch = pairingEpoch(machine.id);
   const link = chatMachineLink(machine);
   const route = await link.routeOrRepair();
   // A computer without the endpoint handshake predates these endpoints too.
@@ -275,7 +276,7 @@ async function request(machine: MachineConnectionTarget, method: string, params:
   if (typeof status !== 'object' || status === null) return { error: 'The computer sent an unreadable update status.' };
   // After an update no request failed on, only this version tells the link to ask what the new Ghostex offers.
   const version = 'version' in status ? text(status.version) : null;
-  if (version !== null) link.noteServerVersion(version);
+  if (version !== null && samePairing(machine.id, epoch)) link.noteServerVersion(version);
   return { status: status as AppUpdateStatus };
 }
 

@@ -46,7 +46,7 @@ import {
 } from './connectionHealthModel';
 import { readEasyConnectPath, type EasyConnectPath } from './easyConnectPathModel';
 import { useMachineRoutes } from './easyConnectRoute';
-import { onPairingChanged } from './pairingEpoch';
+import { onPairingChanged, pairingEpoch, samePairing } from './pairingEpoch';
 import { machineDisplayLabel, useMachinesStore, type MachineRecord } from './store';
 
 const CHECK_EVERY_MS = 15_000;
@@ -174,6 +174,7 @@ function healthVersion(answer: string): string | null {
 }
 
 async function roundTrip(machine: MachineRecord): Promise<number | null> {
+  const epoch = pairingEpoch(machine.id);
   const link = chatMachineLink(machine);
   const route = link.current();
   try {
@@ -185,7 +186,8 @@ async function roundTrip(machine: MachineRecord): Promise<number | null> {
         const response = await fetch(`http://127.0.0.1:${localPort}/api/health`, { signal });
         answered.text = await response.text();
       });
-      if (answered.text === undefined) return ms;
+      // An answer of the computer the entry meant before says nothing about the one it means now.
+      if (answered.text === undefined || !samePairing(machine.id, epoch)) return ms;
       const version = healthVersion(answered.text);
       if (version !== null) link.noteServerVersion(version);
       // An update of this computer goes unnoticed meanwhile, so the log says why.
