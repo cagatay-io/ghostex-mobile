@@ -372,6 +372,10 @@ class PieceUpload {
     if (count > last.count * 1.15 || count < last.count / 1.15) {
       this.msPerByte = (ms - last.ms) / (count - last.count);
       this.measured = { count, ms };
+      // A smaller piece that was hardly faster: the line became slower, or the computer takes most of the time. Taken
+      // as bytes that cost nothing, the next piece doubled, and a line that had become slow was busy with it for a minute.
+      // Not right after the first piece: there it is how a slow computer shows, and the pieces are still small.
+      if (count < last.count && ms > last.ms * 0.8 && last.count > FIRST_PIECE_BYTES) return count;
     } else if (ms > last.ms * 2) {
       // The same size took twice as long: taken as a slower line; the next, smaller piece shows whether it was that.
       this.msPerByte = ms / count;
