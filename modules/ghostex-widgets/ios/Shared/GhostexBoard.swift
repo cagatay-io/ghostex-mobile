@@ -506,15 +506,17 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   /// `terminalCards`: the surface shows the "Terminal view" card (an approved picture of it exists for the surface as
   /// drawn); without it such an approval stays a "Needs you" row, as before.
   /// `rowsBelow(session)`: how many whole rows the large widget has room for under that approval's card.
+  /// `smallRows`: the small widget's rows on an only page, and on each of several.
   public init(
     board: GhostexBoard, surface: GhostexSurface, place: GhostexPlace, controls: Bool, terminalCards: Bool = false,
-    parts: (String) -> Int = { _ in 1 }, rowsBelow: (GhostexBoardSession) -> Int = { _ in .max }
+    parts: (String) -> Int = { _ in 1 }, rowsBelow: (GhostexBoardSession) -> Int = { _ in .max },
+    smallRows: (only: Int, paged: Int) = (4, 3)
   ) {
     self.surface = surface
     self.controls = controls
     var pages = Self.pages(
       board: board, surface: surface, controls: controls, terminalCards: terminalCards, parts: parts,
-      rowsBelow: rowsBelow)
+      rowsBelow: rowsBelow, smallRows: smallRows)
     // The sessions without a row are named on a list page: after the last card when no list page follows it.
     if board.moreCount > 0, case .approval? = pages.last { pages.append(.rows(active: [], idle: [])) }
     var more = board.moreCount
@@ -556,6 +558,16 @@ public struct GhostexBoardPlan: Hashable, Sendable {
       return index
     }
     return 0
+  }
+
+  /// The pager of every page, also the one a later part of the only approval has: a header fitted to all of them stays
+  /// the same from page to page.
+  public var everyPager: [GhostexPager] {
+    var pages = pages
+    if pages.count == 1, case let .approval(session, index, count, _, parts, below) = pages[0], parts > 1 {
+      pages[0] = .approval(session, index: index, of: count, part: 1, parts: parts, below: below)
+    }
+    return pages.indices.compactMap { Self.pager(pages, at: $0, surface: surface) }
   }
 
   /// ‹ and › step from approval to approval and then through the list. From a later part of a command ‹ leads to its
@@ -604,7 +616,7 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   // swiftlint:disable:next cyclomatic_complexity function_body_length
   static func pages(
     board: GhostexBoard, surface: GhostexSurface, controls: Bool, terminalCards: Bool, parts: (String) -> Int,
-    rowsBelow: (GhostexBoardSession) -> Int
+    rowsBelow: (GhostexBoardSession) -> Int, smallRows: (only: Int, paged: Int)
   ) -> [GhostexBoardPage] {
     let active = board.active
     let idle = board.idle
@@ -637,10 +649,10 @@ public struct GhostexBoardPlan: Hashable, Sendable {
     switch surface {
     case .small:
       if active.isEmpty { return [counted ? .rows(active: [], idle: []) : .empty(idle: [])] }
-      if !cards.isEmpty { return cardPages() + chunks(rest, 3).map { .rows(active: $0, idle: []) } }
-      if active.count == 1 { return [.rows(active: active, idle: Array(idle.prefix(3)))] }
-      if active.count <= 4 { return [.rows(active: active, idle: [])] }
-      return chunks(active, 3).map { .rows(active: $0, idle: []) }
+      if !cards.isEmpty { return cardPages() + chunks(rest, smallRows.paged).map { .rows(active: $0, idle: []) } }
+      if active.count == 1 { return [.rows(active: active, idle: Array(idle.prefix(smallRows.only - 1)))] }
+      if active.count <= smallRows.only { return [.rows(active: active, idle: [])] }
+      return chunks(active, smallRows.paged).map { .rows(active: $0, idle: []) }
 
     case .medium:
       if active.isEmpty {
@@ -805,11 +817,6 @@ public enum GhostexHeaderFit {
   ) -> Double? {
     let groups = counts.reduce(0) { $0 + 10 + textWidth("\($1.count)", size: fontSize, bold: true) }
     return [6.0, 4.0].first { groups + $0 * Double(max(0, counts.count - 1)) <= room }
-  }
-
-  /// The small widget's one exception: all five groups two-digit split the header into two lines.
-  public static func smallTwoLine(_ counts: [GhostexCountGroup]) -> Bool {
-    counts.count == 5 && counts.allSatisfy { $0.count >= 10 }
   }
 
   /// Whether a Lock Screen row keeps its project beside the name. The app's preview of the card draws by the same rule

@@ -454,47 +454,68 @@ struct SmallBoard: View {
   let palette: BoardPalette
   let actions: BoardActions
   @Environment(\.boardTerminalCards) private var terminalCards
+  @Environment(\.displayScale) private var displayScale
 
   private var contentWidth: CGFloat { size.width - 18 }
 
   /// Free between the command and the buttons' tap area, so that a tap on the command does not answer.
   private static let air: CGFloat = 13.3
 
+  /// The height under the header.
+  private func pageRoom(twoLine: Bool) -> CGFloat { size.height - 8 - 6 - (twoLine ? 37 : 22) }
+
   /// The height between the name and the buttons' tap area.
-  private var textRoom: CGFloat {
-    let headerHeight: CGFloat = GhostexHeaderFit.smallTwoLine(board.countList) ? 37 : 22
-    return size.height - 8 - 6 - headerHeight - 5 - 13.5 - 3 - 44
-  }
+  private func textRoom(twoLine: Bool) -> CGFloat { pageRoom(twoLine: twoLine) - 5 - 13.5 - 3 - 44 }
 
   /// Command lines the card's text area holds between the header and the air above the buttons. One line always stands,
   /// so the smallest widget (141 pt) under a header of two lines keeps only 11.3 pt of air.
-  var maxLines: Int { max(1, Int(((textRoom - Self.air) / 13).rounded(.down))) }
+  private func maxLines(twoLine: Bool) -> Int {
+    max(1, Int(((textRoom(twoLine: twoLine) - Self.air) / 13).rounded(.down)))
+  }
 
   /// How far "Not sent" reaches into the buttons' tap area: it stands right under the last line of a full command, at the
   /// same height under a shorter one, so that a tap on it does not answer. Only on the smallest widget under a header of
   /// two lines a rest of it (1.7 pt) lies there.
-  private var failureReach: CGFloat { FailureLine.height - (textRoom - CGFloat(maxLines) * 13) }
+  private func failureReach(twoLine: Bool) -> CGFloat {
+    FailureLine.height - (textRoom(twoLine: twoLine) - CGFloat(maxLines(twoLine: twoLine)) * 13)
+  }
 
   /// Part 1 of a long command: its start, the gap and the end on a line each. Where the card holds only two lines there
   /// is room for the start alone.
-  private var commandRoom: GhostexCommandRoom {
-    GhostexCommandRoom(lines: maxLines, start: maxLines - 2, endOnOwnLine: true)
+  private func commandRoom(twoLine: Bool) -> GhostexCommandRoom {
+    let lines = maxLines(twoLine: twoLine)
+    return GhostexCommandRoom(lines: lines, start: lines - 2, endOnOwnLine: true)
   }
 
-  var plan: GhostexBoardPlan {
-    let room = commandRoom
+  /// The rows of the list: under a header of two lines only those that stand there whole, above the line that says when
+  /// old data was read.
+  private func listRows(twoLine: Bool) -> (only: Int, paged: Int) {
+    guard twoLine else { return (4, 3) }
+    let room = pageRoom(twoLine: true) - (footer == nil ? 0 : 14)
+    return (min(4, Int(room / rowHeight(paged: false))), min(3, Int(room / rowHeight(paged: true))))
+  }
+
+  private func plan(twoLine: Bool) -> GhostexBoardPlan {
+    let room = commandRoom(twoLine: twoLine)
     let width = contentWidth
     return GhostexBoardPlan(
-      board: board, surface: .small, place: place, controls: actions.controls, terminalCards: terminalCards
-    ) { command in
-      CommandLayout.parts(command, size: 11, width: width, room: room).count
-    }
+      board: board, surface: .small, place: place, controls: actions.controls, terminalCards: terminalCards,
+      parts: { CommandLayout.parts($0, size: 11, width: width, room: room).count },
+      smallRows: listRows(twoLine: twoLine))
+  }
+
+  /// The pages, and whether the header takes two lines: only where its numbers alone do not fit beside the arrows, so
+  /// that none is missing. Judged by the widest arrows any page has under one line, so it is the same on every page.
+  private var layout: (plan: GhostexBoardPlan, twoLine: Bool) {
+    let plan = plan(twoLine: false)
+    let arrows = plan.everyPager.map { PagerView.width($0, style: .small, scale: displayScale) + 3 }.max() ?? 0
+    let numbers = HeaderCounts.numbersWidth(board.countList, style: .small, scale: displayScale)
+    return numbers > contentWidth - 12 - 3 - arrows ? (self.plan(twoLine: true), true) : (plan, false)
   }
 
   var body: some View {
     let counts = board.countList
-    let twoLine = GhostexHeaderFit.smallTwoLine(counts)
-    let plan = plan
+    let (plan, twoLine) = layout
     if case .empty = plan.page {
       VStack(spacing: 0) {
         WidgetHeader(height: 22, gap: 5, logo: 16, border: false, pager: nil, left: { EmptyView() }, palette: palette)
@@ -527,7 +548,7 @@ struct SmallBoard: View {
         }
         switch plan.page {
         case let .approval(session, _, _, part, _, _):
-          approval(session, part: part, page: plan.page)
+          approval(session, part: part, page: plan.page, twoLine: twoLine)
         case let .rows(active, idle):
           rows(active + idle, paged: pager != nil)
         case .empty:
@@ -540,15 +561,18 @@ struct SmallBoard: View {
     }
   }
 
+  /// The numbers on their own line: 4 pt apart, 3 pt where only that fits.
   private var twoLineCounts: CountStyle {
     var style = CountStyle.small
     style.gapNumbers = 4
-    return style
+    let fits = HeaderCounts.numbersWidth(board.countList, style: style, scale: displayScale) <= contentWidth
+    return fits ? style : .small
   }
 
   @ViewBuilder
-  private func approval(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage) -> some View {
-    let lines = CommandLayout.cardLines(session, part: part, size: 11, width: contentWidth, room: commandRoom)
+  private func approval(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage, twoLine: Bool) -> some View {
+    let lines = CommandLayout.cardLines(
+      session, part: part, size: 11, width: contentWidth, room: commandRoom(twoLine: twoLine))
     let sending = session.answer.flatMap { $0.state == .sending ? $0 : nil }
     let failed = sending == nil ? session.answer : nil
     // "Sending…" takes the place of the button that reads on.
@@ -578,15 +602,16 @@ struct SmallBoard: View {
       if let partButton { partButton.frame(height: 13.5).padding(.top, 5) }
     }
     CardButtons(page: page, style: failed == nil ? .small : .smallFailed, palette: palette, actions: actions)
-      .failureLine(failed, reach: failureReach, palette: palette)
+      .failureLine(failed, reach: failureReach(twoLine: twoLine), palette: palette)
   }
+
+  /// Old data on one page (up to 4 rows) packs the rows to 27 pt; on several pages they keep 29 pt with tighter lines.
+  private func rowHeight(paged: Bool) -> CGFloat { board.approvalsPaused && !paged ? 27 : 29 }
 
   @ViewBuilder
   private func rows(_ sessions: [GhostexBoardSession], paged: Bool) -> some View {
-    let stale = board.approvalsPaused
-    // Old data on one page (up to 4 rows) packs the rows to 27 pt; on several pages they keep 29 pt with tighter lines.
-    let height: CGFloat = stale && !paged ? 27 : 29
-    let tight = stale && paged
+    let height = rowHeight(paged: paged)
+    let tight = board.approvalsPaused && paged
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         smallRow(session, first: offset == 0, height: height, tight: tight)
@@ -598,10 +623,12 @@ struct SmallBoard: View {
     updatedLine
   }
 
-  /// When old data was read; nothing while it is current.
+  /// When old data was read; nil while it is current.
+  private var footer: String? { BoardTime.staleFooter(board, controls: actions.controls, compact: true) }
+
   @ViewBuilder
   private var updatedLine: some View {
-    if let footer = BoardTime.staleFooter(board, controls: actions.controls, compact: true) {
+    if let footer {
       BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
         .gxTag("upd")
         .frame(maxWidth: .infinity, alignment: .leading)

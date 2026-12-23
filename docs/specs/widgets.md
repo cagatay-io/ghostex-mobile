@@ -107,6 +107,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
 - Colour never carries meaning alone: in a row every state dot comes with its word; the head shows dots with their numbers
   only where the words do not fit, and VoiceOver reads the words there. Dark, light and tinted palettes are the
   approved design's; StandBy and tinted mode remove the background (`containerBackground`).
+- In the small widget the numbers take a line of their own, below the mark and the pager, where they do not fit beside
+  the widest pager any of its pages has. The head is then 15 pt higher on every page: a command has a line less, on some
+  sizes two, and a list page only the rows that stand there whole, the others on the next page.
 - Tapping a row opens its session (a "has a question" row opens the question), and so does the name or the command on
   an approval card, down to the tap area of its buttons (in the large widget the first row below reaches up to it, too),
   so that a tap above or below "Deny" or "Approve" does not answer; the pager pages without opening the app

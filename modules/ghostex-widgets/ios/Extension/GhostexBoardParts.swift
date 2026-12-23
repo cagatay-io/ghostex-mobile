@@ -395,6 +395,19 @@ struct HeaderCounts: View {
   private func number(_ count: Int) -> some View {
     BoardLine("\(count)", size: style.size, weight: .bold, lineHeight: style.lineHeight, color: palette.text).fixedSize()
   }
+
+  /// The width of the numbers alone, as `line(words: false)` draws them.
+  static func numbersWidth(_ counts: [GhostexCountGroup], style: CountStyle, scale: CGFloat) -> CGFloat {
+    let font = UIFont.monospacedDigitSystemFont(ofSize: style.size, weight: .bold)
+    return counts.reduce(style.gapNumbers * CGFloat(max(0, counts.count - 1))) {
+      $0 + style.dot + style.innerGap + drawnWidth("\($1.count)", font: font, scale: scale)
+    }
+  }
+}
+
+/// The room a line of text takes: SwiftUI rounds it up to whole pixels.
+private func drawnWidth(_ text: String, font: UIFont, scale: CGFloat) -> CGFloat {
+  ((text as NSString).size(withAttributes: [.font: font]).width * scale).rounded(.up) / scale
 }
 
 /// "No agent is working or waiting." with today's check in a circle.
@@ -522,6 +535,16 @@ struct PagerView: View {
     }
     .fixedSize()
     .gxTag("wpager")
+  }
+
+  /// The width `pager` is drawn with where its arrows are.
+  static func width(_ pager: GhostexPager, style: PagerStyle, scale: CGFloat) -> CGFloat {
+    let arrows = 2 * style.slot.width + style.gap
+    guard let label = pager.label else { return arrows }
+    let font = style.tabularLabel
+      ? UIFont.monospacedDigitSystemFont(ofSize: style.labelSize, weight: .semibold)
+      : UIFont.systemFont(ofSize: style.labelSize, weight: .semibold)
+    return drawnWidth(label, font: font, scale: scale) + 1 + style.gap + arrows
   }
 
   private func slot(_ glyph: String, _ step: GhostexPager.Step?, tap: CGSize, alignment: Alignment, name: String)
