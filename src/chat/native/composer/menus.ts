@@ -387,6 +387,26 @@ const FOUR_TILE_MAKE: SessionMenuMake<MenuRow> = {
   }),
 };
 
+/**
+ * CDXC:ContextMenus 2026-12-23 WHY: beside a second pane and in the side bar the header's menu keeps Files, Changes and
+ * New Terminal, so Search would stand alone in a row of tiles with three empty places. It is then the last of the
+ * chat's own rows, under its full name, and that row of tiles goes. `filled`: whether a place has a row right now.
+ */
+function withoutLoneSearch(layout: SessionMenuLayout, filled: (id: string) => boolean): SessionMenuLayout {
+  const search = 'searchConversation';
+  const nodes = layout.spots.phoneChat ?? [];
+  const lone = nodes.findIndex(
+    (node) => 'tiles' in node && node.tiles.includes(search) && !node.tiles.some((id) => id !== search && filled(id)),
+  );
+  if (lone < 0) return layout;
+  const rows = nodes.filter((_, index) => index !== lone);
+  const line = rows.findIndex((node) => 'separator' in node);
+  return {
+    ...layout,
+    spots: { ...layout.spots, phoneChat: [...rows.slice(0, line), { row: search }, ...rows.slice(line)] },
+  };
+}
+
 /** The places the chat fills from the long-press menu's builders, for its session (`MoreActionsInput.sessionRows`). */
 const SHARED_PLACES = new Set([
   'coordinator',
@@ -665,7 +685,8 @@ export function moreActionsRows({
         return [];
     }
   };
-  return assembleSessionMenu(layout, 'phoneChat', fill, attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE);
+  const list = withoutLoneSearch(layout, (id) => fill(id).length > 0);
+  return assembleSessionMenu(list, 'phoneChat', fill, attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE);
 }
 
 /**
