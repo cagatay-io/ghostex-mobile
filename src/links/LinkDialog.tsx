@@ -14,6 +14,7 @@ import { createPromptDialogStyles } from '../components/common/PromptDialog';
 import { useFoldCardPlacement } from '../components/common/foldAvoidance';
 import KeyboardAvoidingContainer from '../components/common/keyboard/KeyboardAvoidingContainer';
 import KeyboardAwareScrollView from '../components/common/keyboard/KeyboardAwareScrollView';
+import SheetBackdrop from '../components/common/SheetBackdrop';
 import { WorldGlyph } from '../components/sessions/icons';
 import { LinksCopy } from '../copy';
 import { GhostexRadii, GhostexStrokeWidth } from '../theme/palette';
@@ -98,8 +99,9 @@ export default function LinkDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingContainer safeAreaTop style={styles.keyboardFill}>
-        <Pressable style={[styles.backdrop, placement.style]} onPress={onCancel}>
-          <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+        <View style={[styles.backdrop, placement.style]}>
+          <SheetBackdrop onPress={onCancel} hasCloseButton />
+          <View style={styles.card} onLayout={placement.onCardLayout}>
             <KeyboardAwareScrollView bounces={false} contentContainerStyle={styles.cardContent}>
               <Text style={styles.title}>{editing ? LinksCopy.editTitle : LinksCopy.addTitle}</Text>
               <Text style={styles.body}>{editing ? LinksCopy.editBody : LinksCopy.addBody}</Text>
@@ -276,8 +278,8 @@ export default function LinkDialog({
                 </Pressable>
               </View>
             </KeyboardAwareScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
     </Modal>
   );

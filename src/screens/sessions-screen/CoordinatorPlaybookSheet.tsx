@@ -10,11 +10,12 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import Modal from '../../components/common/AppModal';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 import { useFoldCardPlacement } from '../../components/common/foldAvoidance';
+import SheetBackdrop from '../../components/common/SheetBackdrop';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { coordinatorGuideCommand } from '../../commands/ghostexCli';
 import { GhostexStrokeWidth } from '../../theme/palette';
@@ -71,8 +72,9 @@ export default function CoordinatorPlaybookSheet({ load, computer, onClose }: Co
   const placement = useFoldCardPlacement({ avoidsKeyboard: false });
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, safe.cardPadding(24), placement.style]} onPress={onClose}>
-        <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+      <View style={[styles.backdrop, safe.cardPadding(24), placement.style]}>
+        <SheetBackdrop onPress={onClose} hasCloseButton />
+        <View style={styles.card} onLayout={placement.onCardLayout}>
           <Text style={styles.title}>Coordinator playbook</Text>
           <Text style={styles.body}>
             What this coordinator follows: Ghostex&apos;s playbook and your reply format, then your overrides, which it
@@ -89,7 +91,7 @@ export default function CoordinatorPlaybookSheet({ load, computer, onClose }: Co
           {guide !== null ? (
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
               <Text selectable style={styles.guide}>
-                {guide.length > 0 ? <Masked text={guide} /> : `No playbook came from ${computer}.`}
+                {guide.length > 0 ? <Masked text={guide} chat /> : `No playbook came from ${computer}.`}
               </Text>
             </ScrollView>
           ) : null}
@@ -100,8 +102,8 @@ export default function CoordinatorPlaybookSheet({ load, computer, onClose }: Co
           >
             <Text style={styles.closeLabel}>Close</Text>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
