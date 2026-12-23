@@ -213,13 +213,15 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
         const recommended = isTrue(answer, 'recommended');
         const busy = isTrue(answer, 'busy');
         const command = obj(answer.command);
+        const opens = answersNothing(command);
+        const send = () => command !== null && dispatch(command as never);
         return (
           <Pressable
-            key={`${index}:${guard.key}`}
+            key={opens ? `opens:${index}` : `answer:${index}:${guard.key}`}
             accessibilityRole="button"
             accessibilityLabel={recommended ? `${label}, Recommended` : label}
             disabled={busy}
-            onPress={guard.press(() => command !== null && dispatch(command as never))}
+            onPress={opens ? send : guard.press(send)}
             style={({ pressed }) => [
               styles.answer,
               { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill, opacity: busy ? 0.5 : 1 },
