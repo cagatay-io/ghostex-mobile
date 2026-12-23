@@ -828,6 +828,11 @@ export class RustChatHost {
       if (action.type === 'loadPageThumbnail' && (action.theme === 'dark' || action.theme === 'light')) {
         this.pageThumbnailRequestedTheme.set(action.pageId.toLowerCase(), action.theme);
       }
+      // Try again on a picture that could not be read: it is loading until the core answers.
+      if (action.type === 'loadImage' && this.state.images[action.path]?.status === 'failed') {
+        const { [action.path]: _failed, ...images } = this.state.images;
+        this.update({ images });
+      }
       this.enqueue({ type: 'action', action });
     }
   }
@@ -2216,7 +2221,7 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
 /**
  * The host of a chat that is open now (a mounted chat screen holds it), or null; unlike
  * {@link acquireRustChatHost} it never starts one. For text another screen adds to that chat's draft (Files'
- * Add to Session Context): a host started for that alone would close again before the draft reached the computer.
+ * Reference in Session): a host started for that alone would close again before the draft reached the computer.
  */
 export function openRustChatHost(machineId: string, projectId: string, sessionId: string): RustChatHost | null {
   return hosts.get(hostKey(machineId, projectId, sessionId))?.host ?? null;

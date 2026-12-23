@@ -417,6 +417,9 @@ export type QuietStretch = {
   startedAt?: number;
   /** Starts open (Expand the last turn). */
   open?: boolean;
+  /** Opening it would show nothing: it has no arrow and stays shut (gx-chat-core `quiet_contents.rs`,
+   *  where the user's decision is). */
+  empty?: boolean;
   tail?: { row: number; turns: QuietTurnTail[] };
   /** The keys of the work item lines the line holds, drawn at the top of the opened line. */
   cards?: string[];
@@ -1234,11 +1237,10 @@ export type ComposerOverflow = { overflowed: string[]; optionsOverflowed: boolea
 
 /**
  * What the chat box row leaves out (Settings › Experience, gx-chat-core `composer/row.rs`): controls that sit in •••
- * (`folded`), no mode, no context ring, and why the terminal reads not ready while its button is off the row.
+ * (`folded`), no context ring, and why the terminal reads not ready while its button is off the row.
  */
 export type ComposerRow = {
   folded?: string[];
-  hideMode?: boolean;
   hideContextRing?: boolean;
   terminalIssue?: string;
 };
@@ -1465,6 +1467,8 @@ export type SentHistoryItem = {
   referenceLink?: string | null;
   /** Reference in chat's inline pill, for a numbered message of the main chat. */
   referencePill?: string | null;
+  /** From before the chat's agent, project or computer last changed: it can't be rewound to. */
+  beforeChange?: boolean;
 };
 
 export type SentHistoryState = {
@@ -1555,6 +1559,8 @@ export type WherePill = {
     rows: { [key: string]: unknown }[];
     create?: { from: string; command: { [key: string]: unknown } } | null;
   } | null;
+  /** The chat can go to another project or computer from here (gx-chat-core `extras/chat_move.rs`). */
+  movable?: boolean;
   ariaLabel: string;
   /** The details: the project and computer as the header, then one row per other fact. */
   card: { title: string; subtitle: string; rows: WherePillRow[]; icon?: 'folder' | 'mainHub' | string };
