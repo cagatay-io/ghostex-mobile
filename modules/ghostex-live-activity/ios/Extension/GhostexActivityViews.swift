@@ -1061,11 +1061,11 @@ struct IslandPlaceSize: Equatable {
   let number: CGFloat
   let dot: CGFloat
 
-  /// By the digits of the longest number the two places draw. `stacked`: a place holds two groups; then the largest
-  /// size on a 0.5 pt grid at which two groups of that many digits (dot, bold system font with proportional digits)
-  /// stay inside its 28 pt circle, measured on the numbers of that length whose ink reaches farthest (the widest, and
-  /// those of one repeated digit such as 888). A place with one group has room for more: its numbers grow to about the
-  /// size of the clock beside the island, and the dot grows with them, so its colour stays as easy to see.
+  /// By the digits of the longest number the two places draw. `stacked`: a place holds two groups; then the sizes
+  /// stay as they were before a single group's numbers grew. Two groups of that many digits (dot, bold system font with
+  /// proportional digits) stay inside its 28 pt circle at them; they are not the largest that would. A place with one
+  /// group has room for more: its numbers grow to about the size of the clock beside the island, and the dot grows with
+  /// them, so its colour stays as easy to see.
   init(digits: Int, stacked: Bool) {
     let two: CGFloat
     let one: CGFloat
