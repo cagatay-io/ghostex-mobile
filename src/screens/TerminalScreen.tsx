@@ -1329,7 +1329,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
   // A second tap on the button that changed the band's row (Chat view, Panes) lands on the tab that lies there now,
   // often on its ×, so the × waits a moment. No other phone's row changes under a finger: the × closes at once there.
-  // A header that only moves between the top and the band (a turn, the first bar report) keeps its row, so no wait.
+  // A header that only moves between the top and the band (a turn, the first bar report) starts no wait. A change of
+  // view at the top does, though both views draw the same row there: turned into the band within the 0.4 s, the × still
+  // waits.
   const headerRow = useRef({ tabsOnly: chatTabsOnly, changedAt: Number.NEGATIVE_INFINITY });
   useLayoutEffect(() => {
     if (headerRow.current.tabsOnly === chatTabsOnly) return;
