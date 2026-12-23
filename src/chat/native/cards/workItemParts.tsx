@@ -639,7 +639,7 @@ export function askIdentity(key: string, title: string, answers: JsonRecord[]): 
  * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake.
  */
 const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
-const answersNothing = (command: JsonRecord | null) => ANSWER_NOTHING.includes(str(command, 'type'));
+export const answersNothing = (command: JsonRecord | null) => ANSWER_NOTHING.includes(str(command, 'type'));
 
 /**
  * An item's answers and its Reply on one line, never wrapped: when they do not all fit the line,

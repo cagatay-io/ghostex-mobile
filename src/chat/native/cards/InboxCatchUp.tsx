@@ -29,9 +29,11 @@ import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { useAnswerGuard } from './AnswerGuard';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { StatusActionButton, StatusAvailabilityPill, StatusDetailsFold } from './InboxStatuses';
-import { openWorkReply, WorkDescription } from './workItemParts';
+import { answersNothing, askIdentity, openWorkReply, WorkDescription } from './workItemParts';
+import { useChatInView } from '../transcript/context';
 import { useQuestionReplyOwner } from '../transcript/QuestionReply';
 
 type Dispatch = (action: never) => void;
@@ -187,6 +189,20 @@ function Bar({
     if (command !== null) dispatch(command as never);
   };
   const askKey = str(ask, 'key');
+  const dismiss = obj(ask?.dismiss);
+  const isPage = obj(obj(obj(ask?.open)?.page))?.url !== undefined;
+  const answers = isPage
+    ? []
+    : arr(obj(ask?.row)?.buttons)
+        .map(obj)
+        .filter((button): button is JsonRecord => button !== null);
+  // The next card puts its buttons where the last one's were, so a quick second tap would answer it unread. Snooze's
+  // lengths cover the answers, which wait again after them.
+  const guard = useAnswerGuard(
+    askIdentity(askKey, realStr(ask?.row, 'title'), answers),
+    [...answers, dismiss].map((button) => realStr(button, 'label')),
+    useChatInView() && snoozing !== askKey,
+  );
   if (phase === 'ask' && ask !== null && snoozing === askKey) {
     return (
       <View style={styles.bar}>
@@ -234,13 +250,6 @@ function Bar({
         read
       );
   } else if (phase === 'ask' && ask !== null) {
-    const dismiss = obj(ask.dismiss);
-    const isPage = obj(obj(obj(ask.open)?.page))?.url !== undefined;
-    const answers = isPage
-      ? []
-      : arr(obj(ask.row)?.buttons)
-          .map(obj)
-          .filter((button): button is JsonRecord => button !== null);
     left = (
       <>
         <FilledButton
@@ -250,20 +259,28 @@ function Bar({
         />
         {arr(ask.snooze).length > 0 ? <FilledButton label="Snooze" onPress={() => setSnoozing(askKey)} /> : null}
         {dismiss !== null ? (
-          <FilledButton label={str(dismiss, 'label')} onPress={() => run(obj(dismiss.command))} />
+          <FilledButton
+            key={guard.key}
+            label={str(dismiss, 'label')}
+            onPress={guard.press(() => run(obj(dismiss.command)))}
+          />
         ) : null}
       </>
     );
     right =
       answers.length > 0 ? (
         <>
-          {answers.map((button, index) => (
-            <FilledButton
-              key={index}
-              label={isTrue(button, 'recommended') ? `${str(button, 'label')} ★` : str(button, 'label')}
-              onPress={() => run(obj(button.command))}
-            />
-          ))}
+          {answers.map((button, index) => {
+            const command = obj(button.command);
+            const opens = answersNothing(command);
+            return (
+              <FilledButton
+                key={opens ? `opens:${index}` : `answer:${index}:${guard.key}`}
+                label={isTrue(button, 'recommended') ? `${str(button, 'label')} ★` : str(button, 'label')}
+                onPress={opens ? () => run(command) : guard.press(() => run(command))}
+              />
+            );
+          })}
         </>
       ) : obj(ask.open) !== null ? (
         <FilledButton label="Open page" onPress={() => run(obj(ask.open))} />
