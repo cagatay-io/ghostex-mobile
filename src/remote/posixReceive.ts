@@ -173,10 +173,10 @@ const RECEIVE_SCRIPT = [
   '}',
   'report() {',
   '  [ -d "$d" ] || exit 76',
-  "  have=$(ls \"$d\" | sed -n 's/^part[.]//p')",
+  '  have=$(ls "$d" | sed -n \'s/^part[.]//p\')',
   '  [ -n "$have" ] || exit 75',
   `  if [ "$have" = "$size" ]; then finish; printf '\\n${PATH_MARKER}%s\\n' "$path"; fi`,
-  "  printf '\\n__GHOSTEX_UPLOADED__%s\\n' \"$have\"",
+  '  printf \'\\n__GHOSTEX_UPLOADED__%s\\n\' "$have"',
   '}',
 
   'b=$(folder "$place")',
