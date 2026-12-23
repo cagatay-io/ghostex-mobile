@@ -147,7 +147,9 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
     deps
       .readChat(wait, ms)
       .catch((error: unknown) => {
-        deps.log(`widgets answer: asking the computer failed: ${error instanceof Error ? error.message : String(error)}`);
+        deps.log(
+          `widgets answer: asking the computer failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
         return null;
       })
       .then((chat) => {
