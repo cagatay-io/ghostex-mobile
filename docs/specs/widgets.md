@@ -68,7 +68,12 @@ Code: `src/notifications/widgetSnapshot.ts`,
   beside it, the command the screen card draws is the hook approval's command (line breaks and spaces aside, cut by
   gxserver on neither side), and its Yes row (exactly "Yes") and its No row (beginning with "No") are each exactly
   one row; every other permission notice read off the terminal carries no request, and its session stays a "Needs
-  you" row. A request is answerable only while the card shows (not restoring an answer, not sending one), has command
+  you" row. Approve and Deny are offered only where the computer checks the live question itself before the answer
+  counts (`answerCardOf`): in a Native chat, for OMP, and for Claude Code in the terminal on its screen card. A Bash
+  command of Claude Code has them before the screen was read, and the answer then waits for the screen card; any other
+  tool of it only once its screen card asks the same text, which a file change (path against change) never does. Every
+  other agent in the terminal, one the app does not know included, stays a "Needs you" row: gxserver compares only the
+  approval it stored, which can stand on while the agent already asks something else. A request is answerable only while the card shows (not restoring an answer, not sending one), has command
   text (on Claude Code's screen card also the hook approval's tool), and the computer's gxserver is 12.6.0 or later
   (its `GET /api/health` version), the first that refuses an answer naming a card that is no longer shown, on Approve
   and on Deny; an older or unknown gxserver gets no buttons. The command is the hook approval's text, carried only
@@ -76,8 +81,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   the terminal (Claude Code's or Antigravity's prompt read without rows or dialog, or OMP's tool approval, a notice
   `ompInputBlocked` titled "OMP is waiting for tool approval"), offering Terminal view (`switchToTerminal`), carries
   no request but the mark `answerInTerminal` (`answeredOnlyInTerminal`); read from the chat document as the app
-  draws it, never from the terminal's drawing. A screen prompt without rows beside a visible hook card gets no mark:
-  the widgets offer the hook card's Approve and Deny there, as the app does.
+  draws it, never from the terminal's drawing. A screen prompt without rows beside a visible hook card gets no mark and
+  no buttons: the app's own card still answers it, but from outside the app no answer goes to Claude Code's hook card.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
   name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
   on (`liveActivitySessionNames`, on by default) and the session has one, else the agent's name; the mark tells the

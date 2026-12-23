@@ -35,6 +35,7 @@ import type { UserAction } from '../chat/rust/actions';
 import type { RpcAnswer } from '../chat/rust/transport';
 import {
   answersExactly,
+  awaitsScreenCard,
   shownApproval,
   type ApprovalChat,
   type ApprovalWait,
@@ -223,6 +224,7 @@ export function createAnswerTransport(deps: AnswerTransportDeps) {
         if (now === null || now.requestId !== tap.requestId || now.command !== tap.command || !answersExactly(now)) {
           return notSent('changed');
         }
+        if (awaitsScreenCard(now)) return notSent('noCard');
         const { answer, isCall } = answerFor(now, tap.decision);
         const answerBy = tap.handedOverAt + ANSWER_WITHIN_MS;
         const outcome = reply(chat.host, deps.after, Math.min(REPLY_WAIT_MS, answerBy - deps.now()), isCall);
