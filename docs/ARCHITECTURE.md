@@ -63,6 +63,8 @@ it stays open, and the outer one closes after those inside it. Two that move at 
 app that takes every tap. `App.tsx` switches this on for all it draws; a window under any other root is React Native's
 `Modal`, as every window is on Android. A page with `presentation: 'modal'` (`ShareToChat`) takes every open window
 away. It is opened through `openSheetPage` and calls `useSheetPage`, so the windows close first and come back after it.
+On iOS a link or a notification that opens a page while it is in front closes it first (`src/app/deepLinks.ts`),
+because a page over it would be a sheet too and its windows would wait.
 
 ### Project file previews
 
