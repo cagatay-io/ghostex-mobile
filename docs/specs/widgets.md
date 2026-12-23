@@ -52,7 +52,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   12 s; a refusal or an answer that never went out is "Not sent", no reply in time is "No reply". After either word
   nothing goes out any more; an answer on its way when "No reply" shows can still arrive. An approval the computer took
   an answer to gets no buttons again, though Claude Code's stays stored there until the command is done. In the
-  session's chat and in the folded triage it stands dimmed, its buttons held, until it is gone, as after an answer in
+  session's chat and in the triage it stands dimmed, its buttons held, until it is gone, as after an answer in
   the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
@@ -66,7 +66,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   pauses it, as every card.
 - The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
   row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
-  the folded triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
+  the triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
   lets the chat go once the session no longer waits for an approval or its computer is gone. The request id is the
   approval's `toolUseId` (the tool call that asked); a card without one carries no request. Claude Code's own
   permission prompt on its screen (a notice of kind `permissionPrompt` with rows), which the chat shows instead of

@@ -1,7 +1,7 @@
 /**
  * The app's approval requests for the widgets and the Live Activity (`ApprovalSource` in `contentState.ts`): for every
  * session whose row says "Needs you" the app holds that session's chat, the same chat core and link the session's
- * Chat View and the folded triage use, and reads the approval card from it, as the triage does (`triageEntry` in
+ * Chat View and the triage use, and reads the approval card from it, as the triage does (`triageEntry` in
  * `screens/triage/model.ts`). The chat is let go as soon as the session no longer waits for an approval or its
  * computer is gone.
  *
