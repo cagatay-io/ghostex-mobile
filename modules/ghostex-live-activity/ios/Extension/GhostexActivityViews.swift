@@ -742,9 +742,13 @@ struct ActivityIsland {
 
   /// The compact island draws its two places as 28 pt circles in every state, in portrait as while the island is
   /// limited in width: one rule for every compact island (`LimitedWidthIsland`).
-  var compactLeading: some View { LimitedWidthIsland(board: board, region: .leading).opacity(strength) }
+  var compactLeading: some View {
+    LimitedWidthIsland(board: board, region: .leading).compositingGroup().opacity(strength)
+  }
 
-  var compactTrailing: some View { LimitedWidthIsland(board: board, region: .trailing).opacity(strength) }
+  var compactTrailing: some View {
+    LimitedWidthIsland(board: board, region: .trailing).compositingGroup().opacity(strength)
+  }
 
   var minimal: some View {
     IslandWidthReader { limited in
@@ -754,10 +758,12 @@ struct ActivityIsland {
         MinimalIsland(counts: board.countList)
       }
     }
+    .compositingGroup()
     .opacity(strength)
   }
 
-  /// The compact and the minimal island have no room for "Updated …": old data shows at half strength.
+  /// The compact and the minimal island have no room for "Updated …": old data shows at half strength, the place as one
+  /// picture (`compositingGroup`), or its fill would shine through the dots and numbers on it.
   private var strength: Double { board.isStale ? 0.5 : 1 }
 
   var dynamicIsland: DynamicIsland {
