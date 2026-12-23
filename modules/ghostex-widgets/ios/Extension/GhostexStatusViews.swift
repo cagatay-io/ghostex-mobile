@@ -435,7 +435,9 @@ struct CommandLines: View {
         }
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    // A gap may be drawn a little wider than the card (`GhostexCommandParts`); it counts for no more than the card's
+    // width, or it moves the header and the buttons to the side.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .accessibilityElement(children: .combine)
     .gxTag("ab-cmd")
   }
