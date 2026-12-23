@@ -11,7 +11,8 @@
  *
  * A chat behind its terminal, another tab or another screen stays mounted, and so do its cards: `key` ends a press there
  * too. The app in the background and a sheet over the chat only start the wait again (`uncoveredClock.ts`): the system
- * ends a press itself, and new buttons would move a screen reader away from the one it was on.
+ * ends a press itself, and new buttons would move a screen reader away from the one it was on. What stands in an open
+ * sheet of the chat is in sight for as long as that sheet is open, also over another chat or screen.
  */
 
 import { useContext, useEffect, useRef } from 'react';

@@ -1643,13 +1643,14 @@ function DockRow({
   // Nothing an approval row sends goes out for a moment after it or its answers appear, so a tap meant for what was
   // there before lands on nothing. A Collab message's row too: a guest chooses when it arrives (security review N5).
   // Other rows hold back only their answers (`WorkAnswerLine`).
-  const guard = useAnswerGuard(
-    str(row, 'key'),
-    rawButtons.map((button) => realStr(button, 'label')),
-  );
+  const words = rawButtons.map((button) => realStr(button, 'label'));
+  const guard = useAnswerGuard(str(row, 'key'), words);
+  // The row's menu and its Choices are sheets, which stay in front when the chat behind them goes out of sight. Its
+  // other buttons wait for the chat by themselves.
+  const sending = useAnswerGuard(str(row, 'key'), words, true);
   // In the sheet, whatever a row's buttons send closes it first.
   const dispatch: RustChat['dispatch'] = ((action: never) => {
-    if (['approval', 'collab'].includes(kind) && !guard.armed()) return;
+    if (['approval', 'collab'].includes(kind) && !sending.armed()) return;
     if (onClose !== undefined) onClose();
     chat.dispatch(action);
   }) as RustChat['dispatch'];

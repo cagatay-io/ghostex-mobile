@@ -18,7 +18,7 @@
  */
 
 import { plural } from '../../../plural';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import {
   Platform,
@@ -34,7 +34,7 @@ import {
 
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
-import { useAnswerGuard } from './AnswerGuard';
+import { useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
@@ -641,6 +641,12 @@ export function askIdentity(key: string, title: string, answers: JsonRecord[]): 
 const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
 export const answersNothing = (command: JsonRecord | null) => ANSWER_NOTHING.includes(str(command, 'type'));
 
+/** The answers folded into Choices, guarded where they stand: they wait from the moment their sheet or fold shows. */
+function GuardedList(props: { card: string; words: string[]; children: (guard: AnswerGuard) => ReactNode }) {
+  const guard = useAnswerGuard(props.card, props.words);
+  return <Fragment key={guard.key}>{props.children(guard)}</Fragment>;
+}
+
 /**
  * An item's answers and its Reply on one line, never wrapped: when they do not all fit the line,
  * the answers fold into "Choose an answer" (desktop `answers_dropdown`), which opens them one a
@@ -747,9 +753,7 @@ export function WorkAnswerLine({
   const [choosing, setChoosing] = useState(initialChoosing);
   const words = answers.map((choice) => realStr(choice, 'label'));
   const guard = useAnswerGuard(card, words);
-  // The answers folded into Choices are in sight only while it is open; the boxes ticked in it stay.
   const inView = useChatInView();
-  const listGuard = useAnswerGuard(card, words, inView && choosing);
   // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
   // starts with none, and so does this one when it comes back.
   const [ticked, setTicked] = useState<string[]>([]);
@@ -988,16 +992,16 @@ export function WorkAnswerLine({
   const sentPicks = answers.filter((choice) => isTrue(choice, 'picked')).length;
   const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(realStr(choice, 'label'))).length;
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
-  const togglePick = (label: string) => {
-    if (!listGuard.armed()) return;
+  const togglePick = (label: string, by: AnswerGuard) => {
+    if (!by.armed()) return;
     setTicked((was) => (was.includes(label) ? was.filter((one) => one !== label) : [...was, label]));
   };
-  const sendPicks = () => {
+  const sendPicks = (by: AnswerGuard) => {
     const first = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
     const picks = answers.map((choice) => realStr(choice, 'label')).filter((label) => ticked.includes(label));
-    if (command === null || picks.length === 0 || busy || locked || !listGuard.armed()) return;
+    if (command === null || picks.length === 0 || busy || locked || !by.armed()) return;
     setChoosing(false);
     before?.('answer');
     dispatch({ ...command, picks } as never);
@@ -1043,23 +1047,27 @@ export function WorkAnswerLine({
           openReply(reply, chooser === 'sheet');
         }
       : undefined;
-  const list = multiple ? (
-    <PickChoices
-      key={listGuard.key}
-      answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
-      ticked={ticked}
-      disabled={busy || locked}
-      onToggle={togglePick}
-      onSend={sendPicks}
-    />
-  ) : (
-    <AnswerChoices
-      key={listGuard.key}
-      answers={answers}
-      disabled={busy || locked}
-      onPick={(command) => answer(command, listGuard)}
-      onReply={replyFromList}
-    />
+  const list = (
+    <GuardedList card={card} words={words}>
+      {(by) =>
+        multiple ? (
+          <PickChoices
+            answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
+            ticked={ticked}
+            disabled={busy || locked}
+            onToggle={(label) => togglePick(label, by)}
+            onSend={() => sendPicks(by)}
+          />
+        ) : (
+          <AnswerChoices
+            answers={answers}
+            disabled={busy || locked}
+            onPick={(command) => answer(command, by)}
+            onReply={replyFromList}
+          />
+        )
+      }
+    </GuardedList>
   );
   const used = fold
     ? chooseWidth + (replyInList ? 0 : replyWidth)
