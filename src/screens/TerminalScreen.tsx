@@ -1117,7 +1117,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
     (command: SidebarMenuCommand, target: SessionMenuTarget): void => {
       setMenuVisible(false);
       // Kill Session, the menu's own row, presents nothing over the closing card.
-      if (command.type === 'host') requestKillSession(target);
+      if (command.type === 'killSession') requestKillSession(target);
       else if (Platform.OS === 'ios') pendingSessionMenuCommand.current = { target, command };
       else sessionMenu.run(target, command);
     },
@@ -1402,7 +1402,8 @@ export default function TerminalScreen({ navigation, route }: Props) {
   }, [handleSelectTab, tabs.length, twoPanes]);
 
   // What the chat's More actions rows and cards ask of the screen: the terminal menu's own actions, on the selected
-  // session (a touch in a chat pane selects its session before its rows are reached).
+  // session (a touch in a chat pane selects its session before its rows are reached). Kill Session and the rows shared
+  // with the long-press menu name the session they act on: the chat's own.
   const chatHostAction = (action: string, params: Record<string, unknown> = {}): void => {
     if (action === 'sessionMenu') {
       // A row the chat's ⋯ shares with the long-press menu, for the session it was built for (`sessionMenuRows`).

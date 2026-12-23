@@ -114,7 +114,7 @@ export type TerminalMenuProps = {
  * CDXC:ContextMenus 2026-12-06 SEE-ALSO: packages/gx-core/src/sidebar_menu/layout.rs `phone_chat_more`, where the user
  * took the Prompt Editor off the phone ("remove prompt editor from the phone fully"); don't bring its row back here.
  */
-const OWN_ACTIONS: Readonly<Record<string, TerminalMenuActionId | 'killSession'>> = {
+const OWN_ACTIONS: Readonly<Record<string, TerminalMenuActionId>> = {
   rename: 'rename',
   searchConversation: 'searchConversation',
   sleep: 'sleep',
@@ -131,7 +131,6 @@ const OWN_ACTIONS: Readonly<Record<string, TerminalMenuActionId | 'killSession'>
   newTerminal: 'newTerminal',
   terminalSettings: 'settings',
   disconnect: 'disconnect',
-  killSession: 'killSession',
 };
 
 /** The places shared with the long-press menu, filled for the session (`sessionMenuPlaces`). */
@@ -173,16 +172,17 @@ function terminalMenu(props: TerminalMenuProps, layout: SessionMenuLayout): Side
       : null;
   const own = (
     id: string,
-    options: { alt?: boolean; disabled?: boolean; target?: { machineId: string; sessionId: string } } = {},
+    options: { alt?: boolean; disabled?: boolean; command?: SidebarMenuCommand } = {},
   ): SidebarMenuItem[] => {
     const action = OWN_ACTIONS[id];
-    if (action === undefined) return [];
+    const command = options.command ?? (action === undefined ? undefined : { type: 'host' as const, action });
+    if (command === undefined) return [];
     const alt = options.alt === true;
     return [
       {
         label: entryLabel(layout, id, alt),
         icon: entryIcon(layout, id, alt),
-        command: { type: 'host', action, ...(options.target !== undefined ? { target: options.target } : {}) },
+        command,
         checked: false,
         disabled: options.disabled === true,
         ...(entryDanger(layout, id) ? { danger: true as const } : {}),
@@ -231,7 +231,7 @@ function terminalMenu(props: TerminalMenuProps, layout: SessionMenuLayout): Side
       case 'killSession':
         // It names its session: the menu follows the selected one, and "Are you sure?" must not pass to the next.
         return killSessionEnabled && session !== null && machineId !== null
-          ? own(id, { target: { machineId, sessionId: session.sessionId } })
+          ? own(id, { command: { type: 'killSession', target: { machineId, sessionId: session.sessionId } } })
           : [];
       default:
         return [];
@@ -256,8 +256,8 @@ export default function TerminalMenu(props: TerminalMenuProps) {
     {
       openPath: setMenuPath,
       run: (command) => {
-        // Of the menu's own rows only Kill Session names its session; every other one is a TerminalMenuActionId.
-        if (command.type === 'host' && command.target !== undefined) {
+        // The session the row asked about, from the command itself.
+        if (command.type === 'killSession') {
           onSessionCommand(command, command.target);
           return;
         }
