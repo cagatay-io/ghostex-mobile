@@ -256,10 +256,13 @@ export default function TerminalMenu(props: TerminalMenuProps) {
     {
       openPath: setMenuPath,
       run: (command) => {
-        if (command.type === 'host') {
-          if (command.target !== undefined) onSessionCommand(command, command.target);
-          else onSelect(command.action as TerminalMenuActionId);
-        } else if (props.session !== null && props.machineId !== null) {
+        // Of the menu's own rows only Kill Session names its session; every other one is a TerminalMenuActionId.
+        if (command.type === 'host' && command.target !== undefined) {
+          onSessionCommand(command, command.target);
+          return;
+        }
+        if (command.type === 'host') onSelect(command.action as TerminalMenuActionId);
+        else if (props.session !== null && props.machineId !== null) {
           onSessionCommand(command, { machineId: props.machineId, sessionId: props.session.sessionId });
         }
       },
