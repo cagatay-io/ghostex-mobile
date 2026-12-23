@@ -582,7 +582,7 @@ enum BoardIntent: Equatable {
 /// and style) and its one button, which opens the session's terminal (`view=terminal`).
 enum TerminalCard {
   static let hint = "No Approve or Deny for this request.\n" + shortHint
-  /// Where the counts leave the card one line (the expanded island).
+  /// Where the counts leave the card one line (the expanded island) or both would cut its button (the small widget).
   static let shortHint = "Answer it in the session's terminal."
   static let button = "Terminal view"
 }

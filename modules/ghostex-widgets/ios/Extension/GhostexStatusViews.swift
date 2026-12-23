@@ -569,10 +569,21 @@ struct SmallBoard: View {
     return fits ? style : .small
   }
 
+  /// The "Terminal view" card's words: only the second sentence where both leave its button no room to stand whole.
+  /// They may reach 10 pt past `textRoom` before it leaves the widget: the 6 pt under the button and the widget's own
+  /// 6 pt, less the 2 pt under the text. The last 0.5 pt, half the button's border, keeps both at 158 pt under a header
+  /// of two lines.
+  private func terminalHint(twoLine: Bool) -> String {
+    let room = GhostexCommandRoom(lines: 8, start: 0)
+    let lines = CommandLayout.parts(TerminalCard.hint, size: 11, width: contentWidth, room: room)[0].count
+    return CGFloat(lines) * 13 <= textRoom(twoLine: twoLine) + 10.5 ? TerminalCard.hint : TerminalCard.shortHint
+  }
+
   @ViewBuilder
   private func approval(_ session: GhostexBoardSession, part: Int, page: GhostexBoardPage, twoLine: Bool) -> some View {
     let lines = CommandLayout.cardLines(
-      session, part: part, size: 11, width: contentWidth, room: commandRoom(twoLine: twoLine))
+      session, part: part, size: 11, width: contentWidth, room: commandRoom(twoLine: twoLine),
+      terminalHint: terminalHint(twoLine: twoLine))
     let sending = session.answer.flatMap { $0.state == .sending ? $0 : nil }
     let failed = sending == nil ? session.answer : nil
     // "Sending…" takes the place of the button that reads on.

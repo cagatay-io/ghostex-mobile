@@ -48,12 +48,13 @@ Code: `src/notifications/widgetSnapshot.ts`,
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
   unlocked Lock Screen and on the expanded island: its row, the two lines "No Approve or Deny for this request." /
-  "Answer it in the session's terminal." where a command would stand (on the expanded island only the second one while
-  the counts take a line of their own), no command text, and one neutral "Terminal view" button (≥ 44 pt) that
-  opens the session's link with `view=terminal`: the app attaches the session's terminal and keeps the Terminal View
-  for it from then on (`src/app/deepLinkHandler.ts`). StandBy and the tinted Home Screen have no approved picture of
-  this card, so there, as on a locked phone, such an approval stays a "Needs you" row; old data pauses it as every
-  card.
+  "Answer it in the session's terminal." where a command would stand (only the second one on the expanded island while
+  the counts take a line of their own, and in the small widget where both would cut the button at its lower edge: at
+  141 pt, and at 148 and 155 pt under a header of two lines), no command text, and one neutral "Terminal view" button
+  (≥ 44 pt) that opens the session's link with `view=terminal`: the app attaches the session's terminal and keeps the
+  Terminal View for it from then on (`src/app/deepLinkHandler.ts`). StandBy and the tinted Home Screen have no approved
+  picture of this card, so there, as on a locked phone, such an approval stays a "Needs you" row; old data pauses it as
+  every card.
 - The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
   row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
   the folded triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
