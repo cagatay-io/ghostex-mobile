@@ -9,9 +9,11 @@
 
 import { isWasmScreenMaskUnsupported, wasmMaskGeneration } from '../broadcast/wasmMask';
 import { acquireRustChatHost, type RustChatHost } from '../chat/rust/host';
+import { chatMachineLink } from '../chat/rust/machine-link';
+import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
-import { connectionTrace } from '../remote/connectionTrace';
+import { connectionTrace, readGxserverVersion } from '../remote/connectionTrace';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { broadcastModeForOutsideText, isBroadcastModeOn } from '../settingsSync/broadcastMode';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
@@ -20,6 +22,7 @@ import {
   createApprovalHolder,
   gxserverBindsNamedAnswers,
   type ApprovalHolder,
+  type ApprovalWait,
   type TappedApproval,
 } from './approvalSource';
 import type { ActivitySource, ApprovalSource } from './contentState';
@@ -32,6 +35,39 @@ const NO_APPROVALS: ApprovalSource = new Map();
 /** Whether the computer's gxserver, by the version it last answered with, refuses an answer meant for another card. */
 export function computerBindsNamedAnswers(machineId: string): boolean {
   return gxserverBindsNamedAnswers(connectionTrace(machineId)?.gxserverVersion ?? null);
+}
+
+/** How often a computer with a waiting approval is asked for its gxserver's version until it has told it. */
+const VERSION_ASK_EVERY_MS = 5_000;
+/** The computers whose answer is still out. */
+const askedForVersion = new Set<string>();
+let nextVersionAsk: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Asks the computers of `waits` that have not told their gxserver's version for it, and runs `sync` after each answer
+ * and before each repeat. The chat link's handshake asks only once: without a repeat, one lost answer would leave
+ * every approval of that computer without Approve and Deny until the next handshake. A Cloud Box is never asked.
+ */
+function askForVersions(waits: readonly ApprovalWait[], sync: () => void): void {
+  if (nextVersionAsk !== null) return;
+  const unknown = (machineId: string): boolean => (connectionTrace(machineId)?.gxserverVersion ?? null) === null;
+  for (const { machine } of waits) {
+    if (isCloudBoxMachineId(machine.id) || !unknown(machine.id)) continue;
+    nextVersionAsk ??= setTimeout(() => {
+      nextVersionAsk = null;
+      sync();
+    }, VERSION_ASK_EVERY_MS);
+    if (askedForVersion.has(machine.id)) continue;
+    askedForVersion.add(machine.id);
+    void chatMachineLink(machine)
+      .gxserverLink()
+      .then((link) => (link !== null && unknown(machine.id) ? readGxserverVersion(machine.id, link.localPort) : undefined))
+      .catch(() => undefined)
+      .finally(() => {
+        askedForVersion.delete(machine.id);
+        sync();
+      });
+  }
 }
 
 /** Install once; `sources` are the enabled computers' summaries the widgets and the Live Activity show. */
@@ -56,7 +92,11 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
     },
   });
   holder = installed;
-  const sync = (): void => installed.sync(approvalWaits(sources(), machineTargetFor));
+  const sync = (): void => {
+    const waits = approvalWaits(sources(), machineTargetFor);
+    installed.sync(waits);
+    askForVersions(waits, sync);
+  };
   useInventoryStore.subscribe(sync);
   useMachinesStore.subscribe(sync);
   // The setting becoming known to be off changes no chat, but a request kept without its command gets it back.
