@@ -34,9 +34,10 @@ import { AppState } from 'react-native';
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { useInventoryStore } from '../inventory/store';
-import { onPairingChanged } from '../machines/pairingEpoch';
+import { onPairingChanged, onPairingSaved } from '../machines/pairingEpoch';
 import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useSettingsStore } from '../settings/store';
+import { ensureSettingsSyncLoaded } from '../settingsSync/settingsSync';
 import { handleBackgroundPush } from './backgroundPush';
 import { noteOlderPush, pushAccepted, recordPushShownByIos, useAttentionFeedStore } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
@@ -241,7 +242,12 @@ handleBackgroundPushes((payload, appState) =>
   handleBackgroundPush(payload, {
     // A launch in the background mounts no screen, so nothing else loads these.
     prepare: async () => {
-      await Promise.all([useMachinesStore.getState().hydrate(), useSettingsStore.getState().hydrate()]);
+      // The synced settings too: Broadcast mode lives there, and the Live Activity and widgets mask by it.
+      await Promise.all([
+        useMachinesStore.getState().hydrate(),
+        useSettingsStore.getState().hydrate(),
+        ensureSettingsSyncLoaded().catch(() => undefined),
+      ]);
     },
     refreshSessions: async () => {
       // A successful read sets `loadedAt`; an unreachable computer keeps it and gets an error.
@@ -334,29 +340,23 @@ export function initPushNotifications(): void {
       .map((machine) => `${machine.id}\t${machine.deviceId ?? ''}`)
       .join('\n');
   let computers = enabledIds();
-  const savedComputer = (id: string) => useMachinesStore.getState().machines.find((machine) => machine.id === id);
-  // Entries that mean another computer now, each with its record as it was: the change is announced before the new
-  // address is saved. A pass in between still reaches the computer before, so what it learned and the key it made go
-  // as well, once the new record is there.
-  const changing = new Map<string, ReturnType<typeof savedComputer>>();
   const pairingChanged = (id: string): void => {
     // What the computer before said about its Ghostex says nothing about this one.
     noteOlderPush(id, false);
-    const machine = savedComputer(id);
+    const machine = useMachinesStore.getState().machines.find((entry) => entry.id === id);
     if (machine !== undefined) registration.pairingChanged({ id, label: machineDisplayLabel(machine) });
   };
-  onPairingChanged((id) => {
-    changing.set(id, savedComputer(id));
+  onPairingChanged(pairingChanged);
+  // The change is announced before the new address is saved. A pass in between still reaches the computer before, so
+  // what it learned and the key it made go as well, once the save is done. A pass the new record itself started has
+  // asked nobody yet: it waits at least once before it sends, and this runs before that.
+  onPairingSaved((id) => {
     pairingChanged(id);
+    sync();
   });
   useMachinesStore.subscribe(() => {
-    const saved = [...changing].filter(([id, before]) => savedComputer(id) !== before).map(([id]) => id);
-    for (const id of saved) {
-      changing.delete(id);
-      pairingChanged(id);
-    }
     const next = enabledIds();
-    if (next === computers && saved.length === 0) return;
+    if (next === computers) return;
     computers = next;
     sync();
   });

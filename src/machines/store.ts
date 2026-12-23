@@ -44,7 +44,7 @@ import { EASY_CONNECT_LINK_KEYS_STORAGE_KEY, forgetRegisteredLinkKeys } from './
 import { migrateMachineData } from './machineDataMigration';
 import { beginMachineRemoval, isMachineBeingRemoved, machineWritesSettled } from './machineWrites';
 import { noteDuplicateEntries } from './duplicateNotice';
-import { notePairingChanged } from './pairingEpoch';
+import { notePairingChanged, notePairingSaved } from './pairingEpoch';
 import { forgetProvenServerKeys, loadMachineProofs, PROVEN_SERVER_KEYS_STORAGE_KEY } from './provenComputer';
 import { demoMachineRecord, DEMO_MACHINE_ID, DEMO_MACHINE_NAME, isDemoMachine } from '../demo/identity';
 import { resetDemoWorld } from '../demo/world';
@@ -194,6 +194,20 @@ export function machineDisplayLabel(machine: MachineRecord): string {
   if (machine.name.length > 0) return machine.name;
   const portSuffix = machine.port === 22 ? '' : `:${machine.port}`;
   return `${machine.username}@${machine.host}${portSuffix}`;
+}
+
+/**
+ * `machineDisplayLabel` for text that leaves the app (the Live Activity) while Broadcast mode is on: a chosen name
+ * stays (OrcDev: computer names stay readable); the `user@host` or Easy Connect user it falls back to is dots, as
+ * `MASK_TARGET` and `MASK_SHORT_DOTS` in src/broadcast/mask.ts.
+ *
+ * CDXC:ScreenshotMode 2026-12-17 WHY: a computer saved without a name put `alice@buildbox` on the lock screen, where
+ * no screen mask reaches (Astra fifteenth check).
+ */
+export function machineDisplayLabelForBroadcast(machine: MachineRecord): string {
+  if (machine.name.length > 0 || machine.transport === 'demo') return machineDisplayLabel(machine);
+  if (machine.transport === 'tailcat') return `•••• · ${EASY_CONNECT_LABEL}`;
+  return '•••@•••';
 }
 
 /**
@@ -747,6 +761,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
     const nextMachines = get().machines.map((entry) => (entry.id === id ? machine : entry));
     clearCleanHealSignature();
     set({ machines: nextMachines });
+    if (routeGone || computerMayDiffer) notePairingSaved(machine.id);
     persistMachines(nextMachines);
     return { ok: true, machine };
   },
