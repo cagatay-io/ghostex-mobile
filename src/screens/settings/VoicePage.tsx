@@ -1098,6 +1098,6 @@ function FramedRow({ children }: { children: ReactNode }) {
 }
 
 const local = StyleSheet.create({
-  field: { flex: 1, minHeight: 32, paddingVertical: 4 },
+  field: { flex: 1, minHeight: 32, paddingVertical: 4, paddingHorizontal: 0 },
   remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

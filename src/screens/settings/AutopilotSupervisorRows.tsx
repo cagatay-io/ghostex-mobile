@@ -27,7 +27,7 @@ import type { MachineRecord } from '../../machines/store';
 import { modelPickerOpened } from './modelPickerOpened';
 import { useRowHelp, type RowHelp } from './rowHelp';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
-import { useRowStyle, useSettingsStyles } from './SettingsControls';
+import { useRowStyle, useSettingsStyles, useValueBelow } from './SettingsControls';
 import Chevron from '../../components/common/Chevron';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -259,6 +259,7 @@ export function PickRow({
   const P = useTranscriptTheme();
   const Icon = label === null ? undefined : AGENT_ICONS[label.icon];
   const value = label === null ? 'Automatic' : label.label;
+  const below = useValueBelow(title, value);
   return (
     <SettingsSearchAnchor label={title}>
       <Pressable
@@ -269,14 +270,14 @@ export function PickRow({
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'help') action?.run();
         }}
-        style={({ pressed }) => [row, pressed && styles.rowPressed]}
+        style={({ pressed }) => [row, below?.row, pressed && styles.rowPressed]}
         onPress={onPress}
       >
-        <View style={styles.labelLine}>
+        <View style={[styles.labelLine, below?.name]}>
           <Text style={styles.labelText}>{title}</Text>
           {button}
         </View>
-        <View style={local.value}>
+        <View style={[local.value, below?.value]}>
           {Icon !== undefined && label !== null ? <Icon size={16} color={agentAccent(label.icon, P.light)} /> : null}
           <Text style={[styles.value, local.valueText]} numberOfLines={1}>
             {value}

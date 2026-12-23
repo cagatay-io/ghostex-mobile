@@ -42,7 +42,7 @@ export default function DictateLanguagePage() {
           <NoticeCard
             icon="microphone"
             title="Languages not read yet"
-            detail={`Settings › Voice reads the languages from ${computerName(machine)}. Open it first, then come back.`}
+            detail={`Settings › Computer › Voice reads the languages from ${computerName(machine)}. Open it first, then come back.`}
             action={{ label: 'Open Voice', onPress: () => navigation.navigate('SettingsPage', { page: 'voice' }) }}
           />
         )}

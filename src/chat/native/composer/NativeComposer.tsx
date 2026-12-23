@@ -276,7 +276,7 @@ export function dictationMenuRows({
     rows.push({
       heading: true,
       label: 'This phone',
-      info: 'Transcribes on this phone. Turn it off in Settings › Voice.',
+      info: 'Transcribes on this phone. Turn it off in Settings › Voice on this phone.',
     });
   } else if (engine !== null) {
     const status = engineStatusLine(engine, machineLabel);

@@ -7,7 +7,6 @@ import {
 } from '../../settingsSync/primary';
 import { useSettingsSyncStore } from '../../settingsSync/settingsSync';
 import {
-  Caption,
   PickerRow,
   SectionHeader,
   SettingsGroup,
@@ -47,6 +46,7 @@ export default function SyncPage() {
         {group.length > 1 || primary !== null ? (
           <PickerRow
             label="Main computer"
+            unset="Not set"
             help={
               primary === null
                 ? 'Your GBots live and run on your main computer. Your computers and this phone use its settings.'

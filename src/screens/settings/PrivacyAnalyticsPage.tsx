@@ -42,13 +42,12 @@ import {
   Caption,
   LinkRow,
   SectionHeader,
+  SettingsGroup,
   SettingsScreenLayout,
   ToggleRow,
   useSettingsStyles,
 } from './SettingsControls';
-import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { Masked } from '../../broadcast/Masked';
-import Chevron from '../../components/common/Chevron';
 
 /** Android tells apps about a screen recording from version 15 on; before that only a mirrored screen is seen. */
 const BROADCAST_AUTO_CAPTION =
@@ -308,26 +307,10 @@ export default function PrivacyAnalyticsPage() {
 
       <SettingsSection name="settings:privacy:preview">
         <SectionHeader title="Inspect what's sent" />
-        <SettingsSearchAnchor label="View what's sent">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: previewOpen }}
-            onPress={handleTogglePreview}
-            style={({ pressed }) => [settingsStyles.row, pressed && settingsStyles.rowPressed]}
-          >
-            <View style={settingsStyles.linkText}>
-              <Text style={settingsStyles.linkTitle}>View what's sent</Text>
-              <Text style={settingsStyles.linkDescription}>
-                {previewOpen
-                  ? 'Hide payload preview'
-                  : computerLabel !== null
-                    ? `Inspect the live JSON payload from ${computerLabel}.`
-                    : 'See a summary of the anonymous fields Ghostex sends.'}
-              </Text>
-            </View>
-            <Chevron down={previewOpen} />
-          </Pressable>
-        </SettingsSearchAnchor>
+        <SettingsGroup>
+          <LinkRow title="View what's sent" expanded={previewOpen} onPress={handleTogglePreview} />
+          <LinkRow title="Read ANALYTICS.md on GitHub" external onPress={handleOpenDocs} />
+        </SettingsGroup>
 
         {previewOpen ? (
           <View style={[settingsStyles.card, styles.previewCard]}>
@@ -447,12 +430,6 @@ export default function PrivacyAnalyticsPage() {
             ) : null}
           </View>
         ) : null}
-
-        <LinkRow
-          title="Read ANALYTICS.md on GitHub"
-          description="Full event reference and open-source audit links."
-          onPress={handleOpenDocs}
-        />
       </SettingsSection>
     </SettingsScreenLayout>
   );

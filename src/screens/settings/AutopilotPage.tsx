@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { navigationRef, openDeepLink } from '../../app/deepLinks';
 import { PERMISSION_LEVELS_CAPABILITY } from '../../settings/permissionLevel';
@@ -19,12 +19,11 @@ import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-lin
 import { machineName, type MachineRecord } from '../../machines/store';
 import { Masked } from '../../broadcast/Masked';
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
-import Chevron from '../../components/common/Chevron';
 import ActionSheet from '../../components/common/ActionSheet';
 import { useAppearance } from '../../theme/useAppearance';
 import { AutopilotSupervisorRows, type SupervisorLabels } from './AutopilotSupervisorRows';
 import { SettingsSection } from './SectionBoundary';
-import { SettingsSearchAnchor, useSettingsSearchFocus } from './search/SettingsSearchAnchor';
+import { useSettingsSearchFocus } from './search/SettingsSearchAnchor';
 import {
   Caption,
   LinkRow,
@@ -197,6 +196,9 @@ const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
   { key: 'postPublicly', label: 'Post publicly', detail: 'Post on Discord or X, comment on GitHub, or send email.' },
 ];
 
+const AUTOPILOT_HELP =
+  'Turn it on when you go to sleep or step away. It carries on stopped sessions, interrupts hung commands, reloads frozen ones and switches account at a limit.';
+
 /*
  * CDXC:Autopilot 2026-11-14 DECISION: User, on the Autopilot design page: layout C (Off / Careful / Full
  * presets over one row per situation, Q3030), the level merged into those rows (Q3031), Safe steps' words
@@ -205,9 +207,6 @@ const HARD_LIMITS: readonly { key: string; label: string; detail: string }[] = [
  * SEE-ALSO: apps/desktop/src/app/window/settings_modal/tabs/autopilot.rs (the same preset table),
  * server/src/autopilot/config.rs (`Tier`).
  */
-const AUTOPILOT_HELP =
-  'Turn it on when you go to sleep or step away. It carries on stopped sessions, interrupts hung commands, reloads frozen ones and switches account at a limit.';
-
 type Preset = 'off' | 'careful' | 'full' | 'custom';
 type QuestionChoice = 'wait' | '0' | '5' | '10' | '15';
 type PermissionChoice = 'wait' | 'safe' | 'all';
@@ -597,7 +596,6 @@ function AutopilotBody({
               />
               <LinkRow
                 title="Permissions"
-                help="What agents may do without asking is set for each computer in Settings › Permissions, which this opens."
                 onPress={() => {
                   if (navigationRef.isReady()) navigationRef.navigate('SettingsPage', { page: 'permissions' });
                 }}
@@ -919,7 +917,6 @@ function AutopilotBody({
               <SettingsSection name="settings:autopilot:supervisor">
                 <LinkRow
                   title="Open supervisor"
-                  help="Opens the supervisor's chat. It is also under the Autopilot tile next to your Spaces."
                   onPress={() => openDeepLink(sessionDeepLink({ machineId: machine.id, sessionId: supervisorSession }))}
                 />
               </SettingsSection>

@@ -49,7 +49,6 @@ function FontSizeSection() {
     <SettingsGroup>
       <StepperRow
         label="Font size"
-        help="Applies at once to every terminal you haven't pinch-zoomed."
         value={`${fontSize}`}
         canDecrease={fontSize > TERMINAL_FONT_SIZE_MIN}
         canIncrease={fontSize < TERMINAL_FONT_SIZE_MAX}
@@ -63,11 +62,7 @@ function FontSizeSection() {
 function BehaviorSection() {
   return (
     <SettingsGroup>
-      <SettingToggle
-        settingKey="keepScreenOn"
-        label="Keep screen on"
-        help="Keeps the screen awake while a terminal is open."
-      />
+      <SettingToggle settingKey="keepScreenOn" label="Keep screen on" />
       <SettingToggle settingKey="confirmTabClose" label="Confirm before closing tabs" />
     </SettingsGroup>
   );

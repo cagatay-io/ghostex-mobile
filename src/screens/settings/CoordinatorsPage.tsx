@@ -37,7 +37,6 @@ import {
   SettingsGroup,
   SettingsScreenLayout,
   ToggleRow,
-  useSettingsStyles,
 } from './SettingsControls';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -734,21 +733,13 @@ function CoordinatorsBody({
                     value={blockSubagents}
                     onValueChange={(next) => void saveCustomize({ guards: { blockSubagents: next } })}
                   />
-                  <LinkRow
-                    title="View effective playbook"
-                    help="The exact guide your coordinators read."
-                    onPress={() => setViewing(true)}
-                  />
+                  <LinkRow title="View effective playbook" onPress={() => setViewing(true)} />
                 </>
               ) : null}
             </>
           ) : (
             <>
-              <LinkRow
-                title="View playbook"
-                help="How your coordinators work: Ghostex's playbook with your changes, then any extra rules."
-                onPress={() => setViewing(true)}
-              />
+              <LinkRow title="View playbook" onPress={() => setViewing(true)} />
               {(playbook?.sections?.length ?? 0) > 0 ? (
                 <>
                   <LinkRow

@@ -149,5 +149,5 @@ function FolderField({
 
 const local = StyleSheet.create({
   field: { flexDirection: 'column', alignItems: 'stretch', gap: 6 },
-  input: { minHeight: 32, paddingVertical: 4 },
+  input: { minHeight: 32, paddingVertical: 4, paddingHorizontal: 0 },
 });

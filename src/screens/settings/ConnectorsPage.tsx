@@ -278,7 +278,7 @@ function InfoRow({ title, detail, value }: { title: string; detail?: string; val
   return (
     <View style={row} accessible accessibilityLabel={[title, detail, value].filter(Boolean).join(', ')}>
       <View style={styles.linkText}>
-        <Text style={detail ? styles.linkTitle : styles.cardLabel}>{title}</Text>
+        <Text style={styles.cardLabel}>{title}</Text>
         {detail ? <Text style={styles.linkDescription}>{detail}</Text> : null}
       </View>
       {value ? (
@@ -619,11 +619,7 @@ function WorkspaceConnectors({
       {options.guides.size > 0 ? (
         <SettingsSection name="settings:connectors:connect-app">
           <SettingsGroup>
-            <LinkRow
-              title={ConnectorsCopy.connectApp}
-              help={ConnectorsCopy.connectAppDetail}
-              onPress={() => onView({ kind: 'connect' })}
-            />
+            <LinkRow title={ConnectorsCopy.connectApp} onPress={() => onView({ kind: 'connect' })} />
           </SettingsGroup>
         </SettingsSection>
       ) : null}

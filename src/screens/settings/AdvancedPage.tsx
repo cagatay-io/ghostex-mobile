@@ -231,7 +231,6 @@ export default function AdvancedPage() {
         <SettingsGroup>
           <SettingsSlider
             label="Sidebar groups opacity"
-            help="Changes only the backgrounds and borders of the groups."
             maximumValue={SIDEBAR_SURFACE_OPACITY_MAX}
             minimumValue={SIDEBAR_SURFACE_OPACITY_MIN}
             step={1}

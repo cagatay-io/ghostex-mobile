@@ -56,10 +56,8 @@ export default function SettingsPageScreen({
   const button = trailing === undefined || twoColumns ? null : trailing.type;
   // One column: the stack header carries the page's button. Two columns draw it in the page's title row.
   useLayoutEffect(() => {
-    if (button === null) return undefined;
     const Button = button;
-    navigation.setOptions({ headerRight: () => <Button /> });
-    return () => navigation.setOptions({ headerRight: undefined });
+    navigation.setOptions({ headerRight: Button === null ? undefined : () => <Button /> });
   }, [navigation, button]);
   return (
     <SettingsColumnsFrame title={SETTINGS_PAGES[page].title} trailing={trailing}>

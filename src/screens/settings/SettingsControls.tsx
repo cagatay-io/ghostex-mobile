@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type ScrollViewInstance,
   type ScrollViewProps,
   type StyleProp,
@@ -548,6 +549,23 @@ export function useRowStyle(): StyleProp<ViewStyle> {
   return grouped ? [styles.row, styles.groupedRow] : framed ? [styles.row, styles.framed] : styles.row;
 }
 
+/**
+ * Where a row's value goes at a large text size: beside a long name it would leave the name a few letters a line, so it
+ * takes a line of its own under it. Undefined while the two fit beside each other.
+ */
+export function useValueBelow(name: string, value: string | undefined) {
+  const { width, fontScale } = useWindowDimensions();
+  if (value === undefined || fontScale < 1.2) return undefined;
+  // A letter is about half its 14 points wide; 110 is the card's sides, the i and the chevron.
+  return (name.length + value.length) * 7.3 * fontScale > width - 110 ? valueBelowStyles : undefined;
+}
+
+const valueBelowStyles = StyleSheet.create({
+  row: { flexWrap: 'wrap', rowGap: 0 },
+  name: { flexBasis: '100%' },
+  value: { flexGrow: 1, flexBasis: 0, maxWidth: '100%', marginLeft: 0 },
+});
+
 const GROUPED: RowFrame = { framed: false, grouped: true, info: null };
 
 /**
@@ -574,16 +592,18 @@ function RowLabel({
   dependent,
   lead,
   detail,
+  style,
 }: {
   label: string;
   help: ReactNode;
   dependent?: boolean;
   lead?: ReactNode;
   detail?: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   const styles = useSettingsStyles();
   const line = (
-    <View style={detail === undefined ? styles.labelLine : styles.labelLineAbove}>
+    <View style={detail === undefined ? [styles.labelLine, style] : styles.labelLineAbove}>
       {lead}
       {dependent === true ? (
         <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.dependent}>
@@ -787,6 +807,11 @@ function withRowCard(card: RowCards | undefined, row: ReactElement): ReactElemen
 
 /** Inside a `SettingsGroup`, also in a row's `RowWithCard` there: a control shows its name. */
 const NamedControlContext = createContext(false);
+
+/** Whether the row stands in a `SettingsGroup`: every name in one card has the same weight, with a line under it or not. */
+export function useInSettingsGroup(): boolean {
+  return useContext(NamedControlContext);
+}
 
 type ToggleRowProps = RowExtras & {
   label: string;
@@ -1103,6 +1128,8 @@ type PickerRowProps<Value extends string | number> = RowExtras & {
   /** The sheet's title where the row's label alone reads poorly there (a row called "Style"). */
   sheetTitle?: string;
   subtitle?: string;
+  /** What the row says while nothing is chosen. */
+  unset?: string;
   /** Warnings and errors about this setting, drawn inside its row (`RowWithCard`). */
   card?: RowCards;
 };
@@ -1120,13 +1147,15 @@ function PickerRowBody<Value extends string | number>({
   onChange,
   sheetTitle,
   subtitle,
+  unset = '',
 }: Omit<PickerRowProps<Value>, 'card'>) {
   const styles = useSettingsStyles();
   const row = useRowStyle();
   const { info } = useRowFrame();
   const { button, sheet, action } = useRowHelp(label, help);
   const [open, setOpen] = useState(false);
-  const current = t(options.find((option) => option.value === value)?.label ?? '');
+  const current = t(options.find((option) => option.value === value)?.label ?? unset);
+  const below = useValueBelow(t(label), current);
   return (
     <SettingsSearchAnchor label={label}>
       <Pressable
@@ -1134,12 +1163,12 @@ function PickerRowBody<Value extends string | number>({
         accessibilityLabel={`${t(label)}: ${current}`}
         accessibilityHint="Opens the choices"
         {...helpAccessibility(action)}
-        style={({ pressed }) => [row, pressed && styles.rowPressed]}
+        style={({ pressed }) => [row, below?.row, pressed && styles.rowPressed]}
         onPress={() => setOpen(true)}
       >
-        <RowLabel label={label} help={button} dependent={dependent} />
+        <RowLabel label={label} help={button} dependent={dependent} style={below?.name} />
         {info}
-        <Text style={[styles.value, pickerStyles.value]} numberOfLines={1}>
+        <Text style={[styles.value, pickerStyles.value, below?.value]} numberOfLines={1}>
           {current}
         </Text>
         <Chevron down />
@@ -1276,6 +1305,7 @@ function LinkRowBody({
   const appearance = useAppearance();
   const row = useRowStyle();
   const { info } = useRowFrame();
+  const inGroup = useInSettingsGroup();
   const { button, sheet, action } = useRowHelp(title, help);
   return (
     <SettingsSearchAnchor label={title}>
@@ -1293,7 +1323,9 @@ function LinkRowBody({
         <View style={styles.linkText}>
           <View style={styles.titleLine}>
             {dependent === true ? <Text style={styles.dependent}>↳</Text> : null}
-            <Text style={[description !== undefined ? styles.linkTitle : styles.cardLabel, linkStyles.title]}>
+            <Text
+              style={[description !== undefined && !inGroup ? styles.linkTitle : styles.cardLabel, linkStyles.title]}
+            >
               {t(title)}
             </Text>
             {button}

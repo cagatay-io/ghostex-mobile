@@ -23,7 +23,6 @@ import {
 } from '../../mediaGen/api';
 import { SettingsSection } from './SectionBoundary';
 import {
-  Caption,
   LinkRow,
   NoticeCard,
   PickerRow,
@@ -153,7 +152,7 @@ export default function MediaGenPage() {
 
       {machine && snap && (
         <>
-          <SettingsSection name="gallery">
+          <SettingsSection name="settings:mediaGen:gallery">
             <SettingsGroup>
               <LinkRow
                 title="Open Media Gen Gallery"
@@ -164,7 +163,7 @@ export default function MediaGenPage() {
           </SettingsSection>
 
           {snap.mediaMain && (
-            <SettingsSection name="mainComputer">
+            <SettingsSection name="settings:mediaGen:mainComputer">
               <SettingsGroup>
                 <PickerRow
                   label="Main computer for Media Gen"
@@ -187,7 +186,7 @@ export default function MediaGenPage() {
             </SettingsSection>
           )}
 
-          <SettingsSection name="providers">
+          <SettingsSection name="settings:mediaGen:providers">
             <SectionHeader
               title="Providers & API keys"
               help="A key is sent once and sealed on your main computer. The phone never stores keys."
@@ -257,7 +256,7 @@ export default function MediaGenPage() {
             </SettingsGroup>
           </SettingsSection>
 
-          <SettingsSection name="defaults">
+          <SettingsSection name="settings:mediaGen:defaults">
             <SectionHeader
               title="Default models"
               help="The main model runs first. If it fails, Ghostex uses the second one. Leave them unset to pick in the chat the first time."
@@ -288,14 +287,13 @@ export default function MediaGenPage() {
               })}
               <ToggleRow
                 label="Ask which video model each time"
-                help="Shows the video models with their prices before one is made."
                 value={snap.config.videoAskBeforePick !== false}
                 onValueChange={(next) => savePatch({ videoAskBeforePick: next }, 'Saved video model prompt setting.')}
               />
             </SettingsGroup>
           </SettingsSection>
 
-          <SettingsSection name="spending">
+          <SettingsSection name="settings:mediaGen:spending">
             <SectionHeader title="Spending guardrails" />
             <View style={s.keyCard}>
               <Text style={s.keySub}>

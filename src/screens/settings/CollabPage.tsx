@@ -26,7 +26,7 @@ import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 
 import { collabCall } from '../../chat/native/cards/collabCall';
-import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
+import { machineName, type MachineRecord } from '../../machines/store';
 import { MASK_SHORT_DOTS } from '../../broadcast/mask';
 import { useWasmMaskedText, useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
@@ -426,7 +426,7 @@ function NameRow({
               placeholderTextColor={appearance.muted}
               maxLength={40}
               autoCorrect={false}
-              style={{ color: appearance.foreground, fontSize: 15, paddingVertical: 4 }}
+              style={{ color: appearance.foreground, fontSize: 15, paddingVertical: 4, paddingHorizontal: 0 }}
               onChangeText={(next) => {
                 setText(next);
                 if (timer.current) clearTimeout(timer.current);

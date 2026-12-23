@@ -71,7 +71,7 @@ export const PermissionsCopy = localized({
   },
   sheet: {
     title: (computer: string) => `How should agents on ${computer} ask?`,
-    body: 'Pick a level. You can change it anytime in Settings › Permissions.',
+    body: 'Pick a level. You can change it anytime in Settings › Computer › Permissions.',
     continue: 'Continue',
   },
 });

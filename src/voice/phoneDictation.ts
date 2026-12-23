@@ -126,7 +126,8 @@ export async function startPhoneRecognition(
 ): Promise<PhoneRecognition | { error: string }> {
   if (speech === null || !phoneRecognizerAvailable())
     return {
-      error: 'This phone has no speech recognizer Ghostex can use. Turn off Dictate on this phone in Settings › Voice.',
+      error:
+        'This phone has no speech recognizer Ghostex can use. Turn off Dictate on this phone in Settings › Voice on this phone.',
     };
   active?.cancel();
   active = null;

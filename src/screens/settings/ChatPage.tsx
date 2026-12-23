@@ -56,7 +56,6 @@ function TextSizeSection() {
       <SettingsGroup>
         <StepperRow
           label="Text size"
-          help="How big the chat's messages and code are on this phone. The phone's own text size applies on top."
           value={`${scale}%`}
           canDecrease={scale > CHAT_TEXT_SCALE_MIN}
           canIncrease={scale < CHAT_TEXT_SCALE_MAX}

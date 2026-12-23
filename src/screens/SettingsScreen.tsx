@@ -33,9 +33,7 @@ export default function SettingsScreen() {
   const several = useSettingsComputer().machines.length > 1;
   const picks = useSettingsSide() === 'computer' && several && !twoColumns;
   useLayoutEffect(() => {
-    if (!picks) return undefined;
-    navigation.setOptions({ headerRight: () => <SharedComputerButton /> });
-    return () => navigation.setOptions({ headerRight: undefined });
+    navigation.setOptions({ headerRight: picks ? () => <SharedComputerButton /> : undefined });
   }, [navigation, picks]);
 
   return (

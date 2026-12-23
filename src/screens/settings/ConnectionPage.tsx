@@ -118,19 +118,11 @@ export default function ConnectionPage() {
         ))}
       <SectionHeader title="Options" />
       <SettingsGroup>
-        <SettingToggle
-          settingKey="autoReconnect"
-          label="Auto-reconnect on disconnect"
-          help="Reconnects when the connection to your computer drops, and reopens interrupted agent terminals."
-        />
+        <SettingToggle settingKey="autoReconnect" label="Auto-reconnect on disconnect" />
       </SettingsGroup>
       <SectionHeader title={ConnectionsCopy.troubleshooting} />
       <SettingsGroup>
-        <LinkRow
-          title={ConnectionsCopy.logs}
-          help="Recent connection and status events on this phone. Copy them, or send them to the developer."
-          onPress={() => setLogsOpen(true)}
-        />
+        <LinkRow title={ConnectionsCopy.logs} onPress={() => setLogsOpen(true)} />
         {CRASH_REPORTS_IN_SETTINGS ? (
           <LinkRow
             title={CrashReportsSettingsCopy.title}

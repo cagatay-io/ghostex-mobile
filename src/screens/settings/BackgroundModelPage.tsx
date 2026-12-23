@@ -510,7 +510,6 @@ export default function BackgroundModelPage() {
               {!status.off ? (
                 <LinkRow
                   title={testing ? 'Testing…' : 'Test model'}
-                  help="Sends a short check to see that the model answers."
                   description={testLine ?? undefined}
                   onPress={() => {
                     if (!testing) void runTest();
@@ -555,7 +554,6 @@ export default function BackgroundModelPage() {
               />
               <ToggleRow
                 label="Name untitled board items"
-                help="Generate a short task title when you create a board or Beads item without one."
                 value={status.jobs?.nameBoardItems ?? true}
                 onValueChange={(next) => void toggleJob('backgroundModelNameBoardItems', 'nameBoardItems', next)}
               />

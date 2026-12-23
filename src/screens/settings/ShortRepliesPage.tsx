@@ -5,14 +5,14 @@
  * empty is not kept and leaves the page when its field loses focus.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PlusGlyph, XGlyph } from '../../components/sessions/icons';
 import { ShortRepliesCopy } from '../../copy';
 import { keptShortReplies, useSettingsStore } from '../../settings/store';
 import { useAppearance } from '../../theme/useAppearance';
-import { SettingsGroup, SettingsScreenLayout, useSettingsStyles } from './SettingsControls';
+import { SettingsGroup, SettingsScreenLayout, useRowStyle, useSettingsStyles } from './SettingsControls';
 
 /** One field on the page: the stored entries, plus an empty one being written. */
 type Row = { readonly id: number; readonly text: string };
@@ -35,7 +35,7 @@ export default function ShortRepliesPage() {
     <SettingsScreenLayout intro={ShortRepliesCopy.intro}>
       <SettingsGroup>
         {rows.map((row, index) => (
-          <View key={row.id} style={styles.row}>
+          <GroupedRow key={row.id}>
             <TextInput
               keyboardAppearance={appearance.light ? 'light' : 'dark'}
               accessibilityLabel={ShortRepliesCopy.entry(index + 1)}
@@ -60,28 +60,44 @@ export default function ShortRepliesPage() {
             >
               <XGlyph size={14} color={appearance.mutedGlyph} />
             </Pressable>
-          </View>
+          </GroupedRow>
         ))}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={ShortRepliesCopy.add}
-          style={({ pressed }) => [styles.row, local.add, pressed ? styles.rowPressed : null]}
+        <AddReplyRow
           onPress={() => {
             setRows((current) => [...current, { id: nextId, text: '' }]);
             setFocusId(nextId);
             setNextId(nextId + 1);
           }}
-        >
-          <PlusGlyph size={18} color={appearance.foreground} />
-          <Text style={styles.rowLabel}>{ShortRepliesCopy.add}</Text>
-        </Pressable>
+        />
       </SettingsGroup>
     </SettingsScreenLayout>
   );
 }
 
+/** A row drawn by hand: inside the group, so it takes the group's lines. */
+function GroupedRow({ children }: { children: ReactNode }) {
+  return <View style={useRowStyle()}>{children}</View>;
+}
+
+function AddReplyRow({ onPress }: { onPress: () => void }) {
+  const styles = useSettingsStyles();
+  const appearance = useAppearance();
+  const row = useRowStyle();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={ShortRepliesCopy.add}
+      style={({ pressed }) => [row, local.add, pressed ? styles.rowPressed : null]}
+      onPress={onPress}
+    >
+      <PlusGlyph size={18} color={appearance.foreground} />
+      <Text style={styles.rowLabel}>{ShortRepliesCopy.add}</Text>
+    </Pressable>
+  );
+}
+
 const local = StyleSheet.create({
-  field: { minHeight: 32, paddingVertical: 4 },
+  field: { minHeight: 32, paddingVertical: 4, paddingHorizontal: 0 },
   remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   add: { justifyContent: 'flex-start' },
 });

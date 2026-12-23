@@ -106,7 +106,6 @@ function WaitingMusicSection() {
             {/* Shown while the music is off too: the volume and piece can be set, and previewed, before turning it on. */}
             <SettingsSlider
               label="Waiting music volume"
-              help="A share of the call's volume. The agent's voice stays as it is."
               minimumValue={WAITING_MUSIC_VOLUME_MIN}
               maximumValue={WAITING_MUSIC_VOLUME_MAX}
               // Stepless; 5 % is only how far a VoiceOver or TalkBack swipe moves it.
@@ -225,7 +224,6 @@ function PhoneSection() {
     return () => subscription.remove();
   }, []);
 
-  const phone = Platform.OS === 'ios' ? 'iPhone' : 'phone';
   return (
     <SettingsSection name="settings:phoneVoice:phone">
       <SettingsGroup>
@@ -250,7 +248,6 @@ function PhoneSection() {
         ) : null}
         <LinkRow
           title="Microphone"
-          help={`Dictation uses the ${phone}'s microphone, or a headset while one is connected. Allow or block it in the phone's own settings, which this opens.`}
           value={allowed === null ? undefined : allowed ? 'Allowed' : 'Not allowed'}
           external
           onPress={() => void Linking.openSettings().catch(() => undefined)}

@@ -112,7 +112,7 @@ export function superwhisperCaption(superwhisper: SuperwhisperView | undefined, 
  */
 export function phoneDictationNote(computer: string, onPhone = false): string {
   if (onPhone)
-    return `Dictate on this phone is on, so this phone transcribes what you dictate, not ${computer}. Turn it off in Settings › This phone › Voice on this phone.`;
+    return `Dictate on this phone is on, so this phone transcribes what you dictate, not ${computer}. Turn it off in Settings › Voice on this phone.`;
   return `Dictating on this phone records here and ${computer} transcribes it with its engine, so with Hex the words come from Hex on ${computer}. Nothing to install on the phone.`;
 }
 

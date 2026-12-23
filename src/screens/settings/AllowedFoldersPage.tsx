@@ -230,7 +230,7 @@ function AddFolderRow({ busy, onPress }: { busy: boolean; onPress: () => void })
 
 const local = StyleSheet.create({
   path: { flex: 1 },
-  field: { flex: 1, minHeight: 32, paddingVertical: 4 },
+  field: { flex: 1, minHeight: 32, paddingVertical: 4, paddingHorizontal: 0 },
   remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   add: { justifyContent: 'flex-start' },
 });
