@@ -34,7 +34,7 @@ import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { useAnswerGuard } from './AnswerGuard';
+import { useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { StatusActionButton, StatusAvailabilityPill, StatusDetailsFold } from './InboxStatuses';
 import { answersNothing, askIdentity, openWorkReply, WorkDescription } from './workItemParts';
@@ -178,11 +178,28 @@ function CatchUpBody({
   );
 }
 
+/** The guard of all that decides about an ask: the next one puts its buttons where the last one's were, so a quick
+ * second tap would answer it unread. An ask is its row and a thread's approval on it, as for the core, not its `seq`:
+ * that changes with its place in the run too, when another ask is answered elsewhere. */
+function useAskGuard(ask: JsonRecord | null, inSight?: boolean): AnswerGuard {
+  const row = obj(ask?.row);
+  // A pick of several has its answers on its Inbox row alone.
+  const answers = arr(ask?.answers ?? row?.buttons)
+    .map(obj)
+    .filter((answer): answer is JsonRecord => answer !== null);
+  return useAnswerGuard(
+    askIdentity(`${str(ask, 'key')}:${str(ask?.approval, 'key')}`, realStr(row, 'title'), answers),
+    [...answers, ask?.dismiss].map((answer) => realStr(answer, 'label')),
+    inSight,
+  );
+}
+
 /** The answers of an ask, one under another right above the bar, each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
 function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
+  const guard = useAskGuard(ask);
   const answers = arr(ask?.answers)
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
@@ -198,11 +215,11 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
         const command = obj(answer.command);
         return (
           <Pressable
-            key={`${str(ask, 'seq')}:${index}`}
+            key={`${index}:${guard.key}`}
             accessibilityRole="button"
             accessibilityLabel={recommended ? `${label}, Recommended` : label}
             disabled={busy}
-            onPress={() => command !== null && dispatch(command as never)}
+            onPress={guard.press(() => command !== null && dispatch(command as never))}
             style={({ pressed }) => [
               styles.answer,
               { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill, opacity: busy ? 0.5 : 1 },
@@ -262,25 +279,10 @@ function Bar({
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? ask : null;
   const itemKey = str(item, 'key');
   const snooze = arr(item?.snooze);
-  const dismiss = obj(ask?.dismiss);
-  const isPage = obj(obj(obj(ask?.open)?.page))?.url !== undefined;
-  // The answers a list above the bar does not have: a pick of several.
-  const answers =
-    isPage || Array.isArray(ask?.answers)
-      ? []
-      : arr(obj(ask?.row)?.buttons)
-          .map(obj)
-          .filter((button): button is JsonRecord => button !== null);
-  // The core sends no word with a coordinator's question or an approval, whose Inbox row says Dismiss too.
-  const dismissWord = dismiss === null ? '' : realStr(dismiss, 'label') || 'Dismiss';
-  // The next card puts its buttons where the last one's were, so a quick second tap would answer it unread. Snooze's
-  // lengths cover the answers, which wait again after them.
-  const guard = useAnswerGuard(
-    askIdentity(itemKey, realStr(ask?.row, 'title'), answers),
-    [...answers.map((button) => realStr(button, 'label')), dismissWord],
-    useChatInView() && snoozing !== itemKey,
-  );
-  if (snooze.length > 0 && itemKey.length > 0 && snoozing === itemKey) {
+  const showsLengths = snooze.length > 0 && itemKey.length > 0 && snoozing === itemKey;
+  // Snooze's lengths cover the bar's answers and Dismiss, which wait again after them.
+  const guard = useAskGuard(ask, useChatInView() && !showsLengths);
+  if (showsLengths) {
     return (
       <View style={styles.bar}>
         <Text style={styles.muted}>Snooze for</Text>
@@ -334,6 +336,15 @@ function Bar({
         read
       );
   } else if (phase === 'ask' && ask !== null) {
+    const dismiss = obj(ask.dismiss);
+    const isPage = obj(obj(obj(ask.open)?.page))?.url !== undefined;
+    // The answers a list above the bar does not have: a pick of several.
+    const answers =
+      isPage || Array.isArray(ask.answers)
+      ? []
+      : arr(obj(ask.row)?.buttons)
+          .map(obj)
+          .filter((button): button is JsonRecord => button !== null);
     left = (
       <>
         <FilledButton
@@ -345,7 +356,7 @@ function Bar({
         {dismiss !== null ? (
           <FilledButton
             key={guard.key}
-            label={str(dismiss, 'label') || 'Dismiss'}
+            label={str(dismiss, 'label')}
             onPress={guard.press(() => run(obj(dismiss.command)))}
           />
         ) : null}
@@ -458,6 +469,9 @@ function AskCard({ ask, dispatch }: { ask: JsonRecord; dispatch: Dispatch }) {
   const open = obj(ask.open);
   const isPage = obj(obj(open?.page))?.url !== undefined;
   const approval = obj(ask.approval);
+  // Keeping Autopilot off a question decides about it too.
+  const guard = useAskGuard(ask);
+  const leaveIt: RustChat['dispatch'] = (action) => guard.press(() => dispatch(action as never))();
   const title = str(ask, 'title');
   return (
     <View style={styles.askCard}>
@@ -476,7 +490,7 @@ function AskCard({ ask, dispatch }: { ask: JsonRecord; dispatch: Dispatch }) {
           <RelayedAsk card={approval} />
           <RelayedAskEnd card={approval} />
           {hasAutopilotLine(approval.autopilot) ? (
-            <AutopilotLine line={approval.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
+            <AutopilotLine key={guard.key} line={approval.autopilot} dispatch={leaveIt} buttons={[]} />
           ) : null}
         </>
       ) : null}
