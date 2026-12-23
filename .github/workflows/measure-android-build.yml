@@ -1,0 +1,209 @@
+# Checks that the Android app still builds as a release: arm64-v8a, R8 shrinking on, native libraries compressed.
+# It runs only when the branch measure/android-build is pushed.
+#
+# The steps follow maddada/Ghostex's own release job (.github/workflows/release-gpui-android.yml) and call its
+# scripts; that repository is checked out at a fixed commit with this app at apps/mobile/app, where its submodule
+# sits in a release. Tool versions are that job's.
+#
+# It reads two public repositories and nothing else: no secret, no cache, no artifact, no release. The app is signed
+# with a key made on the runner and lost with it, so the APK cannot update an installed Ghostex. The result is this log.
+#
+# Step names say what a failure means:
+#   Setup:  the build instructions or the runner, not the app's code
+#   App:    the app's code, unless the log shows a download or runner error
+#   Report: only the reading of the finished APK
+name: Measure Android release build
+
+on:
+  push:
+    branches: [measure/android-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      # maddada/Ghostex, the commit whose release scripts, Go bridge and chat core are used.
+      GHOSTEX_REF: 675435605d5a16b535b2d3a198ea832af8af967b
+      # The app commit to build: the pushed one. For a comparison, name an earlier commit of this branch's history.
+      APP_REF: ${{ github.sha }}
+      GOTOOLCHAIN: local
+      GOMOBILE_PIN: v0.0.0-20260821190718-4776eadac327
+      ANDROID_NDK_VERSION: 29.0.14206865
+      GHOSTEX_ANDROID_ABIS: arm64-v8a
+      GHOSTEX_ANDROID_DISTRIBUTION: github
+    steps:
+      - name: "Setup: check out maddada/Ghostex"
+        uses: actions/checkout@v6
+        with:
+          repository: maddada/Ghostex
+          ref: ${{ env.GHOSTEX_REF }}
+          submodules: false
+          persist-credentials: false
+
+      - name: "Setup: check out this app at apps/mobile/app"
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ env.APP_REF }}
+          path: apps/mobile/app
+          submodules: false
+          persist-credentials: false
+
+      - name: "Setup: show the commits that are built"
+        run: |
+          git log -1 --format='Ghostex %H %s'
+          git -C apps/mobile/app log -1 --format='app %H %s'
+          test "$(git rev-parse HEAD)" = "$GHOSTEX_REF"
+          test "$(git -C apps/mobile/app rev-parse HEAD)" = "$APP_REF"
+
+      - name: "Setup: bun"
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+          no-cache: true
+
+      - name: "Setup: node"
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+
+      - name: "Setup: JDK"
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17.0.19+10'
+
+      # No `shell: bash` here: it would turn on pipefail, and `yes` always ends with a broken pipe.
+      - name: "Setup: Android SDK, build-tools and NDK"
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;$ANDROID_NDK_VERSION"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -d "$ANDROID_HOME/build-tools/37.0.0"
+          test -d "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+
+      - name: "Setup: Go"
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      # Git-ignored build output the app's native module compiles against.
+      - name: "Setup: build the tailcat gomobile bridge"
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          test "$(go env GOVERSION)" = go1.27.5
+          go install "golang.org/x/mobile/cmd/gomobile@$GOMOBILE_PIN" "golang.org/x/mobile/cmd/gobind@$GOMOBILE_PIN"
+          gomobile init
+          apps/mobile/tailcat-bridge/build.sh --target android
+          MODULE=apps/mobile/app/modules/ghostex-native/android
+          test -s "$MODULE/libs/tailcatbridge.jar"
+          for abi in $GHOSTEX_ANDROID_ABIS; do
+            test -s "$MODULE/src/main/jniLibs/$abi/libgojni.so"
+          done
+
+      # Git-ignored build output Metro bundles as an asset. The script pins binaryen by checksum and Rust by its toolchain file.
+      - name: "Setup: build the chat core page"
+        run: |
+          tooling/release-mobile/chat-core-page.sh
+          test -s apps/mobile/app/assets/chat-core/chat-core.html
+
+      - name: "Setup: install maddada/Ghostex's dependencies"
+        run: tooling/release-gpui/retry.sh 3 5 -- bun install --frozen-lockfile
+
+      - name: "App: install the app's dependencies from its lockfile"
+        working-directory: apps/mobile/app
+        run: bun install --frozen-lockfile
+
+      - name: "Setup: make a throwaway signing key"
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          STORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$STORE_PASSWORD"
+          export STORE_PASSWORD
+          printf '%s' "$STORE_PASSWORD" >"$RUNNER_TEMP/throwaway-password"
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/throwaway.p12" \
+            -storepass:env STORE_PASSWORD -alias throwaway -dname "CN=Throwaway build check" \
+            -keyalg RSA -keysize 2048 -validity 2
+
+      # Regenerates the files a release regenerates, runs `expo prebuild` and `:app:assembleRelease`, then checks package
+      # name, version, permissions, ABI, R8, compressed libraries, by-name classes and the signature.
+      - name: "App: release build and maddada's release checks"
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          STORE_PASSWORD="$(cat "$RUNNER_TEMP/throwaway-password")"
+          export GHOSTEX_ANDROID_SIGNING_STORE_FILE="$RUNNER_TEMP/throwaway.p12"
+          export GHOSTEX_ANDROID_SIGNING_STORE_PASSWORD="$STORE_PASSWORD"
+          export GHOSTEX_ANDROID_SIGNING_KEY_ALIAS=throwaway
+          export GHOSTEX_ANDROID_SIGNING_KEY_PASSWORD="$STORE_PASSWORD"
+          VERSION="$(jq -er .expo.version apps/mobile/app/app.json)"
+          tooling/release-gpui/android.sh "$VERSION"
+
+      # Also after a failed check in the build step, as long as Gradle produced the APK.
+      - name: "Report: name, version, permissions, size, push classes left"
+        if: ${{ !cancelled() && steps.build.conclusion != 'skipped' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          APK=apps/mobile/app/android/app/build/outputs/apk/release/app-release.apk
+          R8=apps/mobile/app/android/app/build/outputs/mapping/release
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -f "$APK" ]]; then
+            echo "No release APK was produced; the build step says why."
+            exit 0
+          fi
+          OUT="$(mktemp -d)"
+
+          echo "== App"
+          "$TOOLS/aapt" dump badging "$APK" >"$OUT/badging.txt"
+          grep -E "^(package|sdkVersion|minSdkVersion|targetSdkVersion|native-code):" "$OUT/badging.txt"
+          BYTES="$(stat -c %s "$APK")"
+          awk -v bytes="$BYTES" 'BEGIN { printf "size: %d bytes (%.1f MiB)\n", bytes, bytes / 1048576 }'
+
+          echo "== Permissions"
+          "$TOOLS/aapt" dump permissions "$APK"
+
+          # R8 renames classes, so three lists count: the dex files (names as shipped), R8's mapping (original names of
+          # what it kept) and R8's usage list (classes it removed whole). The first line of the table is a control: the
+          # app always has Expo modules.
+          mkdir "$OUT/dex"
+          unzip -q "$APK" 'classes*.dex' -d "$OUT/dex"
+          for dex in "$OUT"/dex/classes*.dex; do
+            "$TOOLS/dexdump" "$dex"
+          done | awk '/^  Class descriptor/ { gsub("[\047;]", "", $4); gsub("/", ".", $4); print substr($4, 2) }' >"$OUT/dex.txt"
+          "$TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml >"$OUT/manifest.txt"
+          sed -n 's/^\([^ #][^ ]*\) -> .*:$/\1/p' "$R8/mapping.txt" >"$OUT/kept.txt"
+          if [[ -f "$R8/usage.txt" ]]; then
+            sed -n '/^[^ #].*[^:]$/p' "$R8/usage.txt" >"$OUT/removed.txt"
+          else
+            echo "R8 wrote no usage.txt, so the column 'removed' below says nothing."
+            : >"$OUT/removed.txt"
+          fi
+          starting_with() { awk -v prefix="$1." 'index($0, prefix) == 1' "$2"; }
+
+          echo "== Classes: $(wc -l <"$OUT/dex.txt") in the dex files"
+          printf '%-28s %7s %7s %8s %9s\n' package dex kept removed manifest
+          for package in expo.modules com.google.firebase expo.modules.notifications expo.modules.taskManager; do
+            printf '%-28s %7d %7d %8d %9d\n' "$package" \
+              "$(starting_with "$package" "$OUT/dex.txt" | wc -l)" \
+              "$(starting_with "$package" "$OUT/kept.txt" | wc -l)" \
+              "$(starting_with "$package" "$OUT/removed.txt" | wc -l)" \
+              "$(awk -v name="$package." 'index($0, name)' "$OUT/manifest.txt" | wc -l)"
+          done
+          for package in com.google.firebase expo.modules.notifications expo.modules.taskManager; do
+            for list in kept removed; do
+              starting_with "$package" "$OUT/$list.txt" | sed -n "1,20s/^/$list: /p"
+            done
+          done
