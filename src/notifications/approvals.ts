@@ -7,6 +7,7 @@
  * command must not be drawn yet (Broadcast mode, `MaskState`) can still be answered: the answer reads the chat itself.
  */
 
+import { logAppEvent } from '../app/appLog';
 import { isWasmScreenMaskUnsupported, wasmMaskGeneration } from '../broadcast/wasmMask';
 import { acquireRustChatHost, type RustChatHost } from '../chat/rust/host';
 import { chatMachineLink } from '../chat/rust/machine-link';
@@ -39,34 +40,37 @@ export function computerBindsNamedAnswers(machineId: string): boolean {
 
 /** How often a computer with a waiting approval is asked for its gxserver's version until it has told it. */
 const VERSION_ASK_EVERY_MS = 5_000;
-/** The computers whose answer is still out. */
-const askedForVersion = new Set<string>();
+/** The connected computers that gave no answer, each logged once until its connection ends. */
+const withoutVersion = new Set<string>();
 let nextVersionAsk: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Asks the computers of `waits` that have not told their gxserver's version for it, and runs `sync` after each answer
  * and before each repeat. The chat link's handshake asks only once: without a repeat, one lost answer would leave
- * every approval of that computer without Approve and Deny until the next handshake. A Cloud Box is never asked.
+ * every approval of that computer without Approve and Deny until the next handshake. Only over a connection that is
+ * up, so a computer that is off is not dialled for it, and never a Cloud Box.
  */
 function askForVersions(waits: readonly ApprovalWait[], sync: () => void): void {
   if (nextVersionAsk !== null) return;
   const unknown = (machineId: string): boolean => (connectionTrace(machineId)?.gxserverVersion ?? null) === null;
-  for (const { machine } of waits) {
+  const ask = async (machine: ApprovalWait['machine']): Promise<void> => {
+    const localPort = await chatMachineLink(machine).healthLocalPort(VERSION_ASK_EVERY_MS);
+    if (localPort !== null && unknown(machine.id)) await readGxserverVersion(machine.id, localPort);
+    if (localPort === null || !unknown(machine.id)) withoutVersion.delete(machine.id);
+    else if (!withoutVersion.has(machine.id)) {
+      withoutVersion.add(machine.id);
+      logAppEvent(`Approvals: ${machine.id} did not tell its gxserver version, no Approve and Deny until it does`);
+    }
+    sync();
+  };
+  const machines = new Map(waits.map(({ machine }) => [machine.id, machine]));
+  for (const machine of machines.values()) {
     if (isCloudBoxMachineId(machine.id) || !unknown(machine.id)) continue;
     nextVersionAsk ??= setTimeout(() => {
       nextVersionAsk = null;
       sync();
     }, VERSION_ASK_EVERY_MS);
-    if (askedForVersion.has(machine.id)) continue;
-    askedForVersion.add(machine.id);
-    void chatMachineLink(machine)
-      .gxserverLink()
-      .then((link) => (link !== null && unknown(machine.id) ? readGxserverVersion(machine.id, link.localPort) : undefined))
-      .catch(() => undefined)
-      .finally(() => {
-        askedForVersion.delete(machine.id);
-        sync();
-      });
+    void ask(machine);
   }
 }
 
