@@ -10,10 +10,12 @@ import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { useFoldCardPlacement } from '../../components/common/foldAvoidance';
 import KeyboardAvoidingContainer from '../../components/common/keyboard/KeyboardAvoidingContainer';
 import KeyboardAwareScrollView from '../../components/common/keyboard/KeyboardAwareScrollView';
+import SheetBackdrop from '../../components/common/SheetBackdrop';
 import { GBOT_ICON_CHOICES, GbotIcon } from '../../components/sessions/gbotIcons';
 import { GBOT_COLORS, gbotColorHex } from '../../contract/gbots';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
+import { Masked } from '../../broadcast/Masked';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
 
 export function useGbotFormStyles(): { appearance: Appearance; styles: ReturnType<typeof createStyles> } {
@@ -38,14 +40,15 @@ export function GbotSheetCard({
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingContainer safeAreaTop style={styles.keyboardFill}>
-        <Pressable style={[styles.backdrop, placement.style]} onPress={onCancel}>
-          <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+        <View style={[styles.backdrop, placement.style]}>
+          <SheetBackdrop onPress={onCancel} hasCloseButton />
+          <View style={styles.card} onLayout={placement.onCardLayout}>
             <KeyboardAwareScrollView contentContainerStyle={styles.cardContent}>
               {children}
               {footer}
             </KeyboardAwareScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
     </Modal>
   );
@@ -185,7 +188,7 @@ export function GbotChoiceChips({
             style={[styles.chip, on ? styles.chipOn : null]}
           >
             <Text style={[styles.chipText, on ? styles.chipTextOn : null]} numberOfLines={1}>
-              {option.label}
+              <Masked text={option.label} />
             </Text>
           </Pressable>
         );

@@ -14,6 +14,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Masked } from '../../broadcast/Masked';
 import { ConnectionsCopy } from '../../copy';
 import { recentDropCount, latestRoundTrip } from '../../machines/connectionHealthModel';
 import { machineName } from '../../machines/store';
@@ -30,6 +31,7 @@ import { SpinningLoader } from './MachineTabs';
 import type { ConnectionEntry } from './useConnectionEntries';
 import type { LinkStatus } from '../../machines/linkStatus';
 import { EasyConnectFallbackSwitch } from '../../screens/machine-form/EasyConnectFallbackSwitch';
+import SheetBackdrop from '../common/SheetBackdrop';
 
 export type ConnectionsSheetProps = {
   entries: readonly ConnectionEntry[];
@@ -184,7 +186,7 @@ export default function ConnectionsSheet({
             </Text>
             <Text numberOfLines={1} style={styles.rowRoute}>
               {quietStatus}
-              {entry.route}
+              <Masked text={entry.route} />
             </Text>
           </View>
           {trailing === 'remoteSettings' ? (
@@ -230,7 +232,7 @@ export default function ConnectionsSheet({
               {title}
             </Text>
             <Text selectable={problem.kind === 'other'} style={styles.groupWhy}>
-              {fixFor(problem)}
+              <Masked text={fixFor(problem)} />
             </Text>
           </View>
           {heading !== null ? (
@@ -256,10 +258,10 @@ export default function ConnectionsSheet({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>
-        <Pressable
+      <View style={[styles.backdrop, safe.frame]}>
+        <SheetBackdrop onPress={onClose} hasCloseButton={false} />
+        <View
           style={[styles.sheet, safe.sheetFooter, foldMaxHeight !== undefined && { maxHeight: foldMaxHeight }]}
-          onPress={(event) => event.stopPropagation()}
         >
           <View style={styles.grab} />
           <Text accessibilityRole="header" style={styles.title}>
@@ -288,8 +290,8 @@ export default function ConnectionsSheet({
             <SetupButton label={ConnectionsCopy.logs} onPress={() => onLogs(null)} />
             <SetupButton label={ConnectionsCopy.connectionSettings} onPress={onConnectionSettings} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

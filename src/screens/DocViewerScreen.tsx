@@ -15,7 +15,7 @@
  * embedded files are copied into the mirror or loaded through a forward
  * (CDXC:RemoteMachines 2026-10-16 in `webPreview/machineLinks.ts`). Video and audio play from the
  * computer's gxserver (`docs/mediaStream.ts`). Opened from Files, its header is the design's preview
- * header: Copy Full Path, Add to Session Context (only when Files was opened from
+ * header: Copy Full Path, Reference in Session (only when Files was opened from
  * an agent session), Share and Reload. Metadata keeps Reload in the header, Copy and Share below the file name.
  * Half folded like a laptop the page, with its loading and failure states (Retry), ends 8 pt above the fold, as the
  * Web Preview's does: the page is the computer's content with controls of its own (links, an HTML page's buttons and
@@ -42,6 +42,8 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBroadcastMode } from '../settingsSync/broadcastMode';
+import BroadcastCover from '../components/common/BroadcastCover';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
@@ -81,6 +83,8 @@ import {
 } from '../webPreview/machineLinks';
 import { useOpenMachineLink } from '../webPreview/useOpenMachineLink';
 import { showAlert } from '../components/common/dialog/alert';
+import { Masked, MaskedPath } from '../broadcast/Masked';
+import { useWasmMaskedText } from '../broadcast/wasmMask';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DocViewer'>;
 
@@ -100,6 +104,21 @@ export default function DocViewerScreen({ navigation, route }: Props) {
   const machine = useMachinesStore((state) => state.machines.find((candidate) => candidate.id === machineId));
   const openMachineLink = useOpenMachineLink();
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
+  /*
+   * CDXC:ScreenshotMode 2026-12-20 WHY: the viewer drew the computer's file (Markdown, HTML, source, media) in a WebView
+   * that no mask reaches. As the desktop's Files view covers a file it shows in its embed page until the user shows it
+   * (apps/desktop/src/app/native_docs/broadcast.rs), Broadcast mode covers the page here until Show this file.
+   */
+  const broadcastMode = useBroadcastMode();
+  const [shownInBroadcast, setShownInBroadcast] = useState(false);
+  // Show this file lasts one broadcast: it is forgotten as Broadcast mode turns on or off, in the same render, so a
+  // restarted broadcast covers the file again before it is drawn (Astra sixteenth check).
+  const [shownBroadcastMode, setShownBroadcastMode] = useState(broadcastMode);
+  if (shownBroadcastMode !== broadcastMode) {
+    setShownBroadcastMode(broadcastMode);
+    setShownInBroadcast(false);
+  }
+  const docCovered = broadcastMode && (!shownInBroadcast || shownBroadcastMode !== broadcastMode);
   const [annotate, setAnnotate] = useState(annotationsEnabled);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Laptop pose: the content area's bottom edge in the window (a stack screen stands below its header, so it is
@@ -126,7 +145,7 @@ export default function DocViewerScreen({ navigation, route }: Props) {
   }, []);
   // Ends a lasting notice (the file being fetched for Share…); a notice shown meanwhile stays.
   const clearNotice = useCallback(() => setNotice((current) => (current?.lasting === true ? null : current)), []);
-  // Opened from Files: gxserver reads the file by its path in that project, for Share… and Add to Session Context.
+  // Opened from Files: gxserver reads the file by its path in that project, for Share… and Reference in Session.
   const rpc = useProjectDocsRpc(machineId);
   const { share, sharing } = useShareFile(rpc, projectId ?? '', { show: showNotice, clear: clearNotice });
   const fromFiles = entryPath !== undefined && projectId !== undefined ? entryPath : null;
@@ -237,7 +256,7 @@ export default function DocViewerScreen({ navigation, route }: Props) {
   }, [remotePath, showNotice]);
 
   // An HTML page's annotation switch, then the file's buttons: from Files the design's preview header, else
-  // Copy path and Reload (outside Files there is neither Add to Session Context nor Share…).
+  // Copy path and Reload (outside Files there is neither Reference in Session nor Share…).
   const buttons = useMemo(
     (): RailEntry[] => [
       ...(isHtml
@@ -276,12 +295,14 @@ export default function DocViewerScreen({ navigation, route }: Props) {
     ],
   );
 
+  // The file's name and path are masked in Broadcast mode (the header too); Copy Full Path copies the real one.
+  const shownName = useWasmMaskedText(baseName(remotePath));
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: baseName(remotePath),
+      title: shownName,
       headerRight: () => <PreviewHeaderButtons entries={buttons} />,
     });
-  }, [buttons, navigation, remotePath]);
+  }, [buttons, navigation, shownName]);
   // On the iPhone Duo the same buttons stand in the side bar under Back. An HTML page's annotation tool
   // has text fields, so there the rail keeps clear of the keyboard, annotating or not (it never moves
   // when the switch flips).
@@ -503,7 +524,7 @@ export default function DocViewerScreen({ navigation, route }: Props) {
               {DocsCopy.cantPreview}
             </Text>
             <Text style={styles.infoName} selectable>
-              {baseName(remotePath)}
+              {shownName}
             </Text>
             <Text style={styles.infoMeta}>
               {DocsCopy.infoMeta(
@@ -548,17 +569,21 @@ export default function DocViewerScreen({ navigation, route }: Props) {
               </Pressable>
             ) : null}
             <Text style={styles.infoPath} selectable>
-              {remotePath}
+              <MaskedPath path={remotePath} />
             </Text>
           </View>
         </ScrollView>
+      ) : load.kind === 'ready' && page !== null && source !== null && docCovered ? (
+        <View style={styles.webview}>
+          <BroadcastCover kind="doc" onAllow={() => setShownInBroadcast(true)} />
+        </View>
       ) : load.kind === 'ready' && page !== null && source !== null ? (
         <WebView<object>
           // A new read, or annotation tools turned on or off, loads the page afresh.
           key={`${load.nonce}:${injectAgentation ? 'a' : 'p'}`}
           ref={webViewRef}
           source={themedSource ?? undefined}
-          accessibilityLabel={isSource ? DocsCopy.sourceView(baseName(remotePath)) : undefined}
+          accessibilityLabel={isSource ? DocsCopy.sourceView(shownName) : undefined}
           javaScriptEnabled={!isSource}
           originWhitelist={isSource ? ['about:blank'] : ['*']}
           // Source is inline escaped text, not an authored page with access to sibling assets. A page
@@ -591,7 +616,7 @@ export default function DocViewerScreen({ navigation, route }: Props) {
         <View style={styles.centered}>
           <Text style={styles.failureTitle}>{DocsCopy.openFailed}</Text>
           <Text style={styles.failureBody} selectable>
-            {load.message}
+            <Masked text={load.message} />
           </Text>
           <Pressable accessibilityRole="button" onPress={reload} style={styles.retryButton}>
             <Text style={styles.retryText}>{DocsCopy.retry}</Text>

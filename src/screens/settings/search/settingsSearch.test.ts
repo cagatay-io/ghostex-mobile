@@ -35,6 +35,10 @@ jest.mock('react-native', () => ({
 jest.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
 }));
+// The language files' module, which the text formatting reaches at import, reads the app's version and its documents
+// folder only when a language is picked; nothing here picks one, so both stand in empty.
+jest.mock('expo-constants', () => ({ default: { expoConfig: null } }));
+jest.mock('expo-file-system', () => ({ Directory: class {}, File: class {}, Paths: {} }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: () => Promise.resolve(true) }));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: () => Promise.resolve(null),
@@ -118,5 +122,13 @@ test('the other Unified-only results stay as they were in both sidebars', () => 
     const unified = resultFor(title, title, 'unified');
     expect(project).toEqual(unified);
     expect(project.focus).toEqual({ section: SECTION, target: { kind: 'row', label: title } });
+  }
+});
+
+test('phone Settings search finds Remote screen via desktop catalog words and feature keywords', () => {
+  for (const query of ['remote screen', 'screen sharing', 'remote desktop', 'phone microphone', 'clipboard', 'waiting window']) {
+    const found = searchSettings(query, ['connection'], 'unified').find((result) => result.title === 'Remote screen');
+    if (found === undefined) throw new Error(`phone Settings search did not find Remote screen for ${query}`);
+    expect(found.page).toBe('connection');
   }
 });

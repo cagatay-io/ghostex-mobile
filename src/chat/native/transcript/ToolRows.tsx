@@ -20,6 +20,7 @@ import {
 import { DisclosureBody, DisclosureHeading, useFoldPlace } from './Disclosure';
 import { Glyph, toolGlyph } from './icons';
 import { ToolBody, ToolDescription } from './ToolBody';
+import { commandLabel, commandText } from '../../../broadcast/drawnRegistry';
 import { SearchResults } from './SearchResults';
 import { BoxedToolCards, LINE_OUTPUT_LINES, Shimmer, ShowAllLines, ToolCard } from './ToolCard';
 import {
@@ -36,6 +37,7 @@ import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { FOLDED_CALLS_INSET, ReadImageStrip, ReadImages } from './Images';
 import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
+import { steadyHold } from './steadyHold';
 import { openTranscriptMenu } from './transcriptMenuStore';
 import {
   finishedMark,
@@ -386,6 +388,7 @@ export function ShellCommandCard({ message }: { message: ProjectedMessage }) {
   const hasBody = card?.hasBody === true;
   const [openState, toggle] = useDisclosure(disclosures, `shell:${message.id}`, card?.openByDefault === true);
   const fullCommand = str(card, 'fullCommand');
+  const copyCommand = str(card, 'realFullCommand') || fullCommand;
   const open = hasBody && openState;
   const failed = card?.failed === true;
   const status = str(card, 'status');
@@ -405,9 +408,11 @@ export function ShellCommandCard({ message }: { message: ProjectedMessage }) {
           <Pressable
             onPress={hasBody ? toggle : undefined}
             // Holding the bubble opens the menu with Copy of the bare command.
-            {...(fullCommand.length > 0 ? { onLongPress: () => openTranscriptMenu({ selection: fullCommand }) } : {})}
+            {...(copyCommand.length > 0
+              ? steadyHold(() => openTranscriptMenu({ selection: copyCommand, drawnSelection: fullCommand }))
+              : {})}
             accessibilityRole="button"
-            accessibilityLabel={`Shell command: ${fullCommand}`}
+            {...commandLabel('Shell command: ', fullCommand)}
             accessibilityHint="Long press for Copy"
             accessibilityState={{ expanded: open, disabled: !hasBody }}
             style={({ pressed }) => [
@@ -419,7 +424,11 @@ export function ShellCommandCard({ message }: { message: ProjectedMessage }) {
             <View style={styles.glyphSlot}>
               <Glyph name={toolGlyph('terminal')} size={14} color={theme.muted} />
             </View>
-            <Text numberOfLines={1} style={[styles.shellCommand, { color: failed ? theme.error : theme.primary }]}>
+            <Text
+              {...commandText()}
+              numberOfLines={1}
+              style={[styles.shellCommand, { color: failed ? theme.error : theme.primary }]}
+            >
               {str(card, 'command')}
             </Text>
             {hasBody ? <FoldChevron open={open} size={12} color={theme.muted} /> : null}
@@ -435,7 +444,14 @@ export function ShellCommandCard({ message }: { message: ProjectedMessage }) {
       {open && blocks.length > 0 ? (
         <View style={[styles.shellBubble, styles.shellOutputBubble, frame]}>
           {blocks.map(({ part, error, content }) => (
-            <ToolBody key={part} label={null} content={content} failed={error} copyText="" />
+            <ToolBody
+              key={part}
+              label={null}
+              content={content}
+              failed={error}
+              copyText=""
+              command={part === 'commandBody'}
+            />
           ))}
         </View>
       ) : null}
@@ -496,7 +512,7 @@ const ToolRow = memo(function ToolRow({
     <Pressable
       disabled={!hasDetail && filePath.length === 0}
       onPress={hasDetail ? toggle : undefined}
-      {...(filePath.length > 0 ? { onLongPress: () => openTranscriptMenu({ href: filePath }) } : {})}
+      {...(filePath.length > 0 ? steadyHold(() => openTranscriptMenu({ href: filePath })) : {})}
       accessibilityRole="button"
       accessibilityLabel={
         subagent.length > 0
@@ -638,6 +654,7 @@ function ToolDetail({
         <ToolBody
           key="input"
           label={command ? 'Command' : output.length > 0 ? 'Input' : null}
+          command={command || detail.inputIsCommand === true}
           content={input}
           failed={false}
           copyText={copyText}
@@ -711,7 +728,7 @@ const QuietStepRow = memo(function QuietStepRow({
     <Pressable
       disabled={!hasDetail && filePath.length === 0}
       onPress={hasDetail ? toggle : undefined}
-      {...(filePath.length > 0 ? { onLongPress: () => openTranscriptMenu({ href: filePath }) } : {})}
+      {...(filePath.length > 0 ? steadyHold(() => openTranscriptMenu({ href: filePath })) : {})}
       accessibilityRole="button"
       accessibilityLabel={`Tool ${name}: ${preview}`}
       accessibilityState={{ expanded }}

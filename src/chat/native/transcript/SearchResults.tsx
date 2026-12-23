@@ -9,12 +9,14 @@
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { useTranscriptEnv } from './context';
 import { Glyph } from './icons';
 import { arr, num, str, type JsonRecord } from './json';
 import { PROSE_SIZE } from './theme';
 import { ShowAllLines } from './ToolCard';
 import { ToolBodyHeader } from './ToolBody';
+import { steadyHold } from './steadyHold';
 import { openTranscriptMenu } from './transcriptMenuStore';
 
 /** The tool row's horizontal padding, icon tile size, and described label opacity (`ToolRows.tsx`). */
@@ -67,6 +69,7 @@ const WebResultRow = memo(function WebResultRow({ item }: { item: JsonRecord }) 
   const title = str(item, 'title');
   const site = str(item, 'site');
   const url = str(item, 'url');
+  const shownUrl = useWasmMaskedText(url);
   const snippet = str(item, 'snippet');
   return (
     <View style={styles.entry}>
@@ -97,11 +100,11 @@ const WebResultRow = memo(function WebResultRow({ item }: { item: JsonRecord }) 
           <Text
             numberOfLines={1}
             accessibilityRole="link"
-            accessibilityLabel={`Open ${url}`}
+            accessibilityLabel={`Open ${shownUrl}`}
             onPress={() => dispatch({ type: 'openMarkdownLink', href: url, external: false })}
             style={[styles.snippet, { color: theme.link.url }]}
           >
-            {url}
+            {shownUrl}
           </Text>
         </View>
       ) : null}
@@ -120,7 +123,7 @@ const FileResultRow = memo(function FileResultRow({ item }: { item: JsonRecord }
   return (
     <Pressable
       onPress={() => dispatch({ type: 'openMarkdownLink', href, external: false })}
-      {...(path.length > 0 ? { onLongPress: () => openTranscriptMenu({ href: path }) } : {})}
+      {...(path.length > 0 ? steadyHold(() => openTranscriptMenu({ href: path })) : {})}
       accessibilityRole="button"
       accessibilityLabel={`Open ${parent}${filename}`}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.pressed }]}

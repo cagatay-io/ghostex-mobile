@@ -12,7 +12,10 @@ import { useAppearance, type Appearance } from '../theme/useAppearance';
 
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
+import { REMOTE_SCREEN_ICONS } from '../assets/tablerIcons.generated';
+import { useWasmMaskedText } from '../broadcast/wasmMask';
 import { DocsCopy } from '../copy';
+import { extensionOf } from '../docs/paths';
 import { measureInWindow } from '../components/common/measureInWindow';
 import type { MenuAnchor } from '../components/sessions/ContextMenu';
 import {
@@ -52,25 +55,57 @@ export function relativeTime(timestamp: number | null): string {
   return new Date(timestamp).toLocaleDateString();
 }
 
-/** A file's icon by its kind, as the desktop files list tells them apart (Markdown, HTML, picture, code, binary). */
-export function FileKindIcon({ name, size }: { name: string; size: number }) {
+const PRESENTATION_EXTENSIONS = new Set(['key', 'ppt', 'pptx', 'odp']);
+const SPREADSHEET_EXTENSIONS = new Set(['xlsx', 'xls', 'csv', 'tsv', 'numbers', 'ods']);
+const ARCHIVE_EXTENSIONS = new Set(['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', '7z', 'rar']);
+const PLAIN_TEXT_EXTENSIONS = new Set(['txt', 'text', 'rtf', 'log', 'pages', 'doc', 'docx', 'odt']);
+
+/**
+ * A file's icon by its kind, shared by the project Files view and Remote screen's Files sheet:
+ * PDF, presentation, spreadsheet, video, archive, plain text, Markdown, HTML, picture, code, binary.
+ */
+export function FileKindIcon({ name, size, color }: { name: string; size: number; color?: string }) {
   const appearance = useAppearance();
-  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const ink = color ?? appearance.foreground;
+  const ext = extensionOf(name);
+  if (ext === 'pdf') {
+    const Icon = REMOTE_SCREEN_ICONS['file-type-pdf'];
+    return Icon !== undefined ? <Icon size={size} color={ink} strokeWidth={1.7} /> : <BinaryGlyph size={size} color={ink} />;
+  }
+  if (PRESENTATION_EXTENSIONS.has(ext)) {
+    const Icon = REMOTE_SCREEN_ICONS.presentation;
+    return Icon !== undefined ? <Icon size={size} color={ink} strokeWidth={1.7} /> : <BinaryGlyph size={size} color={ink} />;
+  }
+  if (SPREADSHEET_EXTENSIONS.has(ext)) {
+    const Icon = REMOTE_SCREEN_ICONS['file-spreadsheet'];
+    return Icon !== undefined ? <Icon size={size} color={ink} strokeWidth={1.7} /> : <BinaryGlyph size={size} color={ink} />;
+  }
+  if (ARCHIVE_EXTENSIONS.has(ext)) {
+    const Icon = REMOTE_SCREEN_ICONS['file-zip'];
+    return Icon !== undefined ? <Icon size={size} color={ink} strokeWidth={1.7} /> : <BinaryGlyph size={size} color={ink} />;
+  }
+  if (PLAIN_TEXT_EXTENSIONS.has(ext)) {
+    const Icon = REMOTE_SCREEN_ICONS['file-text'];
+    return Icon !== undefined ? <Icon size={size} color={ink} strokeWidth={1.7} /> : <FileGlyph size={size} color={ink} />;
+  }
   switch (fileKind(name)) {
     case 'markdown':
-      return <NoteGlyph size={size} color={appearance.foreground} />;
+      return <NoteGlyph size={size} color={ink} />;
     case 'html':
-      return <WorldGlyph size={size} color={appearance.accent} />;
+      return <WorldGlyph size={size} color={color ?? appearance.accent} />;
     case 'image':
-      return <PhotoGlyph size={size} color={appearance.foreground} />;
-    case 'video':
+      return <PhotoGlyph size={size} color={ink} />;
+    case 'video': {
+      const Icon = REMOTE_SCREEN_ICONS.movie;
+      return Icon !== undefined ? <Icon size={size} color={ink} strokeWidth={1.7} /> : <BinaryGlyph size={size} color={ink} />;
+    }
     case 'audio':
     case 'binary':
-      return <BinaryGlyph size={size} color={appearance.foreground} />;
+      return <BinaryGlyph size={size} color={ink} />;
     case 'source':
-      return <FileCodeGlyph size={size} color={appearance.foreground} />;
+      return <FileCodeGlyph size={size} color={ink} />;
     case 'other':
-      return <FileGlyph size={size} color={appearance.foreground} />;
+      return <FileGlyph size={size} color={ink} />;
   }
 }
 
@@ -89,16 +124,18 @@ export function FileRowContent({
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const shownName = useWasmMaskedText(file.name);
+  const shownLocation = useWasmMaskedText(location ?? '');
   return (
     <View style={[styles.row, { paddingLeft: 12 + depth * INDENT + (location === null ? CARET_SPACE : 0) }]}>
       <FileKindIcon name={file.name} size={ICON_SIZE} />
       <View style={styles.text}>
         <Text style={styles.fileName} numberOfLines={1}>
-          {file.name}
+          {shownName}
         </Text>
-        {location !== null && location.length > 0 ? (
+        {location !== null && shownLocation.length > 0 ? (
           <Text style={styles.location} numberOfLines={1}>
-            {location}
+            {shownLocation}
           </Text>
         ) : null}
       </View>
@@ -130,6 +167,8 @@ export function FolderRowContent({
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const shownFolderName = useWasmMaskedText(folder.name);
+  const shownError = useWasmMaskedText(error ?? '');
   return (
     <View style={[styles.row, { paddingLeft: 12 + depth * INDENT }]}>
       <CaretRightGlyph size={12} color={appearance.muted} rotated={expanded} />
@@ -140,11 +179,11 @@ export function FolderRowContent({
       )}
       <View style={styles.text}>
         <Text style={styles.folderName} numberOfLines={1}>
-          {folder.name}
+          {shownFolderName}
         </Text>
         {error !== null ? (
           <Text style={styles.error} numberOfLines={2}>
-            {DocsCopy.folderFailed(error)}
+            {DocsCopy.folderFailed(shownError)}
           </Text>
         ) : null}
       </View>
@@ -204,11 +243,13 @@ export const FileRow = memo(function FileRow({
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const rowRef = useRef<ViewInstance | null>(null);
+  const shownName = useWasmMaskedText(file.name);
+  const shownLocation = useWasmMaskedText(location ?? '');
   return (
     <Pressable
       ref={rowRef}
       accessibilityRole="button"
-      accessibilityLabel={location !== null && location.length > 0 ? `${file.name}, ${location}` : file.name}
+      accessibilityLabel={location !== null && location.length > 0 ? `${shownName}, ${shownLocation}` : shownName}
       accessibilityActions={ROW_ACTIONS}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === COPY_PATH_ACTION) onCopyPath(file.path);
@@ -256,11 +297,13 @@ export const FolderRow = memo(function FolderRow({
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const rowRef = useRef<ViewInstance | null>(null);
+  const shownFolderName = useWasmMaskedText(folder.name);
+  const shownError = useWasmMaskedText(error ?? '');
   return (
     <Pressable
       ref={rowRef}
       accessibilityRole="button"
-      accessibilityLabel={error === null ? folder.name : `${folder.name}, ${DocsCopy.folderFailed(error)}`}
+      accessibilityLabel={error === null ? shownFolderName : `${shownFolderName}, ${DocsCopy.folderFailed(shownError)}`}
       accessibilityState={{ expanded, busy: loading }}
       accessibilityActions={ROW_ACTIONS}
       onAccessibilityAction={(event) => {

@@ -57,8 +57,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "antigravityIdleCompaction": {
-    "title": "Compact idle Antigravity chats",
-    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
+    "title": "Compact idle Antigravity chats automatically",
+    "subtitle": "A long Antigravity chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -157,12 +157,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
-  "chatComposerModePicker": {
-    "title": "Mode in the chat box",
-    "subtitle": "Show the mode picker (Auto, Plan, Full permissions and the like) in the chat box. Off, new chats follow the permission level in Settings > Permissions. The phone has its own switch.",
-    "options": [],
-    "keywords": []
-  },
   "chatComposerTerminalButton": {
     "title": "Terminal button in the chat box",
     "subtitle": "Show the Terminal View button in the chat box. Off, Terminal View is in the ••• menu, and the ••• button turns red with the reason when the terminal has a problem.",
@@ -252,8 +246,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "claudeIdleCompaction": {
-    "title": "Compact idle chats before the prompt cache expires",
-    "subtitle": "Claude Code compacts a long chat that has been idle for about 54 minutes, just before its 1-hour prompt cache expires, so your next message doesn't re-read the whole chat uncached. Runs only on a 1-hour cache. Auto Sleep waits for it before sleeping a qualifying Claude chat. In Claude Code's row. Applies to Claude sessions started or resumed after you change it.",
+    "title": "Compact idle Claude chats automatically",
+    "subtitle": "A long Claude chat that has sat idle for almost an hour is compacted automatically, just before it drops out of Claude's cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. It needs a 1-hour cache, and Auto Sleep waits for it. Native chats follow a change at once, Terminal-based ones when you start or reopen them.",
     "options": [],
     "keywords": []
   },
@@ -301,7 +295,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "compactBeforeSendingAbove": {
     "title": "Offer to compact before sending",
-    "subtitle": "After a long break the agent reads the whole chat again, so sending to a big chat offers to compact it first. Automatic uses the size each agent compacts at by itself: all of it for Claude (367K tokens with a 1M window), 80% of it for the others (196K for Codex with 272K). Or pick a size, or Never.",
+    "subtitle": "After a long break the agent reads the whole chat again, so sending to a big chat offers to compact it first. Automatic goes by the size each agent compacts at by itself. For Claude that is 367K in a 1M chat: Claude Code's own number, its 400K automatic size minus the 33K it keeps free. For the other agents it is 80% of theirs. Or pick a size, or Never.",
     "options": [
       "Automatic",
       "auto",
@@ -398,8 +392,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "coordinatorComputers": {
-    "title": "Computers threads may run on",
-    "subtitle": "This computer and every connected computer whose agents are shared, each with a switch.",
+    "title": "When agents may start work on each computer",
+    "subtitle": "Always, Only when I'm away or Never, for this computer and every connected one whose agents are shared. While you use a computer set to Only when I'm away, only reading and writing may start there, and work already running slows down.",
     "options": [],
     "keywords": []
   },
@@ -533,7 +527,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "experienceChatBox": {
     "title": "Chat box",
-    "subtitle": "Chill: the field, the model, the effort, •••, attach, the mic and Send. Regular adds the mode and Maximize chat box; the terminal is in •••. Advanced adds the terminal button and the context ring.",
+    "subtitle": "Chill: the field, the model, the effort, •••, the mic and Send. Regular adds Maximize chat box; the terminal is in •••. Advanced adds the terminal button and the context ring.",
     "options": [
       "Chill",
       "chill",
@@ -548,7 +542,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "experiencePreset": {
     "title": "Experience",
-    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box in Auto mode, one-line status while agents work, and a clean sidebar with names only. Regular: mode picker and Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
+    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box, one-line status while agents work, and a clean sidebar with names only. Regular: Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
     "options": [
       "Chill",
       "chill",
@@ -596,8 +590,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "grokIdleCompaction": {
-    "title": "Compact idle Grok Build chats",
-    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
+    "title": "Compact idle Grok Build chats automatically",
+    "subtitle": "A long Grok Build chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -749,8 +743,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "opencodeIdleCompaction": {
-    "title": "Compact idle OpenCode chats",
-    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
+    "title": "Compact idle OpenCode chats automatically",
+    "subtitle": "A long OpenCode chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -823,6 +817,22 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "readAloudVoice": {
     "title": "Read aloud voice",
     "subtitle": "The voice Read aloud speaks the agent's replies with: System voice, or one of the voices installed on this computer. Add voices in your computer's speech or accessibility settings. The phone has its own Voice in its Settings > Chat.",
+    "options": [],
+    "keywords": []
+  },
+  "remoteScreenEnabled": {
+    "title": "Allow remote screen",
+    "subtitle": "Let your other computers and phone view and control this screen. Off by default; each new device asks first.",
+    "options": [],
+    "keywords": [
+      "remote desktop",
+      "screen sharing",
+      "view screen"
+    ]
+  },
+  "screenshotMode": {
+    "title": "Broadcast mode",
+    "subtitle": "Hide emails, keys, IPs, hosts, pairing codes, account names and your home folder on screen while you stream, record or take screenshots, and cover web pages and the Code tab until you allow them. Agents still get the real text and Copy copies it. A Broadcasting pill shows while it is on. It syncs to your other computers and your phone. It can't catch everything: pictures, other apps and passwords that look like words still show. Find it in Accounts > Privacy.",
     "options": [],
     "keywords": []
   },

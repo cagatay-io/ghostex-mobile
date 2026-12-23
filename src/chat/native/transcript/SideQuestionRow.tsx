@@ -30,6 +30,7 @@ import {
 } from './singleLineCard';
 import { Glyph } from '../cards/icons';
 import { useDisclosure } from './state';
+import { steadyHold } from './steadyHold';
 import { openTranscriptMenu } from './transcriptMenuStore';
 import { chatTextSheet } from './chatText';
 import { GhostexUiScale } from '../../../theme/palette';
@@ -46,6 +47,7 @@ export function SideQuestionRow({ message }: { message: ProjectedMessage }) {
   const card = obj(message.sideQuestion);
   const [open, toggle] = useDisclosure(disclosures, `side-question:${message.id}`);
   const answer = str(card, 'answer');
+  const copyAnswer = str(card, 'realAnswer') || answer;
   const question = str(card, 'question');
   const time = typeof message.time === 'string' ? message.time : '';
   // Message spacing Compact shrinks the gap under it like the row gap (`messageSpacing.ts`).
@@ -58,15 +60,15 @@ export function SideQuestionRow({ message }: { message: ProjectedMessage }) {
           accessibilityLabel={`Side question: ${question}. ${NOT_ADDED}`}
           accessibilityState={{ expanded: open }}
           onPress={toggle}
-          onLongPress={
-            answer.length > 0
-              ? () =>
-                  openTranscriptMenu({
-                    selection: answer,
-                    actions: [{ label: NOT_ADDED, icon: 'message-circle', run: () => {} }],
-                  })
-              : undefined
-          }
+          {...(copyAnswer.length > 0
+            ? steadyHold(() =>
+                openTranscriptMenu({
+                  selection: copyAnswer,
+                  drawnSelection: answer,
+                  actions: [{ label: NOT_ADDED, icon: 'message-circle', run: () => {} }],
+                }),
+              )
+            : {})}
           style={({ pressed }) => [styles.header, pressed && singleLinePressed(theme)]}
         >
           <SingleLineTileBox>
@@ -87,6 +89,7 @@ export function SideQuestionRow({ message }: { message: ProjectedMessage }) {
               <SideAnswer
                 dispatch={dispatch}
                 markdown={str(card, 'answerMarkdown')}
+                realMarkdown={str(card, 'realAnswerMarkdown') || undefined}
                 references={card?.answerReferences as Json}
               />
             ) : (

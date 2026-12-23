@@ -42,6 +42,9 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GhostexNative, GhostexTerminalView } from '../../modules/ghostex-native/src';
+import { useWasmMaskedText } from '../broadcast/wasmMask';
+import BroadcastCover from '../components/common/BroadcastCover';
+import { useBroadcastMode } from '../settingsSync/broadcastMode';
 import { reportTerminalSurface } from '../analytics/clientView';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import PromptDialog from '../components/common/PromptDialog';
@@ -115,7 +118,7 @@ import type { TabSwipe } from '../chat/native/TabSwipe';
 import WarmChats from '../chat/native/WarmChats';
 import { useSessionLinksRefresh } from '../chat/native/useSessionLinksRefresh';
 import { useTranscriptTheme } from '../chat/native/transcript/theme';
-import { DuoChromeCopy, PanesCopy, RenameCopy, SessionCopy, TerminalHeaderCopy } from '../copy';
+import { DuoChromeCopy, PanesCopy, RemoteScreenCopy, RenameCopy, SessionCopy, TerminalHeaderCopy } from '../copy';
 import { summarizeFailure } from '../inventory/client';
 import { hasPassword } from '../machines/credentials';
 import { useInventoryStore } from '../inventory/store';
@@ -137,6 +140,8 @@ import { useTerminalColours } from '../theme/useTerminalColours';
 import { useAppearance } from '../theme/useAppearance';
 import { HeaderBackdrop } from '../theme/HeaderBackdrop';
 import { machineNameById, useMachinesStore } from '../machines/store';
+import { RemoteScreenIcon } from '../remoteScreen/ui';
+import { useTerminalScreenEntry } from '../remoteScreen/useRemoteScreenHealthAndEntry';
 import { VoiceButton } from '../voice/VoiceButton';
 import { readAloudChatKey, setReadAloudOnScreen } from '../voice/readAloud';
 import { useOpenMachineLink } from '../webPreview/useOpenMachineLink';
@@ -176,6 +181,7 @@ import CloudBoxPill from '../components/terminal/CloudBoxPill';
 import CoordinatorPlaybookSheet, { loadCoordinatorPlaybook } from './sessions-screen/CoordinatorPlaybookSheet';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { showAlert } from '../components/common/dialog/alert';
+import { Masked } from '../broadcast/Masked';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Terminal'>;
 
@@ -256,8 +262,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const [playbook, setPlaybook] = useState<{ machine: MachineConnectionTarget; projectId: string } | null>(null);
   const [agentProgress, setAgentProgress] = useState<string | null>(null);
   const [exportedTranscript, setExportedTranscript] = useState<ExportedTranscript | null>(null);
-  const [startingTranscriptConversation, setStartingTranscriptConversation] = useState(false);
-  const [exportedTranscriptError, setExportedTranscriptError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [keyboardOcclusionCorrection, setKeyboardOcclusionCorrection] = useState(0);
   const bottomEdgeFrameRef = useRef<ViewInstance>(null);
@@ -542,10 +546,13 @@ export default function TerminalScreen({ navigation, route }: Props) {
     [chatQueueSessionKey],
   );
 
-  // The native nav bar has no styling guarantee here; render our own header.
+  // The native nav bar has no styling guarantee here; render our own header. Its title still names this screen in the
+  // next screen's Back button, so in Broadcast mode it doesn't carry the session's title.
+  const titleBroadcastMode = useBroadcastMode();
+  const routeTitle = route.params.title;
   useLayoutEffect(() => {
-    navigation.setOptions({ headerShown: false });
-  }, [navigation]);
+    navigation.setOptions({ headerShown: false, title: titleBroadcastMode ? 'Terminal' : (routeTitle ?? 'Terminal') });
+  }, [navigation, titleBroadcastMode, routeTitle]);
 
   // Adopt the routed tab once; in-screen switching then owns selection.
   useEffect(() => {
@@ -982,6 +989,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const { handleSelectTab, closeTabByKey, tabDrag, mergeTabs, showSplitTabTerminal, focusSplitTab, switchTabBy } =
     useTerminalTabActions({ selectTab, requestCloseTab, splitWide, sideBySide, twoPanes, chatModeActive });
 
+  // A progress line can name the project (`Creating a terminal in …`): masked in Broadcast mode.
+  const shownAgentProgress = useWasmMaskedText(agentProgress ?? '');
+
   // What a touch, a pick, the Panes button and Back do with the two panes; the keyboard follows the active one.
   // `holdSwipeBack`: while a finger is on the pad or one of its layers, from its first touch until it is up, its touch
   // is cancelled or what it touched is gone, the stack's swipe back to Sessions does not start, also when the session
@@ -1047,7 +1057,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
     runDelayedSend,
     cancelDelayedSend,
     toggleCloseAfterDone,
-    startTranscriptConversation,
     promptAttachmentSource,
     handleRefresh,
     handleMenuAction,
@@ -1065,11 +1074,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
     setUploading,
     setAgentOverlay,
     setAgentProgress,
-    exportedTranscript,
     setExportedTranscript,
-    startingTranscriptConversation,
-    setStartingTranscriptConversation,
-    setExportedTranscriptError,
     setMenuVisible,
     setChatSearchRequestId,
     navigation,
@@ -1147,18 +1152,24 @@ export default function TerminalScreen({ navigation, route }: Props) {
         onHold={holdSwipeBack}
       />
     ) : null;
-  const agentSessionTitle =
+  const broadcastMode = useBroadcastMode();
+  const rawAgentSessionTitle =
     activeSession === null || activeSession.displayTitle.length === 0
       ? SessionCopy.fallbackTitle
       : activeSession.displayTitle;
+  const agentSessionTitle = useWasmMaskedText(rawAgentSessionTitle);
   // Shell tabs have no gxserver session record; the menu still names the thing
   // it acts on, so fall back to the tab's own title before the generic copy.
-  const menuTitle =
+  const rawMenuTitle =
     activeSession !== null && activeSession.displayTitle.length > 0
       ? activeSession.displayTitle
       : activeTab !== null && activeTab.title.length > 0
         ? activeTab.title
         : SessionCopy.fallbackTitle;
+  const menuTitle = useWasmMaskedText(rawMenuTitle);
+  const nativeTerminalMasking =
+    typeof GhostexNative.supportsTerminalMasking === 'function' && GhostexNative.supportsTerminalMasking();
+  const terminalCovered = broadcastMode && !nativeTerminalMasking;
 
   // The screen reaches the window edges in the colour of what it shows: the chat theme's page in chat view, the
   // terminal's own background (palette, Terminal background, its appearance) in the terminal, so the header, the
@@ -1171,10 +1182,43 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const ink = headerChrome.foreground;
   useStatusBarStyle(headerChrome.light);
 
+  // `device-desktop` entry before the headset, terminal view only,
+  // and only while that computer has Remote screen turned on (chat keeps its own screen pill).
+  const terminalScreenEntry = useTerminalScreenEntry(activeMachine, {
+    enabled: !chatModeActive && activeMachine !== null && !isDemoMachineId(activeMachine.id),
+    live: isFocused && !chatModeActive,
+  });
+  const activeComputerLabel = activeTab !== null ? machineNameById(activeTab.machineId) : '';
+  const terminalScreenEntryLabel =
+    terminalScreenEntry.buttonMode === 'setup'
+      ? RemoteScreenCopy.setUpScreen
+      : RemoteScreenCopy.controlScreen(activeComputerLabel);
+  const offersTerminalScreen = !chatModeActive && terminalScreenEntry.showEntryButton && activeMachine !== null;
+  const openTerminalRemoteScreen = useCallback((): void => {
+    if (activeMachine === null) return;
+    if (terminalScreenEntry.buttonMode === 'setup') {
+      navigation.navigate('MachineForm', { machineId: activeMachine.id });
+    } else {
+      navigation.navigate('RemoteScreen', { machineId: activeMachine.id });
+    }
+  }, [activeMachine, navigation, terminalScreenEntry.buttonMode]);
+
   // The header's buttons on top, or in the iPhone Duo's status band (band); in the rail they are
   // `railButtons` below.
   const headerButtons = (buttonStyle: StyleProp<ViewStyle>) => (
     <>
+      {offersTerminalScreen && bandOverflow.shows('screen') ? (
+        <Pressable
+          testID="terminal-header-open-screen"
+          accessibilityRole="button"
+          accessibilityLabel={terminalScreenEntryLabel}
+          hitSlop={8}
+          style={buttonStyle}
+          onPress={openTerminalRemoteScreen}
+        >
+          <RemoteScreenIcon name="device-desktop" size={20} color={ink} strokeWidth={1.9} />
+        </Pressable>
+      ) : null}
       <VoiceButton machine={activeMachine} style={buttonStyle} color={ink} size={20} activeFill={false} />
       {panesAvailable && bandOverflow.shows('panes') && (
         <Pressable
@@ -1261,6 +1305,8 @@ export default function TerminalScreen({ navigation, route }: Props) {
     panesLabel,
     panesUpright,
     pressPanes,
+    screenLabel: offersTerminalScreen ? terminalScreenEntryLabel : null,
+    openScreen: openTerminalRemoteScreen,
   });
   useRailButtons(railButtons, surfaceBackground, inRail && isFocused);
   const railOverflow = useRailOverflow(railButtons, inRail && isFocused);
@@ -1324,6 +1370,8 @@ export default function TerminalScreen({ navigation, route }: Props) {
       onMore={() => openMenu()}
       onChatView={toggleChatView}
       onUpload={promptAttachmentSource}
+      onOpenScreen={offersTerminalScreen ? openTerminalRemoteScreen : undefined}
+      openScreenLabel={terminalScreenEntryLabel}
       panes={
         panesAvailable
           ? { label: panesLabel, across: !panesUpright, selected: showsTwoPanes, onPress: pressPanes }
@@ -1566,7 +1614,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
           onPress={() => void reopenTab(activeTab)}
         >
           <Text style={styles.chatStartupErrorText}>
-            {activeTab.error ? summarizeFailure(activeTab.error, activeMachineHasPassword) : 'Agent startup failed.'}{' '}
+            {activeTab.error ? (
+              <Masked text={summarizeFailure(activeTab.error, activeMachineHasPassword)} />
+            ) : (
+              'Agent startup failed.'
+            )}{' '}
             Tap to retry.
           </Text>
         </Pressable>
@@ -1608,15 +1660,18 @@ export default function TerminalScreen({ navigation, route }: Props) {
           ) : (
             // Only the selected tab's terminal is mounted; the native registry
             // keeps other entries warm across view detach.
-            <GhostexTerminalView
-              sessionKey={activeTab.sessionKey}
-              style={slidesWithKeyboard ? [styles.terminal, { top: -terminalOffset }] : styles.terminal}
-              onCaretChange={slidesWithKeyboard ? ({ nativeEvent }) => setCaretTop(nativeEvent.top) : undefined}
-              onSingleTap={Platform.OS === 'android' ? () => setTapKeyboardHint(true) : undefined}
-              onOpenUrl={({ nativeEvent }) =>
-                openMachineLink(activeTab.machineId, nativeEvent.url, { projectId: activeProjectId })
-              }
-            />
+            <>
+              <GhostexTerminalView
+                sessionKey={activeTab.sessionKey}
+                style={slidesWithKeyboard ? [styles.terminal, { top: -terminalOffset }] : styles.terminal}
+                onCaretChange={slidesWithKeyboard ? ({ nativeEvent }) => setCaretTop(nativeEvent.top) : undefined}
+                onSingleTap={Platform.OS === 'android' ? () => setTapKeyboardHint(true) : undefined}
+                onOpenUrl={({ nativeEvent }) =>
+                  openMachineLink(activeTab.machineId, nativeEvent.url, { projectId: activeProjectId })
+                }
+              />
+              {terminalCovered ? <BroadcastCover kind="terminal" /> : null}
+            </>
           )
         ) : null}
         {twoPanes !== null && paneLayout !== null && activeTab !== null ? (
@@ -1994,15 +2049,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
           visible
           sessionTitle={exportedTranscript.sessionTitle}
           path={exportedTranscript.path}
-          agentLabel={exportedTranscript.agentLabel}
-          starting={startingTranscriptConversation}
-          error={exportedTranscriptError}
-          onStartNewConversation={() => void startTranscriptConversation()}
           onClose={() => setExportedTranscript(null)}
         />
       ) : null}
 
-      <ProgressOverlay visible={agentProgress !== null} message={agentProgress ?? ''} />
+      <ProgressOverlay visible={agentProgress !== null} message={shownAgentProgress} />
     </View>
   );
 }

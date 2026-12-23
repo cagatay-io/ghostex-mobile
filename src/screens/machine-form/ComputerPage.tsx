@@ -7,9 +7,13 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { maskHost } from '../../broadcast/mask';
+import { Masked } from '../../broadcast/Masked';
+import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { useScrollToBarEdges } from '../../components/common/verticalBar/VerticalBarArea';
@@ -48,7 +52,9 @@ import {
   type MachineRecord,
 } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
-import { useRemoteScreenAvailability } from '../../remoteScreen/api';
+import { availabilityFromEntryStatus } from '../../remoteScreen/entryModel';
+import { buildSetupChecklistRows, SetupStatusCard, setupStepsLeft } from '../../remoteScreen/SetupStatusCard';
+import { useRemoteScreenEntry } from '../../remoteScreen/useRemoteScreenHealthAndEntry';
 import { useRemovalAsksComputer } from '../../notifications/pushStore';
 import {
   approvalMode,
@@ -57,6 +63,7 @@ import {
   setRequirePresence,
   usePlainApprovals,
 } from '../../security/approvals';
+import { useBroadcastMode } from '../../settingsSync/broadcastMode';
 import { useAppearance } from '../../theme/useAppearance';
 import { machineCardStatus, machineCardTitle } from '../machines-screen/machineCardModel';
 import { EasyConnectFallbackSwitch } from './EasyConnectFallbackSwitch';
@@ -107,12 +114,11 @@ function ComputerPageBody({
   onRemoved: () => void;
 }) {
   const appearance = useAppearance();
+  const broadcastMode = useBroadcastMode();
   const formStyles = useFormStyles();
   const edges = useScrollToBarEdges(formStyles.scroll);
   const copy = ComputerPageCopy;
-  /** Open screen shows only while that computer has Remote screen switched on (remoteScreen/api.ts). */
-  const screenAvailability = useRemoteScreenAvailability(machine);
-  const remoteScreen = screenAvailability.enabled;
+  const isFocused = useIsFocused();
   const inventory = useInventoryStore((state) => state.inventoriesByMachineId[machine.id]);
   const status = machineCardStatus(machine, inventory);
   const easyConnect = machine.transport === 'tailcat';
@@ -122,6 +128,12 @@ function ComputerPageBody({
     !inventory.fromCache &&
     inventory.lastError === null &&
     inventory.summary !== null;
+  const screenEntry = useRemoteScreenEntry(machine, { enabled: reachable, live: isFocused && reachable });
+  const screenAvailability =
+    screenEntry.model.status !== null
+      ? availabilityFromEntryStatus(screenEntry.model.status)
+      : { enabled: false, missing: null, canSee: true };
+  const remoteScreen = screenAvailability.enabled;
   const connectedNow =
     reachable &&
     machine.lastConnectedAt !== null &&
@@ -261,13 +273,18 @@ function ComputerPageBody({
     });
   };
 
+  const shownHost = broadcastMode ? maskHost(machine.host) : machine.host;
+  const rawRouteLabel = path === null ? '' : easyConnectRouteName(path);
+  const maskedRouteLabel = useWasmMaskedText(rawRouteLabel);
+  const shownLastError = useWasmMaskedText(inventory?.lastError ?? '');
+  const routeLabel = path === null ? null : maskedRouteLabel;
   const how = viaEasyConnect
-    ? path === null
+    ? routeLabel === null
       ? copy.easyConnect
-      : copy.easyConnectRoute(easyConnectRouteName(path))
+      : copy.easyConnectRoute(routeLabel)
     : isTailscaleSshMachine(machine)
-      ? copy.tailscale(machine.host)
-      : copy.ssh(machine.host);
+      ? copy.tailscale(shownHost)
+      : copy.ssh(shownHost);
   const dotColor =
     status === 'connected' ? appearance.connected : status === 'failed' ? appearance.danger : appearance.muted;
 
@@ -286,6 +303,12 @@ function ComputerPageBody({
         ].filter((row) => row.action?.operation === 'update').length;
   const showsApprovals = easyConnect || machine.deviceId !== undefined || plainApprovals;
 
+  // The card names what is missing, so the Open screen row below it doesn't say it again.
+  const showsScreenSetup =
+    reachable &&
+    screenEntry.model.status?.enabled === true &&
+    setupStepsLeft(buildSetupChecklistRows(name, screenEntry.model)) > 0;
+
   const moreRows: { key: string; label: string; detail: string; onPress: () => void }[] = [
     ...(remoteScreen
       ? [
@@ -293,8 +316,10 @@ function ComputerPageBody({
             key: 'screen',
             label: copy.rows.screen,
             detail:
-              screenAvailability.missing === null
-                ? copy.rows.screenDetail
+              screenAvailability.missing === null || showsScreenSetup
+                ? screenEntry.model.status?.locked === true
+                  ? `${RemoteScreenCopy.snapshot.lockedTitle}. ${RemoteScreenCopy.snapshot.lockedBody}`
+                  : copy.rows.screenDetail
                 : RemoteScreenCopy.permissionHint(name, screenAvailability.missing, screenAvailability.canSee),
             onPress: () => navigation.navigate('RemoteScreen', { machineId: machine.id }),
           },
@@ -344,7 +369,7 @@ function ComputerPageBody({
           <View style={formStyles.errorCallout}>
             <Text style={formStyles.errorCalloutText}>
               {EditMachineCopy.errorPrefix(name)}
-              {inventory.lastError}{' '}
+              {shownLastError}{' '}
               <Text style={formStyles.link} onPress={() => navigation.navigate('CantReach', { machineId: machine.id })}>
                 {EditMachineCopy.whatCanICheck}
               </Text>
@@ -364,6 +389,10 @@ function ComputerPageBody({
           </View>
         </View>
 
+        {showsScreenSetup ? (
+          <SetupStatusCard computerName={name} model={screenEntry.model} />
+        ) : null}
+
         {twoRoutes ? (
           <>
             <Text style={formStyles.sectionLabel}>{copy.routes.label}</Text>
@@ -377,7 +406,7 @@ function ComputerPageBody({
                     <Text style={formStyles.rowLabel}>{sshRouteLabel(machine)}</Text>
                   </View>
                   <Text style={formStyles.rowDetail}>
-                    {copy.routes.tailscaleDetail(machine.host, connectedNow && liveRoute === 'tailscale')}
+                    {copy.routes.tailscaleDetail(shownHost, connectedNow && liveRoute === 'tailscale')}
                   </Text>
                 </View>
               </View>
@@ -460,7 +489,11 @@ function ComputerPageBody({
                 <View style={formStyles.rowMain}>
                   <Text style={formStyles.rowLabel}>{ApprovalsCopy.requirePresence(Platform.OS === 'ios')}</Text>
                   <Text style={formStyles.rowDetail}>
-                    {requirePresenceError ?? copy.requirePresenceDetail(Platform.OS === 'ios', name)}
+                    {requirePresenceError !== null ? (
+                      <Masked text={requirePresenceError} />
+                    ) : (
+                      copy.requirePresenceDetail(Platform.OS === 'ios', name)
+                    )}
                   </Text>
                 </View>
                 <Switch
@@ -488,7 +521,9 @@ function ComputerPageBody({
               >
                 <View style={formStyles.rowMain}>
                   <Text style={formStyles.rowLabel}>{copy.neverStop.label}</Text>
-                  <Text style={formStyles.rowDetail}>{neverStopError ?? copy.neverStop.detail}</Text>
+                  <Text style={formStyles.rowDetail}>
+                    {neverStopError !== null ? <Masked text={neverStopError} /> : copy.neverStop.detail}
+                  </Text>
                 </View>
                 <Switch
                   value={neverStop}
@@ -576,6 +611,7 @@ function PageRow({
   onPress: () => void;
 }) {
   const appearance = useAppearance();
+  const broadcastMode = useBroadcastMode();
   const formStyles = useFormStyles();
   const pressedStyle = useMemo(() => ({ backgroundColor: appearance.cardActive }), [appearance]);
   return (
@@ -588,7 +624,7 @@ function PageRow({
       <View style={formStyles.rowMain}>
         <Text style={formStyles.rowLabel}>{label}</Text>
         <Text style={formStyles.rowDetail} numberOfLines={2}>
-          {detail}
+          <Masked text={detail} />
         </Text>
       </View>
       <ChevronRightGlyph size={16} color={appearance.muted} />

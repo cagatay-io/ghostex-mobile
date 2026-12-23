@@ -10,6 +10,8 @@
  * one: the card sits on the chat's glass (the user's standing rule, no black fills on glass).
  */
 
+import { commandLabel, commandText } from '../../../broadcast/drawnRegistry';
+import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import {
   Children,
   forwardRef,
@@ -126,6 +128,7 @@ import {
 } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
+import { useChatViewSize } from '../chatPlacement';
 import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import {
@@ -267,8 +270,10 @@ const DOCK_MAX_HEIGHT = 420;
 const DOCK_LEAD = 23;
 const DOCK_INSETS = 12 * 2 + 4 * 2 + 8 * 2 + 2;
 
-/** The header bar's height with the surface's borders: what the cap leaves the rows is the rest. */
-const DOCK_HEAD_HEIGHT = 36 + 3;
+/** The header bar's height on one line of standard type; larger type and more lines make it taller. */
+const DOCK_HEAD_HEIGHT = 36;
+/** The surface's borders around the header and the rows: what the cap leaves the rows is the rest of both. */
+const DOCK_BORDERS = 3;
 /** The least room the rows keep under the bar when the cap is tight: about one closed row. */
 const DOCK_MIN_ROWS = 44;
 
@@ -364,7 +369,7 @@ export function WorkDock({
   onUndoToast?: (message: string, durationMs: number, undo: () => void) => void;
   projectId?: string;
   sessionId?: string;
-  /** The chat box has the caret with the keyboard up: the dock folds to its bar until a tap opens it. */
+  /** The chat box has the caret with the keyboard up, or a text past three lines: the dock folds to its bar until a tap opens it. */
   typing?: boolean;
   /** An error banner sits above the dock: fold to the header row until the error clears or the user expands it. */
   errorShown?: boolean;
@@ -577,6 +582,8 @@ export function WorkDock({
   // Catch up stays in the Inbox bar (Q1146 A).
   const catchUpButton = dockCatchUpButton(document);
   const [headMenu, setHeadMenu] = useState(false);
+  // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
+  const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
@@ -655,7 +662,7 @@ export function WorkDock({
     shownCollapsed.current = null;
     return null;
   }
-  // With nothing docked the bar is one line: no chevron, nothing to open.
+  // With nothing docked the bar has no chevron and nothing to open.
   const collapsible =
     rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = dockHiddenOverride?.toggle.target ?? coreHidden;
@@ -768,6 +775,7 @@ export function WorkDock({
               catchUp={catchUpButton}
               onCatchUp={(command) => dispatch(command as never)}
               onMore={clearInbox !== null ? () => setHeadMenu(true) : undefined}
+              onHeight={setHeadHeight}
               onOpenWork={
                 onOpenWork ?? (() => dispatch({ type: 'showCoordinatorBoardGroup', group: 'needs' } as never))
               }
@@ -795,7 +803,7 @@ export function WorkDock({
                     maxHeight:
                       maxHeight === undefined
                         ? DOCK_MAX_HEIGHT
-                        : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - DOCK_HEAD_HEIGHT)),
+                        : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS)),
                   }}
                   ref={dockScroll}
                   contentContainerStyle={styles.dockRows}
@@ -1363,6 +1371,7 @@ function DockHeader({
   onOpenWork,
   onToggle,
   onMore,
+  onHeight,
   catchUp = null,
   onCatchUp,
 }: {
@@ -1382,13 +1391,21 @@ function DockHeader({
   onToggle: () => void;
   /** Hold the Inbox bar for Clear Inbox when available. */
   onMore?: (() => void) | undefined;
+  /** Told the bar's height each time it is laid out at another one. */
+  onHeight: (height: number) => void;
   /** The Catch up ▶ (`workDock.catchUpButton`), there whether the Inbox is open or folded. */
   catchUp?: JsonRecord | null;
   onCatchUp?: (command: JsonRecord) => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // The chat's own width in a split. One of the iPhone Duo's panes knows it. Two tabs side by side do not, but they
+  // meet in the middle of the window, so there a bar in half the window or less tells it.
+  const viewWidth = useChatViewSize().width;
+  const [barWidth, setBarWidth] = useState<number | null>(null);
+  const besideBar = 2 * (styles.dockColumn.paddingHorizontal + styles.dockSurface.borderWidth);
+  const width = barWidth !== null && barWidth + besideBar <= windowWidth / 2 + 1 ? barWidth + besideBar : viewWidth;
   const awayFromBottom = useTranscriptBottomStore((store) => store.awayFromBottom);
   const jumpToBottom = useTranscriptBottomStore((store) => store.jumpToBottom);
   // CDXC:Coordinators 2026-12-08 DECISION: User, of the Inbox bar overflowing on the phone and
@@ -1439,9 +1456,16 @@ function DockHeader({
   const counts = allCounts.filter((entry) => showMoving || entry.group.id !== 'moving');
   const shownStatusCount = showStatuses ? allStatuses : 0;
   const jump = !collapsible && awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined;
+  // The room the status keeps beside the keys: its mark and "Idle" at the text size. With less left it stands on a line
+  // of its own. Never the status's own words, so the keys stay where they are as it changes.
+  const leastStatus = 24 + 'Idle'.length * 7.4 * fontScale;
   return (
     <Pressable
       accessible={false}
+      onLayout={(event) => {
+        setBarWidth(event.nativeEvent.layout.width);
+        onHeight(event.nativeEvent.layout.height);
+      }}
       onLongPress={onMore}
       onPress={collapsible ? onToggle : jump}
       style={({ pressed }) => [
@@ -1450,10 +1474,13 @@ function DockHeader({
         pressed && (collapsible || jump !== undefined) && { backgroundColor: P.ink(0.055) },
       ]}
     >
-      <View accessibilityLabel={status?.ariaLabel ?? (working ? undefined : 'Idle')} style={styles.dockStatus}>
+      <View
+        accessibilityLabel={status?.ariaLabel ?? (working ? undefined : 'Idle')}
+        style={[styles.dockStatus, { flexBasis: leastStatus }]}
+      >
         {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
       </View>
-      <View style={styles.dockCountsBeside}>
+      <View style={styles.dockKeys}>
         <Pressable
           {...(collapsible
             ? {
@@ -1461,7 +1488,7 @@ function DockHeader({
                 accessibilityLabel: open ? 'Collapse Inbox' : 'Expand Inbox',
                 accessibilityState: { expanded: open },
               }
-            : { accessibilityRole: 'summary' as const })}
+            : { accessibilityRole: 'summary' as const, accessibilityLabel: INBOX_NAME })}
           {...workActions(onMore)}
           onPress={collapsible ? onToggle : (jump ?? onMore)}
           style={styles.inboxTitleSlot}
@@ -1518,27 +1545,27 @@ function DockHeader({
           );
         })}
         <StatusCount count={shownStatusCount} named={named && counts.length === 0} />
+        {catchUp !== null && onCatchUp !== undefined ? (
+          <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
+        ) : null}
+        {board !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Work items"
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 4 }}
+            onPress={onOpenWork}
+            style={({ pressed }) => [styles.dockHeadButton, pressed && { backgroundColor: P.neutralFillPressed }]}
+          >
+            <Glyph name="layout-board-split" size={14} color={P.cardMuted} />
+          </Pressable>
+        ) : null}
+        {collapsible ? (
+          <View style={styles.dockHeadButton}>
+            {/* Down while open, up while shut, turning with the dock's fold. */}
+            <FoldChevron open={!open} half size={14} color={P.muted} />
+          </View>
+        ) : null}
       </View>
-      {catchUp !== null && onCatchUp !== undefined ? (
-        <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
-      ) : null}
-      {board !== null ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Work items"
-          hitSlop={{ top: 10, bottom: 10, left: 6, right: 4 }}
-          onPress={onOpenWork}
-          style={({ pressed }) => [styles.dockHeadButton, pressed && { backgroundColor: P.neutralFillPressed }]}
-        >
-          <Glyph name="layout-board-split" size={14} color={P.cardMuted} />
-        </Pressable>
-      ) : null}
-      {collapsible ? (
-        <View style={styles.dockHeadButton}>
-          {/* Down while open, up while shut, turning with the dock's fold. */}
-          <FoldChevron open={!open} half size={14} color={P.muted} />
-        </View>
-      ) : null}
     </Pressable>
   );
 }
@@ -1655,7 +1682,8 @@ function DockRow({
   const error = str(row, 'error');
   // Why the agent flagged an approval ("Dangerous rm operation …"), on the row itself.
   const note = obj(row.note);
-  const noteText = note === null ? '' : str(note, 'text');
+  // `note` is a key the chat core keeps real: its words are masked where drawn.
+  const noteText = useWasmMaskedText(note === null ? '' : str(note, 'text'), { chat: true });
   const rawButtons = arr(row.buttons)
     .map(obj)
     .filter((button): button is JsonRecord => button !== null);
@@ -1980,17 +2008,29 @@ function DockRow({
             ) : null}
             {description.length > 0 ? (
               <View style={{ marginTop: bodyLead }}>
-                <WorkDescription text={description} color={P.cardMuted} title={str(row, 'title')} dispatch={dispatch} />
+                <WorkDescription
+                  text={description}
+                  realText={str(row, 'realBody') || undefined}
+                  color={P.cardMuted}
+                  title={str(row, 'title')}
+                  dispatch={dispatch}
+                />
               </View>
             ) : null}
             {opened ? (
               statusDetailsOpen ? (
-                <StatusDetailsBox details={statusDetails} title={str(row, 'title')} dispatch={dispatch} />
+                <StatusDetailsBox
+                  details={statusDetails}
+                  realDetails={str(row, 'realDetailsBody') || undefined}
+                  title={str(row, 'title')}
+                  dispatch={dispatch}
+                />
               ) : null
             ) : (
               <StatusDetailsFold
                 rowKey={str(row, 'key')}
                 details={str(row, 'detailsBody')}
+                realDetails={str(row, 'realDetailsBody') || undefined}
                 title={str(row, 'title')}
                 dispatch={dispatch}
               />
@@ -2141,6 +2181,7 @@ function CommandStrip({
 
   const rawCommand = str(row, 'command').trim();
   if (rawCommand.length === 0) return null;
+  const copyCommand = str(row, 'copyCommand').trim() || undefined;
 
   const runAction = obj(row.runCommand);
   const stopAction = obj(row.stopCommand);
@@ -2149,17 +2190,18 @@ function CommandStrip({
   const canRun = runAction !== null;
 
   if (!canRun && runState.length === 0) {
-    return <CommandChip command={rawCommand} inline={!compact} />;
+    return <CommandChip command={rawCommand} copy={copyCommand} inline={!compact} />;
   }
 
   const cleanCmd = displayCommand(rawCommand);
+  const copyCmd = displayCommand(copyCommand ?? rawCommand);
   const runCmd = run !== null && str(run, 'command').trim().length > 0 ? str(run, 'command').trim() : cleanCmd;
   const hostName = computerName.trim();
   const runLabel = hostName.length > 0 ? `Run on ${hostName}` : 'Run on computer';
   const targetHost = hostName.length > 0 ? hostName : 'your computer';
 
   const copyNow = () => {
-    void Clipboard.setStringAsync(cleanCmd);
+    void Clipboard.setStringAsync(copyCmd);
     setCopied(true);
   };
 
@@ -2172,7 +2214,7 @@ function CommandStrip({
         <View style={styles.cmdStripActions}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Copy command ${cleanCmd}`}
+            {...commandLabel('Copy command ', cleanCmd)}
             hitSlop={WORK_BUTTON_SLOP}
             onPress={copyNow}
             style={({ pressed }) => [styles.cmdQuietBtn, pressed && { backgroundColor: P.ink(0.08) }]}
@@ -2182,7 +2224,7 @@ function CommandStrip({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${runLabel}: ${cleanCmd}`}
+            {...commandLabel(`${runLabel}: `, cleanCmd)}
             hitSlop={WORK_BUTTON_SLOP}
             onPress={() => dispatch(runAction as never)}
             style={({ pressed }) => [styles.cmdRunBtn, pressed && { backgroundColor: P.ink(0.14) }]}
@@ -2319,7 +2361,7 @@ function CommandStrip({
  * `dock_command_chip`): the chat's monospace in a quiet chip, a tap copying it and saying Copied
  * for a moment. The row's long-press menu has Copy command too (`workMenuRows`).
  */
-function CommandChip({ command, inline = false }: { command: string; inline?: boolean }) {
+function CommandChip({ command, copy, inline = false }: { command: string; copy?: string; inline?: boolean }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const body = useBodyColor();
@@ -2332,10 +2374,10 @@ function CommandChip({ command, inline = false }: { command: string; inline?: bo
   const chip = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Copy command ${command}`}
+      {...commandLabel('Copy command ', command)}
       hitSlop={WORK_BUTTON_SLOP}
       onPress={() => {
-        void Clipboard.setStringAsync(command);
+        void Clipboard.setStringAsync(copy ?? command);
         setCopied(true);
       }}
       style={({ pressed }) => [styles.commandChip, pressed && { backgroundColor: P.ink(0.1) }]}
@@ -2368,7 +2410,10 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
     return () => clearTimeout(timer);
   }, [copied]);
   const command = str(row, 'command');
+  const copyCommand = str(row, 'copyCommand');
   const path = str(row, 'path');
+  // `path` is a key the chat core keeps real: masked where drawn.
+  const shownPath = useWasmMaskedText(path);
   const hasCommand = command.trim().length > 0;
   const hasPath = path.trim().length > 0;
   if (!hasCommand && !hasPath) return null;
@@ -2386,16 +2431,16 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
       {hasPath ? (
         <ApprovalSpansText
           display={row.pathDisplay}
-          fallback={path}
+          fallback={shownPath}
           style={[styles.commandChipText, { color: P.cardMuted }]}
         />
       ) : null}
       {hasCommand ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${plain ? 'Copy message' : 'Copy command'} ${command}`}
+          {...commandLabel(plain ? 'Copy message ' : 'Copy command ', command, !plain)}
           onPress={() => {
-            void Clipboard.setStringAsync(command);
+            void Clipboard.setStringAsync(copyCommand || command);
             setCopied(true);
           }}
           style={({ pressed }) => [styles.approvalCommand, pressed && { backgroundColor: P.ink(0.1) }]}
@@ -2405,10 +2450,14 @@ function ApprovalCommand({ row }: { row: JsonRecord }) {
               display={display}
               fallback={command}
               expanded={open}
+              command={!plain}
               style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}
             />
           ) : (
-            <Text style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}>
+            <Text
+              {...commandText(!plain)}
+              style={[plain ? styles.approvalMessageText : styles.commandChipText, { color: body }]}
+            >
               {shown}
               {ellipsis ? '\n…' : ''}
             </Text>
@@ -3071,8 +3120,17 @@ const useStyles = themedStyles((P) => ({
   whoText: { flexShrink: 1, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   // In the rows' column, as the working card under it (the desktop stack's 768), 8 under the
   // transcript (the desktop stack's own gap, `composer.rs` footer `pt`).
-  dockColumn: { width: '100%', maxWidth: 768, alignSelf: 'center', paddingHorizontal: 12, paddingTop: STACK_GAP },
+  // It and its list shrink where the bar leaves no room for them, before the chat box would leave the screen.
+  dockColumn: {
+    flexShrink: 1,
+    width: '100%',
+    maxWidth: 768,
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+    paddingTop: STACK_GAP,
+  },
   dockSurface: {
+    flexShrink: 1,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: P.inputBorder,
@@ -3094,8 +3152,20 @@ const useStyles = themedStyles((P) => ({
   dockSnoozedMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dockSnoozedLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   dockSnoozedRow: { opacity: 0.72 },
-  // The header: the band over the rows while open, as the desktop's (`work_dock_header`).
-  dockHead: { flexDirection: 'row', alignItems: 'center', gap: HEAD_GAP, height: 36, paddingLeft: 12, paddingRight: 6 },
+  // The header: the band over the rows while open, as the desktop's (`work_dock_header`). One line where the keys fit
+  // beside the status, else the status's line with the keys under it.
+  dockHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    columnGap: HEAD_GAP,
+    rowGap: 4,
+    minHeight: DOCK_HEAD_HEIGHT,
+    paddingVertical: 3,
+    paddingLeft: 12,
+    paddingRight: 6,
+  },
   dockHeadOpen: {
     borderBottomWidth: 1,
     borderBottomColor: P.inputBorder,
@@ -3104,7 +3174,23 @@ const useStyles = themedStyles((P) => ({
     borderTopRightRadius: 11,
   },
   dockHeadShut: { borderRadius: 11 },
-  dockCountsBeside: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: HEAD_GAP },
+  // Everything right of the status, wrapped at the right end and kept on the bar's bottom edge, so a status that comes
+  // or goes moves nothing.
+  dockKeys: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    alignSelf: 'flex-end',
+    justifyContent: 'flex-end',
+    columnGap: HEAD_GAP,
+    rowGap: 10,
+    minHeight: 29,
+    maxWidth: '100%',
+    // A thousandth of the room the status leaves: at exactly their own width a rounding rest would wrap the last key.
+    flexGrow: 1,
+    flexShrink: 0,
+  },
   inboxTitleSlot: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3113,7 +3199,14 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: HEAD_CHIP_PAD,
   },
   inboxTitleText: { fontSize: WORKING_VISUAL.fontSize, fontWeight: '600', color: P.foreground },
-  dockStatus: { flex: 1, minWidth: 8, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden' },
+  dockStatus: {
+    flexGrow: 1000,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    overflow: 'hidden',
+  },
   dockCount: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, paddingHorizontal: HEAD_CHIP_PAD },
   dockCountChip: {
     flexDirection: 'row',

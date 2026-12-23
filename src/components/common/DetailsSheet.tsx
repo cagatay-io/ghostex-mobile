@@ -6,10 +6,12 @@
 
 import { useMemo } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Masked } from '../../broadcast/Masked';
 import { useFoldSheetMaxHeight } from './foldAvoidance';
 import { useModalSafeArea } from './modalSafeArea';
+import SheetBackdrop from './SheetBackdrop';
 
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 
@@ -33,27 +35,31 @@ export default function DetailsSheet({ visible, title, subtitle, entries, onClos
   const foldMaxHeight = useFoldSheetMaxHeight({ avoidsKeyboard: false });
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>
-        <Pressable
+      <View style={[styles.backdrop, safe.frame]}>
+        <SheetBackdrop onPress={onClose} hasCloseButton={false} />
+        <View
           style={[styles.sheet, safe.sheetFooter, foldMaxHeight !== undefined && { maxHeight: foldMaxHeight }]}
-          onPress={(event) => event.stopPropagation()}
         >
           <Text style={styles.title} numberOfLines={1}>
-            {title}
+            <Masked text={title} />
           </Text>
-          {subtitle !== undefined && subtitle.length > 0 ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {subtitle !== undefined && subtitle.length > 0 ? (
+            <Text style={styles.subtitle}>
+              <Masked text={subtitle} />
+            </Text>
+          ) : null}
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
             {entries.map((entry) => (
               <View key={entry.label} style={styles.row}>
                 <Text style={styles.rowLabel}>{entry.label}</Text>
                 <Text selectable style={styles.rowValue}>
-                  {entry.value.length > 0 ? entry.value : '-'}
+                  {entry.value.length > 0 ? <Masked text={entry.value} /> : '-'}
                 </Text>
               </View>
             ))}
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

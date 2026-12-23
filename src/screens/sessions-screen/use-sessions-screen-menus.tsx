@@ -17,7 +17,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { GhostexNative } from '../../../modules/ghostex-native/src';
 
-import { reportMissingAgentError } from '../../agents/missingAgent';
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import type { ActionSheetItem } from '../../components/common/ActionSheet';
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
@@ -140,13 +139,6 @@ import { OpenScreenMenuRow } from '../../remoteScreen/OpenScreenMenuRow';
 import { useAppearance } from '../../theme/useAppearance';
 import { loadHandoffPrefs } from '../../chat/native/composer/handoffPrefsStore';
 import { handoffLastTurns } from '../../contract/handoff/handoff';
-import {
-  createAgentWithFirstInputDraft,
-  machineAgents,
-  opensInChatFor,
-  stagedHandoffDraft,
-} from '../../chat/native/sessionShell';
-import type { ExportedTranscript } from '../terminal-screen/session-lookups';
 import {
   cancelDelayedSendSessionAction,
   closeAfterDoneSessionAction,
@@ -306,6 +298,8 @@ export type SessionsScreenMenusDeps = {
     },
   ) => Promise<void>;
   sessionsForProject: (target: MachineRecord, header: ProjectHeaderItem) => GhostexSession[];
+  /** Parks a computer's project in Recent Projects (`closeProject` in ./use-sessions-screen-actions.ts). */
+  closeProject: (target: MachineRecord, projectId: string) => Promise<void>;
   setOverlay: (overlay: Overlay) => void;
   /**
    * Closes the long-press session menu, then runs `work` once the menu has gone (iOS; at once on Android), for a row
@@ -341,6 +335,7 @@ export function useSessionsScreenMenus({
   runQuickAction,
   runSessionCommand,
   sessionsForProject,
+  closeProject,
   setOverlay,
   closeSessionMenuThen,
   setTransientStatus,
@@ -570,7 +565,7 @@ export function useSessionsScreenMenus({
     }
   };
 
-  /** Handoff / Export: the daemon writes the markdown and answers with its absolute path. */
+  /** Export: the daemon writes the markdown and answers with its absolute path. */
   const exportTranscript = async (ctx: SessionContext): Promise<void> => {
     const { machine } = ctx;
     const { session } = ctx.item;
@@ -589,14 +584,9 @@ export function useSessionsScreenMenus({
       setOverlay({
         kind: 'exportedTranscript',
         exported: {
-          machine,
-          projectId: session.projectId,
           sessionTitle: sessionTitle(session),
-          agentId: session.agent.trim(),
-          agentLabel: session.agentName.length > 0 ? session.agentName : session.agent,
           path,
         },
-        projectTitle: ctx.item.projectTitle,
       });
     } catch (error) {
       setTransientStatus(error instanceof Error ? error.message : String(error));
@@ -685,51 +675,6 @@ export function useSessionsScreenMenus({
     void runSessionCommand(ctx.machine, setSessionWorkLinksCommand(session.sessionId, session.projectId, links));
   };
 
-  /**
-   * The exported transcript's follow-up: the same agent, with the path staged as its first input,
-   * started the way the chat's own Handoff starts it (`createAgentWithFirstInputDraft`): a chat
-   * agent starts deferred and its composer claims the staged link, instead of the link being typed
-   * into the terminal behind the chat.
-   */
-  const startTranscriptConversation = (exported: ExportedTranscript, projectTitle: string): void => {
-    if (exported.agentId.length === 0) return;
-    const { machine } = exported;
-    const agent = machineAgents(machine.id).find((entry) => entry.agentId === exported.agentId) ?? {
-      agentId: exported.agentId,
-      name: exported.agentLabel,
-    };
-    setOverlay(NONE);
-    setProgress(ProgressCopy.startingAgent(exported.agentLabel, projectTitle));
-    void (async () => {
-      try {
-        const draft = await stagedHandoffDraft(machine, {
-          path: exported.path,
-          sessionTitle: exported.sessionTitle,
-          projectTitle,
-        });
-        const sessionId = await createAgentWithFirstInputDraft(machine, {
-          projectId: exported.projectId,
-          agent,
-          draft,
-        });
-        setProgress(null);
-        const agentName = agent.name !== undefined && agent.name.length > 0 ? agent.name : agent.agentId;
-        await attachCreated(
-          machine,
-          sessionId,
-          opensInChatFor(agent)
-            ? { agentId: resolveAgentIconId(agent.icon, agentName), projectId: exported.projectId, title: agentName }
-            : undefined,
-        );
-        void refreshMachine(machine).catch(() => undefined);
-      } catch (error) {
-        setProgress(null);
-        if (reportMissingAgentError(machine.id, error)) return;
-        setTransientStatus(error instanceof Error ? error.message : String(error));
-      }
-    })();
-  };
-
   /** Close the menu, put `text` on the phone's clipboard and say so. */
   const copyToClipboard = (text: string, notice: string): void => {
     setOverlay(NONE);
@@ -750,8 +695,8 @@ export function useSessionsScreenMenus({
       if (scope.project === undefined) throw new Error(`Menu message ${message.type} needs a project.`);
       return scope.project;
     };
-    // Close, Close Below, Close Inactive, Remove Worktree and Make Coordinator asked "Are you sure?" on their own
-    // row already (./confirm-commands.ts), so they act at once.
+    // Close, Close Below, Close Inactive, Close Project, Remove Worktree and Make Coordinator asked "Are you sure?" on
+    // their own row already (./confirm-commands.ts), so they act at once.
     switch (message.type) {
       case 'closeSession': {
         const action = closeSessionAction(requireSession().item.session, 'phone.sessionMenu');
@@ -864,6 +809,14 @@ export function useSessionsScreenMenus({
         const { header } = requireProject();
         const inactive = sessionsForProject(machine, header).filter(isInactiveSession);
         void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive')));
+        return;
+      }
+      case 'closeWorkspaceProjectForGroup': {
+        const { header } = requireProject();
+        const copy = header.closeTarget ?? { machineId: machine.id, projectId: header.projectId };
+        const target = useMachinesStore.getState().machines.find((entry) => entry.id === copy.machineId);
+        setOverlay(NONE);
+        if (target !== undefined) void closeProject(target, copy.projectId);
         return;
       }
       default: {
@@ -1261,6 +1214,7 @@ export function useSessionsScreenMenus({
         groupId: header.projectKey,
         projectId: header.projectId,
         isWorktree: header.icon.isWorktree,
+        isHome: home,
         sessions: sessionsForProject(ctx.machine, header),
         collectionId: collectionIdForProject(summary?.projectCollectionsState ?? null, header.projectId),
         collections: summary?.projectCollections ?? [],
@@ -2451,7 +2405,6 @@ export function useSessionsScreenMenus({
     sessionMenuView,
     projectMenuView,
     projectFolderMenuView,
-    startTranscriptConversation,
     loadWorkLinkCandidates,
     saveWorkLinks,
     collectionMenuRootItems,

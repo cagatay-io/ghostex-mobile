@@ -121,7 +121,7 @@
     },
     "export": {
       "icon": "file-export",
-      "label": "Handoff / Export"
+      "label": "Export"
     },
     "files": {
       "icon": "folder",
@@ -760,6 +760,9 @@
       },
       {
         "row": "closeInactive"
+      },
+      {
+        "row": "closeProject"
       }
     ],
     "phoneRow": [
