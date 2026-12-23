@@ -210,9 +210,7 @@ type LinkState =
   | { kind: 'legacy' | 'unavailable'; until: number };
 
 type HandshakeOutcome =
-  | { route: 'socket'; endpoint: Endpoint }
-  | { route: 'legacy' }
-  | { route: 'unavailable'; busy?: boolean };
+  { route: 'socket'; endpoint: Endpoint } | { route: 'legacy' } | { route: 'unavailable'; busy?: boolean };
 
 /** React Native's WebSocket constructor, whose third argument the DOM typings do not know. */
 type HeaderWebSocket = new (
