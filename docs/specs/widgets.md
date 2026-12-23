@@ -41,11 +41,11 @@ Code: `src/notifications/widgetSnapshot.ts`,
   (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver. After a start by
   the tap it waits for the computer's version and session list, which it reads itself, and sends nothing any more 15 s
   after the hand-over; what the widgets and the Live Activity showed before stays until the app can draw the tapped
-  approval, the list no longer has it, or 30 s are over (`mayWriteContent`). It does
-  not use the session's chat, which may not run in the background: it asks the computer what it shows
-  (`readSessionChat`, `src/notifications/answerDirect.ts`) and sends only if that is still the tapped request
-  (`toolUseId` and command), once, at most 5 s after it put the question; older than that, it asks again. On the hook's
-  approval card it names that card (`toolUseId`, tool and command) on Approve and on Deny; on Claude Code's screen card
+  approval, the list no longer has it, or 30 s are over (`mayWriteContent`). It does not use the session's chat, which
+  may not run in the background: it asks the computer what it shows (`readSessionChat`,
+  `src/notifications/answerDirect.ts`) and sends only if that is still the tapped request (`toolUseId` and command),
+  once, at most 5 s after it put the question; older than that, it asks again. On the hook's approval card it
+  names that card (`toolUseId`, tool and command) on Approve and on Deny; on Claude Code's screen card
   that stands in for it (below) it sends what that card sends for its Yes or No row (`terminalChoice` with the row's
   `choiceIndex` and the notice's `noticeDetectedAt`), which gxserver applies only while that prompt still shows and
   refuses otherwise, typing nothing. The tap counts as sent only on gxserver's successful reply to that call within
@@ -76,10 +76,11 @@ Code: `src/notifications/widgetSnapshot.ts`,
   command of Claude Code has them before the screen was read, and the answer then waits for the screen card; any other
   tool of it only once its screen card asks the same text, which a file change (path against change) never does. Every
   other agent in the terminal, one the app does not know included, stays a "Needs you" row: gxserver compares only the
-  approval it stored, which can stand on while the agent already asks something else. A request is answerable only while the card shows (not restoring an answer, not sending one), has command
-  text (on Claude Code's screen card also the hook approval's tool), and the computer's gxserver is 12.6.0 or later
-  (its `GET /api/health` version), the first that refuses an answer naming a card that is no longer shown, on Approve
-  and on Deny; an older or unknown gxserver gets no buttons. The command is the hook approval's text, carried only
+  approval it stored, which can stand on while the agent already asks something else. A request is answerable only
+  while the card shows (not restoring an answer, not sending one), has command text (on Claude Code's screen card also
+  the hook approval's tool), and the computer's gxserver is 12.6.0 or later (its `GET /api/health` version), the first
+  that refuses an answer naming a card that is no longer shown, on Approve and on Deny; an older or
+  unknown gxserver gets no buttons. The command is the hook approval's text, carried only
   for an answerable request. A session whose chat shows no hook card but a permission notice its card answers only in
   the terminal (Claude Code's or Antigravity's prompt read without rows or dialog, or OMP's tool approval, a notice
   `ompInputBlocked` titled "OMP is waiting for tool approval"), offering Terminal view (`switchToTerminal`), carries
