@@ -770,7 +770,7 @@ class ChatMachineLink {
             authToken: fast.authToken,
             sendLedger,
             capabilities: fast.capabilities,
-            version: fast.version ?? undefined,
+            version: fast.version,
           },
         };
       }
@@ -795,7 +795,9 @@ class ChatMachineLink {
           // The first version read stands: a later one that differs is a change.
           endpoint.version ??= health.version;
           noteGxserverVersion(this.machine.id, health.version);
-          noteServerEndpointIdentity(this.machine.id, answer.port, health.version, health.buildIdentity ?? undefined);
+          if (endpoint.version === health.version) {
+            noteServerEndpointIdentity(this.machine.id, answer.port, health.version, health.buildIdentity ?? undefined);
+          }
         } else {
           void readGxserverVersion(this.machine.id, forward.localPort);
         }
@@ -863,6 +865,8 @@ class ChatMachineLink {
    * gxserver just named the version it runs (the health check, an update status). The capabilities here are those of
    * the version the handshake met, so another one now means that Ghostex there was updated or put back and no request
    * failed on the way: the endpoint is asked for once, and the handshake's listeners hear what this version offers.
+   * The same when the handshake's own look at the version got no answer: this one may be of a newer Ghostex than the
+   * capabilities, and kept with them it would hide that change for good, also after a new start of the app.
    * Until the answer is there, and when none comes, what the computer said before stands, so nothing takes a computer
    * the link still reaches for an unknown one; the next version named then asks again. The open socket and running
    * requests go on. Says nothing while no endpoint is settled.
@@ -872,13 +876,9 @@ class ChatMachineLink {
     if (held.kind !== 'socket' || this.askingAnew) return;
     const { endpoint } = held;
     if (endpoint.box !== undefined || endpoint.version === version) return;
-    if (endpoint.version === undefined) {
-      // The handshake's own look at it got no answer: this is the version to compare with, on the fast path too.
-      endpoint.version = version;
-      noteServerEndpointIdentity(this.machine.id, endpoint.port, version);
-      return;
-    }
-    logAppEvent(`Chat link: ${this.machine.id} runs Ghostex ${version} now, was ${endpoint.version}; asked anew`);
+    logAppEvent(
+      `Chat link: ${this.machine.id} runs Ghostex ${version} now, was ${endpoint.version ?? 'not known'}; asked anew`,
+    );
     this.askingAnew = true;
     const askedAt = Date.now();
     void this.handshake().then((outcome) => {
@@ -888,6 +888,11 @@ class ChatMachineLink {
       if (outcome.route === 'unavailable') {
         logAppEvent(`Chat link: ${this.machine.id} could not be asked anew; what it said before stands`);
         return;
+      }
+      if (outcome.route === 'socket' && outcome.endpoint.version === undefined) {
+        // Named before these capabilities were read: if Ghostex changed in between, the next version named differs.
+        outcome.endpoint.version = version;
+        noteServerEndpointIdentity(this.machine.id, outcome.endpoint.port, version);
       }
       this.settle(outcome, askedAt);
     });
