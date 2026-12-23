@@ -27,6 +27,7 @@ import { MAX_ADMISSION_WAIT_MS, withCommandChannel } from './channelBudget';
 import { resetAfterAbandonedUpload } from './channelPressure';
 import { localFile, OwnUploadError } from './commands';
 import { ensureConnected } from './connection';
+import { dialWaitMs, dialWithinWait } from './dialBackoff';
 import { beginLinkTransfer, noteLinkProgress } from './linkActivity';
 import { RECEIVE_EXIT, receiveCommand, receivedState, type ReceiveCommand, type ReceiveFolder } from './posixReceive';
 import { mayRecoverConnection } from './stallWatch';
@@ -46,9 +47,11 @@ const COMMAND_DEADLINE_MS = 15_000;
 /** An upload is given up after this long in front with nothing confirmed. */
 const NO_PROGRESS_MS = 60_000;
 /**
- * After this long with nothing confirmed the upload dials once by itself (`dialNow`), past the wait after unanswered
- * dials: sending a file is among the things that may (`dialBackoff.ts`). Once per silence and no more, for the reason
- * given there; this late because a dial to a silent computer runs for 20 s and connects when it comes back meanwhile.
+ * After this long with nothing confirmed the upload dials once by itself, inside the wait after unanswered dials
+ * (`dialBackoff.ts`), which would outlast it. Until then it only looks whether the connection is back: dials of its own
+ * would use up the two quick ones and leave the whole app waiting longer than without an upload. Once per silence, for
+ * the reason given there; this late because a dial to a silent computer runs for 20 s and connects when it comes back
+ * meanwhile.
  */
 const OWN_DIAL_MS = 45_000;
 const RETRY_MS = 500;
@@ -79,7 +82,12 @@ export class NoRoomError extends Error {
 }
 
 /** The first piece's command did not run as POSIX sh runs it: the computer may no longer be a Mac or Linux one. */
-export class NotReceivedError extends Error {}
+export class NotReceivedError extends Error {
+  constructor(readonly exitCode: number) {
+    super(`exit ${exitCode}`);
+    this.name = 'NotReceivedError';
+  }
+}
 
 /** The native layer's own error for a computer that has no connection. */
 export function connectionGone(machineId: string): Error {
@@ -306,6 +314,7 @@ class PieceUpload {
       if (exitCode === RECEIVE_EXIT.gone && this.confirmed === 0) {
         // The first piece never got there.
         asking = false;
+        await this.pause(RETRY_MS);
         continue;
       }
       if (exitCode === RECEIVE_EXIT.gone || exitCode === RECEIVE_EXIT.damaged) {
@@ -316,7 +325,7 @@ class PieceUpload {
       if (exitCode === RECEIVE_EXIT.notWritten) throw uploadRefused(exitCode);
       const state = exitCode === 0 ? receivedState(result) : null;
       if (state === null) {
-        if (!asking && this.confirmed === 0) throw new NotReceivedError(`exit ${exitCode}`);
+        if (!asking && this.confirmed === 0) throw new NotReceivedError(exitCode);
         // The command ended without its answer (the computer could not start it): what is there is asked again.
         this.logStop(`exit ${exitCode} without an answer`);
         asking = true;
@@ -397,7 +406,7 @@ class PieceUpload {
     });
   }
 
-  /** Waits until the app is in front and the connection is there, dialling as the phone's recovery rules allow. */
+  /** Waits until the app is in front and the connection is there. */
   private async reconnect(): Promise<void> {
     for (;;) {
       await this.pause(RETRY_MS);
@@ -411,17 +420,21 @@ class PieceUpload {
     }
   }
 
+  /** Resolves when the connection is there. The reconnect ladder and the sessions poll dial it (`OWN_DIAL_MS`). */
   private async connect(): Promise<void> {
     const { machineId } = this.file;
-    if (!(await GhostexNative.isConnected(machineId))) {
-      this.linked = false;
-      const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
-      if (machine === undefined || !mayRecoverConnection(machineId)) throw connectionGone(machineId);
-      const dialNow = this.mayDialNow;
-      this.mayDialNow = false;
-      await ensureConnected(machine, { reason: 'sending a file', dialNow });
-      this.logStop('connected again, going on');
+    if (await GhostexNative.isConnected(machineId)) {
+      if (!this.linked) this.logStop('connected again, going on');
+      this.linked = true;
+      return;
     }
+    this.linked = false;
+    const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
+    if (!this.mayDialNow || dialWaitMs(machineId) === 0 || machine === undefined || !mayRecoverConnection(machineId)) {
+      throw connectionGone(machineId);
+    }
+    this.mayDialNow = false;
+    await dialWithinWait(machineId, () => ensureConnected(machine, { reason: 'sending a file' }));
     this.linked = true;
   }
 

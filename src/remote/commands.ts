@@ -237,7 +237,8 @@ export class OwnUploadError extends Error {
  * Uploads a phone file to `remotePath` over the machine's connection, as one heavy transfer: while it
  * runs, a quiet link is busy, not lost, so no liveness check tears the connection down under it.
  * A Windows computer (PowerShell or WSL) takes it through PowerShell (`windowsUpload.ts`); the native upload,
- * SCP with a `cat >` fallback, cannot write there.
+ * SCP with a `cat >` fallback, cannot write there. From the iPhone to a Mac or Linux computer files go another way
+ * (`posixUpload.ts`), so the native upload is left to Android.
  */
 export async function uploadOverLink(machineId: string, localPath: string, remotePath: string): Promise<void> {
   if (!isDemoMachineId(machineId)) {
@@ -257,6 +258,8 @@ export async function uploadOverLink(machineId: string, localPath: string, remot
  * in the chat box for Send), the transfer stops deferring checks, and the connection gets the planned reset under its
  * usual rules (`resetAfterAbandonedUpload`): only a new connection ends the native upload and gives its slot back.
  * Newer builds fail such an upload natively within a minute (SSHUpload.swift `uploadStallSeconds`).
+ * The iPhone no longer needs the deadline for a Mac or Linux computer: in pieces it sees what arrived, so it gives an
+ * upload up after 60 s without progress instead, and a large file on a slow line is not cut off (`posixUpload.ts`).
  */
 function uploadNatively(machineId: string, localPath: string, remotePath: string): Promise<void> {
   const size = localFileSize(localPath);
@@ -350,7 +353,7 @@ export function cachedRemoteEnvironment(machineId: string): RemoteEnvironment | 
   return resolved.get(machineId);
 }
 
-function reprobeEnvironment(machineId: string): Promise<RemoteEnvironment> {
+export function reprobeEnvironment(machineId: string): Promise<RemoteEnvironment> {
   resolved.delete(machineId);
   verifiedThisConnection.delete(machineId);
   environments.delete(machineId);
