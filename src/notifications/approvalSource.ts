@@ -88,11 +88,11 @@ export type ApprovalDocument = Pick<ChatDocument, 'prompt' | 'questionCard'> &
 type AnswerCard = 'hook' | 'screen' | null;
 
 /**
- * The agents an answer from outside the app may go to, and by which card. For a Native chat gxserver asks the chat's
- * host for the request in front (from 12.7.0 on), for OMP it compares the dialog on the screen, and for Claude Code it
- * reads the screen again. For any other agent it compares only the approval it has stored, which can stand on while the agent already
- * asks something else: Approve would allow a command the person never saw. A list of what is allowed, so an agent that
- * is new here gets no buttons.
+ * The agents an answer from outside the app may go to, and by which card. In a Native chat the chat's host takes
+ * exactly the request the answer names (`toolUseId`, which every answer from here carries) or none. For OMP gxserver
+ * compares the dialog on the screen, and for Claude Code it reads the screen again. For any other agent it compares only
+ * the approval it has stored, which can stand on while the agent already asks something else: Approve would allow a
+ * command the person never saw. A list of what is allowed, so an agent that is new here gets no buttons.
  *
  * SEE-ALSO: Ghostex server/src/session_chat_send/answer_http.rs (`verify_answer_targets_shown_prompt`).
  */
