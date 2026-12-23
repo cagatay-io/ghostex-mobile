@@ -61,7 +61,6 @@ export default function TerminalPalettePage({ dark }: { dark: boolean }) {
 
   const header = (
     <View style={local.header}>
-      <Caption>{`The colours the terminal draws with in ${dark ? 'dark' : 'light'} mode.`}</Caption>
       <TextInput
         accessibilityLabel="Filter palettes"
         autoCapitalize="none"

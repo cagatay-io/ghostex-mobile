@@ -9,6 +9,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, T
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { Glyph } from '../../../chat/native/cards/icons';
+import Chevron from '../../../components/common/Chevron';
 import { showToast } from '../../../components/common/appToast';
 import { resolveAgentIconId } from '../../../contract/mobileSummary/agentIcons';
 import { AgentsHubCopy } from '../../../copy/agentsHub';
@@ -187,7 +188,7 @@ export function HubRow({
         </Text>
       ) : null}
       {trailing}
-      {chevron ? <Text style={styles.chevron}>›</Text> : null}
+      {chevron ? <Chevron /> : null}
     </>
   );
   if (onPress === undefined && onLongPress === undefined) {

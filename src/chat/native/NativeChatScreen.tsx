@@ -20,7 +20,6 @@
 
 import { useNavigation } from '@react-navigation/native';
 import { useMachinesStore } from '../../machines/store';
-import { chooseVoiceComputer } from '../../voice/dictateSettings';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -65,7 +64,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { offersSwitchToTerminalBased } from '../../settings/experience';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
-import { pickCompactionComputer } from '../../settings/compactionComputer';
+import { pickSettingsComputer } from '../../settings/settingsComputer';
 import { pickConnectorsComputer } from '../../settings/connectors';
 import GbotSettingsHost from '../../screens/sessions-screen/GbotSettingsHost';
 import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettingsSheet';
@@ -632,6 +631,7 @@ export default function NativeChatScreen({
       else if (action === 'autopilotSettings') {
         // The Autopilot pill's "Autopilot settings…": Settings › Autopilot, on this chat's computer.
         useMachinesStore.getState().selectMachine(machine.id);
+        pickSettingsComputer(machine.id);
         voiceNavigation.navigate('SettingsPage', { page: 'autopilot' });
       } else if (action === 'openAgentsHub') {
         // The Skills menu's Manage skills: Settings › Agents Hub on this chat's computer and project.
@@ -639,7 +639,7 @@ export default function NativeChatScreen({
         voiceNavigation.navigate('SettingsPage', { page: 'agentsHub' });
       } else if (action === 'voiceSettings') {
         // The Dictate menu's Voice settings: Settings › Voice, already on this chat's computer.
-        chooseVoiceComputer(machine.id);
+        pickSettingsComputer(machine.id);
         voiceNavigation.navigate('SettingsPage', { page: 'voice' });
       } else if (action === 'voiceCall') {
         callVoiceAbout(
@@ -1484,11 +1484,11 @@ function useChatViewRequests(
             ) {
               // The compact card's Settings (the row that says when it asks) and an automatic compaction's
               // Open this setting: the row the core names, on this chat's computer.
-              pickCompactionComputer(machineId);
+              pickSettingsComputer(machineId);
               navigation.navigate('SettingsPage', {
-                page: 'chat',
+                page: 'agents',
                 focus: {
-                  section: 'settings:chat:claude-code',
+                  section: 'settings:agents:claude-code',
                   target: { kind: 'row', label: searchOf(request.params) },
                   at: Date.now(),
                 },

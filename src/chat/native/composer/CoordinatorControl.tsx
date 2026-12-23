@@ -338,8 +338,10 @@ export function CoordinatorControl({
                 style={({ pressed }) => [styles.row, styles.framed, pressed && styles.rowPressed]}
               >
                 <Text style={styles.rowLabel}>Profiles</Text>
-                <Text style={[styles.value, { flexShrink: 1 }]} numberOfLines={1}>{c.profile || 'Save or switch'}</Text>
-                <Text style={styles.chevron}>{picker === 'profiles' ? '⌃' : '›'}</Text>
+                <Text style={[styles.value, { flexShrink: 1 }]} numberOfLines={1}>
+                  {c.profile || 'Save or switch'}
+                </Text>
+                <Glyph name={picker === 'profiles' ? 'chevron-up' : 'chevron-down'} size={18} color={P.cardMuted} />
               </Pressable>
             </SettingsRowGroup>
             {picker === 'profiles' ? (

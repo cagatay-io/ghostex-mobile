@@ -8,18 +8,18 @@
  * CDXC:VoiceMode 2026-11-05 DECISION: User (Q1275): "Settings › Voice, with a computer picker at the top". Each paired computer has its own Dictate engine, since its gxserver transcribes; the microphone stays a phone setting. The page replaces Settings › Voice agent, whose call mode is now its Voice agent section.
  */
 
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import ActionSheet from '../../components/common/ActionSheet';
 import { PlusGlyph, XGlyph } from '../../components/sessions/icons';
 import { useInventoryStore } from '../../inventory/store';
 import { jobActive, runRowAction, useMachineToolsStore } from '../../machines/machineTools';
-import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
+import { type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
-import { GhostexPalette } from '../../theme/palette';
+import { lockSettingsComputer, useSettingsComputer } from '../../settings/settingsComputer';
 import { useAppearance } from '../../theme/useAppearance';
 import {
   readComputerCallMode,
@@ -55,13 +55,7 @@ import {
   phoneDictationNote,
   type DictateEngineId,
 } from '../../voice/dictateModel';
-import {
-  changeDictate,
-  chooseVoiceComputer,
-  loadDictate,
-  readDictateEngine,
-  useDictateStore,
-} from '../../voice/dictateSettings';
+import { changeDictate, chooseVoiceComputer, loadDictate, useDictateStore } from '../../voice/dictateSettings';
 import { voiceAgentOnIn } from '../../voice/featureSwitch';
 import {
   closeVoiceAgentNotice,
@@ -77,60 +71,44 @@ import {
   type VoiceAgentReadOutcome,
   type VoiceAgentSaveOutcome,
 } from '../../voice/voiceAgentSaves';
-import {
-  changeWaitingMusic,
-  loadWaitingMusic,
-  previewWaitingMusic,
-  stopWaitingMusicPreview,
-  useWaitingMusicStore,
-  waitingMusicSupported,
-  WAITING_MUSIC_PIECES,
-  type WaitingMusicDownloadState,
-  WAITING_MUSIC_VOLUME_MAX,
-  WAITING_MUSIC_VOLUME_MIN,
-  type WaitingMusicPiece,
-} from '../../voice/waitingMusic';
-import {
-  loadPhoneDictation,
-  phoneRecognizerAvailable,
-  phoneRecognizesOffline,
-  setPhoneDictation,
-  usePhoneDictationStore,
-} from '../../voice/phoneDictation';
-import { downloadLiveWordsLanguage, liveWordsMissingLanguage } from '../../voice/dictation';
+import { usePhoneDictationStore } from '../../voice/phoneDictation';
 import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
+  LinkRow,
   NoticeCard,
   PickerRow,
-  LinkRow,
+  type RowCards,
+  type RowCardSpec,
   RowWithCard,
   SectionHeader,
-  SegmentedRow,
+  SettingsGroup,
   SettingsScreenLayout,
-  SettingsSlider,
   ToggleRow,
   useRowStyle,
   useSettingsStyles,
-  type RowCardSpec,
-  type RowCards,
 } from './SettingsControls';
-import { SETTINGS_PAGE_ORDER } from './pages';
-import { useAppUpdateStore } from '../../updates/appUpdateStore';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
-import { computerName, useVoiceComputer } from './voiceComputer';
+import { computerName } from './voiceComputer';
 import { VoiceKeyBlock } from './VoiceKeyBlock';
 import { isDemoMachine } from '../../demo/identity';
 import { DemoCopy } from '../../demo/copy';
 
 export default function VoicePage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { machine, machines } = useVoiceComputer();
+  const { machine } = useSettingsComputer(true);
   const loadedFor = useDictateStore((state) => state.loadedFor);
   const machineId = machine?.id ?? null;
-  // Whether the voice agent section has a read or a save in flight for the shown computer; the picker is locked meanwhile.
+  /**
+   * CDXC:VoiceMode 2026-11-26 DECISION: User: while a save or a read of the voice agent settings is in flight for the shown computer, the computer picker is locked too, so nobody can switch away and back during an operation. The lock ends as soon as the operation ends: a success, a refusal once the read after it answered, that read failing for good, or the request running out of time. After a failed or timed-out read, switching to another computer works again at once, and on the page itself only Try again works.
+   * WHY: switching away and back while a save was in flight started a second operation on that computer, so the page could show and then edit the language the save was replacing.
+   */
   const [voiceAgentBusy, setVoiceAgentBusy] = useState(false);
+  useEffect(() => {
+    lockSettingsComputer(voiceAgentBusy);
+    return () => lockSettingsComputer(false);
+  }, [voiceAgentBusy]);
 
   // Read fresh each time the page opens or another computer is picked (not when the record's
   // other fields change, such as its last connection time).
@@ -150,107 +128,21 @@ export default function VoicePage() {
           detail="Dictate and the voice agent run on your computer. Add one to set them up."
           action={{ label: 'Add a computer', onPress: () => navigation.navigate('ConnectChoose') }}
         />
-        <WaitingMusicSection />
-        <PhoneSection />
       </SettingsScreenLayout>
     );
   }
   if (isDemoMachine(machine)) {
     return (
       <SettingsScreenLayout>
-        {machines.length > 1 ? <ComputerPicker machine={machine} machines={machines} locked={false} /> : null}
         <Caption>{DemoCopy.voiceNote}</Caption>
       </SettingsScreenLayout>
     );
   }
   return (
     <SettingsScreenLayout>
-      <ComputerPicker machine={machine} machines={machines} locked={voiceAgentBusy} />
       {loadedFor === machine.id ? <DictateSection machine={machine} /> : null}
       <CallModeSection machine={machine} onBusyChange={setVoiceAgentBusy} />
-      <WaitingMusicSection />
-      <PhoneSection />
     </SettingsScreenLayout>
-  );
-}
-
-/**
- * The card at the top: which computer the settings below are saved on; a tap picks another.
- *
- * CDXC:VoiceMode 2026-11-26 DECISION: User: while a save or a read of the voice agent settings is in flight for the shown computer, the computer picker is locked too, so nobody can switch away and back during an operation. The lock ends as soon as the operation ends: a success, a refusal once the read after it answered, that read failing for good, or the request running out of time. After a failed or timed-out read, switching to another computer works again at once, and on the page itself only Try again works.
- * WHY: switching away and back while a save was in flight started a second operation on that computer, so the page could show and then edit the language the save was replacing.
- */
-function ComputerPicker({
-  machine,
-  machines,
-  locked,
-}: {
-  machine: MachineRecord;
-  machines: MachineRecord[];
-  /** A read or save of the voice agent section is in flight: no other computer can be picked. */
-  locked: boolean;
-}) {
-  const styles = useSettingsStyles();
-  const appearance = useAppearance();
-  const [open, setOpen] = useState(false);
-  const [engines, setEngines] = useState<Record<string, string>>({});
-  const several = machines.length > 1;
-
-  // The sheet says what dictates on each computer, asked when it opens.
-  useEffect(() => {
-    if (!open) return undefined;
-    let live = true;
-    for (const entry of machines) {
-      void readDictateEngine(entry).then((engine) => {
-        if (live)
-          setEngines((known) => ({
-            ...known,
-            [entry.id]: engine === null ? "Couldn't reach it" : `Dictate: ${engine.label}`,
-          }));
-      });
-    }
-    return () => {
-      live = false;
-    };
-  }, [open, machines]);
-
-  return (
-    <SettingsSection name="settings:voice:computer">
-      <SettingsSearchAnchor label="Computer">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Voice settings for ${machineDisplayLabel(machine)}`}
-          accessibilityHint={several ? (locked ? 'Waiting for the voice agent settings' : 'Picks another computer') : undefined}
-          accessibilityState={{ disabled: !several || locked, busy: locked }}
-          disabled={!several || locked}
-          onPress={() => setOpen(true)}
-          style={({ pressed }) => [styles.row, local.computer, pressed && styles.rowPressed, locked && styles.rowDisabled]}
-        >
-          <View style={styles.linkText}>
-            <Text style={styles.linkTitle}>{machineDisplayLabel(machine)}</Text>
-            <Text style={styles.linkDescription}>{`The settings below are saved on ${machineName(machine)}`}</Text>
-          </View>
-          {several ? <Text style={[styles.chevron, { color: appearance.muted }]}>⌄</Text> : null}
-        </Pressable>
-      </SettingsSearchAnchor>
-      <ActionSheet
-        visible={open}
-        title="Change voice settings on"
-        subtitle="Dictating in a chat always uses the computer that runs that chat."
-        items={machines.map((entry) => ({
-          key: entry.id,
-          label: machineDisplayLabel(entry),
-          selected: entry.id === machine.id,
-          detail: engines[entry.id] ?? 'Dictate: asking…',
-          onPress: () => {
-            setOpen(false);
-            if (locked) return;
-            chooseVoiceComputer(entry.id);
-          },
-        }))}
-        onClose={() => setOpen(false)}
-      />
-    </SettingsSection>
   );
 }
 
@@ -268,7 +160,7 @@ function DictateSection({ machine }: { machine: MachineRecord }) {
   if (overview === null) {
     return (
       <SettingsSection name="settings:voice:dictate">
-        <SectionHeader title={`Dictate on ${name}`} />
+        <SectionHeader title="Dictate" />
         {status === 'loading' ? <Caption>{`Reading Dictate's settings from ${name}…`}</Caption> : null}
         {status === 'outdated' ? (
           <UpdateComputerCard
@@ -328,39 +220,41 @@ function DictateSection({ machine }: { machine: MachineRecord }) {
 
   return (
     <SettingsSection name="settings:voice:dictate">
-      <SectionHeader title={`Dictate on ${name}`} />
-      <SegmentedRow
-        label="Dictate engine"
-        options={dictateEngines(overview)}
-        value={settings.engine}
-        onChange={chooseEngine}
-        card={[
-          engineWarning,
-          settings.engine === 'hex' && hexInstall.failed
-            ? { tone: 'error', title: "Hex wasn't installed", detail: hexInstall.failed }
-            : null,
-          changeCard('engine'),
-        ]}
-      />
-      {lacking === null ? <Caption>{engineCaption(overview, name)}</Caption> : null}
-      {settings.engine === 'hex' ? (
-        <HexBlock
-          machine={machine}
-          installing={hexInstall.installing}
-          ready={lacking === null}
-          card={changeCard('hexModel')}
+      <SectionHeader title="Dictate" help={onPhone ? undefined : phoneDictationNote(name)} />
+      {onPhone ? <Caption>{phoneDictationNote(name, true)}</Caption> : null}
+      <SettingsGroup>
+        <PickerRow
+          label="Dictate engine"
+          help={lacking === null ? engineCaption(overview, name) : undefined}
+          options={dictateEngines(overview)}
+          value={settings.engine}
+          onChange={chooseEngine}
+          card={[
+            engineWarning,
+            settings.engine === 'hex' && hexInstall.failed
+              ? { tone: 'error', title: "Hex wasn't installed", detail: hexInstall.failed }
+              : null,
+            changeCard('engine'),
+          ]}
         />
-      ) : null}
-      <Caption>{phoneDictationNote(name, onPhone)}</Caption>
-      {/* Superwhisper dictates in the language set in Superwhisper on the computer. */}
-      {languageShown ? (
-        <LinkRow
-          title="Language"
-          description={languageLabel(overview.languages, settings.language)}
-          onPress={() => navigation.navigate('SettingsPage', { page: 'dictateLanguage' })}
-          card={changeCard('language')}
-        />
-      ) : null}
+        {settings.engine === 'hex' ? (
+          <HexBlock
+            machine={machine}
+            ready={lacking === null && !hexInstall.installing}
+            card={changeCard('hexModel')}
+          />
+        ) : null}
+        {/* Superwhisper dictates in the language set in Superwhisper on the computer. */}
+        {languageShown ? (
+          <LinkRow
+            title="Language"
+            value={languageLabel(overview.languages, settings.language)}
+            onPress={() => navigation.navigate('SettingsPage', { page: 'dictateLanguage' })}
+            card={changeCard('language')}
+          />
+        ) : null}
+      </SettingsGroup>
+      {hexInstall.installing ? <Caption>{`Installing Hex on ${name}…`}</Caption> : null}
     </SettingsSection>
   );
 }
@@ -389,47 +283,37 @@ function useHexInstall(machine: MachineRecord): { installing: boolean; failed: s
 }
 
 /**
- * Hex on the picked computer (`hex` in its Dictate settings): while it installs, a line saying so; the models Hex has
- * ready to pick from; and Check again while Hex is ready (when it isn't, Install Hex and Check again are the buttons of
- * the engine row's card).
+ * Hex on the picked computer (`hex` in its Dictate settings): the models Hex has ready to pick from, and Check again
+ * while Hex is ready (when it isn't, Install Hex and Check again are the buttons of the engine row's card).
  */
 function HexBlock({
   machine,
-  installing,
   ready,
   card,
 }: {
   machine: MachineRecord;
-  installing: boolean;
-  /** The engine can transcribe (no warning on the engine row). */
+  /** The engine can transcribe (no warning on the engine row) and Hex isn't being installed. */
   ready: boolean;
   /** A failed change of the Hex model, inside its row. */
   card: RowCards;
 }) {
   const hex = useDictateStore((state) => state.overview?.hex);
   const hexModel = useDictateStore((state) => state.overview?.settings.hexModel ?? null);
-  const name = computerName(machine);
 
   if (hex === undefined) return null;
   return (
     <>
-      {installing ? <Caption>{`Installing Hex on ${name}…`}</Caption> : null}
       {hex.state === 'ready' ? (
         <PickerRow
           label="Hex model"
+          dependent
           options={hex.models.map((model) => ({ value: model.id, label: model.name }))}
           value={hex.model ?? hexModel}
           onChange={(model) => void changeDictate(machine, { hexModel: model })}
           card={card}
         />
       ) : null}
-      {ready && !installing ? (
-        <LinkRow
-          title="Check again"
-          description={`Asks Hex on ${name} again.`}
-          onPress={() => void loadDictate(machine, true)}
-        />
-      ) : null}
+      {ready ? <LinkRow title="Check Hex again" dependent onPress={() => void loadDictate(machine, true)} /> : null}
     </>
   );
 }
@@ -542,7 +426,7 @@ function CallModeSection({
   const inFlight = voiceAgentOperation(machine.id);
   const [, redraw] = useState(0);
   const name = computerName(machine);
-  // CDXC:VoiceMode 2026-11-26 DECISION: User: per computer at most one operation is in flight, a save or the read that confirms or replaces it. A save of the call mode, "Answer when I say …", the language or the turn words locks all of these controls from the moment it starts until the page shows a value the computer confirmed: the saved value after a success, or, after a refusal, what the computer answers when it is read again. Nothing is shown before the computer confirmed it. If that read fails, only Try again works until a read succeeds; the page's first read locks the controls the same way. Switching computers during an operation is no longer possible: the computer picker is locked while a read or save is in flight (see `ComputerPicker`), which replaces dropping the answer of an operation left behind on another computer.
+  // CDXC:VoiceMode 2026-11-26 DECISION: User: per computer at most one operation is in flight, a save or the read that confirms or replaces it. A save of the call mode, "Answer when I say …", the language or the turn words locks all of these controls from the moment it starts until the page shows a value the computer confirmed: the saved value after a success, or, after a refusal, what the computer answers when it is read again. Nothing is shown before the computer confirmed it. If that read fails, only Try again works until a read succeeds; the page's first read locks the controls the same way. Switching computers during an operation is no longer possible: the computer picker is locked while a read or save is in flight (see `VoicePage`), which replaces dropping the answer of an operation left behind on another computer.
   // CDXC:VoiceMode 2026-11-26 DECISION: User: a save that runs out of the deadline has an unclear outcome: every edit for that computer stays locked and only Try again works, and Try again reads only once that save has really ended (answered or failed); until then it waits and says so. Switching to another computer stays free at once.
   // WHY: optimistic saves running beside re-reads let an older answer overtake a newer one, so the page showed (and the next turn-word edit used) a value the computer did not have; a read sent while a timed-out save is still running can be overtaken by that save the same way.
   // CDXC:VoiceMode 2026-11-26 DECISION: User: a save whose answer is not the computer's refusal (a timeout or a lost request) has an unclear outcome too, like one that runs out of the deadline. When it saved the language or turn words, a notice above the controls says "The last change on <computer> is unclear. Please check the turn words." and, once the computer has been read again, shows for the save's language and the language calls speak now the list read now ("Saved now") beside the one read before the save ("Last read"), and how to fix them. It never says where a word landed, and it stays until the user closes it, also when the page is closed and opened again.
@@ -800,7 +684,7 @@ function CallModeSection({
 
   return (
     <SettingsSection name="settings:voice:call-mode">
-      <SectionHeader title={`Voice agent on ${name}`} />
+      <SectionHeader title="Voice agent" />
       {!switchedOn ? (
         <NoticeCard
           icon="microphone-off"
@@ -833,68 +717,71 @@ function CallModeSection({
             accessible={locked}
             accessibilityLabel={status ?? undefined}
             accessibilityState={{ disabled: locked, busy: waiting }}
-            style={[local.controls, locked ? styles.rowDisabled : null]}
+            style={locked ? styles.rowDisabled : null}
           >
-            <PickerRow
-              label="Call mode"
-              options={VOICE_CALL_MODES.map((choice) => ({
-                value: choice.mode,
-                label: choice.label,
-                detail: choice.detail,
-              }))}
-              value={mode}
-              onChange={choose}
-              card={refusalCard('mode')}
-            />
-            {/* CDXC:VoiceMode 2026-11-25 DECISION: User: the voice agent's language is a setting, by default the calling device's language, and the turn words are set per language. A computer that has them gets a Language row (a picker with "Same as this phone" and its languages) and, under the switch, the turn words of the language a call from this phone speaks; the switch names those words. A computer too old to have them shows the page as before. */}
-            {agentLanguage !== null && callLanguage !== null ? (
-              <>
-                <LinkRow
-                  title="Language"
-                  description={
-                    agentLanguage.language === VOICE_AGENT_DEVICE_LANGUAGE
-                      ? `Same as this phone: ${languageName(callLanguage)}`
-                      : languageName(agentLanguage.language)
-                  }
-                  onPress={() => setLanguageOpen(true)}
-                  card={refusalCard('language')}
-                />
-                <ActionSheet
-                  visible={languageOpen}
-                  title="Voice agent language"
-                  subtitle={`The language the voice agent on ${name} speaks in calls.`}
-                  items={[
-                    {
-                      key: VOICE_AGENT_DEVICE_LANGUAGE,
-                      label: 'Same as this phone',
-                      detail: languageName(
-                        voiceAgentCallLanguage({ ...agentLanguage, language: VOICE_AGENT_DEVICE_LANGUAGE }),
-                      ),
-                    },
-                    ...agentLanguage.languages.map((entry) => ({ key: entry.code, label: entry.label })),
-                  ].map((item) => {
-                    const selected = agentLanguage.language === item.key;
-                    return {
-                      ...item,
-                      label: item.label,
-                      selected,
-                      onPress: () => chooseLanguage(item.key),
-                    };
-                  })}
-                  onClose={() => setLanguageOpen(false)}
-                />
-              </>
-            ) : null}
-            {/* CDXC:VoiceMode 2026-11-12 DECISION: User (Q2749): the phone gets the desktop's "Answer when I say "reply"" switch, saved on the computer like the call mode, and shown only for Regular calls (Q2748); server/src/voice_agent/keys.rs holds the decision. A computer too old to have it shows no row. */}
-            {mode === 'regular' && waitForReply !== null ? (
-              <ToggleRow
-                label={waitText.label}
-                detail={waitText.detail}
-                value={waitForReply}
-                onValueChange={chooseWait}
-                card={refusalCard('wait')}
+            <SettingsGroup>
+              <PickerRow
+                label="Call mode"
+                help={voiceCallModeNote(callModeSwitchesLive(machine.id))}
+                options={VOICE_CALL_MODES.map((choice) => ({
+                  value: choice.mode,
+                  label: choice.label,
+                  detail: choice.detail,
+                }))}
+                value={mode}
+                onChange={choose}
+                card={refusalCard('mode')}
               />
-            ) : null}
+              {/* CDXC:VoiceMode 2026-11-25 DECISION: User: the voice agent's language is a setting, by default the calling device's language, and the turn words are set per language. A computer that has them gets a Language row (a picker with "Same as this phone" and its languages) and, under the switch, the turn words of the language a call from this phone speaks; the switch names those words. A computer too old to have them shows the page as before. */}
+              {agentLanguage !== null && callLanguage !== null ? (
+                <>
+                  <LinkRow
+                    title="Language"
+                    value={
+                      agentLanguage.language === VOICE_AGENT_DEVICE_LANGUAGE
+                        ? `Same as this phone: ${languageName(callLanguage)}`
+                        : languageName(agentLanguage.language)
+                    }
+                    onPress={() => setLanguageOpen(true)}
+                    card={refusalCard('language')}
+                  />
+                  <ActionSheet
+                    visible={languageOpen}
+                    title="Voice agent language"
+                    subtitle={`The language the voice agent on ${name} speaks in calls.`}
+                    items={[
+                      {
+                        key: VOICE_AGENT_DEVICE_LANGUAGE,
+                        label: 'Same as this phone',
+                        detail: languageName(
+                          voiceAgentCallLanguage({ ...agentLanguage, language: VOICE_AGENT_DEVICE_LANGUAGE }),
+                        ),
+                      },
+                      ...agentLanguage.languages.map((entry) => ({ key: entry.code, label: entry.label })),
+                    ].map((item) => {
+                      const selected = agentLanguage.language === item.key;
+                      return {
+                        ...item,
+                        label: item.label,
+                        selected,
+                        onPress: () => chooseLanguage(item.key),
+                      };
+                    })}
+                    onClose={() => setLanguageOpen(false)}
+                  />
+                </>
+              ) : null}
+              {/* CDXC:VoiceMode 2026-11-12 DECISION: User (Q2749): the phone gets the desktop's "Answer when I say "reply"" switch, saved on the computer like the call mode, and shown only for Regular calls (Q2748); server/src/voice_agent/keys.rs holds the decision. A computer too old to have it shows no row. */}
+              {mode === 'regular' && waitForReply !== null ? (
+                <ToggleRow
+                  label={waitText.label}
+                  help={waitText.detail}
+                  value={waitForReply}
+                  onValueChange={chooseWait}
+                  card={refusalCard('wait')}
+                />
+              ) : null}
+            </SettingsGroup>
             {mode === 'regular' &&
             waitForReply === true &&
             agentLanguage !== null &&
@@ -914,11 +801,6 @@ function CallModeSection({
             ) : null}
           </View>
           {waiting ? <Caption>{status}</Caption> : null}
-          {VOICE_CALL_MODES.map((choice) => (
-            <Caption key={choice.mode}>{`${choice.label}: ${choice.detail}`}</Caption>
-          ))}
-          <Caption>{voiceCallModeNote(callModeSwitchesLive(machine.id))}</Caption>
-          <Caption>The voice agent keeps its own provider (above); Dictate's engine never changes it.</Caption>
           {/* Only Try again works (the settings could not be read, or the change got no answer): the section's card. */}
           {problem !== null && tryAgain ? (
             <NoticeCard
@@ -1007,66 +889,75 @@ function TurnWordsBlock({
     <>
       {/* Settings search's "Turn words" lands here, at the top of the words. */}
       <SettingsSearchAnchor label="Turn words">
-        <Caption>{`Turn words in ${languageName}: end what you say with one of them and the voice agent answers.`}</Caption>
+        <SectionHeader
+          title={`Turn words in ${languageName}`}
+          help="End what you say with one of these words and the voice agent answers."
+        />
       </SettingsSearchAnchor>
-      {words.map((word) => (
-        <View key={word} style={styles.row}>
-          <Text style={styles.rowLabel}>{word}</Text>
-          {words.length > 1 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove turn word “${word}”`}
-              accessibilityState={{ disabled }}
-              disabled={disabled}
-              hitSlop={8}
-              style={local.remove}
-              onPress={() => onSave(words.filter((entry) => entry !== word))}
-            >
-              <XGlyph size={14} color={appearance.mutedGlyph} />
-            </Pressable>
-          ) : null}
-        </View>
-      ))}
-      {words.length < TURN_WORDS_MAX ? (
-        <RowWithCard card={card}>
-          <FramedRow>
-            <TextInput
-              keyboardAppearance={appearance.light ? 'light' : 'dark'}
-              accessibilityLabel={`New turn word in ${languageName}`}
-              placeholder="Add a turn word"
-              placeholderTextColor={appearance.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={TURN_WORD_MAX_LENGTH}
-              returnKeyType="done"
-              editable={!disabled}
-              style={[styles.rowLabel, local.field]}
-              value={draft}
-              onChangeText={(text) => {
-                setRefused(null);
-                onDraftChange(text);
-              }}
-              onSubmitEditing={add}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add turn word"
-              accessibilityState={{ disabled: cannotAdd }}
-              disabled={cannotAdd}
-              hitSlop={8}
-              style={local.remove}
-              onPress={add}
-            >
-              <PlusGlyph size={18} color={cannotAdd ? appearance.mutedGlyph : appearance.foreground} />
-            </Pressable>
+      <SettingsGroup>
+        {words.map((word) => (
+          <FramedRow key={word}>
+            <Text style={styles.rowLabel}>{word}</Text>
+            {words.length > 1 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove turn word “${word}”`}
+                accessibilityState={{ disabled }}
+                disabled={disabled}
+                hitSlop={8}
+                style={local.remove}
+                onPress={() => onSave(words.filter((entry) => entry !== word))}
+              >
+                <XGlyph size={14} color={appearance.mutedGlyph} />
+              </Pressable>
+            ) : null}
           </FramedRow>
-        </RowWithCard>
-      ) : null}
+        ))}
+        {words.length < TURN_WORDS_MAX ? (
+          <RowWithCard card={card}>
+            <FramedRow>
+              <TextInput
+                keyboardAppearance={appearance.light ? 'light' : 'dark'}
+                accessibilityLabel={`New turn word in ${languageName}`}
+                placeholder="Add a turn word"
+                placeholderTextColor={appearance.muted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={TURN_WORD_MAX_LENGTH}
+                returnKeyType="done"
+                editable={!disabled}
+                style={[styles.rowLabel, local.field]}
+                value={draft}
+                onChangeText={(text) => {
+                  setRefused(null);
+                  onDraftChange(text);
+                }}
+                onSubmitEditing={add}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add turn word"
+                accessibilityState={{ disabled: cannotAdd }}
+                disabled={cannotAdd}
+                hitSlop={8}
+                style={local.remove}
+                onPress={add}
+              >
+                <PlusGlyph size={18} color={cannotAdd ? appearance.mutedGlyph : appearance.foreground} />
+              </Pressable>
+            </FramedRow>
+          </RowWithCard>
+        ) : null}
+        {!atDefaults ? (
+          <LinkRow
+            title="Reset to default"
+            description={`Back to ${turnWordsPhrase(defaults)}`}
+            onPress={() => onSave([])}
+          />
+        ) : null}
+      </SettingsGroup>
       {words.length < TURN_WORDS_MAX && alreadyListed !== undefined ? (
         <Caption>{`"${alreadyListed}" is already in the list.`}</Caption>
-      ) : null}
-      {!atDefaults ? (
-        <LinkRow title="Reset to default" description={`Back to ${turnWordsPhrase(defaults)}`} onPress={() => onSave([])} />
       ) : null}
     </>
   );
@@ -1130,47 +1021,51 @@ function ReadOutBlock({
   };
   return (
     <>
-      <SectionHeader title="Read-out" />
+      <SectionHeader title="Read-out" help={VOICE_READ_OUT_NOTE} />
       <View
         pointerEvents={locked ? 'none' : 'auto'}
         accessible={locked}
         accessibilityLabel={status ?? undefined}
         accessibilityState={{ disabled: locked, busy: waiting }}
-        style={[local.controls, locked ? styles.rowDisabled : null]}
+        style={locked ? styles.rowDisabled : null}
       >
-        {/* A change the computer didn't confirm, or an earlier one it applied after the user's, is a warning in that
+        <SettingsGroup>
+          {/* A change the computer didn't confirm, or an earlier one it applied after the user's, is a warning in that
             kind's row (CDXC:Settings 2026-12-09 on `RowCard`); while the rows are locked, the row's level still says it. */}
-        {VOICE_READ_OUT_KINDS.map((entry) => {
-          const pending = unconfirmed.find((other) => other.kind === entry.kind);
-          const applied = overtaken.find((other) => other.kind === entry.kind);
-          return (
-            <LinkRow
-              key={entry.kind}
-              title={entry.label}
-              description={rowLevel(entry.kind)}
-              onPress={() => onOpen(entry.kind)}
-              card={[
-                pending !== undefined
-                  ? {
-                      tone: 'warning',
-                      title: 'Read-out change not confirmed',
-                      detail: `${name} didn't confirm ${pending.label} › ${pending.asked}. It may still change to that later, even after another change, and the phone can't tell when or whether.`,
-                      dismissKey: `voice-read-out-unconfirmed:${computerId}:${entry.kind}:${pending.asked}`,
-                    }
-                  : null,
-                applied !== undefined
-                  ? {
-                      tone: 'warning',
-                      title: 'An earlier change was applied',
-                      detail: `${name} applied an earlier change after yours: ${applied.label} is ${applied.applied}, not ${applied.chosen}. Set it again if you want ${applied.chosen}.`,
-                      dismissKey: `voice-read-out-overtaken:${computerId}:${entry.kind}:${applied.applied}:${applied.chosen}`,
-                    }
-                  : null,
-                cardFor(entry.kind),
-              ]}
-            />
-          );
-        })}
+          {VOICE_READ_OUT_KINDS.map((entry) => {
+            const pending = unconfirmed.find((other) => other.kind === entry.kind);
+            const applied = overtaken.find((other) => other.kind === entry.kind);
+            return (
+              <LinkRow
+                key={entry.kind}
+                title={entry.label}
+                {...(pending !== undefined || applied !== undefined
+                  ? { description: rowLevel(entry.kind) }
+                  : { value: rowLevel(entry.kind) })}
+                onPress={() => onOpen(entry.kind)}
+                card={[
+                  pending !== undefined
+                    ? {
+                        tone: 'warning',
+                        title: 'Read-out change not confirmed',
+                        detail: `${name} didn't confirm ${pending.label} › ${pending.asked}. It may still change to that later, even after another change, and the phone can't tell when or whether.`,
+                        dismissKey: `voice-read-out-unconfirmed:${computerId}:${entry.kind}:${pending.asked}`,
+                      }
+                    : null,
+                  applied !== undefined
+                    ? {
+                        tone: 'warning',
+                        title: 'An earlier change was applied',
+                        detail: `${name} applied an earlier change after yours: ${applied.label} is ${applied.applied}, not ${applied.chosen}. Set it again if you want ${applied.chosen}.`,
+                        dismissKey: `voice-read-out-overtaken:${computerId}:${entry.kind}:${applied.applied}:${applied.chosen}`,
+                      }
+                    : null,
+                  cardFor(entry.kind),
+                ]}
+              />
+            );
+          })}
+        </SettingsGroup>
       </View>
       <ActionSheet
         visible={opened !== undefined}
@@ -1193,207 +1088,7 @@ function ReadOutBlock({
         }
         onClose={() => onOpen(null)}
       />
-      <Caption>{VOICE_READ_OUT_NOTE}</Caption>
     </>
-  );
-}
-
-/**
- * The voice agent's waiting music in calls on this phone (`voice/waitingMusic.ts`): the switch, its own volume and the
- * piece, each with a short preview. Saved on this phone, so it shows without a computer too.
- */
-function WaitingMusicSection() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const settings = useWaitingMusicStore((state) => state.settings);
-  const loaded = useWaitingMusicStore((state) => state.loaded);
-  const previewing = useWaitingMusicStore((state) => state.previewing);
-  const downloads = useWaitingMusicStore((state) => state.downloads);
-  const supported = waitingMusicSupported();
-
-  useEffect(() => {
-    void loadWaitingMusic();
-  }, []);
-  // A preview stops when the page is left, covered by another page, or closed.
-  useFocusEffect(useCallback(() => stopWaitingMusicPreview, []));
-
-  return (
-    <SettingsSection name="settings:voice:waiting-music">
-      <SectionHeader title="Calls on this phone" />
-      {!supported ? (
-        <NoticeCard
-          icon="download"
-          title="Update the app for waiting music"
-          detail="This phone's Ghostex app is too old to play waiting music in calls."
-          // Only builds that update themselves have Settings › Updates (an App Store build updates from the store).
-          action={
-            SETTINGS_PAGE_ORDER.includes('updates')
-              ? {
-                  label: 'Check for app updates',
-                  onPress: () => {
-                    void useAppUpdateStore.getState().checkForUpdates();
-                    navigation.navigate('SettingsPage', { page: 'updates' });
-                  },
-                }
-              : null
-          }
-        />
-      ) : !loaded ? null : (
-        <>
-          <ToggleRow
-            label="Waiting music"
-            detail="After the agent first speaks in a call, plays quietly if it thinks or runs a tool for 1.5 seconds. Fades out when the agent speaks or you talk."
-            value={settings.enabled}
-            onValueChange={(enabled) => void changeWaitingMusic({ enabled })}
-          />
-          {/* Shown while the music is off too: the volume and piece can be set, and previewed, before turning it on. */}
-          <SettingsSlider
-            label="Waiting music volume"
-            minimumValue={WAITING_MUSIC_VOLUME_MIN}
-            maximumValue={WAITING_MUSIC_VOLUME_MAX}
-            // Stepless; 5 % is only how far a VoiceOver or TalkBack swipe moves it.
-            step={5}
-            continuous
-            value={settings.volumePercent}
-            valueLabel={`${Math.round(settings.volumePercent)}%`}
-            onValueChange={(volumePercent) => void changeWaitingMusic({ volumePercent })}
-          />
-          <Caption>Its own volume, as a share of the call's: the agent's voice stays as it is.</Caption>
-          {WAITING_MUSIC_PIECES.map((piece) => (
-            <MusicPieceRow
-              key={piece.id}
-              piece={piece}
-              selected={settings.piece === piece.id}
-              previewing={previewing === piece.id}
-              download={downloads[piece.id]}
-            />
-          ))}
-          <Caption>
-            Saved on this phone only. The music is from OpenGameArt, given to the public domain by its authors (CC0).
-          </Caption>
-        </>
-      )}
-    </SettingsSection>
-  );
-}
-
-/**
- * One piece: a tap picks it; Preview plays a few seconds of it (Stop ends that early). A piece not built into the app
- * says on its second line how far its download is, or that it failed (`voice/waitingMusic.ts`, Q5945).
- */
-function MusicPieceRow({
-  piece,
-  selected,
-  previewing,
-  download,
-}: {
-  piece: WaitingMusicPiece;
-  selected: boolean;
-  previewing: boolean;
-  download: WaitingMusicDownloadState | undefined;
-}) {
-  const styles = useSettingsStyles();
-  const detail =
-    download?.kind === 'downloading'
-      ? `Downloading, ${Math.round(download.fraction * 100)}%`
-      : download?.kind === 'failed'
-        ? 'Could not download. It tries again the next time it plays.'
-        : piece.author;
-  return (
-    <SettingsSearchAnchor label={piece.title}>
-      <View style={styles.row}>
-        <Pressable
-          accessibilityRole="radio"
-          accessibilityState={{ selected }}
-          accessibilityLabel={`${piece.title}, by ${piece.author}`}
-          style={local.pieceChoice}
-          onPress={() => void changeWaitingMusic({ piece: piece.id })}
-        >
-          <View style={styles.rowText}>
-            <Text style={styles.cardLabel}>{piece.title}</Text>
-            <Text style={styles.linkDescription}>{detail}</Text>
-          </View>
-          <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>
-            {selected && <View style={styles.radioInner} />}
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={previewing ? `Stop the preview of ${piece.title}` : `Preview ${piece.title}`}
-          hitSlop={6}
-          style={({ pressed }) => [styles.stepperButton, local.previewButton, pressed && styles.rowPressed]}
-          onPress={() => (previewing ? stopWaitingMusicPreview() : void previewWaitingMusic(piece.id))}
-        >
-          <Text style={styles.segmentText}>{previewing ? 'Stop' : 'Preview'}</Text>
-        </Pressable>
-      </View>
-    </SettingsSearchAnchor>
-  );
-}
-
-/**
- * The phone's own settings: Dictate on this phone (`voice/phoneDictation.ts`) and the microphone.
- *
- * CDXC:Dictate 2026-12-03 DECISION: User (Q5444): "Build same one they have but not enabled unless user enables it";
- * the page the user answered (Q5832) put it here: a "Dictate on this phone" switch, off by default, in Settings › Voice
- * › This phone, saying it is faster but less accurate than the computer.
- */
-function PhoneSection() {
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  const onPhone = usePhoneDictationStore((state) => state.enabled);
-  useEffect(() => {
-    void loadPhoneDictation();
-  }, []);
-  const recognizer = phoneRecognizerAvailable();
-
-  // Android says whether it is allowed without asking; an iPhone would ask, so it is not read there.
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    void PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO).then(setAllowed, () => setAllowed(null));
-  }, []);
-
-  // Read again when the app is back in front: the download's page is Android's own.
-  const [missingLanguage, setMissingLanguage] = useState<string | null>(null);
-  useEffect(() => {
-    const read = () => void liveWordsMissingLanguage().then(setMissingLanguage);
-    read();
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') read();
-    });
-    return () => subscription.remove();
-  }, []);
-
-  const phone = Platform.OS === 'ios' ? 'iPhone' : 'phone';
-  const state = allowed === null ? '' : allowed ? 'Allowed. ' : 'Not allowed. ';
-  return (
-    <SettingsSection name="settings:voice:phone">
-      <SectionHeader title="This phone" />
-      {recognizer || onPhone ? (
-        <ToggleRow
-          label="Dictate on this phone"
-          detail={`Faster but less accurate than Hex or Superwhisper on your computer.${phoneRecognizesOffline() ? ' Works offline.' : ''}`}
-          value={onPhone}
-          onValueChange={(enabled) => void setPhoneDictation(enabled)}
-        />
-      ) : null}
-      {missingLanguage !== null && !onPhone ? (
-        <LinkRow
-          title="Show words while you talk"
-          description={`This phone needs a language download first (${missingLanguage}). Your computer still writes the final text.`}
-          onPress={() => void downloadLiveWordsLanguage()}
-        />
-      ) : null}
-      <LinkRow
-        title="Microphone"
-        description={`${state}The ${phone}'s microphone, or a headset while one is connected.`}
-        onPress={() => void Linking.openSettings().catch(() => undefined)}
-      />
-      <Caption>
-        {onPhone
-          ? 'This phone turns what you dictate into text. '
-          : "The phone records and the chat's computer transcribes. "}
-        Ghostex asks for the microphone the first time you dictate; allow or block it in the phone's settings.
-      </Caption>
-    </SettingsSection>
   );
 }
 
@@ -1403,11 +1098,6 @@ function FramedRow({ children }: { children: ReactNode }) {
 }
 
 const local = StyleSheet.create({
-  computer: { minHeight: 56, borderColor: GhostexPalette.ACCENT },
-  // The voice agent's controls in one lockable group, spaced like the Settings list's own rows (`list` gap).
-  controls: { gap: 8 },
   field: { flex: 1, minHeight: 32, paddingVertical: 4 },
   remove: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  pieceChoice: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  previewButton: { width: 'auto', minWidth: 76, paddingHorizontal: 12 },
 });

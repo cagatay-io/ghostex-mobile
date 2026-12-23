@@ -1430,8 +1430,10 @@ export function voiceReadOutLevelDetail(kind: VoiceReadOutKind, level: string): 
 }
 
 /** Settings › Voice's note under the Read-out rows. */
-export const VOICE_READ_OUT_NOTE =
-  "Omit for Diffs or Commands: Ghostex doesn't send an approval's change or command to OpenAI or xAI. Where the approval can be answered by voice, you can do it without hearing it; some approvals can only be answered in the terminal. A session's own chat messages can still contain them and still reach the provider: when you have them read, and when a call about that session starts with its latest messages. The other Omit settings only change what the agent says aloud.";
+export const VOICE_READ_OUT_NOTE = [
+  "Omit for Diffs or Commands keeps an approval's change or command from OpenAI and xAI. You can still answer the approval by voice where that is possible, without hearing it.",
+  "A session's own chat messages can still contain them and still reach the provider. The other Omit settings only change what the agent says aloud.",
+];
 
 /** A locale's primary language subtag, lowercase: "de" from "de-DE"; undefined when it has none. */
 export function primaryLanguage(locale: string): string | undefined {

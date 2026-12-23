@@ -18,7 +18,7 @@ import {
   type VoiceKeyProvider,
 } from '../../voice/voiceAgentKey';
 import { computerName } from './voiceComputer';
-import { Caption, LinkRow, NoticeCard, PickerRow, type RowCardSpec } from './SettingsControls';
+import { Caption, LinkRow, NoticeCard, PickerRow, type RowCardSpec, SettingsGroup } from './SettingsControls';
 
 type Busy = null | 'provider' | 'key' | 'signIn' | 'remove';
 
@@ -115,55 +115,61 @@ export function VoiceKeyBlock({ machine }: { machine: MachineRecord }) {
 
   return (
     <>
-      {read.providerChoice ? (
-        <PickerRow
-          label="Provider"
-          sheetTitle="Voice agent provider"
-          subtitle={`Which realtime voice model calls to ${name} use. The provider bills your account while a call is open.`}
-          options={VOICE_KEY_PROVIDERS.map((choice) => ({ value: choice.value, label: choice.label }))}
-          value={provider}
-          onChange={chooseProvider}
-          card={failureCard('provider')}
+      <SettingsGroup>
+        {read.providerChoice ? (
+          <PickerRow
+            label="Provider"
+            help={[
+              `The realtime voice model that calls to ${name} use. The provider bills your account while a call is open.`,
+              "It is the voice agent's own: Dictate's engine never changes it.",
+            ]}
+            sheetTitle="Voice agent provider"
+            options={VOICE_KEY_PROVIDERS.map((choice) => ({ value: choice.value, label: choice.label }))}
+            value={provider}
+            onChange={chooseProvider}
+            card={failureCard('provider')}
+          />
+        ) : null}
+        <LinkRow
+          title={key.configured || key.unreadable ? `Replace ${entry.keyName}` : `Add ${entry.keyName}`}
+          help={
+            provider === 'openai'
+              ? `Get a key at platform.openai.com under API keys. It is sent once, checked with OpenAI and kept on ${name}; Dictate there uses it too when its engine is OpenAI.`
+              : `Get a key at console.x.ai under API Keys. It is sent once, checked with xAI and kept on ${name}; Dictate there uses it too when its engine is xAI.`
+          }
+          description={keyStatus()}
+          onPress={() => {
+            if (busy === null) setPasting(true);
+          }}
+          card={[failureCard('key'), keyWarning]}
         />
-      ) : (
+        {offerSignIn ? (
+          <LinkRow
+            title="Use my ChatGPT sign-in"
+            help={`Codex is signed in with ChatGPT on ${name}; calls can use that instead of a key.`}
+            onPress={() =>
+              void run(
+                'signIn',
+                () => saveVoiceAgentKey(machine, 'openai', { chatgptSignIn: true }),
+                'Saved. OpenAI accepted your ChatGPT sign-in.',
+              )
+            }
+          />
+        ) : null}
+        {key.configured || key.unreadable ? (
+          <LinkRow
+            title={key.chatgptSignIn ? 'Stop using my ChatGPT sign-in' : `Remove ${entry.keyName}`}
+            description="Calls stop working until a key is added again."
+            onPress={() =>
+              void run('remove', () => saveVoiceAgentKey(machine, provider, { apiKey: '' }), `Removed from ${name}.`)
+            }
+          />
+        ) : null}
+      </SettingsGroup>
+      {read.providerChoice ? null : (
         <Caption>{`Calls to ${name} use ${entry.label}. Update Ghostex on ${name} to change the provider from here.`}</Caption>
       )}
-      <LinkRow
-        title={key.configured || key.unreadable ? `Replace ${entry.keyName}` : `Add ${entry.keyName}`}
-        description={keyStatus()}
-        onPress={() => {
-          if (busy === null) setPasting(true);
-        }}
-        card={[failureCard('key'), keyWarning]}
-      />
-      {offerSignIn ? (
-        <LinkRow
-          title="Use my ChatGPT sign-in"
-          description={`Codex is signed in with ChatGPT on ${name}; calls can use that instead of a key.`}
-          onPress={() =>
-            void run(
-              'signIn',
-              () => saveVoiceAgentKey(machine, 'openai', { chatgptSignIn: true }),
-              'Saved. OpenAI accepted your ChatGPT sign-in.',
-            )
-          }
-        />
-      ) : null}
-      {key.configured || key.unreadable ? (
-        <LinkRow
-          title={key.chatgptSignIn ? 'Stop using my ChatGPT sign-in' : `Remove ${entry.keyName}`}
-          description={`Calls to ${name} stop working until a key is added again.`}
-          onPress={() =>
-            void run('remove', () => saveVoiceAgentKey(machine, provider, { apiKey: '' }), `Removed from ${name}.`)
-          }
-        />
-      ) : null}
       {saved !== null ? <Caption>{saved}</Caption> : null}
-      <Caption>
-        {provider === 'openai'
-          ? `Get a key at platform.openai.com under API keys. It is sent once, checked with OpenAI and kept on ${name}; Dictate there uses it too when its engine is OpenAI.`
-          : `Get a key at console.x.ai under API Keys. It is sent once, checked with xAI and kept on ${name}; Dictate there uses it too when its engine is xAI.`}
-      </Caption>
       <PromptDialog
         visible={pasting}
         title={`${entry.keyName} for ${name}`}

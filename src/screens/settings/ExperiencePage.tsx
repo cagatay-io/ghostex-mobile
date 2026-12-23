@@ -14,11 +14,12 @@ import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
   PickerRow,
+  type RowCardSpec,
   SectionHeader,
   SegmentedRow,
+  SettingsGroup,
   SettingsScreenLayout,
   ToggleRow,
-  type RowCardSpec,
 } from './SettingsControls';
 import { LANGUAGES, loadLanguageFile, t } from '../../i18n';
 import { DOWNLOAD_FAILURE_SENTENCES, useLanguageFileStatus, type LanguageFileStatus } from '../../i18n/languageFile';
@@ -47,7 +48,6 @@ export default function ExperiencePage() {
   const languageFile = useLanguageFileStatus();
   const [languageDetails, setLanguageDetails] = useState(false);
   const overall = overallPreset(settings);
-  const described = EXPERIENCE_PRESETS.find((preset) => preset.value === overall)?.description;
 
   return (
     <SettingsScreenLayout>
@@ -57,87 +57,98 @@ export default function ExperiencePage() {
         picked (Q5831). Each language is listed in its own name.
       */}
       <SettingsSection name="settings:experience:language">
-        <PickerRow
-          label="Language"
-          subtitle="The language of Ghostex's own menus and settings. Chats and what agents write stay as they are."
-          value={settings.language}
-          options={LANGUAGE_OPTIONS}
-          onChange={(next) => setSetting('language', next)}
-          card={languageFileCard(languageFile, settings.language, languageDetails, () =>
-            setLanguageDetails((open) => !open),
-          )}
-        />
+        <SettingsGroup>
+          <PickerRow
+            label="Language"
+            help="The language of Ghostex's own menus and settings. Chats and what agents write stay as they are."
+            value={settings.language}
+            options={LANGUAGE_OPTIONS}
+            onChange={(next) => setSetting('language', next)}
+            card={languageFileCard(languageFile, settings.language, languageDetails, () =>
+              setLanguageDetails((open) => !open),
+            )}
+          />
+        </SettingsGroup>
         <LanguageFileStatusLine status={languageFile} language={settings.language} />
       </SettingsSection>
       <SettingsSection name="settings:experience:preset">
-        <SectionHeader title="Experience" />
-        <SegmentedRow
-          label="Experience"
-          options={OPTIONS}
-          value={overall ?? NONE}
-          onChange={(next) => patchSettings(experiencePatch(next))}
-        />
-        <Caption>
-          {overall === null
-            ? 'Custom: the areas below differ. Pick one to set them all.'
-            : `${described ?? ''} Each area below follows it unless you pick one for it.`}
-        </Caption>
+        <SettingsGroup>
+          <SegmentedRow
+            label="Experience"
+            help={[
+              'How much the chat box, chat and sidebar show. Each area below follows it until you pick one for that area.',
+              ...EXPERIENCE_PRESETS.map((preset) => `${preset.label}: ${preset.description}`),
+            ]}
+            options={OPTIONS}
+            value={overall ?? NONE}
+            onChange={(next) => patchSettings(experiencePatch(next))}
+          />
+        </SettingsGroup>
+        {overall === null ? <Caption>Custom: the areas below differ.</Caption> : null}
       </SettingsSection>
-      {EXPERIENCE_AREAS.map((area) => {
-        const shown = shownPreset(area.id, settings);
-        return (
-          <SettingsSection key={area.id} name={`settings:experience:${area.id}`}>
-            <SectionHeader title={area.label} />
-            <SegmentedRow
-              label={area.label}
-              options={OPTIONS}
-              value={shown ?? NONE}
-              onChange={(next) => patchSettings(areaPatch(area.id, next))}
-            />
-            <Caption>{shown === null ? `Custom. ${area.description}` : area.description}</Caption>
-          </SettingsSection>
-        );
-      })}
+      <SettingsSection name="settings:experience:areas">
+        <SettingsGroup>
+          {EXPERIENCE_AREAS.map((area) => {
+            const shown = shownPreset(area.id, settings);
+            return (
+              <SegmentedRow
+                key={area.id}
+                label={area.label}
+                help={
+                  shown === null
+                    ? ['Custom: its settings match none of the three.', area.description]
+                    : area.description
+                }
+                options={OPTIONS}
+                value={shown ?? NONE}
+                onChange={(next) => patchSettings(areaPatch(area.id, next))}
+              />
+            );
+          })}
+        </SettingsGroup>
+      </SettingsSection>
       <SettingsSection name="settings:experience:switches">
         <SectionHeader title="Switches" />
-        <ToggleRow
-          label="Terminal button in the chat box"
-          detail="Off, Terminal View is in the ••• menu, and ••• turns red when the terminal has a problem."
-          value={settings.chatComposerTerminalButton}
-          onValueChange={(next) => setSetting('chatComposerTerminalButton', next)}
-        />
-        <ToggleRow
-          label="Context ring in the chat box"
-          detail="Off, it stays in ••• › More › Context window."
-          value={settings.chatComposerContextRing}
-          onValueChange={(next) => setSetting('chatComposerContextRing', next)}
-        />
-        <ToggleRow
-          label="Calm Quiet View"
-          detail="The running turn stays one line with its time, and lines name only reports."
-          value={settings.chatQuietView?.calm === true}
-          onValueChange={(next) =>
-            setSetting('chatQuietView', {
-              ...(settings.chatQuietView ?? { coordinators: true, chats: true, expandLast: true, calm: false }),
-              calm: next,
-            })
-          }
-        />
-        <ToggleRow
-          label="Project icons"
-          value={settings.sessionsShowProjectIcons}
-          onValueChange={(next) => setSetting('sessionsShowProjectIcons', next)}
-        />
-        <ToggleRow
-          label="Agent icons"
-          value={settings.sessionsShowAgentIcons}
-          onValueChange={(next) => setSetting('sessionsShowAgentIcons', next)}
-        />
-        <ToggleRow
-          label="Last active times"
-          value={settings.sessionsShowLastActive}
-          onValueChange={(next) => setSetting('sessionsShowLastActive', next)}
-        />
+        <SettingsGroup>
+          <ToggleRow
+            label="Terminal button in the chat box"
+            help="While it is off, Terminal View is in the ••• menu, and ••• turns red when the terminal has a problem."
+            value={settings.chatComposerTerminalButton}
+            onValueChange={(next) => setSetting('chatComposerTerminalButton', next)}
+          />
+          <ToggleRow
+            label="Context ring in the chat box"
+            help="While it is off, the context window is in ••• › More › Context window."
+            value={settings.chatComposerContextRing}
+            onValueChange={(next) => setSetting('chatComposerContextRing', next)}
+          />
+          <ToggleRow
+            label="Calm Quiet View"
+            help="The running turn stays one line with its time, and lines name only reports."
+            value={settings.chatQuietView?.calm === true}
+            onValueChange={(next) =>
+              setSetting('chatQuietView', {
+                ...(settings.chatQuietView ?? { coordinators: true, chats: true, expandLast: true, calm: false }),
+                calm: next,
+              })
+            }
+          />
+          <ToggleRow
+            label="Project icons"
+            value={settings.sessionsShowProjectIcons}
+            onValueChange={(next) => setSetting('sessionsShowProjectIcons', next)}
+          />
+          <ToggleRow
+            label="Agent icons"
+            value={settings.sessionsShowAgentIcons}
+            onValueChange={(next) => setSetting('sessionsShowAgentIcons', next)}
+          />
+          <ToggleRow
+            label="Last active times"
+            value={settings.sessionsShowLastActive}
+            onValueChange={(next) => setSetting('sessionsShowLastActive', next)}
+          />
+        </SettingsGroup>
       </SettingsSection>
     </SettingsScreenLayout>
   );

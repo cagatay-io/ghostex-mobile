@@ -12,7 +12,7 @@ import { PlusGlyph, XGlyph } from '../../components/sessions/icons';
 import { ShortRepliesCopy } from '../../copy';
 import { keptShortReplies, useSettingsStore } from '../../settings/store';
 import { useAppearance } from '../../theme/useAppearance';
-import { Caption, SettingsScreenLayout, useSettingsStyles } from './SettingsControls';
+import { SettingsGroup, SettingsScreenLayout, useSettingsStyles } from './SettingsControls';
 
 /** One field on the page: the stored entries, plus an empty one being written. */
 type Row = { readonly id: number; readonly text: string };
@@ -33,48 +33,49 @@ export default function ShortRepliesPage() {
 
   return (
     <SettingsScreenLayout intro={ShortRepliesCopy.intro}>
-      {rows.map((row, index) => (
-        <View key={row.id} style={styles.row}>
-          <TextInput
-            keyboardAppearance={appearance.light ? 'light' : 'dark'}
-            accessibilityLabel={ShortRepliesCopy.entry(index + 1)}
-            autoFocus={row.id === focusId}
-            autoCorrect={false}
-            returnKeyType="done"
-            style={[styles.rowLabel, local.field]}
-            placeholderTextColor={appearance.muted}
-            value={row.text}
-            onChangeText={(text) => change(rows.map((entry) => (entry.id === row.id ? { ...entry, text } : entry)))}
-            onBlur={() => {
-              // An empty entry is not kept: it leaves the page once it is no longer being written.
-              if (row.text.trim().length === 0) setRows((current) => current.filter((entry) => entry.id !== row.id));
-            }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={ShortRepliesCopy.remove(row.text)}
-            hitSlop={8}
-            style={local.remove}
-            onPress={() => change(rows.filter((entry) => entry.id !== row.id))}
-          >
-            <XGlyph size={14} color={appearance.mutedGlyph} />
-          </Pressable>
-        </View>
-      ))}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={ShortRepliesCopy.add}
-        style={({ pressed }) => [styles.row, local.add, pressed ? styles.rowPressed : null]}
-        onPress={() => {
-          setRows((current) => [...current, { id: nextId, text: '' }]);
-          setFocusId(nextId);
-          setNextId(nextId + 1);
-        }}
-      >
-        <PlusGlyph size={18} color={appearance.foreground} />
-        <Text style={styles.rowLabel}>{ShortRepliesCopy.add}</Text>
-      </Pressable>
-      <Caption>{ShortRepliesCopy.footer}</Caption>
+      <SettingsGroup>
+        {rows.map((row, index) => (
+          <View key={row.id} style={styles.row}>
+            <TextInput
+              keyboardAppearance={appearance.light ? 'light' : 'dark'}
+              accessibilityLabel={ShortRepliesCopy.entry(index + 1)}
+              autoFocus={row.id === focusId}
+              autoCorrect={false}
+              returnKeyType="done"
+              style={[styles.rowLabel, local.field]}
+              placeholderTextColor={appearance.muted}
+              value={row.text}
+              onChangeText={(text) => change(rows.map((entry) => (entry.id === row.id ? { ...entry, text } : entry)))}
+              onBlur={() => {
+                // An empty entry is not kept: it leaves the page once it is no longer being written.
+                if (row.text.trim().length === 0) setRows((current) => current.filter((entry) => entry.id !== row.id));
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={ShortRepliesCopy.remove(row.text)}
+              hitSlop={8}
+              style={local.remove}
+              onPress={() => change(rows.filter((entry) => entry.id !== row.id))}
+            >
+              <XGlyph size={14} color={appearance.mutedGlyph} />
+            </Pressable>
+          </View>
+        ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={ShortRepliesCopy.add}
+          style={({ pressed }) => [styles.row, local.add, pressed ? styles.rowPressed : null]}
+          onPress={() => {
+            setRows((current) => [...current, { id: nextId, text: '' }]);
+            setFocusId(nextId);
+            setNextId(nextId + 1);
+          }}
+        >
+          <PlusGlyph size={18} color={appearance.foreground} />
+          <Text style={styles.rowLabel}>{ShortRepliesCopy.add}</Text>
+        </Pressable>
+      </SettingsGroup>
     </SettingsScreenLayout>
   );
 }

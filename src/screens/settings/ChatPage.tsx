@@ -17,21 +17,17 @@ import {
 import { setChatEnterSends, useChatEnterSends } from '../../settingsSync/chatEnterSends';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { readAloudVoices, useReadAloudOnAnywhere } from '../../voice/readAloud';
-import { AgentSessionModeRows } from './AgentSessionModeRows';
-import { ClaudeCompactionRows } from './ClaudeCompactionRows';
-import { NoProjectFolderRows } from './NoProjectFolderRows';
-// Text size's stepper, imported apart from the other controls.
-import { StepperRow } from './SettingsControls';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
 import {
   BoolChoiceRow,
-  Caption,
   LinkRow,
   PickerRow,
   SectionHeader,
+  SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
+  StepperRow,
 } from './SettingsControls';
 
 /** Same option order as the desktop app's Default Agent View control. */
@@ -57,17 +53,16 @@ function TextSizeSection() {
   const setSetting = useSettingsStore((state) => state.setSetting);
   return (
     <SettingsSection name="settings:chat:text">
-      <SectionHeader title="Text" />
-      <StepperRow
-        label="Text size"
-        value={`${scale}%`}
-        canDecrease={scale > CHAT_TEXT_SCALE_MIN}
-        canIncrease={scale < CHAT_TEXT_SCALE_MAX}
-        onStep={(delta) => setSetting('chatTextScale', normalizeChatTextScale(scale + delta * CHAT_TEXT_SCALE_STEP))}
-      />
-      <Caption>
-        How big the chat's messages and code are on this phone. The phone's own text size applies on top.
-      </Caption>
+      <SettingsGroup>
+        <StepperRow
+          label="Text size"
+          help="How big the chat's messages and code are on this phone. The phone's own text size applies on top."
+          value={`${scale}%`}
+          canDecrease={scale > CHAT_TEXT_SCALE_MIN}
+          canIncrease={scale < CHAT_TEXT_SCALE_MAX}
+          onStep={(delta) => setSetting('chatTextScale', normalizeChatTextScale(scale + delta * CHAT_TEXT_SCALE_STEP))}
+        />
+      </SettingsGroup>
     </SettingsSection>
   );
 }
@@ -87,80 +82,77 @@ export default function ChatPage() {
           `'terminal'` so their preference is preserved and they still have a clean way to switch back to Chat. */}
       {preferredAgentInterface === 'terminal' ? (
         <SettingsSection name="settings:chat:default-agent-view">
-          <SectionHeader title="Default agent view" />
-          <PickerRow
-            label="View"
-            sheetTitle="Default agent view"
-            options={PREFERRED_AGENT_INTERFACE_ROWS}
-            value={preferredAgentInterface}
-            onChange={(value) => setSetting('preferredAgentInterface', value)}
-          />
-          <Caption>
-            Native Chat is now the default for new chats. Switch to Chat above at any time; your saved Terminal choice
-            stays active until you switch.
-          </Caption>
+          <SettingsGroup>
+            <PickerRow
+              label="Default agent view"
+              help="Chat is the default for new chats. Your saved Terminal choice stays until you switch."
+              options={PREFERRED_AGENT_INTERFACE_ROWS}
+              value={preferredAgentInterface}
+              onChange={(value) => setSetting('preferredAgentInterface', value)}
+            />
+          </SettingsGroup>
         </SettingsSection>
       ) : null}
       <SettingsSection name="settings:chat:messages">
         <SectionHeader title="Messages" />
-        <SettingToggle settingKey="sessionChatFileEditPreviews" label="Show file edit previews" />
-        <Caption>Show the first seven code lines instead of only the path and change counts.</Caption>
-        <SettingToggle settingKey="sessionChatMutedThinking" label="Grey thinking" />
-        <Caption>Show the agent's thinking in grey, so it reads apart from the agent's replies.</Caption>
-        <SettingToggle settingKey="chatToolCallLines" label="Tool call lines (experimental)" />
-        <Caption>
-          Draw each run of an agent's tool calls as one quiet line that says what it is doing or did, with the calls as
-          rows under it. Detailed view opens the lines, Simple keeps them shut. Off keeps the tool rows. When the
-          computer's Agent work is Reduced or Quiet, that look replaces these lines here too.
-        </Caption>
+        <SettingsGroup>
+          <SettingToggle
+            settingKey="sessionChatFileEditPreviews"
+            label="Show file edit previews"
+            help="Shows the first seven lines of code of each edit. Off, an edit shows only the file and how many lines changed."
+          />
+          <SettingToggle settingKey="sessionChatMutedThinking" label="Grey thinking" />
+          <SettingToggle
+            settingKey="chatToolCallLines"
+            label="Tool call lines (experimental)"
+            help={[
+              'Draws each run of tool calls as one quiet line that says what the agent did. Tap the line to see the calls.',
+              "If the computer's Agent work is Reduced or Quiet, that look is used here instead.",
+            ]}
+          />
+        </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:chat:keyboard">
         <SectionHeader title="Hardware keyboard" />
-        <BoolChoiceRow
-          label="Send with"
-          choices={[
-            ['Return', true],
-            [Platform.OS === 'ios' ? 'Cmd+Return' : 'Ctrl+Return', false],
-          ]}
-          value={chatEnterSends}
-          onChange={setChatEnterSends}
-        />
-        <Caption>
-          {Platform.OS === 'ios'
-            ? 'With a hardware keyboard in the chat box, Return sends and Shift+Return adds a line, or Cmd+Return sends and Return adds a line. Syncs with your computers. The on-screen keyboard is unchanged.'
-            : 'With a hardware keyboard in the chat box, Return sends and Shift+Return adds a line, or Ctrl+Return sends and Return adds a line. Syncs with your computers. The on-screen keyboard is unchanged.'}
-        </Caption>
+        <SettingsGroup>
+          <BoolChoiceRow
+            label="Send with"
+            help={[
+              Platform.OS === 'ios'
+                ? 'Return sends and Shift+Return adds a line, or Cmd+Return sends and Return adds a line.'
+                : 'Return sends and Shift+Return adds a line, or Ctrl+Return sends and Return adds a line.',
+              'Syncs with your computers. The on-screen keyboard is unchanged.',
+            ]}
+            choices={[
+              ['Return', true],
+              [Platform.OS === 'ios' ? 'Cmd+Return' : 'Ctrl+Return', false],
+            ]}
+            value={chatEnterSends}
+            onChange={setChatEnterSends}
+          />
+        </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:chat:marked-sections">
         <SectionHeader title="Marked sections" />
-        <PickerRow
-          label="Style"
-          sheetTitle="Marked sections"
-          options={MARKED_HANDOVERS_STYLE_ROWS}
-          value={markedHandoversStyle}
-          onChange={(value) => setSetting('markedHandoversStyle', value)}
-        />
-        {markedHandoversStyle !== 'plain' ? (
-          <SettingToggle settingKey="markedHandoversEmoji" label="Show marker emojis" />
-        ) : null}
-        <Caption>
-          How the chat colours the sections an agent marks with ❓ Needs you, ✅ Done, ⚠️ Read this and the other
-          markers. Which agents mark them is Marked handovers in the desktop app's Settings &gt; Chat: Coordinators only
-          (the default), Every session or Off. Show marker emojis puts the marker emoji in front of each coloured
-          section; while it is off the colour and the label show the kind.
-        </Caption>
+        <SettingsGroup>
+          <PickerRow
+            label="Style"
+            help={[
+              'How the chat colours the sections an agent marks, such as ❓ Needs you, ✅ Done and ⚠️ Read this.',
+              'Which agents mark them is set on the computer, in Settings › Chat › Marked handovers.',
+            ]}
+            sheetTitle="Marked sections"
+            options={MARKED_HANDOVERS_STYLE_ROWS}
+            value={markedHandoversStyle}
+            onChange={(value) => setSetting('markedHandoversStyle', value)}
+          />
+          {markedHandoversStyle !== 'plain' ? (
+            <SettingToggle settingKey="markedHandoversEmoji" label="Show marker emojis" dependent />
+          ) : null}
+        </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:chat:read-aloud">
         <ReadAloudRows />
-      </SettingsSection>
-      <SettingsSection name="settings:chat:session-mode">
-        <AgentSessionModeRows />
-      </SettingsSection>
-      <SettingsSection name="settings:chat:claude-code">
-        <ClaudeCompactionRows />
-      </SettingsSection>
-      <SettingsSection name="settings:chat:no-project">
-        <NoProjectFolderRows />
       </SettingsSection>
     </SettingsScreenLayout>
   );
@@ -201,22 +193,21 @@ function ReadAloudRows() {
   return (
     <>
       <SectionHeader title="Read aloud" />
-      <LinkRow
-        title="Voice"
-        description={voice === '' ? "Phone's default voice" : (voiceName ?? voice)}
-        onPress={() => navigation.navigate('SettingsPage', { page: 'readAloudVoice' })}
-      />
-      <PickerRow
-        label="Speed"
-        sheetTitle="Read-aloud speed"
-        options={READ_ALOUD_RATES.map((value) => ({ value, label: `${value}x` }))}
-        value={rate}
-        onChange={(value) => setSetting('readAloudRate', value)}
-      />
-      <Caption>
-        The voice and speed this phone reads agents' replies with, from Read aloud on a reply or Auto-read in a chat's ⋯
-        menu.
-      </Caption>
+      <SettingsGroup>
+        <LinkRow
+          title="Voice"
+          help="The voice this phone reads replies with, from Read aloud on a reply or Auto-read in a chat's ⋯ menu."
+          value={voice === '' ? "Phone's default" : (voiceName ?? voice)}
+          onPress={() => navigation.navigate('SettingsPage', { page: 'readAloudVoice' })}
+        />
+        <PickerRow
+          label="Speed"
+          sheetTitle="Read-aloud speed"
+          options={READ_ALOUD_RATES.map((value) => ({ value, label: `${value}x` }))}
+          value={rate}
+          onChange={(value) => setSetting('readAloudRate', value)}
+        />
+      </SettingsGroup>
     </>
   );
 }

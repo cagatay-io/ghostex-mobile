@@ -34,7 +34,7 @@ import { colorWithOpacity, GhostexPalette } from '../../theme/palette';
 import type { TerminalChrome } from '../../theme/terminalColours';
 import type { RootStackParamList } from '../../navigation/types';
 import { forgetRecording, requestEnded, wordsAsked } from '../../voice/dictation';
-import { chooseVoiceComputer } from '../../voice/dictateSettings';
+import { pickSettingsComputer } from '../../settings/settingsComputer';
 import { VoiceButton } from '../../voice/VoiceButton';
 import { RemoteScreenIcon } from '../../remoteScreen/ui';
 import { KeyboardIcon, PanesIcon } from './icons';
@@ -127,7 +127,7 @@ export default function TerminalBottomBar({
   // Dictate's Set up Hex: Settings › Voice on this terminal's computer, as the chat box's does.
   const openVoiceSettings = useCallback((): void => {
     if (machine === null) return;
-    chooseVoiceComputer(machine.id);
+    pickSettingsComputer(machine.id);
     navigation.navigate('SettingsPage', { page: 'voice' });
   }, [machine, navigation]);
   const sessionRef = useRef(sessionKey);

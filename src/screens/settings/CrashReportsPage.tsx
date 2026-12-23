@@ -29,7 +29,15 @@ import {
   type CrashReportsDialog,
   type CrashReportsStep,
 } from './crashReportsFlow';
-import { Caption, LinkRow, NoticeCard, SectionHeader, SettingsScreenLayout, ToggleRow } from './SettingsControls';
+import {
+  Caption,
+  LinkRow,
+  NoticeCard,
+  SectionHeader,
+  SettingsGroup,
+  SettingsScreenLayout,
+  ToggleRow,
+} from './SettingsControls';
 
 /** How long a failure note stays under the switch, as long as the Share button's "Couldn't share". */
 const FAILURE_NOTE_MS = 3000;
@@ -103,14 +111,14 @@ export default function CrashReportsPage() {
   return (
     <SettingsScreenLayout>
       {kept === null ? null : (
-        <>
+        <SettingsGroup>
           <ToggleRow
             label={Copy.keep}
+            help={[Copy.keepCaption, Copy.limitCaption]}
             value={kept}
             onValueChange={(next) => take(keepSwitchStep(next, reports.length))}
           />
-          <Caption>{Copy.keepCaption}</Caption>
-        </>
+        </SettingsGroup>
       )}
       {failed ? <NoticeCard title="Couldn't delete every report" detail="The ones listed are still on this phone." /> : null}
       {status === 'failed' ? (
@@ -122,21 +130,22 @@ export default function CrashReportsPage() {
       ) : reports.length > 0 ? (
         <>
           <SectionHeader title={Copy.savedHeader} />
-          {reports.map((report) => {
-            const kind = crashKindLabel(report.kind);
-            const when = crashWhenLabel(report);
-            const range = report.period !== undefined;
-            return (
-              <LinkRow
-                key={report.id}
-                title={when}
-                description={Copy.rowKind(kind, range)}
-                accessibilityLabel={Copy.rowLabel(kind, when, range)}
-                onPress={() => navigation.navigate('CrashReport', { id: report.id })}
-              />
-            );
-          })}
-          <Caption>{Copy.limitCaption}</Caption>
+          <SettingsGroup>
+            {reports.map((report) => {
+              const kind = crashKindLabel(report.kind);
+              const when = crashWhenLabel(report);
+              const range = report.period !== undefined;
+              return (
+                <LinkRow
+                  key={report.id}
+                  title={when}
+                  description={Copy.rowKind(kind, range)}
+                  accessibilityLabel={Copy.rowLabel(kind, when, range)}
+                  onPress={() => navigation.navigate('CrashReport', { id: report.id })}
+                />
+              );
+            })}
+          </SettingsGroup>
           <Pressable
             accessibilityRole="button"
             disabled={busy}

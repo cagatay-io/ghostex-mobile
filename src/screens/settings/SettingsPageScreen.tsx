@@ -1,14 +1,17 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useLayoutEffect } from 'react';
 
+import { useTwoColumns } from '../../components/common/verticalBar/VerticalBarArea';
 import type { RootStackParamList } from '../../navigation/types';
 import DemoSettingsPage from '../../demo/DemoSettingsPage';
 import AdvancedPage from './AdvancedPage';
 import AgentsHubPage from './AgentsHubPage';
-import { AgentsHubHeaderButton } from './agentsHub/EditorView';
+import AgentsPage from './AgentsPage';
 import AllowedFoldersPage from './AllowedFoldersPage';
 import AutopilotPage from './AutopilotPage';
 import BackgroundModelPage from './BackgroundModelPage';
 import MediaGenPage from './MediaGenPage';
+import MemoryPage from './MemoryPage';
 import PermissionsPage from './PermissionsPage';
 import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
@@ -26,6 +29,7 @@ import PrivacyAnalyticsPage from './PrivacyAnalyticsPage';
 import { SETTINGS_PAGES, type SettingsPageId } from './pages';
 import ReadAloudVoicePage from './ReadAloudVoicePage';
 import { SettingsColumnsFrame } from './SettingsColumns';
+import { useSettingsPageHeader } from './settingsPageHeader';
 import { SettingsPageBadge, SettingsPageIntro } from './SettingsControls';
 import SessionsListPage from './SessionsListPage';
 import ShortRepliesPage from './ShortRepliesPage';
@@ -33,23 +37,32 @@ import SyncPage from './SyncPage';
 import TerminalPage from './TerminalPage';
 import { SettingsPageBoundary } from './SectionBoundary';
 import TerminalPalettePage from './TerminalPalettePage';
-import ThemePage, { ThemeResetHeaderButton } from './ThemePage';
+import ThemePage from './ThemePage';
 import ExperiencePage from './ExperiencePage';
 import UpdatesPage from './UpdatesPage';
+import PhoneVoicePage from './PhoneVoicePage';
 import VoicePage from './VoicePage';
 import { SettingsSearchFocusProvider } from './search/SettingsSearchAnchor';
 import type { SettingsSearchFocus } from './search/settingsSearchFocus';
 
 /** One Settings page, chosen by the `SettingsPage` route's `page` param; beside the list in two columns. */
-export default function SettingsPageScreen({ route }: NativeStackScreenProps<RootStackParamList, 'SettingsPage'>) {
+export default function SettingsPageScreen({
+  navigation,
+  route,
+}: NativeStackScreenProps<RootStackParamList, 'SettingsPage'>) {
   const { page, focus } = route.params;
+  const trailing = useSettingsPageHeader(page);
+  const twoColumns = useTwoColumns();
+  const button = trailing === undefined || twoColumns ? null : trailing.type;
+  // One column: the stack header carries the page's button. Two columns draw it in the page's title row.
+  useLayoutEffect(() => {
+    if (button === null) return undefined;
+    const Button = button;
+    navigation.setOptions({ headerRight: () => <Button /> });
+    return () => navigation.setOptions({ headerRight: undefined });
+  }, [navigation, button]);
   return (
-    <SettingsColumnsFrame
-      title={SETTINGS_PAGES[page].title}
-      trailing={
-        page === 'theme' ? <ThemeResetHeaderButton /> : page === 'agentsHub' ? <AgentsHubHeaderButton /> : undefined
-      }
-    >
+    <SettingsColumnsFrame title={SETTINGS_PAGES[page].title} trailing={trailing}>
       <SettingsPageContent page={page} focus={focus} />
     </SettingsColumnsFrame>
   );
@@ -85,8 +98,12 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <SessionsListPage />;
     case 'chat':
       return <ChatPage />;
+    case 'agents':
+      return <AgentsPage />;
     case 'voice':
       return <VoicePage />;
+    case 'phoneVoice':
+      return <PhoneVoicePage />;
     case 'terminal':
       return <TerminalPage />;
     case 'keyboard':
@@ -99,6 +116,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <LiveActivityPage />;
     case 'connection':
       return <ConnectionPage />;
+    case 'memory':
+      return <MemoryPage />;
     case 'sync':
       return <SyncPage />;
     case 'backgroundModel':

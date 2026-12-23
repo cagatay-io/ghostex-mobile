@@ -13,7 +13,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 
 import { StarRequestCopy } from '../../copy';
+import { useAppearance } from '../../theme/useAppearance';
 import { LinkRow } from './SettingsControls';
+import { SettingsIcon } from './settingsIcons';
 
 export const GHOSTEX_REPOSITORY_URL = 'https://github.com/maddada/Ghostex';
 const STARRED_ON_KEY = 'ghostex.starRequest.starredOn';
@@ -38,6 +40,7 @@ export function postRowDue(starredOn: string | null, postDone: boolean, day: str
 }
 
 export function StarRequestRows() {
+  const appearance = useAppearance();
   const [postDue, setPostDue] = useState(false);
 
   useEffect(() => {
@@ -68,9 +71,19 @@ export function StarRequestRows() {
 
   return (
     <>
-      <LinkRow title={StarRequestCopy.starTitle} description={StarRequestCopy.starDescription} onPress={star} />
+      <LinkRow
+        title={StarRequestCopy.starTitle}
+        icon={<SettingsIcon name="star" size={18} color={appearance.mutedGlyph} />}
+        external
+        onPress={star}
+      />
       {postDue ? (
-        <LinkRow title={StarRequestCopy.postTitle} description={StarRequestCopy.postDescription} onPress={post} />
+        <LinkRow
+          title={StarRequestCopy.postTitle}
+          icon={<SettingsIcon name="star" size={18} color={appearance.mutedGlyph} />}
+          external
+          onPress={post}
+        />
       ) : null}
     </>
   );

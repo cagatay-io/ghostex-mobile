@@ -24,6 +24,7 @@ import { colorWithOpacity, GhostexRadii, GhostexStrokeWidth } from '../../theme/
 import { useAppearance } from '../../theme/useAppearance';
 import { useSettingsStyles } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
+import Chevron from '../../components/common/Chevron';
 
 type Applied = {
   readonly machineId: string;
@@ -257,7 +258,7 @@ export function UseComputerLookRow({ onPickOther }: { onPickOther: () => void })
           <View style={settingsStyles.linkText}>
             <Text style={settingsStyles.linkTitle}>Other computer…</Text>
           </View>
-          <Text style={settingsStyles.chevron}>›</Text>
+          <Chevron />
         </Pressable>
       ) : null}
     </>

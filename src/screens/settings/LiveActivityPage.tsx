@@ -7,7 +7,14 @@ import { useComputersNeedingUpdate } from '../../notifications/liveActivity';
 import { LIVE_ACTIVITY_PUSH_SUPPORTED } from '../../notifications/liveActivityPushStore';
 import { useSettingsStore } from '../../settings/store';
 import LiveActivityPreview from './LiveActivityPreview';
-import { Caption, SectionHeader, SettingsScreenLayout, SettingToggle, type RowCardSpec } from './SettingsControls';
+import {
+  Caption,
+  type RowCardSpec,
+  SectionHeader,
+  SettingsGroup,
+  SettingsScreenLayout,
+  SettingToggle,
+} from './SettingsControls';
 
 /**
  * Settings › Live Activity (the design's settings; its own page):
@@ -29,15 +36,21 @@ export default function LiveActivityPage() {
   const demoOn = useMachinesStore((state) => state.machines.some((machine) => isDemoMachine(machine)));
   return (
     <SettingsScreenLayout>
-      {/* A computer too old for the Live Activity is about this switch: its update card sits in the switch's row
-          and folds into the yellow i once dismissed (CDXC:Settings 2026-12-09 on `RowCard`). */}
-      <SettingToggle
-        settingKey="liveActivityEnabled"
-        label={LiveActivityCopy.toggle}
-        card={
-          enabled
-            ? outdated.map(
-                (computer): RowCardSpec => ({
+      {demoOn ? <Caption>{DemoCopy.liveActivityNote}</Caption> : null}
+      <SettingsGroup>
+        {/* A computer too old for the Live Activity is about this switch: its update card sits in the switch's row
+            and folds into the yellow i once dismissed (CDXC:Settings 2026-12-09 on `RowCard`). */}
+        <SettingToggle
+          settingKey="liveActivityEnabled"
+          label={LiveActivityCopy.toggle}
+          help={
+            LIVE_ACTIVITY_PUSH_SUPPORTED
+              ? LiveActivityCopy.onCaption
+              : [LiveActivityCopy.onCaption, LiveActivityCopy.freshnessCaption]
+          }
+          card={
+            enabled
+              ? outdated.map((computer): RowCardSpec => ({
                   tone: 'warning',
                   title: `Update Ghostex on ${computer.name}`,
                   dismissKey: `live-activity-update:${computer.id}`,
@@ -49,29 +62,29 @@ export default function LiveActivityPage() {
                       style={style}
                     />
                   ),
-                }),
-              )
-            : null
-        }
-      />
-      {demoOn ? <Caption>{DemoCopy.liveActivityNote}</Caption> : null}
-      {enabled ? (
-        <>
-          <Caption>{LiveActivityCopy.onCaption}</Caption>
-          {LIVE_ACTIVITY_PUSH_SUPPORTED ? (
-            <SettingToggle settingKey="liveActivityLockedUpdates" label={LiveActivityCopy.lockedUpdatesToggle} />
-          ) : null}
-          <Caption>
-            {LIVE_ACTIVITY_PUSH_SUPPORTED ? LiveActivityCopy.lockedUpdatesCaption : LiveActivityCopy.freshnessCaption}
-          </Caption>
-        </>
-      ) : (
-        <Caption>{LiveActivityCopy.offCaption}</Caption>
-      )}
-      <SettingToggle settingKey="liveActivitySessionNames" label={LiveActivityCopy.sessionNamesToggle} />
-      <Caption>{LiveActivityCopy.sessionNamesCaption}</Caption>
-      <SettingToggle settingKey="hideProjectNames" label={NotificationsCopy.settings.hideProjectNamesToggle} />
-      <Caption>{NotificationsCopy.settings.hideProjectNamesCaption}</Caption>
+                }))
+              : null
+          }
+        />
+        {enabled && LIVE_ACTIVITY_PUSH_SUPPORTED ? (
+          <SettingToggle
+            settingKey="liveActivityLockedUpdates"
+            label={LiveActivityCopy.lockedUpdatesToggle}
+            help="While your phone is locked, one of your computers keeps the Live Activity up to date through Ghostex's push service. Off, it updates only while Ghostex is open."
+            dependent
+          />
+        ) : null}
+        <SettingToggle
+          settingKey="liveActivitySessionNames"
+          label={LiveActivityCopy.sessionNamesToggle}
+          help="Rows show the session's name instead of the agent's, also on the Home Screen widgets. Anyone who sees your Lock Screen can read the names."
+        />
+        <SettingToggle
+          settingKey="hideProjectNames"
+          label={NotificationsCopy.settings.hideProjectNamesToggle}
+          help={NotificationsCopy.settings.hideProjectNamesCaption}
+        />
+      </SettingsGroup>
       {enabled ? (
         <>
           <SectionHeader title={LiveActivityCopy.previewTitle} />

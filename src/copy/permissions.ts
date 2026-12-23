@@ -56,10 +56,7 @@ export const PermissionsCopy = localized({
   },
   allowedFolders: {
     title: 'Allowed folders',
-    row: (count: number) =>
-      count === 0
-        ? 'Folders outside the project where Autopilot may change and delete files.'
-        : `${count === 1 ? '1 folder' : `${count} folders`} outside the project where Autopilot may change and delete files.`,
+    row: 'Folders outside the project where Autopilot may change and delete files.',
     intro: (computer: string) =>
       `Autopilot may change and delete files in these folders on ${computer}, as if they were inside the project.`,
     empty: 'No folders yet. Add one, and Autopilot may clean it up.',

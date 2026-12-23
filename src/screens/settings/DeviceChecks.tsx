@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState, useRef } from 'react';
 import Svg, { G, Path } from 'react-native-svg';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Glyph } from '../../chat/native/cards/icons';
 import { checkExistingDeviceLink } from '../../chat/rust/machine-link';
 import { useChatGlassFills } from '../../chat/native/transcript/glassFills';
 import { transcriptThemeFor } from '../../chat/native/transcript/theme';
@@ -220,11 +221,11 @@ function ListRow({
           {badge}
         </Text>
       ) : null}
-      <Text
-        style={[styles.chevron, expanded !== undefined && { transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }]}
-      >
-        ›
-      </Text>
+      <Glyph
+        name={expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'}
+        size={18}
+        color={a.mutedGlyph}
+      />
     </Pressable>
   );
 }

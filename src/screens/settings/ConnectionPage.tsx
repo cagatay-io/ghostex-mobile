@@ -13,6 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import Chevron from '../../components/common/Chevron';
 import LogsSheet from '../../components/common/LogsSheet';
 import { linkStatusColor, LinkIcon } from '../../components/sessions/ConnectionsSheet';
 import { useConnectionEntries } from '../../components/sessions/useConnectionEntries';
@@ -26,14 +27,13 @@ import type { RootStackParamList } from '../../navigation/types';
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { useAppearance } from '../../theme/useAppearance';
 import { DeviceChecks, ForgetComputer } from './DeviceChecks';
-import { MemoryGuardRows } from './MemoryGuardRows';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { openAddComputer } from './openAddComputer';
 import {
-  Caption,
   LinkRow,
   NoticeCard,
   SectionHeader,
+  SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
   useSettingsStyles,
@@ -99,7 +99,7 @@ export default function ConnectionPage() {
                   {detail}
                 </Text>
               </View>
-              <Text style={styles.chevron}>›</Text>
+              <Chevron />
             </Pressable>
           </SettingsSearchAnchor>
         );
@@ -117,22 +117,27 @@ export default function ConnectionPage() {
           </SettingsSearchAnchor>
         ))}
       <SectionHeader title="Options" />
-      <SettingToggle settingKey="autoReconnect" label="Auto-reconnect on disconnect" />
-      <Caption>Reconnects when the connection to your computer drops, and reopens interrupted agent terminals.</Caption>
-      <MemoryGuardRows />
-      <SectionHeader title={ConnectionsCopy.troubleshooting} />
-      <LinkRow
-        title={ConnectionsCopy.logs}
-        description="Recent connection and status events on this phone. Copy them, or send them to the developer."
-        onPress={() => setLogsOpen(true)}
-      />
-      {CRASH_REPORTS_IN_SETTINGS ? (
-        <LinkRow
-          title={CrashReportsSettingsCopy.title}
-          description={CrashReportsSettingsCopy.rowDescription}
-          onPress={() => navigation.navigate('SettingsPage', { page: 'crashReports' })}
+      <SettingsGroup>
+        <SettingToggle
+          settingKey="autoReconnect"
+          label="Auto-reconnect on disconnect"
+          help="Reconnects when the connection to your computer drops, and reopens interrupted agent terminals."
         />
-      ) : null}
+      </SettingsGroup>
+      <SectionHeader title={ConnectionsCopy.troubleshooting} />
+      <SettingsGroup>
+        <LinkRow
+          title={ConnectionsCopy.logs}
+          help="Recent connection and status events on this phone. Copy them, or send them to the developer."
+          onPress={() => setLogsOpen(true)}
+        />
+        {CRASH_REPORTS_IN_SETTINGS ? (
+          <LinkRow
+            title={CrashReportsSettingsCopy.title}
+            onPress={() => navigation.navigate('SettingsPage', { page: 'crashReports' })}
+          />
+        ) : null}
+      </SettingsGroup>
       {logsOpen ? <LogsSheet visible onClose={() => setLogsOpen(false)} /> : null}
     </SettingsScreenLayout>
   );

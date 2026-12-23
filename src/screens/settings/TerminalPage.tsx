@@ -11,19 +11,32 @@ import { patchThemeSettings } from '../../settingsSync/settingsSync';
 import { useTerminalStore } from '../../terminal/sessions';
 import { useAppearanceIsLight } from '../../theme/useAppearance';
 import {
-  Caption,
-  PickerRow,
   HexColourField,
-  SectionHeader,
+  PickerRow,
+  SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
   StepperRow,
+  useRowStyle,
   useSettingsStyles,
 } from './SettingsControls';
 import { SettingsSection } from './SectionBoundary';
 
-function FontSizeSection() {
+function ResetZoomRow() {
   const styles = useSettingsStyles();
+  const row = useRowStyle();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={({ pressed }) => [row, pressed && styles.rowPressed]}
+      onPress={() => useTerminalStore.getState().clearFontSizeOverrides()}
+    >
+      <Text style={styles.rowLabel}>Reset pinch-zoom sizes to default</Text>
+    </Pressable>
+  );
+}
+
+function FontSizeSection() {
   const fontSize = useSettingsStore((state) => state.settings.fontSize);
   const setSetting = useSettingsStore((state) => state.setSetting);
   const hasFontOverrides = useTerminalStore((state) => Object.keys(state.fontSizeBySessionKey).length > 0);
@@ -33,37 +46,30 @@ function FontSizeSection() {
   };
 
   return (
-    <>
-      <SectionHeader title="Font size" />
+    <SettingsGroup>
       <StepperRow
         label="Font size"
+        help="Applies at once to every terminal you haven't pinch-zoomed."
         value={`${fontSize}`}
         canDecrease={fontSize > TERMINAL_FONT_SIZE_MIN}
         canIncrease={fontSize < TERMINAL_FONT_SIZE_MAX}
         onStep={stepFontSize}
       />
-      <Caption>Applies immediately to terminals without a pinch-zoom size of their own.</Caption>
-      {hasFontOverrides && (
-        <Pressable
-          accessibilityRole="button"
-          style={styles.row}
-          onPress={() => useTerminalStore.getState().clearFontSizeOverrides()}
-        >
-          <Text style={styles.rowLabel}>Reset pinch-zoom sizes to default</Text>
-        </Pressable>
-      )}
-    </>
+      {hasFontOverrides ? <ResetZoomRow /> : null}
+    </SettingsGroup>
   );
 }
 
 function BehaviorSection() {
   return (
-    <>
-      <SectionHeader title="Behavior" />
-      <SettingToggle settingKey="keepScreenOn" label="Keep screen on" />
-      <Caption>Keeps the screen awake while a terminal is open.</Caption>
+    <SettingsGroup>
+      <SettingToggle
+        settingKey="keepScreenOn"
+        label="Keep screen on"
+        help="Keeps the screen awake while a terminal is open."
+      />
       <SettingToggle settingKey="confirmTabClose" label="Confirm before closing tabs" />
-    </>
+    </SettingsGroup>
   );
 }
 
@@ -91,10 +97,14 @@ function BackgroundSection() {
   const colourKey = light ? 'workspaceBackgroundColorLight' : 'workspaceBackgroundColor';
 
   return (
-    <>
-      <SectionHeader title="Terminal background" />
+    <SettingsGroup>
       <PickerRow
         label="Background"
+        help={
+          light
+            ? 'Changes only the terminal while Ghostex is light. Black / white is pure white.'
+            : 'Changes only the terminal while Ghostex is dark. Black / white is pure black.'
+        }
         sheetTitle="Terminal background"
         options={TERMINAL_BACKGROUND_ROWS}
         value={mode}
@@ -106,24 +116,15 @@ function BackgroundSection() {
           )
         }
       />
-      <Caption>
-        {light
-          ? 'Only changes the terminal, in the Light setup. Black / white is pure white.'
-          : 'Only changes the terminal, in the Dark setup. Black / white is pure black.'}
-      </Caption>
       {mode === 'custom' ? (
-        <>
-          <HexColourField
-            label="Terminal background color"
-            value={colour}
-            onChange={(hex) => patchThemeSettings({ [colourKey]: hex })}
-          />
-          <Caption>
-            {light ? 'Painted behind terminal text in light mode.' : 'Painted behind terminal text in dark mode.'}
-          </Caption>
-        </>
+        <HexColourField
+          label="Terminal background color"
+          dependent
+          value={colour}
+          onChange={(hex) => patchThemeSettings({ [colourKey]: hex })}
+        />
       ) : null}
-    </>
+    </SettingsGroup>
   );
 }
 

@@ -15,20 +15,15 @@
  * its words).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-link';
-import {
-  isMachineEnabled,
-  machineDisplayLabel,
-  machineName,
-  useMachinesStore,
-  type MachineRecord,
-} from '../../machines/store';
+import { machineName, type MachineRecord } from '../../machines/store';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import PromptDialog from '../../components/common/PromptDialog';
 import CoordinatorPlaybookSheet from '../sessions-screen/CoordinatorPlaybookSheet';
+import { useSettingsComputer } from '../../settings/settingsComputer';
 import { CoordinatorCopyFromMain } from './CoordinatorCopyFromMain';
 import { CoordinatorWorkPickRows, type WorkPickLabels } from './CoordinatorWorkPickRows';
 import { SettingsSection } from './SectionBoundary';
@@ -39,6 +34,7 @@ import {
   PickerRow,
   SectionHeader,
   SegmentedRow,
+  SettingsGroup,
   SettingsScreenLayout,
   ToggleRow,
   useSettingsStyles,
@@ -190,15 +186,7 @@ function overridesLine(playbook: PlaybookView | null): string {
 }
 
 export default function CoordinatorsPage() {
-  const all = useMachinesStore((state) => state.machines);
-  const selectedId = useMachinesStore((state) => state.selectedMachineId);
-  const machines = useMemo(() => all.filter(isMachineEnabled), [all]);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const machine =
-    machines.find((entry) => entry.id === pickedId) ??
-    machines.find((entry) => entry.id === selectedId) ??
-    machines[0] ??
-    null;
+  const { machine, machines } = useSettingsComputer();
   const [view, setView] = useState<View_ | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [outdated, setOutdated] = useState(false);
@@ -268,16 +256,6 @@ export default function CoordinatorsPage() {
   return (
     <SettingsScreenLayout>
       {machines.length > 1 ? (
-        <SettingsSection name="settings:coordinators:computer">
-          <PickerRow
-            label="Computer"
-            options={machines.map((entry) => ({ value: entry.id, label: machineDisplayLabel(entry) }))}
-            value={machine.id}
-            onChange={setPickedId}
-          />
-        </SettingsSection>
-      ) : null}
-      {machines.length > 1 ? (
         <CoordinatorCopyFromMain
           key={machine.id}
           machine={machine}
@@ -339,7 +317,6 @@ function CoordinatorsBody({
   onView: (page: unknown) => void;
   onError: (message: string) => void;
 }) {
-  const styles = useSettingsStyles();
   const agents = view.agents ?? [];
   const low = view.setup.lowUsage ?? {};
   const choice = low.choice === 'switch' || low.choice === 'stay' ? low.choice : 'ask';
@@ -452,27 +429,30 @@ function CoordinatorsBody({
   return (
     <>
       <SettingsSection name="settings:coordinators:models">
-        <SectionHeader title="Thread models" />
-        <Caption>
-          What a coordinator starts a thread on for each kind of work. A coordinator uses another only when you ask it
-          to.
-        </Caption>
-        <CoordinatorWorkPickRows
-          machine={machine}
-          kinds={KINDS}
-          picks={KINDS.map(({ key }) => view.setup.work[key])}
-          icons={Object.fromEntries(agents.map((agent) => [agent.agentId, agent.icon ?? '']))}
-          onView={onView}
-          onError={onError}
+        <SectionHeader
+          title="Thread models"
+          help="The agent, model and effort a coordinator starts a thread on, for each kind of work. It uses another only when you ask it to."
         />
+        <SettingsGroup>
+          <CoordinatorWorkPickRows
+            machine={machine}
+            kinds={KINDS}
+            picks={KINDS.map(({ key }) => view.setup.work[key])}
+            icons={Object.fromEntries(agents.map((agent) => [agent.agentId, agent.icon ?? '']))}
+            onView={onView}
+            onError={onError}
+          />
+        </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:coordinators:low-usage">
         <SectionHeader title="When usage runs low" />
-        {/* The segmented control anchors the Settings search result itself. */}
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>When an agent runs low</Text>
+        <SettingsGroup>
           <SegmentedRow
             label="When an agent runs low"
+            help={[
+              'Switch agent: once every account of an agent has little room left, new threads start on the agent you pick below.',
+              'Ask me: the coordinator asks you once before it does that. Wait for reset: new threads wait for the same agent.',
+            ]}
             options={[
               { value: 'switch', label: 'Switch agent' },
               { value: 'ask', label: 'Ask me' },
@@ -481,106 +461,110 @@ function CoordinatorsBody({
             value={choice}
             onChange={(next) => set({ lowUsage: next })}
           />
-          <Text style={styles.linkDescription}>
-            {choice === 'switch'
-              ? 'Once every account of an agent has little room left, new threads start on the agent you pick below.'
-              : choice === 'stay'
-                ? 'New threads stay on the same agent and wait for its usage to reset.'
-                : 'The coordinator asks you once before it starts new threads on another agent.'}
-          </Text>
-        </View>
-        {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): Switch to matters only while Switch agent is
+          {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): Switch to matters only while Switch agent is
             picked, so it is hidden otherwise. */}
-        {choice === 'switch' ? (
+          {choice === 'switch' ? (
+            <PickerRow
+              label="Switch to"
+              dependent
+              help="Each kind of work moves to this agent's model and effort for that kind."
+              options={agents.map((agent) => ({
+                value: agent.agentId,
+                label: `${agentName(agent.name)}, matched by kind`,
+              }))}
+              value={low.otherAgent ?? null}
+              onChange={(next) => set({ otherAgent: next })}
+            />
+          ) : null}
           <PickerRow
-            label="↳ Switch to"
-            sheetTitle="Switch to"
-            subtitle="Each kind of work moves to this agent's model and effort for that kind."
-            options={agents.map((agent) => ({
-              value: agent.agentId,
-              label: `${agentName(agent.name)}, matched by kind`,
-            }))}
-            value={low.otherAgent ?? null}
-            onChange={(next) => set({ otherAgent: next })}
+            label="Keep every account under"
+            help="A new thread never starts on an account that has used this much of its weekly limit."
+            options={[
+              { value: 'none', label: 'No cap' },
+              ...caps.map((entry) => ({ value: String(entry), label: `${entry}% of weekly` })),
+            ]}
+            value={cap === null ? 'none' : String(cap)}
+            onChange={(next) => set({ weeklyCap: next === 'none' ? null : Number(next) })}
           />
-        ) : null}
-        <PickerRow
-          label="Keep every account under"
-          subtitle="A new thread never starts on an account that has used this much of its weekly limit."
-          options={[
-            { value: 'none', label: 'No cap' },
-            ...caps.map((entry) => ({ value: String(entry), label: `${entry}% of weekly` })),
-          ]}
-          value={cap === null ? 'none' : String(cap)}
-          onChange={(next) => set({ weeklyCap: next === 'none' ? null : Number(next) })}
-        />
+        </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:coordinators:computers">
-        <SectionHeader title="Where threads run" />
-        <Caption>
-          Computers a coordinator may start threads on. Connected computers show here once their agents are shared.
-        </Caption>
-        {view.computers.map((computer) => (
-          <ToggleRow
-            key={computer.name}
-            label={computer.name}
-            detail={computer.local ? `The computer these settings are on` : undefined}
-            value={computer.allowed !== false}
-            onValueChange={(allowed) => set({ computer: { name: computer.name, allowed } })}
-          />
-        ))}
-        <Caption>Accounts threads may use: set on each account in the computer&apos;s Settings &gt; Accounts.</Caption>
+        <SectionHeader
+          title="Where threads run"
+          help={[
+            'The computers a coordinator may start threads on. A connected computer shows here once its agents are shared.',
+            "Which accounts threads may use is set on each account in the computer's Settings › Accounts.",
+          ]}
+        />
+        <SettingsGroup>
+          {view.computers.map((computer) => (
+            <ToggleRow
+              key={computer.name}
+              label={computer.name}
+              detail={computer.local ? 'The computer these settings are on' : undefined}
+              value={computer.allowed !== false}
+              onValueChange={(allowed) => set({ computer: { name: computer.name, allowed } })}
+            />
+          ))}
+        </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:coordinators:playbook">
         <SectionHeader title="Playbook" />
-        {useV2 !== null ? (
-          <ToggleRow
-            label="Use Coordinator v2"
-            detail="New coordinators start on Coordinator v2: work items, an Inbox for what needs you, and Live pages for status. Off, they start on v1. Coordinators you already have keep their version; while this is on, a v1 coordinator offers Upgrade to v2."
-            value={useV2}
-            onValueChange={(next) => {
-              setUseV2(next);
-              void saveUseCoordinatorV2(machine, next).then((failed) => {
-                if (failed !== null) {
-                  setUseV2(!next);
-                  onError(failed);
-                } else reread();
-              });
-            }}
-          />
-        ) : null}
-        {continueWorkers !== null ? (
-          <ToggleRow
-            label="Continue worker threads after Ghostex closes"
-            detail="Worker threads that were working when Ghostex or the computer closed continue by themselves when it starts again, compacting long ones first. Off, their coordinator asks you first with Continue and Not now."
-            value={continueWorkers}
-            onValueChange={(next) => {
-              setContinueWorkers(next);
-              void saveCoordinatorSwitch(machine, 'coordinatorContinueWorkersAfterRestart', next).then((failed) => {
-                if (failed !== null) {
-                  setContinueWorkers(!next);
-                  onError(failed);
-                } else reread();
-              });
-            }}
-          />
-        ) : null}
-        {customize !== null ? (
-          <>
-            <LinkRow
-              title="Customize coordinator"
-              description={customize.summaryBadge ?? overridesLine(playbook)}
-              onPress={() => setCustomizeOpen((open) => !open)}
+        <SettingsGroup>
+          {useV2 !== null ? (
+            <ToggleRow
+              label="Use Coordinator v2"
+              help={[
+                'New coordinators start on Coordinator v2: work items, an Inbox for what needs you, and Live pages for status. Off, they start on v1.',
+                'Coordinators you already have keep their version. While this is on, a v1 coordinator offers Upgrade to v2.',
+              ]}
+              value={useV2}
+              onValueChange={(next) => {
+                setUseV2(next);
+                void saveUseCoordinatorV2(machine, next).then((failed) => {
+                  if (failed !== null) {
+                    setUseV2(!next);
+                    onError(failed);
+                  } else reread();
+                });
+              }}
             />
-            {customizeOpen ? (
-              <>
-                <View style={styles.card}>
-                  <Text style={styles.cardLabel}>Coordinator mode (All projects)</Text>
+          ) : null}
+          {continueWorkers !== null ? (
+            <ToggleRow
+              label="Continue worker threads after Ghostex closes"
+              help="Worker threads that were working when Ghostex or the computer closed continue by themselves when it starts again, compacting long ones first. Off, their coordinator asks you first with Continue and Not now."
+              value={continueWorkers}
+              onValueChange={(next) => {
+                setContinueWorkers(next);
+                void saveCoordinatorSwitch(machine, 'coordinatorContinueWorkersAfterRestart', next).then((failed) => {
+                  if (failed !== null) {
+                    setContinueWorkers(!next);
+                    onError(failed);
+                  } else reread();
+                });
+              }}
+            />
+          ) : null}
+          {customize !== null ? (
+            <>
+              <LinkRow
+                title="Customize coordinator"
+                description={customize.summaryBadge ?? overridesLine(playbook)}
+                expanded={customizeOpen}
+                onPress={() => setCustomizeOpen((open) => !open)}
+              />
+              {customizeOpen ? (
+                <>
                   <SegmentedRow
                     label="Coordinator mode"
+                    help={[
+                      'For all your projects. Ghostex: keeps getting Ghostex updates, and you can override sections, rules and checks.',
+                      'Custom: your own coordinator and worker prompts. The checks below start off.',
+                    ]}
                     options={[
-                      { value: 'ghostex', label: 'Ghostex Coordinator' },
-                      { value: 'custom', label: 'Custom Coordinator' },
+                      { value: 'ghostex', label: 'Ghostex' },
+                      { value: 'custom', label: 'Custom' },
                     ]}
                     value={mode}
                     onChange={(next) => {
@@ -596,216 +580,215 @@ function CoordinatorsBody({
                       });
                     }}
                   />
-                  <Text style={styles.linkDescription}>
-                    {mode === 'custom'
-                      ? 'Uses your own coordinator and worker prompts. Opinionated guards default to off; opt in below.'
-                      : 'Keeps Ghostex Coordinator v2 updates on untouched sections while letting you override sections, rules and guards.'}
-                  </Text>
-                </View>
-                {mode === 'ghostex' ? (
-                  <>
-                    {(playbook?.sections?.length ?? 0) > 0 ? (
-                      <>
-                        <LinkRow
-                          title="Playbook sections"
-                          description={(() => {
-                            const list = playbook?.sections ?? [];
-                            const count = list.filter((entry) => entry.overridden).length;
-                            if (count === 0) return `${list.length} sections · Tap to override one in place`;
-                            const word = count === 1 ? '1 overridden' : `${count} overridden`;
-                            return `${word} of ${list.length} · Untouched sections keep updates`;
-                          })()}
-                          onPress={() => setSectionsOpen((open) => !open)}
-                        />
-                        {sectionsOpen
-                          ? (playbook?.sections ?? []).map((section) => (
-                              <LinkRow
-                                key={section.id}
-                                title={`## ${section.heading}`}
-                                description={sectionStatusLine(section)}
-                                onPress={() => {
-                                  setEditError(null);
-                                  setEditingSection(section);
-                                }}
-                              />
-                            ))
-                          : null}
-                      </>
-                    ) : null}
-                    <LinkRow
-                      title="Extra rules"
-                      description={
-                        (customize.extraRules ?? '').trim().length > 0
-                          ? (customize.extraRules ?? '').trim().split('\n')[0]
-                          : 'None · Appended after Ghostex playbook'
-                      }
-                      onPress={() => {
-                        setEditError(null);
-                        setEditingPromptKind('extra');
-                      }}
-                    />
-                    <LinkRow
-                      title="Worker rules"
-                      description={
-                        (customize.workerRules ?? '').trim().length > 0
-                          ? (customize.workerRules ?? '').trim().split('\n')[0]
-                          : 'None · Appended to worker thread briefs'
-                      }
-                      onPress={() => {
-                        setEditError(null);
-                        setEditingPromptKind('worker');
-                      }}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <LinkRow
-                      title="Coordinator prompt"
-                      description={
-                        (customize.customCoordinatorPrompt ?? '').trim().length > 0
-                          ? (customize.customCoordinatorPrompt ?? '').trim().split('\n')[0]
-                          : 'Using minimal starter · Tap to write your own'
-                      }
-                      onPress={() => {
-                        setEditError(null);
-                        setEditingPromptKind('customCoordinator');
-                      }}
-                    />
-                    <LinkRow
-                      title="Worker prompt"
-                      description={
-                        (customize.workerRules ?? '').trim().length > 0
-                          ? (customize.workerRules ?? '').trim().split('\n')[0]
-                          : 'None · Tap to set worker thread instructions'
-                      }
-                      onPress={() => {
-                        setEditError(null);
-                        setEditingPromptKind('customWorker');
-                      }}
-                    />
-                    <ToggleRow
-                      label="Work items"
-                      detail="Track tasks on the Work items board and include item commands."
-                      value={workItemsOn}
-                      onValueChange={(next) => void saveCustomize({ features: { workItems: next } })}
-                    />
-                    <ToggleRow
-                      label="Inbox & Live pages"
-                      detail="Surface decisions in Needs you and let coordinators publish Live pages."
-                      value={inboxAndPagesOn}
-                      onValueChange={(next) => void saveCustomize({ features: { inboxAndPages: next } })}
-                    />
-                    <ToggleRow
-                      label="Auto-heal stuck threads"
-                      detail="Nudge or recover worker threads that stall before reporting."
-                      value={autoHealOn}
-                      onValueChange={(next) => void saveCustomize({ features: { autoHeal: next } })}
-                    />
-                  </>
-                )}
-                <ToggleRow
-                  label="Reply-length check"
-                  detail="Ask coordinators and threads to shorten long replies or put details on a Live page."
-                  value={replyLengthCheck}
-                  onValueChange={(next) => void saveCustomize({ guards: { replyLengthCheck: next } })}
-                />
-                {replyLengthCheck ? (
-                  <>
-                    <PickerRow
-                      label="↳ Most lines"
-                      sheetTitle="Most lines"
-                      options={[
-                        { value: 'default', label: "Ghostex's limit (8)" },
-                        ...lineChoices.map((n) => ({ value: String(n), label: `${n} lines` })),
-                      ]}
-                      value={replyMaxLines === null ? 'default' : String(replyMaxLines)}
-                      onChange={(next) =>
-                        void saveCustomize({
-                          guards: { replyMaxLines: next === 'default' ? null : Number(next) },
-                        })
-                      }
-                    />
-                    <PickerRow
-                      label="↳ Most characters"
-                      sheetTitle="Most characters"
-                      options={[
-                        { value: 'default', label: "Ghostex's limit (1,000)" },
-                        ...charChoices.map((n) => ({ value: String(n), label: `${n.toLocaleString()} characters` })),
-                      ]}
-                      value={replyMaxChars === null ? 'default' : String(replyMaxChars)}
-                      onChange={(next) =>
-                        void saveCustomize({
-                          guards: { replyMaxChars: next === 'default' ? null : Number(next) },
-                        })
-                      }
-                    />
-                  </>
-                ) : null}
-                <ToggleRow
-                  label="Coordinator reminders"
-                  detail="Reminders under user messages (open questions, unlinked pages, R# tracking)."
-                  value={remindersOn}
-                  onValueChange={(next) => void saveCustomize({ guards: { reminders: next } })}
-                />
-                <ToggleRow
-                  label="Block built-in subagent tools"
-                  detail="Stop coordinators from calling harness subagents instead of Ghostex worker threads."
-                  value={blockSubagents}
-                  onValueChange={(next) => void saveCustomize({ guards: { blockSubagents: next } })}
-                />
-                <LinkRow
-                  title="View effective playbook"
-                  description="Preview the exact guide active coordinators read."
-                  onPress={() => setViewing(true)}
-                />
-              </>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <LinkRow
-              title="View playbook"
-              description="How your coordinators work: Ghostex's playbook (with your section overrides), then any extra rules."
-              onPress={() => setViewing(true)}
-            />
-            {(playbook?.sections?.length ?? 0) > 0 ? (
-              <>
-                <LinkRow
-                  title="Playbook sections"
-                  description={(() => {
-                    const list = playbook?.sections ?? [];
-                    const count = list.filter((entry) => entry.overridden).length;
-                    if (count === 0) return `${list.length} sections · Tap to override one in place`;
-                    const word = count === 1 ? '1 overridden' : `${count} overridden`;
-                    return `${word} of ${list.length} · Untouched sections keep updates`;
-                  })()}
-                  onPress={() => setSectionsOpen((open) => !open)}
-                />
-                {sectionsOpen
-                  ? (playbook?.sections ?? []).map((section) => (
+                  {mode === 'ghostex' ? (
+                    <>
+                      {(playbook?.sections?.length ?? 0) > 0 ? (
+                        <>
+                          <LinkRow
+                            title="Playbook sections"
+                            description={(() => {
+                              const list = playbook?.sections ?? [];
+                              const count = list.filter((entry) => entry.overridden).length;
+                              if (count === 0) return `${list.length} sections · Tap to override one in place`;
+                              const word = count === 1 ? '1 overridden' : `${count} overridden`;
+                              return `${word} of ${list.length} · Untouched sections keep updates`;
+                            })()}
+                            expanded={sectionsOpen}
+                            onPress={() => setSectionsOpen((open) => !open)}
+                          />
+                          {sectionsOpen
+                            ? (playbook?.sections ?? []).map((section) => (
+                                <LinkRow
+                                  key={section.id}
+                                  title={section.heading}
+                                  description={sectionStatusLine(section)}
+                                  onPress={() => {
+                                    setEditError(null);
+                                    setEditingSection(section);
+                                  }}
+                                />
+                              ))
+                            : null}
+                        </>
+                      ) : null}
                       <LinkRow
-                        key={section.id}
-                        title={`## ${section.heading}`}
-                        description={sectionStatusLine(section)}
+                        title="Extra rules"
+                        help="Added after Ghostex's playbook for every coordinator, and ranked above it."
+                        description={
+                          (customize.extraRules ?? '').trim().length > 0
+                            ? (customize.extraRules ?? '').trim().split('\n')[0]
+                            : 'None'
+                        }
                         onPress={() => {
                           setEditError(null);
-                          setEditingSection(section);
+                          setEditingPromptKind('extra');
                         }}
                       />
-                    ))
-                  : null}
-              </>
-            ) : null}
-            <LinkRow
-              title={(playbook?.sections?.length ?? 0) > 0 ? 'Extra rules' : 'Edit overrides'}
-              description={overridesLine(playbook)}
-              onPress={() => {
-                setEditError(null);
-                setEditing(true);
-              }}
-            />
-          </>
-        )}
+                      <LinkRow
+                        title="Worker rules"
+                        help="Added to the brief of every worker thread a coordinator starts."
+                        description={
+                          (customize.workerRules ?? '').trim().length > 0
+                            ? (customize.workerRules ?? '').trim().split('\n')[0]
+                            : 'None'
+                        }
+                        onPress={() => {
+                          setEditError(null);
+                          setEditingPromptKind('worker');
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <LinkRow
+                        title="Coordinator prompt"
+                        description={
+                          (customize.customCoordinatorPrompt ?? '').trim().length > 0
+                            ? (customize.customCoordinatorPrompt ?? '').trim().split('\n')[0]
+                            : 'The short starter'
+                        }
+                        onPress={() => {
+                          setEditError(null);
+                          setEditingPromptKind('customCoordinator');
+                        }}
+                      />
+                      <LinkRow
+                        title="Worker prompt"
+                        description={
+                          (customize.workerRules ?? '').trim().length > 0
+                            ? (customize.workerRules ?? '').trim().split('\n')[0]
+                            : 'None'
+                        }
+                        onPress={() => {
+                          setEditError(null);
+                          setEditingPromptKind('customWorker');
+                        }}
+                      />
+                      <ToggleRow
+                        label="Work items"
+                        help="Track tasks on the Work items board and include item commands."
+                        value={workItemsOn}
+                        onValueChange={(next) => void saveCustomize({ features: { workItems: next } })}
+                      />
+                      <ToggleRow
+                        label="Inbox & Live pages"
+                        help="Surface decisions in Needs you and let coordinators publish Live pages."
+                        value={inboxAndPagesOn}
+                        onValueChange={(next) => void saveCustomize({ features: { inboxAndPages: next } })}
+                      />
+                      <ToggleRow
+                        label="Auto-heal stuck threads"
+                        help="Nudge or recover worker threads that stall before reporting."
+                        value={autoHealOn}
+                        onValueChange={(next) => void saveCustomize({ features: { autoHeal: next } })}
+                      />
+                    </>
+                  )}
+                  <ToggleRow
+                    label="Reply-length check"
+                    help="Ask coordinators and threads to shorten long replies or put details on a Live page."
+                    value={replyLengthCheck}
+                    onValueChange={(next) => void saveCustomize({ guards: { replyLengthCheck: next } })}
+                  />
+                  {replyLengthCheck ? (
+                    <>
+                      <PickerRow
+                        label="Most lines"
+                        dependent
+                        options={[
+                          { value: 'default', label: "Ghostex's limit (8)" },
+                          ...lineChoices.map((n) => ({ value: String(n), label: `${n} lines` })),
+                        ]}
+                        value={replyMaxLines === null ? 'default' : String(replyMaxLines)}
+                        onChange={(next) =>
+                          void saveCustomize({
+                            guards: { replyMaxLines: next === 'default' ? null : Number(next) },
+                          })
+                        }
+                      />
+                      <PickerRow
+                        label="Most characters"
+                        dependent
+                        options={[
+                          { value: 'default', label: "Ghostex's limit (1,000)" },
+                          ...charChoices.map((n) => ({ value: String(n), label: `${n.toLocaleString()} characters` })),
+                        ]}
+                        value={replyMaxChars === null ? 'default' : String(replyMaxChars)}
+                        onChange={(next) =>
+                          void saveCustomize({
+                            guards: { replyMaxChars: next === 'default' ? null : Number(next) },
+                          })
+                        }
+                      />
+                    </>
+                  ) : null}
+                  <ToggleRow
+                    label="Coordinator reminders"
+                    help="Small notes to the coordinator under your messages, such as questions you have not answered yet or a page it forgot to link."
+                    value={remindersOn}
+                    onValueChange={(next) => void saveCustomize({ guards: { reminders: next } })}
+                  />
+                  <ToggleRow
+                    label="Block built-in subagent tools"
+                    help="Coordinators start Ghostex worker threads, which you can see, instead of their agent's own hidden helpers."
+                    value={blockSubagents}
+                    onValueChange={(next) => void saveCustomize({ guards: { blockSubagents: next } })}
+                  />
+                  <LinkRow
+                    title="View effective playbook"
+                    help="The exact guide your coordinators read."
+                    onPress={() => setViewing(true)}
+                  />
+                </>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <LinkRow
+                title="View playbook"
+                help="How your coordinators work: Ghostex's playbook with your changes, then any extra rules."
+                onPress={() => setViewing(true)}
+              />
+              {(playbook?.sections?.length ?? 0) > 0 ? (
+                <>
+                  <LinkRow
+                    title="Playbook sections"
+                    description={(() => {
+                      const list = playbook?.sections ?? [];
+                      const count = list.filter((entry) => entry.overridden).length;
+                      if (count === 0) return `${list.length} sections · Tap to override one in place`;
+                      const word = count === 1 ? '1 overridden' : `${count} overridden`;
+                      return `${word} of ${list.length} · Untouched sections keep updates`;
+                    })()}
+                    expanded={sectionsOpen}
+                    onPress={() => setSectionsOpen((open) => !open)}
+                  />
+                  {sectionsOpen
+                    ? (playbook?.sections ?? []).map((section) => (
+                        <LinkRow
+                          key={section.id}
+                          title={section.heading}
+                          description={sectionStatusLine(section)}
+                          onPress={() => {
+                            setEditError(null);
+                            setEditingSection(section);
+                          }}
+                        />
+                      ))
+                    : null}
+                </>
+              ) : null}
+              <LinkRow
+                title={(playbook?.sections?.length ?? 0) > 0 ? 'Extra rules' : 'Edit overrides'}
+                description={overridesLine(playbook)}
+                onPress={() => {
+                  setEditError(null);
+                  setEditing(true);
+                }}
+              />
+            </>
+          )}
+        </SettingsGroup>
       </SettingsSection>
       {viewing ? (
         <CoordinatorPlaybookSheet
@@ -868,8 +851,7 @@ function CoordinatorsBody({
           confirmLabel="Save"
           onSubmit={(text) => {
             if (editingPromptKind === 'extra') void saveCustomize({ extraRules: text });
-            else if (editingPromptKind === 'customCoordinator')
-              void saveCustomize({ customCoordinatorPrompt: text });
+            else if (editingPromptKind === 'customCoordinator') void saveCustomize({ customCoordinatorPrompt: text });
             else void saveCustomize({ workerRules: text });
           }}
           onCancel={() => {

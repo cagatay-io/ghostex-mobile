@@ -4,18 +4,13 @@
  * per-call video model prompt, and spending guardrails ($0.25 / $5.00).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import type { RootStackParamList } from '../../navigation/types';
-import {
-  isMachineEnabled,
-  machineDisplayLabel,
-  useMachinesStore,
-  type MachineRecord,
-} from '../../machines/store';
+import { useSettingsComputer } from '../../settings/settingsComputer';
 import { useAppearance } from '../../theme/useAppearance';
 import {
   formatModelSpec,
@@ -33,6 +28,7 @@ import {
   NoticeCard,
   PickerRow,
   SectionHeader,
+  SettingsGroup,
   SettingsScreenLayout,
   ToggleRow,
 } from './SettingsControls';
@@ -54,14 +50,7 @@ export default function MediaGenPage() {
     textMuted: appearance.muted,
     accent: appearance.accent,
   };
-  const machines = useMachinesStore((s) => s.machines);
-  const enabled = useMemo(() => machines.filter(isMachineEnabled), [machines]);
-
-  const [machineId, setMachineId] = useState<string | undefined>(enabled[0]?.id);
-  const machine: MachineRecord | undefined = useMemo(
-    () => enabled.find((m) => m.id === machineId) ?? enabled[0],
-    [enabled, machineId],
-  );
+  const { machine } = useSettingsComputer();
 
   const [snap, setSnap] = useState<MediaGenSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -160,60 +149,49 @@ export default function MediaGenPage() {
 
   return (
     <SettingsScreenLayout>
-      {enabled.length > 1 && machine && (
-        <SettingsSection name="computer">
-          <SectionHeader title="Computer" />
-          <PickerRow
-            label="Connected computer"
-            value={machine.id}
-            options={enabled.map((m) => ({ value: m.id, label: machineDisplayLabel(m) }))}
-            onChange={(id) => setMachineId(id)}
-          />
-        </SettingsSection>
-      )}
-
-      {error && (
-        <NoticeCard tone="error" title="Media Gen unavailable" detail={error} />
-      )}
+      {error && <NoticeCard tone="error" title="Media Gen unavailable" detail={error} />}
 
       {machine && snap && (
         <>
           <SettingsSection name="gallery">
-            <LinkRow
-              title="Open Media Gen Gallery"
-              description={`${snap.totalCount} items · $${snap.todaySpendUsd.toFixed(2)} / $${snap.config.dailyCapUsd.toFixed(2)} today`}
-              onPress={() => navigation.navigate('MediaGen', { machineId: machine.id })}
-            />
+            <SettingsGroup>
+              <LinkRow
+                title="Open Media Gen Gallery"
+                description={`${snap.totalCount} items · $${snap.todaySpendUsd.toFixed(2)} of $${snap.config.dailyCapUsd.toFixed(2)} spent today`}
+                onPress={() => navigation.navigate('MediaGen', { machineId: machine.id })}
+              />
+            </SettingsGroup>
           </SettingsSection>
 
           {snap.mediaMain && (
             <SettingsSection name="mainComputer">
-              <SectionHeader title="Main computer" />
-              <PickerRow
-                label="Main computer for Media Gen"
-                value={
-                  snap.mediaMain.pick === 'computer'
-                    ? snap.mediaMain.thisComputer
-                      ? 'this'
-                      : snap.mediaMain.serverId
-                    : snap.mediaMain.pick
-                }
-                options={mainChoices}
-                onChange={async (pick) => {
-                  const res = await setMediaMainComputer(machine, pick);
-                  if (!res.ok) setNote(res.error);
-                  reload();
-                }}
-              />
-              <Caption>{snap.mediaMain.message}</Caption>
+              <SettingsGroup>
+                <PickerRow
+                  label="Main computer for Media Gen"
+                  help={snap.mediaMain.message}
+                  value={
+                    snap.mediaMain.pick === 'computer'
+                      ? snap.mediaMain.thisComputer
+                        ? 'this'
+                        : snap.mediaMain.serverId
+                      : snap.mediaMain.pick
+                  }
+                  options={mainChoices}
+                  onChange={async (pick) => {
+                    const res = await setMediaMainComputer(machine, pick);
+                    if (!res.ok) setNote(res.error);
+                    reload();
+                  }}
+                />
+              </SettingsGroup>
             </SettingsSection>
           )}
 
           <SettingsSection name="providers">
-            <SectionHeader title="Providers & API keys" />
-            <Caption>
-              API keys are sent once and sealed on your main computer. The phone never stores keys.
-            </Caption>
+            <SectionHeader
+              title="Providers & API keys"
+              help="A key is sent once and sealed on your main computer. The phone never stores keys."
+            />
             {API_PROVIDERS.map(({ id, label, placeholder }) => {
               const info = snap.providers.find((p) => p.id === id);
               const configured = Boolean(info?.configured);
@@ -224,7 +202,7 @@ export default function MediaGenPage() {
                     {label} · {configured ? 'Connected' : 'Not set'}
                   </Text>
                   <Text style={s.keySub}>
-                    {info?.costBadge ?? 'Costs money per use'} — {info?.detail ?? ''}
+                    {[info?.costBadge ?? 'Costs money per use', info?.detail].filter(Boolean).join(' · ')}
                   </Text>
                   <TextInput
                     style={s.input}
@@ -261,60 +239,60 @@ export default function MediaGenPage() {
               );
             })}
 
-            {(['antigravity', 'codex'] as const).map((wid) => {
-              const info = snap.providers.find((p) => p.id === wid);
-              const cfgKey = wid === 'antigravity' ? 'antigravityEnabled' : 'codexEnabled';
-              return (
-                <ToggleRow
-                  key={wid}
-                  label={wid === 'antigravity' ? 'Antigravity worker (agy)' : 'Codex worker (codex)'}
-                  detail={`${info?.costBadge ?? 'Included in plan'} · ${info?.detail ?? ''}`}
-                  value={Boolean(info?.enabled ?? true)}
-                  onValueChange={(next) => savePatch({ [cfgKey]: next }, 'Updated worker setting.')}
-                />
-              );
-            })}
+            <SettingsGroup>
+              {(['antigravity', 'codex'] as const).map((wid) => {
+                const info = snap.providers.find((p) => p.id === wid);
+                const cfgKey = wid === 'antigravity' ? 'antigravityEnabled' : 'codexEnabled';
+                return (
+                  <ToggleRow
+                    key={wid}
+                    label={wid === 'antigravity' ? 'Antigravity worker (agy)' : 'Codex worker (codex)'}
+                    detail={info?.costBadge ?? 'Included in plan'}
+                    help={info?.detail || undefined}
+                    value={Boolean(info?.enabled ?? true)}
+                    onValueChange={(next) => savePatch({ [cfgKey]: next }, 'Updated worker setting.')}
+                  />
+                );
+              })}
+            </SettingsGroup>
           </SettingsSection>
 
           <SettingsSection name="defaults">
-            <SectionHeader title="Default models (Main & Secondary)" />
-            <Caption>
-              Main runs first; if it fails, Ghostex falls back to Secondary. Leave unset to pick in chat on first use.
-            </Caption>
-            {(['image', 'edit', 'video'] as MediaKind[]).map((k) => {
-              const title = k === 'image' ? 'Image' : k === 'edit' ? 'Image edit' : 'Video';
-              return (
-                <View key={k}>
-                  <PickerRow
-                    label={`${title} — Main model`}
-                    value={formatModelSpec(snap.config[k]?.primary)}
-                    options={modelOptionsFor(k, false)}
-                    onChange={(v) =>
-                      savePatch({ kind: k, primary: v || null }, `Saved main ${title.toLowerCase()} model.`)
-                    }
-                  />
-                  <PickerRow
-                    label={`${title} — Secondary fallback`}
-                    value={formatModelSpec(snap.config[k]?.secondary)}
-                    options={modelOptionsFor(k, true)}
-                    onChange={(v) =>
-                      savePatch(
-                        { kind: k, secondary: v || null },
-                        `Saved secondary ${title.toLowerCase()} fallback.`,
-                      )
-                    }
-                  />
-                </View>
-              );
-            })}
-            <ToggleRow
-              label="Ask which video model each time"
-              detail="Show OpenRouter, fal.ai, and Google AI Studio video models with prices before generating."
-              value={snap.config.videoAskBeforePick !== false}
-              onValueChange={(next) =>
-                savePatch({ videoAskBeforePick: next }, 'Saved video model prompt setting.')
-              }
+            <SectionHeader
+              title="Default models"
+              help="The main model runs first. If it fails, Ghostex uses the second one. Leave them unset to pick in the chat the first time."
             />
+            <SettingsGroup>
+              {(['image', 'edit', 'video'] as MediaKind[]).map((k) => {
+                const title = k === 'image' ? 'Image' : k === 'edit' ? 'Image edit' : 'Video';
+                return (
+                  <Fragment key={k}>
+                    <PickerRow
+                      label={`${title}: main model`}
+                      value={formatModelSpec(snap.config[k]?.primary)}
+                      options={modelOptionsFor(k, false)}
+                      onChange={(v) =>
+                        savePatch({ kind: k, primary: v || null }, `Saved main ${title.toLowerCase()} model.`)
+                      }
+                    />
+                    <PickerRow
+                      label={`${title}: second model`}
+                      value={formatModelSpec(snap.config[k]?.secondary)}
+                      options={modelOptionsFor(k, true)}
+                      onChange={(v) =>
+                        savePatch({ kind: k, secondary: v || null }, `Saved secondary ${title.toLowerCase()} fallback.`)
+                      }
+                    />
+                  </Fragment>
+                );
+              })}
+              <ToggleRow
+                label="Ask which video model each time"
+                help="Shows the video models with their prices before one is made."
+                value={snap.config.videoAskBeforePick !== false}
+                onValueChange={(next) => savePatch({ videoAskBeforePick: next }, 'Saved video model prompt setting.')}
+              />
+            </SettingsGroup>
           </SettingsSection>
 
           <SettingsSection name="spending">

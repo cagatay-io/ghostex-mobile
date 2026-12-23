@@ -8,20 +8,15 @@
  */
 
 import { Masked } from '../../broadcast/Masked';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { openAgentClisScreen } from '../../agents/missingAgent';
 import type { JsonRecord } from '../../chat/native/composer/json';
 import { ModelMenuSheet } from '../../chat/native/composer/ModelMenuSheet';
 import type { UserAction } from '../../chat/rust/actions';
 import { chatMachineLink, unreachableMessage } from '../../chat/rust/machine-link';
-import {
-  isMachineEnabled,
-  machineDisplayLabel,
-  machineName,
-  useMachinesStore,
-  type MachineRecord,
-} from '../../machines/store';
+import { machineName, type MachineRecord } from '../../machines/store';
+import { useSettingsComputer } from '../../settings/settingsComputer';
 import { favorites, PickRow, toggleFavorite, type SupervisorLabel } from './AutopilotSupervisorRows';
 import { modelPickerOpened } from './modelPickerOpened';
 import { SettingsSection } from './SectionBoundary';
@@ -29,9 +24,9 @@ import {
   Caption,
   LinkRow,
   NoticeCard,
-  PickerRow,
   SectionHeader,
   SegmentedRow,
+  SettingsGroup,
   SettingsScreenLayout,
   ToggleRow,
 } from './SettingsControls';
@@ -132,15 +127,7 @@ function isManualAgent(agent: string): boolean {
 }
 
 export default function BackgroundModelPage() {
-  const all = useMachinesStore((state) => state.machines);
-  const selectedId = useMachinesStore((state) => state.selectedMachineId);
-  const machines = useMemo(() => all.filter(isMachineEnabled), [all]);
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const machine =
-    machines.find((entry) => entry.id === pickedId) ??
-    machines.find((entry) => entry.id === selectedId) ??
-    machines[0] ??
-    null;
+  const { machine } = useSettingsComputer();
 
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -494,17 +481,6 @@ export default function BackgroundModelPage() {
 
   return (
     <SettingsScreenLayout>
-      {machines.length > 1 ? (
-        <SettingsSection name="settings:backgroundModel:computer">
-          <PickerRow
-            label="Computer"
-            options={machines.map((entry) => ({ value: entry.id, label: machineDisplayLabel(entry) }))}
-            value={machine.id}
-            onChange={setPickedId}
-          />
-        </SettingsSection>
-      ) : null}
-
       {outdated ? (
         <NoticeCard
           title="Update Ghostex on this computer"
@@ -517,34 +493,39 @@ export default function BackgroundModelPage() {
       {status !== null ? (
         <>
           <SettingsSection name="settings:backgroundModel:model">
-            <SectionHeader title="Model" />
-            <SegmentedRow
-              label="Mode"
-              options={MODE_OPTIONS}
-              value={currentMode as ModeValue}
-              onChange={(next) => void changeMode(next)}
-            />
+            <SettingsGroup>
+              <SegmentedRow
+                label="Background model"
+                help={[
+                  'The model Ghostex uses for small jobs of its own, such as naming sessions, commit messages and Catch Me Up.',
+                  'Auto picks the first agent that is signed in on the computer. Off pauses those jobs.',
+                ]}
+                options={MODE_OPTIONS}
+                value={currentMode as ModeValue}
+                onChange={(next) => void changeMode(next)}
+              />
+              {isManualAgent(status.agent) ? (
+                <PickRow title="Model" label={pickLabel} onPress={() => void openPicker()} />
+              ) : null}
+              {!status.off ? (
+                <LinkRow
+                  title={testing ? 'Testing…' : 'Test model'}
+                  help="Sends a short check to see that the model answers."
+                  description={testLine ?? undefined}
+                  onPress={() => {
+                    if (!testing) void runTest();
+                  }}
+                />
+              ) : null}
+            </SettingsGroup>
             {status.custom ? (
-              <Caption>Custom background command is active on this computer. Pick a mode above to switch back.</Caption>
-            ) : null}
-            {status.off ? (
-              <Caption>
-                Off: automatic naming, Generate name, Catch Me Up, board item names and GBot memory are paused.
-              </Caption>
+              <Caption>This computer uses its own background command. Pick a mode above to switch back.</Caption>
             ) : null}
             {status.auto ? (
               <Caption>
                 Using {status.label?.resolvedAgentName ?? status.label?.resolvedAgent ?? 'the first available agent'} on
                 this computer.
               </Caption>
-            ) : null}
-            {isManualAgent(status.agent) ? (
-              <PickRow
-                title="Model"
-                description="Naming sessions & coordinators, Generate name, Git commit messages, Catch Me Up, board items & GBot memory."
-                label={pickLabel}
-                onPress={() => void openPicker()}
-              />
             ) : null}
             {status.fallback?.message && !status.off ? (
               <Caption>
@@ -561,44 +542,36 @@ export default function BackgroundModelPage() {
                 <Masked text={activityLine} />
               </Caption>
             ) : null}
-
-            {!status.off ? (
-              <LinkRow
-                title={testing ? 'Testing…' : 'Test model'}
-                description={testLine ?? 'Send a quick 1-line check to confirm the Background model responds.'}
-                onPress={() => {
-                  if (!testing) void runTest();
-                }}
-              />
-            ) : null}
           </SettingsSection>
 
           <SettingsSection name="settings:backgroundModel:jobs">
             <SectionHeader title="What it runs" />
-            <ToggleRow
-              label="Auto-name sessions & coordinators"
-              detail="Automatically name unnamed sessions and coordinators. On-demand Generate name still works while off."
-              value={status.jobs?.autoNameSessions ?? true}
-              onValueChange={(next) => void toggleJob('backgroundModelAutoNameSessions', 'autoNameSessions', next)}
-            />
-            <ToggleRow
-              label="Name untitled board items"
-              detail="Generate a short task title when you create a board or Beads item without one."
-              value={status.jobs?.nameBoardItems ?? true}
-              onValueChange={(next) => void toggleJob('backgroundModelNameBoardItems', 'nameBoardItems', next)}
-            />
-            <ToggleRow
-              label="GBot memory reflection"
-              detail="After a GBot finishes a turn and goes quiet, save up to three lasting notes."
-              value={status.jobs?.gbotMemory ?? true}
-              onValueChange={(next) => void toggleJob('backgroundModelGbotMemory', 'gbotMemory', next)}
-            />
-            <ToggleRow
-              label="Git commit messages"
-              detail="Write commit messages with the Background model. Off uses Default Prompt Agent instead."
-              value={status.jobs?.commitMessages ?? true}
-              onValueChange={(next) => void toggleJob('backgroundModelCommitMessages', 'commitMessages', next)}
-            />
+            <SettingsGroup>
+              <ToggleRow
+                label="Auto-name sessions & coordinators"
+                help="Automatically name unnamed sessions and coordinators. On-demand Generate name still works while off."
+                value={status.jobs?.autoNameSessions ?? true}
+                onValueChange={(next) => void toggleJob('backgroundModelAutoNameSessions', 'autoNameSessions', next)}
+              />
+              <ToggleRow
+                label="Name untitled board items"
+                help="Generate a short task title when you create a board or Beads item without one."
+                value={status.jobs?.nameBoardItems ?? true}
+                onValueChange={(next) => void toggleJob('backgroundModelNameBoardItems', 'nameBoardItems', next)}
+              />
+              <ToggleRow
+                label="GBot memory reflection"
+                help="After a GBot finishes a turn and goes quiet, save up to three lasting notes."
+                value={status.jobs?.gbotMemory ?? true}
+                onValueChange={(next) => void toggleJob('backgroundModelGbotMemory', 'gbotMemory', next)}
+              />
+              <ToggleRow
+                label="Git commit messages"
+                help="Write commit messages with the Background model. Off uses Default Prompt Agent instead."
+                value={status.jobs?.commitMessages ?? true}
+                onValueChange={(next) => void toggleJob('backgroundModelCommitMessages', 'commitMessages', next)}
+              />
+            </SettingsGroup>
           </SettingsSection>
 
           <ModelMenuSheet

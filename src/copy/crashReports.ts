@@ -11,7 +11,7 @@ export const CrashReportsSettingsCopy = localized({
   rowDescription: 'Saved when Ghostex closed unexpectedly. Copy, share or delete them.',
   pageIntro: 'What Ghostex saved on this phone when it closed unexpectedly.',
   /** Settings › Connection's one-line intro while the page has the row. */
-  connectionIntro: 'Your computers, their routes, reconnecting, memory, logs and crash reports.',
+  connectionIntro: 'Your computers, their routes, reconnecting, logs and crash reports.',
   keep: 'Keep crash reports',
   keepCaption: 'Turning this off deletes the saved reports. While it is off, none are saved.',
   savedHeader: 'Saved reports',
