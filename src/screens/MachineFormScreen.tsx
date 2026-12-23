@@ -529,7 +529,7 @@ function MachineFormBody({ navigation, route }: Props) {
       return;
     }
     if (shortNameShown && cleanComputerShortName(shortName) !== pickedShortName) {
-      const saved = await saveComputerShortName(existing, shortName);
+      const saved = await saveComputerShortName(result.machine, shortName);
       if (saved !== 'saved') {
         showToast(saved === 'older' ? EditMachineCopy.shortName.older : EditMachineCopy.shortName.failed, {
           error: true,
