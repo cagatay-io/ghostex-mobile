@@ -580,6 +580,19 @@ struct TapTarget: View {
   }
 }
 
+extension GhostexPlace {
+  /// The place as an arrow hands it on; nil, with a line in the log, when it cannot be written: that arrow is not drawn.
+  /// The line names only the kind of the error, as its text could hold the session the place names.
+  fileprivate var handedText: String? {
+    do {
+      return try text
+    } catch {
+      NSLog("GhostexWidgets: an arrow's place could not be written, the arrow is left out: %@", "\(type(of: error))")
+      return nil
+    }
+  }
+}
+
 @available(iOS 17.0, *)
 struct IntentButton<Label: View>: View {
   let actions: BoardActions
@@ -589,12 +602,12 @@ struct IntentButton<Label: View>: View {
   var body: some View {
     switch (actions, intent) {
     case (.widget(let family), .show(let place)):
-      if let text = try? place.text {
+      if let text = place.handedText {
         let handed = GhostexWidgetPageIntent(family: family, place: text)
         Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
       }
     case (.activity(let id), .show(let place)):
-      if let text = try? place.text {
+      if let text = place.handedText {
         let handed = GhostexActivityPageIntent(activityID: id, place: text)
         Button(intent: handed, label: label).buttonStyle(.plain).gxHanded(handed)
       }
