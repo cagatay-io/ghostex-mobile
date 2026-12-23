@@ -58,7 +58,9 @@ extension GhostexActivityContent {
         expired += 1
         status = .idle
       }
-      let tapped = answers?.first(where: row.isAsked(by:))?.entry
+      // Said only where the row names the very command that was answered: one without it (a computer's push) may ask
+      // something new. The content keeps the answer until the app's own row names it.
+      let tapped = row.approval?.command == nil ? nil : answers?.first(where: row.isAsked(by:))?.entry
       let taken = tapped?.isSpent(at: now) ?? false
       let approval = row.approval.map {
         GhostexApprovalRequest(

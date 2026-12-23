@@ -166,8 +166,8 @@ public final class GhostexAnswerLog {
     return Tap(card: card, number: taps)
   }
 
-  /// Logs what became of `tap`, unless a later tap took its place. `snapshot`: the app's data now. A request that asks
-  /// another command now says there that the answer was not sent; one that is gone says nothing.
+  /// Logs what became of `tap`, unless a later tap took its place. `snapshot`: the app's data now. A request that is gone
+  /// or asks another command now says nothing: a word there would stand at a command that was not answered.
   public func settle(_ tap: Tap, _ outcome: GhostexAnswerOutcome, now: Date, snapshot: GhostexBoardSnapshot?) {
     guard let card = tap.card, let current = logged[card], current.tap == tap.number else { return }
     var entry = current.entry
@@ -177,17 +177,6 @@ public final class GhostexAnswerLog {
     case .locked, .stale, .notAnswerable, .transportUnavailable, .failed: entry.state = .notSent
     case .gone, .changed, .underWay:
       logged[card] = nil
-      let asked = snapshot?.approval(
-        requestId: entry.requestId, machineId: entry.machineId, sessionId: entry.sessionId)?.approval?.fingerprint
-      if outcome == .changed, let asked, asked != entry.command {
-        var next = card
-        next.command = asked
-        if logged[next]?.entry.isUnderWay(at: now) != true {
-          entry.command = asked
-          entry.state = .notSent
-          logged[next] = (entry, tap.number)
-        }
-      }
       dropEnded(now: now, snapshot: snapshot)
       publish()
       return
