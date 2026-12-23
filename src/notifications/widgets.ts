@@ -8,7 +8,7 @@
  * It installs the existing writer when a background launch mounted no screen and resolves after its write/reload.
  *
  * Approve and Deny tapped on a widget or the Live Activity reach the app as the native module's `onAnswer` events,
- * listened to here once; each is sent through its session's chat (`answerTransport.ts`) and settled back.
+ * listened to here once; each is sent to its session's computer (`answerTransport.ts`) and settled back.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -17,6 +17,7 @@ import { Platform } from 'react-native';
 import { GhostexWidgets } from '../../modules/ghostex-widgets/src/GhostexWidgets';
 import { logAppEvent } from '../app/appLog';
 import { readStartupKey } from '../app/startupStorage';
+import { chatMachineLink } from '../chat/rust/machine-link';
 import { wasmCoreBridge } from '../chat/rust/wasm-core/bridge';
 import { useInventoryStore } from '../inventory/store';
 import { selectedMachine, useMachinesStore } from '../machines/store';
@@ -29,9 +30,10 @@ import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
 import { subscribeMaskGeneration, wasmMaskGeneration } from '../broadcast/wasmMask';
 import { maskRowNames } from './broadcastRows';
+import { readComputerChat } from './answerDirect';
 import { createAnswerTransport } from './answerTransport';
 import {
-  approvalChatFor,
+  answeredInChat,
   approvalWaitFor,
   computerBindsNamedAnswers,
   currentApprovals,
@@ -41,6 +43,7 @@ import {
   mayWriteContent,
   onApprovalsChange,
   readSessionList,
+  takeApproval,
 } from './approvals';
 import { computerName, currentSources } from './liveActivity';
 import { createWidgetWriter, type NamesRecord, type WidgetInputs, type WidgetWriter } from './widgetWriter';
@@ -135,12 +138,14 @@ export function initWidgets(): void {
       waitFor: approvalWaitFor,
       bindsNamedAnswers: computerBindsNamedAnswers,
       readList: readSessionList,
-      chatFor: approvalChatFor,
+      answeredInChat,
+      readChat: (wait, ms) => readComputerChat(chatMachineLink(wait.machine), wait, ms),
       after: (ms, run) => {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);
       },
       now: Date.now,
+      log: logAppEvent,
     });
     native.addListener('onAnswer', (event) => {
       keepShownFor(event);
@@ -151,7 +156,8 @@ export function initWidgets(): void {
           release = holdApproval(event);
         })
         .then(async (outcome) => {
-          if (!outcome.sent) release();
+          if (outcome.sent) takeApproval(event);
+          else release();
           await native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason);
           // Taken: the approval stays until the computer's next summary no longer has it, so that is read now.
           const machine = useMachinesStore.getState().machines.find((entry) => entry.id === event.machineId);

@@ -41,14 +41,17 @@ Code: `src/notifications/widgetSnapshot.ts`,
   (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver. After a start by
   the tap it waits for the computer's version and session list, which it reads itself, and sends nothing any more 15 s
   after the hand-over; what the widgets and the Live Activity showed before stays until the app can draw the tapped
-  approval, the list no longer has it, or 30 s are over (`mayWriteContent`). It takes the
-  session's chat, waits up to 6 s for its approval card and sends only if that card is still the tapped request
-  (`toolUseId`), read again at the moment of sending. On the hook's approval card it names that card (`toolUseId`,
-  tool and command) on Approve and on Deny; on Claude Code's screen card that stands in for it (below) it sends what
-  that card sends for its Yes or No row (`terminalChoice` with the row's `choiceIndex` and the notice's
-  `noticeDetectedAt`), which gxserver applies only while that prompt still shows and refuses otherwise, typing
-  nothing. The tap counts as sent only on gxserver's successful reply to that call within 12 s; a refusal or no chat is
-  "Not sent", no reply in time is "No reply", and a hidden card proves nothing.
+  approval, the list no longer has it, or 30 s are over (`mayWriteContent`). It does
+  not use the session's chat, which may not run in the background: it asks the computer what it shows
+  (`readSessionChat`, `src/notifications/answerDirect.ts`) and sends only if that is still the tapped request
+  (`toolUseId` and command), once, at most 5 s after it put the question; older than that, it asks again. On the hook's
+  approval card it names that card (`toolUseId`, tool and command) on Approve and on Deny; on Claude Code's screen card
+  that stands in for it (below) it sends what that card sends for its Yes or No row (`terminalChoice` with the row's
+  `choiceIndex` and the notice's `noticeDetectedAt`), which gxserver applies only while that prompt still shows and
+  refuses otherwise, typing nothing. The tap counts as sent only on gxserver's successful reply to that call within
+  12 s; a refusal or an answer that never went out is "Not sent", no reply in time is "No reply". After either word
+  nothing goes out any more; an answer on its way when "No reply" shows can still arrive. An approval the computer took
+  an answer to gets no buttons again, though Claude Code's stays stored there until the command is done.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
   unlocked Lock Screen and on the expanded island: its row, the two lines "No Approve or Deny for this request." /

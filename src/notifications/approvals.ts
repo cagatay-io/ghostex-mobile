@@ -2,14 +2,14 @@
  * Runs the app's approval source (`approvalSource.ts`) for the app's lifetime, for the widgets and the Live Activity:
  * every change of the inventory (each summary refresh) or of the machines holds the chats of the sessions waiting for
  * an approval and lets the others go; a change of the requests tells the widgets and the Live Activity to write again.
- * Installed by `initWidgets` and `initLiveActivity` (iOS only), once. An answer from a widget or the Live Activity
- * takes its session's chat from here (`approvalChatFor`), the same chat while the source holds it. A request whose
- * command must not be drawn yet (Broadcast mode, `MaskState`) can still be answered: the answer reads the chat itself.
+ * Installed by `initWidgets` and `initLiveActivity` (iOS only), once. An answer from a widget or the Live Activity finds
+ * here what the app knows of its session (`approvalWaitFor`); the approval itself it reads from the computer
+ * (`answerDirect.ts`), so one whose command must not be drawn yet (Broadcast mode, `MaskState`) can still be answered.
  */
 
 import { logAppEvent } from '../app/appLog';
 import { isWasmScreenMaskUnsupported, wasmMaskGeneration } from '../broadcast/wasmMask';
-import { acquireRustChatHost, type RustChatHost } from '../chat/rust/host';
+import { acquireRustChatHost, openRustChatHost } from '../chat/rust/host';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { useInventoryStore } from '../inventory/store';
@@ -120,7 +120,8 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
   if (holder !== null) return;
   shownSources = sources;
   const installed = createApprovalHolder({
-    acquire: approvalChatFor,
+    acquire: (wait) =>
+      acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId }),
     bindsNamedAnswers: (machineId) => computerBindsNamedAnswers(machineId) === true,
     maskState: () => ({
       outsideText: broadcastModeForOutsideText(),
@@ -169,14 +170,20 @@ export function readSessionList(machineId: string): boolean {
   return true;
 }
 
-/** Holds the chat of a session that waits for an approval, for an answer to it, until `release`. */
-export function approvalChatFor(wait: ApprovalWait): { host: RustChatHost; release: () => void } {
-  return acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId });
+/** Whether the app's own chat of the session has an answer to its approval on the way. */
+export function answeredInChat({ machine, projectId, sessionId }: ApprovalWait): boolean {
+  const document = openRustChatHost(machine.id, projectId, sessionId)?.getState().document;
+  return document?.questionCard?.busy === true || (document?.approvalPending ?? null) !== null;
 }
 
 /** Keeps the tapped approval on the widgets and the Live Activity until the returned call (`ApprovalHolder.hold`). */
 export function holdApproval(tapped: TappedApproval): () => void {
   return holder?.hold(tapped) ?? (() => undefined);
+}
+
+/** The computer took an answer to this approval, which gets no buttons again (`ApprovalHolder.take`). */
+export function takeApproval(tapped: TappedApproval): void {
+  holder?.take(tapped);
 }
 
 /** The requests by `approvalKey`; the same map until they change. */

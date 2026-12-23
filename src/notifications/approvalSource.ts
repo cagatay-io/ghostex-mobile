@@ -385,12 +385,17 @@ export type ApprovalHolder = {
    */
   approvals(): ApprovalSource;
   /**
-   * Keeps giving the tapped approval as it was shown while its answer is under way: the chat gives none while it sends
-   * one, and the card that says "Sending…" would go. Ends with the returned call, after `ANSWER_LIMIT_MS`, and at once
+   * Keeps giving the tapped approval as it was shown while its answer is under way: Claude Code's screen card goes with
+   * the answer, before the computer's next list, and the card that says "Sending…" would go with it. Ends with the returned call, after `ANSWER_LIMIT_MS`, and at once
    * when the chat shows another request or another command or the session no longer waits. A command shown under other
    * masks than now is never given again.
    */
   hold(tapped: TappedApproval): () => void;
+  /**
+   * The computer took an answer to this approval: once its hold is over it is given without buttons. Claude Code keeps
+   * an allowed approval stored until the command is done, and a second answer would go into the running command.
+   */
+  take(tapped: TappedApproval): void;
 };
 
 export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
@@ -402,6 +407,8 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   let announced = '[]';
   /** By `approvalKey`: the approval kept while its answer is under way, and how it was last shown, under which masks. */
   const holds = new Map<string, { tapped: TappedApproval; request: LiveActivityApproval | null; masks: string }>();
+  /** By `approvalKey`: the request id of the session's last approval the computer took an answer to. */
+  const taken = new Map<string, string>();
 
   /** What the held approval gives where the chat gives `answer`; ends the hold when the chat asks something else. */
   const held = (
@@ -436,7 +443,8 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       const now = answerFromDocument(chat.host.getState().document, deps.bindsNamedAnswers(chat.machineId));
       const answer = held(key, now, masks, unmasked);
       if (answer === null) continue;
-      next.set(key, unmasked && 'requestId' in answer ? { requestId: answer.requestId, answerable: false } : answer);
+      const bare = 'requestId' in answer && (unmasked || (!holds.has(key) && taken.get(key) === answer.requestId));
+      next.set(key, bare ? { requestId: answer.requestId, answerable: false } : answer);
     }
     const text = JSON.stringify([...next]);
     if (text === shown) return;
@@ -472,6 +480,9 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       };
       const cancel = deps.after?.(ANSWER_LIMIT_MS, end);
       return end;
+    },
+    take({ machineId, sessionId, requestId }) {
+      taken.set(approvalKey(machineId, sessionId), requestId);
     },
     sync(waits) {
       const entries = waits.map((wait) => [approvalKey(wait.machine.id, wait.sessionId), wait] as const);
