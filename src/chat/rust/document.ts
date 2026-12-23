@@ -51,7 +51,7 @@ export type WorktreeTray = {
   currentBranch: string | null;
   baseBranch: string | null;
   branches: { name: string; current?: boolean; remote?: boolean }[];
-  worktrees: { name: string; branch: string; worktreeKey: string }[];
+  worktrees: { name: string; realName?: string; branch: string; worktreeKey: string }[];
   worktreeKey: string | null;
   worktreeLabel: string | null;
   /** The first message is moving the chat into a worktree. */
@@ -417,6 +417,9 @@ export type QuietStretch = {
   startedAt?: number;
   /** Starts open (Expand the last turn). */
   open?: boolean;
+  /** Opening it would show nothing: it has no arrow and stays shut (gx-chat-core `quiet_contents.rs`,
+   *  where the user's decision is). */
+  empty?: boolean;
   tail?: { row: number; turns: QuietTurnTail[] };
   /** The keys of the work item lines the line holds, drawn at the top of the opened line. */
   cards?: string[];
@@ -507,6 +510,8 @@ export type ProjectedMessage = {
   /** Markdown body with the native marks (code block headers, alerts, typed file paths).
    * Desktop: `rich_markdown.rs`, `markdown_style.rs`, `code_block.rs`. */
   text?: string;
+  /** Real-text twin of `text` while Broadcast mode masks it (never drawn). */
+  realText?: string;
   /** What Copy copies. Desktop: `message_actions.rs`. */
   copyText?: string;
   /** On a message the user wrote: its number in this chat (12 for M12), from gxserver (core
@@ -531,6 +536,8 @@ export type ProjectedMessage = {
   /** A long prompt's first lines, shown with Show more until it is expanded; null when the
    * prompt is short. Core: `long_prompt.rs`. Desktop: `transcript.rs` `prompt_body`. */
   collapsedText?: string | null;
+  /** Real-text twin of `collapsedText` while Broadcast mode masks it (never drawn). */
+  realCollapsedText?: string | null;
   /** `markdownReferences` for `collapsedText`. */
   collapsedReferences?: Json;
   /** On a message you sent: the messages other sessions held for it with `ghostex agents send
@@ -791,9 +798,6 @@ export type ChatDocument = {
    * Desktop: `composer.rs`, `send_control.rs`. */
   sendWillQueue?: boolean;
   sendBlockedReason: string | null;
-  /** Whether the composer may collapse while the transcript scrolls. Desktop: `composer_scroll.rs`. */
-  composerCollapseEligible: boolean;
-  composerCollapsed: boolean;
   /** Which toolbar controls did not fit (fold them into More actions). Desktop: `toolbar.rs`. */
   composerOverflow: ComposerOverflow;
   /** Absent from a core older than Experience. */
@@ -1171,6 +1175,8 @@ export type QueuedPrompt = {
   /** A normal send held during startup: drawn in the transcript, not above the composer. */
   startupSend?: boolean | null;
   text: string;
+  /** Real-text twin of `text` while Broadcast mode masks it (never drawn). */
+  realText?: string;
   /** `queued`, `sending`, `failed`. */
   state: string;
   /** Why the delivery failed, only when `state` is `failed`. */
@@ -1183,10 +1189,14 @@ export type QueuedPrompt = {
   updatedAt: string;
   /** The one line the row shows. */
   preview: string;
+  /** Real-text twin of `preview` while Broadcast mode masks it (never drawn). */
+  realPreview?: string;
   /** "+4 lines" when the message has more lines than the row shows (core `queue_row_more`). */
   moreLines?: string;
   /** The whole message, shown on a press when `moreLines` is set. */
   fullText?: string;
+  /** Real-text twin of `fullText` while Broadcast mode masks it (never drawn). */
+  realFullText?: string;
   /** The pictures the message carries, in the chat box tiles' shape (core `queue_row_pictures`); absent without. */
   images?: QueuedPicture[];
   /** "1 picture", "3 pictures": the row's picture chip. */
@@ -1196,6 +1206,8 @@ export type QueuedPrompt = {
   detailText?: string;
   /** `detailText` marked as a sent prompt's bubble is, so a picture written into it draws as its thumbnail (core `queue_row_detail_markdown`); absent from an older core. */
   detailMarkdown?: string;
+  /** Real-text twin of `detailMarkdown` while Broadcast mode masks it (never drawn). */
+  realDetailMarkdown?: string;
   /** `detailMarkdown`'s reference pills, a message's `markdownReferences` shape. */
   detailReferences?: unknown[];
   /** The sheet's picture tiles: `images` without those `detailMarkdown` already draws. */
@@ -1225,11 +1237,10 @@ export type ComposerOverflow = { overflowed: string[]; optionsOverflowed: boolea
 
 /**
  * What the chat box row leaves out (Settings › Experience, gx-chat-core `composer/row.rs`): controls that sit in •••
- * (`folded`), no mode, no context ring, and why the terminal reads not ready while its button is off the row.
+ * (`folded`), no context ring, and why the terminal reads not ready while its button is off the row.
  */
 export type ComposerRow = {
   folded?: string[];
-  hideMode?: boolean;
   hideContextRing?: boolean;
   terminalIssue?: string;
 };
@@ -1262,10 +1273,14 @@ export type CatchUpState = {
   open: boolean;
   loading: boolean;
   markdown: string;
+  /** Real-text twin of `markdown` while Broadcast mode masks it (never drawn). */
+  realMarkdown?: string;
   references: Json[];
   copyText: string;
   error: string | null;
   caption: string | null;
+  /** Real-text twin of `caption` while Broadcast mode masks it (never drawn). */
+  realCaption?: string;
 };
 
 /**
@@ -1389,6 +1404,8 @@ export type ResourceModalView = {
   missing: string;
   /** A chart's source. */
   source: string;
+  /** Real-text twin of `source` while Broadcast mode masks it (never drawn). */
+  realSource?: string;
   /** Go to chat is loading earlier messages. */
   going: boolean;
 };
@@ -1606,12 +1623,20 @@ export type QuestionCard = {
   loading: boolean;
   /** An approval card's question, worded for its tool ("Allow this edit?"); empty for a question. */
   approvalAsk?: string;
+  /** Real-text twin of `approvalAsk` while Broadcast mode masks it (never drawn). */
+  realApprovalAsk?: string;
   /** An approval card's title in plain words ("Claude Code wants to run a command"). */
   approvalTitle?: string;
+  /** Real-text twin of `approvalTitle` while Broadcast mode masks it (never drawn). */
+  realApprovalTitle?: string;
   /** The muted line under it: the tool, and the folder it runs in when known. */
   approvalDetail?: string;
+  /** Real-text twin of `approvalDetail` while Broadcast mode masks it (never drawn). */
+  realApprovalDetail?: string;
   /** Optional brief note explaining why an approval still reached the user (e.g. in Full access). */
   approvalReason?: string;
+  /** Real-text twin of `approvalReason` while Broadcast mode masks it (never drawn). */
+  realApprovalReason?: string;
   /** Processed approval display spans (hidden/bidi/control/escape markers + start/end shortening). */
   approvalDisplay?: ApprovalCardDisplay;
   /** The answer went out while gxserver was away and goes again once it is back. */
@@ -1794,6 +1819,8 @@ export type BoostRow = {
   preview: string;
   /** What the agent is told now: the edited prompt, else Ghostex's; or the user's own. */
   prompt: string;
+  /** Real-text twin of `prompt` while Broadcast mode masks it (never drawn). */
+  realPrompt?: string;
   edited: boolean;
   /** One of the user's own Boosts. */
   custom: boolean;

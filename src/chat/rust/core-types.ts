@@ -77,12 +77,13 @@ export type ChatCoreEvent =
       /** `composerRow` and `quietView`: Settings › Experience on this phone (src/settings/experience.ts). */
       settings: {
         hideAccountEmails: boolean;
+        /** Broadcast mode (`always/setting/screenshotMode`): masks prompts, tool output, diffs, visuals, and account marks in gx-chat-core. */
+        screenshotMode?: boolean;
         title: string | null;
         queueWhileWorking?: boolean;
         toolCards?: boolean;
         detailedDefault?: boolean;
         composerRow?: {
-          modePicker: boolean;
           terminalButton: boolean;
           contextRing: boolean;
           maximize: boolean;

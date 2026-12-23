@@ -1,7 +1,8 @@
 /**
  * Group sessions by tags in the Unified list: a group's header (the entry's symbol in its colour, its name and its
  * count of top-level cards, on a band of its colour) and, with Group by project on, a project's heading inside a
- * group. Both are headings, not controls: they neither fold nor drag, and only a heading's "+" does something.
+ * group. Neither folds nor drags. A group's header does nothing; a project's heading has its "+" and opens a menu when
+ * held, where its project can close.
  *
  * The symbols and colours are the six states' of the approved status-groups design, the same as the desktop's
  * (apps/desktop/src/app/native_sidebar/unified/), whose dark colours are the card status marks' own; a light
@@ -10,13 +11,14 @@
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import type { GhostexCustomSessionTags, GhostexProjectIcon } from '../../../contract/mobileSummary';
 import type { GroupColorToken, SessionGroupHeader as Header } from '../../../contract/unified/sessionGroups';
 import { resolveSessionTag } from '../../../contract/sessionTags';
 import { SessionGroupsCopy } from '../../../copy';
 import { colorWithOpacity, SidebarPalette } from '../../../theme/palette';
 import { PlusGlyph, TagGlyph } from '../icons';
-import { ds, inkStyleSheets, inkWash, useSidebarInk, type SidebarInk } from '../rows';
+import { ds, inkStyleSheets, inkWash, ROW_RADIUS, useSidebarInk, type SidebarInk } from '../rows';
 import {
   AlertCircleGlyph,
   AlertTriangleGlyph,
@@ -81,15 +83,16 @@ export function SessionGroupHeader({
   const ink = useSidebarInk();
   const styles = groupStyles(ink);
   const color = groupColor(header.colorToken, ink);
+  const shownName = useWasmMaskedText(header.name);
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={SessionGroupsCopy.headerLabel(header.name, header.count)}
+      accessibilityLabel={SessionGroupsCopy.headerLabel(shownName, header.count)}
       style={[styles.band, { backgroundColor: colorWithOpacity(color, 8), borderColor: colorWithOpacity(color, 26) }]}
     >
       <HeaderSymbol header={header} catalog={catalog} color={color} />
-      <Text style={styles.name}>{header.name}</Text>
+      <Text style={styles.name}>{shownName}</Text>
       <Text style={styles.count}>{header.count}</Text>
     </View>
   );
@@ -101,30 +104,38 @@ export function SessionGroupProjectHeading({
   icon,
   count,
   onNew,
+  onMenu,
 }: {
   label: string;
   icon: GhostexProjectIcon | null;
   count: number;
   onNew: () => void;
+  /** A long press: the heading's menu (Close Project); absent for a project that has none. */
+  onMenu?: () => void;
 }) {
   const ink = useSidebarInk();
   const styles = groupStyles(ink);
+  const shownLabel = useWasmMaskedText(label);
   return (
     <View style={styles.project}>
-      <View
-        accessible
+      <Pressable
         accessibilityRole="header"
-        accessibilityLabel={SessionGroupsCopy.headerLabel(label, count)}
-        style={styles.projectTitle}
+        accessibilityLabel={SessionGroupsCopy.headerLabel(shownLabel, count)}
+        onLongPress={onMenu}
+        // Shown only where a hold does something.
+        style={({ pressed }) => [
+          styles.projectTitle,
+          pressed && onMenu !== undefined ? styles.projectTitlePressed : null,
+        ]}
       >
-        <RepoTile icon={icon} label={label} />
+        <RepoTile icon={icon} label={shownLabel} />
         <Text numberOfLines={1} style={styles.projectLabel}>
-          {label}
+          {shownLabel}
         </Text>
-      </View>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={SessionGroupsCopy.newSessionIn(label)}
+        accessibilityLabel={SessionGroupsCopy.newSessionIn(shownLabel)}
         onPress={onNew}
         style={({ pressed }) => [styles.projectNew, pressed ? styles.projectNewPressed : null]}
       >
@@ -159,7 +170,9 @@ const groupStyles = inkStyleSheets((ink) =>
       alignItems: 'center',
       gap: ds(6),
     },
-    projectTitle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ds(6) },
+    projectTitle: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: ds(6) },
+    /** The project group header's pressed look (UnifiedCard `shelfPressed`). */
+    projectTitlePressed: { backgroundColor: inkWash(ink, 0.06), borderRadius: ds(ROW_RADIUS) },
     projectLabel: { flex: 1, minWidth: 0, color: ink.muted, fontSize: ds(13), fontWeight: '400' },
     projectNew: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     projectNewPressed: { backgroundColor: inkWash(ink, 0.06) },

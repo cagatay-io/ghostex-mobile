@@ -16,6 +16,7 @@
  * SEE-ALSO: apps/desktop/src/app/window/visual_page_modal/source.rs (the desktop's check and Refresh), server/src/visual_pages/source.rs (the two routes).
  */
 
+import { Masked } from '../../../broadcast/Masked';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -147,6 +148,18 @@ const withoutFragment = (url: string): string => url.split('#')[0] ?? url;
  * page on screen rather than to the one the card opened. Older phones send the route out as a link.
  */
 const PAGE_LINK_PATH = /^\/visual\/[0-9a-f]{32}\/link\?/u;
+
+/**
+ * Tells the page that this sheet's ⋯ menu has Ask for changes, so the page's bar at the bottom edge
+ * does not show it a second time. A page that is never told keeps it.
+ *
+ * CDXC:SessionChat 2026-12-23 SEE-ALSO: server/src/visual_pages/kit/send_bar.js in the Ghostex repo
+ * (`data-gx-ask-menu`; the user's choice of "Flat on the bottom" for the phone is the DECISION there).
+ */
+function askMenuScript(inMenu: boolean): string {
+  const change = inMenu ? 'setAttribute("data-gx-ask-menu","")' : 'removeAttribute("data-gx-ask-menu")';
+  return `document.documentElement.${change};true;`;
+}
 
 /**
  * `path` asking the page for no Dark / Light switch of its own, which the sheet's ⋯ menu holds
@@ -288,9 +301,13 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
     [dictation.available, artBackdrop.glassScript],
   );
   const afterContentScript = useMemo(
-    () => `${PAGE_SCRIPT}\n${artBackdrop.glassScript}\n${LINK_LONG_PRESS_SCRIPT}`,
-    [artBackdrop.glassScript],
+    () => `${PAGE_SCRIPT}\n${artBackdrop.glassScript}\n${LINK_LONG_PRESS_SCRIPT}\n${askMenuScript(canAskForChanges)}`,
+    [artBackdrop.glassScript, canAskForChanges],
   );
+  useEffect(() => {
+    if (uri === null || !pageLoaded) return;
+    webviewRef.current?.injectJavaScript(askMenuScript(canAskForChanges));
+  }, [uri, pageLoaded, canAskForChanges]);
   /** Takes the page's answer to {@link PENDING_DRAFT_SCRIPT} while one is awaited. */
   const draftReplyRef = useRef<((reply: PendingDraft | null) => void) | null>(null);
   /** The page as it is open now handed over a draft that is kept (pageDrafts.ts). */
@@ -691,7 +708,8 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
           <View style={styles.heading}>
             {title.length > 0 ? (
               <Text numberOfLines={1} style={styles.title}>
-                {title}
+                {/* The page's own title, read from the WebView, not from the masked chat document. */}
+                <Masked text={title} />
               </Text>
             ) : null}
             {armed ? (
@@ -828,8 +846,14 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
             ) : null}
             {failure !== null ? (
               <View style={[styles.state, artBackdrop.active && styles.transparent]}>
-                <Text style={styles.stateBody}>{failure.message}</Text>
-                {failure.hint.length > 0 ? <Text style={styles.stateHint}>{failure.hint}</Text> : null}
+                <Text style={styles.stateBody}>
+                  <Masked text={failure.message} />
+                </Text>
+                {failure.hint.length > 0 ? (
+                  <Text style={styles.stateHint}>
+                    <Masked text={failure.hint} />
+                  </Text>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   onPress={retry}

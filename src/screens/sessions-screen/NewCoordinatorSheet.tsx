@@ -33,8 +33,10 @@ import { useFoldCardPlacement } from '../../components/common/foldAvoidance';
 import KeyboardAvoidingContainer from '../../components/common/keyboard/KeyboardAvoidingContainer';
 import { LockGlyph } from '../../components/onboarding/SetupIcons';
 import KeyboardAwareScrollView from '../../components/common/keyboard/KeyboardAwareScrollView';
+import SheetBackdrop from '../../components/common/SheetBackdrop';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import { coordinatorQualityWarning } from '../../sessions/coordinatorQuality';
+import { Masked } from '../../broadcast/Masked';
 
 /**
  * The (i) text beside "New Orchestrator…" in the agent menu.
@@ -179,12 +181,15 @@ export default function NewCoordinatorSheet({
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingContainer safeAreaTop style={styles.keyboardFill}>
-        <Pressable style={[styles.backdrop, placement.style]} onPress={onCancel}>
-          <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+        <View style={[styles.backdrop, placement.style]}>
+          <SheetBackdrop onPress={onCancel} hasCloseButton />
+          <View style={styles.card} onLayout={placement.onCardLayout}>
             <KeyboardAwareScrollView contentContainerStyle={styles.cardContent}>
               <Text style={styles.title}>New Coordinator</Text>
               <Text style={styles.body}>
-                {`One agent you talk to about ${projectTitle}. It plans the work, hands each task to a thread (its own agent session, optionally in its own worktree), and reports back when threads finish or need you.`}
+                <Masked
+                  text={`One agent you talk to about ${projectTitle}. It plans the work, hands each task to a thread (its own agent session, optionally in its own worktree), and reports back when threads finish or need you.`}
+                />
               </Text>
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>Name</Text>
@@ -218,7 +223,7 @@ export default function NewCoordinatorSheet({
                           onPress={() => setFolder(copy.projectId)}
                         >
                           <Text style={[styles.chipLabel, isSelected ? styles.chipLabelSelected : null]}>
-                            {copy.label}
+                            <Masked text={copy.label} />
                           </Text>
                         </Pressable>
                       );
@@ -259,8 +264,8 @@ export default function NewCoordinatorSheet({
                 </Pressable>
               </View>
             </KeyboardAwareScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
     </Modal>
   );

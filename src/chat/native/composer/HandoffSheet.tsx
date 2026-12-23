@@ -25,13 +25,14 @@ import {
   Switch,
   Text,
   View,
-  type GestureResponderEvent,
-  type LayoutChangeEvent,
 } from 'react-native';
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
+import { Masked, MaskedPath } from '../../../broadcast/Masked';
+import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { reportMissingAgentError } from '../../../agents/missingAgent';
 import { SwitchRow } from '../../../components/common/SwitchRow';
+import { SLIDER_THUMB_SIZE, SLIDER_TOUCH_HEIGHT, useSliderTouch } from '../../../components/common/useSliderTouch';
 import type { GhostexAgentLauncher } from '../../../contract/mobileSummary';
 import { resolveAgentArtId } from '../../../contract/mobileSummary';
 import {
@@ -431,7 +432,7 @@ export function HandoffSheet({
           <View style={styles.agentRow}>
             <Text style={styles.section}>{DESTINATION}</Text>
             <Text style={styles.destination} numberOfLines={2}>
-              {handoffDestinationSummary(destinationOpen, computer, project)}
+              <Masked text={handoffDestinationSummary(destinationOpen, computer, project)} />
             </Text>
             <Pressable
               disabled={disabled}
@@ -505,12 +506,16 @@ export function HandoffSheet({
             ) : null}
             {computers.length === 0 ? <Text style={styles.hint}>{NO_COMPUTER_HINT}</Text> : null}
             {computer !== null && missingProjectHint(computer) !== null ? (
-              <Text style={styles.hint}>{missingProjectHint(computer)}</Text>
+              <Text style={styles.hint}>
+                <Masked text={missingProjectHint(computer)} />
+              </Text>
             ) : null}
             {branchNotice !== null && branchNotice.key === noticeKey ? (
               <View style={styles.result}>
                 <Text style={styles.resultTitleText}>{BRANCH_NOTICE_TITLE}</Text>
-                <Text style={styles.path}>{branchNotice.line}</Text>
+                <Text style={styles.path}>
+                  <Masked text={branchNotice.line} />
+                </Text>
                 <Text style={styles.path}>{BRANCH_NOTICE_SUBTITLE}</Text>
               </View>
             ) : null}
@@ -616,7 +621,7 @@ export function HandoffSheet({
               <Text style={styles.resultTitleText}>{SAVED_AS_MARKDOWN}</Text>
             </View>
             <Text selectable style={styles.path}>
-              {stage.path}
+              <MaskedPath path={stage.path} />
             </Text>
           </View>
         ) : null}
@@ -655,7 +660,7 @@ export function HandoffSheet({
           >
             {busy ? <ActivityIndicator size="small" color={P.send.ink} /> : null}
             <Text style={styles.primaryText} numberOfLines={1}>
-              {primaryLabel}
+              <Masked text={primaryLabel} />
             </Text>
           </Pressable>
         )}
@@ -697,6 +702,8 @@ function SelectRow({
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
+  // Project names and paths are masked in Broadcast mode, like every drawn name.
+  const shownValue = useWasmMaskedText(value ?? '');
   return (
     <View style={styles.agentRow}>
       <Text style={styles.section}>{label}</Text>
@@ -704,12 +711,12 @@ function SelectRow({
         disabled={disabled}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${label} ${value ?? placeholder}`}
+        accessibilityLabel={`${label} ${value !== null ? shownValue : placeholder}`}
         style={[styles.select, disabled ? styles.dim : null]}
       >
         {leading}
         <Text style={[styles.selectText, value === null ? styles.placeholder : null]} numberOfLines={1}>
-          {value ?? placeholder}
+          {value !== null ? shownValue : placeholder}
         </Text>
         <Glyph name={open ? 'chevron-up' : 'chevron-down'} size={16} color={P.muted} />
       </Pressable>
@@ -719,7 +726,7 @@ function SelectRow({
 
 /**
  * History's slider row: the label and its value on one line, the slider under it, snapping to
- * `HANDOFF_HISTORY_STOPS`. The touch handling is `SteppedSlider`'s (components/common), over the
+ * `HANDOFF_HISTORY_STOPS`. The touch handling is `SteppedSlider`'s (`useSliderTouch`), over the
  * stops rather than a linear range and in this sheet's colors.
  */
 function HistorySlider({
@@ -732,7 +739,6 @@ function HistorySlider({
   onChange: (turns: number) => void;
 }) {
   const styles = useStyles();
-  const [trackWidth, setTrackWidth] = useState(0);
   const last = HANDOFF_HISTORY_STOPS.length - 1;
   const index = handoffHistoryStopIndex(history.turns);
   const progress = index / last;
@@ -741,10 +747,13 @@ function HistorySlider({
     const turns = HANDOFF_HISTORY_STOPS[Math.min(last, Math.max(0, next))];
     if (turns !== undefined && turns !== history.turns) onChange(turns);
   };
-  const handleTouch = (event: GestureResponderEvent): void => {
-    if (disabled || trackWidth <= 0) return;
-    moveTo(Math.round(Math.min(1, Math.max(0, event.nativeEvent.locationX / trackWidth)) * last));
-  };
+  const { touchTrack } = useSliderTouch({
+    value: history.turns,
+    progress,
+    disabled,
+    valueAt: (ratio) => HANDOFF_HISTORY_STOPS[Math.round(ratio * last)] ?? history.turns,
+    onChange,
+  });
   return (
     <View style={[styles.historyRow, disabled ? styles.dim : null]}>
       <View style={styles.historyHeader}>
@@ -763,17 +772,13 @@ function HistorySlider({
           if (event.nativeEvent.actionName === 'increment') moveTo(index + 1);
           if (event.nativeEvent.actionName === 'decrement') moveTo(index - 1);
         }}
-        onLayout={(event: LayoutChangeEvent) => setTrackWidth(event.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => !disabled}
-        onMoveShouldSetResponder={() => !disabled}
-        onResponderGrant={handleTouch}
-        onResponderMove={handleTouch}
+        {...touchTrack}
         style={styles.historyTouch}
       >
-        <View style={styles.historyTrack}>
+        <View pointerEvents="none" style={styles.historyTrack}>
           <View style={[styles.historyFill, { width: `${progress * 100}%` }]} />
         </View>
-        <View style={[styles.historyThumb, { left: `${progress * 100}%` }]} />
+        <View pointerEvents="none" style={[styles.historyThumb, { left: `${progress * 100}%` }]} />
       </View>
       <View style={styles.historyRange}>
         <Text style={styles.historyRangeText}>{HANDOFF_HISTORY_STOPS[0]}</Text>
@@ -805,7 +810,7 @@ function OptionRow({
     >
       {leading}
       <Text style={styles.agentOptionText} numberOfLines={2}>
-        {label}
+        <Masked text={label} />
       </Text>
       {checked ? <Glyph name="check" size={16} color={P.foreground} /> : null}
     </Pressable>
@@ -858,15 +863,15 @@ const useStyles = themedStyles((P) => ({
   historyRow: { paddingHorizontal: 12, paddingTop: 6, borderTopWidth: 1, borderTopColor: P.menuBorder },
   historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   historyValue: { color: P.muted, fontSize: 14, fontVariant: ['tabular-nums'] },
-  historyTouch: { height: 36, marginHorizontal: 10, justifyContent: 'center' },
+  historyTouch: { height: SLIDER_TOUCH_HEIGHT, marginHorizontal: 10, justifyContent: 'center' },
   historyTrack: { height: 4, borderRadius: 2, backgroundColor: P.ring, overflow: 'hidden' },
   historyFill: { height: '100%', borderRadius: 2, backgroundColor: P.foreground },
   historyThumb: {
     position: 'absolute',
-    width: 20,
-    height: 20,
-    marginLeft: -10,
-    borderRadius: 10,
+    width: SLIDER_THUMB_SIZE,
+    height: SLIDER_THUMB_SIZE,
+    marginLeft: -SLIDER_THUMB_SIZE / 2,
+    borderRadius: SLIDER_THUMB_SIZE / 2,
     backgroundColor: P.send.ink,
     borderWidth: 2,
     borderColor: P.foreground,

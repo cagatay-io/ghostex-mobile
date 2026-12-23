@@ -7,9 +7,11 @@
  * Copy path.
  */
 
+import { Masked } from '../../../broadcast/Masked';
 import * as Clipboard from 'expo-clipboard';
 import { Pressable, Text, View } from 'react-native';
 
+import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { Glyph } from './icons';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import type { ChatImage } from './overlayStore';
@@ -24,8 +26,13 @@ export function imageFailureCopy(failure: ChatImageFailure): { title: string; de
   switch (failure.reason) {
     case 'missing':
       return { title: 'Image not found', detail: 'The file was moved or deleted.' };
+    case 'unreachable':
+      return {
+        title: "Couldn't load this image",
+        detail: failure.error.trim().length > 0 ? failure.error.trim() : "Ghostex couldn't reach the computer it's on.",
+      };
     case 'tooLarge':
-      return { title: "Can't preview this image", detail: 'The file is empty or larger than 20 MB.' };
+      return { title: "Can't preview this image", detail: 'The file is empty or larger than 32 MB.' };
     case 'notImage':
       return { title: "Can't open this image", detail: "The file isn't a recognized image." };
     case 'unsupported':
@@ -40,6 +47,11 @@ export function imageFailureCopy(failure: ChatImageFailure): { title: string; de
         detail: failure.error.trim().length > 0 ? failure.error.trim() : "The file couldn't be read.",
       };
   }
+}
+
+/** Reading it again can end differently (desktop `ChatImageFailure::can_try_again`). */
+export function canTryImageAgain(failure: ChatImageFailure): boolean {
+  return failure.reason === 'missing' || failure.reason === 'unreachable' || failure.reason === 'unreadable';
 }
 
 /** The folder and the file name of a path written with either separator. */
@@ -87,20 +99,27 @@ export function ImageUnavailable({
   failure,
   copied,
   onCopied,
+  onTryAgain,
 }: {
   image: ChatImage;
   failure: ChatImageFailure;
   copied: boolean;
   onCopied(): void;
+  /** Reads the picture again; left out for one that has no file to read. */
+  onTryAgain?: () => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const { title, detail } = imageFailureCopy(failure);
   const copyPath = typeof image.copyPath === 'string' ? image.copyPath : '';
   const path = copyPath.length > 0 ? copyPath : typeof image.path === 'string' ? image.path : '';
-  const { folder, file } = splitPath(path);
-  const name = file.length > 0 ? file : (image.label ?? '');
+  const shownPath = useWasmMaskedText(path);
+  // The label is masked too: it named the file while the path's mask was still pending (CodeRabbit review).
+  const shownLabel = useWasmMaskedText(image.label ?? '');
+  const { folder, file } = splitPath(shownPath);
+  const name = file.length > 0 ? file : shownLabel;
   const shortened = shortFolder(folder);
+  const tryAgain = canTryImageAgain(failure) ? onTryAgain : undefined;
   return (
     <View style={styles.card} onStartShouldSetResponder={() => true}>
       <View style={styles.header}>
@@ -109,11 +128,14 @@ export function ImageUnavailable({
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.detail}>{detail}</Text>
+          <Text style={styles.detail}>
+            {/* The failure's own words can name a path: masked in Broadcast mode. */}
+            <Masked text={detail} />
+          </Text>
         </View>
       </View>
       {name.length > 0 || shortened.length > 0 ? (
-        <View style={styles.fileBlock} accessible accessibilityLabel={path.length > 0 ? path : name}>
+        <View style={styles.fileBlock} accessible accessibilityLabel={shownPath.length > 0 ? shownPath : name}>
           {name.length > 0 ? (
             <Text style={styles.name} numberOfLines={1} ellipsizeMode="middle">
               {name}
@@ -129,19 +151,32 @@ export function ImageUnavailable({
           ) : null}
         </View>
       ) : null}
-      {copyPath.length > 0 ? (
+      {copyPath.length > 0 || tryAgain !== undefined ? (
         <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Copy path"
-            onPress={() => {
-              void Clipboard.setStringAsync(copyPath).then(onCopied);
-            }}
-            style={({ pressed }) => [styles.button, pressed && { backgroundColor: P.neutralFillPressed }]}
-          >
-            <Glyph name={copied ? 'check' : 'copy'} size={13} color={P.foreground} />
-            <Text style={styles.buttonLabel}>{copied ? 'Copied' : 'Copy path'}</Text>
-          </Pressable>
+          {copyPath.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Copy path"
+              onPress={() => {
+                void Clipboard.setStringAsync(copyPath).then(onCopied);
+              }}
+              style={({ pressed }) => [styles.button, pressed && { backgroundColor: P.neutralFillPressed }]}
+            >
+              <Glyph name={copied ? 'check' : 'copy'} size={13} color={P.foreground} />
+              <Text style={styles.buttonLabel}>{copied ? 'Copied' : 'Copy path'}</Text>
+            </Pressable>
+          ) : null}
+          {tryAgain !== undefined ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+              onPress={tryAgain}
+              style={({ pressed }) => [styles.button, pressed && { backgroundColor: P.neutralFillPressed }]}
+            >
+              <Glyph name="refresh" size={13} color={P.foreground} />
+              <Text style={styles.buttonLabel}>Try again</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -213,6 +248,8 @@ const useStyles = themedStyles((P) => ({
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    flexWrap: 'wrap',
+    gap: 6,
     paddingTop: 12,
   },
   button: {

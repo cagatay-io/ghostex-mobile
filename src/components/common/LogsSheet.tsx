@@ -17,9 +17,11 @@ import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Masked } from '../../broadcast/Masked';
 import { useFoldSheetMaxHeight } from './foldAvoidance';
 import KeyboardAvoidingContainer from './keyboard/KeyboardAvoidingContainer';
 import { useModalSafeArea } from './modalSafeArea';
+import SheetBackdrop from './SheetBackdrop';
 import * as Clipboard from 'expo-clipboard';
 
 import { formatLogTime, logEntryBuild, logEntryText, useAppLogStore } from '../../app/appLog';
@@ -101,10 +103,10 @@ export default function LogsSheet({ visible, onClose, exportNow = false }: LogsS
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingContainer style={styles.fill}>
-        <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>
-          <Pressable
+        <View style={[styles.backdrop, safe.frame]}>
+          <SheetBackdrop onPress={onClose} hasCloseButton={false} />
+          <View
             style={[styles.sheet, safe.sheetFooter, foldMaxHeight !== undefined && { maxHeight: foldMaxHeight }]}
-            onPress={(event) => event.stopPropagation()}
           >
             {reviewing ? (
               <SendLogsReview onCancel={() => setReviewing(false)} onDone={onClose} />
@@ -156,7 +158,7 @@ export default function LogsSheet({ visible, onClose, exportNow = false }: LogsS
                       <View key={`${entry.at}-${index}`} style={styles.row}>
                         <Text style={styles.rowTime}>{formatLogTime(entry.at)}</Text>
                         <Text selectable style={styles.rowMessage}>
-                          {`${logEntryText(entry)}${logEntryBuild(entry)}`}
+                          <Masked text={`${logEntryText(entry)}${logEntryBuild(entry)}`} />
                         </Text>
                       </View>
                     ))
@@ -164,8 +166,8 @@ export default function LogsSheet({ visible, onClose, exportNow = false }: LogsS
                 </ScrollView>
               </>
             )}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
     </Modal>
   );

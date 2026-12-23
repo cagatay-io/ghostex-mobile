@@ -14,7 +14,9 @@ import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
+import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalEmulator
+import com.termux.view.TerminalBroadcastMasker
 import dev.ghostex.tailcatbridge.Tailcatbridge
 import com.termux.terminal.TerminalSession
 import androidx.core.app.NotificationManagerCompat
@@ -28,6 +30,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.net.NetworkInterface
+import java.util.Properties
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -44,6 +47,7 @@ class GhostexNativeModule : Module() {
   private val connections = ConcurrentHashMap<String, GhostexSshConnection>()
   private val connectionLock = Any()
   private var networkObserver: GhostexNetworkObserver? = null
+  private var screenCaptureObserver: GhostexScreenCaptureObserver? = null
 
   internal val terminalRegistry = GhostexTerminalRegistry()
 
@@ -148,6 +152,7 @@ class GhostexNativeModule : Module() {
       "onTerminalGridChange",
       "onConnectionState",
       "onNetworkChanged",
+      "onScreenCaptureChange",
       "onVoiceEvent",
       "onSpeechEvent",
       "onShareReceived"
@@ -170,6 +175,44 @@ class GhostexNativeModule : Module() {
     OnStopObserving("onNetworkChanged") {
       networkObserver?.close()
       networkObserver = null
+    }
+
+    Function("emitsScreenCapture") { true }
+    Function("supportsTerminalMasking") { true }
+
+    AsyncFunction("isScreenCaptured") { promise: Promise ->
+      mainHandler.post {
+        val observer = screenCaptureObserver
+        val captured = if (observer != null) {
+          observer.refresh()
+          observer.isCapturedNow()
+        } else {
+          val temp = safeContext?.let {
+            GhostexScreenCaptureObserver(it, { appContext.currentActivity }) {}
+          }
+          val value = temp?.isCapturedNow() ?: false
+          temp?.close()
+          value
+        }
+        promise.resolve(captured)
+      }
+    }
+
+    OnStartObserving("onScreenCaptureChange") {
+      mainHandler.post {
+        if (screenCaptureObserver != null) return@post
+        val ctx = safeContext ?: return@post
+        screenCaptureObserver = GhostexScreenCaptureObserver(ctx, { appContext.currentActivity }) { captured ->
+          sendEvent("onScreenCaptureChange", mapOf("captured" to captured))
+        }
+      }
+    }
+
+    OnStopObserving("onScreenCaptureChange") {
+      mainHandler.post {
+        screenCaptureObserver?.close()
+        screenCaptureObserver = null
+      }
     }
 
     OnStartObserving("onVisibleWindowFrameChange") {
@@ -552,9 +595,21 @@ class GhostexNativeModule : Module() {
 
     AsyncFunction("setTerminalSettings") { settings: TerminalRuntimeSettingsRecord, promise: Promise ->
       terminalSettings = settings
+      // Configured on the main thread, where terminals draw, so no frame reads Broadcast mode on with the saved
+      // hosts not yet installed (CodeRabbit review).
       mainHandler.post {
+        TerminalBroadcastMasker.configure(
+          settings.broadcastMode,
+          settings.broadcastKnownHosts,
+          settings.broadcastKnownUsernames,
+          settings.broadcastKnownEmails,
+        )
+        val colorsChanged = applyTerminalColorScheme(settings.colors)
         for (sessionKey in terminalRegistry.keys()) {
-          terminalRegistry.get(sessionKey)?.let { applyTerminalSettingsToEntry(it) }
+          terminalRegistry.get(sessionKey)?.let { entry ->
+            if (colorsChanged) entry.session?.emulator?.mColors?.reset()
+            applyTerminalSettingsToEntry(entry)
+          }
         }
         promise.resolve(null)
       }
@@ -858,6 +913,14 @@ class GhostexNativeModule : Module() {
       GhostexVoiceRecorder.start(requireAndroidContext())
     }
 
+    AsyncFunction("dictationLiveWords") { id: String, language: String ->
+      GhostexVoiceRecorder.liveWords(requireAndroidContext(), id, language)
+    }
+
+    AsyncFunction("dictationLiveWordsLanguage") { language: String, download: Boolean, promise: Promise ->
+      GhostexVoiceRecorder.liveWordsLanguage(requireAndroidContext(), language, download) { promise.resolve(it) }
+    }
+
     AsyncFunction("dictationRecordStop") { dismissed: Boolean ->
       GhostexVoiceRecorder.stop(dismissed)
     }
@@ -963,6 +1026,8 @@ class GhostexNativeModule : Module() {
       GhostexSpeech.emitter = null
       networkObserver?.close()
       networkObserver = null
+      screenCaptureObserver?.close()
+      screenCaptureObserver = null
       stopVisibleWindowFrameObserver()
       synchronized(toneGeneratorLock) {
         toneGenerator?.release()
@@ -1188,6 +1253,27 @@ class GhostexNativeModule : Module() {
     ) requested
     else DEFAULT_TRANSCRIPT_ROWS
 
+  /**
+   * Main thread only: makes [colors] the scheme every terminal starts from, and returns whether it changed. Live
+   * terminals are reset only then, so a program's own colours (OSC 4, 10, 11) survive any other settings change.
+   *
+   * CDXC:Theming 2026-12-23 WHY: Android ignored the theme's terminal colours, so a light theme drew the engine's
+   * white text over the app's white background.
+   */
+  private fun applyTerminalColorScheme(colors: TerminalColorsRecord?): Boolean {
+    val scheme = Properties()
+    fun put(key: String, value: String?) {
+      if (value != null && HEX_COLOR.matches(value)) scheme.setProperty(key, value)
+    }
+    put("background", colors?.background)
+    put("foreground", colors?.foreground)
+    put("cursor", colors?.cursor)
+    colors?.palette?.take(ANSI_COLOR_COUNT)?.forEachIndexed { index, value -> put("color$index", value) }
+    val before = TerminalColors.COLOR_SCHEME.mDefaultColors.copyOf()
+    TerminalColors.COLOR_SCHEME.updateWith(scheme)
+    return !before.contentEquals(TerminalColors.COLOR_SCHEME.mDefaultColors)
+  }
+
   /** Main thread only: push the current [terminalSettings] onto one registry entry. */
   private fun applyTerminalSettingsToEntry(entry: GhostexTerminalEntry) {
     val settings = terminalSettings
@@ -1381,5 +1467,7 @@ class GhostexNativeModule : Module() {
     private const val INITIAL_ROWS = 24
     private const val INITIAL_CELL_WIDTH_PX = 12
     private const val INITIAL_CELL_HEIGHT_PX = 24
+    private const val ANSI_COLOR_COUNT = 16
+    private val HEX_COLOR = Regex("#[0-9a-fA-F]{6}")
   }
 }

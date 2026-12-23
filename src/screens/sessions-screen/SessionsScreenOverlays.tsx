@@ -28,7 +28,11 @@ import type { Notice } from '../../components/common/NoticeToast';
 import DetailsSheet from '../../components/common/DetailsSheet';
 import LogsSheet from '../../components/common/LogsSheet';
 import PromptDialog from '../../components/common/PromptDialog';
-import type { useLiveMenuAnchor } from '../../components/common/verticalBar/VerticalBarArea';
+import {
+  railMenuItems,
+  type RailEntry,
+  type useLiveMenuAnchor,
+} from '../../components/common/verticalBar/VerticalBarArea';
 import ConnectionsSheet from '../../components/sessions/ConnectionsSheet';
 import ContextMenu, { type ContextMenuItem } from '../../components/sessions/ContextMenu';
 import { ProjectMachineIcons } from '../../components/sessions/rows';
@@ -71,6 +75,7 @@ import type { useSessionsScreenActions } from './use-sessions-screen-actions';
 import type { useSessionsScreenMenus } from './use-sessions-screen-menus';
 import { SHOW_ONLY_TAGGED_LABEL, showOnlyTaggedItems, showOnlyTaggedRow } from './sort-filter-tags';
 import WorkLinkPicker from './work-link-picker';
+import { useWasmMaskedText } from '../../broadcast/wasmMask';
 
 /** A Space or computer tile's counts for its long-press menu's subtitle (grouping.ts `tileStatusLines`). */
 export function tileCountsLine(counts: TileStatusCounts | undefined): string | undefined {
@@ -258,6 +263,8 @@ export type SessionsScreenOverlaysProps = {
   inventoriesByMachineId: Record<string, MachineInventory>;
   sidebarAppearance: Appearance;
   appMenuAnchor: ReturnType<typeof useLiveMenuAnchor>;
+  /** The header's buttons that had no room in the iPhone Duo's status band when the app menu opened, its first rows. */
+  appMenuOverflow: readonly RailEntry[];
   /** The screen's toast: a message, or `null` to clear it, with its title and error mark. */
   setTransientStatus: (message: string | null, options?: Partial<Pick<Notice, 'title' | 'error'>>) => void;
   setProgress: (message: string | null) => void;
@@ -287,6 +294,7 @@ export function SessionsScreenOverlays({
   inventoriesByMachineId,
   sidebarAppearance,
   appMenuAnchor,
+  appMenuOverflow,
   setTransientStatus,
   setProgress,
   phoneBoxStart,
@@ -339,6 +347,13 @@ export function SessionsScreenOverlays({
     overlay.kind === 'newSessionProject'
       ? newSessionSheetChoicesNow(overlay.currentMachineId)
       : { newChat: null, projects: [] };
+  // PromptDialog draws its body and error as given: a rename failure is the server's message, the box body a project.
+  const renameError = useWasmMaskedText(overlay.kind === 'rename' ? (overlay.error ?? '') : '');
+  const phoneBoxBody = useWasmMaskedText(
+    phoneBoxStart !== null
+      ? `Your computer is off. The phone starts a box for ${phoneBoxStart.projectTitle} from its Default snapshot and sends this first message.`
+      : '',
+  );
   return (
     <>
       {sessionMenu !== null ? (
@@ -367,7 +382,7 @@ export function SessionsScreenOverlays({
           body={RenameCopy.body}
           placeholder={RenameCopy.inputHint}
           initialValue={renameInitialTitle(overlay.ctx.item.session)}
-          error={overlay.error}
+          error={overlay.error === null ? null : renameError}
           confirmLabel="Rename"
           onSubmit={(value) => void submitRename(overlay.ctx, value)}
           onCancel={() => setOverlay(NONE)}
@@ -555,6 +570,7 @@ export function SessionsScreenOverlays({
           visible
           title="Ghostex"
           items={[
+            ...railMenuItems(appMenuOverflow, () => setOverlay(NONE)),
             ...(unified.on
               ? [
                   {
@@ -648,6 +664,7 @@ export function SessionsScreenOverlays({
               kind: 'item',
               key: entry.id,
               label: machineDisplayLabel(entry),
+              machineId: entry.id,
               suffix: machineConnectionLine(entry.id),
               selected: overlay.purpose === 'select' && machine?.id === entry.id,
               disabled: overlay.purpose === 'addProject' && inventoriesByMachineId[entry.id]?.summary == null,
@@ -721,7 +738,7 @@ export function SessionsScreenOverlays({
           visible
           multiline
           title={`${phoneBoxStart.agent.name} on a Cloud Box`}
-          body={`Your computer is off. The phone starts a box for ${phoneBoxStart.projectTitle} from its Default snapshot and sends this first message.`}
+          body={phoneBoxBody}
           placeholder="What should the agent do?"
           confirmLabel="Start"
           onSubmit={(value) => {

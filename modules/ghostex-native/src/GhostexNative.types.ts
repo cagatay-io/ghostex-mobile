@@ -93,6 +93,14 @@ export type TerminalRuntimeSettings = {
   openUrlsOnTap: boolean;
   /** The colours terminals paint with (iOS; Android keeps its own). */
   colors: TerminalColors;
+  /** Broadcast mode: Android's TerminalRenderer masks sensitive cells in place while preserving cell widths. */
+  broadcastMode?: boolean;
+  /** Saved computer hosts to mask in terminal cells when Broadcast mode is on. */
+  broadcastKnownHosts?: string[];
+  /** Saved computer usernames to mask in terminal cells when Broadcast mode is on. */
+  broadcastKnownUsernames?: string[];
+  /** Known account emails to mask in terminal cells when Broadcast mode is on. */
+  broadcastKnownEmails?: string[];
 };
 
 /**
@@ -124,10 +132,10 @@ export type VerticalBarEdge = 'leading' | 'trailing';
 export type WindowRect = { x: number; y: number; width: number; height: number };
 
 /**
- * Where the system's bars sit in the app's window (iOS 27.1 `UIView.LayoutRegion.bar`): the side bar
- * while the status bar stands on a side (`edge`), the bar region along the top, the window's size and
- * its top, left and right safe-area insets, and the fold's division regions. Before iOS 27.1 only the
- * size and insets.
+ * Where the system's bars sit in the app's window (iOS 27.1 `UIView.LayoutRegion.bar`): the side bar's
+ * region on the side the system names for it (`edge`, which can be named while no bar stands there), the
+ * bar region along the top, the window's size and its top, left and right safe-area insets, and the
+ * fold's division regions. Before iOS 27.1 only the size and insets.
  */
 export type BarLayout = {
   edge?: VerticalBarEdge;
@@ -309,8 +317,15 @@ export type ConnectionStateEvent = {
   errorCode?: GhostexErrorCode;
 };
 
+export type ScreenCaptureChangeEvent = {
+  /** True while this phone is recording or mirroring its screen. */
+  captured: boolean;
+};
+
 export type GhostexNativeEvents = {
   onNetworkChanged: (event: Record<string, never>) => void;
+  /** Fired on iOS and Android when screen recording or mirroring starts or stops. */
+  onScreenCaptureChange: (event: ScreenCaptureChangeEvent) => void;
   onTerminalState: (event: TerminalStateEvent) => void;
   onTerminalTitle: (event: TerminalTitleEvent) => void;
   onTerminalBell: (event: TerminalBellEvent) => void;
@@ -412,6 +427,11 @@ export type VoiceEvent =
    * file in JavaScript (`src/voice/dictationLevel.ts`).
    */
   | { sessionId: string; mode: VoiceMode; kind: 'level'; level: number }
+  /**
+   * What the phone's recognizer heard so far of the recording `sessionId` (`dictationLiveWords`), or `ended`: it gives
+   * no more words though the recording goes on.
+   */
+  | { sessionId: string; mode: VoiceMode; kind: 'words'; text: string | null; ended: boolean }
   | {
       sessionId: string;
       mode: VoiceMode;

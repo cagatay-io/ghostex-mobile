@@ -16,8 +16,10 @@ import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View 
 import { useFoldCardPlacement } from '../../components/common/foldAvoidance';
 import KeyboardAvoidingContainer from '../../components/common/keyboard/KeyboardAvoidingContainer';
 import KeyboardAwareScrollView from '../../components/common/keyboard/KeyboardAwareScrollView';
+import SheetBackdrop from '../../components/common/SheetBackdrop';
 import { XGlyph } from '../../components/sessions/icons';
 import { GhostexStrokeWidth } from '../../theme/palette';
+import { Masked } from '../../broadcast/Masked';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
 
 export type StandingRuleTrigger =
@@ -214,14 +216,15 @@ export default function CoordinatorDetailsSheet({ mode, load, onSave, onCancel }
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingContainer safeAreaTop style={styles.keyboardFill}>
-        <Pressable style={[styles.backdrop, placement.style]} onPress={onCancel}>
-          <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+        <View style={[styles.backdrop, placement.style]}>
+          <SheetBackdrop onPress={onCancel} hasCloseButton />
+          <View style={styles.card} onLayout={placement.onCardLayout}>
             <KeyboardAwareScrollView contentContainerStyle={styles.cardContent}>
               <Text style={styles.title}>{mode === 'goal' ? 'Goal & Instructions' : 'Memory'}</Text>
               <Text style={styles.body}>
-                {mode === 'goal'
-                  ? `What ${name} works toward, and the rules its threads follow.`
-                  : `Lasting preferences, decisions and pitfalls ${name} remembers.`}
+                {mode === 'goal' ? 'What ' : 'Lasting preferences, decisions and pitfalls '}
+                <Masked text={name} />
+                {mode === 'goal' ? ' works toward, and the rules its threads follow.' : ' remembers.'}
               </Text>
               {details === null && error === null ? (
                 <ActivityIndicator style={styles.loading} color={appearance.muted} />
@@ -293,7 +296,9 @@ export default function CoordinatorDetailsSheet({ mode, load, onSave, onCancel }
                               <XGlyph size={14} color={appearance.muted} />
                             </Pressable>
                           </View>
-                          <Text style={styles.noteText}>{entry.text}</Text>
+                          <Text style={styles.noteText}>
+                            <Masked text={entry.text} />
+                          </Text>
                         </View>
                       ))}
                       <Pressable
@@ -384,7 +389,11 @@ export default function CoordinatorDetailsSheet({ mode, load, onSave, onCancel }
                   <Text style={styles.hint}>Every thread it starts gets these notes with its task.</Text>
                 </>
               ) : null}
-              {error !== null ? <Text style={styles.error}>{error}</Text> : null}
+              {error !== null ? (
+                <Text style={styles.error}>
+                  <Masked text={error} />
+                </Text>
+              ) : null}
               <View style={styles.buttonRow}>
                 <Pressable
                   accessibilityRole="button"
@@ -407,8 +416,8 @@ export default function CoordinatorDetailsSheet({ mode, load, onSave, onCancel }
                 </Pressable>
               </View>
             </KeyboardAwareScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
     </Modal>
   );

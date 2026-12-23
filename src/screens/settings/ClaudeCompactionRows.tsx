@@ -43,11 +43,13 @@
  */
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import ActionSheet from '../../components/common/ActionSheet';
 import { chatMachineLink } from '../../chat/rust/machine-link';
+import { Glyph } from '../../chat/native/cards/icons';
 import { isDemoMachine } from '../../demo/identity';
+import { t } from '../../i18n';
 import {
   isMachineEnabled,
   machineDisplayLabel,
@@ -69,7 +71,9 @@ import {
   type RowCards,
   type RowCardSpec,
 } from './SettingsControls';
+import { takeCompactionComputer } from '../../settings/compactionComputer';
 import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { CompactSizesSheet } from './CompactSizesSheet';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -127,19 +131,19 @@ type Values = {
 const OTHER_AGENT_SWITCHES = [
   {
     key: 'antigravityIdleCompaction',
-    label: 'Compact idle Antigravity chats',
+    label: 'Compact idle Antigravity chats automatically',
     sizeKey: 'antigravityIdleCompactAbove',
     sizeLabel: 'Compact Antigravity chats above',
   },
   {
     key: 'opencodeIdleCompaction',
-    label: 'Compact idle OpenCode chats',
+    label: 'Compact idle OpenCode chats automatically',
     sizeKey: 'opencodeIdleCompactAbove',
     sizeLabel: 'Compact OpenCode chats above',
   },
   {
     key: 'grokIdleCompaction',
-    label: 'Compact idle Grok Build chats',
+    label: 'Compact idle Grok Build chats automatically',
     sizeKey: 'grokIdleCompactAbove',
     sizeLabel: 'Compact Grok Build chats above',
   },
@@ -244,11 +248,13 @@ function useClaudeComputer(pickedId: string | null): { machine: MachineRecord | 
 }
 
 export function ClaudeCompactionRows() {
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(takeCompactionComputer);
   const { machine, machines } = useClaudeComputer(pickedId);
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   // The setting whose save failed, and why: its error card sits in that setting's row.
   const [saveError, setSaveError] = useState<{ key: keyof Values; message: string } | null>(null);
+  // What the i beside Offer to compact before sending opens.
+  const [sizesOpen, setSizesOpen] = useState(false);
   const machineId = machine?.id ?? null;
 
   const load = useCallback(() => {
@@ -351,16 +357,20 @@ export function ClaudeCompactionRows() {
                   )
                 }
                 card={cardFor('compactBeforeSendingAbove') ?? cardFor('offerCompactBeforeSending')}
+                onHelp={() => setSizesOpen(true)}
               />
+              <CompactSizesSheet visible={sizesOpen} onClose={() => setSizesOpen(false)} />
               <Caption>
                 After a long break the agent reads the whole chat again, so sending to a big chat offers to compact it
-                first. Automatic uses the size each agent compacts at by itself: all of it for Claude, 80% of it for the others.
+                first. Automatic goes by the size each agent compacts at by itself. For Claude that is 367K in a 1M
+                chat: Claude Code's own number, its 400K automatic size minus the 33K it keeps free. For the other
+                agents it is 80% of theirs. Or pick a size, or Never.
               </Caption>
             </>
           ) : null}
           <SectionHeader title="Claude Code" />
           <ToggleRow
-            label="Compact idle chats before the prompt cache expires"
+            label="Compact idle Claude chats automatically"
             value={loaded.values.claudeIdleCompaction}
             onValueChange={(next) => change({ claudeIdleCompaction: next })}
             card={cardFor('claudeIdleCompaction')}
@@ -399,12 +409,12 @@ export function ClaudeCompactionRows() {
             card={cardFor('claudeOneHourPromptCache')}
           />
           <Caption>
-            Claude Code compacts a long chat that has been idle for about 54 minutes, just before its 1-hour prompt
-            cache expires, so your next message doesn't re-read the whole chat uncached. It runs only on a 1-hour cache,
-            which a Claude subscription gets; an API key, Bedrock, Vertex or Foundry gets 5 minutes unless Use a 1-hour
-            prompt cache is on, and 1-hour cache writes cost more. Auto Sleep waits for it before sleeping a qualifying
-            Claude chat. Saved on {machineDisplayLabel(machine)}; applies to Claude sessions started or resumed after
-            you change it.
+            A long Claude chat that has sat idle for almost an hour is compacted automatically, just before it drops
+            out of Claude's cache, so your next message costs less. The chat says when this happened, and the three dots
+            there turn it off. It needs a 1-hour cache, which a Claude subscription gets; an API key, Bedrock, Vertex or
+            Foundry gets 5 minutes unless Use a 1-hour prompt cache is on, and 1-hour cache writes cost more. Auto Sleep
+            waits for it. Saved on {machineDisplayLabel(machine)}; Native chats follow a change at once, Terminal-based
+            ones when you start or reopen them.
           </Caption>
           {/* CDXC:SessionChat 2026-12-03 DECISION in server/src/agents/claude_prompt_suggestions.rs (Q5936): on by default,
               and Ghostex's value wins over Claude Code's own setting. The pill's Disable suggested prompts saves the same key
@@ -453,9 +463,10 @@ export function ClaudeCompactionRows() {
                 );
               })}
               <Caption>
-                Antigravity, OpenCode and Grok Build don't compact an idle chat themselves, so Ghostex does it: a
-                chat at or above its Compact chats above that has been idle for 25 minutes is compacted once, so
-                your next message doesn't re-read the whole chat. Auto Sleep waits for it. Saved on{' '}
+                A long Antigravity, OpenCode or Grok Build chat that has sat idle for 25 minutes is compacted
+                automatically, before it drops out of the cache, so your next message costs less. The chat says when
+                this happened, and the three dots there turn it off. Only chats at or above its Compact chats above.
+                Auto Sleep waits for it. Saved on{' '}
                 {machineDisplayLabel(machine)}.
               </Caption>
             </>
@@ -490,6 +501,8 @@ type SizeRowProps<T extends string> = {
   onChange: (value: T) => void;
   /** A failed save's card, inside the row. */
   card: RowCards;
+  /** An i beside the pick that explains the choices. */
+  onHelp?: () => void;
 };
 
 /** A size picked from a sheet, for more choices than segments can show. */
@@ -501,30 +514,49 @@ function SizeRow<T extends string>({ card, ...props }: SizeRowProps<T>) {
   );
 }
 
-function SizeRowBody<T extends string>({ label, value, options, onChange }: Omit<SizeRowProps<T>, 'card'>) {
+function SizeRowBody<T extends string>({ label, value, options, onChange, onHelp }: Omit<SizeRowProps<T>, 'card'>) {
   const styles = useSettingsStyles();
   const appearance = useAppearance();
   const row = useRowStyle();
   const { info } = useRowFrame();
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value)?.label ?? options[0].label;
+  const pick = (look: StyleProp<ViewStyle>, pressedLook: StyleProp<ViewStyle>) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${current}`}
+      accessibilityHint="Picks another size"
+      onPress={() => setOpen(true)}
+      style={({ pressed }) => [look, pressed && pressedLook]}
+    >
+      {/* The weight of a switch row with a second line, so it reads as part of the switch above it. */}
+      <View style={styles.rowText}>
+        <Text style={styles.cardLabel}>{label}</Text>
+        <Text style={styles.linkDescription}>{current}</Text>
+      </View>
+      {info}
+      <Text style={[styles.chevron, { color: appearance.muted }]}>⌄</Text>
+    </Pressable>
+  );
   return (
     <SettingsSearchAnchor label={label}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${current}`}
-        accessibilityHint="Picks another size"
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [row, local.computer, pressed && styles.rowPressed]}
-      >
-        {/* The weight of a switch row with a second line, so it reads as part of the switch above it. */}
-        <View style={styles.rowText}>
-          <Text style={styles.cardLabel}>{label}</Text>
-          <Text style={styles.linkDescription}>{current}</Text>
+      {onHelp === undefined ? (
+        pick([row, local.computer], styles.rowPressed)
+      ) : (
+        // The i is beside the pick, not inside it, so a screen reader reaches it too.
+        <View style={[row, local.computer]}>
+          {pick(local.pick, local.pickPressed)}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('What the choices mean')}
+            hitSlop={10}
+            onPress={onHelp}
+            style={({ pressed }) => [local.help, pressed && local.pickPressed]}
+          >
+            <Glyph name="info-circle" size={18} color={appearance.muted} />
+          </Pressable>
         </View>
-        {info}
-        <Text style={[styles.chevron, { color: appearance.muted }]}>⌄</Text>
-      </Pressable>
+      )}
       <ActionSheet
         visible={open}
         title={label}
@@ -593,4 +625,7 @@ function ComputerRow({
 
 const local = StyleSheet.create({
   computer: { minHeight: 56 },
+  pick: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pickPressed: { opacity: 0.6 },
+  help: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
 });

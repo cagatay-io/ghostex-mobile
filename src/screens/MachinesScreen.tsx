@@ -19,7 +19,7 @@
 import { useMemo, useCallback, useState } from 'react';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,10 +41,13 @@ import {
   runAppUpdateOp,
   useAppUpdateStore,
 } from '../machines/appUpdate';
+import { useComputerUseLines } from '../machines/computerUse';
 import { clearDuplicateNotices, hydrateDuplicateNotices, useDuplicateNoticeStore } from '../machines/duplicateNotice';
 import { useMachinesStore, type MachineRecord } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { useRemovalAsksComputer } from '../notifications/pushStore';
+import { useBroadcastMode } from '../settingsSync/broadcastMode';
+import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 
 import MachineCard from './machines-screen/MachineCard';
 import { machineCardDetail, machineCardStatus, machineCardTitle } from './machines-screen/machineCardModel';
@@ -57,11 +60,24 @@ const NONE: Overlay = { kind: 'none' };
 
 export default function MachinesScreen({ navigation }: Props) {
   const appearance = useAppearance();
+  const broadcastMode = useBroadcastMode();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const machines = useMachinesStore((state) => state.machines);
   // The list reaches under the iPhone Duo's side bar, its content keeps clear of it.
   const edges = useScrollToBarEdges(styles.content);
   const inventoriesByMachineId = useInventoryStore((state) => state.inventoriesByMachineId);
+  const cardErrors = useMemo(
+    () => machines.flatMap((machine) => inventoriesByMachineId[machine.id]?.lastError ?? []),
+    [inventoriesByMachineId, machines],
+  );
+  const maskCardError = useWasmMaskedTexts(cardErrors);
+  // A computer without a name is titled `user@host`: masked in Broadcast mode (names stay readable).
+  const maskTitle = useWasmMaskedTexts(machines.map(machineCardTitle));
+
+  const connectedIds = machines
+    .filter((machine) => machineCardStatus(machine, inventoriesByMachineId[machine.id]) === 'connected')
+    .map((machine) => machine.id);
+  const linesOfUse = useComputerUseLines(connectedIds, useIsFocused());
 
   const appUpdates = useAppUpdateStore((state) => state.byMachineId);
   const removalAsksComputer = useRemovalAsksComputer();
@@ -118,24 +134,26 @@ export default function MachinesScreen({ navigation }: Props) {
               const inventory = inventoriesByMachineId[machine.id];
               const status = machineCardStatus(machine, inventory);
               const appUpdate = appUpdates[machine.id];
-              const view = appUpdate === undefined ? null : appUpdateView(appUpdate, machineCardTitle(machine));
+              // A chosen name stays readable (`ComputerNameText` on the card); `user@host` is masked.
+              const title = machine.name.length > 0 ? machine.name : maskTitle(machineCardTitle(machine));
+              const view = appUpdate === undefined ? null : appUpdateView(appUpdate, title);
               const line = view === null ? null : appUpdateCardLine(view);
               const duplicate = duplicateNotices[machine.id];
               return (
                 <MachineCard
                   key={machine.id}
-                  title={machineCardTitle(machine)}
-                  detail={machineCardDetail(machine, status, inventory, now)}
+                  machineId={machine.id}
+                  title={title}
+                  detail={machineCardDetail(machine, status, inventory, now, broadcastMode, maskCardError)}
                   status={status}
+                  use={status === 'connected' ? (linesOfUse[machine.id] ?? null) : null}
                   update={
                     view !== null && line !== null
                       ? { line, view, onUpdate: () => runAppUpdateOp(machine, 'install') }
                       : null
                   }
                   note={
-                    duplicate === undefined
-                      ? null
-                      : MachinesCopy.duplicate[duplicate.kind](duplicate.ids.length, machineCardTitle(machine))
+                    duplicate === undefined ? null : MachinesCopy.duplicate[duplicate.kind](duplicate.ids.length, title)
                   }
                   onPress={() => editMachine(machine)}
                   onRemove={() => setOverlay({ kind: 'remove', machine })}
@@ -189,9 +207,9 @@ export default function MachinesScreen({ navigation }: Props) {
       {overlay.kind === 'remove' ? (
         <ConfirmDialog
           visible
-          title={MachinesCopy.remove.title(machineCardTitle(overlay.machine))}
-          body={MachinesCopy.remove.body(machineCardTitle(overlay.machine), removalAsksComputer)}
-          targetLine={machineCardTitle(overlay.machine)}
+          title={MachinesCopy.remove.title(maskTitle(machineCardTitle(overlay.machine)))}
+          body={MachinesCopy.remove.body(maskTitle(machineCardTitle(overlay.machine)), removalAsksComputer)}
+          targetLine={maskTitle(machineCardTitle(overlay.machine))}
           confirmLabel={MachinesCopy.remove.confirm}
           destructive
           onConfirm={() => void deleteMachine(overlay.machine)}

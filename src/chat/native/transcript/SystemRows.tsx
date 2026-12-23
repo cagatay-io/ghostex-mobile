@@ -20,8 +20,10 @@ import { Glyph, type GlyphName } from './icons';
 import { arr, obj, str, type JsonRecord } from './json';
 import { useDisclosure } from './state';
 import { SubagentMessageCard, toneColor } from './AgentMessageCards';
+import { CompactionRow } from './CompactionRow';
 import { DeliveryCard } from './DeliveryCard';
 import { OWNS_HOLD } from './messageSelection';
+import { steadyHold } from './steadyHold';
 import { Markdown } from './markdown/Markdown';
 import {
   SINGLE_LINE_CARD,
@@ -384,7 +386,12 @@ function AdvisorCard({ id, card }: { id: string; card: JsonRecord }) {
                   </Text>
                 </View>
                 <View style={styles.advisorNoteText}>
-                  <Markdown text={str(note, 'markdown')} references={note.references} color={theme.cardMuted} />
+                  <Markdown
+                    text={str(note, 'markdown')}
+                    realText={str(note, 'realMarkdown') || undefined}
+                    references={note.references}
+                    color={theme.cardMuted}
+                  />
                 </View>
               </View>
             );
@@ -461,7 +468,7 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
     <View style={[styles.advisorCard, singleLineShell(theme)]}>
       <Pressable
         onPress={toggle}
-        {...(menuRows.length > 0 ? { onLongPress: () => setMenu(true), nativeID: OWNS_HOLD } : {})}
+        {...(menuRows.length > 0 ? { ...steadyHold(() => setMenu(true)), nativeID: OWNS_HOLD } : {})}
         accessibilityRole="button"
         accessibilityLabel={str(card, 'title')}
         accessibilityHint={menuRows.length > 0 ? 'Hold for Autopilot actions' : undefined}
@@ -531,6 +538,9 @@ function subjectGlyph(subject: string): GlyphName {
   if (subject === 'command') return 'terminal-2';
   // A message a watched PR sent the agent (gx-chat-core `transcript/pr_watch.rs`).
   if (subject === 'prWatch') return 'eye';
+  // A finished secret request (gx-chat-core `transcript/secret_lines.rs`).
+  if (subject === 'secret') return 'lock';
+  if (subject === 'secretClosed') return 'lock-off';
   return 'adjustments-horizontal';
 }
 
@@ -538,8 +548,11 @@ export const SuppressedRow = memo(function SuppressedRow({ message }: { message:
   const suppressed = obj(message.suppressed);
   if (suppressed === null) return null;
   switch (str(suppressed, 'kind')) {
-    case 'status':
+    case 'status': {
+      const compaction = obj(suppressed.compaction);
+      if (compaction !== null) return <CompactionRow id={message.id} suppressed={suppressed} compaction={compaction} />;
       return <StatusRows id={message.id} suppressed={suppressed} />;
+    }
     case 'inline':
       return <InlineSuppressed suppressed={suppressed} />;
     default:

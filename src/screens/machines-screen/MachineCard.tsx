@@ -18,6 +18,7 @@ import type { AppUpdateView } from '../../machines/appUpdate';
 import { GhostexRadii, GhostexStrokeWidth, SetupPalette } from '../../theme/palette';
 import { MACHINE_STATUS_BADGE_LABEL, MACHINE_STATUS_COLOR, type MachineCardStatus } from './machineCardModel';
 import SwipeRevealRow, { SWIPE_REVEAL_WIDTH, type SwipeRevealRowMethods } from './SwipeRevealRow';
+import { ComputerNameText } from '../../broadcast/ComputerName';
 
 function StatusBadge({ status }: { status: MachineCardStatus }) {
   const appearance = useAppearance();
@@ -49,17 +50,23 @@ export type MachineCardUpdate = {
 };
 
 export default function MachineCard({
+  machineId,
   title,
   detail,
   status,
+  use,
   update,
   note,
   onPress,
   onRemove,
 }: {
+  /** The saved computer the card is for, so its own name stays readable (src/broadcast/ComputerName.tsx). */
+  machineId: string;
   title: string;
   detail: string;
   status: MachineCardStatus;
+  /** Whether it is free for agents or in use, in its own words (machines/computerUse.ts). */
+  use?: string | null;
   update?: MachineCardUpdate | null;
   /** A one-time line about this computer (older entries hidden or merged), in the detail style. */
   note?: string | null;
@@ -95,7 +102,7 @@ export default function MachineCard({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}, ${MACHINE_STATUS_BADGE_LABEL[status]}`}
+        accessibilityLabel={[title, MACHINE_STATUS_BADGE_LABEL[status], use].filter(Boolean).join(', ')}
         onPress={open ? () => row.current?.close() : onPress}
         style={({ pressed }) => [styles.card, pressed ? styles.cardPressed : null]}
       >
@@ -104,14 +111,19 @@ export default function MachineCard({
         </View>
         <View style={styles.text}>
           <View style={styles.titleRow}>
-            <Text numberOfLines={1} style={styles.title}>
+            <ComputerNameText machineId={machineId} numberOfLines={1} style={styles.title}>
               {title}
-            </Text>
+            </ComputerNameText>
             <StatusBadge status={status} />
           </View>
           <Text numberOfLines={1} style={styles.detail}>
             {detail}
           </Text>
+          {use != null ? (
+            <Text numberOfLines={1} style={styles.detail}>
+              {use}
+            </Text>
+          ) : null}
           {update != null ? (
             <Text numberOfLines={1} style={[styles.detail, { color: readableSecondaryText(UPDATE_TONE_COLOR[update.view.tone], appearance.foreground, [appearance.background, appearance.card, appearance.cardActive]) }]}>
               {update.line}

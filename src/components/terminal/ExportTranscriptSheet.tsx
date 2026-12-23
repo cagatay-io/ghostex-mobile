@@ -16,12 +16,14 @@ import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Masked, MaskedPath } from '../../broadcast/Masked';
 import { useFoldSheetMaxHeight } from '../common/foldAvoidance';
 import { useModalSafeArea } from '../common/modalSafeArea';
 import * as Clipboard from 'expo-clipboard';
 
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
+import SheetBackdrop from '../common/SheetBackdrop';
 
 export type ExportTranscriptSheetProps = {
   visible: boolean;
@@ -76,21 +78,23 @@ export default function ExportTranscriptSheet({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>
-        <Pressable
+      <View style={[styles.backdrop, safe.frame]}>
+        <SheetBackdrop onPress={onClose} hasCloseButton={false} />
+        <View
           style={[styles.sheet, safe.sheetFooter, foldMaxHeight !== undefined && { maxHeight: foldMaxHeight }]}
-          onPress={(event) => event.stopPropagation()}
         >
           <Text style={styles.title}>Transcript Exported</Text>
           <Text style={styles.subtitle} numberOfLines={2}>
-            {sessionTitle}
+            <Masked text={sessionTitle} />
           </Text>
           <ScrollView style={styles.pathBox} contentContainerStyle={styles.pathContent}>
             <Text selectable style={styles.path}>
-              {path}
+              <MaskedPath path={path} />
             </Text>
           </ScrollView>
-          {error !== null && error.length > 0 ? <Text style={styles.error}>{error}</Text> : null}
+          {error !== null && error.length > 0 ? <Text style={styles.error}>
+              <Masked text={error} />
+            </Text> : null}
           <View style={styles.rows}>
             {agentLabel.length > 0 ? (
               <Pressable
@@ -118,8 +122,8 @@ export default function ExportTranscriptSheet({
               <Text style={styles.rowDetail}>The file stays on the machine that ran the agent.</Text>
             </Pressable>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

@@ -13,6 +13,7 @@ import { useMemo, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
+import { maskScreenTextAsync, useWasmMaskedText } from '../../broadcast/wasmMask';
 import { useReduceMotion } from './reduceMotion';
 import { TOAST_DOT_SIZE, toastCardColors, toastDotColor, toastShadow, type ToastKind } from './toastLook';
 
@@ -71,9 +72,11 @@ export default function NoticeToast({
     }
     setShown(notice);
     if (notice.announce === true && Platform.OS === 'ios') {
-      AccessibilityInfo.announceForAccessibility(
-        notice.title === undefined ? notice.message : `${notice.title}. ${notice.message}`,
-      );
+      const announcement = notice.title === undefined ? notice.message : `${notice.title}. ${notice.message}`;
+      void maskScreenTextAsync(announcement, { chat: true }).then((safe) => {
+        // Not masked in time (null): nothing is announced rather than the raw words.
+        if (safe !== null && safe.length > 0) AccessibilityInfo.announceForAccessibility(safe);
+      });
     }
     if (reducesMotion()) {
       opacity.stopAnimation();
@@ -87,6 +90,9 @@ export default function NoticeToast({
     const timer = setTimeout(hide, notice.durationMs ?? NOTICE_SHOWN_MS);
     return () => clearTimeout(timer);
   }, [notice, opacity]);
+  // A notice can quote agent text (a tapped answer, a session's title), so it is read as Markdown.
+  const shownTitle = useWasmMaskedText(shown?.title ?? '', { chat: true });
+  const shownMessage = useWasmMaskedText(shown?.message ?? '', { chat: true });
   if (shown === null) return null;
   const action = shown.action;
   const kind: ToastKind = shown.kind ?? (shown.error ? 'error' : 'success');
@@ -103,14 +109,14 @@ export default function NoticeToast({
         <View style={styles.toastCopy}>
           {shown.title !== undefined ? (
             <Text style={styles.toastTitle} numberOfLines={1}>
-              {shown.title}
+              {shownTitle}
             </Text>
           ) : null}
           <Text
             style={shown.title === undefined ? styles.toastTitle : styles.toastText}
             numberOfLines={shown.title === undefined ? 2 : 3}
           >
-            {shown.message}
+            {shownMessage}
           </Text>
         </View>
         {action !== undefined ? (
