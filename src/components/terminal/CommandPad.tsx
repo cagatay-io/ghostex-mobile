@@ -439,6 +439,8 @@ function CommandPad({
       onPress: onKeyboard,
     },
   ];
+  // One for the four: React Native presses one control at a time.
+  const ringPress = useKeyPress(input);
   const armed = MODIFIER_ORDER.filter((modifier) => modifiers[modifier] !== 'off');
 
   return (
@@ -491,7 +493,10 @@ function CommandPad({
               // isolated. So the Pressable's own view only stands at the button's place: a press, which shows for at
               // least 130 ms and can end while the keyboard moves the pad, changes only the backplate.
               style={[styles.ringSlot, placeAt(anchor, PAD_RING_OFFSETS[index])]}
-              onPress={button.onPress}
+              {...ringPress.touch}
+              onPress={(event) => {
+                if (ringPress.stands(event)) button.onPress();
+              }}
             >
               {({ pressed }) => (
                 <View
@@ -640,13 +645,14 @@ type PadKeyProps = {
 
 /**
  * One position. A key sends on touch-down (and repeats while its finger holds it when it repeats, `useKeyPress`); text,
- * agent hotkeys, Paste, Upload and modifier taps act on release; a held modifier locks.
+ * agent hotkeys, Paste, Upload and modifier taps act on release; a held modifier locks. Whatever acts later than the
+ * touch-down acts only while the session it was pressed in is still shown.
  */
 function PadKey({ padKey, hitSlop, slide, input, modifiers, upload, opaque }: PadKeyProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const { action } = padKey;
-  const press = useKeyPress();
+  const press = useKeyPress(input);
   const enabled = TerminalKeyInput.isPadKeyEnabled(padKey, upload);
   const modifierMode = action.kind === 'modifier' ? modifiers[action.modifier] : 'off';
   const busy = action.kind === 'upload' && upload.uploading;
@@ -680,8 +686,16 @@ function PadKey({ padKey, hitSlop, slide, input, modifiers, upload, opaque }: Pa
       {...press.touch}
       onPressIn={() => press.send(() => input.padKeyDown(padKey))}
       onPressOut={press.end}
-      onPress={(event) => input.padKeyTap(padKey, upload, pressFromTouch(event))}
-      onLongPress={action.kind === 'modifier' ? () => input.padKeyLongPress(padKey) : undefined}
+      onPress={(event) => {
+        if (press.stands(event)) input.padKeyTap(padKey, upload, pressFromTouch(event));
+      }}
+      onLongPress={
+        action.kind === 'modifier'
+          ? (event) => {
+              if (press.stands(event)) input.padKeyLongPress(padKey);
+            }
+          : undefined
+      }
     >
       {({ pressed }) => (
         <View

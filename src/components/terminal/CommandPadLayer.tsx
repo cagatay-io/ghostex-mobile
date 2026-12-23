@@ -226,7 +226,7 @@ export default function CommandPadLayer({
 function KeyPill({ item, input }: { item: Extract<ResolvedExtraKey, { kind: 'key' }>; input: TerminalKeyInput }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
-  const press = useKeyPress();
+  const press = useKeyPress(input);
   return (
     <Pressable
       accessibilityRole="button"

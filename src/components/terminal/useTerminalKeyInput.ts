@@ -12,7 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { useSettingsStore } from '../../settings/store';
 import { reportTerminalEscape } from '../../terminal/attention';
-import { TerminalKeyInput, type ModifierState } from './terminalKeyInput';
+import { pressFromTouch, TerminalKeyInput, type ModifierState } from './terminalKeyInput';
 
 const haptics = {
   click: (): void => {
@@ -91,15 +91,24 @@ export type KeyPress = {
   send: (key: () => (() => void) | undefined) => void;
   /** Its `onPressOut`. */
   end: () => void;
+  /** Asked in its `onPress` and `onLongPress`: whether what acts then may act. Always, for a press without a touch. */
+  stands: (event: GestureResponderEvent) => boolean;
 };
 
 /**
  * One key's press by touch. It belongs to the finger that began it: React Native keeps a press until every finger on
  * the screen is up, and lets any of them slide back onto the key, but the key's repeat ends with its own finger, and no
  * other one sends it. A key that goes away while it is held stops as well: it never hears its finger lift.
+ * It also belongs to the terminal it began on. Each change of the shown session brings a new `input`
+ * (`useTerminalKeyInput`), so a press that finds another one, also after a change and back, does nothing any more.
  */
-export function useKeyPress(): KeyPress {
-  const press = useRef<{ finger: TouchId | undefined; lifted: boolean; stop?: () => void } | null>(null);
+export function useKeyPress(input: TerminalKeyInput): KeyPress {
+  const press = useRef<{
+    input: TerminalKeyInput;
+    finger: TouchId | undefined;
+    lifted: boolean;
+    stop?: () => void;
+  } | null>(null);
   useEffect(() => () => press.current?.stop?.(), []);
   const lift = (event: GestureResponderEvent): void => {
     const current = press.current;
@@ -113,7 +122,7 @@ export function useKeyPress(): KeyPress {
     touch: {
       // React Native asks this once before each press; `onPressIn` comes again when the finger slides off and back.
       onStartShouldSetResponderCapture: (event) => {
-        press.current = { finger: landedHere(event).at(0), lifted: false };
+        press.current = { input, finger: landedHere(event).at(0), lifted: false };
         return false;
       },
       onTouchEnd: lift,
@@ -121,9 +130,10 @@ export function useKeyPress(): KeyPress {
     },
     send: (key) => {
       const current = press.current;
-      if (current === null || current.lifted) return;
+      if (current === null || current.lifted || current.input !== input) return;
       current.stop = key();
     },
     end: () => press.current?.stop?.(),
+    stands: (event) => !pressFromTouch(event) || press.current?.input === input,
   };
 }
