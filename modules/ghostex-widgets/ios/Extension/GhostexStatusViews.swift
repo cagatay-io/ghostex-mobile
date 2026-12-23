@@ -677,7 +677,9 @@ struct SmallBoard: View {
       .padding(.leading, 17)
       .frame(height: tight ? 11.25 : 12.75)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    // A state and a time too wide for the row count for no more than its width, or they move the header and the footer to
+    // the side.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .frame(height: height - 2 - (first ? 0 : 1))
     .padding(.top, first ? 1 : 2)
     .padding(.bottom, 1)
