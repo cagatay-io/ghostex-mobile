@@ -27,7 +27,8 @@ export const ENDPOINT_TIMEOUT_MS = 20_000;
 const FAST_PATH_PROBE_TIMEOUT_MS = 3_000;
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
-const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
+/** Not `v1`: that one may hold capabilities beside the version of a newer gxserver, and nothing tells which do. */
+const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v2';
 
 /**
  * The address the computer's end of the forward dials: gxserver binds `127.0.0.1` only, as the
