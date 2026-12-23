@@ -162,7 +162,7 @@ async function timed(run: (signal: AbortSignal) => Promise<unknown>): Promise<nu
   return Math.min(Date.now() - startedAt, CHECK_TIMEOUT_MS);
 }
 
-/** The version gxserver names in its `GET /api/health` answer; null when this is not one (none came in time). */
+/** The version gxserver names in its `GET /api/health` answer; null when this is not one. */
 function healthVersion(answer: string): string | null {
   try {
     const health = JSON.parse(answer) as { ok?: unknown; product?: unknown; version?: unknown } | null;
@@ -180,13 +180,16 @@ async function roundTrip(machine: MachineRecord): Promise<number | null> {
     if (route === 'socket') {
       const localPort = await link.healthLocalPort(CHECK_TIMEOUT_MS);
       if (localPort === null) return null;
-      let answer = '';
+      const answered: { text?: string } = {};
       const ms = await timed(async (signal) => {
         const response = await fetch(`http://127.0.0.1:${localPort}/api/health`, { signal });
-        answer = await response.text();
+        answered.text = await response.text();
       });
-      const version = healthVersion(answer);
+      if (answered.text === undefined) return ms;
+      const version = healthVersion(answered.text);
       if (version !== null) link.noteServerVersion(version);
+      // An update of this computer goes unnoticed meanwhile, so the log says why.
+      else logAppEvent(`Connection: ${machineDisplayLabel(machine)} answered the check without a Ghostex version`);
       return ms;
     }
     // Skip RTT while a modern computer's socket handshake is still settling or unavailable: falling back to SSH
