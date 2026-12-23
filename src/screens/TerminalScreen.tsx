@@ -1,7 +1,7 @@
 /**
  * Terminal screen (docs/specs/terminal-screen.md).
  * - In-screen header (native nav bar hidden here) with the tabs bar embedded
- *   between the back and overflow buttons (no title text),
+ *   beside whatever buttons the view has there (no title text),
  *   native terminal surface for the SELECTED tab only (the native registry
  *   keeps other warm entries alive across view detach), state overlays,
  *   on iOS the floating Befehlspad (command pad) with its Keys/Agent layers in the
@@ -1329,8 +1329,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
    */
   const chatTabsOnly = headerPlacement.kind !== 'rail' && chatModeActive && twoPanes === null;
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
-  // A second tap on the button that changed the band's row (Chat view, Panes) lands on the tab that lies there now,
-  // often on its ×, so the × waits a moment. No other phone's row changes under a finger: the × closes at once there.
+  // After Chat view, or Panes closing the second pane beside a chat, a tab can lie under the finger, often its ×, so
+  // the × waits a moment after every such change of the band's row. Opening the second pane puts "More options" there
+  // instead. No other phone's row changes under a finger: the × closes at once there.
   // A header that only moves between the top and the band (a turn, the first bar report) starts no wait. A change of
   // view at the top does, though both views draw the same row there: turned into the band within the 0.4 s, the × still
   // waits.

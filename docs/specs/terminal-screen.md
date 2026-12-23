@@ -28,9 +28,9 @@ The screen (status bar area, header, the strip under the iPhone Duo's rail) pain
 ### Tab bar metrics (`ServerViewTopTabBarMetrics`)
 
 - tabHeight 28, trackHeight 36 (fits inside the 44 header row), tabSpacing 4, trackInnerPad 4.
-- Track: capsule background `primary.opacity(0.08)` + 1pt stroke `primary.opacity(0.12)`, clipped; flexes to fill the header between back and overflow buttons. Animations disabled.
+- Track: capsule background `primary.opacity(0.08)` + 1pt stroke `primary.opacity(0.12)`, clipped; flexes to fill the header beside whatever buttons the view has there. Animations disabled.
 - Layout: minTabWidth 120. itemWidth = (available - spacing)/count; ≥120 → equal-width row filling width. One tab, or a track not yet measured, also fills the width: a lone tab in a track narrower than 120 pt now fills it, its title ending in an ellipsis, where the earlier fixed 120 pt scrolling tab was clipped (a deliberate change, not "unchanged"). Otherwise a horizontal ScrollView (no indicators) whose tabs are sized so the next tab always peeks in (`tabStripLayout`, `src/components/terminal/tabStrip.ts`; so it is clear that the strip scrolls): as many whole tabs as still leave 25 % of the next tab showing, none narrower than 80 pt.
-- Scroll mode: the edge that hides more tabs fades (`HorizontalFade`, the same component as the chat's pill rows, in the track's own colour over the header; left once scrolled, right while more follow). Only the active tab shows its close button in this mode, so a peeking tab shows its title, not a lone close button; wide strips and a single tab (which has no neighbour to hide) show a close button on every tab. Chat stays a header button, also in the narrow Duo status band (in the terminal view and with two panes).
+- Scroll mode: the edge that hides more tabs fades (`HorizontalFade`, the same component as the chat's pill rows, in the track's own colour over the header; left once scrolled, right while more follow). Only the active tab shows its close button in this mode, so a peeking tab shows its title, not a lone close button; wide strips and a single tab (which has no neighbour to hide) show a close button on every tab. Chat stays a header button, also in the Duo status band (in the terminal view and with two panes), unless the band is too narrow for it: then it is under "More options".
 - Scroll mode rests the active tab at the strip's start so the next tab always peeks in (`stripScrollOffset`); the last tab rests at the strip's end, where the previous tab peeks in instead. This replaces centring, which left a middle tab's neighbour only about 15 % visible. It happens on tap, on selection change, and after a close/content resize the offset re-clamps immediately (no stale gap at the end). The centering is owed again only when the active tab, the tab count or the track width changes; a manual drag ends it, and a re-render or reflow with the same active tab never undoes the user's scroll.
 
 ### Tab button
@@ -53,7 +53,7 @@ The screen (status bar area, header, the strip under the iPhone Duo's rail) pain
 
 - Leading: back chevron (`chevron.left`) → dismiss keyboard, then back.
 - Principal: segmented view switcher (Terminal / Files / Stats / Sessions). For the RN v1 we have Terminal + Sessions.
-- Trailing: one overflow menu (`ellipsis.circle`) holding both sections — the Agent Actions section (Rename, Sleep/Wake, Delayed Actions, Fork, Full Reload, Prompt Editor, Export Transcript) for resolved gxserver sessions, then the Session section:
+- Trailing: one overflow menu (`ellipsis.circle`; none in the chat view of a single pane, whose chat box has a menu of its own, without Settings) holding both sections — the Agent Actions section (Rename, Sleep/Wake, Delayed Actions, Fork, Full Reload, Prompt Editor, Export Transcript) for resolved gxserver sessions, then the Session section:
   - "Send & Attach File" — `paperclip`; disabled unless connected + terminal view + not uploading.
   - "New Terminal" — `plus`.
   - divider, "Settings" — `gear`, "Find" — `magnifyingglass`, "Edit Server" — `pencil`, "Zen Mode", "Disconnect" (destructive) — `xmark.circle`.
