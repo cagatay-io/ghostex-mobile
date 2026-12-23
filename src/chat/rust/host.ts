@@ -2199,6 +2199,14 @@ function holdAnswered(key: string, document: ChatDocument): ChatDocument {
     const dock = obj(document.workDock);
     const rows = arr(dock?.rows).map((row) => (str(row, 'kind') === 'approval' ? { ...obj(row), busy: true } : row));
     held.workDock = asJson({ ...dock, rows });
+    // Catch up draws the row a second time, its answers in a list of their own.
+    const catchUp = obj(dock?.catchUp);
+    const ask = obj(catchUp?.ask);
+    if (str(ask?.row, 'kind') === 'approval' && Array.isArray(ask?.answers)) {
+      const answers = arr(ask?.answers).map((answer) => ({ ...obj(answer), busy: true }));
+      const heldAsk = { ...ask, row: { ...obj(ask?.row), busy: true }, answers };
+      held.workDock = asJson({ ...dock, rows, catchUp: { ...catchUp, ask: heldAsk } });
+    }
   }
   return held;
 }
