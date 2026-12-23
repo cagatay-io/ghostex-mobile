@@ -17,7 +17,6 @@ import { Appearance as NativeAppearance } from 'react-native';
 import { logAppEvent } from '../app/appLog';
 import { navigationRef, personNavigations } from '../app/deepLinks';
 import { readStartupKey } from '../app/startupStorage';
-import { noteUncovered } from '../app/uncoveredClock';
 import { hasPendingReplyDraftSave } from '../chat/native/cards/replyDrafts';
 import { busyChatHostReason, flushOpenChatDrafts } from '../chat/rust/host';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -30,7 +29,8 @@ import { useVoiceStore, voiceActive } from '../voice/conversation';
 import { isDictationBusy } from '../voice/dictation';
 import { isPhoneRecognitionActive } from '../voice/phoneDictation';
 import {
-  noteAutoReloadEdit,
+  activeAutoReloadHoldReason,
+  holdAutoReload,
   saveWithStrictTimeout,
   terminalDraftsBlockReason,
   type SaveOutcome,
@@ -64,18 +64,7 @@ export type PendingRestoreScroll = {
   anchorTop?: number;
 };
 
-/** Active surfaces (open Live page sheets, bottom sheets, form modals) that block auto-reload. */
-const autoReloadHolds = new Map<string, string>();
-
-/** Blocks automatic OTA reload until the returned release function is called. */
-export function holdAutoReload(token: string, reason: string): () => void {
-  noteAutoReloadEdit();
-  autoReloadHolds.set(token, reason);
-  return () => {
-    autoReloadHolds.delete(token);
-    noteUncovered();
-  };
-}
+export { holdAutoReload };
 
 /** React hook that blocks automatic OTA reload for as long as `active` is true. */
 export function useHoldAutoReload(active: boolean, reason: string): void {
@@ -151,10 +140,8 @@ export function reloadThemeBackgroundColor(): string {
  * terminal view, or non-restorable screen (Remote Screen, Web Preview, forms, Settings) is active.
  */
 export function autoReloadBlockReason(): string | null {
-  if (autoReloadHolds.size > 0) {
-    const first = autoReloadHolds.values().next().value;
-    return first ?? 'open-overlay';
-  }
+  const holdReason = activeAutoReloadHoldReason();
+  if (holdReason !== null) return holdReason;
   if (voiceActive(useVoiceStore.getState().phase)) return 'voice-call';
   if (isDictationBusy() || isPhoneRecognitionActive()) return 'dictation';
   if (hasPendingReplyDraftSave()) return 'reply-draft-saving';
