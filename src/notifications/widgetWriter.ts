@@ -111,18 +111,21 @@ export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
    * is known to be stored as `names`, it is stored before such a write, also when it is `unknown`, and a failure
    * to store it stops the write; it is cleared only after a write or delete without names went through. So
    * whatever fails or is cut short, a file that carries names always has `names` in storage.
+   * `unmasked`: the call writes a snapshot built with Broadcast mode off. It does nothing when Broadcast mode came on
+   * while it waited, so no name or command is written any more; the masked snapshot or the delete is queued behind it.
    */
-  const run = (shown: string, names: boolean, call: () => Promise<void>): Promise<void> => {
+  const run = (shown: string, names: boolean, call: () => Promise<void>, unmasked = false): Promise<void> => {
     lastShown = shown;
     namesQueued = names;
     queue = queue
-      .then(() => (names && deps.host.namesRecord() !== 'names' ? deps.host.rememberNames(true) : undefined))
-      .then(call)
-      .then(() => {
+      .then(async () => {
+        if (names && deps.host.namesRecord() !== 'names') await deps.host.rememberNames(true);
+        if (unmasked && lastInputs?.broadcastMode === true) return;
+        await call();
         lastCommitted = shown;
+        await deps.host.reloadTimelines();
+        if (!names && deps.host.namesRecord() !== 'none') await deps.host.rememberNames(false);
       })
-      .then(() => deps.host.reloadTimelines())
-      .then(() => (!names && deps.host.namesRecord() !== 'none' ? deps.host.rememberNames(false) : undefined))
       .catch((error: unknown) => {
         // The next refresh writes again.
         lastShown = null;
@@ -190,7 +193,7 @@ export function createWidgetWriter(deps: WidgetWriterDeps): WidgetWriter {
     if (shown === lastShown) return queue;
     if (!masking) {
       const json = JSON.stringify(snapshot);
-      return run(shown, inputs.showSessionNames, () => deps.host.write(json));
+      return run(shown, inputs.showSessionNames, () => deps.host.write(json), !broadcastMode);
     }
     return run(shown, inputs.showSessionNames, async () => {
       const sessions = await maskNames(snapshot.sessions);
