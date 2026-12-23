@@ -1320,10 +1320,12 @@ export default function TerminalScreen({ navigation, route }: Props) {
    * User, on the phone's chat: "I want top bar just to show tabs", with the voice agent and the terminal switch moved
    * to the chat box and the top bar's ⋯ merged into the chat box's (`moreActionsRows`). In the chat view the top bar
    * holds the tab strip alone (on the iPhone also Back, below); the terminal view keeps its buttons and its ⋯ menu, as
-   * it has no chat box, and so do the iPhone Duo's side bar and two panes, which serve both.
+   * it has no chat box, and so do the iPhone Duo's status band and side bar and two panes, which serve both.
    *
-   * The Duo's status band follows it too: beside the clock those buttons left the tabs too little room to be read. Only
-   * the Panes button stays there, as the chat box has none.
+   * CDXC:SessionChat 2026-12-22 WHY:
+   * Replaces the exception above for the status band alone: beside the clock those buttons left the tabs too little
+   * room to be read. Only the Panes button stays there, as the chat box has none. The side bar and two panes keep
+   * theirs.
    */
   const chatTabsOnly = headerPlacement.kind !== 'rail' && chatModeActive && twoPanes === null;
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
