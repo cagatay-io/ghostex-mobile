@@ -75,9 +75,12 @@ export type WidgetSession = {
 
 export type WidgetSnapshot = {
   schemaVersion: typeof WIDGET_SNAPSHOT_VERSION;
-  /** The data time (`dataTimeOf` in `contentState.ts`): when the oldest summary with a session to show was read. */
+  /**
+   * The data time (`dataTimeOf` in `contentState.ts`): when the oldest summary with a session to show was read, without
+   * those of `staleComputers`.
+   */
   writtenAt: string;
-  /** From then on the data counts as old: the widgets say "Updated …" and pause Approve/Deny. */
+  /** From then on all data counts as old: the widgets say "Updated …" and pause every Approve/Deny. */
   staleAt: string;
   /**
    * Every session per state; zeros left out. Not counted: idle ones, a coordinator's finished threads
@@ -93,10 +96,10 @@ export type WidgetSnapshot = {
 
 /**
  * The snapshot at `now` (epoch ms) over every given computer, with `usageBars` (the large widget's, possibly none).
- * The data time is `dataTimeOf`: the oldest read among the computers with a session to show, which is the refresh
- * time when they all answered. `showSessionNames` is the Settings switch (`liveActivitySessionNames`): off, every
- * session leads with its agent's name. `computerName` names a computer for the rows and the stale footer;
- * `approvals` are the app's own approval requests.
+ * The data time is `dataTimeOf`: the oldest read among the computers with a session to show that are not named as old,
+ * which is the refresh time when these all answered. `showSessionNames` is the Settings switch
+ * (`liveActivitySessionNames`): off, every session leads with its agent's name. `computerName` names a computer for the
+ * rows and the stale footer; `approvals` are the app's own approval requests.
  */
 export function buildSnapshot(
   sources: readonly ActivitySource[],
@@ -152,7 +155,7 @@ export function buildSnapshot(
     return session;
   });
   const sessions = cutNames ? cutRowNames(rows) : rows;
-  const writtenAt = dataTimeOf(readAt, machinesShown, now);
+  const writtenAt = dataTimeOf(readAt, machinesShown, stale, now);
   const snapshot: WidgetSnapshot = {
     schemaVersion: WIDGET_SNAPSHOT_VERSION,
     writtenAt: new Date(writtenAt).toISOString(),

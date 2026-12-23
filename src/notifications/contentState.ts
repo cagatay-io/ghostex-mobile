@@ -144,7 +144,7 @@ export type LiveActivityRow = {
 export type StaleComputer = { name: string; readAt: string };
 
 export type LiveActivityContentState = {
-  /** The data time (`dataTimeOf`): when the oldest summary with an agent to show was read from its computer. */
+  /** The data time (`dataTimeOf`): when the oldest summary with an agent to show was read, without `staleComputers`. */
   updatedAt: string;
   counts: { working: number; waiting: number };
   agents: LiveActivityRow[];
@@ -483,20 +483,28 @@ export function leadingName(shown: Shown, showSessionNames: boolean): string {
 /**
  * The data time of what the activity or the widgets show (epoch ms): when the oldest summary that has an agent to
  * show was read; with no agent to show anywhere, when the newest summary was read; `now` only when none was read.
- * `readAt` holds each computer's read time, `shown` the computers with an agent to show.
+ * `readAt` holds each computer's read time, `shown` the computers with an agent to show, `stale` those of them that are
+ * named as old by themselves (`staleMachines`): they do not count, so one computer that sleeps makes only its own rows
+ * old and pauses only its own approvals.
  *
  * CDXC:Notifications 2026-11-11 FIX: User: "why does it always say Not current? pls fix both". The data time was
  * the oldest read of every enabled computer, and a computer that does not answer (asleep, off, out of reach) keeps
  * its last read time, so one such computer made the Live Activity "Not current" for good, also with Ghostex open and
  * every other computer read 5 s ago. A computer with nothing to show adds no row, so its age says nothing about
- * what is on screen; one that shows an agent still makes the content as old as its read, which is the truth.
+ * what is on screen; one that shows an agent makes the content as old as its read, unless its rows say so themselves.
  */
-export function dataTimeOf(readAt: ReadonlyMap<string, number>, shown: ReadonlySet<string>, now: number): number {
+export function dataTimeOf(
+  readAt: ReadonlyMap<string, number>,
+  shown: ReadonlySet<string>,
+  stale: ReadonlySet<string>,
+  now: number,
+): number {
   let oldestShown: number | null = null;
   let newest: number | null = null;
   for (const [machineId, time] of readAt) {
     newest = newest === null ? time : Math.max(newest, time);
-    if (shown.has(machineId)) oldestShown = oldestShown === null ? time : Math.min(oldestShown, time);
+    if (!shown.has(machineId) || stale.has(machineId)) continue;
+    oldestShown = oldestShown === null ? time : Math.min(oldestShown, time);
   }
   return oldestShown ?? newest ?? now;
 }
@@ -667,7 +675,7 @@ export function buildContentState(
   });
   const agents = cutNames ? cutRowNames(rows) : rows;
   let content: LiveActivityContentState = {
-    updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
+    updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, stale, now)).toISOString(),
     counts,
     agents,
     moreCount: counted.length - agents.length,

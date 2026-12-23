@@ -263,7 +263,7 @@ public struct GhostexBoard: Hashable, Sendable {
   /// Every counted session per active state, also those without a row (a computer that sends no time). A session that
   /// finished longer ago than 2 minutes is not counted.
   public var counts: [GhostexSessionStatus: Int]
-  /// The data time: when the oldest summary behind the board was read.
+  /// The data time: when the oldest summary behind the board was read, without those of `staleComputers`.
   public var dataTime: Date
   /// The whole board is past its stale time.
   public var isStale: Bool
@@ -316,25 +316,28 @@ public struct GhostexBoard: Hashable, Sendable {
     }
   }
 
-  /// Approve/Deny pause: the data is old, or a computer's data is.
-  public var approvalsPaused: Bool { isStale || !staleComputers.isEmpty }
+  /// Something shown is old: the whole board, or the data of some computers. The footer then says when it was read.
+  public var showsOldData: Bool { isStale || !staleComputers.isEmpty }
 
-  /// An approval session shows whose Approve/Deny the app can offer (request, text and exact buttons from its own data).
-  public var hasAnswerableApproval: Bool { active.contains(where: \.hasLiveCard) }
+  /// An approval session shows whose Approve/Deny the app can offer (request, text and exact buttons from its own data)
+  /// and whose computer's data is current.
+  public var hasAnswerableApproval: Bool { active.contains { !$0.lastKnown && $0.hasLiveCard } }
 
   /// An approval session shows whose request the app cannot answer here: known only from a push (no request or no
   /// text in the app) or not answerable with exact buttons. Its Approve/Deny pause until the app has it (a lasting
   /// rule), which the footer says as the set's "Approvals paused", without a data time.
   public var hasHeldApproval: Bool { active.contains { $0.status == .approval && !$0.hasLiveCard } }
 
-  /// The footer of a paused or old board: "Updated 10:42", or "Laptop: Updated 10:24" when only some computers are old.
+  /// The footer of an old board: "Updated 10:42" with the oldest read, or "Laptop: Updated 10:24" when only some
+  /// computers are old.
   public var staleFooter: (host: String?, time: Date)? {
+    if isStale { return (nil, staleComputers.map(\.readAt).reduce(dataTime, min)) }
     if staleComputers.count == 1, let only = staleComputers.first { return (only.name, only.readAt) }
     if staleComputers.count > 1 {
       let names = staleComputers.map(\.name).sorted().joined(separator: ", ")
       return (names, staleComputers.map(\.readAt).min() ?? dataTime)
     }
-    return isStale ? (nil, dataTime) : nil
+    return nil
   }
 }
 
@@ -608,15 +611,18 @@ public struct GhostexBoardPlan: Hashable, Sendable {
   ) -> [GhostexBoardPage] {
     let active = board.active
     let idle = board.idle
-    // A card is offered only for an approval the app can answer (text known, exact buttons) on fresh data, on a surface
-    // that can run its buttons; any other approval stays a row with its own dot (the set's paused pattern). The
-    // "Terminal view" card stands in the same place under the same conditions, where the surface shows it.
+    // A card is offered only for an approval the app can answer (text known, exact buttons) on fresh data of its own
+    // computer, on a surface that can run its buttons; any other approval stays a row with its own dot (the set's paused
+    // pattern), so a computer that sleeps pauses only its own. The "Terminal view" card stands in the same place under
+    // the same conditions, where the surface shows it.
     let liveAllowed: Bool
     switch surface {
-    case .lock(let locked): liveAllowed = controls && !locked && !board.approvalsPaused
-    default: liveAllowed = controls && !board.approvalsPaused
+    case .lock(let locked): liveAllowed = controls && !locked && !board.isStale
+    default: liveAllowed = controls && !board.isStale
     }
-    let cards = liveAllowed ? active.filter { $0.hasLiveCard || (terminalCards && $0.hasTerminalCard) } : []
+    let cards = active.filter {
+      liveAllowed && !$0.lastKnown && ($0.hasLiveCard || (terminalCards && $0.hasTerminalCard))
+    }
     let rest = active.filter { session in !cards.contains(session) }
     // Sessions are counted that have no row (ids the app cannot open): the widgets keep their counts, never "No agent".
     let counted = !board.countList.isEmpty

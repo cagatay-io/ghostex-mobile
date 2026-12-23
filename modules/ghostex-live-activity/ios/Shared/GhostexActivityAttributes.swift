@@ -173,7 +173,7 @@ public struct GhostexActivityRow: Codable, Hashable, Sendable {
 }
 
 public struct GhostexActivityContent: Codable, Hashable, Sendable {
-  /// The data time: when the oldest summary behind this content was read from its computer.
+  /// The data time: when the oldest summary behind this content was read, without those of `staleComputers`.
   public var updatedAt: Date
   /// Every working and waiting agent, also those without a row (finished excluded).
   public var counts: GhostexActivityCounts
