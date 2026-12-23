@@ -42,25 +42,8 @@ export function unansweredDialCode(error: unknown): string | null {
   return typeof code === 'string' && UNANSWERED_CODES.has(code) ? code : null;
 }
 
-/** Computers one extra dial may go out to inside their wait (`dialWithinWait`). */
-const extraDials = new Set<string>();
-
-/**
- * Runs `dial`, whose one dial may go out although `machineId` waits. Without an answer the wait goes on as it was, so
- * everything else dials again exactly when it would have.
- */
-export async function dialWithinWait(machineId: string, dial: () => Promise<void>): Promise<void> {
-  extraDials.add(machineId);
-  try {
-    await dial();
-  } finally {
-    extraDials.delete(machineId);
-  }
-}
-
 /** A dial to `machineId` got no answer; `note` ends the log line ("; Tailscale off on this phone"). */
 export function noteDialFailure(machineId: string, code: string, message: string, note = ''): void {
-  if (extraDials.has(machineId) && dialWaitMs(machineId) > 0) return;
   const failures = (backoffs.get(machineId)?.failures ?? 0) + 1;
   const step = failures - QUICK_FAILURES; // 0 at the second failure
   const wait = step < 0 ? 0 : DIAL_BACKOFF_STEPS_MS[Math.min(step, DIAL_BACKOFF_STEPS_MS.length - 1)]!;
@@ -94,6 +77,6 @@ export function dialWaitMs(machineId: string, now = Date.now()): number {
 /** The error a caller gets while `machineId` waits: the last dial's own failure, so it reads as it did. */
 export function dialWaitError(machineId: string): Error | null {
   const backoff = backoffs.get(machineId);
-  if (backoff === undefined || dialWaitMs(machineId) === 0 || extraDials.has(machineId)) return null;
+  if (backoff === undefined || dialWaitMs(machineId) === 0) return null;
   return Object.assign(new Error(backoff.message), { code: backoff.code });
 }

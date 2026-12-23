@@ -26,7 +26,7 @@ import { MAX_ADMISSION_WAIT_MS, withCommandChannel } from './channelBudget';
 import { resetAfterAbandonedUpload } from './channelPressure';
 import { localFile, OwnUploadError } from './commands';
 import { ensureConnected } from './connection';
-import { dialWaitMs, dialWithinWait } from './dialBackoff';
+import { dialWaitMs } from './dialBackoff';
 import { beginLinkTransfer, noteLinkProgress } from './linkActivity';
 import { RECEIVE_EXIT, receiveCommand, receivedState, type ReceiveCommand, type ReceiveFolder } from './posixReceive';
 import { mayRecoverConnection } from './stallWatch';
@@ -49,10 +49,12 @@ const NO_PROGRESS_MS = 60_000;
  * After this long with nothing confirmed the upload dials once by itself, inside the wait after unanswered dials
  * (`dialBackoff.ts`), which would outlast it. Until then it only looks whether the connection is back: dials of its own
  * would use up the two quick ones and leave the whole app waiting longer than without an upload. Once per silence, for
- * the reason given there; this late because a dial to a silent computer runs for 20 s and connects when it comes back
- * meanwhile.
+ * the reason given there; this late because a dial to a silent computer runs for `DIAL_RUNS_MS` and connects when it
+ * comes back meanwhile.
  */
 const OWN_DIAL_MS = 45_000;
+/** What must be left of the wait: a dial still running at its end would stand in for the app's own next one. */
+const DIAL_RUNS_MS = 20_000;
 const RETRY_MS = 500;
 /** A receiver on the computer that holds the state this long is replaced. */
 const STEAL_AFTER_MS = 5_000;
@@ -427,11 +429,12 @@ class PieceUpload {
     }
     this.linked = false;
     const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
-    if (!this.mayDialNow || dialWaitMs(machineId) === 0 || machine === undefined || !mayRecoverConnection(machineId)) {
+    const room = dialWaitMs(machineId) >= DIAL_RUNS_MS;
+    if (!this.mayDialNow || !room || machine === undefined || !mayRecoverConnection(machineId)) {
       throw connectionGone(machineId);
     }
     this.mayDialNow = false;
-    await dialWithinWait(machineId, () => ensureConnected(machine, { reason: 'sending a file' }));
+    await ensureConnected(machine, { withinWait: true, reason: 'sending a file' });
     this.linked = true;
   }
 

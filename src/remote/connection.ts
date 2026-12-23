@@ -46,12 +46,19 @@ import {
   type StallCheckOutcome,
 } from './stallWatch';
 import { channelSnapshot } from './channelPressure';
-import { clearDialBackoff, dialWaitError, noteDialFailure, noteDialSuccess, unansweredDialCode } from './dialBackoff';
+import {
+  clearDialBackoff,
+  dialWaitError,
+  dialWaitMs,
+  noteDialFailure,
+  noteDialSuccess,
+  unansweredDialCode,
+} from './dialBackoff';
 import { noteConnected } from './connectionTrace';
 import { refuseWhileTailscaleOff, tailscaleOffFor, tailscaleOffNote } from './tailscaleOff';
 import { whereTheAppIs } from '../app/foregroundClock';
 
-type Attempt = { promise: Promise<void>; reset: boolean; verify: boolean; dialed: boolean };
+type Attempt = { promise: Promise<void>; reset: boolean; verify: boolean; dialed: boolean; withinWait: boolean };
 const attempts = new Map<string, Attempt>();
 const revisions = new Map<string, number>();
 /** Machines whose SSH connection this JS run has already initiated a dial for (not inherited from before an OTA reload). */
@@ -180,6 +187,11 @@ export function ensureConnected(
     reason?: string;
     /** The person asked for this: it dials even while the computer waits after unanswered dials (dialBackoff.ts). */
     dialNow?: boolean;
+    /**
+     * One dial inside that wait, for an upload that would end before it (`posixUpload.ts`). It changes nothing for
+     * anyone else: without an answer the wait goes on as it was, and other callers meanwhile get the wait's answer.
+     */
+    withinWait?: boolean;
   } = {},
 ): Promise<void> {
   // A Cloud Box has no SSH: its chat link reaches it through `cloudBoxes/boxLink.ts`.
@@ -188,6 +200,14 @@ export function ensureConnected(
   if (options.reset === true || options.dialNow === true)
     clearDialBackoff(machine.id, options.reason ?? 'asked by the person');
   const existing = attempts.get(machine.id);
+  const refused = existing?.withinWait === true ? dialWaitError(machine.id) : null;
+  if (existing !== undefined && refused !== null) {
+    // Joined to that dial, the reconnect ladder would start its next delay only when it ends, and connect later.
+    return GhostexNative.isConnected(machine.id).then((connected) => {
+      if (!connected) throw refused;
+      return existing.promise;
+    });
+  }
   if (existing && (!options.reset || existing.reset)) {
     return options.verify && !existing.verify && !existing.reset
       ? existing.promise.then(() =>
@@ -235,6 +255,7 @@ export function ensureConnected(
     reset: options.reset === true,
     verify: options.verify === true,
     dialed: false,
+    withinWait: options.withinWait === true,
   };
   const dialing = (async () => {
     let replaceExisting = options.reset === true;
@@ -294,7 +315,7 @@ export function ensureConnected(
     }
     // A computer that did not answer its last dials is not dialled again before its wait ends (dialBackoff.ts).
     const waiting = dialWaitError(machine.id);
-    if (waiting !== null) throw waiting;
+    if (waiting !== null && !attempt.withinWait) throw waiting;
     const dialStartedAt = Date.now();
     if (replaceExisting) {
       if (await GhostexNative.isConnected(machine.id).catch(() => false)) {
@@ -316,7 +337,8 @@ export function ensureConnected(
       await dial(machine, config, epoch, steps, assertKept);
     } catch (error) {
       const code = unansweredDialCode(error);
-      if (code !== null && samePairing(machine.id, epoch)) {
+      const unnoticed = attempt.withinWait && dialWaitMs(machine.id) > 0;
+      if (code !== null && !unnoticed && samePairing(machine.id, epoch)) {
         noteDialFailure(
           machine.id,
           code,
