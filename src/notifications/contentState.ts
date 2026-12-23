@@ -152,6 +152,11 @@ export type LiveActivityContentState = {
   /** Every counted agent per state of the set (zeros left out), beside `counts` for older builds. */
   statusCounts?: Partial<Record<Exclude<BoardStatus, 'idle'>, number>>;
   staleComputers?: StaleComputer[];
+  /**
+   * For each agent in `moreCount` that finished: how many whole seconds after `updatedAt` its 2 minutes end. From then on
+   * it is in no number any more, also without new content. Absent without one; an older build does not read it.
+   */
+  hiddenFinishedUntil?: number[];
 };
 
 /** One computer's summary as the inventory store holds it. */
@@ -496,13 +501,21 @@ export function dataTimeOf(readAt: ReadonlyMap<string, number>, shown: ReadonlyS
   return oldestShown ?? newest ?? now;
 }
 
+/** `content` with one more finished agent without a row, which counts until `until` (epoch ms). */
+function withHiddenFinish(content: LiveActivityContentState, until: number): LiveActivityContentState {
+  const seconds = Math.ceil((until - Date.parse(content.updatedAt)) / 1000);
+  return { ...content, hiddenFinishedUntil: [...(content.hiddenFinishedUntil ?? []), seconds] };
+}
+
 /** `content` within `MAX_CONTENT_BYTES`: rows go from the end into `moreCount`. */
 function fitContentState(content: LiveActivityContentState): LiveActivityContentState {
-  const fitted = { ...content, agents: [...content.agents] };
+  let fitted = content;
   const encoder = new TextEncoder();
   while (fitted.agents.length > 0 && encoder.encode(JSON.stringify(fitted)).length > MAX_CONTENT_BYTES) {
-    fitted.agents.pop();
-    fitted.moreCount += 1;
+    const dropped = fitted.agents[fitted.agents.length - 1];
+    fitted = { ...fitted, agents: fitted.agents.slice(0, -1), moreCount: fitted.moreCount + 1 };
+    if (dropped.status === 'finished' && dropped.expiresAt !== undefined)
+      fitted = withHiddenFinish(fitted, Date.parse(dropped.expiresAt));
   }
   return fitted;
 }
@@ -634,26 +647,26 @@ export function buildContentState(
     statusCounts[status] = (statusCounts[status] ?? 0) + 1;
     counted.push(candidate);
   }
-  const rows = counted
+  const withRow = counted
     .flatMap((candidate) => (candidate.shown === null ? [] : [candidate.shown]))
     .sort(compareShown)
-    .slice(0, MAX_ACTIVITY_ROWS)
-    .map((shown): LiveActivityRow => {
-      const row: LiveActivityRow = {
-        ...shown.row,
-        agentName: leadingName(shown, showSessionNames),
-        project: hideProjectNames ? '' : shown.row.project,
-      };
-      const name = machinesWithRows > 1 ? truncateName(computerName(row.target.machineId)) : '';
-      if (name.length > 0) row.computer = name;
-      const entry =
-        row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
-      Object.assign(row, approvalFields(entry));
-      if (stale.has(row.target.machineId)) row.lastKnown = true;
-      return row;
-    });
+    .slice(0, MAX_ACTIVITY_ROWS);
+  const rows = withRow.map((shown): LiveActivityRow => {
+    const row: LiveActivityRow = {
+      ...shown.row,
+      agentName: leadingName(shown, showSessionNames),
+      project: hideProjectNames ? '' : shown.row.project,
+    };
+    const name = machinesWithRows > 1 ? truncateName(computerName(row.target.machineId)) : '';
+    if (name.length > 0) row.computer = name;
+    const entry =
+      row.status === 'approval' ? approvals.get(approvalKey(row.target.machineId, row.target.sessionId)) : undefined;
+    Object.assign(row, approvalFields(entry));
+    if (stale.has(row.target.machineId)) row.lastKnown = true;
+    return row;
+  });
   const agents = cutNames ? cutRowNames(rows) : rows;
-  const content: LiveActivityContentState = {
+  let content: LiveActivityContentState = {
     updatedAt: new Date(dataTimeOf(machinesRead, machinesShown, now)).toISOString(),
     counts,
     agents,
@@ -665,6 +678,12 @@ export function buildContentState(
       name: truncateName(computerName(machineId)),
       readAt: new Date(machinesRead.get(machineId) ?? now).toISOString(),
     }));
+  }
+  for (const candidate of counted) {
+    // One whose last message needs the user counts as waiting and has no such end.
+    if (candidate.state !== 'finished' || candidate.status !== 'finished') continue;
+    if (candidate.shown !== null && withRow.includes(candidate.shown)) continue;
+    content = withHiddenFinish(content, candidate.finishedAt + FINISHED_ROW_MS);
   }
   return cutNames ? fitContentState(content) : content;
 }

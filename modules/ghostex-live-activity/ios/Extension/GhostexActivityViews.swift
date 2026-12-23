@@ -40,9 +40,8 @@ extension GhostexActivityContent {
   /// drawn on the Lock Screen or in the island. The header counts stay the
   /// content's: `counts` leave finished agents out; `statusCounts` count them under `finished`, so each finished row
   /// past its window is taken out of there again. `moreCount` (rows the producer cut for the 4 KB limit or could not give a row) stays on the board, so the
-  /// last list page names them ("+N more"). The expiry applies only to finished rows the content carries: a finished
-  /// agent the producer already cut into `moreCount`, or counted without a row, has no `expiresAt` here, so "+N more"
-  /// and the app's counts keep it until new content arrives.
+  /// last list page names them ("+N more"). A finished agent among them leaves both numbers at its time in
+  /// `hiddenFinishedUntil`; a computer's content has no such times, so its numbers keep it until new content arrives.
   func board(isStale: Bool, now: Date) -> GhostexBoard {
     var expired = 0
     let sessions = agents.map { row -> GhostexBoardSession in
@@ -72,12 +71,13 @@ extension GhostexActivityContent {
         until: until, lastKnown: row.lastKnown ?? false, approval: status == .approval ? approval : nil,
         answerInTerminal: status == .approval && row.answerInTerminal == true, answer: tapped?.shown(at: now))
     }
+    let hiddenExpired = (hiddenFinishedUntil ?? []).filter { updatedAt.addingTimeInterval(TimeInterval($0)) <= now }.count
     var counts: [GhostexSessionStatus: Int] = [:]
     if let statusCounts {
       for status in GhostexSessionStatus.allCases where status.isActive {
         counts[status] = max(0, statusCounts[status.rawValue] ?? 0)
       }
-      counts[.finished] = max(0, (counts[.finished] ?? 0) - expired)
+      counts[.finished] = max(0, (counts[.finished] ?? 0) - expired - hiddenExpired)
     } else {
       counts[.working] = self.counts.working
       counts[.waiting] = self.counts.waiting
@@ -85,7 +85,7 @@ extension GhostexActivityContent {
     return GhostexBoard(
       sessions: sessions, counts: counts, dataTime: updatedAt, isStale: isStale,
       staleComputers: (staleComputers ?? []).map { GhostexStaleComputer(name: $0.name, readAt: $0.readAt) },
-      moreCount: moreCount)
+      moreCount: moreCount - hiddenExpired)
   }
 
   /// The board an activity's view draws: judged at the moment it is drawn (`Date()`), never at the content's data time,

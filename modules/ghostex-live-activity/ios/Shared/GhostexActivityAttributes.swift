@@ -189,6 +189,9 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   public var statusCounts: [String: Int]?
   /// The computers whose data is old while others are current: the footer names them.
   public var staleComputers: [GhostexActivityStaleComputer]?
+  /// For each agent in `moreCount` that finished: how many whole seconds after `updatedAt` its 2 minutes end. Absent
+  /// without one and from a computer, which does not send it.
+  public var hiddenFinishedUntil: [Int]?
   /// Where the pager stands; absent shows the first page. The app keeps it across its own updates only while nothing
   /// but times changed (`GhostexActivityWrites.content(_:keepingPlaceOf:)`); a computer's push carries none, and the
   /// `page` number an earlier version wrote is not read.
@@ -200,8 +203,9 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   public init(
     updatedAt: Date, counts: GhostexActivityCounts, agents: [GhostexActivityRow], moreCount: Int,
     statusCounts: [String: Int]? = nil, staleComputers: [GhostexActivityStaleComputer]? = nil,
-    place: GhostexActivityPlace? = nil, answers: [GhostexActivityAnswer]? = nil
+    hiddenFinishedUntil: [Int]? = nil, place: GhostexActivityPlace? = nil, answers: [GhostexActivityAnswer]? = nil
   ) {
+    self.hiddenFinishedUntil = hiddenFinishedUntil
     self.answers = answers
     self.updatedAt = updatedAt
     self.counts = counts
@@ -213,7 +217,8 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case updatedAt, counts, agents, moreAgents, moreCount, hiddenCount, statusCounts, staleComputers, place, answers
+    case updatedAt, counts, agents, moreAgents, moreCount, hiddenCount, statusCounts, staleComputers
+    case hiddenFinishedUntil, place, answers
   }
 
   /// Reads a computer's `moreAgents` (the rows after its first four) after `agents`, and hides only the candidates
@@ -230,6 +235,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     moreCount = max(0, try hidden ?? (container.decodeIfPresent(Int.self, forKey: .moreCount) ?? 0) - more.count)
     statusCounts = try container.decodeIfPresent([String: Int].self, forKey: .statusCounts)
     staleComputers = try container.decodeIfPresent([GhostexActivityStaleComputer].self, forKey: .staleComputers)
+    hiddenFinishedUntil = try container.decodeIfPresent([Int].self, forKey: .hiddenFinishedUntil)
     place = try container.decodeIfPresent(GhostexActivityPlace.self, forKey: .place)
     answers = try container.decodeIfPresent([GhostexActivityAnswer].self, forKey: .answers)
   }
@@ -242,6 +248,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
     try container.encode(moreCount, forKey: .moreCount)
     try container.encodeIfPresent(statusCounts, forKey: .statusCounts)
     try container.encodeIfPresent(staleComputers, forKey: .staleComputers)
+    try container.encodeIfPresent(hiddenFinishedUntil, forKey: .hiddenFinishedUntil)
     try container.encodeIfPresent(place, forKey: .place)
     try container.encodeIfPresent(answers, forKey: .answers)
   }
@@ -272,6 +279,11 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
       guard !content.agents.isEmpty else { throw ActivityContentTooLarge(budget: budget) }
       let dropped = content.agents.removeLast()
       if dropped.status != "idle" { content.moreCount += 1 }
+      // One whose last message needs the user is "waiting" and keeps counting.
+      if dropped.status ?? dropped.state.rawValue == "finished", let expiresAt = dropped.expiresAt {
+        let seconds = Int(expiresAt.timeIntervalSince(updatedAt).rounded(.up))
+        content.hiddenFinishedUntil = (content.hiddenFinishedUntil ?? []) + [seconds]
+      }
     }
     return content
   }
@@ -334,6 +346,7 @@ public struct GhostexActivityContent: Codable, Hashable, Sendable {
   private var withoutTimes: Self {
     var content = self
     content.updatedAt = .distantPast
+    content.hiddenFinishedUntil = nil
     content.place = nil
     content.answers = nil
     content.agents = agents.map { row in
