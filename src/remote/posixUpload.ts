@@ -1,0 +1,452 @@
+/**
+ * The iPhone's side of an upload to a Mac or Linux computer: the file goes in pieces, each one command fed base64 on
+ * its stdin (`posixReceive.ts` is the computer's side), over the exec-with-input route the uploads to Windows take.
+ *
+ * Why not the native upload: it is one long transfer that tells JavaScript nothing until it ends. So it had to be given
+ * up by the clock (ten minutes, too short for a large file on a slow line), it could not go on after a drop, it held a
+ * command slot all along, and it read the whole file into memory. In pieces:
+ * - Only what the computer confirmed counts. After a missing answer the phone first asks how much is there and goes on
+ *   from that, so a drop costs one piece at most.
+ * - It is given up once nothing was confirmed for 60 s with the app in front, however long the whole file takes.
+ * - The slot is free between two pieces, so the sessions list and messages get their turn.
+ * - Each piece is a heavy transfer of its own (`linkActivity.ts`), so a connection that stopped answering is found and
+ *   replaced by the stall watch as it is for any other command.
+ * - It belongs to the pairing the user picked the file under: once the computer is paired again, nothing more goes out.
+ */
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FileMode, type FileHandle } from 'expo-file-system';
+
+import { GhostexNative, type ExecResult } from '../../modules/ghostex-native/src';
+import { logAppEvent } from '../app/appLog';
+import { inFrontCountdown, isInFront } from '../app/foregroundClock';
+import { keepScreenOn } from '../app/keepScreenOn';
+import { onPairingChanged, samePairing } from '../machines/pairingEpoch';
+import { enabledMachines, useMachinesStore } from '../machines/store';
+import { MAX_ADMISSION_WAIT_MS, withCommandChannel } from './channelBudget';
+import { resetAfterAbandonedUpload } from './channelPressure';
+import { localFile, OwnUploadError } from './commands';
+import { ensureConnected } from './connection';
+import { beginLinkTransfer, noteLinkProgress } from './linkActivity';
+import { RECEIVE_EXIT, receiveCommand, receivedState, type ReceiveCommand, type ReceiveFolder } from './posixReceive';
+import { mayRecoverConnection } from './stallWatch';
+import { base64Bytes } from './windowsUpload';
+
+/** The first piece; with a larger one a very slow line was lost before the first answer. */
+const FIRST_PIECE_BYTES = 16 * 1024;
+/** The largest piece, which also bounds the memory an upload takes. */
+const MAX_PIECE_BYTES = 1024 * 1024;
+const MIN_PIECE_BYTES = 1024;
+/** The largest piece after one that got no answer. */
+const PIECE_AFTER_FAILURE_BYTES = 8 * 1024;
+/** Pieces are sized to take about this long, well inside `COMMAND_DEADLINE_MS`. */
+const PIECE_TARGET_MS = 4_000;
+/** How long one command may take; also how long a quiet link may stay unjudged (`TRANSFER_SILENCE_MS`). */
+const COMMAND_DEADLINE_MS = 15_000;
+/** An upload is given up after this long in front with nothing confirmed. */
+const NO_PROGRESS_MS = 60_000;
+/**
+ * After this long with nothing confirmed the upload dials once by itself (`dialNow`), past the wait after unanswered
+ * dials: sending a file is among the things that may (`dialBackoff.ts`). Once per silence and no more, for the reason
+ * given there; this late because a dial to a silent computer runs for 20 s and connects when it comes back meanwhile.
+ */
+const OWN_DIAL_MS = 45_000;
+const RETRY_MS = 500;
+/** A receiver on the computer that holds the state this long is replaced. */
+const STEAL_AFTER_MS = 5_000;
+/** A file up to this size goes past a larger one; larger ones to the same computer wait for each other. */
+const SMALL_FILE_BYTES = 10_000_000;
+
+const FILE_GONE = 'the file is no longer on this phone';
+
+export type FileInPieces = {
+  machineId: string;
+  /** The entry's pairing when the user picked the file (`pairingEpoch`). */
+  epoch: number;
+  localPath: string;
+  folder: ReceiveFolder;
+  /** The file's name on the computer is `<head><tail>`, both made of `[A-Za-z0-9._-]`. */
+  head: string;
+  tail: string;
+};
+
+/** The computer could not make the file's folder or name; `stderr` is its reason. */
+export class NoRoomError extends Error {
+  constructor(readonly stderr: string) {
+    super(stderr.length > 0 ? stderr : 'Remote path creation failed.');
+    this.name = 'NoRoomError';
+  }
+}
+
+/** The first piece's command did not run as POSIX sh runs it: the computer may no longer be a Mac or Linux one. */
+export class NotReceivedError extends Error {}
+
+/** The native layer's own error for a computer that has no connection. */
+export function connectionGone(machineId: string): Error {
+  return Object.assign(new Error(`No connection for machine ${machineId}`), { code: 'E_NOT_CONNECTED' });
+}
+
+/** The computer ended the transfer; in the native upload's words, so every reader of its errors knows it. */
+export function uploadRefused(exitCode: number): Error {
+  return Object.assign(new Error(`Upload failed with exit status ${exitCode}`), { code: 'E_SFTP_FAILED' });
+}
+
+const randomHex = (bytes: number): string =>
+  Array.from({ length: bytes * 2 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+
+// ---- what this phone began and did not finish ------------------------------------------------------------------------
+
+/*
+ * Every upload is noted before its first piece, as `<folder>:<id>`, and stays noted until its computer confirmed that
+ * its hidden folder is gone, also over an end of the app. The next upload to that computer hands the notes over and the
+ * computer clears them away. One that is still under way is never handed over. The notes outlast a new pairing, which
+ * is mostly the same computer again; on another one a random id meets nothing.
+ */
+const UNFINISHED_KEY = 'uploads.unfinished.v1';
+const UNFINISHED_KEPT = 20;
+const UNFINISHED_NOTE = /^[ift]:[0-9a-f]{32}$/u;
+const underWay = new Set<string>();
+let unfinished: Promise<Map<string, string[]>> | null = null;
+
+function loadUnfinished(): Promise<Map<string, string[]>> {
+  unfinished ??= AsyncStorage.getItem(UNFINISHED_KEY)
+    .then((raw) => {
+      const stored: unknown = raw === null ? null : JSON.parse(raw);
+      const notes = new Map<string, string[]>();
+      if (typeof stored !== 'object' || stored === null) return notes;
+      for (const [machineId, list] of Object.entries(stored)) {
+        if (!Array.isArray(list)) continue;
+        // They go into a command, so nothing but what was written here is taken back.
+        notes.set(
+          machineId,
+          list.filter((note): note is string => typeof note === 'string' && UNFINISHED_NOTE.test(note)),
+        );
+      }
+      return notes;
+    })
+    .catch(() => new Map<string, string[]>());
+  return unfinished;
+}
+
+async function changeUnfinished(machineId: string, change: (notes: string[]) => string[]): Promise<void> {
+  const all = await loadUnfinished();
+  all.set(machineId, change(all.get(machineId) ?? []).slice(-UNFINISHED_KEPT));
+  await AsyncStorage.setItem(UNFINISHED_KEY, JSON.stringify(Object.fromEntries(all))).catch(() => undefined);
+}
+
+// ---- whose turn it is ------------------------------------------------------------------------------------------------
+
+const lanes = new Map<string, Promise<unknown>>();
+
+/** A place in `lane`'s queue: `turn` settles once every upload before it has left. */
+function queueIn(lane: string): { turn: Promise<unknown>; leave: () => void } {
+  const turn = lanes.get(lane) ?? Promise.resolve();
+  let leave!: () => void;
+  const left = new Promise<void>((resolve) => {
+    leave = resolve;
+  });
+  const next = turn.then(() => left);
+  lanes.set(lane, next);
+  void next.then(() => {
+    if (lanes.get(lane) === next) lanes.delete(lane);
+  });
+  return { turn, leave };
+}
+
+// ---- one upload ------------------------------------------------------------------------------------------------------
+
+/** Sends the file and answers its path on the computer; it is there whole or not at all. */
+export function sendFileInPieces(file: FileInPieces): Promise<string> {
+  return new PieceUpload(file).run();
+}
+
+class PieceUpload {
+  private readonly id = randomHex(16);
+  private readonly note: string;
+  /** Rejects when the upload ends before the file is whole; every wait below ends with it. */
+  private readonly ended: Promise<never>;
+  private fail!: (error: Error) => void;
+  private over = false;
+
+  private size = 0;
+  private confirmed = 0;
+  private piece = FIRST_PIECE_BYTES;
+  /** When the latest piece left the phone. */
+  private sentAt = 0;
+  /** Earlier uploads the first piece's command clears away. */
+  private dead: string[] = [];
+  /** Since when another receiver holds the state on the computer. */
+  private busySince: number | null = null;
+
+  /** Whether the connection was there when it was last looked at. */
+  private linked = true;
+  private mayDialNow = false;
+  private stopLimits: () => void = () => undefined;
+  /** Whether the latest command left the phone, and how many are still running natively. */
+  private left = false;
+  private running = 0;
+  private endTransfer: (delivered: boolean) => void = () => undefined;
+
+  constructor(private readonly file: FileInPieces) {
+    this.note = `${file.folder}:${this.id}`;
+    this.ended = new Promise<never>((_, reject) => {
+      this.fail = reject;
+    });
+    this.ended.catch(() => undefined);
+  }
+
+  async run(): Promise<string> {
+    const { machineId, epoch } = this.file;
+    if (!samePairing(machineId, epoch)) throw connectionGone(machineId);
+    const source = localFile(this.file.localPath);
+    if (source === null) throw new OwnUploadError('other', FILE_GONE);
+    const stopListening = onPairingChanged((changed) => {
+      if (changed === machineId) this.end(connectionGone(machineId));
+    });
+    const place = queueIn(`${machineId} ${source.size > SMALL_FILE_BYTES ? 'large' : 'small'}`);
+    keepScreenOn(this, true);
+    try {
+      await this.orEnd(place.turn);
+      if (!source.exists) throw new OwnUploadError('other', FILE_GONE);
+      const handle = source.open(FileMode.ReadOnly);
+      try {
+        return await this.sendPieces(handle);
+      } finally {
+        handle.close();
+      }
+    } finally {
+      this.over = true;
+      this.stopLimits();
+      stopListening();
+      keepScreenOn(this, false);
+      place.leave();
+      if (underWay.delete(this.note)) this.clearAway();
+    }
+  }
+
+  private end(error: Error): void {
+    if (this.over) return;
+    this.over = true;
+    this.fail(error);
+  }
+
+  /** `work`, unless the upload ends first. */
+  private orEnd<T>(work: Promise<T>): Promise<T> {
+    return Promise.race([this.ended, work]);
+  }
+
+  private pause(ms: number): Promise<void> {
+    return this.orEnd(new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  }
+
+  /** The computer confirmed something: the time without progress starts over. */
+  private restartLimits(): void {
+    this.stopLimits();
+    this.mayDialNow = false;
+    const stopGivingUp = inFrontCountdown(NO_PROGRESS_MS, () =>
+      this.end(
+        this.linked
+          ? new OwnUploadError('noProgress', 'it made no progress for 60 seconds')
+          : connectionGone(this.file.machineId),
+      ),
+    );
+    const stopDialing = inFrontCountdown(OWN_DIAL_MS, () => {
+      this.mayDialNow = true;
+    });
+    this.stopLimits = () => {
+      stopGivingUp();
+      stopDialing();
+    };
+  }
+
+  private async sendPieces(handle: FileHandle): Promise<string> {
+    const { machineId } = this.file;
+    // Not `File.size`, which is 0 for a file that cannot be read.
+    if (handle.size === null) throw new OwnUploadError('other', FILE_GONE);
+    this.size = handle.size;
+    this.restartLimits();
+    underWay.add(this.note);
+    await this.orEnd(changeUnfinished(machineId, (notes) => [...notes, this.note]));
+
+    /** The last piece got no answer, so the computer is asked how much is there before anything else is sent. */
+    let asking = false;
+    for (;;) {
+      const attempt = randomHex(8);
+      const count = asking ? 0 : Math.min(this.piece, this.size - this.confirmed);
+      let input = '';
+      if (!asking) {
+        if (this.confirmed === 0) {
+          const notes = (await loadUnfinished()).get(machineId) ?? [];
+          this.dead = notes.filter((note) => !underWay.has(note));
+        }
+        input = `${attempt}\n${await this.read(handle, count)}`;
+      }
+
+      let result: ExecResult;
+      try {
+        result = await this.ask(asking ? 'state' : 'put', attempt, input);
+      } catch (error) {
+        // A command that never left the phone changed nothing: it goes again as it was.
+        if (!asking && this.left) {
+          this.logStop(`piece of ${kilobytes(count)} got no answer (${String(error).slice(0, 80)})`);
+          this.piece = pieceOf(Math.min(PIECE_AFTER_FAILURE_BYTES, count / 4));
+          asking = true;
+        }
+        await this.reconnect();
+        continue;
+      }
+
+      const { exitCode } = result;
+      if (exitCode === RECEIVE_EXIT.busy) {
+        this.busySince ??= performance.now();
+        asking = true;
+        await this.pause(RETRY_MS);
+        continue;
+      }
+      if (exitCode === RECEIVE_EXIT.gone && this.confirmed === 0) {
+        // The first piece never got there.
+        asking = false;
+        continue;
+      }
+      if (exitCode === RECEIVE_EXIT.gone || exitCode === RECEIVE_EXIT.damaged) {
+        this.logStop(`exit ${exitCode}`);
+        throw new OwnUploadError('other', 'only part of the file arrived');
+      }
+      if (exitCode === RECEIVE_EXIT.noRoom) throw new NoRoomError(result.stderr.trim());
+      if (exitCode === RECEIVE_EXIT.notWritten) throw uploadRefused(exitCode);
+      const state = exitCode === 0 ? receivedState(result) : null;
+      if (state === null) {
+        if (!asking && this.confirmed === 0) throw new NotReceivedError(`exit ${exitCode}`);
+        // The command ended without its answer (the computer could not start it): what is there is asked again.
+        this.logStop(`exit ${exitCode} without an answer`);
+        asking = true;
+        await this.reconnect();
+        continue;
+      }
+
+      this.busySince = null;
+      if (this.dead.length > 0) {
+        const cleared = new Set(this.dead);
+        this.dead = [];
+        void changeUnfinished(machineId, (notes) => notes.filter((note) => !cleared.has(note)));
+      }
+      const gained = state.length - this.confirmed;
+      if (gained > 0) {
+        this.confirmed = state.length;
+        this.restartLimits();
+      }
+      if (state.path !== null) return this.orEnd(Promise.resolve(state.path));
+      // A full disk can end a piece without an error.
+      if (!asking && gained <= 0) throw uploadRefused(exitCode);
+      if (gained > 0) {
+        // After an unanswered piece: that much of it fitted into the time since it was sent.
+        const perMs = gained / Math.max(asking ? 1_000 : 50, performance.now() - this.sentAt);
+        this.piece = pieceOf(Math.min(asking ? MAX_PIECE_BYTES : count * 4, perMs * PIECE_TARGET_MS));
+      }
+      asking = false;
+    }
+  }
+
+  /** `count` bytes of the file from the confirmed length on, as base64. */
+  private async read(handle: FileHandle, count: number): Promise<string> {
+    if (count === 0) return '';
+    handle.offset = this.confirmed;
+    const bytes = await handle.readBytes(count);
+    if (bytes.length !== count) throw new OwnUploadError('other', FILE_GONE);
+    return base64Bytes(bytes);
+  }
+
+  /** Runs one command of this upload; ends early when the upload does. */
+  private async ask(verb: 'put' | 'state', attempt: string, input: string): Promise<ExecResult> {
+    this.left = false;
+    try {
+      const result = await this.orEnd(this.command(verb, attempt, input));
+      noteLinkProgress(this.file.machineId);
+      return result;
+    } finally {
+      this.endTransfer(false);
+    }
+  }
+
+  private command(verb: ReceiveCommand['verb'], attempt: string, input: string): Promise<ExecResult> {
+    const { machineId, epoch, folder, head, tail } = this.file;
+    return withCommandChannel(machineId, MAX_ADMISSION_WAIT_MS, () => {
+      // Asked again here, right before the native call: this may have waited for its slot.
+      if (!samePairing(machineId, epoch) || (this.over && verb !== 'drop')) throw connectionGone(machineId);
+      this.left = true;
+      if (verb === 'put') {
+        this.sentAt = performance.now();
+        this.endTransfer = beginLinkTransfer(machineId, COMMAND_DEADLINE_MS);
+      }
+      const command = receiveCommand({
+        verb,
+        id: this.id,
+        attempt,
+        folder,
+        offset: this.confirmed,
+        size: this.size,
+        head,
+        tail,
+        dead: this.dead,
+        steal: this.busySince !== null && performance.now() - this.busySince > STEAL_AFTER_MS,
+      });
+      this.running += 1;
+      return GhostexNative.execWithInput(machineId, command, input, COMMAND_DEADLINE_MS).finally(() => {
+        this.running -= 1;
+      });
+    });
+  }
+
+  /** Waits until the app is in front and the connection is there, dialling as the phone's recovery rules allow. */
+  private async reconnect(): Promise<void> {
+    for (;;) {
+      await this.pause(RETRY_MS);
+      if (!isInFront()) continue;
+      try {
+        await this.orEnd(this.connect());
+        return;
+      } catch {
+        // Tried again until the time without progress is up, which ends the pause above.
+      }
+    }
+  }
+
+  private async connect(): Promise<void> {
+    const { machineId } = this.file;
+    if (!(await GhostexNative.isConnected(machineId))) {
+      this.linked = false;
+      const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
+      if (machine === undefined || !mayRecoverConnection(machineId)) throw connectionGone(machineId);
+      const dialNow = this.mayDialNow;
+      this.mayDialNow = false;
+      await ensureConnected(machine, { reason: 'sending a file', dialNow });
+      this.logStop('connected again, going on');
+    }
+    this.linked = true;
+  }
+
+  /** Removes the hidden folder: what is left of a failed upload, or of a finished one, whose file has its name. */
+  private clearAway(): void {
+    const { machineId } = this.file;
+    if (this.running > 0) {
+      // The computer does not answer: the next upload clears it away, and only a new connection frees the slot.
+      if (samePairing(machineId, this.file.epoch)) void resetAfterAbandonedUpload(machineId);
+      return;
+    }
+    void this.command('drop', randomHex(8), '')
+      .then(async ({ exitCode }) => {
+        if (exitCode === 0) await changeUnfinished(machineId, (notes) => notes.filter((note) => note !== this.note));
+      })
+      .catch(() => undefined);
+  }
+
+  private logStop(what: string): void {
+    logAppEvent(
+      `Upload: ${this.file.machineId}: ${what}; ${kilobytes(this.confirmed)} of ${kilobytes(this.size)} confirmed`,
+    );
+  }
+}
+
+const kilobytes = (bytes: number): string => `${Math.round(bytes / 1024)} KB`;
+
+const pieceOf = (bytes: number): number => Math.round(Math.max(MIN_PIECE_BYTES, Math.min(MAX_PIECE_BYTES, bytes)));

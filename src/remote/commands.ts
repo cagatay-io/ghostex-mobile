@@ -185,7 +185,7 @@ const UPLOAD_FLOOR_BYTES_PER_MS = 64;
 const UPLOAD_SENDS = 2;
 
 /** The phone file at `localPath`, or null when it is not there (or cannot be named as a URI). */
-function localFile(localPath: string): File | null {
+export function localFile(localPath: string): File | null {
   for (const uri of [`file://${encodeURI(localPath)}`, `file://${localPath}`]) {
     try {
       const file = new File(uri);
@@ -220,8 +220,8 @@ function spokenDuration(ms: number): string {
 /**
  * An upload failure the app raised itself, in its own hand-written words (never a computer's or the native layer's
  * text), and which kind it is, so the terminal view's notice can name it (`uploadFailureNotice` in uploads.ts):
- * `deadline`, the size deadline below; `noProgress`, an upload given up after 60 s without progress (no upload raises
- * it yet: builds without upload progress keep the size deadline); `other`, any other, whose words the notice shows.
+ * `deadline`, the size deadline below; `noProgress`, an upload in pieces given up after 60 s without progress
+ * (`posixUpload.ts`); `other`, any other, whose words the notice shows.
  */
 export class OwnUploadError extends Error {
   constructor(
