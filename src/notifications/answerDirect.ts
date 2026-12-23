@@ -67,11 +67,13 @@ export async function readComputerChat(
   { projectId, sessionId }: Pick<ApprovalWait, 'projectId' | 'sessionId'>,
   ms: number,
 ): Promise<ComputerChat | null> {
-  const route = await link.gxserverLink();
-  if (route === null) return null;
+  if ((await link.gxserverLink()) === null) return null;
   const read = await link.rpc('readSessionChat', { projectId, sessionId, limit: 1 }, ms);
   const chat = read.error === null ? obj(read.result) : null;
   if (chat === null) return null;
+  // Only now: a read whose route was lost replaces it, and the answer would go to the closed one.
+  const route = await link.gxserverLink();
+  if (route === null) return null;
   return {
     document: documentOf(chat),
     working: typeof chat.working === 'boolean' ? chat.working : null,
