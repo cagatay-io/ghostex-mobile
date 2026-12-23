@@ -28,7 +28,8 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
   const question = state?.question;
   const key = question?.key ?? '';
   const options = question?.options ?? [];
-  const guard = useAnswerGuard(key, arr(obj(question)?.realOptions ?? options).map(String));
+  // Folded, the answers are out of sight, so they wait from the moment the card is opened.
+  const guard = useAnswerGuard(`${key}:${state?.collapsed}`, arr(obj(question)?.realOptions ?? options).map(String));
   const send = guard.press(() => dispatch({ type: 'asyncQuestionSend' }));
   const report = useCallback((text: string) => dispatch({ type: 'asyncQuestionText', key, text }), [dispatch, key]);
   const [answer, setAnswer] = useEchoedText(key, state?.draft?.other ?? '', report);
