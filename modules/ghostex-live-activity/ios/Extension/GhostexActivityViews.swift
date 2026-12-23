@@ -149,8 +149,8 @@ struct ActivityClock {
 
   let frozenAt: Date?
 
-  /// A row's time column, `width` wide and without clipping: a time that fits stands flush right
-  /// in it; a longer one ("1h 2m") is drawn whole from the column's start and runs past its end.
+  /// A row's time column, `width` wide and without clipping: a time under one hour stands flush right in it; one from an
+  /// hour on ("1h 2m") is drawn whole from the column's start and runs past its end where it is longer.
   ///
   /// CDXC:LiveActivity 2026-12-22 WHY: A running time needs a fixed width. Sized to its text (`fixedSize`) it made iOS
   /// leave out everything after the first row on the Lock Screen and in the expanded island: the command, Deny and
@@ -160,17 +160,15 @@ struct ActivityClock {
   @ViewBuilder
   func column(_ session: GhostexBoardSession, size: CGFloat, width: CGFloat, palette: BoardPalette) -> some View {
     let standsAt = session.until ?? frozenAt
-    if standsAt == nil, let since = session.since {
-      let long = Date().timeIntervalSince(since) >= 3600
+    let long = session.since.map { (standsAt ?? Date()).timeIntervalSince($0) >= 3600 } ?? false
+    if standsAt == nil, session.since != nil {
       text(session, standsAt: nil, size: size, palette: palette, alignment: long ? .leading : .trailing)
         .frame(width: Self.runningWidth, alignment: long ? .leading : .trailing)
         .frame(width: width, alignment: long ? .leading : .trailing)
     } else {
       text(session, standsAt: standsAt, size: size, palette: palette)
         .fixedSize()
-        .frame(minWidth: width, alignment: .trailing)
-        .fixedSize()
-        .frame(width: width, alignment: .leading)
+        .frame(width: width, alignment: long ? .leading : .trailing)
     }
   }
 
@@ -191,7 +189,8 @@ extension GhostexBoardSession {
   var unconfirmedAnswer: GhostexTappedAnswer? { answer?.state == .noReply ? answer : nil }
 }
 
-/// A Lock-Screen row: mark, name and (when both fit) project, state flush right, a 28 pt time column.
+/// A row of the Lock Screen and the expanded island: mark, name and (when both fit) project, state flush right, a time
+/// column of its style's width.
 struct LockRow: View {
   struct Style {
     var height: CGFloat
@@ -203,6 +202,9 @@ struct LockRow: View {
     var stateSize: CGFloat
     var stateLine: CGFloat
     var rowWidth: Double = 336
+    /// The time's column, and what stays free between it and the row's end.
+    var timeWidth: CGFloat = 28
+    var timeInset: CGFloat = 0
 
     /// A list row of the Lock Screen: four of them and the footer make a card of 159 pt.
     static let regular = Style(
@@ -210,9 +212,17 @@ struct LockRow: View {
     static let card = Style(
       height: 18, mark: 18, nameSize: 14, nameLine: 18, projectSize: 12, projectLine: 16, stateSize: 12, stateLine: 15)
     static let island = Style(
-      height: 21, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14)
+      height: 21, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14,
+      timeWidth: islandTimeWidth, timeInset: islandTimeInset)
     static let islandCard = Style(
-      height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14)
+      height: 18, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5, stateLine: 14,
+      timeWidth: islandTimeWidth, timeInset: islandTimeInset)
+
+    /// iOS cuts what runs past the expanded island's edge, and its round corner reaches 5 pt into the third row (read from
+    /// one picture of an iPhone 18 Pro Max). "1h 20m" (40.6 pt) stands whole before that; "23h 59m" still loses most of
+    /// its "m" in the third row.
+    static let islandTimeWidth: CGFloat = 41
+    static let islandTimeInset: CGFloat = 5
   }
 
   let session: GhostexBoardSession
@@ -225,19 +235,21 @@ struct LockRow: View {
 
   var body: some View {
     let position = answer?.word ?? position
-    let extra = max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
+    // The rule leaves 28 pt for the time; the island's wider column takes the rest from the project, then from the name.
+    let extra =
+      max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
+      + Double(style.timeWidth + style.timeInset) - 28
     let project: String? = {
       if GhostexHeaderFit.lockProjectFits(
-        name: session.name, project: session.whereText, status: session.status, extraRight: position == nil ? 0 : extra,
-        rowWidth: style.rowWidth)
+        name: session.name, project: session.whereText, status: session.status, extraRight: extra, rowWidth: style.rowWidth)
       {
         return session.whereText
       }
       // An old computer's row still says "last known" when its full project does not fit.
       if session.lastKnown, let computer = session.computer,
         GhostexHeaderFit.lockProjectFits(
-          name: session.name, project: "\(computer) · last known", status: session.status,
-          extraRight: position == nil ? 0 : extra, rowWidth: style.rowWidth)
+          name: session.name, project: "\(computer) · last known", status: session.status, extraRight: extra,
+          rowWidth: style.rowWidth)
       {
         return "\(computer) · last known"
       }
@@ -260,7 +272,8 @@ struct LockRow: View {
         StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
           dimmed: session.lastKnown, palette: palette)
       }
-      clock.column(session, size: 11, width: 28, palette: palette).gxTag("time")
+      clock.column(session, size: 11, width: style.timeWidth, palette: palette).gxTag("time")
+        .padding(.trailing, style.timeInset)
     }
     .frame(height: style.height)
     .gxTag("row")
@@ -632,7 +645,7 @@ struct ExpandedIsland {
 
   static let duoRow = LockRow.Style(
     height: 22, mark: 18, nameSize: 13.5, nameLine: 16, projectSize: 12, projectLine: 16, stateSize: 11.5,
-    stateLine: 14)
+    stateLine: 14, timeWidth: LockRow.Style.islandTimeWidth, timeInset: LockRow.Style.islandTimeInset)
 
   /// A row judged at the set's row width for an island `island` pt wide (the island's width less 32 pt;
   /// 332 at 364, 339 at 371, 376 at 408), so whether its project or "<computer> · last known" fits follows the width
