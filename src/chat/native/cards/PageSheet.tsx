@@ -37,6 +37,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { GhostexNative } from '../../../../modules/ghostex-native/src';
+import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';
 import { foldUpperHalfInset } from '../../../components/common/verticalBar/layout';
 import { useLaptopFold } from '../../../components/common/verticalBar/laptopFold';
 import { WebPreviewCopy } from '../../../copy';
@@ -227,6 +228,7 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
   // Laptop pose: the page area's bottom edge in the window (the sheet covers the window from its top), so the page
   // ends above the fold.
   const fold = useLaptopFold();
+  const keyboardTop = useKeyboardTop();
   const [pageBottom, setPageBottom] = useState<number | null>(null);
   const [measuredSheetSize, setMeasuredSheetSize] = useState<SheetSize | null>(null);
   const [measuredPageOrigin, setMeasuredPageOrigin] = useState<PageOrigin | null>(null);
@@ -659,8 +661,14 @@ export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, 
 
   if (page === null) return null;
   const retry = () => setAttempt((current) => current + 1);
-  // What the page leaves free above the area's bottom in the laptop pose; 0 elsewhere.
-  const pageInset = pageBottom === null ? 0 : foldUpperHalfInset(fold, pageBottom);
+  // What the page leaves free above the area's bottom: the laptop pose's lower half, or the keyboard.
+  // CDXC:SessionChat 2026-12-24 WHY: Android does not resize this modal for its keyboard (keyboardFrame.ts), and a
+  // web view older than its own keyboard support tells the page nothing either, so the page's Submit bar would sit
+  // behind the keyboard: the page ends at the keyboard's top instead. iOS tells the page (`visualViewport`), which
+  // lifts its bar itself. SEE-ALSO: `liftBar` in the main repo's server/src/visual_pages/kit/send_bar.js.
+  const keyboardInset =
+    Platform.OS === 'android' && pageBottom !== null && keyboardTop !== null ? Math.max(0, pageBottom - keyboardTop) : 0;
+  const pageInset = pageBottom === null ? 0 : Math.max(foldUpperHalfInset(fold, pageBottom), keyboardInset);
   return (
     <Modal
       visible
