@@ -494,6 +494,8 @@ struct SmallBoard: View {
         NoneLine(form: .column, palette: palette)
       }
       .padding(16)
+      // Where the list has it, in the free edge below the sentence, which stays in its place.
+      .overlay(alignment: .bottom) { updatedLine.padding(.horizontal, 9).padding(.bottom, 6) }
     } else {
       let pager = plan.pager.map { PagerView(pager: $0, style: .small, palette: palette, actions: actions) }
       VStack(spacing: 0) {
@@ -586,6 +588,12 @@ struct SmallBoard: View {
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .gxTag("srows")
+    updatedLine
+  }
+
+  /// When old data was read; nothing while it is current.
+  @ViewBuilder
+  private var updatedLine: some View {
     if let footer = BoardTime.staleFooter(board, controls: actions.controls, compact: true) {
       BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
         .gxTag("upd")
@@ -661,6 +669,7 @@ struct MediumBoard: View {
       if case let .empty(idle) = plan.page, idle.isEmpty {
         WidgetHeader(height: 24, gap: 5, logo: 15, border: false, pager: nil, left: { EmptyView() }, palette: palette)
         NoneLine(form: .wide, palette: palette)
+        updatedLine
       } else {
         WidgetHeader(height: 24, gap: pager != nil ? 4 : 5, logo: 15, border: true, pager: pager, left: {
           if counts.isEmpty {
@@ -709,6 +718,12 @@ struct MediumBoard: View {
     }
     .frame(maxHeight: .infinity, alignment: .top)
     .gxTag("rows")
+    updatedLine
+  }
+
+  /// When old data was read; nothing while it is current.
+  @ViewBuilder
+  private var updatedLine: some View {
     if let footer = BoardTime.staleFooter(board, controls: actions.controls, compact: false) {
       BoardLine(footer, size: 11, lineHeight: 13, color: palette.secondary)
         .gxTag("upd")
