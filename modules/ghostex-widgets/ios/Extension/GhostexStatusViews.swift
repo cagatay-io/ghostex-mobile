@@ -933,10 +933,16 @@ struct ResetLine: View {
   let counting: Bool
   let palette: BoardPalette
 
-  /// Counted down by iOS as `remaining` writes it: whole units, never rounded up.
-  private static let units = Duration.UnitsFormatStyle(
-    allowedUnits: [.days, .hours, .minutes], width: .narrow, maximumUnitCount: 2,
-    fractionalPart: .hide(rounded: .down))
+  /// Counted down by iOS as `remaining` writes it, from `seconds` before the reset on: whole units, never rounded up, days
+  /// of 24 hours. The two units stay; the entry a day before the reset (`GhostexWidgetTimes`) changes them.
+  ///
+  /// CDXC:Widgets 2026-12-23 WHY: The range up to the reset, not `durationOffset`: that offset is negative before its
+  /// date, and iOS wrote "Resets -2h 19m" for 2h 18m.
+  static func units(_ seconds: TimeInterval) -> Date.ComponentsFormatStyle {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    return .init(style: .narrow, calendar: calendar, fields: seconds > 86400 ? [.day, .hour] : [.hour, .minute])
+  }
 
   /// "2h 18m", "3d 6h": the two largest units, as the set writes them.
   static func remaining(_ seconds: TimeInterval) -> String {
@@ -950,11 +956,12 @@ struct ResetLine: View {
   var body: some View {
     Group {
       if let resetsAt, resetsAt > now {
+        let seconds = resetsAt.timeIntervalSince(now)
         // The last minute stands ("1m"): its entry comes from `GhostexWidgetTimes`.
-        if counting, resetsAt.timeIntervalSince(now) > 60, #available(iOS 18.0, *) {
-          Text("Resets \(Text(.durationOffset(to: resetsAt), format: Self.units))")
+        if counting, seconds > 60, #available(iOS 18.0, *) {
+          Text("Resets \(Text(.dateRange(endingAt: resetsAt), format: Self.units(seconds)))")
         } else {
-          Text("Resets \(Self.remaining(resetsAt.timeIntervalSince(now)))")
+          Text("Resets \(Self.remaining(seconds))")
         }
       } else {
         Text(" ")

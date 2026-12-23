@@ -709,13 +709,14 @@ public enum GhostexWidgetTimes {
 
   /// The entries after `now`: `marks` (whatever else changes at a known time), each reset, and for the times themselves
   /// either each minute of the hour or, counted by iOS, where a time since `starts` gets longer than its room and where a
-  /// countdown reaches its last minute, and the end of the hour.
+  /// countdown reaches its last day (its units change) and its last minute, and the end of the hour.
   public static func entries(after now: Date, marks: [Date], starts: [Date], resets: [Date], counting: Bool) -> [Date] {
     let end = now.addingTimeInterval(span)
     let own: [Date]
     if counting {
       let longer = starts.flatMap { start in lengths.map { start.addingTimeInterval(TimeInterval($0.from * 60)) } }
-      own = (longer + resets.map { $0.addingTimeInterval(-60) }).filter { $0 < end } + [end]
+      let last = resets.flatMap { reset in [86400, 60].map { reset.addingTimeInterval(-$0) } }
+      own = (longer + last).filter { $0 < end } + [end]
     } else {
       own = (1...60).map { now.addingTimeInterval(TimeInterval($0) * 60) }
     }
