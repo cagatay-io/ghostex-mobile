@@ -676,14 +676,40 @@ struct SmallBoard: View {
     .accessibilityLabel(line.text)
   }
 
+  /// A row's name, a sleeping computer's beside it. Where both do not fit, the session's name gives way first, down to
+  /// 50 pt (about 6 letters and "…"), then the computer's too; a shorter session's name stays whole.
+  @ViewBuilder
+  private func smallName(_ session: GhostexBoardSession, tight: Bool) -> some View {
+    let idle = session.status == .idle
+    let line = { (text: String) in
+      BoardLine(text, size: 11, weight: idle ? .medium : .semibold, lineHeight: tight ? 11.5 : 13,
+        color: idle ? palette.secondary : palette.text)
+    }
+    let whole = line(session.lastKnown ? "\(session.name) · \(session.computer ?? "")" : session.name)
+    if session.lastKnown, let computer = session.computer {
+      let font = UIFont.monospacedDigitSystemFont(ofSize: 11, weight: idle ? .medium : .semibold)
+      let least = min(50, (session.name as NSString).size(withAttributes: [.font: font]).width.rounded(.up))
+      wholeLine(whole) {
+        HStack(spacing: 0) {
+          line(session.name).frame(idealWidth: least)
+          line(" · \(computer)").fixedSize(horizontal: true, vertical: false)
+        }
+        HStack(spacing: 0) {
+          line(session.name)
+          line(" · \(computer)").frame(width: contentWidth - 17 - least, alignment: .leading)
+        }
+      }
+    } else {
+      whole
+    }
+  }
+
   private func smallRow(_ session: GhostexBoardSession, first: Bool, height: CGFloat, tight: Bool) -> some View {
     let idle = session.status == .idle
-    let name = session.lastKnown ? "\(session.name) · \(session.computer ?? "")" : session.name
     return VStack(alignment: .leading, spacing: 0.5) {
       HStack(spacing: 4) {
         AgentMarkView(iconId: session.icon, tint: session.tint, size: 13, color: palette.markColor(tint: session.tint))
-        BoardLine(name, size: 11, weight: idle ? .medium : .semibold, lineHeight: tight ? 11.5 : 13,
-          color: idle ? palette.secondary : palette.text)
+        smallName(session, tight: tight)
           .frame(maxWidth: .infinity, alignment: .leading)
           .gxTag("name")
       }

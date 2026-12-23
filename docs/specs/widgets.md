@@ -129,6 +129,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
   always stand; of two names often only the first is left. Once all data is old, "Updated" is left out for the same
   reason where the whole line does not fit: with a 12-hour clock in the smaller sizes ("10:24 AM · paused"). VoiceOver
   reads the whole line. No row, however wide, moves the header or the footer.
+- In the small widget a sleeping computer's name stands beside the session's. Where both do not fit, the session's gives
+  way first, down to about 6 letters and "…" (50 pt), then the computer's too ("Widget… · MacBo…"); a session's name
+  shorter than that stays whole. VoiceOver reads both whole.
 - In the small widget a time from one hour on that does not fit beside the state shows its hours alone ("1h"), and nothing
   where these do not fit either: beside "has a question" in the smallest size, from ten hours on in the next one too. iOS
   counts the hours on as it does the whole time. VoiceOver reads the whole time, and "last known" where that is left out.
