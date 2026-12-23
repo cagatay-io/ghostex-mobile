@@ -24,6 +24,7 @@ import { CommandPadPalette } from '../../theme/palette';
 import { ArrowIcon, CloseIcon, GearIcon, ReturnIcon } from './icons';
 import { agentKeyPage, EXTRA_KEYS_PAGE, type KeyPageItem } from './keyBarPages';
 import { pressFromTouch, type ModifierState, type TerminalKeyInput } from './terminalKeyInput';
+import { useKeyPress } from './useTerminalKeyInput';
 
 export type CommandPadLayerKind = 'keys' | 'agent';
 
@@ -124,30 +125,7 @@ export default function CommandPadLayer({
         </Pressable>
       );
     }
-    return (
-      <Pressable
-        key={item.id}
-        accessibilityRole="button"
-        accessibilityLabel={item.returnGlyph === true ? CommandPadCopy.newLine : item.label}
-        style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
-        onPressIn={() => input.pressKey(item.key, item.mods, item.repeatable === true)}
-        onPressOut={() => input.stopRepeat()}
-        // A touch sent on touch-down; an activation without one (VoiceOver, Switch Control) sends here, once.
-        onPress={(event) => {
-          if (!pressFromTouch(event)) input.pressKey(item.key, item.mods, false);
-        }}
-      >
-        {item.arrow !== undefined ? (
-          <ArrowIcon direction={item.arrow} size={14} color={appearance.muted} />
-        ) : item.returnGlyph === true ? (
-          <ReturnIcon size={15} color={appearance.muted} />
-        ) : (
-          <Text style={styles.pillLabel} numberOfLines={1}>
-            {item.label}
-          </Text>
-        )}
-      </Pressable>
-    );
+    return <KeyPill key={item.id} item={item} input={input} />;
   };
 
   /** Page keys and agent hotkeys send on release; the hold belongs to the hint, so they do not repeat. */
@@ -241,6 +219,37 @@ export default function CommandPadLayer({
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** An extra key that sends on touch-down; its own component, as each key has a press of its own (`useKeyPress`). */
+function KeyPill({ item, input }: { item: Extract<ResolvedExtraKey, { kind: 'key' }>; input: TerminalKeyInput }) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  const press = useKeyPress();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={item.returnGlyph === true ? CommandPadCopy.newLine : item.label}
+      style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+      {...press.touch}
+      onPressIn={() => press.send(() => input.pressKey(item.key, item.mods, item.repeatable === true))}
+      onPressOut={press.end}
+      // A touch sent on touch-down; an activation without one (VoiceOver, Switch Control) sends here, once.
+      onPress={(event) => {
+        if (!pressFromTouch(event)) input.pressKey(item.key, item.mods, false);
+      }}
+    >
+      {item.arrow !== undefined ? (
+        <ArrowIcon direction={item.arrow} size={14} color={appearance.muted} />
+      ) : item.returnGlyph === true ? (
+        <ReturnIcon size={15} color={appearance.muted} />
+      ) : (
+        <Text style={styles.pillLabel} numberOfLines={1}>
+          {item.label}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 

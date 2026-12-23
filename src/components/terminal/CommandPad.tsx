@@ -78,6 +78,7 @@ import {
 import type { CommandPadKey } from './commandPadKeys';
 import { AgentSparkIcon, HashIcon, KeyboardDismissIcon, KeyboardIcon, PadIcon, PencilIcon } from './icons';
 import { pressFromTouch, TerminalKeyInput, type ModifierState, type PadUpload } from './terminalKeyInput';
+import { useKeyPress } from './useTerminalKeyInput';
 
 /** Holding a modifier this long locks it (the key bar's value). */
 const MODIFIER_LONG_PRESS_MS = 450;
@@ -638,13 +639,14 @@ type PadKeyProps = {
 };
 
 /**
- * One position. A key sends on touch-down (and repeats while held when it repeats); text, agent
- * hotkeys, Paste, Upload and modifier taps act on release; a held modifier locks.
+ * One position. A key sends on touch-down (and repeats while its finger holds it when it repeats, `useKeyPress`); text,
+ * agent hotkeys, Paste, Upload and modifier taps act on release; a held modifier locks.
  */
 function PadKey({ padKey, hitSlop, slide, input, modifiers, upload, opaque }: PadKeyProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const { action } = padKey;
+  const press = useKeyPress();
   const enabled = TerminalKeyInput.isPadKeyEnabled(padKey, upload);
   const modifierMode = action.kind === 'modifier' ? modifiers[action.modifier] : 'off';
   const busy = action.kind === 'upload' && upload.uploading;
@@ -675,8 +677,9 @@ function PadKey({ padKey, hitSlop, slide, input, modifiers, upload, opaque }: Pa
       // Only the key's place, as with the ring buttons: a pressed key shrinks, and a view that shrinks is hit only where
       // it still is, so a quick second tap at the key's edge would go through to the pane under the pad.
       style={styles.keySlot}
-      onPressIn={() => input.padKeyDown(padKey)}
-      onPressOut={() => input.stopRepeat()}
+      {...press.touch}
+      onPressIn={() => press.send(() => input.padKeyDown(padKey))}
+      onPressOut={press.end}
       onPress={(event) => input.padKeyTap(padKey, upload, pressFromTouch(event))}
       onLongPress={action.kind === 'modifier' ? () => input.padKeyLongPress(padKey) : undefined}
     >
