@@ -322,28 +322,33 @@ export function GbotsMainCard({
   if (status.needsPick) {
     const suggested = status.computers.find((computer) => computer.serverId === status.suggested);
     const line = `Your GBots live and run there. You have ${plural(status.computers.length, 'computer')}.`;
-    return card('Pick your main computer', line, [], [
-      ...(suggested === undefined
-        ? []
-        : [
-            <CardButton
-              key={`use:${guard.key}`}
-              primary
-              label={`Use ${suggested.name}`}
-              onPress={guard.press(() => void run({ op: 'mainPick', serverId: suggested.serverId }))}
-            />,
-          ]),
-      <CardButton
-        key="choose"
-        label="Choose…"
-        onPress={() => setMenu({ title: 'Main computer', items: computerItems(status, run, close) })}
-      />,
-      <CardButton
-        key={`later:${guard.key}`}
-        label="Not now"
-        onPress={guard.press(() => void run({ op: 'mainPickLater' }))}
-      />,
-    ]);
+    return card(
+      'Pick your main computer',
+      line,
+      [],
+      [
+        ...(suggested === undefined
+          ? []
+          : [
+              <CardButton
+                key={`use:${guard.key}`}
+                primary
+                label={`Use ${suggested.name}`}
+                onPress={guard.press(() => void run({ op: 'mainPick', serverId: suggested.serverId }))}
+              />,
+            ]),
+        <CardButton
+          key="choose"
+          label="Choose…"
+          onPress={() => setMenu({ title: 'Main computer', items: computerItems(status, run, close) })}
+        />,
+        <CardButton
+          key={`later:${guard.key}`}
+          label="Not now"
+          onPress={guard.press(() => void run({ op: 'mainPickLater' }))}
+        />,
+      ],
+    );
   }
 
   if (status.move !== null) {

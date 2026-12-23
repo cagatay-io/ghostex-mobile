@@ -368,7 +368,11 @@ export function CoordinatorControl({
                     setReview(true);
                   })
                 : null}
-              {action('Dismiss suggestion', guard.press(() => void call('dismiss')), guard.key)}
+              {action(
+                'Dismiss suggestion',
+                guard.press(() => void call('dismiss')),
+                guard.key,
+              )}
             </View>
           </View>
         ) : null}
