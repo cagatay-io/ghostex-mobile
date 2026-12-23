@@ -62,8 +62,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   141 pt, and at 148 and 155 pt under a header of two lines), no command text, and one neutral "Terminal view" button
   (≥ 44 pt) that opens the session's link with `view=terminal`: the app attaches the session's terminal and keeps the
   Terminal View for it from then on (`src/app/deepLinkHandler.ts`). StandBy and the tinted Home Screen have no approved
-  picture of this card, so there, as on a locked phone, such an approval stays a "Needs you" row; old data pauses it as
-  every card.
+  picture of this card, so there, as on a locked phone, such an approval stays a "Needs you" row; its computer's old data
+  pauses it, as every card.
 - The app's approval data (`src/notifications/approvalSource.ts`, run by `approvals.ts`): for every session whose
   row says "Needs you" the app holds that session's chat (`acquireRustChatHost`, the chat the session's Chat View and
   the folded triage use) and reads its approval card, at most 4 sessions at once, the one waiting longest first; it
@@ -157,13 +157,15 @@ Code: `src/notifications/widgetSnapshot.ts`,
 
 - After every session refresh the app builds the snapshot (`buildSnapshot`, `widget-snapshot` format version 3:
   `schemaVersion`, `writtenAt`, `staleAt` (`writtenAt` + `STALE_AFTER_MS`), `counts` per state (idle, zeros and
-  finished ones past their 2 minutes left out), `sessions` (every session with a row, no cut, each with `machineId`, `sessionId`, leading `agentName`, resolved artwork `agentIcon`
+  finished ones past their 2 minutes left out), `sessions` (every session with a row, no cut, each with `machineId`,
+  `sessionId`, leading `agentName`, resolved artwork `agentIcon`
   and packed RGB `agentTint`, `project`, `computer` while more than one computer shows sessions, `status`, `sinceAt`
   (absent when the computer sends no time for the session's state), `expiresAt` on a finished session that `counts` holds
   (from then on the widget takes it out of them by itself),
   `lastKnown` on a computer whose data is old while another is current, `approval` {`requestId`, `command`?, `display`?,
   `answerable`} only from the app's own approval data, or instead `answerInTerminal` (true) on an approval whose card
-  in the app offers only Terminal view; a build that does not know the key draws the row as before), optional `staleComputers` [{`name`, `readAt`}], optional
+  in the app offers only Terminal view; a build that does not know the key draws the row as before), optional
+  `staleComputers` [{`name`, `readAt`}], optional
   `usage.bars` (at most 6)) over every enabled computer's summary (`boardRowFor` in `contentState.ts`), and writes it
   as `widget-snapshot.json` into the App Group container (atomic), then asks WidgetKit to reload the widget
   (`reloadTimelines(ofKind: "GhostexStatus")`), once per write. A change of the app's approval data writes again.
