@@ -461,7 +461,15 @@ class ChatMachineLink {
       }`,
     );
     if (outcome.route !== previous) for (const listener of this.routeListeners) listener(outcome.route);
-    if (outcome.route === 'socket') this.ensureSocket();
+    if (outcome.route === 'socket') {
+      const { machine } = this;
+      const { box, capabilities } = outcome.endpoint;
+      // After this handshake settles, so a listener's own requests don't wait on it.
+      if (box === undefined) {
+        setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, capabilities)), 0);
+      }
+      this.ensureSocket();
+    }
     return outcome.route;
   }
 
@@ -760,8 +768,6 @@ class ChatMachineLink {
       if (!samePairing(this.machine.id, epoch)) return { route: 'unavailable' };
       if (fast !== null) {
         const sendLedger = fast.capabilities.includes('sendRequestLedger');
-        const machine = this.machine;
-        setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, fast.capabilities)), 0);
         return {
           route: 'socket',
           endpoint: {
@@ -802,9 +808,6 @@ class ChatMachineLink {
           void readGxserverVersion(this.machine.id, forward.localPort);
         }
       });
-      const machine = this.machine;
-      // After this handshake settles, so a listener's own requests don't wait on it.
-      setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, answer.capabilities)), 0);
       return { route: 'socket', endpoint };
     } catch (error) {
       // An sshd with `AllowTcpForwarding no` will never carry the link; anything else may pass.
