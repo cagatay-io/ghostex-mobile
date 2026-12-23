@@ -803,7 +803,9 @@ class ChatMachineLink {
           // The first version read stands: a later one that differs is a change.
           endpoint.version ??= health.version;
           noteGxserverVersion(this.machine.id, health.version);
-          if (endpoint.version === health.version) {
+          // Once a later handshake replaced this one, its capabilities are the stored ones: this look came after them.
+          const current = this.state.kind === 'socket' && this.state.endpoint === endpoint;
+          if (current && endpoint.version === health.version) {
             noteServerEndpointIdentity(this.machine.id, answer.port, health.version, health.buildIdentity ?? undefined);
           }
         } else {
