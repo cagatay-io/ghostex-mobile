@@ -669,11 +669,13 @@ export default function NativeChatScreen({
       } else if (action === 'cancelSwitchToNative') {
         cancelSwitchToNative();
       } else if (hostActions.includes(action)) {
+        // Kill Session names this chat's session: the screen can have another one selected, also by the end of the wait.
+        const asked = action === 'killSession' ? { machineId: machine.id, sessionId } : params;
         // A dialog or an alert from a More actions row waits for that sheet to finish closing on iOS, which drops a
         // presentation made during another's dismissal (the Handoff sheet's wait).
         if (Platform.OS === 'ios' && OPENS_OVER_SHEET.has(action))
-          setTimeout(() => onHostAction?.(action, params), HANDOFF_OPEN_DELAY_MS);
-        else onHostAction?.(action, params);
+          setTimeout(() => onHostAction?.(action, asked), HANDOFF_OPEN_DELAY_MS);
+        else onHostAction?.(action, asked);
       }
     },
     [

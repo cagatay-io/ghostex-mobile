@@ -144,8 +144,11 @@ export type SidebarMenuCommand =
       action: 'createCollection' | 'moveCollection';
       collectionId?: string;
     }
-  /** A row the screen drawing the menu performs itself (the terminal ⋯'s own rows, components/terminal/TerminalMenu.tsx). */
-  | { type: 'host'; action: string };
+  /**
+   * A row the screen drawing the menu performs itself (the terminal ⋯'s own rows, components/terminal/TerminalMenu.tsx).
+   * `target` is the session it acts on; without one it acts on the selected session.
+   */
+  | { type: 'host'; action: string; target?: { machineId: string; sessionId: string } };
 
 /** One menu row: a label with an action, a submenu, a heading, or a separator. */
 export type SidebarMenuItem = {
