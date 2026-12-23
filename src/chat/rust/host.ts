@@ -2169,8 +2169,9 @@ function holdAnswered(key: string, document: ChatDocument): ChatDocument {
   if (card === null || document.approvalPending) return document;
   if (card === 'notice' ? !document.noticeVisible : !document.questionCard.visible) return document;
   const held: ChatDocument = { ...document, approvalPending: { label: '', card, sending: 'Sending…' } };
-  // `busy` holds the buttons of a notice beside the hook's card too, which may be the next question.
-  if (card === 'notice' || !document.noticeVisible) held.questionCard = { ...document.questionCard, busy: true };
+  // The hook's card beside its screen's card, after the computer refused an answer to that one. Not the other way round:
+  // `busy` holds the buttons of a notice too, and the one beside the answered hook's card may be the next question.
+  if (card === 'notice' && document.questionCard.visible) held.questionCard = { ...document.questionCard, busy: true };
   if (document.approvalInDock === card) {
     const dock = obj(document.workDock);
     const rows = arr(dock?.rows).map((row) => (str(row, 'kind') === 'approval' ? { ...obj(row), busy: true } : row));
