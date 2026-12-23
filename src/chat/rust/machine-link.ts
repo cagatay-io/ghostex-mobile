@@ -209,6 +209,11 @@ type LinkState =
   | { kind: 'socket'; endpoint: Endpoint }
   | { kind: 'legacy' | 'unavailable'; until: number };
 
+type HandshakeOutcome =
+  | { route: 'socket'; endpoint: Endpoint }
+  | { route: 'legacy' }
+  | { route: 'unavailable'; busy?: boolean };
+
 /** React Native's WebSocket constructor, whose third argument the DOM typings do not know. */
 type HeaderWebSocket = new (
   url: string,
@@ -334,6 +339,8 @@ class ChatMachineLink {
   private state: LinkState = { kind: 'unknown' };
   /** The last handshake found the computer out of channels (`unavailable`, busy), until the next one settles. */
   private lastHandshakeBusy = false;
+  /** A handshake runs while `state` keeps what the computer said before (`noteServerVersion`). */
+  private askingAnew = false;
   /** The route the last handshake settled on, so listeners hear only real changes. */
   private lastRoute: ChatRoute | null = null;
   private readonly routeListeners = new Set<(route: ChatRoute) => void>();
@@ -427,32 +434,35 @@ class ChatMachineLink {
     if (known !== null) return Promise.resolve(known);
     if (this.state.kind === 'probing') return this.state.done;
     const handshakeAt = Date.now();
-    const done = this.handshake().then((outcome) => {
-      const previous = this.lastRoute;
-      this.lastRoute = outcome.route;
-      const busy = outcome.route === 'unavailable' && outcome.busy === true;
-      this.lastHandshakeBusy = busy;
-      this.state =
-        outcome.route === 'socket'
-          ? { kind: 'socket', endpoint: outcome.endpoint }
-          : {
-              kind: outcome.route,
-              until:
-                Date.now() +
-                (outcome.route === 'legacy' ? LEGACY_RECHECK_MS : busy ? BUSY_RECHECK_MS : UNAVAILABLE_RECHECK_MS),
-            };
-      // Every handshake, with its time and the connection's route: a slow or failing one is part of a drop's story.
-      logAppEvent(
-        `Chat link: ${this.machine.id} handshake ${outcome.route} in ${Date.now() - handshakeAt}ms over ${routeLabel(this.machine)}${
-          busy ? ' (computer busy, asking again soon)' : ''
-        }`,
-      );
-      if (outcome.route !== previous) for (const listener of this.routeListeners) listener(outcome.route);
-      if (outcome.route === 'socket') this.ensureSocket();
-      return outcome.route;
-    });
+    const done = this.handshake().then((outcome) => this.settle(outcome, handshakeAt));
     this.state = { kind: 'probing', done };
     return done;
+  }
+
+  /** What a handshake found holds from now on. */
+  private settle(outcome: HandshakeOutcome, handshakeAt: number): ChatRoute {
+    const previous = this.lastRoute;
+    this.lastRoute = outcome.route;
+    const busy = outcome.route === 'unavailable' && outcome.busy === true;
+    this.lastHandshakeBusy = busy;
+    this.state =
+      outcome.route === 'socket'
+        ? { kind: 'socket', endpoint: outcome.endpoint }
+        : {
+            kind: outcome.route,
+            until:
+              Date.now() +
+              (outcome.route === 'legacy' ? LEGACY_RECHECK_MS : busy ? BUSY_RECHECK_MS : UNAVAILABLE_RECHECK_MS),
+          };
+    // Every handshake, with its time and the connection's route: a slow or failing one is part of a drop's story.
+    logAppEvent(
+      `Chat link: ${this.machine.id} handshake ${outcome.route} in ${Date.now() - handshakeAt}ms over ${routeLabel(this.machine)}${
+        busy ? ' (computer busy, asking again soon)' : ''
+      }`,
+    );
+    if (outcome.route !== previous) for (const listener of this.routeListeners) listener(outcome.route);
+    if (outcome.route === 'socket') this.ensureSocket();
+    return outcome.route;
   }
 
   /**
@@ -738,9 +748,7 @@ class ChatMachineLink {
 
   // ---- the handshake -----------------------------------------------------------------------------
 
-  private async handshake(): Promise<
-    { route: 'socket'; endpoint: Endpoint } | { route: 'legacy' } | { route: 'unavailable'; busy?: boolean }
-  > {
+  private async handshake(): Promise<HandshakeOutcome> {
     if (isCloudBoxMachineId(this.machine.id)) return this.boxHandshake();
     // An answer read over the connection of a pairing the entry no longer has is that computer's
     // endpoint and token, not this entry's (machines/pairingEpoch.ts).
@@ -854,12 +862,15 @@ class ChatMachineLink {
   /**
    * gxserver just named the version it runs (the health check, an update status). The capabilities here are those of
    * the version the handshake met, so another one now means that Ghostex there was updated or put back and no request
-   * failed on the way: the endpoint is forgotten and asked for once, and the handshake's listeners hear what this
-   * version offers. The open socket and running requests go on. Says nothing while no endpoint is settled.
+   * failed on the way: the endpoint is asked for once, and the handshake's listeners hear what this version offers.
+   * Until the answer is there, and when none comes, what the computer said before stands, so nothing takes a computer
+   * the link still reaches for an unknown one; the next version named then asks again. The open socket and running
+   * requests go on. Says nothing while no endpoint is settled.
    */
   noteServerVersion(version: string): void {
-    if (this.state.kind !== 'socket') return;
-    const { endpoint } = this.state;
+    const held = this.state;
+    if (held.kind !== 'socket' || this.askingAnew) return;
+    const { endpoint } = held;
     if (endpoint.box !== undefined || endpoint.version === version) return;
     if (endpoint.version === undefined) {
       // The handshake's own look at it got no answer: this is the version to compare with, on the fast path too.
@@ -868,8 +879,18 @@ class ChatMachineLink {
       return;
     }
     logAppEvent(`Chat link: ${this.machine.id} runs Ghostex ${version} now, was ${endpoint.version}; asked anew`);
-    this.forgetEndpoint();
-    void this.route();
+    this.askingAnew = true;
+    const askedAt = Date.now();
+    void this.handshake().then((outcome) => {
+      this.askingAnew = false;
+      // The endpoint was forgotten or repaired meanwhile: the handshake after that decides.
+      if (this.state !== held) return;
+      if (outcome.route === 'unavailable') {
+        logAppEvent(`Chat link: ${this.machine.id} could not be asked anew; what it said before stands`);
+        return;
+      }
+      this.settle(outcome, askedAt);
+    });
   }
 
   /**
