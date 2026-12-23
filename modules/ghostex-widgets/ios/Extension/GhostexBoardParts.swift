@@ -633,12 +633,15 @@ struct CardButtons: View {
     var padTop: CGFloat = 6
     var padBottom: CGFloat = 6
     var gap: CGFloat = 6
+    /// Free on both sides of a title inside its pill.
+    var padSides: CGFloat = 8
     /// The button that reads on stands beside Deny and Approve; false where it stands beside the name (`PartButton`).
     var readsOn = true
 
-    static let small = Style(fontSize: 12, lineHeight: 14, readsOn: false)
+    /// "Approve" takes 48.5 pt; on the smallest widget (141 pt) the pill is 58.5 pt wide, so 6 pt at its sides cut it.
+    static let small = Style(fontSize: 12, lineHeight: 14, padSides: 4, readsOn: false)
     /// Under a `FailureLine`: the buttons stand 3 pt lower, their tap area stays.
-    static let smallFailed = Style(fontSize: 12, lineHeight: 14, padTop: 9, padBottom: 3, readsOn: false)
+    static let smallFailed = Style(fontSize: 12, lineHeight: 14, padTop: 9, padBottom: 3, padSides: 4, readsOn: false)
     static let regular = Style()
     static let medium = Style(padTop: 4, padBottom: 4)
     static let island = Style(padTop: 4, padBottom: 2)
@@ -747,7 +750,7 @@ struct CardButtons: View {
       label(title)
     }
     .foregroundStyle(ink)
-    .padding(.horizontal, 8)
+    .padding(.horizontal, style.padSides)
     .frame(minWidth: choice.look == .outline ? Self.readOnWidth : nil, maxWidth: choice.look == .outline ? nil : .infinity)
     .frame(height: style.buttonHeight)
     .background(pill.fill(fill))
