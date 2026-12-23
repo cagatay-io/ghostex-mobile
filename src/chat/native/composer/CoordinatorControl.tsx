@@ -16,6 +16,7 @@ import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFram
 import { useModalSafeArea } from '../../../components/common/modalSafeArea';
 import { sessionChatRpc } from '../../rust/transport';
 import type { MachineConnectionTarget } from '../../../machines/credentials';
+import { useAnswerGuard } from '../cards/AnswerGuard';
 import { useTranscriptTheme } from '../transcript/theme';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
 
@@ -134,6 +135,7 @@ export function CoordinatorControl({
     [worker, setWorker] = useState(''),
     [tryCase, setTry] = useState<number | null>(null);
   useHoldAutoReload(open, 'coordinator-control');
+  const guard = useAnswerGuard(page?.pending.id ?? '', [], open && !proposal);
   useEffect(() => {
     if (open) scroll.current?.scrollTo({ y: 0, animated: false });
   }, [open, tab, review, edit, error]);
@@ -209,8 +211,9 @@ export function CoordinatorControl({
       <Text style={[styles.cardLabel, active && { fontWeight: '600' }]}>{s}</Text>
     </Pressable>
   );
-  const action = (title: string, onPress: () => void) => (
+  const action = (title: string, onPress: () => void, key = title) => (
     <Pressable
+      key={key}
       accessibilityRole="button"
       disabled={busy}
       onPress={onPress}
@@ -365,7 +368,7 @@ export function CoordinatorControl({
                     setReview(true);
                   })
                 : null}
-              {action('Dismiss suggestion', () => void call('dismiss'))}
+              {action('Dismiss suggestion', guard.press(() => void call('dismiss')), guard.key)}
             </View>
           </View>
         ) : null}
