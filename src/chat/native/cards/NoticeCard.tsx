@@ -80,12 +80,13 @@ export function NoticeCard({
   const { height } = useChatViewSize();
   const notice = obj(document.terminalNotice);
   const key = `notice:${str(notice, 'kind')}:${str(notice, 'detectedAt')}`;
-  const guard = useAnswerGuard(key, noticeAnswers(notice));
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [moreKey, setMoreKey] = useState<string | null>(null);
   const [choiceWidths, setChoiceWidths] = useState<Record<string, number>>({});
   // The notice whose action menu is open, by key, so a new notice opens with it shut.
   const [menuKey, setMenuKey] = useState<string | null>(null);
+  // Folded answers are out of sight, so they wait from the moment they are opened.
+  const guard = useAnswerGuard([key, expandedKey, moreKey, menuKey].join(), noticeAnswers(notice));
   const dialogInput = useDialogInput(obj(notice?.dialog));
   if (notice === null || document.noticeVisible !== true) return null;
 

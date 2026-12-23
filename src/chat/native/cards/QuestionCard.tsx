@@ -85,14 +85,15 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
   const promptKey = useMemo(() => JSON.stringify(prompt), [prompt]);
   const options = arr(obj(question)?.options);
   const realPrompt = useMemo(() => JSON.stringify(realOf(prompt)), [prompt]);
-  const guard = useAnswerGuard(
-    `${realPrompt}:${index}`,
-    options.map((option) => realStr(option, 'label')),
-  );
-  const next = guard.press(() => dispatch({ type: 'questionNext' }));
   const [collapsedKey, setCollapsedKey] = useState<string | null>(null);
   const [questionExpanded, setQuestionExpanded] = useState(false);
   const collapsed = collapsedKey === promptKey;
+  // Folded, the options are out of sight, so the answers wait from the moment the card is opened.
+  const guard = useAnswerGuard(
+    `${realPrompt}:${index}:${collapsed}`,
+    options.map((option) => realStr(option, 'label')),
+  );
+  const next = guard.press(() => dispatch({ type: 'questionNext' }));
 
   const reportText = useCallback((text: string) => dispatch({ type: 'questionText', text }), [dispatch]);
   const [other, setOther] = useEchoedText(`${promptKey}:${index}`, draft.other ?? '', reportText);

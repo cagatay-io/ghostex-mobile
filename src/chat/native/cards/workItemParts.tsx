@@ -745,10 +745,11 @@ export function WorkAnswerLine({
   const P = useTranscriptTheme();
   const { width, fontScale } = useWindowDimensions();
   const [choosing, setChoosing] = useState(initialChoosing);
-  const guard = useAnswerGuard(
-    card,
-    answers.map((choice) => realStr(choice, 'label')),
-  );
+  const words = answers.map((choice) => realStr(choice, 'label'));
+  const guard = useAnswerGuard(card, words);
+  // The answers folded into Choices are in sight only while it is open; the boxes ticked in it stay.
+  const inView = useChatInView();
+  const listGuard = useAnswerGuard(card, words, inView && choosing);
   // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
   // starts with none, and so does this one when it comes back.
   const [ticked, setTicked] = useState<string[]>([]);
@@ -785,7 +786,6 @@ export function WorkAnswerLine({
    * waiting when the chat goes out of sight, or changes where it goes (`useDropWaitingReply`), is dropped.
    */
   const replyAfterChoices = useRef<(() => void) | null>(null);
-  const inView = useChatInView();
   useEffect(() => {
     if (!inView) replyAfterChoices.current = null;
   }, [inView]);
@@ -925,8 +925,8 @@ export function WorkAnswerLine({
       </View>
     ) : null;
   }
-  const answer = (command: JsonRecord) => {
-    if (busy || locked || (!answersNothing(command) && !guard.armed())) return;
+  const answer = (command: JsonRecord, by = guard) => {
+    if (busy || locked || (!answersNothing(command) && !by.armed())) return;
     setChoosing(false);
     before?.('answer');
     dispatch(command as never);
@@ -989,7 +989,7 @@ export function WorkAnswerLine({
   const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(realStr(choice, 'label'))).length;
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
   const togglePick = (label: string) => {
-    if (!guard.armed()) return;
+    if (!listGuard.armed()) return;
     setTicked((was) => (was.includes(label) ? was.filter((one) => one !== label) : [...was, label]));
   };
   const sendPicks = () => {
@@ -997,7 +997,7 @@ export function WorkAnswerLine({
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
     const picks = answers.map((choice) => realStr(choice, 'label')).filter((label) => ticked.includes(label));
-    if (command === null || picks.length === 0 || busy || locked || !guard.armed()) return;
+    if (command === null || picks.length === 0 || busy || locked || !listGuard.armed()) return;
     setChoosing(false);
     before?.('answer');
     dispatch({ ...command, picks } as never);
@@ -1045,7 +1045,7 @@ export function WorkAnswerLine({
       : undefined;
   const list = multiple ? (
     <PickChoices
-      key={guard.key}
+      key={listGuard.key}
       answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
       ticked={ticked}
       disabled={busy || locked}
@@ -1054,10 +1054,10 @@ export function WorkAnswerLine({
     />
   ) : (
     <AnswerChoices
-      key={guard.key}
+      key={listGuard.key}
       answers={answers}
       disabled={busy || locked}
-      onPick={answer}
+      onPick={(command) => answer(command, listGuard)}
       onReply={replyFromList}
     />
   );
