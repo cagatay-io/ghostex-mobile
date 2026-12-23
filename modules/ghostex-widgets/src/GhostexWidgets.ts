@@ -21,8 +21,10 @@ export type WidgetAnswerEvent = {
   /** The command the tapped card showed. */
   command: string;
   decision: 'approve' | 'deny';
-  /** Whether the device was unlocked when the tap was handed over. */
+  /** Whether the device was unlocked when this event was sent. */
   unlocked: boolean;
+  /** When the native side took the tap (epoch ms), before this event if the tap started the app. */
+  handedOverAt: number;
 };
 
 type WidgetsEvents = {

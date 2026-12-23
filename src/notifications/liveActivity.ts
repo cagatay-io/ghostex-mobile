@@ -34,7 +34,7 @@ import {
   type ActivityController,
   type LiveActivityAdapter,
 } from './activityController';
-import { currentApprovals, initApprovals, onApprovalsChange } from './approvals';
+import { currentApprovals, initApprovals, mayWriteContent, onApprovalsChange } from './approvals';
 import { LOCKED_STALE_AFTER_MS, lockedPushesOn } from './liveActivityPushState';
 import {
   buildContentState,
@@ -58,6 +58,8 @@ let queue: Promise<void> = Promise.resolve();
 let pendingCalls = 0;
 /** The inputs of the last pass, so the store updates of a poll that changed nothing cost nothing. */
 let lastInputs: {
+  /** Nothing was written in that pass (`mayWriteContent`). */
+  keepShown: boolean;
   sources: readonly ActivitySource[];
   enabled: boolean;
   showSessionNames: boolean;
@@ -190,12 +192,18 @@ function syncLiveActivity(): void {
   const broadcastMode = broadcastModeForOutsideText();
   const maskGeneration = wasmMaskGeneration();
   const approvals = currentApprovals();
+  const machines = useMachinesStore.getState();
+  // What an earlier run of the app left on the Lock Screen stays until there is something to show in its place.
+  const noComputer = machines.hydrated && enabledMachines(machines).length === 0;
+  const keepShown = !mayWriteContent(sources) && !noComputer;
   if (
+    lastInputs?.keepShown === keepShown &&
     sameInputs(sources, enabled, showSessionNames, hideProjectNames, broadcastMode, maskGeneration, inFront, approvals)
   ) {
     return;
   }
   lastInputs = {
+    keepShown,
     sources,
     enabled,
     showSessionNames,
@@ -220,7 +228,7 @@ function syncLiveActivity(): void {
   const stints = workingStints(sources, now);
   const current = computersNeedingUpdate(sources).length === 0;
   const send = (state: typeof content): void => {
-    if (sequence === syncSequence) controller?.process(state, stints, enabled, current, inFront);
+    if (sequence === syncSequence) controller?.process(state, stints, enabled, current, inFront, keepShown);
   };
   if (!broadcastMode) {
     send(content);

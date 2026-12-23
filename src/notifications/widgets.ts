@@ -32,11 +32,15 @@ import { maskRowNames } from './broadcastRows';
 import { createAnswerTransport } from './answerTransport';
 import {
   approvalChatFor,
+  approvalWaitFor,
   computerBindsNamedAnswers,
   currentApprovals,
   holdApproval,
   initApprovals,
+  keepShownFor,
+  mayWriteContent,
   onApprovalsChange,
+  readSessionList,
 } from './approvals';
 import { computerName, currentSources } from './liveActivity';
 import { createWidgetWriter, type NamesRecord, type WidgetInputs, type WidgetWriter } from './widgetWriter';
@@ -65,9 +69,12 @@ function currentInputs(): WidgetInputs | null {
   const settings = useSettingsStore.getState();
   if (!machines.hydrated || !settings.hydrated || namesRecord === null) return null;
   if (!useSyncedEntriesStore.getState().loaded) return null;
+  const sources = currentSources();
+  // Without a list the writer writes nothing, but it may have to delete the file.
+  if (sources.length > 0 && !mayWriteContent(sources)) return null;
   return {
     computersSaved: machines.machines.length > 0,
-    sources: currentSources(),
+    sources,
     selectedMachineId: selectedMachine(machines)?.id ?? null,
     polling: useInventoryStore.getState().polling,
     showSessionNames: settings.settings.liveActivitySessionNames,
@@ -125,17 +132,24 @@ export function initWidgets(): void {
   // A build made before the widgets answered has no `settleAnswer` and sends no `onAnswer`.
   if (native.settleAnswer !== undefined) {
     const transport = createAnswerTransport({
-      chatFor: approvalChatFor,
+      waitFor: approvalWaitFor,
       bindsNamedAnswers: computerBindsNamedAnswers,
+      readList: readSessionList,
+      chatFor: approvalChatFor,
       after: (ms, run) => {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);
       },
+      now: Date.now,
     });
     native.addListener('onAnswer', (event) => {
-      const release = holdApproval(event);
+      keepShownFor(event);
+      let release = (): void => undefined;
       void transport
-        .answer(event)
+        .answer(event, () => {
+          // Not before the list was read: a session it does not have is let go.
+          release = holdApproval(event);
+        })
         .then(async (outcome) => {
           if (!outcome.sent) release();
           await native.settleAnswer?.(event.id, outcome.sent, outcome.sent ? null : outcome.reason);

@@ -13,12 +13,13 @@ import { acquireRustChatHost, type RustChatHost } from '../chat/rust/host';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { useInventoryStore } from '../inventory/store';
-import { useMachinesStore } from '../machines/store';
+import { enabledMachines, useMachinesStore } from '../machines/store';
 import { connectionTrace, readGxserverVersion } from '../remote/connectionTrace';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
 import { broadcastModeForOutsideText, isBroadcastModeOn } from '../settingsSync/broadcastMode';
 import { useSyncedEntriesStore } from '../settingsSync/syncedEntries';
 import {
+  ANSWER_LIMIT_MS,
   approvalWaits,
   createApprovalHolder,
   gxserverBindsNamedAnswers,
@@ -26,16 +27,56 @@ import {
   type ApprovalWait,
   type TappedApproval,
 } from './approvalSource';
-import type { ActivitySource, ApprovalSource } from './contentState';
+import { approvalKey, type ActivitySource, type ApprovalSource } from './contentState';
 
 let holder: ApprovalHolder | null = null;
 let shownSources: () => readonly ActivitySource[] = () => [];
 const listeners = new Set<() => void>();
 const NO_APPROVALS: ApprovalSource = new Map();
 
-/** Whether the computer's gxserver, by the version it last answered with, refuses an answer meant for another card. */
-export function computerBindsNamedAnswers(machineId: string): boolean {
-  return gxserverBindsNamedAnswers(connectionTrace(machineId)?.gxserverVersion ?? null);
+/**
+ * Whether the computer's gxserver, by the version it last answered with, refuses an answer meant for another card; null
+ * while it has not told its version since the app started.
+ */
+export function computerBindsNamedAnswers(machineId: string): boolean | null {
+  const version = connectionTrace(machineId)?.gxserverVersion ?? null;
+  return version === null ? null : gxserverBindsNamedAnswers(version);
+}
+
+/** The widgets and the Live Activity got a first content since the app started. */
+let contentBegun = false;
+/** The taps the app got before that first content, each until the time an answer may take is up. */
+const tapsAtStart = new Set<TappedApproval>();
+
+/**
+ * Whether the widgets and the Live Activity may be written from `sources`. What they show from before the app started
+ * stays until a session list was read and, for every tap in `tapsAtStart`, the app can draw its session: written
+ * earlier, the tapped approval would stand there without its command, its buttons and what became of the answer.
+ */
+export function mayWriteContent(sources: readonly ActivitySource[]): boolean {
+  if (!contentBegun) contentBegun = sources.length > 0 && ![...tapsAtStart].some(lacksCard);
+  return contentBegun;
+}
+
+/** Whether the tapped approval may still wait while the app does not know its card. */
+function lacksCard({ machineId, sessionId, requestId }: TappedApproval): boolean {
+  const wait = approvalWaitFor(machineId, sessionId);
+  if (wait === null || wait === 'unread') return wait === 'unread';
+  const shown = currentApprovals().get(approvalKey(machineId, sessionId));
+  return shown === undefined || ('requestId' in shown && shown.requestId === requestId && shown.command === undefined);
+}
+
+/** Keeps what the widgets and the Live Activity show for a tap that came before their first content. */
+export function keepShownFor(tap: TappedApproval & { handedOverAt: number }): void {
+  if (contentBegun) return;
+  tapsAtStart.add(tap);
+  setTimeout(
+    () => {
+      tapsAtStart.delete(tap);
+      for (const listener of [...listeners]) listener();
+    },
+    Math.max(0, tap.handedOverAt + ANSWER_LIMIT_MS - Date.now()),
+  );
 }
 
 /** How often a computer with a waiting approval is asked for its gxserver's version until it has told it. */
@@ -52,7 +93,7 @@ let nextVersionAsk: ReturnType<typeof setTimeout> | null = null;
  */
 function askForVersions(waits: readonly ApprovalWait[], sync: () => void): void {
   if (nextVersionAsk !== null) return;
-  const unknown = (machineId: string): boolean => (connectionTrace(machineId)?.gxserverVersion ?? null) === null;
+  const unknown = (machineId: string): boolean => computerBindsNamedAnswers(machineId) === null;
   const ask = async (machine: ApprovalWait['machine']): Promise<void> => {
     const localPort = await chatMachineLink(machine).healthLocalPort(VERSION_ASK_EVERY_MS);
     if (localPort !== null && unknown(machine.id)) await readGxserverVersion(machine.id, localPort);
@@ -79,9 +120,8 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
   if (holder !== null) return;
   shownSources = sources;
   const installed = createApprovalHolder({
-    acquire: (wait) =>
-      acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId }),
-    bindsNamedAnswers: computerBindsNamedAnswers,
+    acquire: approvalChatFor,
+    bindsNamedAnswers: (machineId) => computerBindsNamedAnswers(machineId) === true,
     maskState: () => ({
       outsideText: broadcastModeForOutsideText(),
       inChat: isBroadcastModeOn() && !isWasmScreenMaskUnsupported(),
@@ -109,19 +149,29 @@ export function initApprovals(sources: () => readonly ActivitySource[]): void {
 }
 
 /**
- * Holds the chat of a session that waits for an approval now, for an answer to it, until `release`; null when the
- * session does not wait for one (or its computer is not known).
+ * A session's wait for an approval; null when it waits for none or its computer is not one the app shows, `unread`
+ * while that computer's session list was not read since the app started. A read that failed leaves it `unread`.
  */
-export function approvalChatFor(
-  machineId: string,
-  sessionId: string,
-): { host: RustChatHost; release: () => void } | null {
-  const wait = approvalWaits(shownSources(), machineTargetFor).find(
-    (entry) => entry.machine.id === machineId && entry.sessionId === sessionId,
-  );
-  return wait === undefined
-    ? null
-    : acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId });
+export function approvalWaitFor(machineId: string, sessionId: string): ApprovalWait | null | 'unread' {
+  const machines = useMachinesStore.getState();
+  if (!machines.hydrated) return 'unread';
+  if (!enabledMachines(machines).some((machine) => machine.id === machineId)) return null;
+  if (!shownSources().some((source) => source.machineId === machineId)) return 'unread';
+  const waits = approvalWaits(shownSources(), machineTargetFor);
+  return waits.find((entry) => entry.machine.id === machineId && entry.sessionId === sessionId) ?? null;
+}
+
+/** Reads the computer's session list, together with a read under way; false when the app does not know it (yet). */
+export function readSessionList(machineId: string): boolean {
+  const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
+  if (machine === undefined) return false;
+  void useInventoryStore.getState().refreshMachine(machine);
+  return true;
+}
+
+/** Holds the chat of a session that waits for an approval, for an answer to it, until `release`. */
+export function approvalChatFor(wait: ApprovalWait): { host: RustChatHost; release: () => void } {
+  return acquireRustChatHost({ machine: wait.machine, projectId: wait.projectId, sessionId: wait.sessionId });
 }
 
 /** Keeps the tapped approval on the widgets and the Live Activity until the returned call (`ApprovalHolder.hold`). */

@@ -20,8 +20,12 @@
  *   the time, or a chat that cannot be reached is "not sent". A call gxserver never answered (a restart, a dropped
  *   connection) is sent again by the chat core under the same `sendRequestId`; its reply within the time still counts.
  *
+ * - A tap can start the app. Then the answer waits until the computer's version and session list are known, which it
+ *   asks for itself: in the background nothing else reads the list. A "no" ends it at once, "not known yet" does not.
+ *
  * The time: the intent that waits for this runs under iOS's limit for an App Intent (about 30 s), and the native side
- * gives up after 20 s (`GhostexAnswerRelay.timeout`); the chat's card and gxserver's reply together stay below it.
+ * gives up 20 s after it took the tap (`GhostexAnswerRelay.timeout`); all of this counts from that moment on and stays
+ * below it (`SEND_WITHIN_MS`, `ANSWER_WITHIN_MS`).
  *
  * Kept free of React Native so the rules are testable under `bun test`; `widgets.ts` wires it to the native module.
  */
@@ -29,17 +33,38 @@
 import type { WidgetAnswerEvent } from '../../modules/ghostex-widgets/src/GhostexWidgets';
 import type { UserAction } from '../chat/rust/actions';
 import type { RpcAnswer } from '../chat/rust/transport';
-import { answersExactly, shownApproval, type ApprovalChat, type ShownApproval } from './approvalSource';
+import {
+  answersExactly,
+  shownApproval,
+  type ApprovalChat,
+  type ApprovalWait,
+  type ShownApproval,
+} from './approvalSource';
 
 /** How long the chat may take to show its card, from a chat started just now (its first read). */
 export const CARD_WAIT_MS = 6_000;
 /** How long gxserver may take to reply to the answer. */
 export const REPLY_WAIT_MS = 12_000;
+/** From the hand-over on: after this nothing goes out any more, whatever the answer still waited for. */
+export const SEND_WITHIN_MS = 15_000;
+/** From the hand-over on: the word on the answer comes by then, before the native side gives up. */
+export const ANSWER_WITHIN_MS = 18_000;
+/** How often an answer looks again for what the app has not read yet since its start. */
+const LOOK_EVERY_MS = 100;
 
 /** One tap, as the native module hands it over (`onAnswer`). */
 export type WidgetAnswer = Omit<WidgetAnswerEvent, 'id'>;
 
-export type NotSentReason = 'locked' | 'notAnswerable' | 'noChat' | 'noCard' | 'changed' | 'refused' | 'noReply';
+export type NotSentReason =
+  | 'locked'
+  | 'notAnswerable'
+  | 'noChat'
+  | 'noCard'
+  | 'changed'
+  | 'refused'
+  | 'noReply'
+  /** The time to send was up before the app knew enough to send it. */
+  | 'tooLate';
 
 export type AnswerOutcome = { sent: true } | { sent: false; reason: NotSentReason };
 
@@ -56,10 +81,20 @@ export type AnswerChat = ApprovalChat & {
 export type After = (ms: number, run: () => void) => () => void;
 
 export type AnswerTransportDeps = {
-  /** Holds the session's chat until `release` (the one the approval source holds, or a new one); null without one. */
-  chatFor(machineId: string, sessionId: string): { host: AnswerChat; release: () => void } | null;
-  bindsNamedAnswers(machineId: string): boolean;
+  /**
+   * The session's wait for an approval; null when it waits for none, `unread` while its computer's session list was not
+   * read since the app started.
+   */
+  waitFor(machineId: string, sessionId: string): ApprovalWait | null | 'unread';
+  /** Null while the computer's gxserver has not told its version since the app started. */
+  bindsNamedAnswers(machineId: string): boolean | null;
+  /** Reads the computer's session list now; false when the app does not know its computers yet. */
+  readList(machineId: string): boolean;
+  /** Holds the session's chat until `release` (the one the approval source holds, or a new one). */
+  chatFor(wait: ApprovalWait): { host: AnswerChat; release: () => void };
   after: After;
+  /** Epoch ms, the clock of `handedOverAt`. */
+  now(): number;
 };
 
 const notSent = (reason: NotSentReason): AnswerOutcome => ({ sent: false, reason });
@@ -118,10 +153,11 @@ function answerFor(
   };
 }
 
-/** gxserver's reply to the answer call `isCall` tells; listens from now on. */
+/** gxserver's reply to the answer call `isCall` tells, for up to `ms`; listens from now on. */
 function reply(
   chat: AnswerChat,
   after: After,
+  ms: number,
   isCall: (params: Readonly<Record<string, unknown>>) => boolean,
 ): Promise<AnswerOutcome> {
   const { promise, resolve } = Promise.withResolvers<AnswerOutcome>();
@@ -135,35 +171,65 @@ function reply(
     if (answer.error === null) finish({ sent: true });
     else if (!unanswered(answer)) finish(notSent('refused'));
   });
-  const cancel = after(REPLY_WAIT_MS, () => finish(notSent('noReply')));
+  const cancel = after(ms, () => finish(notSent('noReply')));
   return promise;
+}
+
+/**
+ * The tapped session's wait for an approval once the app knows the computer's version and has read its session list, or
+ * why nothing is sent.
+ */
+async function waitWhenKnown(
+  deps: AnswerTransportDeps,
+  tap: WidgetAnswer,
+  sendBy: number,
+): Promise<ApprovalWait | NotSentReason> {
+  let asked = false;
+  while (deps.now() < sendBy) {
+    const binds = deps.bindsNamedAnswers(tap.machineId);
+    if (binds === false) return 'notAnswerable';
+    const wait = deps.waitFor(tap.machineId, tap.sessionId);
+    if (wait === null) return 'noChat';
+    if (wait === 'unread') asked ||= deps.readList(tap.machineId);
+    else if (binds === true) return wait;
+    await new Promise<void>((resolve) => void deps.after(LOOK_EVERY_MS, resolve));
+  }
+  return 'tooLate';
 }
 
 export function createAnswerTransport(deps: AnswerTransportDeps) {
   /** By request: the last tap. An earlier one still waiting for its card then sends nothing. */
   const lastTaps = new Map<string, WidgetAnswer>();
   return {
-    async answer(tap: WidgetAnswer): Promise<AnswerOutcome> {
+    /** `onWaiting`: the app knows that the session waits for an approval. */
+    async answer(tap: WidgetAnswer, onWaiting?: () => void): Promise<AnswerOutcome> {
       if (!tap.unlocked) return notSent('locked');
-      if (!deps.bindsNamedAnswers(tap.machineId)) return notSent('notAnswerable');
-      const chat = deps.chatFor(tap.machineId, tap.sessionId);
-      if (chat === null) return notSent('noChat');
+      const sendBy = tap.handedOverAt + SEND_WITHIN_MS;
       const request = [tap.machineId, tap.sessionId, tap.requestId].join('\n');
       lastTaps.set(request, tap);
+      let chat: ReturnType<AnswerTransportDeps['chatFor']> | null = null;
       try {
-        if ((await shownCard(chat.host, deps.after, CARD_WAIT_MS)) === null) return notSent('noCard');
+        const wait = await waitWhenKnown(deps, tap, sendBy);
+        if (typeof wait === 'string') return notSent(wait);
+        onWaiting?.();
+        chat = deps.chatFor(wait);
+        const shown = await shownCard(chat.host, deps.after, Math.min(CARD_WAIT_MS, sendBy - deps.now()));
+        if (shown === null) return notSent('noCard');
         if (lastTaps.get(request) !== tap) return notSent('changed');
+        // By the clock, not by a timer: iOS may have held the app back meanwhile.
+        if (deps.now() >= sendBy) return notSent('tooLate');
         // Read at the moment of sending: the card may have changed since it first showed.
         const now = shownApproval(chat.host.getState().document);
         if (now === null || now.requestId !== tap.requestId || now.command !== tap.command || !answersExactly(now)) {
           return notSent('changed');
         }
         const { answer, isCall } = answerFor(now, tap.decision);
-        const outcome = reply(chat.host, deps.after, isCall);
+        const answerBy = tap.handedOverAt + ANSWER_WITHIN_MS;
+        const outcome = reply(chat.host, deps.after, Math.min(REPLY_WAIT_MS, answerBy - deps.now()), isCall);
         chat.host.dispatch({ type: 'answer', answer });
         return await outcome;
       } finally {
-        chat.release();
+        chat?.release();
         if (lastTaps.get(request) === tap) lastTaps.delete(request);
       }
     },

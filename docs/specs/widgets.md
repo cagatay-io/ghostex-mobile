@@ -36,8 +36,12 @@ Code: `src/notifications/widgetSnapshot.ts`,
   shown request and command. The transport (`GhostexAnswerTransport`) is the app
   module's `GhostexAnswerRelay`: it hands the answer to the app's JavaScript as an `onAnswer` event and waits up to
   20 s for its word (`settleAnswer`); an intent that starts the app first waits up to 5 s for the module to register
-  it (iOS gives an App Intent about 30 s), else nothing is sent. The JavaScript side
-  (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver; it takes the
+  it (iOS gives an App Intent about 30 s), else nothing is sent. The relay keeps an answer until the JavaScript listens;
+  one it never got within the 20 s is dropped and "Not sent". The JavaScript side
+  (`src/notifications/answerTransport.ts`) sends nothing from a locked phone or to an older gxserver. After a start by
+  the tap it waits for the computer's version and session list, which it reads itself, and sends nothing any more 15 s
+  after the hand-over; what the widgets and the Live Activity showed before stays until the app can draw the tapped
+  approval, the list no longer has it, or 30 s are over (`mayWriteContent`). It takes the
   session's chat, waits up to 6 s for its approval card and sends only if that card is still the tapped request
   (`toolUseId`), read again at the moment of sending. On the hook's approval card it names that card (`toolUseId`,
   tool and command) on Approve and on Deny; on Claude Code's screen card that stands in for it (below) it sends what
