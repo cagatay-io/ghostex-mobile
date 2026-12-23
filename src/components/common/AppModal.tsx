@@ -14,10 +14,11 @@
  * `onDismiss` comes once each time the caller closes the window, also when it never got to show. It is never made up: a
  * window iOS showed and doesn't report as gone only stops holding up the others.
  *
- * CDXC:AppModal 2026-12-22 WHY: iOS neither queues windows nor reports a refusal. Two that move at once leave an empty
- * or unseen window over the app, and it takes every tap until the app is restarted: a window that iOS shows after its
- * caller took it back, one it refused beside another, or an outer one that went before the one inside it. Every window
- * can meet every other, so the order is kept here and not in each sheet.
+ * CDXC:AppModal 2026-12-23 WHY: iOS shows a window late if it is asked while another one leaves, even if the app has
+ * taken it back by then, and otherwise refuses it without a word. Two that move at once leave an empty or unseen window
+ * over the app, and it takes every tap until the app is restarted: a window that iOS shows after its caller took it
+ * back, one it refused beside another, or an outer one that went before the one inside it. Every window can meet every
+ * other, so the order is kept here and not in each sheet.
  */
 
 import type { NavigationContext } from '@react-navigation/native';
