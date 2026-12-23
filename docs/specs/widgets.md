@@ -27,10 +27,10 @@ Code: `src/notifications/widgetSnapshot.ts`,
   displayed name. An explicit icon keeps its identity even when the agent has a custom name.
 - An approval session shows the approval card only with its request from the app's own approval data: request id,
   the command text the app's card shows, and whether that card answers it with exact buttons. Without it, or while
-  the data is old, the session is an ordinary "Needs you" row without Approve or Deny; the widgets draw no footer for
-  a request they cannot answer, only old data adds "Updated {time} · Approvals paused" ("· Approvals paused" only where
-  the widget has answer buttons, iOS 17 and later; the Lock Screen
-  and the expanded island also say "Approvals paused" for such a request). Approve and Deny are App Intents
+  its computer's data is old, the session is an ordinary "Needs you" row without Approve or Deny; the widgets draw no
+  footer for a request they cannot answer, only old data adds "Updated {time} · Approvals paused" ("· Approvals paused"
+  only where the widget has answer buttons, iOS 17 and later; the Lock Screen and the expanded island also say
+  "Approvals paused" for such a request). Approve and Deny are App Intents
   (`GhostexAnswerIntent`): locked, they send nothing and iOS asks to unlock; a command too long for the card is shown in
   parts, each with Deny, Approve and a button to the next part; the answer is for the whole command and names exactly the
   shown request and command. The transport (`GhostexAnswerTransport`) is the app
@@ -117,7 +117,12 @@ Code: `src/notifications/widgetSnapshot.ts`,
   › is tapped. A file that cannot be read counts as no entries; when it cannot be written the answer goes out all the
   same.
 - Old data: "Updated {time}" in the footer only once the data is older than its stale time (`staleAt`), and a
-  computer whose data is old while another one is current is named there with its rows marked "last known".
+  computer whose data is old while another one is current is named there with its rows marked "last known"; the other
+  one shows a session too, or only questions and errors are left (`staleMachines` in `contentState.ts`). Only that
+  computer's approvals pause, and "· Approvals paused" stands there only while one of them waits; the others keep Deny
+  and Approve. A tap is checked once more against the app's newest data and the clock: an answer never goes to a request
+  whose data is older than 2 minutes. Once all data is old every approval pauses and the footer names no computer, with
+  the oldest time ("Updated 10:24 · Approvals paused").
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A
   version 2 snapshot an older app left behind is drawn (no session ids: rows open the app, no approval card).
 - Colour never carries meaning alone: in a row every state dot comes with its word; the head shows dots with their numbers
@@ -164,7 +169,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   (`reloadTimelines(ofKind: "GhostexStatus")`), once per write. A change of the app's approval data writes again.
 - A version 2 snapshot an older app left behind is drawn until the app's next session refresh replaces it; any other
   version shows the empty state. No name-based identity is reconstructed from an old snapshot.
-- Data time (`writtenAt`): when the oldest summary used was read; the refresh time when every computer answered.
+- Data time (`writtenAt`): when the oldest summary used was read, without the computers in `staleComputers`; the refresh
+  time when every other computer answered.
 - A refresh that changes nothing shown, compared with the data and stale times to the minute, writes nothing; while
   the poll runs an unchanged state is written once a minute, so the shown time stays current. Switching "Show session
   names" writes at once, and nothing is written before the stored settings were read.

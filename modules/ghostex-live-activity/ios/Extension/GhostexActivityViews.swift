@@ -255,6 +255,13 @@ struct LockRow: View {
       {
         return "\(computer) · last known"
       }
+      // Where the computer's name does not fit either, the row still says that its data is old.
+      if session.lastKnown,
+        GhostexHeaderFit.lockProjectFits(
+          name: session.name, project: "last known", status: session.status, extraRight: extra, rowWidth: style.rowWidth)
+      {
+        return "last known"
+      }
       return nil
     }()
     HStack(spacing: 6) {
@@ -310,16 +317,20 @@ struct LockFooter: View {
   var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0)
   var weight: Font.Weight = .medium
 
-  /// The footer of a list page: old data first, then the unlock hint while answerable approvals wait on a locked
-  /// phone, then "Approvals paused" without a data time while an approval shows whose request the app
-  /// cannot answer here (a request known only from a push, without its text, or not answerable with exact buttons),
+  /// The footer of a list page: the unlock hint while answerable approvals wait on a locked phone, unless the whole
+  /// board is old; then old data, then "Approvals paused" without a data time while an approval shows whose request the
+  /// app cannot answer here (a request known only from a push, without its text, or not answerable with exact buttons),
   /// then the unlock hint for approvals counted without a row. Without controls (iOS 16) nothing is offered, so
   /// nothing pauses and nothing asks to unlock; old data still says "Updated …". Nil when none applies.
   static func kind(board: GhostexBoard, locked: Bool, controls: Bool) -> Kind? {
-    if let footer = BoardTime.staleFooter(board, controls: controls, compact: false) { return .updated(footer) }
+    if controls, locked, !board.isStale, board.hasAnswerableApproval { return .unlock }
+    // Without either card nothing else says why a current computer's approval has no buttons.
+    let held = board.active.contains {
+      $0.status == .approval && !$0.lastKnown && !$0.hasLiveCard && !$0.hasTerminalCard
+    }
+    if let footer = BoardTime.staleFooter(board, controls: controls, compact: false, held: held) { return .updated(footer) }
     guard controls else { return nil }
     let approvals = board.counts[.approval, default: 0] > 0
-    if locked && board.hasAnswerableApproval { return .unlock }
     if board.hasHeldApproval { return .updated("Approvals paused") }
     if locked && approvals { return .unlock }
     return nil

@@ -92,9 +92,9 @@ public struct GhostexBoardSnapshot: Decodable, Hashable, Sendable {
     }
   }
 
-  /// The data time: when the oldest summary with a session to show was read.
+  /// The data time: when the oldest summary with a session to show was read, without those of `staleComputers`.
   public let writtenAt: Date
-  /// From then on the data counts as old: the footer says "Updated …" and Approve/Deny pause.
+  /// From then on all data counts as old: the footer says "Updated …" and every Approve/Deny pauses.
   public let staleAt: Date
   public let counts: [GhostexSessionStatus: Int]
   public let sessions: [Session]

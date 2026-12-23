@@ -914,10 +914,12 @@ enum BoardTime {
   }
 
   /// The footer of `board` while its data, or a computer's, is old; nil while it is current. It adds "Approvals paused"
-  /// only where the surface has answer buttons to pause (`controls`) and an approval shows.
-  static func staleFooter(_ board: GhostexBoard, controls: Bool, compact: Bool) -> String? {
-    guard board.approvalsPaused, let footer = board.staleFooter else { return nil }
-    let approvals = board.counts[.approval, default: 0] > 0
-    return Self.footer(host: footer.host, time: footer.time, paused: controls && approvals, compact: compact)
+  /// only where the surface has answer buttons to pause (`controls`) and an approval waits on the old data, or `held`: one
+  /// without a card on current data.
+  static func staleFooter(_ board: GhostexBoard, controls: Bool, compact: Bool, held: Bool = false) -> String? {
+    guard let footer = board.staleFooter else { return nil }
+    let approvals = board.isStale
+      ? board.counts[.approval, default: 0] > 0 : board.active.contains { $0.status == .approval && $0.lastKnown }
+    return Self.footer(host: footer.host, time: footer.time, paused: controls && (approvals || held), compact: compact)
   }
 }

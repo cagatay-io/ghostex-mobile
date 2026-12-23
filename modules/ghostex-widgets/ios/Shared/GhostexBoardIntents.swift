@@ -4,7 +4,8 @@ import WidgetKit
 
 // Approve/Deny of the widgets and the Live Activity, and the widgets' pager: an answer names exactly the shown request
 // and the command its card showed, on every part of a long one alike, never leaves a locked phone and pauses on old
-// data. The Live Activity's pager is `GhostexActivityPageIntent` in `modules/ghostex-live-activity/ios/Shared`.
+// data of its computer. The Live Activity's pager is `GhostexActivityPageIntent` in
+// `modules/ghostex-live-activity/ios/Shared`.
 //
 // Compiled into the app (`GhostexWidgets` pod) and the widget extension: the extension needs the types for
 // `Button(intent:)`; the answer is a `LiveActivityIntent`, which iOS runs in the app's process, where the app's link to
@@ -78,7 +79,8 @@ public enum GhostexAnswerCore {
         requestId: answer.requestId, machineId: answer.machineId, sessionId: answer.sessionId),
       let request = session.approval
     else { return .gone }
-    guard now < snapshot.staleAt, !session.lastKnown, snapshot.staleComputers.isEmpty else { return .stale }
+    // Only its own computer's data counts: `staleAt` holds for every session that is not `lastKnown`.
+    guard now < snapshot.staleAt, !session.lastKnown else { return .stale }
     guard request.offersButtons, let command = request.command else { return .notAnswerable }
     guard let shown = answer.command, shown == request.fingerprint else { return .changed }
     guard let transport else { return .transportUnavailable }

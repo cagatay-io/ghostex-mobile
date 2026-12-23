@@ -5,7 +5,7 @@ import WidgetKit
 // (364 × 170, 338 × 158) and large (364 × 382, 338 × 354), dark, light and tinted. One header everywhere: the Ghostex
 // mark and a dot with a neutral number per active state, and the closed `X/N [‹][›]` pager flush right on the same
 // axis. Open approvals come first as cards with Deny / Approve (≥ 44 pt), then the other sessions; old data pauses
-// the buttons and says "Updated … · Approvals paused". Every value is the
+// the buttons of its computer and says "Updated … · Approvals paused". Every value is the
 // approved design's ("the set" below).
 
 /// Which widget the entry is drawn in.
@@ -617,12 +617,12 @@ struct SmallBoard: View {
   }
 
   /// Old data on one page (up to 4 rows) packs the rows to 27 pt; on several pages they keep 29 pt with tighter lines.
-  private func rowHeight(paged: Bool) -> CGFloat { board.approvalsPaused && !paged ? 27 : 29 }
+  private func rowHeight(paged: Bool) -> CGFloat { board.showsOldData && !paged ? 27 : 29 }
 
   @ViewBuilder
   private func rows(_ sessions: [GhostexBoardSession], paged: Bool) -> some View {
     let height = rowHeight(paged: paged)
-    let tight = board.approvalsPaused && paged
+    let tight = board.showsOldData && paged
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         smallRow(session, first: offset == 0, height: height, tight: tight)
@@ -745,7 +745,7 @@ struct MediumBoard: View {
     return GhostexCommandRoom(lines: lines, start: lines - 1)
   }
 
-  private var stale: Bool { board.approvalsPaused }
+  private var stale: Bool { board.showsOldData }
 
   @ViewBuilder
   private func listRows(_ sessions: [GhostexBoardSession]) -> some View {
@@ -823,7 +823,7 @@ struct LargeBoard: View {
 
   private var contentWidth: CGFloat { size.width - 24 }
   private var usage: Bool { !board.usageBars.isEmpty }
-  private var stale: Bool { board.approvalsPaused }
+  private var stale: Bool { board.showsOldData }
 
   var body: some View {
     let counts = board.countList
@@ -901,8 +901,8 @@ struct LargeBoard: View {
   /// The approval card without its command lines: its paddings, the name's row, the air and the buttons.
   private static let cardHeight: CGFloat = 4 + 22 + 3 + airAbove + 44 + airBelow
 
-  /// The height an approval card and the rows below it have.
-  private var cardRoom: CGFloat { size.height - 16 - 24 - (usage ? 89 : 0) }
+  /// The height an approval card and the rows below it have: 14 pt less over the footer of a computer with old data.
+  private var cardRoom: CGFloat { size.height - 16 - 24 - (usage ? 89 : 0) - (stale ? 14 : 0) }
 
   /// Up to four lines. Part 1 of a long command keeps the last one for the gap and the command's end.
   private var commandRoom: GhostexCommandRoom {
