@@ -3,8 +3,8 @@ import GhostexNotificationSettings
 import UIKit
 import UserNotifications
 
-/// The app's side of notifications through Apple's push service: the device token and its push environment, local
-/// notifications, the presentation of a notification while the app is in front, taps (also the one that launched the
+/// The app's side of notifications through Apple's push service: the device token, local notifications,
+/// the presentation of a notification while the app is in front, taps (also the one that launched the
 /// app), pushes iOS hands to the app in the background, and the link from iOS's notification settings.
 ///
 /// It is the notification centre's one delegate, set at launch: iOS hands the tap that launched the app to the

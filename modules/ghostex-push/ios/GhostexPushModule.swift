@@ -9,11 +9,6 @@ import UserNotifications
 /// answered when it goes away or a reload attaches a newer instance, and a replaced instance no longer counts
 /// (`GhostexPushLedger`).
 public final class GhostexPushModule: Module {
-  /// Reads the provisioning profile once, off the JavaScript thread.
-  static let environmentQueue = DispatchQueue(label: "io.ghostex.push-environment", qos: .utility)
-  /// How the profile is read; the module's bridge test replaces it before the first call to count the reads.
-  static var readEnvironment: () -> GhostexPushEnvironment = GhostexPushEnvironment.resolve
-  private static let environment = readEnvironment()
   /// The keychain's reads and writes, one after the other: a deletion asked for after a read runs after it, so a key
   /// that read makes does not outlive it.
   static let keyQueue = DispatchQueue(label: "io.ghostex.push-keys", qos: .userInitiated)
@@ -79,12 +74,6 @@ public final class GhostexPushModule: Module {
     Function("deviceToken") { () -> String? in
       GhostexPushCentre.shared.deviceToken
     }
-
-    /// Apple's service the token belongs to: "sandbox" for development-signed builds, else "production". The first
-    /// call reads the embedded provisioning profile on a queue of its own; later calls get the kept result.
-    AsyncFunction("environment") { () -> String in
-      Self.environment.rawValue
-    }.runOnQueue(Self.environmentQueue)
 
     /// Whether iOS shows the app's own entry in its notification settings; null without full authorization.
     AsyncFunction("providesAppNotificationSettings") { () async -> Bool? in

@@ -57,8 +57,6 @@ export declare class GhostexPushModule extends NativeModule<GhostexPushEvents> {
   registerForRemoteNotifications(): Promise<void>;
   /** Hex, or null before iOS issued one. */
   deviceToken(): string | null;
-  /** Reads the provisioning profile once, off the JavaScript thread. */
-  environment(): Promise<PushEnvironment>;
   /**
    * The key the phone shares with a computer (standard base64), made when there is none; null when it cannot be saved
    * or read now. It goes to that computer only, never into a log.
