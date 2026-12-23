@@ -46,7 +46,7 @@ export default function SyncPage() {
         {group.length > 1 || primary !== null ? (
           <PickerRow
             label="Main computer"
-            unset="Not set"
+            unset="None"
             help={
               primary === null
                 ? 'Your GBots live and run on your main computer. Your computers and this phone use its settings.'

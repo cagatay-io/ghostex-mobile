@@ -356,7 +356,8 @@ function makeStyles(palette: {
     keyTitle: { fontSize: 13.5, fontWeight: '600', color: palette.text },
     keySub: { fontSize: 12, color: palette.textMuted },
     input: {
-      height: 38,
+      minHeight: 38,
+      paddingVertical: 6,
       paddingHorizontal: 10,
       borderRadius: 8,
       borderWidth: 1,
