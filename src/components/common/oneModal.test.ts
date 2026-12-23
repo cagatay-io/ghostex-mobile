@@ -8,8 +8,9 @@ declare const Bun: {
   Glob: new (pattern: string) => { scanSync(folder: string): Iterable<string> };
   file(path: string): { text(): Promise<string> };
 };
+declare const __dirname: string;
 
-const ROOT = `${(import.meta as unknown as { dir: string }).dir}/../../..`;
+const ROOT = `${__dirname}/../../..`;
 const SOURCES = ['*.{ts,tsx}', 'src/**/*.{ts,tsx,js,jsx}', 'modules/*/src/**/*.{ts,tsx,js,jsx}'];
 
 /** Whether the code takes the value `Modal` from React Native: by name, through the whole module, or by `require`. */
@@ -19,7 +20,9 @@ function takesModal(text: string): boolean {
   if (named.some(([, names]) => names?.split(',').some((name) => /^\s*Modal\b/.test(name)))) return true;
   const whole = [...code.matchAll(/import\s*\*\s*as\s+(\w+)\s+from\s*['"]react-native['"]/g)];
   if (whole.some(([, name]) => new RegExp(`\\b${name}\\.Modal\\b`).test(code))) return true;
-  return /require\(['"]react-native['"]\)\s*\.Modal\b|\{[^}]*\bModal\b[^}]*\}\s*=\s*require\(['"]react-native['"]\)/.test(code);
+  return /require\(['"]react-native['"]\)\s*\.Modal\b|\{[^}]*\bModal\b[^}]*\}\s*=\s*require\(['"]react-native['"]\)/.test(
+    code,
+  );
 }
 
 test('only AppModal takes Modal from React Native', async () => {
