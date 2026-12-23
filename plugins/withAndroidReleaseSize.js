@@ -49,7 +49,10 @@ const RELEASE_GRADLE_PROPERTIES = {
 /**
  * CDXC:RemotePairing 2026-12-03 WHY: The ML Kit registrar rule added for issue #394 (2026-11-02:
  * `-keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }`)
- * is gone with ML Kit (Q5948). The app links no other Firebase library, so nothing needs that rule.
+ * stays although ML Kit's barcode scanner is gone (Q5948): expo-camera still links ML Kit's document
+ * scanner, which resolves firebase-components 16.1.0, and that version's own rule keeps the registrars
+ * but not their constructors. Keep it until the app resolves firebase-components 19.0.0+, which ships
+ * the rule, or links no ML Kit.
  *
  * CDXC:RemotePairing 2026-12-03 WHY: With the scanner property off, expo-camera's classes still name
  * ML Kit's (compiled against it, compile-only) and expo-camera ships no rule for that, so R8 stops on
@@ -63,6 +66,9 @@ const APP_RULES = `${RULES_BEGIN}
 # rules (same lines as node_modules/react-native-worklets/android/proguard-rules.pro).
 -keep class com.swmansion.worklets.** { *; }
 -keep class com.facebook.react.fabric.** { *; }
+# ML Kit builds its component registrars by reflection through their no-argument constructors;
+# see CDXC:RemotePairing above APP_RULES.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }
 # expo-camera without ML Kit (expo.camera.barcode-scanner-enabled=false): its unreachable ML Kit paths.
 -dontwarn com.google.mlkit.vision.barcode.**
 -dontwarn com.google.mlkit.vision.codescanner.**
