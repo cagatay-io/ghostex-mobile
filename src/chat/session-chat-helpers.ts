@@ -21,7 +21,7 @@ import {
 } from '../components/terminal/uploads';
 import { ensureConnected } from '../inventory/client';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { pairingEpoch } from '../machines/pairingEpoch';
+import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
 import { cachedRemoteEnvironment, type RemoteEnvironment } from '../remote/commands';
 import { windowsChatUploadPath } from '../remote/files';
 import { SESSION_CHAT_SUPPORTED_AGENT_IDS } from './session-chat-agents.generated';
@@ -116,7 +116,9 @@ export async function uploadSessionChatLocalFile(
     logAppEvent(`Upload: ${machine.id}: ${log.origin}: sent in ${Math.round((Date.now() - startedAt) / 1000)} s`);
     return remotePath;
   } catch (error) {
-    if (error instanceof UploadStepError) logUploadFailure(machine.id, log.origin, error, fileNames, log.retry);
+    // Paired again since: no second try follows.
+    const retry = samePairing(machine.id, epoch) ? log.retry : undefined;
+    if (error instanceof UploadStepError) logUploadFailure(machine.id, log.origin, error, fileNames, retry);
     throw error;
   }
 }
