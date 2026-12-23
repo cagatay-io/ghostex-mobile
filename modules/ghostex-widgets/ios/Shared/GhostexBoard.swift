@@ -288,12 +288,12 @@ public struct GhostexBoard: Hashable, Sendable {
     self.moreCount = max(0, moreCount)
   }
 
-  /// The set's order: state rank, then the earliest `since` first; a session without a time after
-  /// the timed ones of its state.
+  /// The set's order: state rank, then the earliest `since` first, of a finished session whose time is its work the
+  /// earliest finish (`until`); a session without a time after the timed ones of its state.
   public static func ordered(_ sessions: [GhostexBoardSession]) -> [GhostexBoardSession] {
     sessions.enumerated().sorted { lhs, rhs in
       if lhs.element.status.rank != rhs.element.status.rank { return lhs.element.status.rank < rhs.element.status.rank }
-      switch (lhs.element.since, rhs.element.since) {
+      switch (lhs.element.until ?? lhs.element.since, rhs.element.until ?? rhs.element.since) {
       case let (left?, right?) where left != right: return left < right
       case (.some, nil): return true
       case (nil, .some): return false
