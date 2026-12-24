@@ -207,8 +207,9 @@ struct LockRow: View {
     var stateSize: CGFloat
     var stateLine: CGFloat
     var rowWidth: Double = 336
-    /// The time's column, and what stays free between it and the row's end.
-    var timeWidth: CGFloat = 28
+    /// The time's column, and what stays free between it and the row's end. On the Lock Screen "23h 59m" (47.4 pt) runs
+    /// past the row's end and still stands whole in the 14 pt before the card's edge.
+    var timeWidth: CGFloat = 35
     var timeInset: CGFloat = 0
 
     /// A list row of the Lock Screen: four of them and the footer make a card of 159 pt.
@@ -240,7 +241,8 @@ struct LockRow: View {
 
   var body: some View {
     let position = answer?.word ?? position
-    // The rule leaves 28 pt for the time; the island's wider column takes the rest from the project, then from the name.
+    // The rule leaves 28 pt for the time; the wider columns of the Lock Screen and the island take the rest from the
+    // project, then from the name.
     let extra =
       max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
       + Double(style.timeWidth + style.timeInset) - 28

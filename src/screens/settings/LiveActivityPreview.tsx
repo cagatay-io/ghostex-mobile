@@ -37,7 +37,7 @@ const STATE_ORDER = [...new Set(LiveActivityCopy.previewRows.map((row) => row.st
 const CARD_WIDTHS = [371, 364, 338, 320];
 const FRAME_PADDING = 14;
 const MARK_SIZE = 18;
-const TIME_WIDTH = 28;
+const TIME_WIDTH = 35;
 
 function cardWidth(room: number): number {
   return CARD_WIDTHS.find((width) => width <= room) ?? room;
