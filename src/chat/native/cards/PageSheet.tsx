@@ -867,7 +867,7 @@ export function PageSheet({
             title,
             theme: pageTheme,
             askForChanges: canAskForChanges,
-            withdraw: canWithdraw,
+            dismiss: canWithdraw,
             inChat,
           }),
           ]}
@@ -880,7 +880,7 @@ export function PageSheet({
               'window.__ghostexKit&&window.__ghostexKit.openChangeBox&&window.__ghostexKit.openChangeBox();true;',
             );
           }}
-          onWithdrawn={close}
+          onDismissed={close}
           dispatch={(action) =>
             inline?.rows.some((row) => row.command === action) ? inline.onRow(action) : chat.dispatch(action)
           }

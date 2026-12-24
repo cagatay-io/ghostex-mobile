@@ -43,6 +43,7 @@ import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../
 import { remotePathForChatFile } from '../../docs/openDoc';
 import GhostexImageIntakeView from '../../../modules/ghostex-native/src/GhostexImageIntakeView';
 import { useInventoryStore } from '../../inventory/store';
+import { openChatLink } from '../../links/chatLink';
 import { openStartedBoxChat } from '../../cloudBoxes/open';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import type { RootStackParamList } from '../../navigation/types';
@@ -1710,6 +1711,7 @@ function useTranscriptMenuHost(
         }
         if (command.action === 'openLink' && typeof command.url === 'string') {
           const url = command.url;
+          if (openChatLink(url)) return;
           const link = classifyMachineLink(url);
           /*
            * An address on the computer opens in the Web preview whichever browser was asked for:

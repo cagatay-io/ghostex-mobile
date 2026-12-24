@@ -94,7 +94,6 @@ import {
   snoozeChoiceSpoken,
   isClearLabel,
   openWorkReply,
-  rowMarkdown,
   workMenuRows,
 } from './workItemParts';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
@@ -855,7 +854,7 @@ export function WorkDock({
                         <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
                       );
                       // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
-                      // Seen on a page, Not needed on a to-do, All seen on a group, Dismiss on a question.
+                      // Seen on a page, All seen on a group, Dismiss on the rest.
                       const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
                       return (
                         <View
@@ -1750,13 +1749,7 @@ function DockRow({
     : rawButtons;
   const reply = obj(row.reply);
   const needs = isTrue(row, 'needs');
-  const menuRows = workMenuRows(
-    row,
-    str(row, 'mention'),
-    chat.state?.composer.text ?? '',
-    rowMarkdown(row, chat.state?.document?.questionForms),
-    str(row, 'reference'),
-  );
+  const menuRows = workMenuRows(row);
   const chips = arr(row.chips)
     .map(obj)
     .filter((chip): chip is JsonRecord => chip !== null);

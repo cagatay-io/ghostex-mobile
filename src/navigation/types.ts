@@ -74,6 +74,8 @@ export type RootStackParamList = {
    */
   MachineSection: MachineSectionParams;
   Terminal: { sessionKey: string; machineId: string; title?: string };
+  /** A new chat its computer is still making (chat/native/startingChats.ts). */
+  StartingChat: { startingId: string; title: string };
   /** Find Prompts: search every prompt this machine sent to an agent (`gx f`). */
   FindPrompts: { machineId: string };
   /** One Find result in full, addressed by its stable prompt key. */

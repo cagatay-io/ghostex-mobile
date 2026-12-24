@@ -829,6 +829,18 @@ export const ProgressCopy = localized({
  * project sheet and what it says when it cannot start, as card wording (a short title, then what
  * happened and what to do).
  */
+/** A new chat that opens before its computer has made it (screens/StartingChatScreen.tsx). */
+export const StartingChatCopy = localized({
+  starting: 'Starting the chat…',
+  sendsWhenReady: 'Sends when the chat is ready…',
+  placeholder: 'Type your first message',
+  send: 'Send',
+  failedTitle: "Couldn't start the chat",
+  tryAgain: 'Try again',
+  lateTitle: 'Message not sent',
+  late: 'The chat took too long to start. Your message was copied, so you can paste it there.',
+});
+
 export const NewSessionCopy = localized({
   button: 'New session',
   offlineTitle: 'Computer not connected',
@@ -1654,7 +1666,7 @@ export const CoordinatorNotesCopy = localized({
 
 /** What became of a failed dictation's recording, at the end of its message (voice/dictation.ts `keptSentence`). */
 export const DictationKeptCopy = localized({
-  onComputer: 'Your recording is on your computer, in Settings > Dictation > Past recordings.',
+  onComputer: 'Your recording is in Settings > Voice > Past recordings.',
 } as const);
 
 export const TestFlightNoticeCopy = localized({
