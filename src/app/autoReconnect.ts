@@ -514,4 +514,10 @@ export function initAutoReconnect(): void {
 }
 
 /** Inventory failures that mean the SSH connection itself may be dead. */
-const CONNECTION_FAILURES: ReadonlySet<FailureReasonCode> = new Set(['timeout', 'noRoute', 'sshRefused', 'unknown']);
+const CONNECTION_FAILURES: ReadonlySet<FailureReasonCode> = new Set([
+  'timeout',
+  'connectionDropped',
+  'noRoute',
+  'sshRefused',
+  'unknown',
+]);
