@@ -21,6 +21,8 @@ import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
+import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
+import { useWaitingPages } from '../chat/native/cards/pageAnswers';
 import { ageLabel } from '../chat/native/cards/questionAge';
 import { MenuSheet } from '../chat/native/composer/MenuSheet';
 import { FoldListFrame } from '../components/common/foldGap';
@@ -572,6 +574,7 @@ export default function InboxScreen({ navigation }: Props) {
     }
   };
 
+  const pagesWait = useWaitingPages((state) => state.pages.length > 0);
   const choices = inbox.projects.filter((project) => !project.muted);
   const ticked = choices.filter((project) => !project.leftOut).length;
   const top = (
@@ -603,9 +606,10 @@ export default function InboxScreen({ navigation }: Props) {
           </View>
         ) : null}
       </View>
+      <PageAnswersWaitingNotices />
       {inbox.offline.length > 0 ? (
         <Text style={[styles.offline, { color: muted }]}>{InboxCopy.offline(inbox.offline)}</Text>
-      ) : inbox.shown.length === 0 ? (
+      ) : inbox.shown.length === 0 && !pagesWait ? (
         <View style={styles.empty}>
           <Text style={[styles.emptyTitle, { color: appearance.foreground }]}>
             {inbox.loaded ? InboxCopy.emptyTitle : InboxCopy.loading}

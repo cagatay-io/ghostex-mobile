@@ -3665,6 +3665,11 @@
  "This link is broken": "Bu bağlantı bozuk",
  "Transcribe again": "Yeniden yazıya dök",
  "Add pictures": "Resim ekle",
+ "Already sent": "Zaten gönderildi",
+ "Answers not sent": "Yanıtlar gönderilmedi",
+ "Answers not sent yet": "Yanıtlar henüz gönderilmedi",
+ "Change request not sent": "Değişiklik isteği gönderilmedi",
+ "Change request not sent yet": "Değişiklik isteği henüz gönderilmedi",
  "Couldn't read the recordings": "Kayıtlar okunamadı",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Bu sohbet bağlı bir bilgisayarda değil. Bağlı olmayan şu bilgisayarlardan birinde olabilir:",
  "Say which one, or press its Stop.": "Hangisi olduğunu söyleyin veya onun Durdur'una basın.",
@@ -3693,6 +3698,14 @@
  "No words were heard.": "Hiç kelime duyulmadı.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "Bu sohbetin bilgisayarı bağlı değil. Ona bağlanın, sonra bağlantıyı yeniden açın.",
  "It is closed, and its computer has nothing left to bring it back from.": "Kapalı ve bilgisayarında onu geri getirecek bir şey kalmamış.",
+ "It reached {computer} before you cancelled.": "Siz iptal etmeden önce {computer} bilgisayarına ulaştı.",
+ "Open the page to send it again.": "Yeniden göndermek için sayfayı açın.",
+ "Page not archived": "Sayfa arşivlenmedi",
+ "Page not archived yet": "Sayfa henüz arşivlenmedi",
+ "Send again": "Yeniden gönder",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "Projenin ajanı o bilgisayarda yüklü değil. Başka bir proje veya aşağıdan bir sohbet seçin.",
- "Stop this one?": "Bu durdurulsun mu?"
+ "Stop this one?": "Bu durdurulsun mu?",
+ "You cancelled it.": "İptal ettiniz.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} 24 saat boyunca yanıt vermedi. “{page}” için gönderdikleriniz burada saklanıyor.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} henüz yanıt vermedi. Telefon 24 saate kadar “{page}” sayfasını göndermeyi dener."
 }

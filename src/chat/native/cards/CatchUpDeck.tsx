@@ -225,6 +225,7 @@ export function DeckPageCard({
                     chat={host.chat}
                     machine={host.machine}
                     page={page}
+                    sentFrom={host.sentFrom}
                     starredPages={host.starredPages}
                     onClose={nowhere}
                     onOpenLink={host.onOpenLink}

@@ -3665,6 +3665,11 @@
  "This link is broken": "Ten link jest uszkodzony",
  "Transcribe again": "Przepisz ponownie",
  "Add pictures": "Dodaj obrazy",
+ "Already sent": "Już wysłane",
+ "Answers not sent": "Odpowiedzi niewysłane",
+ "Answers not sent yet": "Odpowiedzi jeszcze niewysłane",
+ "Change request not sent": "Prośba o zmianę niewysłana",
+ "Change request not sent yet": "Prośba o zmianę jeszcze niewysłana",
  "Couldn't read the recordings": "Nie udało się wczytać nagrań",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Tego czatu nie ma na żadnym połączonym komputerze. Może być na jednym z tych, które nie są połączone:",
  "Say which one, or press its Stop.": "Powiedz który albo naciśnij jego Zatrzymaj.",
@@ -3693,6 +3698,14 @@
  "No words were heard.": "Nie usłyszano żadnych słów.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "Komputer tego czatu nie jest połączony. Połącz się z nim i otwórz link ponownie.",
  "It is closed, and its computer has nothing left to bring it back from.": "Jest zamknięty, a na jego komputerze nie zostało nic, z czego można go odzyskać.",
+ "It reached {computer} before you cancelled.": "Dotarło do {computer} przed anulowaniem.",
+ "Open the page to send it again.": "Otwórz stronę, aby wysłać ponownie.",
+ "Page not archived": "Strona niezarchiwizowana",
+ "Page not archived yet": "Strona jeszcze niezarchiwizowana",
+ "Send again": "Wyślij ponownie",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "Agent tego projektu nie jest zainstalowany na tym komputerze. Wybierz inny projekt albo czat poniżej.",
- "Stop this one?": "Zatrzymać ten?"
+ "Stop this one?": "Zatrzymać ten?",
+ "You cancelled it.": "Anulowano.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} nie odpowiadał przez 24 godziny. To, co wysłano dla „{page}”, jest tu zachowane.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} jeszcze nie odpowiada. Telefon próbuje wysłać „{page}” do 24 godzin."
 }

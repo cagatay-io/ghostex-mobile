@@ -74,7 +74,7 @@ import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
 import { useHeldLinkMenu } from '../../../webPreview/HeldLinkMenu';
 import { LINK_LONG_PRESS_SCRIPT } from '../../../webPreview/linkLongPress';
-import { queuePageAnswers, queuePageChange } from './pageAnswers';
+import { queuePageAnswers, queuePageChange, type PageSentFrom, type PageTyped } from './pageAnswers';
 import { PageChangeBox, answersOf, pageChangePlace, type PageChangeAnswers, type PageChangePlace } from './PageChangeBox';
 import { forgetUnsavedDraft, keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
 import { PAGE_DICTATION_SCRIPT, usePageDictation } from './pageDictation';
@@ -214,6 +214,7 @@ function sheetUri(page: ComputerAddress, localPort: number): string {
 export type PageHost = {
   chat: RustChat;
   machine: MachineConnectionTarget;
+  sentFrom: PageSentFrom;
   starredPages: readonly string[];
   onOpenLink: (url: string) => void;
 };
@@ -238,6 +239,8 @@ export type PageSheetProps = {
   machine: MachineConnectionTarget;
   /** The page on the computer (`/visual/<id>` on its gxserver), or `null` while closed. */
   page: ComputerAddress | null;
+  /** The chat the page is open in: what is sent from the page and has to wait shows there (`PageAnswersWaiting.tsx`). */
+  sentFrom?: PageSentFrom;
   onClose: () => void;
   /**
    * Hide: the sheet closes as Close does and the page waits as a pill in the chat's pills bar
@@ -282,6 +285,7 @@ export function PageSheet({
   chat,
   machine,
   page,
+  sentFrom,
   starredPages,
   inChat,
   inside,
@@ -318,6 +322,8 @@ export function PageSheet({
   // The machine record is rebuilt on every connection the inventory records; only its id matters.
   const machineRef = useRef(machine);
   machineRef.current = machine;
+  const sentFromRef = useRef(sentFrom);
+  sentFromRef.current = sentFrom;
   const pageId = page === null ? null : pageIdOfPath(page.path);
 
   const [attempt, setAttempt] = useState(0);
@@ -608,13 +614,23 @@ export function PageSheet({
    * (pageAnswers.ts) and the sheet closes now. What the page was still saving goes with it.
    */
   const handOff = useCallback(
-    (path: string, body: string, pageTitle: string, change?: { id: string; note: string }) => {
+    (
+      path: string,
+      body: string,
+      pageTitle: string,
+      change: { id: string; note: string } | null,
+      typed: PageTyped | null,
+    ) => {
       if (page === null || pageId === null || pageIdOfPath(path) !== pageId) return;
       setPictures(null);
       sendingRef.current = null;
       const shown = title.length > 0 ? title : pageTitle;
-      if (change === undefined) queuePageAnswers(machineRef.current, page, pageId, body, shown);
-      else queuePageChange(machineRef.current, page, pageId, body, shown, change);
+      const kept = {
+        ...(typed === null ? {} : { typed }),
+        ...(sentFromRef.current === undefined ? {} : { from: sentFromRef.current }),
+      };
+      if (change === null) queuePageAnswers(machineRef.current, page, pageId, body, shown, kept);
+      else queuePageChange(machineRef.current, page, pageId, body, shown, change, kept);
       onClose();
     },
     [onClose, page, pageId, title],
@@ -802,9 +818,11 @@ export function PageSheet({
       else if (message.type === 'draft') draftReplyRef.current?.({ draft: message.draft, editedAt: message.editedAt });
       else if (message.type === 'sending') sendingRef.current = message.body;
       else if (message.type === 'sendEnded') sendingRef.current = null;
-      else if (message.type === 'submit') handOff(message.path, message.body, message.title);
-      else if (message.type === 'change')
-        handOff(message.path, message.body, message.title, { id: message.changeId, note: message.note });
+      else if (message.type === 'submit') {
+        const { draft, editedAt } = message;
+        handOff(message.path, message.body, message.title, null, draft === null ? null : { draft, editedAt });
+      } else if (message.type === 'change')
+        handOff(message.path, message.body, message.title, { id: message.changeId, note: message.note }, null);
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
@@ -981,6 +999,7 @@ export function PageSheet({
         place={changeBox}
         title={title.length > 0 ? title : 'Live page'}
         answers={changeAnswers}
+        {...(sentFrom === undefined ? {} : { sentFrom })}
         room={Math.round((pageHeight || windowDims.height) * 0.6)}
         focusRequestId={changeFocus}
         onSent={() => {

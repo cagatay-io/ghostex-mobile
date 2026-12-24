@@ -81,6 +81,7 @@ import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
 import { readExportedPage, shareExportedPage } from './cards/pageExport';
 import { openNamedSession, usePageLinks } from './cards/pageLinks';
 import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
+import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
 import { num, obj, str } from './cards/json';
@@ -282,8 +283,14 @@ export default function NativeChatScreen({
   const starredPages = document?.starredPages;
   /** What Catch up's own page needs (`CatchUpPageCard.tsx`). */
   const pageHost = useMemo(
-    () => ({ chat, machine, starredPages: starredPages ?? [], onOpenLink: openPageLink }),
-    [chat, machine, starredPages, openPageLink],
+    () => ({
+      chat,
+      machine,
+      sentFrom: { projectId, sessionId },
+      starredPages: starredPages ?? [],
+      onOpenLink: openPageLink,
+    }),
+    [chat, machine, projectId, sessionId, starredPages, openPageLink],
   );
   /** Hide in the sheet: the page waits as a pill, which asks its computer how much is answered. */
   const hidePage = useCallback(
@@ -970,6 +977,11 @@ export default function NativeChatScreen({
                   row while shown (`NativeChatErrorCards`, `ConnectionLostNotice`). The offline computer
                   is a row of the dock (gx-chat-core `extras/dock_stack.rs`), so "Reconnecting to …"
                   steps aside while it shows. */}
+                <PageAnswersWaiting
+                  machineId={machine.id}
+                  sessionId={sessionId}
+                  gapBelow={errorBannerShown || belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
+                />
                 {document?.computerNotice != null ? null : (
                   <ConnectionLostNotice
                     machine={machine}
@@ -1177,6 +1189,7 @@ export default function NativeChatScreen({
                   chat={chat}
                   machine={machine}
                   page={page}
+                  sentFrom={{ projectId, sessionId }}
                   starredPages={document?.starredPages ?? []}
                   onClose={closePage}
                   {...(pageIdOfPath(page?.path ?? '') !== null ? { onHide: hidePage } : {})}

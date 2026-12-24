@@ -2269,6 +2269,37 @@ export const CommandPadCopy = localized({
   reset: 'Reset',
 } as const);
 
+/**
+ * What was sent from a Live page and still waits on the phone for its computer (`chat/native/cards/PageAnswersWaiting.tsx`).
+ */
+export const PageAnswersCopy = localized({
+  waitingTitle: {
+    answers: 'Answers not sent yet',
+    change: 'Change request not sent yet',
+    archive: 'Page not archived yet',
+  },
+  waiting: (page: string, computer: string) =>
+    t('{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.')
+      .replace('{page}', () => page)
+      .replace('{computer}', () => computer),
+  stoppedTitle: { answers: 'Answers not sent', change: 'Change request not sent', archive: 'Page not archived' },
+  stopped: (page: string, computer: string) =>
+    t('{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.')
+      .replace('{computer}', () => computer)
+      .replace('{page}', () => page),
+  /** The page's name when it has none. */
+  untitled: 'Live page',
+  cancel: 'Cancel',
+  sendAgain: 'Send again',
+  cancelledTitle: 'Not sent',
+  cancelled: 'Open the page to send it again.',
+  alreadySentTitle: 'Already sent',
+  alreadySent: (computer: string) =>
+    t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
+  /** Why the words of a change request are back in the page’s box. */
+  youCancelled: 'You cancelled it.',
+} as const);
+
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
   title: 'Inbox',

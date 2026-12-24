@@ -3664,6 +3664,11 @@
  "This link is broken": "Este enlace está roto",
  "Transcribe again": "Transcribir de nuevo",
  "Add pictures": "Añadir imágenes",
+ "Already sent": "Ya enviado",
+ "Answers not sent": "Respuestas no enviadas",
+ "Answers not sent yet": "Respuestas aún no enviadas",
+ "Change request not sent": "Petición de cambio no enviada",
+ "Change request not sent yet": "Petición de cambio aún no enviada",
  "Couldn't read the recordings": "No se pudieron leer las grabaciones",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Ese chat no está en ningún equipo conectado. Puede estar en uno de estos, que no están conectados:",
  "Say which one, or press its Stop.": "Di cuál o pulsa su Detener.",
@@ -3692,6 +3697,14 @@
  "No words were heard.": "No se oyó ninguna palabra.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "El equipo de este chat no está conectado. Conéctate a él y vuelve a abrir el enlace.",
  "It is closed, and its computer has nothing left to bring it back from.": "Está cerrado y su equipo ya no tiene nada con lo que recuperarlo.",
+ "It reached {computer} before you cancelled.": "Llegó a {computer} antes de que lo cancelaras.",
+ "Open the page to send it again.": "Abre la página para enviarlo de nuevo.",
+ "Page not archived": "Página no archivada",
+ "Page not archived yet": "Página aún no archivada",
+ "Send again": "Enviar de nuevo",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "El agente del proyecto no está instalado en ese equipo. Elige otro proyecto o un chat de abajo.",
- "Stop this one?": "¿Detener este?"
+ "Stop this one?": "¿Detener este?",
+ "You cancelled it.": "Lo cancelaste.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} no respondió durante 24 horas. Lo que enviaste para “{page}” se guarda aquí.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} aún no ha respondido. El teléfono sigue intentando enviar “{page}” durante un máximo de 24 horas."
 }
