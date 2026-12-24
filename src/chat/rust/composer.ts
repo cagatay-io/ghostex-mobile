@@ -342,6 +342,8 @@ export class ComposerModel {
       text: this.state.text,
       draftVersion: this.version(),
       unsendMs: unsendMs(),
+      // This chat box draws the line a waiting `/clear` shows (`native/composer/ClearArmedLine.tsx`).
+      ...(mode === 'send' ? { clearArm: true } : {}),
       ...(sendNow ? { sendNow } : {}),
       ...(interrupt ? { interrupt } : {}),
       ...(uploading ? { caret: firstAt ?? utf16Caret(sent, this.state.selection.end) } : {}),

@@ -6,7 +6,14 @@
  * The user's decisions behind these rules (Q1163 to Q1187) are recorded there.
  */
 
-import { repoDisambiguator, type UnifiedFilter, type UnifiedProjectInput } from './build';
+import {
+  LOCAL_MACHINE_KEY,
+  repoDisambiguator,
+  spacesKeep,
+  type UnifiedFilter,
+  type UnifiedProjectInput,
+  type UnifiedRow,
+} from './build';
 import { mergedRepoIdentities, repoIdentity } from './repo';
 import { RECENT_REPOS_MAX } from './saved';
 
@@ -402,4 +409,20 @@ export function filterHides(filter: UnifiedFilter, widened: UnifiedFilter): bool
     widened.machines.length !== filter.machines.length ||
     widened.spaces.length !== filter.spaces.length
   );
+}
+
+/**
+ * The filter once a session was started here and is revealed (gx-core `UnifiedFilter::joining`): a pick that leaves
+ * its `row` out gains it as a chip and nothing is cleared, the search included (CDXC:Sidebar 2026-11-03 DECISION in
+ * gx-core unified_sidebar/choices.rs). `null` when no pick changes.
+ */
+export function joiningFilter(filter: UnifiedFilter, row: UnifiedRow<unknown>): UnifiedFilter | null {
+  const machineKey = row.machineLabel === null ? LOCAL_MACHINE_KEY : row.machine;
+  const joined = widenFilterForNewSession(
+    filter,
+    row.repo.key,
+    machineKey,
+    spacesKeep(filter, row) ? null : row.spaceKey,
+  );
+  return filterHides(filter, joined) ? joined : null;
 }
