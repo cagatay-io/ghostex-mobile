@@ -147,6 +147,7 @@
  "Add link": "Bağlantı ekle",
  "Add link…": "Bağlantı ekle…",
  "Add only ": "Yalnızca şunu ekle: ",
+ "Add pictures": "Resim ekle",
  "Add project": "Proje ekle",
  "Add skill": "Beceri ekle",
  "Add the computer that runs Ghostex and its sessions.": "Ghostex'i ve oturumlarını çalıştıran bilgisayarı ekleyin.",
@@ -3474,5 +3475,11 @@
  "Screen sharing isn't included": "Ekran paylaşımı dahil değil",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "O bilgisayardaki Ghostex'te ekran paylaşımı yok. Orada Ghostex'i güncelleyin ve tekrar deneyin.",
  "Copy report": "Raporu kopyala",
- "Copy fix steps": "Düzeltme adımlarını kopyala"
+ "Copy fix steps": "Düzeltme adımlarını kopyala",
+ "Keep this session": "Bu oturumu koru",
+ "Saving the pictures…": "Resimler kaydediliyor…",
+ "Saving the picture…": "Resim kaydediliyor…",
+ "The picture could not be saved.": "Resim kaydedilemedi.",
+ "The pictures could not be opened.": "Resimler açılamadı.",
+ "Your next message starts a fresh session.": "Bir sonraki mesajınız yeni bir oturum başlatır."
 }

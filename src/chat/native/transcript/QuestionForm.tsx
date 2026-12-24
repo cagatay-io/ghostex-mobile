@@ -50,6 +50,12 @@ import { QuestionFlashFrame, useQuestionAnchor } from './OpenQuestions';
 import GhostexImageIntakeView from '../../../../modules/ghostex-native/src/GhostexImageIntakeView';
 import type { DrawnBox } from '../composer/dictationTarget';
 import { Glyph as ComposerGlyph } from '../composer/icons';
+import {
+  AddPicturesButton,
+  useAnswerPictures,
+  useFormPicturesReport,
+  useFormPicturesSaving,
+} from '../composer/answerPictures';
 import { imagesFromIntake } from '../composer/imageIntake';
 
 /** The document's `questionForms`, by form id. */
@@ -131,6 +137,8 @@ export function QuestionFormCard({
 }) {
   const { theme, dispatch } = useTranscriptEnv();
   const form = obj(useContext(FormsContext)[id]);
+  // Send waits for a picture still being saved, so the answers never go without it.
+  const picturesSaving = useFormPicturesSaving(id);
   if (form === null) {
     return <Text style={[styles.source, { color: theme.cardMuted }]}>{source}</Text>;
   }
@@ -332,7 +340,7 @@ export function QuestionFormCard({
         <PrimaryButton
           tight
           label={sendLabel}
-          disabled={!canSend}
+          disabled={!canSend || picturesSaving}
           onPress={() => dispatch({ type: 'formSend', form: id })}
         />
       )}
@@ -451,8 +459,9 @@ const DICTATED_INTO_GLYPH = 13;
 const neverChanges = (): (() => void) => () => undefined;
 
 /**
- * A form's note or text box that takes an image the keyboard inserts or the long-press Paste puts
- * in (`GhostexImageIntakeView`, Android), the composer's own intake: it is uploaded like an attached
+ * A form's note or text box, with the photo button beside it (`composer/answerPictures.tsx`). It also
+ * takes an image the keyboard inserts or the long-press Paste puts in (`GhostexImageIntakeView`,
+ * Android), the composer's own intake: a picture is uploaded like an attached
  * photo and written into the box as the composer's `[Image #N](path)` reference, numbered on from the
  * form's other boxes (gx-chat-core `insert_answer_attachments`), so the answers carry it.
  *
@@ -512,9 +521,6 @@ function FormBox({
     handed.current = { caret };
     textRef.current = content;
   }, []);
-  const [status, setStatus] = useState<{ text: string; error: boolean } | null>(null);
-  // Broadcast mode: a save error can name a path with the computer's user in it.
-  const shownStatus = useWasmMaskedText(status?.text ?? '');
   // A recording started while this box has the keyboard is typed into its draft by the core, and
   // the box is marked until the words are in (`composer/dictationTarget.ts`). The box is known
   // there by its form and slot; this view is one drawn copy of it.
@@ -608,75 +614,65 @@ function FormBox({
   const onSelectionChange = useCallback((event: { nativeEvent: { selection: { start: number; end: number } } }) => {
     selection.current = event.nativeEvent.selection;
   }, []);
+  const pictures = useAnswerPictures(
+    { uploadFiles, queryAsync },
+    {
+      read: () => textRef.current,
+      selection: () => selection.current,
+      // The box's own edit, made here: reported with its caret like a typed one (`onChange`).
+      write: (content, at) => {
+        hand(content, at);
+        edit.current = { core, rev: shownRev.current, caret: at };
+        setText(content);
+      },
+      others: () => otherBoxes(forms[formId], slot),
+    },
+  );
+  const { status, add, fail } = pictures;
+  useFormPicturesReport(formId, pictures.saving);
+  // Broadcast mode: a save error can name a path with the computer's user in it.
+  const shownStatus = useWasmMaskedText(status?.text ?? '');
   const onImages = useCallback(
     (event: { nativeEvent: unknown }) => {
-      if (uploadFiles === undefined || queryAsync === undefined) return;
       const { files, failed } = imagesFromIntake(event.nativeEvent);
       if (files.length === 0) {
-        if (failed > 0) setStatus({ text: 'The pasted image could not be read.', error: true });
+        if (failed > 0) fail('The pasted image could not be read.');
         return;
       }
-      const original = textRef.current;
-      const { start, end } = selection.current ?? { start: original.length, end: original.length };
-      setStatus({ text: files.length > 1 ? 'Saving the pasted images…' : 'Saving the pasted image…', error: false });
-      uploadFiles(files)
-        .then(async (paths) => {
-          // The core answers on a later turn. An answer for a text the box no longer shows (typed
-          // into, or given a dictation, meanwhile) is asked for again: written as it came it
-          // would undo that, under the `rev` of a text it was not made from.
-          let asked: string;
-          let inserted: JsonRecord | null;
-          do {
-            asked = textRef.current;
-            inserted = obj(
-              await queryAsync('insertAnswerAttachments', [
-                asked,
-                paths,
-                original,
-                start,
-                end,
-                otherBoxes(forms[formId], slot),
-              ]),
-            );
-          } while (textRef.current !== asked);
-          if (typeof inserted?.text !== 'string')
-            throw new Error('The image reference could not be inserted. Please paste it again.');
-          // The box's own edit, made here: reported with its caret like a typed one (`onChange`).
-          const at = typeof inserted.caret === 'number' ? inserted.caret : inserted.text.length;
-          hand(inserted.text, at);
-          edit.current = { core, rev: shownRev.current, caret: at };
-          setText(inserted.text);
-          setStatus(null);
-        })
-        .catch((error: unknown) =>
-          setStatus({
-            text: error instanceof Error ? error.message : 'The pasted image could not be saved.',
-            error: true,
-          }),
-        );
+      add(files, {
+        saving: files.length > 1 ? 'Saving the pasted images…' : 'Saving the pasted image…',
+        failed: 'The image reference could not be inserted. Please paste it again.',
+      });
     },
-    [core, edit, formId, forms, hand, queryAsync, setText, slot, uploadFiles],
+    [add, fail],
   );
   return (
     <View>
-      <GhostexImageIntakeView onImages={onImages}>
-        {children({
-          onChange,
-          onSelectionChange,
-          onFocus,
-          onBlur,
-          placed: placed === null ? null : { selection: placed },
-          // The chat box's focus colour (desktop `ChatAppearance::ring`); the microphone's room is the box's own (`styles.input`).
-          dictatedInto: dictatedInto ? { borderColor: theme.ring } : null,
-        })}
-      </GhostexImageIntakeView>
+      <View style={styles.boxRow}>
+        <View style={styles.boxField}>
+          <GhostexImageIntakeView onImages={onImages}>
+            {children({
+              onChange,
+              onSelectionChange,
+              onFocus,
+              onBlur,
+              placed: placed === null ? null : { selection: placed },
+              // The chat box's focus colour (desktop `ChatAppearance::ring`); the microphone's room is the box's own (`styles.input`).
+              dictatedInto: dictatedInto ? { borderColor: theme.ring } : null,
+            })}
+          </GhostexImageIntakeView>
+          {dictatedInto ? (
+            <View pointerEvents="none" accessible accessibilityLabel={DICTATED_INTO} style={styles.dictatedIntoMark}>
+              <ComposerGlyph name="microphone" size={DICTATED_INTO_GLYPH} color={theme.muted} />
+            </View>
+          ) : null}
+        </View>
+        {uploadFiles !== undefined && queryAsync !== undefined ? (
+          <AddPicturesButton color={theme.muted} pressedColor={theme.ink(0.08)} onPress={pictures.pick} />
+        ) : null}
+      </View>
       {status !== null ? (
         <Text style={[styles.hint, { color: status.error ? '#fb7185' : theme.muted }]}>{shownStatus}</Text>
-      ) : null}
-      {dictatedInto ? (
-        <View pointerEvents="none" accessible accessibilityLabel={DICTATED_INTO} style={styles.dictatedIntoMark}>
-          <ComposerGlyph name="microphone" size={DICTATED_INTO_GLYPH} color={theme.muted} />
-        </View>
       ) : null}
     </View>
   );
@@ -896,6 +892,8 @@ const styles = chatTextSheet({
   questionTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 22, fontWeight: '500' },
   detail: { fontSize: 13, lineHeight: 19 },
   hint: { fontSize: 12 },
+  boxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  boxField: { flex: 1, minWidth: 0 },
   // On the box's first line, inside its right edge (`input`'s border and padding).
   dictatedIntoMark: { position: 'absolute', top: 11, right: 11 },
   // The right side keeps the dictation microphone's room whether it shows or not, so a recording

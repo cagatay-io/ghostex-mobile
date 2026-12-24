@@ -147,6 +147,7 @@
  "Add link": "添加链接",
  "Add link…": "添加链接…",
  "Add only ": "仅添加 ",
+ "Add pictures": "添加图片",
  "Add project": "添加项目",
  "Add skill": "添加技能",
  "Add the computer that runs Ghostex and its sessions.": "添加运行 Ghostex 及其会话的电脑。",
@@ -3474,5 +3475,11 @@
  "Screen sharing isn't included": "不包含屏幕共享",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "那台电脑上的 Ghostex 没有屏幕共享功能。请更新那里的 Ghostex，然后重试。",
  "Copy report": "复制报告",
- "Copy fix steps": "复制修复步骤"
+ "Copy fix steps": "复制修复步骤",
+ "Keep this session": "保留此会话",
+ "Saving the pictures…": "正在保存图片…",
+ "Saving the picture…": "正在保存图片…",
+ "The picture could not be saved.": "无法保存图片。",
+ "The pictures could not be opened.": "无法打开图片。",
+ "Your next message starts a fresh session.": "你的下一条消息会开始新的会话。"
 }

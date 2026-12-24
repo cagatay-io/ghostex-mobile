@@ -147,6 +147,7 @@
  "Add link": "Ajouter le lien",
  "Add link…": "Ajouter un lien…",
  "Add only ": "Ajouter seulement ",
+ "Add pictures": "Ajouter des images",
  "Add project": "Ajouter le projet",
  "Add skill": "Ajouter une compétence",
  "Add the computer that runs Ghostex and its sessions.": "Ajoutez l'ordinateur qui exécute Ghostex et ses sessions.",
@@ -3471,5 +3472,11 @@
  "Screen sharing isn't included": "Partage d’écran non inclus",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "Le Ghostex de cet ordinateur n’a pas le partage d’écran. Mettez Ghostex à jour sur cet ordinateur, puis réessayez.",
  "Copy report": "Copier le rapport",
- "Copy fix steps": "Copier les étapes de résolution"
+ "Copy fix steps": "Copier les étapes de résolution",
+ "Keep this session": "Garder cette session",
+ "Saving the pictures…": "Enregistrement des images…",
+ "Saving the picture…": "Enregistrement de l’image…",
+ "The picture could not be saved.": "Impossible d’enregistrer l’image.",
+ "The pictures could not be opened.": "Impossible d’ouvrir les images.",
+ "Your next message starts a fresh session.": "Votre prochain message démarre une nouvelle session."
 }

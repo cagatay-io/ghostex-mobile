@@ -147,6 +147,7 @@
  "Add link": "Dodaj link",
  "Add link…": "Dodaj link…",
  "Add only ": "Dodaj tylko ",
+ "Add pictures": "Dodaj obrazy",
  "Add project": "Dodaj projekt",
  "Add skill": "Dodaj umiejętność",
  "Add the computer that runs Ghostex and its sessions.": "Dodaj komputer, na którym działa Ghostex i jego sesje.",
@@ -3474,5 +3475,11 @@
  "Screen sharing isn't included": "Brak udostępniania ekranu",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "Ghostex na tamtym komputerze nie ma udostępniania ekranu. Zaktualizuj tam Ghostex i spróbuj ponownie.",
  "Copy report": "Kopiuj raport",
- "Copy fix steps": "Kopiuj kroki naprawy"
+ "Copy fix steps": "Kopiuj kroki naprawy",
+ "Keep this session": "Zachowaj tę sesję",
+ "Saving the pictures…": "Zapisywanie obrazów…",
+ "Saving the picture…": "Zapisywanie obrazu…",
+ "The picture could not be saved.": "Nie udało się zapisać obrazu.",
+ "The pictures could not be opened.": "Nie udało się otworzyć obrazów.",
+ "Your next message starts a fresh session.": "Następna wiadomość rozpocznie nową sesję."
 }

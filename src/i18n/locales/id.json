@@ -147,6 +147,7 @@
  "Add link": "Tambah tautan",
  "Add link…": "Tambah tautan…",
  "Add only ": "Tambahkan hanya ",
+ "Add pictures": "Tambahkan gambar",
  "Add project": "Tambah proyek",
  "Add skill": "Tambah skill",
  "Add the computer that runs Ghostex and its sessions.": "Tambahkan komputer yang menjalankan Ghostex dan sesinya.",
@@ -3474,5 +3475,11 @@
  "Screen sharing isn't included": "Berbagi layar tidak disertakan",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "Ghostex di komputer itu tidak memiliki berbagi layar. Perbarui Ghostex di sana, lalu coba lagi.",
  "Copy report": "Salin laporan",
- "Copy fix steps": "Salin langkah perbaikan"
+ "Copy fix steps": "Salin langkah perbaikan",
+ "Keep this session": "Pertahankan sesi ini",
+ "Saving the pictures…": "Menyimpan gambar…",
+ "Saving the picture…": "Menyimpan gambar…",
+ "The picture could not be saved.": "Gambar tidak dapat disimpan.",
+ "The pictures could not be opened.": "Gambar tidak dapat dibuka.",
+ "Your next message starts a fresh session.": "Pesan Anda berikutnya memulai sesi baru."
 }

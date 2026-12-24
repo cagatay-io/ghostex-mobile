@@ -147,6 +147,7 @@
  "Add link": "リンクを追加",
  "Add link…": "リンクを追加…",
  "Add only ": "追加するのは次のみ: ",
+ "Add pictures": "画像を追加",
  "Add project": "プロジェクトを追加",
  "Add skill": "スキルを追加",
  "Add the computer that runs Ghostex and its sessions.": "Ghostex とそのセッションを実行するコンピューターを追加します。",
@@ -3474,5 +3475,11 @@
  "Screen sharing isn't included": "画面共有が含まれていません",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "そのコンピューターの Ghostex には画面共有がありません。Ghostex をアップデートしてから、もう一度お試しください。",
  "Copy report": "レポートをコピー",
- "Copy fix steps": "修正手順をコピー"
+ "Copy fix steps": "修正手順をコピー",
+ "Keep this session": "このセッションを続ける",
+ "Saving the pictures…": "画像を保存中…",
+ "Saving the picture…": "画像を保存中…",
+ "The picture could not be saved.": "画像を保存できませんでした。",
+ "The pictures could not be opened.": "画像を開けませんでした。",
+ "Your next message starts a fresh session.": "次のメッセージから新しいセッションが始まります。"
 }

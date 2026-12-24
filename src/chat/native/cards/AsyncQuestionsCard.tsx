@@ -4,12 +4,13 @@
  * option rows and the same Skip / Send answer actions and payloads.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
+import { AddPicturesButton, useAnswerPictures } from '../composer/answerPictures';
 import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -27,6 +28,26 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
   const key = question?.key ?? '';
   const report = useCallback((text: string) => dispatch({ type: 'asyncQuestionText', key, text }), [dispatch, key]);
   const [answer, setAnswer] = useEchoedText(key, state?.draft?.other ?? '', report);
+  const answerRef = useRef(answer);
+  answerRef.current = answer;
+  const selection = useRef<{ start: number; end: number } | null>(null);
+  const pictures = useAnswerPictures(chat, {
+    read: () => answerRef.current,
+    selection: () => selection.current,
+    write: (text, caret) => {
+      answerRef.current = text;
+      selection.current = { start: caret, end: caret };
+      setAnswer(text);
+    },
+    others: () => '',
+    question: key,
+  });
+  const picturesSaving = pictures.saving > 0;
+  useEffect(() => {
+    if (!picturesSaving) return;
+    dispatch({ type: 'asyncQuestionImagesPending', pending: true });
+    return () => dispatch({ type: 'asyncQuestionImagesPending', pending: false });
+  }, [dispatch, picturesSaving]);
   if (state === undefined || question === undefined || typeof question.key !== 'string') return null;
 
   const collapsed = state.collapsed;
@@ -83,25 +104,41 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
               ))}
             </View>
           ) : null}
-          <TextInput
-            accessibilityLabel="Your answer"
-            style={styles.answer}
-            value={answer}
-            onChangeText={setAnswer}
-            editable={!inputLocked}
-            multiline
-            submitBehavior="submit"
-            returnKeyType="send"
-            onSubmitEditing={() => dispatch({ type: 'asyncQuestionSend' })}
-            placeholder={
-              options.length > 0
-                ? state.selected.length > 0
-                  ? 'Add a note (optional)'
-                  : 'Or type your own answer'
-                : 'Write your answer…'
-            }
-            placeholderTextColor={P.placeholder}
-          />
+          <View style={styles.answerRow}>
+            <TextInput
+              accessibilityLabel="Your answer"
+              onSelectionChange={(event) => {
+                selection.current = event.nativeEvent.selection;
+              }}
+              style={styles.answer}
+              value={answer}
+              onChangeText={setAnswer}
+              editable={!inputLocked}
+              multiline
+              submitBehavior="submit"
+              returnKeyType="send"
+              onSubmitEditing={() => dispatch({ type: 'asyncQuestionSend' })}
+              placeholder={
+                options.length > 0
+                  ? state.selected.length > 0
+                    ? 'Add a note (optional)'
+                    : 'Or type your own answer'
+                  : 'Write your answer…'
+              }
+              placeholderTextColor={P.placeholder}
+            />
+            <AddPicturesButton
+              color={P.muted}
+              pressedColor={P.input}
+              disabled={inputLocked || picturesSaving}
+              onPress={pictures.pick}
+            />
+          </View>
+          {pictures.status === null ? null : pictures.status.error ? (
+            <ErrorLine message={pictures.status.text} />
+          ) : (
+            <Text style={styles.readOnly}>{pictures.status.text}</Text>
+          )}
           {state.error.length > 0 ? <ErrorLine message={state.error} /> : null}
           {state.canSend === false ? (
             <Text style={styles.readOnly}>Answers are unavailable while this chat is read-only or disconnected.</Text>
@@ -226,7 +263,14 @@ const useStyles = themedStyles((P) => ({
   options: {
     gap: 6,
   },
+  answerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 4,
+  },
   answer: {
+    flex: 1,
+    minWidth: 0,
     minHeight: 60,
     maxHeight: 118,
     color: P.foreground,

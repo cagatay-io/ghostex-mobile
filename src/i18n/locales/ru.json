@@ -147,6 +147,7 @@
  "Add link": "Добавить ссылку",
  "Add link…": "Добавить ссылку…",
  "Add only ": "Добавить только ",
+ "Add pictures": "Добавить изображения",
  "Add project": "Добавить проект",
  "Add skill": "Добавить навык",
  "Add the computer that runs Ghostex and its sessions.": "Добавьте компьютер, на котором работают Ghostex и его сессии.",
@@ -3474,5 +3475,11 @@
  "Screen sharing isn't included": "Показ экрана не входит в эту версию",
  "The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.": "В Ghostex на том компьютере нет показа экрана. Обновите там Ghostex и повторите попытку.",
  "Copy report": "Копировать отчёт",
- "Copy fix steps": "Копировать шаги исправления"
+ "Copy fix steps": "Копировать шаги исправления",
+ "Keep this session": "Оставить эту сессию",
+ "Saving the pictures…": "Сохраняем изображения…",
+ "Saving the picture…": "Сохраняем изображение…",
+ "The picture could not be saved.": "Не удалось сохранить изображение.",
+ "The pictures could not be opened.": "Не удалось открыть изображения.",
+ "Your next message starts a fresh session.": "Следующее сообщение начнёт новую сессию."
 }
