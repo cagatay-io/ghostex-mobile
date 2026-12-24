@@ -323,38 +323,56 @@ export function moveProjectChoiceMachine(choice: UnifiedProjectChoice, forward: 
 }
 
 /**
- * Where the agent menu starts: the filtered repository when the filter is exactly one (on the
- * machine you have open when that project is yours), else the project you have open, else the
- * list's first project.
+ * Where New session starts while no chat is open and the filter shows exactly one repository: the
+ * computer the repository starts on, or one the filter picks. Null leaves it to the caller's own
+ * start. Only a pick of the filter's Projects counts: computer and Space picks and the text search
+ * name no project. A pick whose project is hidden, or whose computer is away, doesn't count.
+ *
+ * SEE-ALSO: packages/gx-core/src/unified_sidebar/choices.rs in the main repository
+ * (`filtered_new_session_target`), which owns the rule and the user's decision (CDXC:Sidebar
+ * 2026-12-24: "only when no chat is open").
+ */
+export function filteredNewSessionTarget(
+  filter: Pick<UnifiedFilter, 'repos' | 'machines'>,
+  choices: readonly UnifiedProjectChoice[],
+): UnifiedNewSessionTarget | null {
+  const picked = choices.filter((choice) => filter.repos.includes(choice.repoKey));
+  const choice = picked[0];
+  if (choice === undefined || picked.length > 1) return null;
+  const machinePicks = choices.some((entry) =>
+    entry.machines.some((machine) => filter.machines.includes(machine.machineId)),
+  );
+  const starts = (machine: UnifiedChoiceMachine): boolean =>
+    machine.connected && (!machinePicks || filter.machines.includes(machine.machineId));
+  const selected = choice.machines[choice.selected];
+  const machine = selected !== undefined && starts(selected) ? selected : choice.machines.find(starts);
+  return machine === undefined
+    ? null
+    : { repoKey: choice.repoKey, machineId: machine.machineId, projectId: machine.projectId };
+}
+
+/**
+ * The project a new session aims at: the project you have open, on its computer, else the one
+ * filtered repository (`filteredNewSessionTarget`), else the list's first project.
  */
 export function unifiedNewSessionTarget(
-  filter: Pick<UnifiedFilter, 'repos'>,
+  filter: Pick<UnifiedFilter, 'repos' | 'machines'>,
   choices: readonly UnifiedProjectChoice[],
   active: ActiveProject | null,
 ): UnifiedNewSessionTarget | null {
-  const targetOf = (choice: UnifiedProjectChoice): UnifiedNewSessionTarget | null => {
-    const machine = choice.machines[choice.selected];
-    return machine === undefined
-      ? null
-      : { repoKey: choice.repoKey, machineId: machine.machineId, projectId: machine.projectId };
-  };
-  let here: UnifiedNewSessionTarget | null = null;
   if (active !== null) {
     const choice = choices.find((entry) => entry.repoKey === active.repoKey);
     if (choice !== undefined && choice.machines.some((machine) => machine.machineId === active.machineId)) {
-      here = { repoKey: active.repoKey, machineId: active.machineId, projectId: active.projectId };
+      return { repoKey: active.repoKey, machineId: active.machineId, projectId: active.projectId };
     }
   }
-  if (filter.repos.length === 1) {
-    const choice = choices.find((entry) => entry.repoKey === filter.repos[0]);
-    if (choice !== undefined) {
-      if (here !== null && here.repoKey === choice.repoKey) return here;
-      return targetOf(choice);
-    }
-  }
-  if (here !== null) return here;
+  const filtered = filteredNewSessionTarget(filter, choices);
+  if (filtered !== null) return filtered;
   const first = choices[0];
-  return first === undefined ? null : targetOf(first);
+  const machine = first?.machines[first.selected];
+  return first === undefined || machine === undefined
+    ? null
+    : { repoKey: first.repoKey, machineId: machine.machineId, projectId: machine.projectId };
 }
 
 /**
