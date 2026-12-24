@@ -8,6 +8,7 @@
 
 import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
+import { setNewChatOpener } from './sessions-screen/newChatOpener';
 import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
@@ -1752,6 +1753,12 @@ export default function SessionsScreen({ navigation }: Props) {
   });
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
+  // The share picker's "New chat in…" starts its chat through this screen (sessions-screen/newChatOpener.ts).
+  const openNewChatRef = useRef(menus.openNewChatFor);
+  useEffect(() => {
+    openNewChatRef.current = menus.openNewChatFor;
+  });
+  useEffect(() => setNewChatOpener((place, request) => openNewChatRef.current(place, request)), []);
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;
