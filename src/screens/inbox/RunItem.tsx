@@ -91,7 +91,7 @@ export default function RunItem({
   }
   const { item } = first;
   const { allows, review, why } = item;
-  const detail = review !== null && review.what.length > 0 ? review.what : item.detail;
+  const toCheck = review?.what ?? '';
   const kind = [kindOf(item), item.at === null ? '' : ageLabel(nowMs, item.at)].filter((part) => part.length > 0);
   return (
     <ScrollView key={first.key} style={styles.fill} contentContainerStyle={styles.content}>
@@ -116,8 +116,14 @@ export default function RunItem({
       ) : null}
       {item.body.length > 0 ? (
         <MarkdownBox text={item.body} />
-      ) : detail.length > 0 ? (
-        <Text style={[styles.words, { color: foreground }]}>{masked(detail)}</Text>
+      ) : item.detail.length > 0 ? (
+        <Text style={[styles.words, { color: foreground }]}>{masked(item.detail)}</Text>
+      ) : null}
+      {toCheck.length > 0 ? (
+        <View style={styles.why}>
+          <Text style={[styles.words, styles.toCheck, { color: foreground }]}>{InboxCopy.whatToCheck}</Text>
+          <Text style={[styles.words, { color: foreground }]}>{masked(toCheck)}</Text>
+        </View>
       ) : null}
       {item.copies.length > 0 ? (
         <View style={[styles.command, { backgroundColor: appearance.neutralFill }]}>
@@ -151,6 +157,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
   title: { fontSize: 20, lineHeight: 27, fontWeight: '600' },
   words: { fontSize: 15, lineHeight: 22 },
+  toCheck: { fontWeight: '500' },
   small: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   command: {
     flexDirection: 'row',
