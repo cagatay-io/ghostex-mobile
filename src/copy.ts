@@ -2310,6 +2310,7 @@ export const InboxCopy = localized({
   snoozedMark: 'Snoozed',
   reply: 'Reply',
   replied: 'Replied',
+  answered: 'Answered',
   replyTo: (name: string) => (name.length > 0 ? `Reply to ${name}` : 'Your reply'),
   send: 'Send',
   cancel: 'Cancel',

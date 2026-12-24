@@ -84,7 +84,7 @@ export default function RunFoot({
   const send = (extra: Record<string, unknown>): void =>
     onAnswer({
       mark: 'answered',
-      label: InboxCopy.replied,
+      label: 'picks' in extra ? InboxCopy.answered : InboxCopy.replied,
       command: (item) => (item.reply === null ? null : { ...item.reply.command, ...extra }),
     });
   const several = only !== null && only.choices.length > 0 && only.reply !== null;
