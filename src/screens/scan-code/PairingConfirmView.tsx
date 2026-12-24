@@ -6,8 +6,7 @@
  *
  * CDXC:RemotePairing 2026-12-24 DECISION:
  * User (Q2522): "let's do a finger print scan or something like that on phone please to confirm u wanna connect to
- * that device so it's harder". A code never connects by itself, and a phone with nothing to check with does not
- * connect until it has a screen lock.
+ * that device so it's harder". A code never connects by itself.
  */
 
 import { maskHost, maskUsername } from '../../broadcast/mask';
@@ -27,6 +26,8 @@ export type PairingConfirmViewProps = {
   /** The system prompt is up. */
   checking: boolean;
   problem: ConfirmProblem | null;
+  /** The phone has nothing to check with: the question is asked once more. */
+  unchecked: boolean;
   onConnect: () => void;
   onDecline: () => void;
 };
@@ -36,12 +37,14 @@ export default function PairingConfirmView({
   replaces,
   checking,
   problem,
+  unchecked,
   onConnect,
   onDecline,
 }: PairingConfirmViewProps) {
   const appearance = useAppearance();
   const broadcastMode = useBroadcastMode();
   const computer = computerInCode(code);
+  const asked = unchecked ? PairingConfirmCopy.unchecked : PairingConfirmCopy;
   const rows: { label: string; value: string }[] = [];
   if (computer.user !== null)
     rows.push({
@@ -57,12 +60,12 @@ export default function PairingConfirmView({
   return (
     <PairingQuestion
       mark={<ShieldGlyph size={30} color={appearance.accent} />}
-      title={PairingConfirmCopy.title}
+      title={asked.title}
       computer={computer.name}
       rows={rows}
-      body={PairingConfirmCopy.body}
+      body={asked.body}
       problem={problem === null ? null : PairingConfirmCopy.problem[problem]}
-      yes={{ label: PairingConfirmCopy.connect, busy: checking, onPress: onConnect }}
+      yes={{ label: asked.connect, busy: checking, onPress: onConnect }}
       no={{ label: PairingConfirmCopy.decline, disabled: checking, onPress: onDecline }}
     />
   );

@@ -237,6 +237,7 @@ export default function ScanCodeScreen({ navigation, route }: Props) {
           replaces={replaces}
           checking={phase.checking}
           problem={phase.problem}
+          unchecked={phase.unchecked}
           onConnect={() => void confirmCode()}
           onDecline={() => {
             // A link's code opened this screen: saying no goes back to where the person was.

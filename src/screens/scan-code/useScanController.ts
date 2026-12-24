@@ -35,7 +35,14 @@ import { readScan } from './readScan';
 export type ScanPhase =
   | { kind: 'scanning' }
   /** A code was read and waits for the person's yes; `checking` while the phone's own prompt is up, `fromLink` when a link brought it. */
-  | { kind: 'confirm'; code: ConfirmableCode; checking: boolean; problem: ConfirmProblem | null; fromLink: boolean }
+  | {
+      kind: 'confirm';
+      code: ConfirmableCode;
+      checking: boolean;
+      problem: ConfirmProblem | null;
+      unchecked: boolean;
+      fromLink: boolean;
+    }
   /** The phone checked that it is them, and the computer is a new one: "Sync settings with this computer?". */
   | { kind: 'sync'; code: ConfirmableCode }
   /** `pin` (or legacy `words`): the phone is Pending and this PIN must match the computer's. */
@@ -51,6 +58,13 @@ export type ScanSheet = 'none' | 'paste' | 'wontScan';
 const TOAST_MS = 3500;
 /** The camera re-reads the same foreign QR many times a second; one toast per code. */
 const REPEAT_REJECT_MS = 4000;
+/**
+ * A phone with nothing to check with (`unavailable`, never a cancelled or failed check) may connect after a second
+ * question. False: it can't connect until it has a screen lock.
+ */
+const CONNECTS_UNCHECKED = true;
+/** The second question's button sits where the first one's was; a double tap must not answer both. */
+const SECOND_TAP_AFTER_MS = 800;
 
 type ScanNavigation = NativeStackNavigationProp<RootStackParamList, 'ScanCode'>;
 
@@ -69,6 +83,7 @@ export function useScanController(
   const lastRejected = useRef<{ payload: string; at: number } | null>(null);
   const mounted = useRef(true);
   const pairingAbort = useRef<AbortController | null>(null);
+  const uncheckedAskedAt = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -150,7 +165,7 @@ export function useScanController(
       if (phaseRef.current.kind !== 'scanning') return;
       setSheet('none');
       haptic(Haptics.NotificationFeedbackType.Success);
-      movePhase({ kind: 'confirm', code: parsed, checking: false, problem: null, fromLink });
+      movePhase({ kind: 'confirm', code: parsed, checking: false, problem: null, unchecked: false, fromLink });
     },
     [movePhase],
   );
@@ -175,32 +190,39 @@ export function useScanController(
     [movePhase, navigation, runEasyConnect],
   );
 
-  /** "Yes, connect" on the question screen: the phone's own prompt, then the code is used. */
+  /**
+   * "Yes, connect" on the question screen: the phone's own prompt, then the code is used. A phone with nothing to
+   * check with is asked once more; that answer checks again, in case it has a screen lock by then.
+   */
   const confirmCode = useCallback(async (): Promise<void> => {
     const asked = phaseRef.current;
     if (asked.kind !== 'confirm' || asked.checking) return;
+    if (asked.unchecked && Date.now() - uncheckedAskedAt.current < SECOND_TAP_AFTER_MS) return;
     const { code } = asked;
     const checking: ScanPhase = { ...asked, checking: true, problem: null };
     movePhase(checking);
     const result = await checkOwner(PairingConfirmCopy.reason(computerInCode(code).name)).catch(
       () => 'notConfirmed' as const,
     );
+    const mayConnect = result === 'passed' || (CONNECTS_UNCHECKED && result === 'unavailable' && asked.unchecked);
     // A bare address goes on to the computer form, which asks about sync itself when it saves.
     const asksSync =
-      result === 'passed' &&
+      mayConnect &&
       code.kind !== 'legacyAddress' &&
       !(
         code.kind === 'easyConnect' && (await alreadyPairedWith(code.code.address, rePairMachineId).catch(() => false))
       );
     // Only the question this prompt was shown for may go on.
     if (!mounted.current || phaseRef.current !== checking) return;
-    if (result === 'passed') {
+    if (mayConnect) {
       if (asksSync) movePhase({ kind: 'sync', code });
       else startWithCode(code);
       return;
     }
     haptic(Haptics.NotificationFeedbackType.Warning);
-    movePhase({ ...asked, checking: false, problem: result });
+    const unchecked = CONNECTS_UNCHECKED && result === 'unavailable';
+    if (unchecked) uncheckedAskedAt.current = Date.now();
+    movePhase({ ...asked, checking: false, problem: unchecked ? null : result, unchecked });
   }, [movePhase, rePairMachineId, startWithCode]);
 
   /** The answer to "Sync settings with this computer?": pairing goes on either way. */

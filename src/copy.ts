@@ -164,6 +164,12 @@ export const PairingConfirmCopy = localized({
   body: "Connect only if the code is on your own computer's screen. The name comes from the code, so it proves nothing.",
   connect: 'Yes, connect',
   decline: 'No, not mine',
+  /** Asked after Connect on a phone with nothing to check with. */
+  unchecked: {
+    title: 'Connect without a check?',
+    body: "This phone can't check that it's you. Connect only if the code is on your own computer's screen. A screen lock makes this safer.",
+    connect: 'Connect anyway',
+  },
   /** The line in the phone's own fingerprint, face or passcode prompt. */
   reason: (computer: string | null) =>
     computer === null
@@ -183,7 +189,8 @@ export const PairingSyncCopy = localized({
   yes: 'Yes, sync settings',
   no: "No, don't sync",
   section: 'Computers that sync',
-  sectionCaption: "A computer you turn off here still works as before. It just doesn't share settings through this phone.",
+  sectionCaption:
+    "A computer you turn off here still works as before. It just doesn't share settings through this phone.",
   off: 'Not syncing',
   waiting: 'Not synced yet',
   removed: 'Removed this phone from sync',
