@@ -421,6 +421,10 @@ export function useSessionsScreenActions({
         keepOverlay?: boolean;
         stillOpen?: () => boolean;
         createdSessionIdOf?: (reason: string) => string | null;
+        /** The session exists and opens next. */
+        onCreated?: (sessionId: string) => void;
+        /** The agent is not installed there: the asking form says so itself, instead of the notice card. */
+        onMissingAgent?: (agentName: string) => void;
       },
     ): Promise<CreationRefusal | null> => {
       const keepOverlay = options?.keepOverlay === true;
@@ -445,7 +449,9 @@ export function useSessionsScreenActions({
         const missingAgent = parseAgentNotInstalled(error);
         if (missingAgent !== null) {
           setProgress(null);
-          if (!keepOverlay || stillOpen()) {
+          if (options?.onMissingAgent !== undefined) {
+            options.onMissingAgent(missingAgent.agentName);
+          } else if (!keepOverlay || stillOpen()) {
             setOverlay(NONE);
             showMissingAgentNotice(target.id, missingAgent.agentName);
           }
@@ -481,6 +487,7 @@ export function useSessionsScreenActions({
         const sessionId = createdSessionId(result);
         if (sessionId !== null) {
           if (!isDemoMachine(target)) recordOnboardingStep('first_session', target);
+          options?.onCreated?.(sessionId);
           await open(sessionId, createdLaunchOptions(result.json));
         } else {
           if (!chatLaunch) await refreshMachine(target);

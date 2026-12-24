@@ -28,6 +28,8 @@ import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
 import { noteNewSessionIn, projectChoicesNow, repoKeyOfProject } from './new-session-place';
+import { ShareNewChatCopy } from '../../copy/share';
+import type { NewChatOpener } from './newChatOpener';
 import { agentMenuNotice } from './new-session-button';
 import { useUnifiedListStore } from './unified-list-store';
 import { hidesProjectsWithoutSessions, type DrawerBlock } from '../../components/sessions/drawerModel';
@@ -289,6 +291,8 @@ export type SessionsScreenMenusDeps = {
       keepOverlay?: boolean;
       stillOpen?: () => boolean;
       createdSessionIdOf?: (reason: string) => string | null;
+      onCreated?: (sessionId: string) => void;
+      onMissingAgent?: (agentName: string) => void;
     },
   ) => Promise<CreationRefusal | null>;
   runQuickAction: (target: MachineRecord, projectId: string, projectTitle: string, entry: QuickActionEntry) => void;
@@ -2109,6 +2113,64 @@ export function useSessionsScreenMenus({
     return true;
   };
 
+  /**
+   * "New chat in…" on the share picker (./newChatOpener.ts): a chat in the picked project on the agent New session
+   * would pick there, or the first one with a chat when that one has none, always in its Chat View (a share goes into
+   * a chat box). The picker stays up until the chat exists, and says itself why one did not start.
+   */
+  const openNewChatFor: NewChatOpener = async (place, request) => {
+    const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === place.machineId) ?? null;
+    const summary = summaryFor(place.machineId);
+    const header =
+      summary === null
+        ? null
+        : projectHeaderOf(place.machineId, summary, place.projectId, { throughCollections: true });
+    const notice = agentMenuNotice({
+      connected: place.connected && machine !== null,
+      computer: place.label,
+      read: summary !== null,
+      found: header !== null && header.projectId.length > 0,
+    });
+    if (notice !== null || machine === null || header === null) return notice?.message ?? ShareNewChatCopy.failed;
+    const nameOf = (agent: GhostexAgentLauncher): string =>
+      agent.name !== undefined && agent.name.length > 0 ? agent.name : agent.agentId;
+    const iconOf = (agent: GhostexAgentLauncher): string => resolveAgentIconId(agent.icon, nameOf(agent));
+    const primary = resolvePrimaryAgent(header);
+    const agent = [...(primary === null ? [] : [primary]), ...header.agents].find((entry) =>
+      isSessionChatSupportedAgent(iconOf(entry)),
+    );
+    if (agent === undefined) return ShareNewChatCopy.noChatAgent;
+    let created = false;
+    let missing = false;
+    const refusal = await runCreationFlow(
+      machine,
+      createAgentCommand(agent.agentId, header.projectId, undefined, true, true),
+      ProgressCopy.startingAgent(nameOf(agent), header.title),
+      {
+        agentId: iconOf(agent),
+        sessionAgentId: agent.agentId,
+        projectId: header.projectId,
+        title: nameOf(agent),
+        trackUntouchedDraft: true,
+      },
+      {
+        keepOverlay: true,
+        stillOpen: request.stillWanted,
+        onCreated: (sessionId) => {
+          created = true;
+          noteNewSessionIn(machine.id, header.projectId);
+          request.onCreated(sessionId);
+        },
+        onMissingAgent: () => {
+          missing = true;
+        },
+      },
+    );
+    if (created || !request.stillWanted()) return null;
+    if (missing) return ShareNewChatCopy.notInstalled;
+    return refusal?.reason ?? ShareNewChatCopy.failed;
+  };
+
   /** The project of the session open on the phone (`machineId:sessionId`), on its computer, or null. */
   const activeProjectOf = (sessionKey: string | null): ActiveProject | null => {
     if (sessionKey === null) return null;
@@ -2437,6 +2499,7 @@ export function useSessionsScreenMenus({
     placeItems,
     openAgentMenuAt,
     openPairingChat,
+    openNewChatFor,
     openNewSessionMenu,
     closeAgentMenuThen,
     onAgentMenuDismissed,
