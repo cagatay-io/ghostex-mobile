@@ -30,7 +30,7 @@ import { dialWaitMs } from './dialBackoff';
 import { beginLinkTransfer, noteLinkProgress, TRANSFER_SILENCE_MS } from './linkActivity';
 import { RECEIVE_EXIT, receiveCommand, receivedState, type ReceiveCommand, type ReceiveFolder } from './posixReceive';
 import { mayRecoverConnection } from './stallWatch';
-import { base64Bytes } from './windowsUpload';
+import { base64Bytes } from './pieceUpload';
 
 /** The first piece; with a larger one a very slow line was lost before the first answer. */
 const FIRST_PIECE_BYTES = 16 * 1024;

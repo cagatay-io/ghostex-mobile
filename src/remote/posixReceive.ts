@@ -21,7 +21,7 @@
 
 import type { ExecResult } from '../../modules/ghostex-native/src';
 import { loginShellCommand } from '../commands/ghostexCli';
-import { uploadedLength } from './windowsUpload';
+import { uploadedLength } from './pieceUpload';
 
 /** The folder a file goes to: the chat's pictures (`i`) and files (`f`), or the terminal view's attachments (`t`). */
 export type ReceiveFolder = 'i' | 'f' | 't';

@@ -236,7 +236,7 @@ Profile: 2 rows × 7 columns, drag reorder, custom actions (≤100, title ≤24 
   mv "$tmp_path" "$target_path"
   printf '%s\n' "$target_path"
   ```
-- Upload from Android to a Mac or Linux computer via SFTP (or exec-preferred on Darwin), permissions 0600. Delete remote file on failure.
+- Upload from Android to a Mac natively (a streamed exec command; SFTP where the kind of computer could not be read), to a Linux computer in pieces (`src/remote/linuxUpload.ts`), permissions 0600. Delete remote file on failure.
 - Upload from the iPhone to a Mac or Linux computer in pieces (`src/remote/posixUpload.ts`, `posixReceive.ts`), without the script above: a hidden folder `.gx-upload-<id>` in the same `ghostex-ios-attachments` collects them, and the file gets a name of the same form, permissions 0600, once it is whole. After a failure the hidden folder can stay; when only the last answer was lost, the whole file is there too. This phone's next upload to that computer removes the folder, or the computer after about two hours unless it was restarted.
 - Upload to a Windows computer in pieces through PowerShell (`src/remote/windowsUpload.ts`), to a path made there (`windowsAttachmentPath`). Delete remote file on failure.
 - On success insert into terminal (no trailing newline): `[<title>](<remotePath>)` where title = "Image #N" / "File #N" (per-kind counters).
