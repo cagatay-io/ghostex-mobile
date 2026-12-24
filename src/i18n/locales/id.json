@@ -3568,7 +3568,7 @@
  "The Ghostex on that computer is too old to rename projects. Update it, then try again.": "Ghostex di komputer itu terlalu lama untuk mengganti nama proyek. Perbarui, lalu coba lagi.",
  "Rename project": "Ganti nama proyek",
  "Could not rename the project": "Tidak dapat mengganti nama proyek",
- "Couldn't stop that chat. Press Stop again, or say yes.": "Tidak dapat menghentikan chat itu. Tekan Hentikan lagi, atau katakan ya.",
+ "Couldn't stop that chat.": "Tidak bisa menghentikan chat itu.",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ini mengubah nama di Ghostex. Folder di komputer tetap memakai namanya.",
  "Enter a project name.": "Masukkan nama proyek.",
  "I pressed Stop, so this one is stopped now:": "Saya menekan Hentikan, jadi yang ini sudah berhenti:",

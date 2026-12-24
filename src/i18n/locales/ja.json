@@ -3568,7 +3568,7 @@
  "The Ghostex on that computer is too old to rename projects. Update it, then try again.": "そのコンピューターの Ghostex は古いため、プロジェクト名を変更できません。アップデートしてから、もう一度お試しください。",
  "Rename project": "プロジェクト名を変更",
  "Could not rename the project": "プロジェクト名を変更できませんでした",
- "Couldn't stop that chat. Press Stop again, or say yes.": "そのチャットを停止できませんでした。もう一度停止を押すか、「はい」と言ってください。",
+ "Couldn't stop that chat.": "そのチャットを停止できませんでした。",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ghostex での名前が変わります。コンピューターのフォルダー名は変わりません。",
  "Enter a project name.": "プロジェクト名を入力してください。",
  "I pressed Stop, so this one is stopped now:": "停止を押したので、これはもう止まっています:",

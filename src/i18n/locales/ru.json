@@ -3568,7 +3568,7 @@
  "The Ghostex on that computer is too old to rename projects. Update it, then try again.": "Ghostex на том компьютере слишком старый, чтобы переименовывать проекты. Обновите его и повторите попытку.",
  "Rename project": "Переименовать проект",
  "Could not rename the project": "Не удалось переименовать проект",
- "Couldn't stop that chat. Press Stop again, or say yes.": "Не удалось остановить этот чат. Нажмите «Остановить» ещё раз или скажите «да».",
+ "Couldn't stop that chat.": "Не удалось остановить этот чат.",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Имя изменится в Ghostex. Папка на компьютере сохранит своё имя.",
  "Enter a project name.": "Введите имя проекта.",
  "I pressed Stop, so this one is stopped now:": "Нажата кнопка «Остановить», этот уже остановлен:",
