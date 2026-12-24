@@ -130,7 +130,7 @@ export default function ShareToChatScreen({ navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [inventories, machines, selectedMachineId],
   );
-  const canStartNew = newChatOpener() !== null && (places.newChat !== null || places.projects.length > 0);
+  const canStartNew = places.newChat !== null || places.projects.length > 0;
   const [choosing, setChoosing] = useState(false);
   const [newChat, setNewChat] = useState<NewChatState>({ kind: 'idle' });
   useEffect(
@@ -144,7 +144,10 @@ export default function ShareToChatScreen({ navigation }: Props) {
   const startNew = useCallback(
     async (place: NewChatPlace): Promise<void> => {
       const open = newChatOpener();
-      if (open === null) return;
+      if (open === null) {
+        setNewChat({ kind: 'failed', message: ShareNewChatCopy.failed });
+        return;
+      }
       const mine = Date.now();
       request.current = mine;
       setNewChat({ kind: 'starting' });
