@@ -33,13 +33,12 @@ export function inboxMenu(item: InboxItem, { onScreen, gone = false }: { onScree
   }
   const rows: InboxMenuEntry[] = [{ action: 'openChat', label: InboxCopy.openChat }];
   if (gone || item.busy) return rows;
-  if (onScreen) {
-    if (item.dismiss !== null) rows.push({ action: 'dismiss', label: item.dismiss.label });
-  } else if (item.review !== null && item.review.approve !== null) {
+  if (!onScreen && item.review !== null && item.review.approve !== null) {
     rows.push({ action: 'approve', label: InboxCopy.approve });
-  } else if (item.finished && item.read !== null) {
+  } else if (!onScreen && item.finished && item.read !== null) {
     rows.push({ action: 'seen', label: InboxCopy.read });
   }
+  if (item.dismiss !== null) rows.push({ action: 'dismiss', label: item.dismiss.label });
   return rows;
 }
 
