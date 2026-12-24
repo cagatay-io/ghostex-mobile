@@ -146,16 +146,17 @@ export function useCatchUpRun(value: JsonRecord | null, dispatch: Dispatch) {
 export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | null; dispatch: Dispatch }) {
   // An open page hands over what was typed and not saved yet before a button takes it away.
   const leaving = useRef<(() => Promise<void>) | null>(null);
-  const dispatch: Dispatch = (action) => {
+  const dispatch: DispatchWhile = (action, stands = () => true) => {
     const leave = leaving.current;
     if (leave === null) send(action);
-    else void leave().finally(() => send(action));
+    else void leave().finally(() => stands() && send(action));
   };
   const phase = str(value, 'phase');
   const visible = value !== null && phase.length > 0;
   const close = obj(value?.close);
   // From the tap on, not only once the page has handed over: until then another tap would go to the next item.
-  const [step, go] = useRunSteps(value, dispatch);
+  const list = useRef('');
+  const [step, go] = useRunSteps(value, dispatch, list);
   const owner = useQuestionReplyOwner();
   // An ask's Reply (desktop inbox_catch_up.rs `catch_up_reply_button`, #1553): the Reply sheet cannot
   // open over this one, so Catch up closes first and the Reply opens once it has gone (iOS reports
@@ -171,6 +172,7 @@ export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | nu
   const page = obj(obj(obj(value?.card)?.open)?.page);
   const onPage = value !== null && phase === 'status' && page !== null;
   const [readAll, readAllGuard] = useReadAll(value, step, onPage);
+  list.current = readAllGuard.asked;
   const pageReadAll = onPage ? readAll : null;
   return (
     <Sheet
@@ -310,11 +312,12 @@ function useAskGuard(ask: JsonRecord | null, inSight?: boolean): AnswerGuard {
 }
 
 /** A step of the run that went out and is not drawn yet: until the next card or, after Undo, until the next draw. */
-type Step = { current: 'card' | 'draw' | null };
+type Step = { current: { until: 'card' | 'draw'; items: string } | null };
+type DispatchWhile = (action: never, stands?: () => boolean) => void;
 
 /** Read, Approve and Approve all name no item and go to the one the core stands at. Until the phone has drawn that one,
  * however long it takes, another would go to an item nobody has seen, so they wait for it (`afterStep`). */
-function useRunSteps(value: JsonRecord | null, dispatch: Dispatch): [Step, Dispatch] {
+function useRunSteps(value: JsonRecord | null, dispatch: DispatchWhile, list: RefObject<string>): [Step, Dispatch] {
   const step: Step = useRef(null);
   const stands = JSON.stringify([value?.phase, obj(value?.card)?.id, realStr(value?.card, 'readLabel')]);
   const did = str(obj(value?.undo), 'label');
@@ -322,17 +325,24 @@ function useRunSteps(value: JsonRecord | null, dispatch: Dispatch): [Step, Dispa
   useEffect(() => {
     // The same card can come next again: then the Undo line names the step. That the line went away shows nothing.
     const taken = stands !== drawn.current.stands || (did !== '' && did !== drawn.current.did);
-    if (taken || step.current === 'draw') step.current = null;
+    if (taken || step.current?.until === 'draw') step.current = null;
     drawn.current = { stands, did };
   }, [value, stands, did]);
   const send = useCallback(
     (action: never) => {
       const op = str(action, 'type') === 'inboxCatchUp' ? str(action, 'op') : '';
-      if (op === 'undo') step.current = 'draw';
-      else if (op === 'read' || op === 'readAll' || op === 'later') step.current ??= 'card';
-      dispatch(action);
+      const until = op === 'undo' ? 'draw' : (step.current?.until ?? 'card');
+      const own = { until, items: list.current } as const;
+      if (['undo', 'read', 'readAll', 'later'].includes(op)) step.current = own;
+      const bound = op === 'read' || (op === 'readAll' && str(action, 'section') !== 'finished');
+      dispatch(action, () => {
+        // Another card, Undo or Later since the tap ended this step; Approve all is also for the items it was tapped on.
+        if (!bound || (step.current === own && (op === 'read' || list.current === own.items))) return true;
+        if (step.current === own) step.current = null;
+        return false;
+      });
     },
-    [dispatch],
+    [dispatch, list],
   );
   return [step, send];
 }
