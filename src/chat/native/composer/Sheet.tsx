@@ -47,6 +47,8 @@ export type SheetProps = {
   children: ReactNode;
   /** Fraction of the screen the panel may take. */
   maxHeight?: `${number}%`;
+  /** Painted behind the whole panel, under its title too (Catch up's theme picture). */
+  backdrop?: ReactNode;
   /** iOS: the sheet finished going away, so another view controller (a picker) can present. */
   onDismissed?: () => void;
 };
@@ -119,7 +121,7 @@ export function Sheet(props: SheetProps) {
   // What the panel shows: the live props, then the last ones while it slides away.
   const lastProps = useRef(props);
   if (visible) lastProps.current = props;
-  const { title, onBack, accessory, subtitle, maxHeight = '80%' } = lastProps.current;
+  const { title, onBack, accessory, subtitle, backdrop, maxHeight = '80%' } = lastProps.current;
   // An open sheet stays in front when the chat behind it goes out of sight, and so do the answers in it.
   const children = (
     <ChatInViewContext.Provider value={visible}>{lastProps.current.children}</ChatInViewContext.Provider>
@@ -157,6 +159,11 @@ export function Sheet(props: SheetProps) {
           ]}
         >
           <NestedSheetsContext.Provider value={nested}>
+            {backdrop !== undefined ? (
+              <View pointerEvents="none" style={styles.behind}>
+                {backdrop}
+              </View>
+            ) : null}
             <View testID="sheet-grabber" style={styles.grabberArea} {...drag.grabber}>
               <View style={styles.grabber} />
             </View>
@@ -202,6 +209,12 @@ const useStyles = themedStyles((P) => ({
     borderTopRightRadius: 18,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: P.menuBorder,
+  },
+  behind: {
+    ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    overflow: 'hidden',
   },
   // The strip that takes the drag: the grabber with the room above and below it.
   grabberArea: { paddingVertical: 8 },

@@ -46,6 +46,7 @@ import { useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { LinkWords } from '../transcript/LinkWords';
 import { askColor, tint } from './askCard';
 import {
+  boardActionRows,
   CHOOSE_ANSWER,
   OPENED_ROW_GAP,
   SnoozeLine,
@@ -55,7 +56,6 @@ import {
   askIdentity,
   openWorkReply,
   snoozeChoiceSpoken,
-  workMenuRows,
   type WorkMenuRow,
 } from './workItemParts';
 import { replyDraftScopeOf, type ReplyDraftScope } from './replyDrafts';
@@ -354,7 +354,7 @@ function CardMenu({
             }
             style={styles.cardMenuRow}
           >
-            <Glyph name={copied === key ? 'check' : item.icon} size={15} color={P.foreground} />
+            <Glyph name={copied === key ? 'check' : (item.icon ?? 'dots')} size={15} color={P.foreground} />
             <Text style={[styles.cardMenuText, styles.flex]}>{copied === key ? 'Copied' : item.label}</Text>
             {item.snooze !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
           </Pressable>
@@ -1029,7 +1029,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                   // board's own rows (Open, Copy reference, Reference in chat, Tags, Mark done, Drop).
                   const actions = obj(obj(row)?.actions);
                   const reply = obj(actions?.reply);
-                  const workRows = workMenuRows(actions, '', '');
+                  const workRows = boardActionRows(actions);
                   const toggleMenu =
                     workRows.length || arr(obj(row)?.menu).length
                       ? () => {

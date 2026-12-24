@@ -28,7 +28,7 @@ import { DOCK_HEADER_PAD_R, DockHeaderEnd, MarkAllReadButton } from './InboxPing
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { SESSION_REPLY_ROW, useReplyDraft, type ReplyDraftScope } from './replyDrafts';
 import { Sheet } from '../composer/Sheet';
-import { WorkButton, WorkDescription, WorkMenuList, openWorkReply, type WorkMenuRow } from './workItemParts';
+import { WorkButton, WorkDescription, WorkMenuList, openWorkReply, workMenuRows, type WorkMenuRow } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 
 /** The dock's Statuses section, or null when no status is unread. */
@@ -198,26 +198,7 @@ export function StatusesSection({
     </Pressable>
   );
   // The held row's actions; none while no menu is open.
-  const menuRows: WorkMenuRow[] = [];
-  const askForChanges = obj(menuRow?.askForChanges);
-  if (askForChanges !== null) {
-    menuRows.push({ label: 'Ask for changes\u2026', icon: 'edit', replyTarget: askForChanges });
-  }
-  const withdraw = obj(menuRow?.withdraw);
-  if (withdraw !== null) menuRows.push({ label: 'Withdraw page', icon: 'file-minus', command: withdraw });
-  const seen = obj(menuRow?.seen);
-  const menuReview = obj(menuRow?.review);
-  const menuAnswers = arr(menuReview?.menu).map((entry) => obj(obj(entry)?.command));
-  const menuGuard = useAnswerGuard('menu', [], menuRow !== null);
-  if (menuReview !== null) {
-    arr(menuReview.menu).forEach((raw, index) => {
-      const entry = obj(raw);
-      const command = obj(entry?.command);
-      if (command !== null) {
-        menuRows.push({ label: str(entry, 'label'), icon: index === 0 ? 'check' : 'eye-off', command });
-      }
-    });
-  } else if (seen !== null) menuRows.push({ label: str(menuRow, 'seenLabel') || 'Seen', icon: 'check', command: seen });
+  const menuRows = workMenuRows(menuRow);
   const body = (
     <View>
       {open
@@ -250,7 +231,7 @@ export function StatusesSection({
             const belowTitle = finished && (thread.length > 0 || seenCommand !== null);
             const seenLabel = str(row, 'seenLabel') || 'Seen';
             const rowLabel = [str(row, 'title'), thread, sent].filter((part) => part.length > 0).join(', ');
-            const hasLongPressMenu = obj(row.askForChanges) !== null || obj(row.withdraw) !== null;
+            const hasLongPressMenu = arr(row.menu).length > 0;
             return (
               <View key={key} style={!finished && styles.suggestionRow}>
                 <Pressable
@@ -338,6 +319,7 @@ export function StatusesSection({
       >
         <WorkMenuList
           rows={menuRows}
+          onCopied={() => setMenuRow(null)}
           onReplyTarget={(target) => {
             setMenuRow(null);
             const openReply = () => openWorkReply(target, owner, scope);
@@ -345,8 +327,6 @@ export function StatusesSection({
             else openReply();
           }}
           onPick={(command) => {
-            // Approve and Nothing to check wait, the menu open meanwhile; its other rows answer nothing.
-            if (menuAnswers.includes(command) && !menuGuard.armed()) return;
             setMenuRow(null);
             dispatch(command as never);
           }}
@@ -367,8 +347,8 @@ export function StatusesSection({
 /**
  * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark, its title and when it came, and
  * under them why it is here and its one button, Open and then Approve once opened. A tap on the row opens it: a page
- * as a page, the rest as its card in the dock's sheet, which says what to check. A long press has Approve and Nothing
- * to check. An opened one stays, dimmed, until its button is pressed.
+ * as a page, the rest as its card in the dock's sheet, which says what to check. A long press has its actions
+ * (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
  *
  * CDXC:Coordinators 2026-12-24 SEE-ALSO: the user's decisions live in the main repo's
  * packages/gx-chat-core/src/extras/inbox_review.rs.
