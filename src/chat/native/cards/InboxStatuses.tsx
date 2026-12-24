@@ -19,7 +19,7 @@ import type { ChatDocument } from '../../rust/document';
 import { FoldChevron } from '../transcript/foldChevron';
 import { animateNextFold } from '../transcript/foldMotion';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { useAnswerGuard } from './AnswerGuard';
+import { AT_ONCE, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
@@ -149,6 +149,8 @@ export function StatusesSection({
     .map(obj)
     .filter((row): row is JsonRecord => row !== null)
     .slice(0, shown);
+  const waiting = review && open && part !== 'header' ? [markAllCommand, rows.map((row) => str(row, 'key'))] : [];
+  const listGuard = useAnswerGuard(JSON.stringify(waiting), []);
   const toggleSection = () => {
     if (onToggle !== undefined) return onToggle();
     if (toggle === null) return;
@@ -205,6 +207,7 @@ export function StatusesSection({
               return (
                 <ReviewRow
                   key={str(row, 'key')}
+                  list={listGuard}
                   row={row}
                   dispatch={dispatch}
                   onShow={onShow}
@@ -351,11 +354,14 @@ export function StatusesSection({
  * packages/gx-chat-core/src/extras/inbox_review.rs.
  */
 function ReviewRow({
+  list,
   row,
   dispatch,
   onShow,
   onMenu,
 }: {
+  /** What Approve belongs to: all that waits in Review and the rows as they stand, which move when one comes or goes. */
+  list: AnswerGuard;
   row: JsonRecord;
   dispatch: (action: never) => void;
   onShow: (key: string) => void;
@@ -375,6 +381,10 @@ function ReviewRow({
     const onOpen = obj(review.onOpen);
     if (onOpen !== null) dispatch(onOpen as never);
   };
+  // Approve takes Open's place as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
+  const waits = useAnswerGuard(str(row, 'key'), [realStr(button, 'label')]);
+  const opens = isTrue(review, 'opens');
+  const guard: AnswerGuard = opens ? AT_ONCE : { ...waits, press: (send) => list.press(waits.press(send)) };
   return (
     <View>
       <Pressable
@@ -402,17 +412,19 @@ function ReviewRow({
         </View>
       </Pressable>
       {button !== null ? (
-        <View style={styles.reviewButton}>
+        // The list's key is not written into the row's: that work would grow with the square of the rows.
+        <View key={opens ? '' : list.key} style={styles.reviewButton}>
           <WorkButton
+            key={guard.key}
             keep
             label={str(button, 'label')}
             accessibilityLabel={`${str(button, 'label')}: ${title}`}
             hitSlop={7}
-            onPress={() => {
+            onPress={guard.press(() => {
               const command = obj(button.command);
-              if (isTrue(review, 'opens')) openWith(command);
+              if (opens) openWith(command);
               else if (command !== null) dispatch(command as never);
-            }}
+            })}
           />
         </View>
       ) : null}

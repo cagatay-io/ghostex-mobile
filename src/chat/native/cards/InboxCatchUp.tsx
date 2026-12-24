@@ -28,7 +28,16 @@
  * (apps/desktop/src/app/native_chat/inbox_catch_up.rs).
  */
 import { Masked } from '../../../broadcast/Masked';
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
@@ -39,7 +48,7 @@ import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { AT_ONCE, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import {
   StatusActionButton,
@@ -137,14 +146,17 @@ export function useCatchUpRun(value: JsonRecord | null, dispatch: Dispatch) {
 export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | null; dispatch: Dispatch }) {
   // An open page hands over what was typed and not saved yet before a button takes it away.
   const leaving = useRef<(() => Promise<void>) | null>(null);
-  const dispatch: Dispatch = (action) => {
+  const dispatch: DispatchWhile = (action, stands = () => true) => {
     const leave = leaving.current;
     if (leave === null) send(action);
-    else void leave().finally(() => send(action));
+    else void leave().finally(() => stands() && send(action));
   };
   const phase = str(value, 'phase');
   const visible = value !== null && phase.length > 0;
   const close = obj(value?.close);
+  // From the tap on, not only once the page has handed over: until then another tap would go to the next item.
+  const list = useRef('');
+  const [step, go] = useRunSteps(value, dispatch, list);
   const owner = useQuestionReplyOwner();
   // An ask's Reply (desktop inbox_catch_up.rs `catch_up_reply_button`, #1553): the Reply sheet cannot
   // open over this one, so Catch up closes first and the Reply opens once it has gone (iOS reports
@@ -158,7 +170,10 @@ export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | nu
   };
   const [size, setSize] = useState<SheetSize | null>(null);
   const page = obj(obj(obj(value?.card)?.open)?.page);
-  const pageReadAll = value !== null && phase === 'status' && page !== null ? readAllOf(value) : null;
+  const onPage = value !== null && phase === 'status' && page !== null;
+  const [readAll, readAllGuard] = useReadAll(value, step, onPage);
+  list.current = readAllGuard.asked;
+  const pageReadAll = onPage ? readAll : null;
   return (
     <Sheet
       visible={visible}
@@ -175,27 +190,32 @@ export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | nu
         // A page's card fills the sheet, so its button is up here instead of under it.
         pageReadAll !== null ? (
           <ChatButton
+            key={readAllGuard.key}
             label={str(pageReadAll, 'label')}
             icon="checks"
-            onPress={() => dispatch(pageReadAll.command as never)}
+            onPress={readAllGuard.press(() => go(pageReadAll.command as never))}
           />
         ) : undefined
       }
       maxHeight="100%"
     >
-      {value !== null ? <CatchUpBody value={value} dispatch={dispatch} onReply={reply} sheetSize={size} leaving={leaving} /> : null}
+      {value !== null ? (
+        <CatchUpBody value={value} step={step} dispatch={go} onReply={reply} sheetSize={size} leaving={leaving} />
+      ) : null}
     </Sheet>
   );
 }
 
 function CatchUpBody({
   value,
+  step,
   dispatch,
   onReply,
   sheetSize,
   leaving,
 }: {
   value: JsonRecord;
+  step: Step;
   dispatch: Dispatch;
   onReply: (reply: JsonRecord) => void;
   sheetSize: SheetSize | null;
@@ -244,7 +264,7 @@ function CatchUpBody({
             />
           ) : (
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-              {phase === 'status' ? <StatusCard key={key} value={value} dispatch={dispatch} /> : null}
+              {phase === 'status' ? <StatusCard key={key} value={value} step={step} dispatch={dispatch} /> : null}
               {phase === 'ask' ? (
                 <DeckCard key={key} left={itemsLeft(value)}>
                   <AskCard ask={obj(value.ask) ?? {}} dispatch={dispatch} />
@@ -270,7 +290,7 @@ function CatchUpBody({
         ) : null}
       </View>
       {phase === 'ask' ? <Answers ask={obj(value.ask)} dispatch={dispatch} /> : null}
-      <Bar value={value} dispatch={dispatch} onReply={onReply} />
+      <Bar value={value} step={step} dispatch={dispatch} onReply={onReply} />
     </View>
   );
 }
@@ -289,6 +309,54 @@ function useAskGuard(ask: JsonRecord | null, inSight?: boolean): AnswerGuard {
     [...answers, ask?.dismiss].map((answer) => realStr(answer, 'label')),
     inSight,
   );
+}
+
+/** A step of the run that went out and is not drawn yet: until the next card or, after Undo, until the next draw. */
+type Step = { current: { until: 'card' | 'draw'; items: string } | null };
+type DispatchWhile = (action: never, stands?: () => boolean) => void;
+
+/** Read, Approve and Approve all name no item and go to the one the core stands at. Until the phone has drawn that one,
+ * however long it takes, another would go to an item nobody has seen, so they wait for it (`afterStep`). */
+function useRunSteps(value: JsonRecord | null, dispatch: DispatchWhile, list: RefObject<string>): [Step, Dispatch] {
+  const step: Step = useRef(null);
+  const stands = JSON.stringify([value?.phase, obj(value?.card)?.id, realStr(value?.card, 'readLabel')]);
+  const did = str(obj(value?.undo), 'label');
+  const drawn = useRef({ stands, did });
+  useEffect(() => {
+    // The same card can come next again: then the Undo line names the step. That the line went away shows nothing.
+    const taken = stands !== drawn.current.stands || (did !== '' && did !== drawn.current.did);
+    if (taken || step.current?.until === 'draw') step.current = null;
+    drawn.current = { stands, did };
+  }, [value, stands, did]);
+  const send = useCallback(
+    (action: never) => {
+      const op = str(action, 'type') === 'inboxCatchUp' ? str(action, 'op') : '';
+      const until = op === 'undo' ? 'draw' : (step.current?.until ?? 'card');
+      const own = { until, items: list.current } as const;
+      if (['undo', 'read', 'readAll', 'later'].includes(op)) step.current = own;
+      const bound = op === 'read' || (op === 'readAll' && str(action, 'section') !== 'finished');
+      dispatch(action, () => {
+        // Another card, Undo or Later since the tap ended this step; Approve all is also for the items it was tapped on.
+        if (!bound || (step.current === own && (op === 'read' || list.current === own.items))) return true;
+        if (step.current === own) step.current = null;
+        return false;
+      });
+    },
+    [dispatch, list],
+  );
+  return [step, send];
+}
+
+/** `guard`, which also lets nothing out until the run's last step is drawn. */
+function afterStep(step: Step, guard: AnswerGuard): AnswerGuard {
+  const armed = () => step.current === null && guard.armed();
+  return { ...guard, armed, press: (send) => () => (armed() ? send() : undefined) };
+}
+
+/** The guard of a status's Read, which stands 400 ms first only as Approve on an item of Review. */
+function useApproveGuard(card: JsonRecord | null, step: Step, inSight?: boolean): AnswerGuard {
+  const waits = useAnswerGuard(str(card, 'key'), [realStr(card, 'readLabel')], inSight);
+  return afterStep(step, obj(card?.review) === null ? AT_ONCE : waits);
 }
 
 /** A card's first line, as on the desktop: its mark, how it stands, who it is from, and when. */
@@ -406,10 +474,12 @@ function Why({ why, oneLine = false }: { why: JsonRecord | null; oneLine?: boole
  * Snooze shows its lengths in the bar itself. */
 function Bar({
   value,
+  step,
   dispatch,
   onReply,
 }: {
   value: JsonRecord;
+  step: Step;
   dispatch: Dispatch;
   onReply: (reply: JsonRecord) => void;
 }) {
@@ -425,8 +495,10 @@ function Bar({
   const itemKey = str(item, 'key');
   const snooze = arr(item?.snooze);
   const showsLengths = snooze.length > 0 && itemKey.length > 0 && snoozing === itemKey;
-  // Snooze's lengths cover the bar's answers and Dismiss, which wait again after them.
-  const guard = useAskGuard(ask, useChatInView() && !showsLengths);
+  // Snooze's lengths cover the bar's answers, Dismiss and Approve, which wait again after them.
+  const inSight = useChatInView() && !showsLengths;
+  const guard = useAskGuard(ask, inSight);
+  const approve = useApproveGuard(phase === 'status' ? item : null, step, inSight);
   if (showsLengths) {
     return (
       <View style={styles.bar}>
@@ -468,7 +540,8 @@ function Bar({
         {snoozeButton}
       </>
     );
-    const read = <FilledButton next label={str(card, 'readLabel') || 'Seen'} onPress={() => run(obj(card.read))} />;
+    const send = approve.press(() => run(obj(card.read)));
+    const read = <FilledButton key={approve.key} next label={str(card, 'readLabel') || 'Seen'} onPress={send} />;
     // Reply beside Seen, on a Live page too: words to the agent need no trip to the page's end.
     const reply = replyButton({ reply: card.reply, replied: str(obj(card.row), 'replied') }, onReply);
     right =
@@ -663,28 +736,32 @@ function itemsLeft(value: JsonRecord): number {
     .filter((item) => str(obj(item), 'state') === 'left').length;
 }
 
-/** The desktop's double check over its list's section this status is in, which the phone does not draw. */
-function readAllOf(value: JsonRecord): JsonRecord | null {
-  const review = obj(obj(value.card)?.review) !== null;
-  return (
-    arr(obj(value.listView)?.sections)
-      .map(obj)
-      .filter((section) => (str(section, 'id') === 'review') === review)
-      .map((section) => obj(section?.readAll))
-      .find((found) => obj(found?.command) !== null) ?? null
-  );
+/** The desktop's double check over its list's section this status is in, which the phone does not draw, and its guard. */
+function useReadAll(value: JsonRecord | null, step: Step, inSight?: boolean): [JsonRecord | null, AnswerGuard] {
+  const review = obj(obj(value?.card)?.review) !== null;
+  const section = arr(obj(value?.listView)?.sections)
+    .map(obj)
+    .find((one) => (str(one, 'id') === 'review') === review && obj(obj(one?.readAll)?.command) !== null);
+  // Approve all answers for the items of its section, as the Inbox's own does (`MarkAllReadButton`).
+  const waits = useAnswerGuard(JSON.stringify(arr(section?.items).map((item) => str(item, 'id'))), [], inSight);
+  return [obj(section?.readAll), review ? afterStep(step, waits) : AT_ONCE];
 }
 
 /** A status that is not a page: who sent it and when, its title and text; swipe right to read, left for later. */
-function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch }) {
+function StatusCard({ value, step, dispatch }: { value: JsonRecord; step: Step; dispatch: Dispatch }) {
   const styles = useStyles();
   const card = obj(value.card) ?? {};
   const read = obj(card.read);
   const later = obj(card.later);
-  const readAll = readAllOf(value);
+  const [readAll, all] = useReadAll(value, step);
   const tx = useRef(new Animated.Value(0)).current;
-  const actions = useRef({ read, later });
-  actions.current = { read, later };
+  const approve = useApproveGuard(card, step);
+  const actions = useRef({ read, later, approve });
+  actions.current = { read, later, approve };
+  /** The card a finger came down on, by its guard's key. */
+  const landedOn = useRef('');
+  // The next item has a card of its own, and React Native ends this one's flight as it goes: that approves nothing.
+  useLayoutEffect(() => () => void (landedOn.current = ''), []);
   // What its floating card says.
   const note = isTrue(card, 'note') ? obj(card.row) : null;
   const pageId = str(card, 'id') || str(card, 'pageId');
@@ -694,18 +771,27 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
   const pan = useMemo(
     () =>
       PanResponder.create({
+        onStartShouldSetPanResponderCapture: () => {
+          landedOn.current = actions.current.approve.key;
+          return false;
+        },
         onMoveShouldSetPanResponder: (_evt, gesture) =>
           Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
         onPanResponderMove: (_evt, gesture) => tx.setValue(gesture.dx),
         onPanResponderRelease: (_evt, gesture) => {
           const { read: right, later: left } = actions.current;
           const command = gesture.dx >= SWIPE_AT ? right : gesture.dx <= -SWIPE_AT ? left : null;
-          if (command === null) {
+          // A swipe right approves only the item it began on, and not when a tap did so while the card flies out.
+          const began = landedOn.current;
+          const guard = () => actions.current.approve;
+          const same = () => guard().key === began && landedOn.current === began;
+          const stands = () => command !== right || (same() && guard().armed());
+          if (command === null || !stands()) {
             Animated.spring(tx, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
             return;
           }
           Animated.timing(tx, { toValue: gesture.dx > 0 ? 480 : -480, duration: 160, useNativeDriver: true }).start(
-            () => dispatch(command as never),
+            () => (stands() ? dispatch(command as never) : tx.setValue(0)),
           );
         },
         onPanResponderTerminate: () => Animated.spring(tx, { toValue: 0, useNativeDriver: true }).start(),
@@ -731,7 +817,12 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
       <Text style={styles.hint}>{str(card, 'hint')}</Text>
       {readAll !== null ? (
         <View style={styles.readAll}>
-          <FilledButton icon="checks" label={str(readAll, 'label')} onPress={() => dispatch(readAll.command as never)} />
+          <FilledButton
+            key={all.key}
+            icon="checks"
+            label={str(readAll, 'label')}
+            onPress={all.press(() => dispatch(readAll.command as never))}
+          />
         </View>
       ) : null}
     </View>
