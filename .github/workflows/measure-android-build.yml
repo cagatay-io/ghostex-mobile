@@ -1,17 +1,27 @@
-# Checks that the Android app still builds as a release: arm64-v8a, R8 shrinking on, native libraries compressed.
+# Checks that the Android app still builds as a release and that the finished app starts on an Android emulator.
 # It runs only when the branch measure/android-build is pushed.
 #
-# The steps follow maddada/Ghostex's own release job (.github/workflows/release-gpui-android.yml) and call its
+# One job per entry of the matrix below, side by side; they differ in one line of the app:
+#   as submitted    the pushed commit, untouched. Android's agent alerts are off (src/notifications/androidAlerts.ts).
+#   alerts on       the same commit with that one switch on, changed only in this runner's checkout. Only then does
+#                   Settings offer the test notification, which this job sends.
+#
+# The build follows maddada/Ghostex's own release job (.github/workflows/release-gpui-android.yml) and calls its
 # scripts; that repository is checked out at a fixed commit with this app at apps/mobile/app, where its submodule
-# sits in a release. Tool versions are that job's.
+# sits in a release. Tool versions are that job's. Two ABIs are built, as for its Play bundle: the emulator needs
+# x86_64, because its ARM translator crashes in the app's Go library (see GHOSTEX_ANDROID_ABIS in that job).
 #
-# It reads two public repositories and nothing else: no secret, no cache, no artifact, no release. The app is signed
-# with a key made on the runner and lost with it, so the APK cannot update an installed Ghostex. The result is this log.
+# It reads two public repositories and Google's public Android packages: no secret, no cache, no artifact, no
+# release. The app is signed with a key made on the runner and lost with it, so the APK cannot update an installed
+# Ghostex. The emulator has no network while the app runs: the app loads no update, sends nothing, and gets no push
+# token. The result is this log, pictures included (base64).
 #
-# Step names say what a failure means:
-#   Setup:  the build instructions or the runner, not the app's code
-#   App:    the app's code, unless the log shows a download or runner error
-#   Report: only the reading of the finished APK
+# Step names say what a failure means, and the last step says it in one line:
+#   Setup:    the build instructions or the runner, not the app's code
+#   App:      the app's code, unless the log shows a download or runner error
+#   Report:   only the reading of the finished APK
+#   Emulator: the emulator did not get going; nothing is known about the app beyond its build
+#   Check:    the app on the emulator
 name: Measure Android release build
 
 on:
@@ -23,18 +33,29 @@ permissions:
 
 jobs:
   build:
+    name: ${{ matrix.half }}
+    strategy:
+      fail-fast: false
+      matrix:
+        half:
+          - as submitted
+          - alerts on # without this line only the app as submitted is built and started
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       # maddada/Ghostex, the commit whose release scripts, Go bridge and chat core are used.
-      GHOSTEX_REF: 675435605d5a16b535b2d3a198ea832af8af967b
+      GHOSTEX_REF: 9fde789272ac2e6788810a1a6eb39d0554595e47
       # The app commit to build: the pushed one. For a comparison, name an earlier commit of this branch's history.
       APP_REF: ${{ github.sha }}
+      HALF: ${{ matrix.half }}
       GOTOOLCHAIN: local
       GOMOBILE_PIN: v0.0.0-20260821190718-4776eadac327
       ANDROID_NDK_VERSION: 29.0.14206865
-      GHOSTEX_ANDROID_ABIS: arm64-v8a
+      GHOSTEX_ANDROID_ABIS: arm64-v8a x86_64
       GHOSTEX_ANDROID_DISTRIBUTION: github
+      EMULATOR_IMAGE: system-images;android-36;google_apis;x86_64
+      # yes or no: whether the runner's two unused NDKs go, to make room.
+      REMOVE_UNUSED_NDKS: 'yes'
     steps:
       - name: "Setup: check out maddada/Ghostex"
         uses: actions/checkout@v6
@@ -59,6 +80,29 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GHOSTEX_REF"
           test "$(git -C apps/mobile/app rev-parse HEAD)" = "$APP_REF"
 
+      - name: "Setup: Android's alerts switch for this job"
+        working-directory: apps/mobile/app
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE=src/notifications/androidAlerts.ts
+          OFF='export const ANDROID_ALERTS_ON: boolean = false;'
+          ON='export const ANDROID_ALERTS_ON: boolean = true;'
+          test -z "$(git status --porcelain)"
+          if ! grep -qxF "$OFF" "$FILE"; then
+            echo "The commit does not have the switch off: '$OFF' is not in $FILE."
+            exit 1
+          fi
+          if [[ "$HALF" == "alerts on" ]]; then
+            sed -i "s/^$OFF\$/$ON/" "$FILE"
+            grep -qxF "$ON" "$FILE"
+            test "$(git diff --numstat)" = "$(printf '1\t1\t%s' "$FILE")"
+            echo "On this runner only, the switch is on:"
+            git --no-pager diff
+          else
+            echo "The switch is off, as in the commit; nothing is changed."
+          fi
+
       - name: "Setup: bun"
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -68,7 +112,7 @@ jobs:
       - name: "Setup: node"
         uses: actions/setup-node@v7
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           package-manager-cache: false
 
       - name: "Setup: JDK"
@@ -87,6 +131,20 @@ jobs:
           test -d "$ANDROID_HOME/platforms/android-37.0"
           test -d "$ANDROID_HOME/build-tools/37.0.0"
           test -d "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+
+      # Space for the emulator and the second ABI: two NDKs this runner brings along and no step uses. Exactly these
+      # two; the pinned one stays, and Gradle fetches the 27.1 it wants by itself. Switched by REMOVE_UNUSED_NDKS.
+      - name: "Setup: remove two unused NDKs from the runner"
+        if: ${{ env.REMOVE_UNUSED_NDKS == 'yes' }}
+        run: |
+          df -h / | sed 's/^/disk before: /'
+          for version in 27.3.13750724 30.0.16248370; do
+            test "$version" != "$ANDROID_NDK_VERSION"
+            rm -rf "$ANDROID_HOME/ndk/$version"
+          done
+          ls "$ANDROID_HOME/ndk"
+          test -d "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          df -h / | sed 's/^/disk after: /'
 
       - name: "Setup: Go"
         uses: actions/setup-go@v6
@@ -151,7 +209,7 @@ jobs:
           tooling/release-gpui/android.sh "$VERSION"
 
       # Also after a failed check in the build step, as long as Gradle produced the APK.
-      - name: "Report: name, version, permissions, size, push classes left"
+      - name: "Report: name, version, permissions, size, push classes"
         if: ${{ !cancelled() && steps.build.conclusion != 'skipped' }}
         shell: bash
         run: |
@@ -207,3 +265,317 @@ jobs:
               starting_with "$package" "$OUT/$list.txt" | sed -n "1,20s/^/$list: /p"
             done
           done
+
+          # The keep rule for ML Kit (the QR scanner): its registrars are created by name through this constructor.
+          for dex in "$OUT"/dex/classes*.dex; do "$TOOLS/dexdump" "$dex"; done | awk '
+            /^  Class descriptor/ { inside = index($4, "Lcom/google/mlkit/common/internal/CommonComponentRegistrar;") }
+            inside && $1 == "name" && index($0, "<init>") { found = 1 }
+            END { print "ML Kit registrar constructor: " (found ? "kept" : "missing") }'
+
+      # No `shell: bash` here, for the same reason as above: `yes` ends with a broken pipe.
+      - name: "Emulator: install it and an Android 16 image"
+        id: emulator_install
+        timeout-minutes: 15
+        run: |
+          df -h / | sed 's/^/disk before: /'
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "$EMULATOR_IMAGE" >"$RUNNER_TEMP/sdkmanager.log" 2>&1 || true
+          tail -n 5 "$RUNNER_TEMP/sdkmanager.log"
+          test -x "$ANDROID_HOME/emulator/emulator"
+          test -f "$ANDROID_HOME/system-images/android-36/google_apis/x86_64/system.img"
+          df -h / | sed 's/^/disk after: /'
+          test -e /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+
+      - name: "Emulator: start it and take it off the network"
+        id: emulator_start
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name measure --package "$EMULATOR_IMAGE" --device pixel_5
+          CONFIG="$ANDROID_AVD_HOME/measure.avd/config.ini"
+          sed -i '/^disk.dataPartition.size/d' "$CONFIG"
+          echo "disk.dataPartition.size=3G" >>"$CONFIG"
+
+          nohup "$ANDROID_HOME/emulator/emulator" -avd measure -accel on -memory 4096 -gpu swiftshader_indirect \
+            -no-window -no-audio -no-snapshot -no-boot-anim -camera-back none -camera-front none \
+            >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMULATOR_PID=$!
+          BOOTED=no
+          while ((SECONDS < 720)); do
+            if [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+              BOOTED=yes
+              break
+            fi
+            kill -0 "$EMULATOR_PID" 2>/dev/null || break
+            sleep 5
+          done
+          if [[ "$BOOTED" != yes ]]; then
+            echo "The emulator did not finish starting. Its own log:"
+            tail -n 60 "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          echo "Android $(adb shell getprop ro.build.version.release), API $(adb shell getprop ro.build.version.sdk), $(adb shell getprop ro.product.cpu.abilist)"
+
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell settings put global hide_error_dialogs 1
+          adb shell svc power stayon true
+          adb shell wm dismiss-keyguard
+          # Half of the phone's resolution at half its density: the same layout, smaller pictures for the log.
+          adb shell wm size 540x1170
+          adb shell wm density 220
+
+          # Before the app is even installed. If this fails, the app is not started at all.
+          adb shell cmd connectivity airplane-mode enable || true
+          adb shell svc wifi disable || true
+          adb shell svc data disable || true
+          for _ in $(seq 1 30); do
+            adb shell dumpsys connectivity >"$RUNNER_TEMP/connectivity.txt"
+            if grep -q "Active default network: none" "$RUNNER_TEMP/connectivity.txt"; then
+              echo "The emulator has no network."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The emulator still has a network:"
+          grep "Active default network" "$RUNNER_TEMP/connectivity.txt" || true
+          exit 1
+
+      - name: "Check: the app opens, and Settings shows what this job expects"
+        id: check
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          APP=io.ghostex
+          APK=apps/mobile/app/android/app/build/outputs/apk/release/app-release.apk
+          OUT="$RUNNER_TEMP/check"
+          UI="$OUT/ui.txt"
+          PREFIX="${HALF// /-}"
+          READ_ONCE=no
+          APP_PID=
+          mkdir -p "$OUT/pictures"
+          : >"$UI"
+          trap 'test -s "$OUT/verdict" || echo "UNDECIDED: the check stopped at line $LINENO" >"$OUT/verdict"' ERR
+
+          picture() { timeout 30 adb exec-out screencap -p >"$OUT/pictures/$PREFIX-$1.png" || true; }
+
+          # Ends the check. RED: the app crashed or did not show what it should. UNDECIDED: this script could not tell.
+          # An emulator that went away is never the app's failure.
+          stop() {
+            picture failure
+            if [[ "$(timeout 20 adb get-state 2>/dev/null)" != device ]]; then
+              echo "EMULATOR DID NOT RUN: it went away during the check ($2)" >"$OUT/verdict"
+            else
+              echo "$1: $2" >"$OUT/verdict"
+            fi
+            cat "$OUT/verdict"
+            exit 1
+          }
+
+          # Reads the visible part of the screen as Android describes it to a screen reader, one element per line.
+          read_screen() {
+            timeout 40 adb shell uiautomator dump /sdcard/ui.xml >"$OUT/dump.log" 2>&1 || return 1
+            grep -q "dumped to" "$OUT/dump.log" || return 1
+            timeout 20 adb exec-out cat /sdcard/ui.xml | sed 's/<node /\n<node /g' >"$UI" || return 1
+            READ_ONCE=yes
+          }
+          shows() { grep -qF -e "text=\"$1" -e "content-desc=\"$1" "$UI"; }
+          # The switch of all agent alerts. The page's title has the same word but cannot be tapped.
+          alerts_switch() { grep -F 'content-desc="Notifications"' "$UI" | grep -F 'clickable="true"' | head -n 1 || true; }
+          allow_button() { grep -F 'permission_allow_button"' "$UI" | head -n 1 || true; }
+          test_row() { grep -F 'text="Send a test notification"' "$UI" | head -n 1 || true; }
+
+          crashed() {
+            adb logcat -b crash -d >"$OUT/crash.txt" 2>/dev/null || true
+            if grep -qE "Process: io\.ghostex|>>> io\.ghostex" "$OUT/crash.txt"; then return 0; fi
+            [[ -n "$APP_PID" && "$(adb shell pidof "$APP" | tr -d '\r' || true)" != "$APP_PID" ]]
+          }
+          alive() { if crashed; then stop RED "the app crashed or restarted $1"; fi; }
+
+          missing() {
+            alive "before it showed '$1'"
+            [[ "$READ_ONCE" == yes ]] || stop UNDECIDED "the screen could not be read while waiting for '$1'"
+            grep -qF 'package="io.ghostex"' "$UI" || stop UNDECIDED "another window was in front while waiting for '$1'"
+            stop RED "the app did not show '$1'"
+          }
+          # Waits up to $2 seconds for a text that starts with $1.
+          expect() {
+            local end=$((SECONDS + $2))
+            while ((SECONDS < end)); do
+              if read_screen && shows "$1"; then
+                echo "seen: $1"
+                return 0
+              fi
+              sleep 2
+            done
+            missing "$1"
+          }
+
+          # The middle of an element, "x y".
+          middle() {
+            sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' <<<"$1" |
+              awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'
+          }
+          tap() {
+            local x y
+            read -r x y < <(middle "$1")
+            adb shell input tap "$x" "$y"
+          }
+          scroll_down() {
+            adb shell input swipe 270 800 270 420 600
+            sleep 1
+          }
+
+          adb logcat -G 16M || true
+          adb logcat -b all -c || true
+          # Without -g: the notification permission stays unanswered, as on a phone.
+          adb install "$APK" || stop UNDECIDED "the APK could not be installed"
+          adb shell dumpsys package "$APP" >"$OUT/package.txt"
+          grep primaryCpuAbi "$OUT/package.txt" || true
+          LAUNCHER="$(adb shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$APP" | tail -n 1 | tr -d '\r')"
+
+          echo "== The app opens"
+          adb shell am start -W -n "$LAUNCHER"
+          expect "Your agents, from your pocket." 150
+          APP_PID="$(adb shell pidof "$APP" | tr -d '\r' || true)"
+          [[ -n "$APP_PID" ]] || stop RED "the app ended right after its first screen"
+          sleep 20
+          alive "within 20 seconds of its first screen"
+          picture 1-first-screen
+
+          echo "== Settings, Notifications"
+          adb shell am start -W -a android.intent.action.VIEW -d "ghostex://settings/notifications" "$APP"
+
+          if [[ "$HALF" == "as submitted" ]]; then
+            expect "Attention notification sound" 60
+            picture 2-settings
+            # Down to the page's last row, so that nothing further down is missed.
+            END=no
+            for _ in $(seq 1 12); do
+              if read_screen; then
+                if [[ -n "$(alerts_switch)" ]]; then stop RED "Settings shows the switch 'Notifications' although alerts are off"; fi
+                if [[ -n "$(test_row)" ]]; then stop RED "Settings shows the test notification although alerts are off"; fi
+                if shows "Ongoing notification"; then
+                  END=yes
+                  break
+                fi
+              fi
+              scroll_down
+            done
+            [[ "$END" == yes ]] || missing "Ongoing notification"
+            picture 3-settings-end
+            alive "in Settings"
+            echo "GREEN: the app opens, and Settings has no rows for agent alerts" >"$OUT/verdict"
+          else
+            SWITCH=
+            for _ in $(seq 1 25); do
+              if read_screen; then SWITCH="$(alerts_switch)"; fi
+              if [[ -n "$SWITCH" ]]; then break; fi
+              sleep 2
+            done
+            [[ -n "$SWITCH" ]] || missing "the switch 'Notifications'"
+            picture 2-settings
+            tap "$SWITCH"
+
+            echo "== Android's own question"
+            ALLOW=
+            for _ in $(seq 1 20); do
+              if read_screen; then ALLOW="$(allow_button)"; fi
+              if [[ -n "$ALLOW" ]]; then break; fi
+              sleep 2
+            done
+            [[ -n "$ALLOW" ]] || missing "Android's question about notifications"
+            picture 3-question
+            tap "$ALLOW"
+            sleep 3
+
+            echo "== The test notification"
+            ROW=
+            for _ in $(seq 1 25); do
+              if read_screen; then ROW="$(test_row)"; fi
+              if [[ -n "$ROW" ]]; then
+                read -r _ Y < <(middle "$ROW")
+                # Not at the very bottom, where Android's own bar takes the tap.
+                if ((Y < 1000)); then break; fi
+                ROW=
+              fi
+              scroll_down
+            done
+            [[ -n "$ROW" ]] || missing "Send a test notification"
+            tap "$ROW"
+            FOUND=no
+            for _ in $(seq 1 45); do
+              adb shell dumpsys notification --noredact >"$OUT/notifications.txt"
+              if awk '/NotificationRecord\(/ { inside = /pkg=io\.ghostex / } inside && /Test notification/ { found = 1 } END { exit !found }' "$OUT/notifications.txt"; then
+                FOUND=yes
+                break
+              fi
+              sleep 2
+            done
+            picture 4-after-sending
+            if [[ "$FOUND" != yes ]]; then
+              alive "after 'Send a test notification'"
+              stop RED "Android lists no test notification of the app 90 seconds after it was sent"
+            fi
+            adb shell cmd statusbar expand-notifications
+            sleep 3
+            picture 5-notification-shade
+            alive "after the test notification"
+            echo "GREEN: with alerts on, the app opens, asks for the permission and shows its test notification" >"$OUT/verdict"
+          fi
+          cat "$OUT/verdict"
+
+      - name: "Report: the app's log and the pictures"
+        if: ${{ !cancelled() && steps.check.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          OUT="$RUNNER_TEMP/check"
+          echo "== Crash log of the emulator (empty: nothing crashed)"
+          timeout 30 adb logcat -b crash -d | tail -n 200
+          echo "== Log lines about the app"
+          timeout 60 adb logcat -d >"$OUT/logcat.txt"
+          grep -iE "ghostex|ReactNativeJS|AndroidRuntime|ANR in" "$OUT/logcat.txt" | tail -n 400
+          echo "== Texts on the last screen that was read"
+          grep -oE '(text|content-desc)="[^"]+"' "$OUT/ui.txt" | sort -u
+          for file in "$OUT"/pictures/*.png; do
+            [[ -s "$file" ]] || continue
+            echo "BEGIN PICTURE $(basename "$file")"
+            base64 -w 1000 "$file"
+            echo "END PICTURE $(basename "$file")"
+          done
+          exit 0
+
+      - name: "Result: in one line"
+        if: ${{ always() }}
+        shell: bash
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          INSTALL: ${{ steps.emulator_install.outcome }}
+          START: ${{ steps.emulator_start.outcome }}
+          CHECK: ${{ steps.check.outcome }}
+        run: |
+          VERDICT="$(cat "$RUNNER_TEMP/check/verdict" 2>/dev/null || true)"
+          if [[ "$CHECK" == success ]]; then
+            LINE="$VERDICT"
+          elif [[ "$CHECK" == failure ]]; then
+            LINE="${VERDICT:-UNDECIDED: the check ran out of time}"
+          elif [[ "$INSTALL" == failure || "$START" == failure ]]; then
+            LINE="EMULATOR DID NOT RUN: the release build is fine, the app was not started"
+          elif [[ "$BUILD" == failure ]]; then
+            LINE="RED: the release build or its checks failed, the app was not started"
+          else
+            LINE="UNDECIDED: a step before the emulator failed or the job was cancelled, see the first red step"
+          fi
+          echo "RESULT ($HALF): $LINE"
+          echo "**$HALF:** $LINE" >>"$GITHUB_STEP_SUMMARY"
+          [[ "$LINE" == GREEN* ]]
