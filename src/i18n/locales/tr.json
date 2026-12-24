@@ -3568,7 +3568,15 @@
  "The Ghostex on that computer is too old to rename projects. Update it, then try again.": "O bilgisayardaki Ghostex, projeleri yeniden adlandırmak için çok eski. Güncelleyip tekrar deneyin.",
  "Rename project": "Projeyi yeniden adlandır",
  "Could not rename the project": "Proje yeniden adlandırılamadı",
+ "Couldn't stop that chat. Press Stop again, or say yes.": "O sohbet durdurulamadı. Durdur'a yeniden basın veya evet deyin.",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Bu, Ghostex'teki adı değiştirir. Bilgisayardaki klasörün adı aynı kalır.",
  "Enter a project name.": "Bir proje adı girin.",
- "Project name": "Proje adı"
+ "I pressed Stop, so this one is stopped now:": "Durdur'a bastım, bu artık durdu:",
+ "Leave it running.": "Çalışmaya devam etsin.",
+ "Project name": "Proje adı",
+ "Say which one, or press its Stop.": "Hangisi olduğunu söyleyin veya onun Durdur'una basın.",
+ "Say yes or press Stop.": "Evet deyin veya Durdur'a basın.",
+ "Stop this one?": "Bu durdurulsun mu?",
+ "Stop which one?": "Hangisi durdurulsun?",
+ "Yes, stop this one:": "Evet, bunu durdur:"
 }

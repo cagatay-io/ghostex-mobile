@@ -3567,7 +3567,15 @@
  "The Ghostex on that computer is too old to rename projects. Update it, then try again.": "O Ghostex desse computador é antigo demais para renomear projetos. Atualize-o e tente de novo.",
  "Rename project": "Renomear projeto",
  "Could not rename the project": "Não foi possível renomear o projeto",
+ "Couldn't stop that chat. Press Stop again, or say yes.": "Não foi possível parar esse chat. Toque em Parar de novo ou diga sim.",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Isso muda o nome no Ghostex. A pasta no computador mantém o nome.",
  "Enter a project name.": "Digite um nome de projeto.",
- "Project name": "Nome do projeto"
+ "I pressed Stop, so this one is stopped now:": "Toquei em Parar, então este já está parado:",
+ "Leave it running.": "Deixe continuar.",
+ "Project name": "Nome do projeto",
+ "Say which one, or press its Stop.": "Diga qual ou toque no Parar dele.",
+ "Say yes or press Stop.": "Diga sim ou toque em Parar.",
+ "Stop this one?": "Parar este?",
+ "Stop which one?": "Parar qual?",
+ "Yes, stop this one:": "Sim, pare este:"
 }

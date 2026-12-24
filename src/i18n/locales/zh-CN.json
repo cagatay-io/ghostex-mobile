@@ -3568,7 +3568,15 @@
  "The Ghostex on that computer is too old to rename projects. Update it, then try again.": "那台电脑上的 Ghostex 版本太旧，无法重命名项目。请更新后重试。",
  "Rename project": "重命名项目",
  "Could not rename the project": "无法重命名项目",
+ "Couldn't stop that chat. Press Stop again, or say yes.": "无法停止该聊天。请再按一次“停止”，或说“是”。",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "这会更改在 Ghostex 中的名称。电脑上的文件夹名称保持不变。",
  "Enter a project name.": "请输入项目名称。",
- "Project name": "项目名称"
+ "I pressed Stop, so this one is stopped now:": "我按了“停止”，这个现在已停止：",
+ "Leave it running.": "让它继续运行。",
+ "Project name": "项目名称",
+ "Say which one, or press its Stop.": "说出是哪一个，或按它的“停止”。",
+ "Say yes or press Stop.": "说“是”或按“停止”。",
+ "Stop this one?": "停止这个？",
+ "Stop which one?": "停止哪一个？",
+ "Yes, stop this one:": "是的，停止这个："
 }
