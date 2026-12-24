@@ -106,7 +106,7 @@ const createStyles = (appearance: Appearance) =>
     names: { flex: 1, gap: 2 },
     name: { color: appearance.foreground, fontSize: 16 },
     detail: { color: appearance.muted, fontSize: 14 },
-    failed: { color: appearance.danger, fontSize: 14 },
+    failed: { color: appearance.danger, fontSize: 14, fontWeight: '600' },
     actions: { flexDirection: 'row', gap: 10 },
     button: {
       minHeight: 44,
