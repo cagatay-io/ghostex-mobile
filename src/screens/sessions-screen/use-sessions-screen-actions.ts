@@ -8,6 +8,7 @@
 import { createdLaunchOptions } from '../../components/sessions/launchOptions';
 import { useCallback } from 'react';
 import { Linking } from 'react-native';
+import { StackActions } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -17,6 +18,7 @@ import { parseAgentNotInstalled, showMissingAgentNotice } from '../../agents/mis
 import { recordOnboardingStep } from '../../analytics/onboarding';
 import { logAppEvent } from '../../app/appLog';
 import { beginOpening } from '../../app/currentOpening';
+import { navigationRef } from '../../app/deepLinks';
 import type { QuickActionEntry } from '../../actions/quickActions';
 import {
   answerWorkCleanupCommand,
@@ -31,7 +33,15 @@ import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { claudeCloudPageUrl } from '../../contract/claudeCloud';
 import { projectKeyForSession, type ProjectHeaderItem } from '../../contract/grouping';
 import { resolveAgentIconId, type GhostexSession } from '../../contract/mobileSummary';
-import { ActionCopy, NewSessionCopy, ProgressCopy, ProjectRenameCopy, RenameCopy, SessionCopy } from '../../copy';
+import {
+  ActionCopy,
+  NewSessionCopy,
+  ProgressCopy,
+  ProjectRenameCopy,
+  RenameCopy,
+  SessionCopy,
+  StartingChatCopy,
+} from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
 import { useInventoryStore } from '../../inventory/store';
@@ -48,7 +58,10 @@ import { acknowledgeSessionAttention } from '../../terminal/attention';
 import { markSessionOpen, markSessionOpenTap } from '../../terminal/openTiming';
 import { attachSessionKey, TerminalOpenTimedOut, useTerminalStore } from '../../terminal/sessions';
 import { holdTerminal } from '../../terminal/terminalHold';
+import { handOverFirstMessage } from '../../chat/native/firstMessage';
 import { armSessionChatSearch } from '../../chat/native/sessionShell';
+import { forgetStartingChatRetry, onStartingChatRetry } from '../../chat/native/startingChatRetry';
+import { useStartingChats } from '../../chat/native/startingChats';
 import { seedInitialPresentation } from '../../chat/rust/host';
 import { sessionChatRpc } from '../../chat/rust/transport';
 import { isSessionChatSupportedAgent } from '../../chat/session-chat-helpers';
@@ -200,7 +213,13 @@ export function useSessionsScreenActions({
         title: string;
         trackUntouchedDraft?: boolean;
       },
-      options?: { chatSearchQuery?: string | null; projectId?: string; launchOptions?: unknown },
+      options?: {
+        chatSearchQuery?: string | null;
+        projectId?: string;
+        launchOptions?: unknown;
+        /** Opens the chat another way than over the list: in the place of the screen that waited for it. */
+        open?: (params: RootStackParamList['Terminal']) => void;
+      },
     ): Promise<void> => {
       const summary = useInventoryStore.getState().inventoriesByMachineId[target.id]?.summary;
       const created = summary?.sessions.find((session) => session.sessionId === sessionId);
@@ -295,7 +314,8 @@ export function useSessionsScreenActions({
       // Issue #558: once a new session's draft started while the app stayed on the list; this line
       // in the Logs sheet tells the next report whether the app tried to open it.
       logAppEvent(`New session: opening its ${chatLaunch ? 'chat' : 'terminal'}`);
-      navigation.navigate('Terminal', {
+      const open = options?.open ?? ((params) => navigation.navigate('Terminal', params));
+      open({
         sessionKey,
         machineId: target.id,
         title: chatLaunch?.title ?? (created !== undefined ? sessionTitle(created) : undefined),
@@ -505,6 +525,75 @@ export function useSessionsScreenActions({
   );
 
   /**
+   * Starts a chat and opens it at once, before the computer has made it (chat/native/startingChats.ts). The real chat
+   * takes the starting screen's place once it is there; someone who left that screen is not taken back, and what they
+   * typed or sent still reaches the chat.
+   */
+  const openNewChat = useCallback(
+    async (
+      target: MachineRecord,
+      command: string,
+      chatLaunch: NonNullable<Parameters<typeof attachCreated>[2]>,
+    ): Promise<void> => {
+      setOverlay(NONE);
+      const starting = useStartingChats.getState();
+      const startingId = starting.begin(`${target.id}:${chatLaunch.projectId}`, chatLaunch.title);
+      const onScreen = (): boolean => {
+        const route = navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
+        return route?.name === 'StartingChat' && route.params.startingId === startingId;
+      };
+      const fail = (problem: string): void => {
+        starting.fail(startingId, problem);
+        if (!onScreen()) setTransientStatus(problem, { error: true, title: StartingChatCopy.failedTitle });
+      };
+      const run = async (): Promise<void> => {
+        let result: Awaited<ReturnType<typeof runGhostexCli>>;
+        try {
+          result = await runGhostexCli(target, command);
+        } catch (error) {
+          fail(error instanceof Error ? error.message : String(error));
+          const missingAgent = parseAgentNotInstalled(error);
+          if (missingAgent !== null) showMissingAgentNotice(target.id, missingAgent.agentName);
+          return;
+        }
+        const sessionId = createdSessionId(result);
+        if (sessionId === null) {
+          fail(NewSessionCopy.unopened);
+          return;
+        }
+        if (!isDemoMachine(target)) recordOnboardingStep('first_session', target);
+        forgetStartingChatRetry(startingId);
+        const attached = attachCreated(target, sessionId, chatLaunch, {
+          launchOptions: createdLaunchOptions(result.json),
+          open: (params) => {
+            if (onScreen()) navigationRef.dispatch(StackActions.replace('Terminal', params));
+          },
+        });
+        const message = starting.settle(startingId);
+        if (message !== null) {
+          handOverFirstMessage({ machine: target, projectId: chatLaunch.projectId, sessionId }, message, () => {
+            void Clipboard.setStringAsync(message.text);
+            setTransientStatus(StartingChatCopy.late, { error: true, title: StartingChatCopy.lateTitle });
+          });
+        }
+        try {
+          await attached;
+          await refreshMachine(target);
+        } catch (error) {
+          setTransientStatus(error instanceof Error ? error.message : String(error));
+        }
+      };
+      onStartingChatRetry(startingId, () => {
+        starting.again(startingId);
+        void run();
+      });
+      navigation.navigate('StartingChat', { startingId, title: chatLaunch.title });
+      await run();
+    },
+    [attachCreated, navigation, refreshMachine, setOverlay, setTransientStatus],
+  );
+
+  /**
    * Drop the machine's SSH connection and reconnect it. This is what the old
    * header Refresh button did, narrowed to one machine because it is now
    * reached from that machine's own tab menu.
@@ -684,6 +773,7 @@ export function useSessionsScreenActions({
     workChipActions,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     reconnectMachine,
     submitRename,
     submitSessionNote,
