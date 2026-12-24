@@ -59,6 +59,7 @@ import {
   NONE,
   sessionTitle,
   type BulkSessionAction,
+  refusedProjectNames,
   type Overlay,
   type ProjectContext,
   type SessionContext,
@@ -608,13 +609,22 @@ export function useSessionsScreenActions({
 
   /**
    * Close Project, as the desktop's: gxserver parks the project in Recent Projects and its sessions keep running, so
-   * nothing is said when it worked. The list is read again after an error too: an answer lost on the way back says the
+   * nothing is said when it worked. The project leaves the list on the tap and is back, with the reason, when it could
+   * not be closed. The list is read again after an error too: an answer lost on the way back says the
    * computer couldn't be reached though it has closed the project, and only the list shows which it was.
    */
   const closeProject = useCallback(
     async (target: MachineRecord, projectId: string): Promise<void> => {
+      const inventory = useInventoryStore.getState();
+      const mutationIds = inventory
+        .beginOptimisticMutations(target.id, [{ kind: 'projectHide', projectId }])
+        .filter((id) => id !== null);
       const answer = await sessionChatRpc(target, 'closeProjectToRecent', { projectId });
-      if (answer.error !== null) setTransientStatus(answer.error.message, { error: true });
+      if (answer.error === null) inventory.commitOptimisticMutations(target.id, mutationIds);
+      else {
+        inventory.rollbackOptimisticMutations(target.id, mutationIds);
+        setTransientStatus(answer.error.message, { error: true });
+      }
       await useInventoryStore.getState().refreshMachineFresh(target);
     },
     [setTransientStatus],
@@ -622,7 +632,8 @@ export function useSessionsScreenActions({
 
   /**
    * Rename Project: the project's name in Ghostex, on the computer it is on (`ghostex rename-project`), as the
-   * desktop's Rename Project saves it. The list is read again after an error too, for the reason `closeProject` gives.
+   * desktop's Rename Project saves it. The new name shows on the tap; when it could not be saved the old one is back and
+   * the next Rename opens with the name that was typed. The list is read again after an error too, for the reason `closeProject` gives.
    */
   const submitProjectRename = useCallback(
     async (ctx: ProjectContext, value: string): Promise<void> => {
@@ -633,9 +644,19 @@ export function useSessionsScreenActions({
       }
       setOverlay(NONE);
       if (name === ctx.header.title) return;
+      const inventory = useInventoryStore.getState();
+      const { projectId } = ctx.header;
+      const mutationIds = inventory
+        .beginOptimisticMutations(ctx.machine.id, [{ kind: 'projectRename', projectId, name }])
+        .filter((id) => id !== null);
+      const refusedKey = `${ctx.machine.id}:${projectId}`;
+      refusedProjectNames.delete(refusedKey);
       try {
-        await runGhostexCli(ctx.machine, renameProjectCommand(ctx.header.projectId, name));
+        await runGhostexCli(ctx.machine, renameProjectCommand(projectId, name));
+        inventory.commitOptimisticMutations(ctx.machine.id, mutationIds);
       } catch (error) {
+        inventory.rollbackOptimisticMutations(ctx.machine.id, mutationIds);
+        refusedProjectNames.set(refusedKey, name);
         const reason = error instanceof Error ? error.message : String(error);
         // A Ghostex from before the command answers that it does not know it.
         const raw = error instanceof GhostexCliFailure ? error.raw : reason;
