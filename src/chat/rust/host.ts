@@ -2227,6 +2227,17 @@ export function holdAnsweredApproval(
   hosts.get(key)?.host.drawAnswered();
 }
 
+/** The approval last answered outside the chat, and whether the chat, if it is open, shows it still or another one. */
+export function answeredApproval(machineId: string, projectId: string, sessionId: string) {
+  const key = hostKey(machineId, projectId, sessionId);
+  const answered = answeredOutside.get(key);
+  if (answered === undefined) return null;
+  const document = hosts.get(key)?.host.getState().document ?? null;
+  const asks = (obj(document?.prompt) ?? obj(document?.terminalNotice)) !== null;
+  const shown = answeredCard(key, document) !== null ? 'answered' : asks ? 'another' : 'nothing';
+  return { ...answered, shown: document === null ? 'unknown' : shown };
+}
+
 // ---- one host per chat ---------------------------------------------------------------------------
 
 const hosts = new Map<string, { host: RustChatHost; references: number; machineId: string }>();

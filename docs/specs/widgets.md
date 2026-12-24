@@ -53,7 +53,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
   nothing goes out any more; an answer on its way when "No reply" shows can still arrive. An approval the computer took
   an answer to gets no buttons again, though Claude Code's stays stored there until the command is done. In the
   session's chat, its Catch up and the triage it stands dimmed, its buttons held, until it is gone, as after an answer in
-  the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends.
+  the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends. Its Inbox row is
+  busy for as long, on the card and in the list, whose menu then has no answers (`answeredOutside` in
+  `src/inbox/store.ts`).
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
   unlocked Lock Screen and on the expanded island: its row, the two lines "No Approve or Deny for this request." /

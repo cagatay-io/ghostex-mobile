@@ -31,7 +31,14 @@ import { InboxCopy } from '../copy';
 import { inboxMark } from '../inbox/mark';
 import { openInboxItem } from '../inbox/open';
 import { inboxItemKey, type InboxItem, type InboxList, type InboxProject, type InboxSnoozed } from '../inbox/list';
-import { answerInboxItem, leaveOutInboxProject, muteInboxProject, refreshEveryInbox, useInbox } from '../inbox/store';
+import {
+  answeredOutside,
+  answerInboxItem,
+  leaveOutInboxProject,
+  muteInboxProject,
+  refreshEveryInbox,
+  useInbox,
+} from '../inbox/store';
 import { startInboxTour } from '../inbox/tour';
 import { useInventoryStore } from '../inventory/store';
 import { machineNameById, useMachinesStore } from '../machines/store';
@@ -308,7 +315,7 @@ export default function InboxScreen({ navigation }: Props) {
       items.push({ kind: 'separator', key: 'allows-line' });
     }
     items.push(row('open', InboxCopy.openChat, () => openInboxItem(project, item)));
-    if (item.busy) return items;
+    if (item.busy || answeredOutside(project, item)) return items;
     const { review } = item;
     if (review !== null && review.approve !== null) {
       const words = `${InboxCopy.approved}: ${masked(item.title)}`;

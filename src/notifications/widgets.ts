@@ -19,6 +19,7 @@ import { logAppEvent } from '../app/appLog';
 import { readStartupKey } from '../app/startupStorage';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { wasmCoreBridge } from '../chat/rust/wasm-core/bridge';
+import { redrawInbox } from '../inbox/store';
 import { useInventoryStore } from '../inventory/store';
 import { selectedMachine, useMachinesStore } from '../machines/store';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
@@ -140,7 +141,12 @@ export function initWidgets(): void {
       readList: readSessionList,
       answeredInChat,
       readChat: (wait, ms) => readComputerChat(chatMachineLink(wait.machine), wait, ms),
-      taken: holdInChat,
+      taken: (wait, answered) => {
+        holdInChat(wait, answered);
+        redrawInbox();
+        // The next approval frees its row again; the same listener is kept only once.
+        onApprovalsChange(redrawInbox);
+      },
       after: (ms, run) => {
         const timer = setTimeout(run, ms);
         return () => clearTimeout(timer);
