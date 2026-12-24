@@ -42,7 +42,7 @@ export const useHexSetupStore = create<HexSetupState>(() => ({
 let follower = 0;
 
 /*
-CDXC:Voice 2026-12-24 WHY: the setup is followed every second with the record it began with, and each question turns
+CDXC:Dictate 2026-12-24 WHY: the setup is followed every second with the record it began with, and each question turns
 that computer's link back to the address in it. After the entry's address changed that was the computer before, so the
 new one could stay without this phone's notification registration. The computer before finishes the setup on its own;
 the phone asks it nothing more and shows nothing of it as the new one's.
