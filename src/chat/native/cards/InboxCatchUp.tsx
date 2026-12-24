@@ -104,11 +104,10 @@ export function useCatchUpRun(value: JsonRecord | null, dispatch: Dispatch) {
     // `ask` is read once per new `seq`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seq]);
-  // The end closes itself, and a pause goes on when the next chat needs no naming (gx-chat-core inbox_catch_up/tour.rs).
+  // The end closes itself.
   const end = phase === 'end' ? obj(value?.end) : null;
-  const pause = phase === 'pause' ? obj(value?.pause) : null;
-  const wait = end !== null ? Number(end.closeAfterMs ?? 2000) : typeof pause?.goAfterMs === 'number' ? pause.goAfterMs : null;
-  const command = JSON.stringify(obj(end?.back)?.command ?? obj(pause?.go)?.command ?? null);
+  const wait = end === null ? null : Number(end.closeAfterMs ?? 2000);
+  const command = JSON.stringify(obj(end?.back)?.command ?? null);
   useEffect(() => {
     if (wait === null || command === 'null') return;
     const timer = setTimeout(() => dispatch(JSON.parse(command) as never), wait);
