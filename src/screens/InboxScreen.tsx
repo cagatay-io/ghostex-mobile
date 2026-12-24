@@ -16,6 +16,8 @@ import * as Clipboard from 'expo-clipboard';
 import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
+import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { answeredColor, askColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
@@ -203,6 +205,11 @@ function HeldRow({
       {children}
     </Pressable>
   );
+}
+
+/** The computer's own icon before its name, as the desktop's Inbox draws it. */
+function InboxComputerIcon({ machineId, color }: { machineId: string; color: string }) {
+  return <ComputerIconGlyph look={useComputerLook(machineId)} size={13} color={color} />;
 }
 
 export default function InboxScreen({ navigation }: Props) {
@@ -424,6 +431,7 @@ export default function InboxScreen({ navigation }: Props) {
             <Text numberOfLines={1} style={[styles.projectName, { color: appearance.foreground }]}>
               {name}
             </Text>
+            {severalComputers ? <InboxComputerIcon machineId={project.machineId} color={muted} /> : null}
             {severalComputers ? (
               <Text numberOfLines={1} style={[styles.computer, { color: muted }]}>
                 {machineNameById(project.machineId)}
