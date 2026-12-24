@@ -1666,7 +1666,7 @@ export const CoordinatorNotesCopy = localized({
 
 /** What became of a failed dictation's recording, at the end of its message (voice/dictation.ts `keptSentence`). */
 export const DictationKeptCopy = localized({
-  onComputer: 'Your recording is on your computer, in Settings > Dictation > Past recordings.',
+  onComputer: 'Your recording is in Settings > Voice > Past recordings.',
 } as const);
 
 export const TestFlightNoticeCopy = localized({
@@ -2296,7 +2296,7 @@ export const PageAnswersCopy = localized({
   alreadySentTitle: 'Already sent',
   alreadySent: (computer: string) =>
     t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
-  /** Why the words of a change request are back in the page's box, after "Not sent:". */
+  /** Why the words of a change request are back in the page’s box. */
   youCancelled: 'You cancelled it.',
 } as const);
 

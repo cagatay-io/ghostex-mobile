@@ -8,7 +8,7 @@
  */
 
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
-import { unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
+import { filteredNewSessionTarget, unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
 import { pickSnoozeEnd } from '../../components/common/dialog/pickSnoozeEnd';
 import { snoozeEnd } from '../../contract/unified/snooze';
 import { useCallback, useRef, useState } from 'react';
@@ -29,6 +29,8 @@ import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
 import { noteNewSessionIn, projectChoicesNow, repoKeyOfProject } from './new-session-place';
+import { ShareNewChatCopy } from '../../copy/share';
+import type { NewChatOpener } from './newChatOpener';
 import { agentMenuNotice } from './new-session-button';
 import { useUnifiedListStore } from './unified-list-store';
 import { hidesProjectsWithoutSessions, type DrawerBlock } from '../../components/sessions/drawerModel';
@@ -296,6 +298,8 @@ export type SessionsScreenMenusDeps = {
       keepOverlay?: boolean;
       stillOpen?: () => boolean;
       createdSessionIdOf?: (reason: string) => string | null;
+      onCreated?: (sessionId: string) => void;
+      onMissingAgent?: (agentName: string) => void;
     },
   ) => Promise<CreationRefusal | null>;
   /** Starts a chat and opens it before the computer has made it (use-sessions-screen-actions.ts). */
@@ -2053,9 +2057,10 @@ export function useSessionsScreenMenus({
 
   /**
    * The header's New session (./new-session-button.tsx): immediately creates a Native draft in the
-   * open session's project, or No project when there is no open session (falling back to gx-core's
-   * `unifiedNewSessionTarget`), and opens its empty chat without showing a picker. With no connected
-   * project to start in, returns false so the screen offers Add computer, Add project, or says why.
+   * open session's project; with no open session, in the one project the Unified list is filtered to
+   * (`filteredNewSessionTarget`), else No project (falling back to `unifiedNewSessionTarget`), and
+   * opens its empty chat without showing a picker. With no connected project to start in, returns
+   * false so the screen offers Add computer, Add project, or says why.
    */
   const openNewSessionMenu = (input: {
     currentMachineId: string;
@@ -2081,6 +2086,12 @@ export function useSessionsScreenMenus({
     const active = activeProjectOf(selectedSessionKey);
     if (active !== null) {
       resolved = findConnectedHeader(active.machineId, active.projectId);
+    } else if (unifiedOn) {
+      const target = filteredNewSessionTarget(
+        useUnifiedListStore.getState().filter,
+        projectChoicesNow(currentMachineId),
+      );
+      if (target !== null) resolved = findConnectedHeader(target.machineId, target.projectId);
     }
     if (resolved === null) {
       // No open session (or its computer is disconnected): a chat in No project on the current or first connected
@@ -2099,7 +2110,7 @@ export function useSessionsScreenMenus({
     }
     if (resolved === null) {
       const choices = projectChoicesNow(currentMachineId);
-      const filter = unifiedOn ? useUnifiedListStore.getState().filter : { repos: [] };
+      const filter = unifiedOn ? useUnifiedListStore.getState().filter : { repos: [], machines: [] };
       const target = unifiedNewSessionTarget(filter, choices, active);
       if (target === null) return false;
       resolved = findConnectedHeader(target.machineId, target.projectId);
@@ -2142,7 +2153,7 @@ export function useSessionsScreenMenus({
     const homeId = noProjectIdIn(summary);
     let header = homeId === null ? null : headerOf(homeId);
     if (header === null) {
-      const target = unifiedNewSessionTarget({ repos: [] }, projectChoicesNow(machineId), null);
+      const target = unifiedNewSessionTarget({ repos: [], machines: [] }, projectChoicesNow(machineId), null);
       if (target === null || target.machineId !== machineId) return false;
       header = headerOf(target.projectId);
     }
@@ -2156,6 +2167,64 @@ export function useSessionsScreenMenus({
     if (!opensInChat) return false;
     launchAgent(machine, header, agent);
     return true;
+  };
+
+  /**
+   * "New chat in…" on the share picker (./newChatOpener.ts): a chat in the picked project on the agent New session
+   * would pick there, or the first one with a chat when that one has none, always in its Chat View (a share goes into
+   * a chat box). The picker stays up until the chat exists, and says itself why one did not start.
+   */
+  const openNewChatFor: NewChatOpener = async (place, request) => {
+    const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === place.machineId) ?? null;
+    const summary = summaryFor(place.machineId);
+    const header =
+      summary === null
+        ? null
+        : projectHeaderOf(place.machineId, summary, place.projectId, { throughCollections: true });
+    const notice = agentMenuNotice({
+      connected: place.connected && machine !== null,
+      computer: place.label,
+      read: summary !== null,
+      found: header !== null && header.projectId.length > 0,
+    });
+    if (notice !== null || machine === null || header === null) return notice?.message ?? ShareNewChatCopy.failed;
+    const nameOf = (agent: GhostexAgentLauncher): string =>
+      agent.name !== undefined && agent.name.length > 0 ? agent.name : agent.agentId;
+    const iconOf = (agent: GhostexAgentLauncher): string => resolveAgentIconId(agent.icon, nameOf(agent));
+    const primary = resolvePrimaryAgent(header);
+    const agent = [...(primary === null ? [] : [primary]), ...header.agents].find((entry) =>
+      isSessionChatSupportedAgent(iconOf(entry)),
+    );
+    if (agent === undefined) return ShareNewChatCopy.noChatAgent;
+    let created = false;
+    let missing = false;
+    const refusal = await runCreationFlow(
+      machine,
+      createAgentCommand(agent.agentId, header.projectId, undefined, true, true),
+      ProgressCopy.startingAgent(nameOf(agent), header.title),
+      {
+        agentId: iconOf(agent),
+        sessionAgentId: agent.agentId,
+        projectId: header.projectId,
+        title: nameOf(agent),
+        trackUntouchedDraft: true,
+      },
+      {
+        keepOverlay: true,
+        stillOpen: request.stillWanted,
+        onCreated: (sessionId) => {
+          created = true;
+          noteNewSessionIn(machine.id, header.projectId);
+          request.onCreated(sessionId);
+        },
+        onMissingAgent: () => {
+          missing = true;
+        },
+      },
+    );
+    if (created || !request.stillWanted()) return null;
+    if (missing) return ShareNewChatCopy.notInstalled;
+    return refusal?.reason ?? ShareNewChatCopy.failed;
   };
 
   /** The project of the session open on the phone (`machineId:sessionId`), on its computer, or null. */
@@ -2486,6 +2555,7 @@ export function useSessionsScreenMenus({
     placeItems,
     openAgentMenuAt,
     openPairingChat,
+    openNewChatFor,
     openNewSessionMenu,
     closeAgentMenuThen,
     onAgentMenuDismissed,

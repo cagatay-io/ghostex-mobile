@@ -285,7 +285,9 @@ function store(entry: PendingAnswers): void {
   if (raw.length > MAX_STORED_CHARS) {
     const { typed: _, ...sent } = entry;
     raw = JSON.stringify(sent);
-    if (entry.change && raw.length > MAX_STORED_CHARS) raw = JSON.stringify({ ...sent, body: withoutPictures(entry.body) });
+    if (entry.change && raw.length > MAX_STORED_CHARS) {
+      raw = JSON.stringify({ ...sent, body: withoutPictures(entry.body) });
+    }
   }
   queueStorage(key, () => AsyncStorage.setItem(key, raw));
 }

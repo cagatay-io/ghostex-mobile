@@ -72,6 +72,8 @@ type View_ = {
   useCoordinatorV2?: boolean;
   /** "Continue worker threads after Ghostex closes"; a computer from before 2026-12-16 answers none. */
   continueWorkersAfterRestart?: boolean;
+  /** "Close finished workers"; a computer from before 2026-12-24 answers none. */
+  closeFinishedWorkers?: boolean;
 };
 type Answer<T> = { result: T | null; error: string | null; outdated: boolean };
 
@@ -368,6 +370,13 @@ function CoordinatorsBody({
   useEffect(() => {
     if (typeof view.continueWorkersAfterRestart === 'boolean') setContinueWorkers(view.continueWorkersAfterRestart);
   }, [view.continueWorkersAfterRestart]);
+  /** "Close finished workers", the same way. */
+  const [closeFinished, setCloseFinished] = useState<boolean | null>(
+    typeof view.closeFinishedWorkers === 'boolean' ? view.closeFinishedWorkers : null,
+  );
+  useEffect(() => {
+    if (typeof view.closeFinishedWorkers === 'boolean') setCloseFinished(view.closeFinishedWorkers);
+  }, [view.closeFinishedWorkers]);
   useEffect(() => {
     let cancelled = false;
     void call<typeof playbook>(machine, 'readCoordinatorPlaybook', {}).then((answer) => {
@@ -545,6 +554,22 @@ function CoordinatorsBody({
               void saveCoordinatorSwitch(machine, 'coordinatorContinueWorkersAfterRestart', next).then((failed) => {
                 if (failed !== null) {
                   setContinueWorkers(!next);
+                  onError(failed);
+                } else reread();
+              });
+            }}
+          />
+        ) : null}
+        {closeFinished !== null ? (
+          <ToggleRow
+            label="Close finished workers"
+            detail="A worker's chat closes by itself two hours after it finishes. Anything it still needs from you goes to your Inbox first. Pinned chats and chats with unmerged work stay open, and a closed chat opens again with its history."
+            value={closeFinished}
+            onValueChange={(next) => {
+              setCloseFinished(next);
+              void saveCoordinatorSwitch(machine, 'closeFinishedWorkers', next).then((failed) => {
+                if (failed !== null) {
+                  setCloseFinished(!next);
                   onError(failed);
                 } else reread();
               });
