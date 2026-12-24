@@ -846,7 +846,8 @@ struct PartButton: View {
       .accessibilityHidden(true)
       .overlay {
         // Reaches past the button, down to the command's first lines and out to the card's edge.
-        TapTarget(actions: actions, intent: .show(readOn.place), label: "\(readOn.badge), \(readOn.spoken)")
+        let part = readOn.badge.trimmingCharacters(in: CharacterSet(charactersIn: "‹› "))
+        TapTarget(actions: actions, intent: .show(readOn.place), label: "\(part), \(readOn.spoken)")
           .padding(EdgeInsets(top: -5, leading: -5, bottom: -12, trailing: -10))
           .gxTag("sa-part-tap")
       }
