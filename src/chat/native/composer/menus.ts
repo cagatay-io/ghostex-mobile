@@ -273,6 +273,11 @@ export const TRIGGER_ROWS: readonly MenuRow[] = [
   },
 ];
 
+/** The `/` `@` `+` pickers, each typing its character into the chat box. */
+export function triggerRows(ready: boolean): MenuRow[] {
+  return TRIGGER_ROWS.map((row) => ({ ...row, disabled: !ready }));
+}
+
 export function sendMenuRows({
   sendWillQueue,
   ready,
@@ -289,7 +294,7 @@ export function sendMenuRows({
   hasText: boolean;
   working: boolean;
 }): MenuRow[] {
-  const rows: MenuRow[] = TRIGGER_ROWS.map((row) => ({ ...row, disabled: !ready }));
+  const rows = triggerRows(ready);
   if (!hasDraft) return rows;
   rows.push({ separator: true });
   if (sendWillQueue) {
@@ -587,9 +592,16 @@ export function moreActionsRows({
         ];
       }
       case 'export':
-        // The chat's own Export dialog (NativeChatScreen), on the sessions the long-press menu offers it for.
+        // The chat's own Export dialog (NativeChatScreen), on the sessions the long-press menu offers it for; the
+        // Handoff sheet on a computer that can't switch or move a chat (`handsOff` in chat/rust/document.ts).
         return (sessionRows === undefined || sessionRows('export').length > 0) && serves('exportTranscript')
-          ? [layoutRow(id, { type: 'host', action: 'exportTranscript' })]
+          ? [
+              layoutRow(
+                id,
+                { type: 'host', action: 'exportTranscript' },
+                document.handsOff === true ? { label: 'Handoff / Export' } : {},
+              ),
+            ]
           : [];
       case 'branches': {
         const branches = branchesRow(document);

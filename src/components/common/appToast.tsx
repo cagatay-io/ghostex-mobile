@@ -7,7 +7,7 @@
  * system toast and the title-only system alert iOS showed for the same message.
  */
 
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,11 +26,12 @@ export function showToast(
     action,
     lasting,
     kind,
-  }: { error?: boolean; title?: string; action?: Notice['action']; lasting?: boolean; kind?: Notice['kind'] } = {},
+    durationMs,
+  }: Partial<Pick<Notice, 'error' | 'title' | 'action' | 'lasting' | 'kind' | 'durationMs'>> = {},
 ): number {
   if (message.length === 0) return 0;
   const id = nextId++;
-  notice = { id, title, message, error, kind, announce: true, action, lasting };
+  notice = { id, title, message, error, kind, announce: true, action, lasting, durationMs };
   for (const listener of listeners) listener();
   return id;
 }
@@ -49,6 +50,15 @@ export function clearToast(id: number): void {
   for (const listener of listeners) listener();
 }
 
+/** The room something floating above a screen's bottom bar takes (the Inbox card), which the notice stands above. */
+let lift = 0;
+
+export function setToastLift(points: number): void {
+  if (lift === points) return;
+  lift = points;
+  for (const listener of listeners) listener();
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -57,9 +67,16 @@ function subscribe(listener: () => void): () => void {
 /** Clear of the bottom bars and the home indicator, or just above the keyboard while it is up. */
 export function ToastHost() {
   const shown = useSyncExternalStore(subscribe, () => notice);
+  const lifted = useSyncExternalStore(subscribe, () => lift);
+  // It holds still while it shows, only giving way to something taller: a card that shrinks under it would move its
+  // button from under the finger.
+  const held = useRef({ id: 0, lift: 0 });
+  if (shown === null || shown.id !== held.current.id || lifted === 0 || lifted > held.current.lift) {
+    held.current = { id: shown?.id ?? 0, lift: lifted };
+  }
   const insets = useSafeAreaInsets();
   const windowHeight = useWindowDimensions().height;
   const keyboardTop = useKeyboardTop();
-  const bottom = keyboardTop !== null ? windowHeight - keyboardTop + 16 : insets.bottom + 96;
+  const bottom = keyboardTop !== null ? windowHeight - keyboardTop + 16 : insets.bottom + 96 + held.current.lift;
   return <NoticeToast notice={shown} bottom={bottom} onDismiss={() => shown !== null && clearToast(shown.id)} />;
 }

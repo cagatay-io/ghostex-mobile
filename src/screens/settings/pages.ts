@@ -12,9 +12,10 @@ import {
   LiveActivityCopy,
   NotificationSoundsCopy,
   NotificationsCopy,
-  ShortRepliesCopy,
 } from '../../copy';
 import { CrashReportsSettingsCopy } from '../../copy/crashReports';
+import { MacPermissionsCopy } from '../../copy/macPermissions';
+import { PastRecordingsCopy } from '../../copy/pastRecordings';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../feedback/crashReports';
 import { OTA_ENABLED } from '../../updates/overTheAir';
 import { LIVE_ACTIVITY_SUPPORTED } from '../../notifications/liveActivity';
@@ -29,7 +30,7 @@ export type SettingsPageId =
   | 'voice'
   | 'terminal'
   | 'keyboard'
-  | 'shortReplies'
+  | 'macPermissions'
   | 'notifications'
   | 'liveActivity'
   | 'connection'
@@ -47,6 +48,7 @@ export type SettingsPageId =
   | 'demo'
   | 'readAloudVoice'
   | 'dictateLanguage'
+  | 'pastRecordings'
   | 'allowedFolders'
   | 'finishedSound'
   | 'needsYouSound'
@@ -77,7 +79,8 @@ export const SETTINGS_PAGES: Readonly<
   voice: { title: 'Voice', description: 'Dictation with Hex or your key, and the voice agent, on each computer.' },
   terminal: { title: 'Terminal', description: 'Font size, background, screen and tab behavior.' },
   keyboard: { title: 'Keyboard', description: 'Command pad, its keys and agent hotkeys.' },
-  shortReplies: { title: ShortRepliesCopy.pageTitle, description: ShortRepliesCopy.pageDescription },
+  // Listed only while a connected computer is a Mac that sends its list (settings/macPermissions.ts).
+  macPermissions: { title: MacPermissionsCopy.title, description: MacPermissionsCopy.pageDetail },
   notifications: { title: NotificationsCopy.title, description: NotificationsCopy.settings.pageDescription },
   liveActivity: { title: LiveActivityCopy.pageTitle, description: LiveActivityCopy.pageDescription },
   connection: {
@@ -99,7 +102,7 @@ export const SETTINGS_PAGES: Readonly<
     title: 'Coordinators',
     description: 'What threads start on, when usage runs low, and the playbook.',
   },
-  permissions: { title: 'Permissions', description: 'How agents ask before acting on each computer.' },
+  permissions: { title: 'Agent Permissions', description: 'How agents ask before acting on each computer.' },
   autopilot: { title: 'Autopilot', description: 'Keep sessions going while you are away, and what it did.' },
   // Settings › Agents Hub (AgentsHubPage.tsx); the chat's Manage skills opens it too.
   agentsHub: {
@@ -124,6 +127,8 @@ export const SETTINGS_PAGES: Readonly<
   readAloudVoice: { title: 'Read aloud voice', description: "Which of this phone's voices reads replies aloud." },
   // Opened from Settings › Voice, for the computer picked there; not listed on the Settings home.
   dictateLanguage: { title: 'Language', description: 'The language Dictate listens for.' },
+  // The same: the recordings of the computer picked there.
+  pastRecordings: { title: PastRecordingsCopy.title, description: PastRecordingsCopy.description },
   // Opened from Settings › Permissions, for the computer picked there; not listed on the Settings home.
   allowedFolders: {
     title: 'Allowed folders',
@@ -148,7 +153,7 @@ export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
   ...(VOICE_SUPPORTED ? (['voice'] as const) : []),
   'terminal',
   'keyboard',
-  'shortReplies',
+  'macPermissions',
   'notifications',
   ...(LIVE_ACTIVITY_SUPPORTED ? (['liveActivity'] as const) : []),
   'connection',

@@ -151,6 +151,22 @@ const GLYPHS = {
       'M4 13h3l3 3h4l3 -3h3',
     ],
   },
+  /** A blocked ping in the Inbox of every project (desktop `titlebar/barrier-block.svg`). */
+  'barrier-block': {
+    paths: [
+      'M4 8a1 1 0 0 1 1 -1h14a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-14a1 1 0 0 1 -1 -1l0 -7',
+      'M7 16v4',
+      'M7.5 16l9 -9',
+      'M13.5 16l6.5 -6.5',
+      'M4 13.5l6.5 -6.5',
+      'M17 16v4',
+      'M5 20h4',
+      'M15 20h4',
+      'M17 7v-2',
+      'M7 7v-2',
+    ],
+    strokeWidth: 1.8,
+  },
   /** The Resources pill's glyph (desktop `titlebar/stack.svg`). */
   stack: { paths: ['M12 6l-8 4l8 4l8 -4l-8 -4', 'M4 14l8 4l8 -4'] },
   /** The Stashed pill's glyph (desktop `titlebar/stack-push.svg`). */
@@ -158,6 +174,16 @@ const GLYPHS = {
   /** The History pill above the chat box (desktop `titlebar/history.svg`). */
   history: { paths: ['M12 8v4l3 2', 'M3.05 11a9 9 0 1 1 2.64 6.36', 'M3 17v-6h6'] },
   /** A History card's Fork from here (desktop `titlebar/git-branch.svg`). */
+  'git-pull-request': {
+    paths: [
+      'M4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M4 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      'M6 8l0 8',
+      'M11 6h5a2 2 0 0 1 2 2v8',
+      'M14 9l-3 -3l3 -3',
+    ],
+  },
   'git-branch': {
     paths: [
       'M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
@@ -169,6 +195,40 @@ const GLYPHS = {
     ],
   },
   /** "Back to open" on a For later row (desktop `titlebar/arrow-back-up.svg`). */
+  /** Mark up's tools (desktop `capture/crop.svg`, `rectangle.svg` and `text.svg`). */
+  /** An app on the computer. */
+  window: {
+    paths: ['M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10', 'M6 8h.01', 'M9 8h.01'],
+  },
+  /** Opens a picture over the whole screen. */
+  maximize: {
+    paths: ['M4 8v-2a2 2 0 0 1 2 -2h2', 'M4 16v2a2 2 0 0 0 2 2h2', 'M16 4h2a2 2 0 0 1 2 2v2', 'M16 20h2a2 2 0 0 0 2 -2v-2'],
+  },
+  /** Uses the same words again. */
+  repeat: {
+    paths: ['M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3', 'M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3'],
+  },
+  'photo-edit': {
+    paths: [
+      'M15 8h.01',
+      'M11 20h-4a3 3 0 0 1 -3 -3v-10a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v4',
+      'M4 15l4 -4c.928 -.893 2.072 -.893 3 0l3 3',
+      'M14 14l1 -1c.31 -.298 .644 -.497 .987 -.596',
+      'M18.42 15.61a2.1 2.1 0 0 1 2.97 2.97l-3.39 3.42h-3v-3l3.42 -3.39',
+    ],
+  },
+  wand: {
+    paths: [
+      'M6 21l15 -15l-3 -3l-15 15l3 3',
+      'M15 6l3 3',
+      'M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2',
+      'M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2',
+    ],
+  },
+  'arrow-up': { paths: ['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6'] },
+  crop: { paths: ['M8 5v10a1 1 0 0 0 1 1h10', 'M5 8h10a1 1 0 0 1 1 1v10'] },
+  rectangle: { paths: ['M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z'] },
+  text: { paths: ['M6 4h12', 'M12 4v16'] },
   'arrow-back-up': { paths: ['M9 14l-4 -4l4 -4', 'M5 10h11a4 4 0 1 1 0 8h-1'] },
   /** An already-opened page row's read indicator (desktop `titlebar/mail-opened.svg`). */
   'mail-opened': { paths: ['M3 9l9 6l9 -6l-9 -6l-9 6', 'M21 9v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10', 'M3 19l6 -6', 'M15 13l6 6'] },
@@ -239,6 +299,7 @@ const GLYPHS = {
     ],
     strokeWidth: 1.8,
   },
+  list: { paths: ['M9 6l11 0', 'M9 12l11 0', 'M9 18l11 0', 'M5 6l0 .01', 'M5 12l0 .01', 'M5 18l0 .01'], strokeWidth: 2 },
   'list-check': {
     paths: [
       'M3.5 5.5l1.5 1.5l2.5 -2.5',
@@ -250,6 +311,13 @@ const GLYPHS = {
     ],
   },
   loader: { paths: ['M12 3a9 9 0 1 0 9 9'], strokeWidth: 1.8 },
+  /** Urgent in the Inbox (desktop `titlebar/flame-filled.svg`). */
+  'flame-filled': {
+    paths: [
+      'M10 2c0 -.88 1.056 -1.331 1.692 -.722c1.958 1.876 3.096 5.995 1.75 9.12l-.08 .174l.012 .003c.625 .133 1.203 -.43 2.303 -2.173l.14 -.224a1 1 0 0 1 1.582 -.153c1.334 1.435 2.601 4.377 2.601 6.27c0 4.265 -3.591 7.705 -8 7.705s-8 -3.44 -8 -7.706c0 -2.252 1.022 -4.716 2.632 -6.301l.605 -.589c.241 -.236 .434 -.43 .618 -.624c1.43 -1.512 2.145 -2.924 2.145 -4.78',
+    ],
+    filled: true,
+  },
   'circle-check-filled': {
     paths: [
       'M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z',

@@ -88,6 +88,7 @@ import SessionsScreen from './src/screens/SessionsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SettingsPageScreen from './src/screens/settings/SettingsPageScreen';
 import { SETTINGS_PAGES } from './src/screens/settings/pages';
+import StartingChatScreen from './src/screens/StartingChatScreen';
 import TerminalScreen from './src/screens/TerminalScreen';
 import VoiceScreen from './src/screens/VoiceScreen';
 import { initVoice } from './src/voice/conversation';
@@ -102,6 +103,8 @@ import ConnectChooseScreen from './src/screens/ConnectChooseScreen';
 import ScanCodeScreen from './src/screens/ScanCodeScreen';
 import CantReachScreen from './src/screens/CantReachScreen';
 import AttentionListScreen from './src/screens/AttentionListScreen';
+import InboxScreen from './src/screens/InboxScreen';
+import InboxCatchUpScreen from './src/screens/inbox/InboxCatchUpScreen';
 import ShareToChatScreen from './src/screens/ShareToChatScreen';
 import ChangesScreen from './src/screens/ChangesScreen';
 import DocsScreen from './src/screens/DocsScreen';
@@ -121,6 +124,7 @@ import SwitchRequestToast from './src/components/common/SwitchRequestToast';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { ToastHost } from './src/components/common/appToast';
 import { AlertHost } from './src/components/common/dialog/AlertHost';
+import { HexSetupSheet } from './src/components/machines/HexSetupSheet';
 import { ComputerResourcesSheet } from './src/components/sessions/ComputerResourcesSheet';
 import TestFlightNotice from './src/components/common/TestFlightNotice';
 import { useWebPreviewStore } from './src/webPreview/store';
@@ -137,6 +141,7 @@ import {
   FindPromptsCopy,
   LinkComputersCopy,
   MachineCopy,
+  InboxCopy,
   NotificationsCopy,
   ShareCopy,
   AccountsCopy,
@@ -441,6 +446,15 @@ export default function App() {
                     })}
                   />
                   <Stack.Screen
+                    name="StartingChat"
+                    component={StartingChatScreen}
+                    options={({ route }) => ({
+                      title: route.params.title,
+                      headerStyle: { backgroundColor: terminalSurface.background },
+                      contentStyle: { backgroundColor: terminalSurface.background },
+                    })}
+                  />
+                  <Stack.Screen
                     name="FindPrompts"
                     component={FindPromptsScreen}
                     options={{ title: FindPromptsCopy.title }}
@@ -495,6 +509,8 @@ export default function App() {
                     component={AttentionListScreen}
                     options={{ title: NotificationsCopy.title }}
                   />
+                  <Stack.Screen name="Inbox" component={InboxScreen} options={{ title: InboxCopy.title }} />
+                  <Stack.Screen name="InboxCatchUp" component={InboxCatchUpScreen} options={{ headerShown: false }} />
                   <Stack.Screen
                     name="ShareToChat"
                     component={ShareToChatScreen}
@@ -580,6 +596,8 @@ export default function App() {
         <TestFlightNotice />
         {/* Live computer memory breakdown and relief actions (src/components/sessions/ComputerResourcesSheet.tsx). */}
         <ComputerResourcesSheet />
+        {/* Setting up Hex on a computer (src/voice/hexSetup.ts). */}
+        <HexSetupSheet />
         {/* Always-visible indicator while Broadcast mode is active (never masked). */}
         <BroadcastIndicator />
         {/* Short notices (src/components/common/appToast.tsx). */}

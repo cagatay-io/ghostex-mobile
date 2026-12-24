@@ -90,6 +90,7 @@ import {
   type FeedUpdate,
 } from './feedClient';
 import { ACCOUNT_SESSION_PREFIX, COMPUTER_SESSION_PREFIX, isAccountRow, isSessionlessRow, type FeedRow, type FeedSnapshot } from './feedContract';
+import { inboxChanged } from '../inbox/inboxChanges';
 import { metersChanged } from '../usage/meterChanges';
 import {
   noteNotificationStreamOpen,
@@ -130,7 +131,7 @@ export type MachineFeedState = {
 type AttentionFeedState = {
   /** Per enabled computer; a computer appears once its first read finished. */
   feeds: Record<string, MachineFeedState>;
-  /** iOS's notification permission; null until read (and always on Android). */
+  /** The system's notification permission; null until read. */
   permission: PermissionState | null;
   /**
    * The computers that confirmed they accepted this phone's push registration, as the record of announced events
@@ -942,12 +943,14 @@ function ensureStream(machineId: string): void {
         (frame) => noteApprovalFrame(machineId, frame),
         (frame) => noteSwitchRequestFrame(machineId, frame),
         () => metersChanged(machineId),
+        () => inboxChanged(machineId),
         (frame) => notifyRemoteScreenStateEvent(machineId, frame),
         () => noteNotificationStreamOpen(machineId, true),
       );
       streams.set(machineId, close);
       source.setStreamed(machineId, true);
       catchUpApprovals(machineId);
+      inboxChanged(machineId);
     })
     .catch(reservation);
 }

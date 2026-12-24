@@ -43,6 +43,7 @@ import {
 } from '../../../voice/dictation';
 import { mightOfferDictationChoices, offersDictationChoices, type DictateEngine } from '../../../voice/dictateModel';
 import { readDictateEngine, readDictateOverview } from '../../../voice/dictateSettings';
+import { openHexSetup } from '../../../voice/hexSetup';
 import {
   loadPhoneDictation,
   phoneRecognizerAvailable,
@@ -554,7 +555,15 @@ export function useDictation(
    */
   const offerChoices = useCallback(
     async (answer: DictateEngine, current: { cancelled: boolean }): Promise<boolean> => {
-      if (machine === null || !mightOfferDictationChoices(answer)) return false;
+      if (machine === null) return false;
+      // Ghostex is setting Hex up there: how far it is, instead of what to pick.
+      if (typeof answer.setupPercent === 'number') {
+        dispatch({ type: 'dictationAnchor', clear: true });
+        setPhase('idle');
+        void openHexSetup(machine);
+        return true;
+      }
+      if (!mightOfferDictationChoices(answer)) return false;
       const overview = (await within(readDictateOverview(machine), ENGINE_CHECK_MS)) ?? null;
       // Another press or ✕ took over meanwhile: nothing more to show for this one.
       if (run.current !== current || current.cancelled) return true;
@@ -787,7 +796,7 @@ export function useDictation(
     notice: phase === 'notice' ? notice : null,
     /** The words heard so far, shown until the finished text is typed in; empty when nothing gives them. */
     heard: phase === 'recording' || phase === 'transcribing' ? heard : '',
-    /** What became of the failed recording ("Your recording is safe in Past recordings."). */
+    /** What became of the failed recording ("Your recording is on your computer, in …"). */
     kept: failure === null ? null : keptSentence(failure),
     recordingId: phase === 'recording' ? liveRecording : null,
     fix,

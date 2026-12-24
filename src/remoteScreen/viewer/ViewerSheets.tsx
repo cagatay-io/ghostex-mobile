@@ -62,6 +62,8 @@ export function renderViewerSheets(ctx: ViewerRenderContext) {
     pointerSpeed,
     hostSupportsSlowPointer,
     followPointerWhenZoomed,
+    reverseMouseScroll,
+    reverseTrackpadScroll,
     lockOnEnd,
     hostLockOnEnd,
     displays,
@@ -166,6 +168,8 @@ export function renderViewerSheets(ctx: ViewerRenderContext) {
             pointerSpeed={pointerSpeed}
             minPointerSpeed={hostSupportsSlowPointer ? 0.5 : 1.0}
             followPointerWhenZoomed={followPointerWhenZoomed}
+            reverseMouseScroll={reverseMouseScroll}
+            reverseTrackpadScroll={reverseTrackpadScroll}
             lockOnEnd={lockOnEnd}
             hostLockOnEnd={hostLockOnEnd}
             hostDetails={hostDetails}
@@ -173,6 +177,8 @@ export function renderViewerSheets(ctx: ViewerRenderContext) {
             onChangeSaveData={core.setSaveData}
             onChangePointerSpeed={core.setPointerSpeed}
             onChangeFollowPointer={core.setFollowPointerWhenZoomed}
+            onChangeReverseMouse={core.setReverseMouseScroll}
+            onChangeReverseTrackpad={core.setReverseTrackpadScroll}
             onChangeLockOnEnd={(on) => core.setLockOnEnd(machineId, on)}
             onBack={() => setActiveSheet('controls')}
             onClose={() => setActiveSheet('none')}
@@ -231,6 +237,9 @@ export function renderViewerSheets(ctx: ViewerRenderContext) {
         })}
         idleTimeoutSecs={session.readySession?.idleTimeoutSecs ?? null}
         asksAgainNextTime={ctx.asksAgainNextTime}
+        stopProblem={ctx.stopProblem}
+        reportCopied={core.copied}
+        onCopyReport={ctx.copyFixSteps}
         onRetry={() => {
           session.resetForRetry();
           core.setAttempt((n) => n + 1);

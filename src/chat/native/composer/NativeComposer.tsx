@@ -61,6 +61,7 @@ import {
   rowFolded,
   terminalIssue,
   sendMenuRows,
+  triggerRows,
   type ComposerActionId,
   type ComposerControlId,
 } from './menus';
@@ -80,6 +81,7 @@ import { secretRequestOpen, usePrivatePaste } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, hasModeRow, modeLook, modeName, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
+import { ClearArmedLine } from './ClearArmedLine';
 import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
@@ -126,6 +128,7 @@ import { PhoneDictationSheet } from './PhoneDictationSheet';
 import { toneLook } from '../cards/ToneCard';
 import { dictationClock, useDictation } from './useDictation';
 import { engineStatusLine, type DictateEngine } from '../../../voice/dictateModel';
+import { openHexSetup } from '../../../voice/hexSetup';
 import { computerName } from '../../../screens/settings/voiceComputer';
 import { KeyboardLiftedView } from './KeyboardLiftedView';
 import { useChatPlacement } from '../chatPlacement';
@@ -183,6 +186,11 @@ export type NativeComposerProps = {
   renderStrip?: (draftToggles: DraftStripToggles | null, controlPanel: ReactNode) => ReactNode;
   /** The session sleeps: More actions' Sleep row reads Wake. */
   sleeping?: boolean;
+  /**
+   * This is a Live page's "Ask for changes" box (`cards/PageChangeBox.tsx`), not the chat's own: Attach stands where
+   * More actions does, and Return stays a new line, as in the page's own box.
+   */
+  pageBox?: boolean;
   /**
    * The chat's computer runs the voice agent: the headset button stands in the bottom row (the host's `voiceAgent`
    * action starts a conversation or opens the running one, which keeps the button lit wherever it was started).
@@ -338,6 +346,7 @@ export function NativeComposer({
   strip,
   renderStrip,
   sleeping = false,
+  pageBox = false,
   voiceAgent = false,
   holdSend = false,
   expanded,
@@ -403,10 +412,10 @@ export function NativeComposer({
     coordinatorTold.current = null;
   }, [sessionId]);
   useEffect(() => {
-    if (!documentReady || pendingMoveInFlight || coordinatorTold.current === draftCoordinatorMode) return;
+    if (pageBox || !documentReady || pendingMoveInFlight || coordinatorTold.current === draftCoordinatorMode) return;
     coordinatorTold.current = draftCoordinatorMode;
     dispatch({ type: 'setDraftCoordinator', on: draftCoordinatorMode });
-  }, [dispatch, documentReady, draftCoordinatorMode, pendingMoveInFlight, sessionId]);
+  }, [dispatch, documentReady, draftCoordinatorMode, pageBox, pendingMoveInFlight, sessionId]);
   const homeProjectId = effectiveMachineId.length > 0 ? homeProjectIdForMachine(effectiveMachineId) : null;
   const noProjectOn = isHome && (pendingTarget?.isMainHub === true || homeProjectId !== null);
   const setPendingTargetHere = useCallback(
@@ -684,7 +693,7 @@ export function NativeComposer({
    * Supersedes the headset always standing in the bottom row (the decision above it, same day).
    */
   const voiceInMic = !compact && voiceAgent && dictation.available;
-  const voiceShown = !compact && (voiceLit || (voiceAgent && !dictation.available));
+  const voiceShown = !compact && !pageBox && (voiceLit || (voiceAgent && !dictation.available));
   const terminalFixed = !compact && available('terminal') && !(document !== null && rowFolded(document, 'terminal'));
   const [footerWidth, setFooterWidth] = useState(0);
   const [optionsWidth, setOptionsWidth] = useState(0);
@@ -745,6 +754,15 @@ export function NativeComposer({
     },
     [onHostAction],
   );
+
+  /** The sheet that sets up Hex on the chat's computer; its Voice settings when its Ghostex predates that. */
+  const chatMachine = chat.machine;
+  const setUpHex = useCallback(() => {
+    if (chatMachine === null) return;
+    void openHexSetup(chatMachine).then((opened) => {
+      if (!opened) host('voiceSettings', { machineId: chatMachine.id });
+    });
+  }, [chatMachine, host]);
 
   const openAttach = useCallback(async () => {
     // A copied screenshot leads the sheet: iOS's long-press Paste offers none for a text field.
@@ -1148,7 +1166,9 @@ export function NativeComposer({
     if (document === null || model === null) return;
     setMenu({
       kind: 'rows',
-      rows: sendMenuRows({
+      rows: pageBox
+        ? triggerRows(model.ready)
+        : sendMenuRows({
         sendWillQueue: document.sendWillQueue,
         ready: model.ready,
         canQueue: document.queue.capabilities.canQueue === true,
@@ -1158,7 +1178,7 @@ export function NativeComposer({
         working: document.working === true,
       }),
     });
-  }, [document, model]);
+  }, [document, model, pageBox]);
 
   /**
    * The Terminal View button's readiness light reads the agent's screen on hover or focus on
@@ -1406,7 +1426,7 @@ export function NativeComposer({
           input?.replace(
             [
               draftAt.current.text,
-              'Read ghostex coordinator panel show --json and propose this change for my review with ghostex coordinator panel propose. ' + request,
+              'Read ghostex coordinator panel show --json and make this change. Use ghostex coordinator panel set for a switch panel show marks as yours to change. If it refuses, do what it says. Propose thread rules, playbook text and prompts for my review with ghostex coordinator panel propose. ' + request,
             ].filter(Boolean).join('\n\n'),
           )
         }
@@ -1430,17 +1450,26 @@ export function NativeComposer({
   const toolbar = (
                       <View style={styles.toolbar}>
                         {toolbarPanel}
-                        <ToolbarButton
-                          glyph="dots"
-                          label={
-                            document !== null && terminalIssue(document) !== null
-                              ? `More actions. Terminal problem: ${terminalIssue(document)}`
-                              : 'More actions'
-                          }
-                          onPress={openMore}
-                          disabled={document === null}
-                          tint={document !== null && terminalIssue(document) !== null ? NOT_READY_TINT : null}
-                        />
+                        {pageBox ? (
+                          <ToolbarButton
+                            glyph="paperclip"
+                            label="Attach"
+                            onPress={() => void openAttach()}
+                            disabled={document === null}
+                          />
+                        ) : (
+                          <ToolbarButton
+                            glyph="dots"
+                            label={
+                              document !== null && terminalIssue(document) !== null
+                                ? `More actions. Terminal problem: ${terminalIssue(document)}`
+                                : 'More actions'
+                            }
+                            onPress={openMore}
+                            disabled={document === null}
+                            tint={document !== null && terminalIssue(document) !== null ? NOT_READY_TINT : null}
+                          />
+                        )}
                         {document !== null && !compact
                           ? COMPOSER_CONTROLS.filter(
                               (control) =>
@@ -1551,19 +1580,17 @@ export function NativeComposer({
             onCancel={() => void dictation.cancel()}
             onRetry={() => void dictation.retry()}
             onFix={() => {
-              // Open settings: the computer's Voice settings, where the engine, Install Hex and the keys are.
+              // Open settings: the computer's Voice settings, where the engine and the keys are.
               if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
             }}
+            onSetUpHex={setUpHex}
           />
           <PhoneDictationSheet
             visible={dictation.choices}
             computer={machineLabel ?? 'Your computer'}
             onClose={dictation.closeChoices}
             onUsePhone={() => void dictation.dictateOnPhone()}
-            onSetUpHex={() => {
-              // Set up Hex: the computer's Voice settings, where Install Hex and its steps are.
-              if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
-            }}
+            onSetUpHex={setUpHex}
           />
           <ProjectPickerSheet
             visible={projectChoices !== null}
@@ -1694,6 +1721,7 @@ export function NativeComposer({
               noProject={noProjectOn}
             />
           ) : null}
+          {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
             CDXC:SessionChat 2026-11-28 DECISION:
             User: "For the mobile app let's make the chat box fill the bottom width and not rounded." The box is a
@@ -1825,7 +1853,7 @@ export function NativeComposer({
                               if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
                               receiveImages(event);
                             }}
-                            enterSends={chatEnterSends}
+                            enterSends={chatEnterSends && !pageBox}
                             autoList={chatAutoList}
                             onHardwareSend={() => {
                               if (pendingSuggestionPickRef.current) {
@@ -1849,6 +1877,12 @@ export function NativeComposer({
                                 (hasDraft || draftCoordinatorMode || (document?.pendingAttachments ?? 0) > 0)
                               ) {
                                 submitDraft('send');
+                              } else if (!chatEnterSends && !hasDraft && (document?.unsending?.length ?? 0) > 0) {
+                                // Ctrl+Return (Cmd+Return on iPhone) in the empty box sends what still waits, as on the
+                                // computer (gx-chat-core composer/unsend.rs). Only while it is the key that sends: with
+                                // Return sending, the native view reports both keys alike, and a second Return must not
+                                // skip the wait.
+                                dispatch({ type: 'sendWaitingNow' });
                               }
                             }}
                           />

@@ -8,7 +8,7 @@ import { localized } from '../i18n';
 import type { PermissionLevel } from '../settings/permissionLevel';
 
 export const PermissionsCopy = localized({
-  title: 'Permissions',
+  title: 'Agent Permissions',
   pageDetail: 'How agents ask before acting on each computer',
   computerLabel: 'Computer',
   levelSection: 'Level',
@@ -18,7 +18,7 @@ export const PermissionsCopy = localized({
   customNote: (computer: string) =>
     `Some switches on ${computer} no longer match this level. Pick a level to set them all again.`,
   footer:
-    'Pairing and Collab approvals always ask. Delete checks, folder trust and project levels are on the computer, in Settings › Permissions.',
+    'Pairing and Collab approvals always ask. Delete checks, folder trust and project levels are on the computer, in Settings › Agent Permissions.',
   noComputers: 'Pair a computer to set how its agents ask.',
   saving: 'Saving…',
   failed: 'Level not changed',
@@ -48,11 +48,23 @@ export const PermissionsCopy = localized({
     checked:
       'Delete commands go to the supervisor model first. Removing your home, system, or project folder is always blocked.',
     asksLabel: 'Still asks you',
-    asks: 'Pairing a phone or computer, Easy Connect, Collab shares, and private secret cards.',
+    asks: 'Pairing a phone or computer, Easy Connect, Collab shares, private secret cards, and an agent changing which model threads use, turning on a feature or waking a computer.',
     presence: (ios: boolean) => `Turning this on asks for ${ios ? 'Face ID' : 'your fingerprint'} first.`,
     cancel: 'Cancel',
     confirm: 'Use Skip permissions',
     reason: 'Turn on Skip permissions',
+  },
+  agentChanges: {
+    title: 'Changes by agents',
+    intro: 'What agents changed in Ghostex on this computer.',
+    empty: 'Nothing yet. When an agent changes a setting, a feature, a model or a project, it shows here.',
+    by: (who: string) => `By ${who}`,
+    undoneBy: (who: string) => `Undone by ${who}`,
+    undo: 'Undo',
+    undoing: 'Undoing…',
+    more: (count: number) => `Show ${count} more`,
+    fewer: 'Show fewer',
+    failed: 'Not undone',
   },
   allowedFolders: {
     title: 'Allowed folders',
@@ -74,7 +86,7 @@ export const PermissionsCopy = localized({
   },
   sheet: {
     title: (computer: string) => `How should agents on ${computer} ask?`,
-    body: 'Pick a level. You can change it anytime in Settings › Permissions.',
+    body: 'Pick a level. You can change it anytime in Settings › Agent Permissions.',
     continue: 'Continue',
   },
 });

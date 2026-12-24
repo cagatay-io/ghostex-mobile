@@ -22,8 +22,9 @@ import type { Appearance } from '../../theme/useAppearance';
 import { DeckButton, REMOTE_SCREEN_COLORS, RemoteScreenIcon, viewerFg55 } from '../ui';
 import { STOP_RED, type VoiceDockStyles } from './dockStyles';
 import type { FreefallRemoteState, FreefallRow } from './freefallApi';
+import { FreefallCuaDriverCard } from './freefallCuaDriver';
 import type { VoiceDockController } from './hooks';
-import { FreefallAppIcon } from './voiceIcons';
+import { FreefallIcon } from './voiceIcons';
 
 function freefallStatusDotColor(
   state: FreefallRemoteState | null,
@@ -149,7 +150,7 @@ export function FreefallTab({
       return (
         <View key={key} style={styles.lineRow}>
           <View style={styles.whoSlot}>
-            <FreefallAppIcon size={16} />
+            <FreefallIcon size={16} color={appearance.foreground} />
           </View>
           <Text style={styles.lineText}>{row.text}</Text>
         </View>
@@ -171,7 +172,7 @@ export function FreefallTab({
   if (ff.connection === 'unsupported') {
     return (
       <View style={styles.centeredPane}>
-        <FreefallAppIcon size={56} />
+        <FreefallIcon size={44} color={appearance.foreground} />
         <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.updateGhostexTitle(host)}</Text>
         <Text style={styles.centeredSubtitle}>{RemoteScreenVoiceCopy.updateGhostexBody}</Text>
       </View>
@@ -181,7 +182,7 @@ export function FreefallTab({
   if (st !== null && !st.appConnected) {
     return (
       <View style={styles.centeredPane}>
-        <FreefallAppIcon size={56} />
+        <FreefallIcon size={44} color={appearance.foreground} />
         <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.ghostexClosedTitle(host)}</Text>
         <Text style={styles.centeredSubtitle}>{RemoteScreenVoiceCopy.ghostexClosedBody}</Text>
         <DeckButton
@@ -198,7 +199,7 @@ export function FreefallTab({
   if (st !== null && !st.supported) {
     return (
       <View style={styles.centeredPane}>
-        <FreefallAppIcon size={56} />
+        <FreefallIcon size={44} color={appearance.foreground} />
         <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.freefallUnsupportedTitle(host)}</Text>
       </View>
     );
@@ -207,7 +208,7 @@ export function FreefallTab({
   if (st !== null && !st.enabled) {
     return (
       <View style={styles.centeredPane}>
-        <FreefallAppIcon size={56} />
+        <FreefallIcon size={44} color={appearance.foreground} />
         <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.freefallDisabledTitle(host)}</Text>
         <Text style={styles.centeredSubtitle}>{RemoteScreenVoiceCopy.freefallDisabledBody(host)}</Text>
       </View>
@@ -218,7 +219,7 @@ export function FreefallTab({
     return (
       <View style={styles.offWrap}>
         <View style={styles.centeredPane}>
-          <FreefallAppIcon size={56} />
+          <FreefallIcon size={44} color={appearance.foreground} />
           <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.freefallOffTitle}</Text>
           <Text style={styles.centeredSubtitle}>{RemoteScreenVoiceCopy.freefallOffBody(host)}</Text>
           <DeckButton
@@ -244,7 +245,7 @@ export function FreefallTab({
   if (st !== null && st.phase === 'needsInstall') {
     return (
       <View style={styles.centeredPane}>
-        <FreefallAppIcon size={56} />
+        <FreefallIcon size={44} color={appearance.foreground} />
         <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.notInstalledTitle}</Text>
         <Text style={styles.centeredSubtitle}>{RemoteScreenVoiceCopy.notInstalledBody}</Text>
         <DeckButton
@@ -294,7 +295,7 @@ export function FreefallTab({
   if (st.phase === 'failed') {
     return (
       <View style={styles.centeredPane}>
-        <FreefallAppIcon size={56} />
+        <FreefallIcon size={44} color={appearance.foreground} />
         <Text style={styles.centeredTitle}>{RemoteScreenVoiceCopy.freefallStoppedTitle}</Text>
         <Text style={styles.centeredSubtitle}>
           {st.error?.message ?? ff.lastError?.message ?? RemoteScreenVoiceCopy.freefallStoppedFallback}
@@ -366,6 +367,16 @@ export function FreefallTab({
             {RemoteScreenVoiceCopy.allowPermissions(st.missingPermissions.join(', '), host)}
           </Text>
         </View>
+      ) : null}
+
+      {st.cuaDriver !== null && st.confirm === null ? (
+        <FreefallCuaDriverCard
+          notice={st.cuaDriver}
+          appearance={appearance}
+          styles={styles}
+          onUpdate={() => void ff.updateCuaDriver()}
+          onDismiss={() => void ff.dismissCuaDriver()}
+        />
       ) : null}
 
       <ScrollView

@@ -765,19 +765,24 @@ export type ChatDocument = {
   /** Ghostex's own prompt queue above the composer. Desktop: `queue.rs`, `send_control.rs`. */
   queue: Queue;
   /**
-   * The messages the agent itself queued that Back to composer is offered on, oldest first.
+   * The messages the agent itself queued that Unsend is offered on, oldest first.
    * Desktop: `message_actions.rs`; the core's `composer/queue_take_back.rs`.
    */
   queueTakeBackIds: string[];
-  /** The message a Back to composer is taking back right now, or null. */
+  /** The message an Unsend is taking back right now, or null. */
   queueTakeBackBusy: string | null;
   /**
    * Your messages still waiting for pictures on their way into them: a loading tile per picture,
-   * and once `status` the spinner and Back to composer beside the bubble (core
+   * and once `status` the spinner and Unsend beside the bubble (core
    * `composer/attaching.rs`). Absent when there are none.
    */
   attachingMessages?: { id: string; pictures: number; status: boolean }[];
-  /** The desktop composer's key for Back to composer, which its tooltip names. */
+  /**
+   * Your messages still waiting out their Unsend, oldest first (core `composer/unsend.rs`): when each leaves, how
+   * long it waits in all, and whether its picture still uploads. Absent when there are none.
+   */
+  unsending?: { id: string; dueMs: number; waitMs: number; attaching?: boolean }[];
+  /** The desktop composer's key for that Unsend, which its tooltip names. */
   queueTakeBackHotkey: string;
   /** The cross-client composer draft. Desktop: `composer.rs` (incoming draft bar). */
   draft: DraftState;
@@ -794,6 +799,11 @@ export type ChatDocument = {
    * other devices (gx-chat-core `composer/draft_sync.rs`); a small note says so. Absent when false.
    */
   draftKeptOnDevice?: boolean;
+  /**
+   * The chat's computer can't switch its agent or move it (14.1.0 and older; gx-chat-core `menus/chat_switch.rs`
+   * `hands_off`): another agent's model and More's Handoff / Export open the Handoff sheet. Absent when false.
+   */
+  handsOff?: boolean;
   /** Why sending is blocked, or null. Send shows the `sendBlockedToast` query's text instead.
    * Desktop: `composer.rs`, `send_control.rs`. */
   sendWillQueue?: boolean;
@@ -868,6 +878,7 @@ export type ChatDocument = {
   /**
    * The card under each waiting or failed message, by its `startupDelivery.promptId`: `{ promptId, level, icon, title, sentence,
    * buttons, menu }` (`level` is `working`, `needs` or `failed`; each button or row is `{ id, label, icon?, primary?, command }`).
+   * `details` is the reason as it came, there while the card's Details are open.
    * Core: `composer/delivery_card.rs`. Absent from an older core.
    */
   deliveryCards?: { [promptId: string]: Json };
@@ -1071,6 +1082,9 @@ export type ChatDocument = {
   /** The line above the chat box while the chat shows its saved copy and Ghostex has not answered
    * yet; null otherwise. Absent from an older core. Desktop: `saved_copy_line.rs`. */
   savedCopy?: SavedCopyNotice | null;
+  /** The line on the chat box while a typed `/clear` waits for the next message, with the button that takes it back
+   * (core `composer/clear_arm.rs`). Desktop: `clear_armed.rs`. */
+  clearArmed?: { text: string; keepLabel: string } | null;
   skillsLoading: boolean;
   filesLoading: boolean;
   /** A preview's own display settings; absent on a real session. */
@@ -1292,9 +1306,6 @@ export type CompactBeforeSendOffer = {
   open: boolean;
   tokens: number;
   tokensLabel: string;
-  /** How full the chat is, e.g. "330K of 1M tokens (33%)". */
-  sizeLabel?: string | null;
-  idleLabel?: string | null;
   title: string;
   detail: string;
   /** What the countdown runs when it ends: the user's last pick (`send` before any). */
@@ -1426,9 +1437,10 @@ export type QuestionListRow = {
   /**
    * Where it stands: `waiting`, `later` (put off For later, still unanswered), `answered`, `seen`
    * (a page that only waited to be seen, done with), `withdrawn`, `canceled` (removed by the reader
-   * without an answer), or `other` for a page or chart that asks nothing.
+   * without an answer), `unread` or `opened` (a page that asks nothing and is not marked Seen),
+   * or `other` for a chart or any other page.
    */
-  status?: 'waiting' | 'later' | 'answered' | 'seen' | 'withdrawn' | 'canceled' | 'other';
+  status?: 'waiting' | 'later' | 'answered' | 'seen' | 'withdrawn' | 'canceled' | 'unread' | 'opened' | 'other';
   /** The thread that posted this page, on a row of a coordinator's Thread pages group. */
   thread?: string;
   /** A page the reader starred: the row shows a yellow star (Resources' Starred filter lists it). */
