@@ -3570,5 +3570,20 @@
  "Could not rename the project": "无法重命名项目",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "这会更改在 Ghostex 中的名称。电脑上的文件夹名称保持不变。",
  "Enter a project name.": "请输入项目名称。",
- "Project name": "项目名称"
+ "Project name": "项目名称",
+ "A safety check stopped {model}": "安全检查停止了 {model}",
+ "{model} was stopped again": "{model} 再次被停止",
+ "Your message is back in the chat box. Change it and send it again, or choose another way.": "你的消息已回到聊天框。修改后重新发送，或选择其他方式。",
+ "The last step was taken back. Everything before it is still there.": "最后一步已撤回。之前的内容都还在。",
+ "This can happen with harmless work. Send a new message, or choose another way.": "无害的工作也可能遇到这种情况。发送一条新消息，或选择其他方式。",
+ "Something earlier in this chat may be the reason. A new chat starts without it.": "原因可能在此聊天较早的内容中。新聊天不会带上它。",
+ "Use {model}": "使用 {model}",
+ "Writing the summary…": "正在写摘要…",
+ "A new chat opens when it is ready. This can take a few minutes.": "写好后会打开一个新聊天。这可能需要几分钟。",
+ "The summary was stopped too": "摘要也被停止了",
+ "A safety check stopped it as well. Try again, or open a new chat with an empty box.": "安全检查也停止了它。请重试，或打开一个聊天框为空的新聊天。",
+ "The summary didn't work": "摘要没有成功",
+ "Try again, or open a new chat with an empty box.": "请重试，或打开一个聊天框为空的新聊天。",
+ "Continue in a new chat": "在新聊天中继续",
+ "Open an empty chat": "打开空聊天"
 }
