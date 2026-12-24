@@ -29,6 +29,7 @@ export type AutomationSchedule =
       readonly kind: 'event';
       readonly event: string;
       readonly sessionId?: string;
+      readonly sessionProjectId?: string;
       readonly allProjects: boolean;
       readonly cooldownMinutes?: number;
     };
@@ -133,7 +134,7 @@ export type AutomationTab = 'automations' | 'runs' | 'triage';
 
 export type RunStatusTone = 'danger' | 'warning' | 'accent' | 'success' | 'muted';
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 const WEEKDAYS_PLURAL = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'] as const;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
@@ -193,6 +194,7 @@ function parseSchedule(raw: unknown): AutomationSchedule | null {
       const event = trimmedText(obj.event);
       if (event === null) return null;
       const sessionId = trimmedText(obj.sessionId);
+      const sessionProjectId = trimmedText(obj.sessionProjectId);
       const cooldownMinutes =
         typeof obj.cooldownMinutes === 'number' && Number.isFinite(obj.cooldownMinutes) ? obj.cooldownMinutes : undefined;
       return {
@@ -200,6 +202,7 @@ function parseSchedule(raw: unknown): AutomationSchedule | null {
         event,
         allProjects: obj.allProjects === true,
         ...(sessionId !== null ? { sessionId } : {}),
+        ...(sessionProjectId !== null ? { sessionProjectId } : {}),
         ...(cooldownMinutes !== undefined ? { cooldownMinutes } : {}),
       };
     }
@@ -613,7 +616,7 @@ export function attentionCount(state: AutomationState): number {
   return count;
 }
 
-function isWeekdays(days: readonly number[]): boolean {
+export function isWeekdays(days: readonly number[]): boolean {
   return days.length === 5 && [1, 2, 3, 4, 5].every((day) => days.includes(day));
 }
 

@@ -500,6 +500,11 @@ export default function App() {
                     options={{ title: AutomationsCopy.title }}
                   />
                   <Stack.Screen
+                    name="AutomationEditor"
+                    getComponent={() => require('./src/screens/AutomationEditorScreen').default}
+                    options={{ title: '' }}
+                  />
+                  <Stack.Screen
                     name="MediaGen"
                     getComponent={() => require('./src/screens/MediaGenScreen').default}
                     options={{ title: 'Media Gen' }}

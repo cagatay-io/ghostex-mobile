@@ -1,3 +1,4 @@
+import type { AutomationAgentOption, AutomationDefinition, AutomationTargetProject } from '../automations/model';
 import type { AddProjectSourceId } from '../addProject/client';
 import type { ContextSession } from '../files/sessionContext';
 import type { RemoteScreenLink } from '../notifications/screenTarget';
@@ -138,6 +139,18 @@ export type RootStackParamList = {
         projectPath?: string;
       }
     | undefined;
+  /**
+   * Creates an automation (`automation` null) or edits one. The Automations list hands over what it already read from
+   * the computer: its agents, the projects to pick from, and the project its own list is narrowed to.
+   */
+  AutomationEditor: {
+    machineId: string;
+    automation: AutomationDefinition | null;
+    agents: readonly AutomationAgentOption[];
+    projects: readonly AutomationTargetProject[];
+    projectId: string | null;
+    defaultAgentId: string | null;
+  };
   /** Media Gen gallery & quick generator backed by the main computer. */
   MediaGen:
     | {

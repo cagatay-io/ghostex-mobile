@@ -12,8 +12,10 @@ import { chatMachineLink, unreachableMessage } from '../chat/rust/machine-link';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import {
   automationArchiveRunCommand,
+  automationDeleteCommand,
   automationMarkRunReadCommand,
   automationRunNowCommand,
+  automationSaveCommand,
   automationSetEnabledCommand,
   automationStateCommand,
 } from '../commands/ghostexCli';
@@ -259,6 +261,35 @@ export function setAutomationEnabled(
     'setAutomationEnabled',
     { ...scopeParams(project), automationId, enabled },
     automationSetEnabledCommand(automationId, enabled, project),
+    WRITE_TIMEOUT_MS,
+  );
+}
+
+/** Creates the automation, or replaces the one with the same id (`automationDefinitionFromDraft` builds `definition`). */
+export function saveAutomation(
+  machine: MachineConnectionTarget,
+  project: AutomationProjectRef,
+  definition: Record<string, unknown>,
+): Promise<AutomationState> {
+  return callAutomationEndpoint(
+    machine,
+    'saveAutomation',
+    { ...scopeParams(project), definition },
+    automationSaveCommand(definition, project),
+    WRITE_TIMEOUT_MS,
+  );
+}
+
+export function deleteAutomation(
+  machine: MachineConnectionTarget,
+  project: AutomationProjectRef,
+  automationId: string,
+): Promise<AutomationState> {
+  return callAutomationEndpoint(
+    machine,
+    'deleteAutomation',
+    { ...scopeParams(project), automationId },
+    automationDeleteCommand(automationId, project),
     WRITE_TIMEOUT_MS,
   );
 }

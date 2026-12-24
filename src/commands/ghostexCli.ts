@@ -1408,6 +1408,22 @@ export function automationSetEnabledCommand(
   );
 }
 
+/** `ghostex automation-save --definition-json <json> [--project-id <id>] [--project-path <path>]` */
+export function automationSaveCommand(
+  definition: Record<string, unknown>,
+  project?: { projectId?: string; projectPath?: string },
+): string {
+  return `ghostex automation-save --definition-json ${shellQuote(JSON.stringify(definition))}${automationProjectFlags(project)}`;
+}
+
+/** `ghostex automation-delete --automation-id <id> [--project-id <id>] [--project-path <path>]` */
+export function automationDeleteCommand(
+  automationId: string,
+  project?: { projectId?: string; projectPath?: string },
+): string {
+  return `ghostex automation-delete --automation-id ${shellQuote(requireId(automationId, 'automation id'))}${automationProjectFlags(project)}`;
+}
+
 /** `ghostex automation-run-now --automation-id <id> [--project-id <id>] [--project-path <path>]` */
 export function automationRunNowCommand(
   automationId: string,

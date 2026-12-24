@@ -2933,8 +2933,8 @@ export const AutomationsCopy = localized({
   emptyAutomationsTitle: 'No automations yet',
   emptyAutomationsBody: (scope: string) =>
     scope === 'All projects'
-      ? 'No scheduled automations are set up on this computer yet. Create one in Ghostex on desktop.'
-      : `No scheduled automations in ${scope}. Create one in Ghostex on desktop.`,
+      ? 'An automation runs an agent on a schedule, or when something happens.'
+      : `No scheduled automations in ${scope}.`,
   emptyRunsTitle: 'No runs yet',
   emptyRunsBody: 'Runs appear here when automations run on their schedule or when you tap Run now.',
   emptyTriageTitle: 'Nothing needs triage',
@@ -2973,7 +2973,7 @@ export const AutomationsCopy = localized({
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › More › Automations',
-  settingsSearchDescription: 'See, pause, resume and run each computer’s scheduled automations, runs and triage.',
+  settingsSearchDescription: 'Create, edit, pause and run each computer’s scheduled automations, and see their runs and triage.',
 } as const);
 
 /**
