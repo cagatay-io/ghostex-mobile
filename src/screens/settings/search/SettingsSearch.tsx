@@ -136,9 +136,10 @@ export function SettingsSearchResults({
   });
   const sidebarView = useSidebarOrganization(selectedSummary).sidebarView;
   const advanced = useSettingsStore((store) => overallPreset(store.settings) === 'advanced');
+  const terminalView = useSettingsStore((store) => store.settings.preferredAgentInterface === 'terminal');
   const results = useMemo(
-    () => searchSettings(query, pages, sidebarView, advanced),
-    [query, pages, sidebarView, advanced],
+    () => searchSettings(query, pages, sidebarView, advanced, terminalView),
+    [query, pages, sidebarView, advanced, terminalView],
   );
 
   const computerOnly = useMemo(() => searchComputerOnlySettings(query), [query]);

@@ -2085,8 +2085,9 @@ export const SettingsSearchCopy = localized({
   /** What became of it, by its state. */
   computerOpened: {
     opening: (computer: string) => `Opening on ${computer}…`,
-    opened: (computer: string) => `Open on ${computer} now`,
+    opened: (computer: string) => `Opened on ${computer}`,
     unreached: (computer: string) => `Couldn't reach ${computer}. Try again in a moment.`,
+    old: (computer: string) => `Update Ghostex on ${computer} to open this page from here.`,
     closed: (computer: string) => `Couldn't open it. Is the Ghostex app open on ${computer}?`,
   },
   showMore: (count: number) => `Show ${count} more`,

@@ -1878,6 +1878,7 @@ export function searchSettings(
   pages: readonly SettingsPageId[],
   sidebarView: SidebarOrganization['sidebarView'],
   advanced = false,
+  terminalView = false,
 ): SettingsSearchResult[] {
   const trimmed = searchTrim(query);
   if (trimmed === '') return [];
@@ -1898,6 +1899,8 @@ export function searchSettings(
 
   SETTINGS_SEARCH_ENTRIES.forEach((entry, index) => {
     if (!advanced && entry.catalog === 'chatQueueWhileWorking') return;
+    // Only on the Chat page while a saved Terminal choice stands (CDXC:SessionChat 2026-11-24 in ChatPage.tsx).
+    if (!terminalView && entry.catalog === 'preferredAgentInterface') return;
     const pageOrder = order.get(SUB_PAGE_PARENT[entry.page] ?? entry.page);
     if (pageOrder === undefined) return;
     const { titles, names, prose } = entryTexts(entry);

@@ -1,7 +1,8 @@
 /**
  * Settings search › Only on the computer: what the search finds that this phone cannot change, each with where it is
  * (computerOnlySettings.ts, which holds the decision). While the computer is connected a row opens that page in Ghostex
- * there; otherwise, or when its Ghostex can't be asked to, the row only says where it is.
+ * there; otherwise the row only says where it is. A page its Ghostex can't open for a phone yet (a page missing from an older
+ * `SETTINGS_MODAL_TABS`, packages/gx-core/src/renderer_commands/verbs.rs) says so when tapped.
  */
 
 import { useState } from 'react';
@@ -16,11 +17,12 @@ import { useSettingsComputer } from '../../../settings/settingsComputer';
 import { LinkRow, SectionHeader, SettingsGroup, useRowStyle, useSettingsStyles } from '../SettingsControls';
 import type { ComputerOnlySetting } from './computerOnlySettings';
 
-const CALL_TIMEOUT_MS = 10_000;
+/** Over the 15 seconds the computer gives its window to answer. */
+const CALL_TIMEOUT_MS = 20_000;
 /** How many show before "Show more": the phone's own settings are what most searches are for. */
 const FIRST = 6;
 
-type Opened = { key: string; state: 'opening' | 'opened' | 'unreached' | 'closed' };
+type Opened = { key: string; state: 'opening' | 'opened' | 'unreached' | 'old' | 'closed' };
 
 function OpenRow({
   setting,
@@ -76,8 +78,6 @@ export function ComputerOnlyResults({ settings }: { settings: readonly ComputerO
   const { machine } = useSettingsComputer();
   const connected = useComputerReachable(machine);
   const [opened, setOpened] = useState<Opened | null>(null);
-  /** A computer that answered it knows no such command or page: its rows only say where the setting is. */
-  const [tooOld, setTooOld] = useState<string | null>(null);
   const [all, setAll] = useState(false);
 
   const open = async (target: MachineRecord, setting: ComputerOnlySetting): Promise<void> => {
@@ -87,22 +87,30 @@ export function ComputerOnlyResults({ settings }: { settings: readonly ComputerO
         'dispatchRendererCommand',
         {
           action: 'openSettings',
-          // A page opens by its id; a row, or a page it does not open by id, is searched for by name there.
-          payload: setting.tab === undefined ? { tab: 'settings', searchQuery: setting.title } : { tab: setting.tab },
+          // Its page, narrowed to the row by the row's name; a page's own entry opens the whole page.
+          payload: setting.key.startsWith('page:')
+            ? { tab: setting.tab }
+            : { tab: setting.tab, searchQuery: setting.title },
         },
         CALL_TIMEOUT_MS,
       )
       .catch(() => null);
-    if (answer === null || answer.error?.code === 'unreachable') setOpened({ key: setting.key, state: 'unreached' });
-    else if (answer.error === null) setOpened({ key: setting.key, state: 'opened' });
-    else if (/^(unsupported|invalid)/iu.test(answer.error.message)) {
-      setTooOld(target.id);
-      setOpened(null);
-    } else setOpened({ key: setting.key, state: 'closed' });
+    // The window's own refusal comes inside an answered call: `{ ok: false, error }`.
+    const result = (answer?.result ?? {}) as { ok?: boolean; error?: string };
+    const refusal = answer?.error?.message ?? (result.ok === false ? (result.error ?? '') : null);
+    const state =
+      answer === null || answer.error?.code === 'unreachable'
+        ? 'unreached'
+        : refusal === null
+          ? 'opened'
+          : /^(unsupported|invalid)/iu.test(refusal)
+            ? 'old'
+            : 'closed';
+    setOpened({ key: setting.key, state });
   };
 
   if (settings.length === 0) return null;
-  const target = machine !== null && connected && tooOld !== machine.id ? machine : null;
+  const target = machine !== null && connected ? machine : null;
   const shown = all ? settings : settings.slice(0, FIRST);
   return (
     <>
