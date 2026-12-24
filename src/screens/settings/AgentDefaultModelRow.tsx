@@ -57,7 +57,7 @@ export function AgentDefaultModelRow({
   const [menu, setMenu] = useState<JsonRecord | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const view = useRef<MenuView>({ query: '', legacyOpen: false });
-  /** What the sheet's rows are picked against: the saved pick, then each change made while it is open. */
+  /** What the sheet's rows are picked against: the saved pick or the usual model, then each change made while open. */
   const current = useRef<Pick>({ model: '', effort: '' });
   /** Only the latest menu read lands. */
   const reads = useRef(0);
@@ -96,7 +96,9 @@ export function AgentDefaultModelRow({
 
   const show = async (): Promise<void> => {
     view.current = { query: '', legacyOpen: false };
-    current.current = { model: values.models[family] ?? '', effort: values.efforts[family] ?? '' };
+    // With nothing saved, the sheet starts on the model the row names, as on the desktop, not on its first one.
+    const usual = agent.models.find((model) => model.label === agent.usualModel)?.value ?? '';
+    current.current = { model: values.models[family] ?? usual, effort: values.efforts[family] ?? '' };
     told.current = null;
     setProblem(null);
     // The sheet closes itself without a menu, so it opens once the first one is in.
