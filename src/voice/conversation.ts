@@ -1670,7 +1670,8 @@ export async function answerStopCard(choice: VoiceStopChoice | null): Promise<vo
   if (card === null || card.stopping !== null || target === null) return;
   if (clipTalkActive()) {
     // The computer answers with `confirmDone`, which takes the card down.
-    if (!clipSend({ type: 'confirm', id: card.id, session: choice?.session ?? null })) notice(VoiceStopCardCopy.failed);
+    const sent = clipSend({ type: 'confirm', id: card.id, session: choice?.session ?? null });
+    set({ stopCard: { ...card, failed: !sent } });
     return;
   }
   const down = (): void => {
@@ -1694,7 +1695,7 @@ export async function answerStopCard(choice: VoiceStopChoice | null): Promise<vo
     return;
   }
   const call = callSeq;
-  set({ stopCard: { ...card, stopping: choice.session } });
+  set({ stopCard: { ...card, stopping: choice.session, failed: false } });
   const stopped = await chatMachineLink(machine)
     .rpc('interruptSessionChat', { projectId: ids.projectId, sessionId: ids.sessionId }, READ_TIMEOUT_MS)
     .then((answer) => answer.error === null)
@@ -1705,8 +1706,7 @@ export async function answerStopCard(choice: VoiceStopChoice | null): Promise<vo
     await tell(`${VoiceStopCardCopy.stopped} “${choice.title}”`);
     return;
   }
-  if (useVoiceStore.getState().stopCard?.id === card.id) set({ stopCard: { ...card, stopping: null } });
-  notice(VoiceStopCardCopy.failed);
+  if (useVoiceStore.getState().stopCard?.id === card.id) set({ stopCard: { ...card, stopping: null, failed: true } });
 }
 
 /** Back to idle once the ended conversation is dismissed. */

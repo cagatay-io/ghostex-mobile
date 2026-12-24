@@ -16,5 +16,5 @@ export const VoiceStopCardCopy = localized({
   stopped: 'I pressed Stop, so this one is stopped now:',
   stopIt: 'Yes, stop this one:',
   leave: 'Leave it running.',
-  failed: "Couldn't stop that chat. Press Stop again, or say yes.",
+  failed: "Couldn't stop that chat.",
 } as const);

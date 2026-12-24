@@ -76,6 +76,7 @@ export function VoiceStopCard() {
           ))}
         </ScrollView>
       )}
+      {card.failed ? <Text style={styles.failed}>{VoiceStopCardCopy.failed}</Text> : null}
       <View style={styles.actions}>
         {one ? stop(card.choices[0]!) : null}
         {cancel}
@@ -105,6 +106,7 @@ const createStyles = (appearance: Appearance) =>
     names: { flex: 1, gap: 2 },
     name: { color: appearance.foreground, fontSize: 16 },
     detail: { color: appearance.muted, fontSize: 14 },
+    failed: { color: appearance.danger, fontSize: 14 },
     actions: { flexDirection: 'row', gap: 10 },
     button: {
       minHeight: 44,

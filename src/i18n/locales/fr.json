@@ -3572,6 +3572,7 @@
  "Couldn't read the recordings": "Impossible de lire les enregistrements",
  "Couldn't restore this chat": "Impossible de restaurer ce chat",
  "Couldn't start the new chat. Try again, or pick a chat below.": "Impossible de démarrer le nouveau chat. Réessayez ou choisissez un chat ci-dessous.",
+ "Couldn't stop that chat.": "Impossible d'arrêter ce chat.",
  "Couldn't transcribe it": "Transcription impossible",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Cela change le nom dans Ghostex. Le dossier sur l'ordinateur garde son nom.",
  "Enter a project name.": "Saisissez un nom de projet.",
@@ -3627,6 +3628,5 @@
  "You dismissed this one before it was transcribed.": "Vous avez écarté celui-ci avant sa transcription.",
  "Your computer keeps your dictations. Add one to see them here.": "Votre ordinateur garde vos dictées. Ajoutez-en un pour les voir ici.",
  "Your next message starts a fresh session.": "Votre prochain message démarre une nouvelle session.",
- "Your recording is in Settings > Voice > Past recordings.": "Votre enregistrement est dans Paramètres > Voix > Enregistrements passés.",
- "Couldn't stop that chat.": "Impossible d'arrêter ce chat."
+ "Your recording is in Settings > Voice > Past recordings.": "Votre enregistrement est dans Paramètres > Voix > Enregistrements passés."
 }

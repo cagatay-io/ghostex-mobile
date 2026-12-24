@@ -3575,6 +3575,7 @@
  "Couldn't read the recordings": "无法读取录音",
  "Couldn't restore this chat": "无法恢复此聊天",
  "Couldn't start the new chat. Try again, or pick a chat below.": "无法启动新聊天。请重试，或选择下面的聊天。",
+ "Couldn't stop that chat.": "无法停止那个聊天。",
  "Couldn't transcribe it": "无法转写",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "这会更改在 Ghostex 中的名称。电脑上的文件夹名称保持不变。",
  "Enter a project name.": "请输入项目名称。",
@@ -3630,6 +3631,5 @@
  "You dismissed this one before it was transcribed.": "你在转写前关闭了这一条。",
  "Your computer keeps your dictations. Add one to see them here.": "你的电脑会保存听写。添加一台即可在此查看。",
  "Your next message starts a fresh session.": "你的下一条消息会开始新的会话。",
- "Your recording is in Settings > Voice > Past recordings.": "你的录音位于 设置 > 语音 > 过往录音。",
- "Couldn't stop that chat.": "无法停止那个聊天。"
+ "Your recording is in Settings > Voice > Past recordings.": "你的录音位于 设置 > 语音 > 过往录音。"
 }

@@ -3575,6 +3575,7 @@
  "Couldn't read the recordings": "Не удалось прочитать записи",
  "Couldn't restore this chat": "Не удалось восстановить этот чат",
  "Couldn't start the new chat. Try again, or pick a chat below.": "Не удалось запустить новый чат. Попробуйте ещё раз или выберите чат ниже.",
+ "Couldn't stop that chat.": "Не удалось остановить этот чат.",
  "Couldn't transcribe it": "Не удалось расшифровать",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Имя изменится в Ghostex. Папка на компьютере сохранит своё имя.",
  "Enter a project name.": "Введите имя проекта.",
@@ -3630,6 +3631,5 @@
  "You dismissed this one before it was transcribed.": "Эта запись была отклонена до расшифровки.",
  "Your computer keeps your dictations. Add one to see them here.": "Ваш компьютер хранит диктовки. Добавьте его, чтобы видеть их здесь.",
  "Your next message starts a fresh session.": "Следующее сообщение начнёт новую сессию.",
- "Your recording is in Settings > Voice > Past recordings.": "Ваша запись — в Настройки > Голос > Прошлые записи.",
- "Couldn't stop that chat.": "Не удалось остановить этот чат."
+ "Your recording is in Settings > Voice > Past recordings.": "Ваша запись — в Настройки > Голос > Прошлые записи."
 }

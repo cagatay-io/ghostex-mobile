@@ -17,6 +17,8 @@ export type VoiceStopCard = {
   choices: VoiceStopChoice[];
   /** The choice whose Stop is under way. */
   stopping: string | null;
+  /** The last press didn't reach the chat: the card says so. */
+  failed: boolean;
 };
 
 /** The card of a `confirm` frame; null for a card about anything but stopping chats, which this phone can't answer. */
@@ -27,7 +29,7 @@ export function parseStopCard(frame: Record<string, unknown>): VoiceStopCard | n
     if (typeof session !== 'string' || session.length === 0 || typeof title !== 'string') return [];
     return [{ session, title, detail: typeof detail === 'string' ? detail : '' }];
   });
-  return choices.length > 0 ? { id: frame.id, choices, stopping: null } : null;
+  return choices.length > 0 ? { id: frame.id, choices, stopping: null, failed: false } : null;
 }
 
 /** The project and chat ids of a choice, and whether they name a chat on another computer than the call's. */
