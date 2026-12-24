@@ -8,8 +8,9 @@
 #
 # The build follows maddada/Ghostex's own release job (.github/workflows/release-gpui-android.yml) and calls its
 # scripts; that repository is checked out at a fixed commit with this app at apps/mobile/app, where its submodule
-# sits in a release. Tool versions are that job's. Two ABIs are built, as for its Play bundle: the emulator needs
-# x86_64, because its ARM translator crashes in the app's Go library (see GHOSTEX_ANDROID_ABIS in that job).
+# sits in a release. Tool versions are that job's, except Java: it is the runner image's own Temurin 17. Two ABIs are
+# built, as for its Play bundle: the emulator needs x86_64, because its ARM translator crashes in the app's Go library
+# (see GHOSTEX_ANDROID_ABIS in that job).
 #
 # It reads two public repositories and Google's public Android packages: no secret, no cache, no artifact, no
 # release. The app is signed with a key made on the runner and lost with it, so the APK cannot update an installed
@@ -44,7 +45,7 @@ jobs:
     timeout-minutes: 120
     env:
       # maddada/Ghostex, the commit whose release scripts, Go bridge and chat core are used.
-      GHOSTEX_REF: 9fde789272ac2e6788810a1a6eb39d0554595e47
+      GHOSTEX_REF: 28505efb3ed95e2cad1db5fc80f21c59fda01bf1
       # The app commit to build: the pushed one. For a comparison, name an earlier commit of this branch's history.
       APP_REF: ${{ github.sha }}
       HALF: ${{ matrix.half }}
@@ -115,11 +116,31 @@ jobs:
           node-version: 24.24.0
           package-manager-cache: false
 
-      - name: "Setup: JDK"
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17.0.19+10'
+      # Java comes from the runner image and from nowhere else. actions/setup-java would ask Adoptium's download service
+      # whenever the image lacks the version it is told, and Gradle would fetch a missing JDK 17 by itself; that service
+      # is not used here because of a security incident there. The image checked for this is pinned: on any other one
+      # this step stops, until its Java has been looked at and RUNNER_IMAGE is changed.
+      - name: "Setup: Java 17 from the runner image"
+        shell: bash
+        env:
+          RUNNER_IMAGE: 20261129.29.1
+        run: |
+          set -euo pipefail
+          if [[ "${ImageVersion:-}" != "$RUNNER_IMAGE" ]]; then
+            echo "::error::The runner image is '${ImageVersion:-unknown}', not $RUNNER_IMAGE. Its Java has not been looked at, so nothing is built."
+            exit 1
+          fi
+          JDK="${JAVA_HOME_17_X64:-}"
+          if [[ -z "$JDK" || ! -x "$JDK/bin/java" || ! -x "$JDK/bin/javac" || ! -x "$JDK/bin/keytool" ]]; then
+            echo "::error::The runner image has no JDK 17 at JAVA_HOME_17_X64 ('$JDK'), so nothing is built."
+            exit 1
+          fi
+          "$JDK/bin/java" -version 2>&1 | tee "$RUNNER_TEMP/java-version.txt"
+          grep -qE 'version "17\.' "$RUNNER_TEMP/java-version.txt"
+          echo "JAVA_HOME=$JDK" >>"$GITHUB_ENV"
+          echo "$JDK/bin" >>"$GITHUB_PATH"
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.java.installations.auto-download=false" >>"$HOME/.gradle/gradle.properties"
 
       # No `shell: bash` here: it would turn on pipefail, and `yes` always ends with a broken pipe.
       - name: "Setup: Android SDK, build-tools and NDK"
