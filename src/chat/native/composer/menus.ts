@@ -382,9 +382,7 @@ const CHAT_MENU_MAKE: SessionMenuMake<MenuRow> = {
  */
 const FOUR_TILE_MAKE: SessionMenuMake<MenuRow> = {
   ...CHAT_MENU_MAKE,
-  tiles: (tiles) => ({
-    tiles: [...tiles, ...Array.from({ length: GRID_COLUMNS - tiles.length }, () => ({ empty: true }))],
-  }),
+  tiles: (tiles) => ({ tiles, pad: GRID_COLUMNS - tiles.length }),
 };
 
 /**

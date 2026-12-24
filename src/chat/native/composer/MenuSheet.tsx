@@ -6,7 +6,7 @@
  * agent mark), a `command` to run, `children` for a submenu (a pushed page here), the two
  * panel rows `accounts` (the Accounts & limits panel) and `context` (the context window panel), and `tiles`, the quick
  * row of the one session menu (session-menu/layout.ts): its rows side by side, each an icon over a label of up to two
- * lines (its `tileLabel` where it has one) or, with `empty`, a free place, and `grid` (with its `group` name), a heading over tiles four to a row (the phone chat's More). A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
+ * lines (its `tileLabel` where it has one), then `pad` empty places, and `grid` (with its `group` name), a heading over tiles four to a row (the phone chat's More). A row may also carry `iconColor` (a tag's colour), and an icon id this file has no glyph for is drawn from the
  * session menus' shared map (session-menu/glyphs.tsx). A row with `confirm` asks "Are you sure?" in its own place
  * before its command runs (components/common/confirmInPlace.ts): the first tap changes its label and keeps the sheet
  * open.
@@ -19,7 +19,7 @@ import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { AccountsPanel } from './AccountsPanel';
 import { ContextPanel } from './ContextPanel';
 import { Glyph, hasGlyph, type GlyphName } from './icons';
-import { arr, isTrue, obj, str } from './json';
+import { arr, isTrue, num, obj, str } from './json';
 import { themedStyles, useTranscriptTheme, type TranscriptTheme } from '../transcript/theme';
 import { Sheet } from './Sheet';
 import { sessionMenuIcon } from '../../../session-menu/glyphs';
@@ -365,7 +365,9 @@ export function MenuRowView({
   const styles = useStyles();
   const P = useTranscriptTheme();
   if (isTrue(row, 'separator')) return <View style={styles.separator} />;
-  if (Array.isArray(row.tiles)) return <MenuTilesView tiles={rowsOf(row.tiles)} onRun={onRun} onOpen={onOpen} />;
+  if (Array.isArray(row.tiles)) {
+    return <MenuTilesView tiles={rowsOf(row.tiles)} onRun={onRun} onOpen={onOpen} pad={num(row, 'pad') ?? 0} />;
+  }
   if (Array.isArray(row.grid)) {
     return (
       <View>
@@ -503,14 +505,17 @@ function MenuTilesView({
   onRun,
   onOpen,
   columns,
+  pad,
 }: {
   tiles: MenuRow[];
   onRun: (command: MenuRow, keepOpen: boolean) => void;
   onOpen: (page: Page) => void;
   columns?: number;
+  /** The quick row's empty places; a grid works out its own. */
+  pad?: number;
 }) {
   const styles = useStyles();
-  if (columns === undefined) return <MenuTilesRow tiles={tiles} onRun={onRun} onOpen={onOpen} />;
+  if (columns === undefined) return <MenuTilesRow tiles={tiles} onRun={onRun} onOpen={onOpen} pad={pad} />;
   const lines: MenuRow[][] = [];
   for (let start = 0; start < tiles.length; start += columns) lines.push(tiles.slice(start, start + columns));
   return (
@@ -531,7 +536,7 @@ function MenuTilesRow({
   tiles: MenuRow[];
   onRun: (command: MenuRow, keepOpen: boolean) => void;
   onOpen: (page: Page) => void;
-  /** Empty places after the tiles, so a grid's short last row keeps its tiles' width. */
+  /** Empty places after the tiles, so a short row keeps its tiles' width. */
   pad?: number;
 }) {
   const styles = useStyles();
@@ -551,7 +556,6 @@ function MenuTilesRow({
         const icon =
           menuRowSharedIcon(tile, glyph, P.primary, 18) ??
           (glyph !== null ? <Glyph name={glyph} size={18} color={P.primary} /> : null);
-        if (isTrue(tile, 'empty')) return <View key={`empty:${index}`} style={styles.tileSpacer} />;
         return (
           <Pressable
             key={`${index}:${label}`}
