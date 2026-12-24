@@ -50,6 +50,14 @@ export const useInboxStore = create<InboxState>()(() => ({ projects: {}, leaving
 /** Answers come back out of order: only one asked for after the last one kept is kept. */
 let calls = 0;
 const kept = new Map<string, number>();
+/** The number of the last call made to each computer (`update`). */
+const started = new Map<string, number>();
+
+function nextCall(machineId: string): number {
+  calls += 1;
+  started.set(machineId, calls);
+  return calls;
+}
 
 function keep(machineId: string, call: number, projects: readonly InboxProject[] | null): void {
   if ((kept.get(machineId) ?? 0) > call) return;
@@ -78,7 +86,7 @@ async function ask(machineId: string, method: 'readInbox' | 'updateInbox', param
 
 /** Reads one computer's Inbox again; `fresh` has it look at its chats first, for something that just happened there. */
 export async function refreshInbox(machineId: string, fresh = false): Promise<void> {
-  const call = ++calls;
+  const call = nextCall(machineId);
   try {
     const answer = await ask(machineId, 'readInbox', { fresh });
     if (answer.ok) keep(machineId, call, parseInbox(machineId, answer.result));
@@ -96,12 +104,15 @@ export async function refreshEveryInbox(): Promise<void> {
 onInboxChanged((machineId) => void refreshInbox(machineId));
 
 async function update(machineId: string, params: unknown, failed: string): Promise<boolean> {
-  const call = ++calls;
+  const call = nextCall(machineId);
   let words: string = InboxCopy.unreachable;
   try {
     const answer = await ask(machineId, 'updateInbox', params);
     if (answer.ok) {
       keep(machineId, call, parseInbox(machineId, answer.result));
+      // A list asked for while the change was on its way counts as the newer one and can still be from before it: read
+      // once more, or an item just answered would be back for a moment.
+      if ((started.get(machineId) ?? 0) > call) await refreshInbox(machineId);
       return true;
     }
     words = answer.message || words;
