@@ -124,11 +124,11 @@ export default function TerminalBottomBar({
   keyboardDisabled = false,
 }: TerminalBottomBarProps) {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  // Dictate's Set up Hex: Settings › Voice on this terminal's computer, as the chat box's does.
+  // Dictate's Set up Hex: Settings › Dictation on this terminal's computer, as the chat box's does.
   const openVoiceSettings = useCallback((): void => {
     if (machine === null) return;
     pickSettingsComputer(machine.id);
-    navigation.navigate('SettingsPage', { page: 'voice' });
+    navigation.navigate('SettingsPage', { page: 'dictation' });
   }, [machine, navigation]);
   const sessionRef = useRef(sessionKey);
   sessionRef.current = sessionKey;

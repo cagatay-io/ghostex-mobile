@@ -1,6 +1,6 @@
 /**
- * Settings › Voice › Language: the language Dictate listens for on the computer picked in
- * Settings › Voice ("auto" lets the recognizer tell). With a local model, the languages it doesn't
+ * Settings › Dictation › Language: the language Dictate listens for on the computer picked in
+ * Settings › Dictation ("auto" lets the recognizer tell). With a local model, the languages it doesn't
  * know say so.
  */
 
@@ -14,7 +14,7 @@ import { useSettingsComputer } from '../../settings/settingsComputer';
 import { changeDictate, useDictateStore } from '../../voice/dictateSettings';
 import { SettingsSection } from './SectionBoundary';
 import { openAddComputer } from './openAddComputer';
-import { ChoiceRow, NoticeCard, SectionHeader, SettingsGroup, SettingsScreenLayout } from './SettingsControls';
+import { ChoiceRow, NoticeCard, SettingsGroup, SettingsScreenLayout } from './SettingsControls';
 import { computerName } from './voiceComputer';
 
 export default function DictateLanguagePage() {
@@ -23,7 +23,7 @@ export default function DictateLanguagePage() {
   const overview = useDictateStore((state) =>
     machine !== null && state.loadedFor === machine.id ? state.overview : null,
   );
-  // Only a failed language change belongs here; another setting's shows on Settings › Voice.
+  // Only a failed language change belongs here; another setting's shows on Settings › Dictation.
   const problem = useDictateStore((state) => (state.failedChange === 'language' ? state.problem : null));
   // The language last tapped: a failed change shows in its row.
   const [tried, setTried] = useState<string | null>(null);
@@ -42,8 +42,8 @@ export default function DictateLanguagePage() {
           <NoticeCard
             icon="microphone"
             title="Languages not read yet"
-            detail={`Settings › Computer › Voice reads the languages from ${computerName(machine)}. Open it first, then come back.`}
-            action={{ label: 'Open Voice', onPress: () => navigation.navigate('SettingsPage', { page: 'voice' }) }}
+            detail={`Settings › Computer › Dictation reads the languages from ${computerName(machine)}. Open it first, then come back.`}
+            action={{ label: 'Open Dictation', onPress: () => navigation.navigate('SettingsPage', { page: 'dictation' }) }}
           />
         )}
       </SettingsScreenLayout>
@@ -58,7 +58,7 @@ export default function DictateLanguagePage() {
     });
   };
 
-  // In the tapped language's row, else the picked one's (a change made on Settings › Voice).
+  // In the tapped language's row, else the picked one's (a change made on Settings › Dictation).
   const problemRow =
     problem === null
       ? null

@@ -28,7 +28,8 @@ import {
   useMachinesStore,
   type MachineRecord,
 } from '../machines/store';
-import { useAppearance, type Appearance } from '../theme/useAppearance';
+import { pickSettingsComputer } from '../settings/settingsComputer';
+import { useAppearance } from '../theme/useAppearance';
 import {
   deleteMediaItem,
   estimateVideoCost,
@@ -58,6 +59,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
     text: appearance.foreground,
     textMuted: appearance.muted,
     accent: appearance.accent,
+    accentForeground: appearance.accentForeground,
   };
   const machines = useMachinesStore((s) => s.machines);
   const enabled = useMemo(() => machines.filter(isMachineEnabled), [machines]);
@@ -246,7 +248,11 @@ export default function MediaGenScreen({ navigation, route }: Props) {
             )}
             <Pressable
               style={s.smallBtn}
-              onPress={() => navigation.navigate('SettingsPage', { page: 'mediaGen' })}
+              onPress={() => {
+                // Settings opens on the computer whose gallery this is.
+                pickSettingsComputer(machine.id);
+                navigation.navigate('SettingsPage', { page: 'mediaGen' });
+              }}
             >
               <Text style={s.smallBtnText}>Settings</Text>
             </Pressable>
@@ -368,7 +374,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
               onPress={() => handleGenerate(false)}
             >
               {generating ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={appearance.accentForeground} />
               ) : (
                 <Text style={s.primaryBtnText}>Generate</Text>
               )}
@@ -530,6 +536,7 @@ function makeStyles(palette: {
   text: string;
   textMuted: string;
   accent: string;
+  accentForeground: string;
 }) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: palette.background },
@@ -605,7 +612,7 @@ function makeStyles(palette: {
       alignItems: 'center',
     },
     disabledBtn: { opacity: 0.5 },
-    primaryBtnText: { color: '#fff', fontSize: 13.5, fontWeight: '600' },
+    primaryBtnText: { color: palette.accentForeground, fontSize: 13.5, fontWeight: '600' },
     note: { fontSize: 12.5, color: palette.textMuted },
     errCard: {
       padding: 10,

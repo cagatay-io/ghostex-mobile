@@ -1,5 +1,5 @@
 /**
- * Settings › Voice's provider and API key for the voice agent on the picked computer (voice/voiceAgentKey.ts): the
+ * Settings › Voice Agent's provider and API key for the voice agent on the picked computer (voice/voiceAgentKey.ts): the
  * provider calls use, and its key, pasted once in a secure dialog and sealed on that computer, or OpenAI's "Use my
  * ChatGPT sign-in" when Codex is signed in there. The desktop's Settings › Voice Agent does the same with that
  * machine picked. A key is never shown again; the rows say only whether one is saved.

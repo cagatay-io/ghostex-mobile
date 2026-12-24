@@ -13,14 +13,10 @@ import {
   SCROLLBACK_ROWS_MIN,
   SCROLLBACK_ROWS_STEP,
   SESSION_CHAT_TRANSCRIPT_WIDTH_PERCENT_STEP,
-  SIDEBAR_SURFACE_OPACITY_MAX,
-  SIDEBAR_SURFACE_OPACITY_MIN,
   useSettingsStore,
   type BellBehavior,
 } from '../../settings/store';
-import { overallPreset } from '../../settings/experience';
-import { editSyncedEntry } from '../../settingsSync/settingsSync';
-import { QUEUE_WHILE_WORKING_KEY, queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
+import { useIsTablet } from '../../chat/native/transcript/rowWidth';
 import { MAX_WARM_SESSIONS } from '../../terminal/sessions';
 import { warmTerminalsFor } from '../../terminal/warmBudget';
 import { foldDivisionsSummary } from '../../components/common/verticalBar/layout';
@@ -33,13 +29,11 @@ import {
   Caption,
   PickerRow,
   SectionHeader,
-  SettingBoolChoice,
   SettingsGroup,
   SettingsScreenLayout,
   SettingsSlider,
   SettingToggle,
   StepperRow,
-  ToggleRow,
   ValueRow,
 } from './SettingsControls';
 
@@ -86,11 +80,7 @@ function PaneLayoutDebugRow() {
 const LEGACY_TERMINAL_TOGGLES: { key: BooleanSettingKey; label: string; iosNote?: string }[] = [
   { key: 'autoScroll', label: 'Auto scroll' },
   { key: 'softKeyboardEnabled', label: 'Soft keyboard', iosNote: AdvancedSettingsCopy.softKeyboardIosNote },
-  { key: 'refreshButtonVisible', label: 'Show refresh button' },
-  { key: 'fileUploadButtonVisible', label: 'Show file upload button' },
-  { key: 'keyboardButtonVisible', label: 'Show keyboard button' },
   { key: 'hideKeyboardOnStartup', label: 'Hide keyboard on startup' },
-  { key: 'openUrlsOnTap', label: 'Open URLs on tap' },
 ];
 
 const CURSOR_STYLE_ROWS: { value: CursorStyle; label: string }[] = [
@@ -113,7 +103,9 @@ export default function AdvancedPage() {
   const settings = useSettingsStore((state) => state.settings);
   const setSetting = useSettingsStore((state) => state.setSetting);
 
-  const queues = useSyncedEntriesStore(queueWhileWorking);
+  const tablet = useIsTablet();
+  // A width set on a phone stays changeable there.
+  const showTranscriptWidth = tablet || settings.sessionChatCustomTranscriptWidthEnabled;
   const stepKeepAliveInterval = (delta: number): void => {
     const next = Math.min(
       KEEP_ALIVE_INTERVAL_MAX_SEC,
@@ -178,35 +170,12 @@ export default function AdvancedPage() {
           />
         </SettingsGroup>
       </SettingsSection>
-      {overallPreset(settings) === 'advanced' ? (
-        <SettingsSection name="settings:advanced:chat">
-          <SectionHeader title="Chat" />
-          <SettingsGroup>
-            <ToggleRow
-              label="Queue while working"
-              help={[
-                'While the agent works, Send saves your message for its next turn. Hold the clock and choose Send now to send it right away.',
-                'Syncs with your computers.',
-              ]}
-              value={queues}
-              onValueChange={(on) => void editSyncedEntry(QUEUE_WHILE_WORKING_KEY, on)}
-            />
-          </SettingsGroup>
-        </SettingsSection>
-      ) : null}
+      {/* CDXC:Settings 2026-12-24 DECISION: User (phone Settings page 2), of "Shown only on tablets. A phone screen has no spare width." */}
+      {showTranscriptWidth ? (
       <SettingsSection name="settings:advanced:chat-transcript">
         <SectionHeader title="Chat transcript" />
         {/* CDXC:Settings 2026-11-02 SEE-ALSO: the user's words (an Advanced row) are in the desktop's packages/settings-catalog/src/general/chat.rs. */}
         <SettingsGroup>
-          <SettingBoolChoice
-            settingKey="sessionChatDetailedView"
-            label="New chats open in"
-            help="Detailed view shows the work under each reply. In a chat, More actions › View changes it for that chat."
-            choices={[
-              ['Normal view', false],
-              ['Detailed view', true],
-            ]}
-          />
           <SettingToggle
             settingKey="sessionChatCustomTranscriptWidthEnabled"
             label="Custom Transcript Width"
@@ -226,22 +195,7 @@ export default function AdvancedPage() {
           ) : null}
         </SettingsGroup>
       </SettingsSection>
-      <SettingsSection name="settings:advanced:sessions-list">
-        <SectionHeader title="Sessions list" />
-        <SettingsGroup>
-          <SettingsSlider
-            label="Sidebar groups opacity"
-            maximumValue={SIDEBAR_SURFACE_OPACITY_MAX}
-            minimumValue={SIDEBAR_SURFACE_OPACITY_MIN}
-            step={1}
-            value={settings.sidebarGroupsOpacityPercent}
-            valueLabel={`${settings.sidebarGroupsOpacityPercent}%`}
-            onValueChange={(value) => setSetting('sidebarGroupsOpacityPercent', value)}
-          />
-          {/* CDXC:Coordinators 2026-11-15 DECISION (issue #618, Q3275): coordinators stand apart without bold; bold is opt-in. */}
-          <SettingToggle settingKey="sessionsBoldCoordinatorTitle" label="Bold coordinator title" />
-        </SettingsGroup>
-      </SettingsSection>
+      ) : null}
       <SettingsSection name="settings:advanced:ssh-connection">
         <SectionHeader title="SSH connection" />
         <SettingsGroup>

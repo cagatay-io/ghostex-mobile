@@ -5,7 +5,7 @@ import { SessionGroupsCopy } from '../../copy';
 import type { RootStackParamList } from '../../navigation/types';
 import { useInventoryStore } from '../../inventory/store';
 import { machineNameById, useMachinesStore } from '../../machines/store';
-import { useSettingsStore } from '../../settings/store';
+import { SIDEBAR_SURFACE_OPACITY_MAX, SIDEBAR_SURFACE_OPACITY_MIN, useSettingsStore } from '../../settings/store';
 import { setGroupSessionsByTags } from '../../settingsSync/groupingSwitch';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
 import {
@@ -24,6 +24,8 @@ import {
   SegmentedRow,
   SettingsGroup,
   SettingsScreenLayout,
+  SettingsSlider,
+  SettingToggle,
   ToggleRow,
 } from './SettingsControls';
 import { FromPrimaryLine } from './FromPrimaryLine';
@@ -57,7 +59,7 @@ const PROJECT_SESSION_ORDER_OPTIONS: { value: SidebarOrganization['projectSessio
 /**
  * Settings › Sessions: the desktop's Sidebar organization settings, under the desktop's names and in its
  * sections (packages/settings-catalog general/sidebar.rs, layout.rs), synced with the computers
- * (settingsSync/sidebarOrganization.ts). How the list looks stays the phone's own (Theme, Advanced).
+ * (settingsSync/sidebarOrganization.ts). How the list looks stays the phone's own (Themes, and On this phone here).
  */
 export default function SessionsListPage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -76,6 +78,7 @@ export default function SessionsListPage() {
   );
   const carrying = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
   const oneLineCards = useSettingsStore((state) => state.settings.sessionsUnifiedOneLineCards);
+  const groupsOpacity = useSettingsStore((state) => state.settings.sidebarGroupsOpacityPercent);
   const setSetting = useSettingsStore((state) => state.setSetting);
   const unified = organization.sidebarView === 'unified';
   const toggle = (key: keyof SidebarOrganization, label: string, help?: string, dependent?: boolean) => (
@@ -255,6 +258,23 @@ export default function SessionsListPage() {
           grouping={unified && organization.groupSessionsByTags}
         />
       ) : null}
+      {/* CDXC:Settings 2026-12-24 DECISION: User (phone Settings page 2), of "From Advanced to here, since they change how this list looks." */}
+      <SettingsSection name="settings:sessions-list:looks">
+        <SectionHeader title="On this phone" />
+        <SettingsGroup>
+          {/* CDXC:Coordinators 2026-11-15 DECISION (issue #618, Q3275): coordinators stand apart without bold; bold is opt-in. */}
+          <SettingToggle settingKey="sessionsBoldCoordinatorTitle" label="Bold coordinator title" />
+          <SettingsSlider
+            label="Sidebar groups opacity"
+            maximumValue={SIDEBAR_SURFACE_OPACITY_MAX}
+            minimumValue={SIDEBAR_SURFACE_OPACITY_MIN}
+            step={1}
+            value={groupsOpacity}
+            valueLabel={`${groupsOpacity}%`}
+            onValueChange={(value) => setSetting('sidebarGroupsOpacityPercent', value)}
+          />
+        </SettingsGroup>
+      </SettingsSection>
       <SettingsSection name="settings:sessions-list:sync">
         {!carrying ? (
           <NoticeCard

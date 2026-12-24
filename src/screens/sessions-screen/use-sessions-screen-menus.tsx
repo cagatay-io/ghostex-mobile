@@ -1164,7 +1164,7 @@ export function useSessionsScreenMenus({
      * User (Q5282 A): No project's menu is New Chat and Hide only (gx-core sidebar_menu/project.rs). The phone hides
      * no project, so it keeps New Chat alone.
      * CDXC:Projects 2026-12-15 DECISION: User (Q1605 notes): No project's menu also has Configure, which opens the
-     * folder its chats start in; on the phone that field is on Settings › Agents (screens/settings/NoProjectFolderRows.tsx).
+     * folder its chats start in; that field is on the computer only (screens/settings/search/computerOnlySettings.ts).
      */
     if (header.isNoProject === true) {
       return {

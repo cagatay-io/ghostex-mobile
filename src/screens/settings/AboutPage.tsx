@@ -1,11 +1,12 @@
 /**
- * Settings › Privacy & Analytics: dedicated privacy disclosure, synced `analyticsEnabled` toggle,
- * "Never sent" pill badges, live `/api/telemetryPreview` JSON inspector (with graceful fallback
- * for offline or older `gxserver` builds), and GitHub `ANALYTICS.md` link.
+ * Settings › About: usage analytics (the switch, what is never sent, and what a computer sends, read from its
+ * `/api/telemetryPreview`), starring Ghostex, and the licences of what the app is built from.
  *
- * Strictly JS-only (OTA-safe) and synced with the connected computer's `analyticsEnabled` setting.
+ * CDXC:Settings 2026-12-24 DECISION: User (phone Settings page 2) picked "One About page at the end of the list" for Privacy & Analytics, Licences and Star Ghostex on GitHub, and "Its own row on the first screen" for Broadcast mode (BroadcastPage.tsx), which was on Privacy & Analytics.
  */
 
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -24,20 +25,16 @@ import {
 } from '../../analytics/privacy';
 import { clearPendingOnboardingSteps } from '../../analytics/onboarding';
 import { Glyph } from '../../chat/native/cards/icons';
+import { LicencesCopy } from '../../copy';
 import { machineDisplayLabel, machineName } from '../../machines/store';
 import { useSettingsStore } from '../../settings/store';
-import {
-  broadcastAutoOriginLabel,
-  setBroadcastModeByHand,
-  useBroadcastAutoOn,
-  useBroadcastMode,
-  useBroadcastModeAuto,
-} from '../../settingsSync/broadcastMode';
 import { useSettingsComputer } from '../../settings/settingsComputer';
 import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import type { RootStackParamList } from '../../navigation/types';
 import { SettingsSection } from './SectionBoundary';
+import { StarRequestRows } from './StarRequestRows';
 import {
   Caption,
   LinkRow,
@@ -48,12 +45,6 @@ import {
   useSettingsStyles,
 } from './SettingsControls';
 import { Masked } from '../../broadcast/Masked';
-
-/** Android tells apps about a screen recording from version 15 on; before that only a mirrored screen is seen. */
-const BROADCAST_AUTO_CAPTION =
-  Platform.OS === 'android' && Number(Platform.Version) < 35
-    ? 'Turns on automatically while this phone mirrors its screen. Turn it on yourself before you record: this Android version does not tell apps about a recording.'
-    : 'Turns on automatically while this phone records or mirrors its screen.';
 
 type SyncedSettingState = { kind: 'loading' } | ReadAnalyticsSettingResult;
 type PreviewState = { kind: 'idle' } | { kind: 'loading' } | TelemetryPreviewResult;
@@ -77,15 +68,11 @@ function statusReasonLabel(reason: string | null): string | null {
   }
 }
 
-export default function PrivacyAnalyticsPage() {
+export default function AboutPage() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { machine } = useSettingsComputer();
   const localEnabled = useSettingsStore((state) => state.settings.analyticsEnabled);
-  const settingsSyncThroughPhone = useSettingsStore((state) => state.settings.settingsSyncThroughPhone);
   const setSetting = useSettingsStore((state) => state.setSetting);
-  const broadcastMode = useBroadcastMode();
-  const broadcastModeAuto = useBroadcastModeAuto();
-  const broadcastAutoOn = useBroadcastAutoOn();
-  const broadcastAutoLabel = broadcastAutoOriginLabel(broadcastModeAuto);
 
   const [remoteState, setRemoteState] = useState<SyncedSettingState>({ kind: 'loading' });
   const [syncNotice, setSyncNotice] = useState<{ tone: 'info' | 'error'; title: string; detail: string } | null>(null);
@@ -106,7 +93,7 @@ export default function PrivacyAnalyticsPage() {
 
   const loadRemoteSetting = useCallback(() => {
     if (machine === null) {
-      setRemoteState({ kind: 'offline', message: 'Pair a computer to sync this setting with Ghostex on desktop.' });
+      setRemoteState({ kind: 'offline', message: 'Add a computer to keep this switch the same there.' });
       return () => undefined;
     }
     let live = true;
@@ -138,7 +125,7 @@ export default function PrivacyAnalyticsPage() {
     if (machine === null) {
       setPreviewState({
         kind: 'offline',
-        message: 'Connect a computer to inspect its live JSON payload.',
+        message: 'Connect a computer to see what it sends.',
       });
       return;
     }
@@ -207,26 +194,7 @@ export default function PrivacyAnalyticsPage() {
 
   return (
     <SettingsScreenLayout>
-      {/* CDXC:ScreenshotMode SEE-ALSO: src/settingsSync/broadcastMode.ts */}
-      <SettingsSection name="settings:privacy:broadcast">
-        <SectionHeader title="Broadcast mode" />
-        <ToggleRow
-          label="Broadcast mode"
-          help={[
-            'Hides emails, names, computer addresses, keys, codes, Find results, terminals and web previews while you stream or record. Syncs with your computers.',
-            'Passwords that look like words, text inside pictures, and other apps can still show. To see a hidden value, turn Broadcast mode off.',
-          ]}
-          value={broadcastMode}
-          onValueChange={(next) => void setBroadcastModeByHand(next)}
-        />
-        {broadcastAutoOn ? <Caption>{BROADCAST_AUTO_CAPTION}</Caption> : null}
-        {broadcastMode && broadcastAutoLabel !== null ? <Caption>{broadcastAutoLabel}</Caption> : null}
-        {!settingsSyncThroughPhone ? (
-          <Caption>Settings Sync through this phone is off, so this switch applies to this phone only.</Caption>
-        ) : null}
-      </SettingsSection>
-
-      <SettingsSection name="settings:privacy:analytics">
+      <SettingsSection name="settings:about:analytics">
         <SectionHeader title="Usage analytics" />
 
         {/* A computer too old to keep the switch in step, and a sync that failed, are about this switch: their cards
@@ -279,7 +247,7 @@ export default function PrivacyAnalyticsPage() {
         ) : null}
       </SettingsSection>
 
-      <SettingsSection name="settings:privacy:never-sent">
+      <SettingsSection name="settings:about:never-sent">
         <SectionHeader
           title="Never sent"
           help="Every event uses a random ID for this install and a fixed list of fields, which you can read in Ghostex's open-source server code."
@@ -305,11 +273,11 @@ export default function PrivacyAnalyticsPage() {
         </View>
       </SettingsSection>
 
-      <SettingsSection name="settings:privacy:preview">
-        <SectionHeader title="Inspect what's sent" />
+      <SettingsSection name="settings:about:preview">
+        <SectionHeader title="What's sent" />
         <SettingsGroup>
           <LinkRow title="View what's sent" expanded={previewOpen} onPress={handleTogglePreview} />
-          <LinkRow title="Read ANALYTICS.md on GitHub" external onPress={handleOpenDocs} />
+          <LinkRow title="Read the full list on GitHub" external onPress={handleOpenDocs} />
         </SettingsGroup>
 
         {previewOpen ? (
@@ -318,7 +286,7 @@ export default function PrivacyAnalyticsPage() {
               <View style={styles.loadingRow}>
                 <ActivityIndicator color={appearance.mutedGlyph} />
                 <Text style={settingsStyles.linkDescription}>
-                  Loading live payload from {computerLabel ?? 'your computer'}…
+                  Reading what {computerLabel ?? 'your computer'} sends…
                 </Text>
               </View>
             ) : null}
@@ -327,9 +295,9 @@ export default function PrivacyAnalyticsPage() {
               <>
                 <View style={styles.previewHeader}>
                   <View style={styles.previewHeaderText}>
-                    <Text style={settingsStyles.linkTitle}>Live payload preview</Text>
+                    <Text style={settingsStyles.linkTitle}>What it sends</Text>
                     <Text style={settingsStyles.linkDescription}>
-                      {statusReasonLabel(previewState.statusReason) ?? 'Read-only preview from /api/telemetryPreview'}
+                      {statusReasonLabel(previewState.statusReason) ?? 'Looking at it sends nothing.'}
                     </Text>
                   </View>
                 </View>
@@ -351,7 +319,7 @@ export default function PrivacyAnalyticsPage() {
                 <View style={styles.previewActions}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={copiedJson ? 'JSON copied' : 'Copy JSON'}
+                    accessibilityLabel={copiedJson ? 'Copied' : 'Copy'}
                     onPress={() => handleCopyJson(previewState.formattedJson)}
                     style={({ pressed }) => [
                       styles.actionButton,
@@ -361,7 +329,7 @@ export default function PrivacyAnalyticsPage() {
                     ]}
                   >
                     <Glyph name={copiedJson ? 'check' : 'copy'} size={15} color={appearance.foreground} />
-                    <Text style={settingsStyles.cardLabel}>{copiedJson ? 'Copied' : 'Copy JSON'}</Text>
+                    <Text style={settingsStyles.cardLabel}>{copiedJson ? 'Copied' : 'Copy'}</Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -383,16 +351,14 @@ export default function PrivacyAnalyticsPage() {
 
             {previewState.kind === 'unsupported' || previewState.kind === 'offline' ? (
               <>
-                <Text style={settingsStyles.linkTitle}>Plain-English summary</Text>
+                <Text style={settingsStyles.linkTitle}>What a computer sends</Text>
                 <Text style={[styles.disclosureBody, { color: appearance.muted }]}>
                   <Masked text={previewState.message} />
                 </Text>
                 <Text style={[styles.disclosureBody, { color: appearance.muted }]}>
-                  When analytics is on, your computer sends a random per-install UUIDv4, OS and architecture, Ghostex
-                  version, and anonymous feature and screen counts (never prompts, code, file paths, emails, login
-                  files, custom CLI/tool names, or raw IPs). When turned off, it sends at most 1 anonymous weekly active
-                  count (random install ID + analytics_enabled: false, zero other properties) only when used that week,
-                  and DO_NOT_TRACK=1 or --no-analytics stops even that completely.
+                  When usage analytics is on, your computer sends a random ID for this install, its system, the Ghostex
+                  version, and anonymous counts of the features and screens you use. When it is off, it sends one
+                  anonymous count in a week you use it. DO_NOT_TRACK=1 or --no-analytics there stops that too.
                 </Text>
                 <View style={styles.previewActions}>
                   {machine !== null ? (
@@ -413,7 +379,7 @@ export default function PrivacyAnalyticsPage() {
                   ) : null}
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Open ANALYTICS.md on GitHub"
+                    accessibilityLabel="Read the full list on GitHub"
                     onPress={handleOpenDocs}
                     style={({ pressed }) => [
                       styles.actionButton,
@@ -423,13 +389,24 @@ export default function PrivacyAnalyticsPage() {
                     ]}
                   >
                     <Glyph name="external-link" size={15} color={appearance.foreground} />
-                    <Text style={settingsStyles.cardLabel}>Open ANALYTICS.md</Text>
+                    <Text style={settingsStyles.cardLabel}>Full list on GitHub</Text>
                   </Pressable>
                 </View>
               </>
             ) : null}
           </View>
         ) : null}
+      </SettingsSection>
+
+      <SettingsSection name="settings:about:ghostex">
+        <SectionHeader title="Ghostex" />
+        <SettingsGroup>
+          <StarRequestRows />
+          <LinkRow
+            title={LicencesCopy.pageTitle}
+            onPress={() => navigation.navigate('SettingsPage', { page: 'licences' })}
+          />
+        </SettingsGroup>
       </SettingsSection>
     </SettingsScreenLayout>
   );

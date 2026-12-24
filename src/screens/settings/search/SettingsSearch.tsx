@@ -7,6 +7,8 @@
  * them (`clearSettingsSearch`). In two columns both lists share them.
  */
 
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Fragment, useMemo } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { create } from 'zustand';
@@ -16,13 +18,17 @@ import { SearchGlyph, XGlyph } from '../../../components/sessions/icons';
 import { SettingsSearchCopy } from '../../../copy';
 import { useInventoryStore } from '../../../inventory/store';
 import { useMachinesStore } from '../../../machines/store';
+import type { RootStackParamList } from '../../../navigation/types';
 import { overallPreset } from '../../../settings/experience';
+import { useSettingsComputer } from '../../../settings/settingsComputer';
 import { useSettingsStore } from '../../../settings/store';
 import { useSidebarOrganization } from '../../../settingsSync/sidebarOrganization';
 import { GhostexRadii, GhostexStrokeWidth } from '../../../theme/palette';
 import { useAppearance } from '../../../theme/useAppearance';
 import { settingsPageSide, type SettingsPageId, type SettingsSide } from '../pages';
 import { Caption, SectionHeader, SettingsGroup, useRowStyle, useSettingsStyles } from '../SettingsControls';
+import { ComputerOnlyResults } from './ComputerOnlyResults';
+import { searchComputerOnlySettings } from './computerOnlySettings';
 import { searchTrim } from './fuzzyMatch';
 import { searchSettings, type SettingsSearchResult } from './settingsSearchIndex';
 import type { SettingsSearchFocus } from './settingsSearchFocus';
@@ -106,7 +112,7 @@ function ResultRow({ result, onPress }: { result: SettingsSearchResult; onPress:
   );
 }
 
-/** Automations, the one screen outside Settings it finds, run on the computer. */
+/** The screens outside Settings it finds, Automations and a computer's own page, are about the computer. */
 function resultSide(result: SettingsSearchResult): SettingsSide {
   return result.page === undefined ? 'computer' : settingsPageSide(result.page);
 }
@@ -135,17 +141,24 @@ export function SettingsSearchResults({
     [query, pages, sidebarView, advanced],
   );
 
+  const computerOnly = useMemo(() => searchComputerOnlySettings(query), [query]);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { machine } = useSettingsComputer();
+
   // The side with the best match first.
   const sides = [...new Set(results.map(resultSide))];
   const openResult = (result: SettingsSearchResult): void => {
     Keyboard.dismiss();
-    if (result.route !== undefined) onOpenScreen?.(result.route);
+    if (result.route === 'ComputerPage') {
+      if (machine === null) onOpen('devices');
+      else navigation.navigate('MachineForm', { machineId: machine.id });
+    } else if (result.route !== undefined) onOpenScreen?.(result.route);
     else if (result.page !== undefined) {
       onOpen(result.page, result.focus === undefined ? undefined : { ...result.focus, at: Date.now() });
     }
   };
 
-  if (results.length === 0) {
+  if (results.length === 0 && computerOnly.length === 0) {
     return (
       <View style={local.empty} accessibilityLiveRegion='polite'>
         <Text style={styles.cardLabel}>{SettingsSearchCopy.noMatches}</Text>
@@ -156,7 +169,7 @@ export function SettingsSearchResults({
   return (
     <>
       <Text style={styles.caption} accessibilityLiveRegion="polite">
-        {SettingsSearchCopy.count(results.length)}
+        {SettingsSearchCopy.count(results.length + computerOnly.length)}
       </Text>
       {sides.map((side) => (
         <Fragment key={side}>
@@ -170,6 +183,8 @@ export function SettingsSearchResults({
           </SettingsGroup>
         </Fragment>
       ))}
+      {/* Another word starts again: its rows closed, and nothing opened yet. */}
+      <ComputerOnlyResults key={query} settings={computerOnly} />
     </>
   );
 }

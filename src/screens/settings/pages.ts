@@ -3,7 +3,9 @@
  * a computer. Names follow the desktop Settings where one exists (Themes, Chat, Terminal, Notifications: the desktop
  * files its sounds under Notifications).
  *
- * CDXC:Settings 2026-12-24 DECISION: User (phone Settings pages, Q2450) picked "This phone and your computer": "A switch at the top splits everything in two: what changes this phone, and what changes the computer." Rows are an icon, a name and what it is set to, in cards of related pages, with no description line. A page never mixes the two, so the computer's half of Chat is Agents, the phone's half of Voice is Voice on this phone, and Connection's Memory section is a page of the computer's.
+ * CDXC:Settings 2026-12-24 DECISION: User (phone Settings pages, Q2450) picked "This phone and your computer": "A switch at the top splits everything in two: what changes this phone, and what changes the computer." Rows are an icon, a name and what it is set to, in cards of related pages, with no description line. A page never mixes the two, so the computer's half of Chat is Agents, and Dictation and Voice Agent are on both lists.
+ *
+ * CDXC:Settings 2026-12-24 DECISION: User (phone Settings page 2, "Just do your most recommended here for all of this ... I trust your recommendations here. Please go ahead and implement"): what stays, moves, merges or leaves the phone. Each moved row's file says where it went; the ones that are now only on the computer are in search/computerOnlySettings.ts, and "A setting that becomes computer only keeps working the way it is set now."
  */
 
 import { localized } from '../../i18n';
@@ -11,16 +13,18 @@ import { ANDROID_SELF_UPDATE_ENABLED } from '../../config/featureFlags';
 import { DemoCopy } from '../../demo/copy';
 import {
   LicencesCopy,
-  LiveActivityCopy,
   NotificationSoundsCopy,
   NotificationsCopy,
 } from '../../copy';
 import { CrashReportsSettingsCopy } from '../../copy/crashReports';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../feedback/crashReports';
 import { OTA_ENABLED } from '../../updates/overTheAir';
-import { LIVE_ACTIVITY_SUPPORTED } from '../../notifications/liveActivity';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
+import { NATIVE_MODE_AGENTS, type NativeModeFamily } from '../../settings/nativeModeAgents';
 import type { SettingsIconName } from './settingsIcons';
+
+/** The page of one agent, opened from Settings › Agents. */
+export type AgentPageId = `agent-${NativeModeFamily}`;
 
 export type SettingsPageId =
   | 'updates'
@@ -29,16 +33,17 @@ export type SettingsPageId =
   | 'sessionsList'
   | 'chat'
   | 'agents'
-  | 'voice'
-  | 'phoneVoice'
+  | AgentPageId
+  | 'dictation'
+  | 'voiceAgent'
+  | 'phoneDictation'
+  | 'phoneVoiceAgent'
   | 'terminal'
   | 'keyboard'
   | 'notifications'
-  | 'liveActivity'
-  | 'connection'
-  | 'memory'
+  | 'broadcast'
+  | 'devices'
   | 'sync'
-  | 'backgroundModel'
   | 'mediaGen'
   | 'coordinators'
   | 'permissions'
@@ -47,8 +52,12 @@ export type SettingsPageId =
   | 'connectors'
   | 'collab'
   | 'advanced'
-  | 'privacy'
+  | 'about'
   | 'demo'
+  | 'experienceParts'
+  | 'markedHandovers'
+  | 'terminalButtons'
+  | 'waitingMusicSong'
   | 'readAloudVoice'
   | 'dictateLanguage'
   | 'allowedFolders'
@@ -58,6 +67,14 @@ export type SettingsPageId =
   | 'terminalPaletteLight'
   | 'licences'
   | 'crashReports';
+
+// Opened from Settings › Agents, not listed on the Settings home.
+const AGENT_PAGES = Object.fromEntries(
+  NATIVE_MODE_AGENTS.map(({ family, label }) => [
+    `agent-${family}`,
+    { title: label, description: 'What its new chats start on, and how it runs.' },
+  ]),
+) as Record<AgentPageId, { title: string; description: string }>;
 
 /**
  * `badge`: a product-state label drawn beside the page's title in the list and on its page ("Beta").
@@ -77,35 +94,30 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       description: 'How the sessions list is organized, synced with your computers.',
     },
     chat: { title: 'Chat', description: 'How chats look and read on this phone.' },
-    agents: { title: 'Agents', description: 'How agents run, and when their long chats are compacted.' },
-    voice: { title: 'Voice', description: 'Dictation and the voice agent on the computer.' },
-    phoneVoice: {
-      title: 'Voice on this phone',
-      description: 'Dictation on this phone, its microphone, and music in calls.',
-    },
-    terminal: { title: 'Terminal', description: 'Font size, background, screen and tab behavior.' },
-    keyboard: { title: 'Keyboard', description: 'Command pad, its keys and agent hotkeys.' },
+    agents: { title: 'Agents', description: 'Which agent new chats start with, and how each one runs.' },
+    ...AGENT_PAGES,
+    dictation: { title: 'Dictation', description: 'How your computer turns what you say into text.' },
+    voiceAgent: { title: 'Voice Agent', description: 'The agent you talk to in calls, and what it reads aloud.' },
+    phoneDictation: { title: 'Dictation', description: 'What this phone does when you dictate.' },
+    phoneVoiceAgent: { title: 'Voice Agent', description: 'The music in calls on this phone.' },
+    terminal: { title: 'Terminal', description: 'Font size, screen, tabs and buttons.' },
+    keyboard: { title: 'Keyboard', description: 'Command pad, its keys, agent hotkeys and a keyboard you plug in.' },
     notifications: { title: NotificationsCopy.title, description: NotificationsCopy.settings.pageDescription },
-    liveActivity: { title: LiveActivityCopy.pageTitle, description: LiveActivityCopy.pageDescription },
-    connection: {
-      title: 'Connection',
+    broadcast: { title: 'Broadcast mode', description: 'Hides private things while you stream or record.' },
+    devices: {
+      title: 'Devices',
       description: CRASH_REPORTS_IN_SETTINGS
         ? CrashReportsSettingsCopy.connectionIntro
         : 'Your computers, their routes, reconnecting and logs.',
     },
-    memory: { title: 'Memory', description: 'What Ghostex does when the computer runs out of memory.' },
     sync: { title: 'Sync', description: 'Carrying Spaces and settings between your computers.' },
-    backgroundModel: {
-      title: 'Background model',
-      description: "Small, fast model for Ghostex's automatic and on-demand jobs.",
-    },
     mediaGen: {
       title: 'Media Gen',
-      description: 'Image, image-edit, and video models, API keys, spending caps, and main computer gallery.',
+      description: 'The gallery, and how much pictures and videos may cost.',
     },
     coordinators: {
       title: 'Coordinators',
-      description: 'What threads start on, when usage runs low, and the playbook.',
+      description: 'What threads start on, where they run, and when usage runs low.',
     },
     permissions: { title: 'Permissions', description: 'How agents ask before acting on each computer.' },
     autopilot: { title: 'Autopilot', description: 'Keep sessions going while you are away, and what it did.' },
@@ -125,15 +137,23 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       description: 'An extension: share a chat through a link that opens it in a browser.',
     },
     advanced: { title: 'Advanced', description: 'Older settings most people never change.' },
-    privacy: {
-      title: 'Privacy & Analytics',
-      description: 'Broadcast mode, anonymous usage analytics, and what Ghostex sends.',
-    },
+    about: { title: 'About', description: 'Usage analytics, starring Ghostex, and licences.' },
     demo: { title: DemoCopy.settingsTitle, description: DemoCopy.settingsDescription },
     licences: { title: LicencesCopy.pageTitle, description: LicencesCopy.pageDescription },
+    // Opened from Settings › Experience, Chat, Terminal and Voice Agent, not listed on the Settings home.
+    experienceParts: { title: 'Change one part', description: 'Each part follows Experience until you change it here.' },
+    markedHandovers: { title: 'Marked handovers', description: 'How the chat draws the sections an agent marks.' },
+    terminalButtons: {
+      title: 'Buttons in the terminal',
+      description: "The buttons beside the terminal's text field.",
+    },
+    waitingMusicSong: {
+      title: 'Song',
+      description: 'From OpenGameArt, given to the public domain by their authors (CC0).',
+    },
     // Opened from Settings › Chat's Read aloud rows, not listed on the Settings home.
     readAloudVoice: { title: 'Read aloud voice', description: "Which of this phone's voices reads replies aloud." },
-    // Opened from Settings › Voice, for the computer picked there; not listed on the Settings home.
+    // Opened from Settings › Dictation, for the computer picked there; not listed on the Settings home.
     dictateLanguage: { title: 'Language', description: 'The language Dictate listens for.' },
     // Opened from Settings › Permissions, for the computer picked there; not listed on the Settings home.
     allowedFolders: {
@@ -149,9 +169,16 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       title: 'Terminal palette in light mode',
       description: 'The terminal colours in light mode.',
     },
-    // Opened from Settings › Connection's Troubleshooting rows (iOS), not listed on the Settings home.
+    // Opened from Settings › Devices' Troubleshooting rows (iOS), not listed on the Settings home.
     crashReports: { title: CrashReportsSettingsCopy.title, description: CrashReportsSettingsCopy.pageIntro },
   });
+
+const AGENT_PAGE_IDS = NATIVE_MODE_AGENTS.map(({ family }): AgentPageId => `agent-${family}`);
+
+/** The agent an agent's page is about; null for every other page. */
+export function agentPageFamily(page: SettingsPageId): NativeModeFamily | null {
+  return NATIVE_MODE_AGENTS.find(({ family }) => page === `agent-${family}`)?.family ?? null;
+}
 
 /** What a Settings page changes: this phone, or a computer. */
 export type SettingsSide = 'phone' | 'computer';
@@ -160,22 +187,21 @@ export type SettingsSide = 'phone' | 'computer';
 export const SETTINGS_PAGE_GROUPS: Readonly<Record<SettingsSide, readonly (readonly SettingsPageId[])[]>> = {
   phone: [
     ['experience', 'theme', 'sessionsList', 'chat'],
-    ['terminal', 'keyboard', ...(VOICE_SUPPORTED ? (['phoneVoice'] as const) : [])],
-    ['notifications', ...(LIVE_ACTIVITY_SUPPORTED ? (['liveActivity'] as const) : [])],
+    ['terminal', 'keyboard', ...(VOICE_SUPPORTED ? (['phoneDictation', 'phoneVoiceAgent'] as const) : [])],
+    ['notifications', 'broadcast'],
     [
-      'connection',
+      'devices',
       ...(ANDROID_SELF_UPDATE_ENABLED || OTA_ENABLED ? (['updates'] as const) : []),
-      'privacy',
-      'advanced',
       'demo',
-      'licences',
+      'advanced',
+      'about',
     ],
   ],
   computer: [
-    ['agents', 'agentsHub', 'coordinators', 'backgroundModel', 'mediaGen', 'connectors'],
+    ['agents', 'agentsHub', 'coordinators', 'mediaGen', 'connectors'],
     ['permissions', 'autopilot'],
-    ...(VOICE_SUPPORTED ? [['voice'] as const] : []),
-    ['collab', 'sync', 'memory'],
+    ...(VOICE_SUPPORTED ? [['dictation', 'voiceAgent'] as const] : []),
+    ['collab', 'sync'],
   ],
 };
 
@@ -189,6 +215,7 @@ const COMPUTER_PAGES: ReadonlySet<SettingsPageId> = new Set([
   ...SETTINGS_PAGE_GROUPS.computer.flat(),
   'dictateLanguage',
   'allowedFolders',
+  ...AGENT_PAGE_IDS,
 ]);
 
 export function settingsPageSide(page: SettingsPageId): SettingsSide {
@@ -200,7 +227,7 @@ export function settingsPageSide(page: SettingsPageId): SettingsSide {
  * and usage analytics is one switch for this phone and that computer.
  */
 export function settingsPageUsesComputer(page: SettingsPageId): boolean {
-  return page === 'privacy' || (page !== 'sync' && COMPUTER_PAGES.has(page));
+  return page === 'about' || (page !== 'sync' && COMPUTER_PAGES.has(page));
 }
 
 export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, SettingsIconName>>> = {
@@ -210,25 +237,24 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   chat: 'message-circle',
   terminal: 'terminal-2',
   keyboard: 'keyboard',
-  phoneVoice: 'microphone',
+  phoneDictation: 'microphone',
+  phoneVoiceAgent: 'headset',
   notifications: 'bell',
-  liveActivity: 'device-mobile',
-  connection: 'cloud',
+  broadcast: 'broadcast',
+  devices: 'devices',
   updates: 'circle-arrow-up',
-  privacy: 'shield',
   advanced: 'adjustments-horizontal',
   demo: 'test-pipe',
-  licences: 'file-text',
+  about: 'info-circle',
   agents: 'code-dots',
   agentsHub: 'book',
   coordinators: 'sitemap',
-  backgroundModel: 'bolt',
   mediaGen: 'photo',
   connectors: 'plug-connected',
   permissions: 'barrier-block',
   autopilot: 'plane',
-  voice: 'headset',
+  dictation: 'microphone',
+  voiceAgent: 'headset',
   collab: 'users-group',
   sync: 'refresh',
-  memory: 'cpu',
 };

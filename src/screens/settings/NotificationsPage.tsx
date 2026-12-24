@@ -37,10 +37,12 @@ import {
   testNotificationSound,
   withAlertChoices,
 } from '../../notifications/settings';
+import { LIVE_ACTIVITY_SUPPORTED } from '../../notifications/liveActivity';
 import { soundLabel } from '../../notifications/sounds';
 import { useSettingsStore } from '../../settings/store';
 import { SidebarPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
+import { LiveActivityRows } from './LiveActivityRows';
 import {
   Caption,
   LinkRow,
@@ -394,6 +396,7 @@ export default function NotificationsPage() {
           />
         ) : null}
       </SettingsGroup>
+      {LIVE_ACTIVITY_SUPPORTED ? <LiveActivityRows /> : null}
     </SettingsScreenLayout>
   );
 }

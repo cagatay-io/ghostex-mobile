@@ -46,7 +46,7 @@ export type ConnectionsSheetProps = {
 };
 
 /**
- * The colour of a computer's link: the dot on its icon in the sheet and its icon in Settings › Connection. The status
+ * The colour of a computer's link: the dot on its icon in the sheet and its icon in Settings › Devices. The status
  * hue itself (`dangerHue`, the working and connected greens), not the text colours (`danger`, `working`, `connected`)
  * that are lightened until they read as text, which left icons and dots near white on dark art themes.
  */

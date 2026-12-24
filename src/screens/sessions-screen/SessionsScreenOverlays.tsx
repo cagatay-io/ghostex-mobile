@@ -992,14 +992,11 @@ export function SessionsScreenOverlays({
           onLogs={(machineId) => setOverlay({ kind: 'logs', exportNow: machineId !== null })}
           onDeviceChecks={() => {
             setOverlay(NONE);
-            navigation.navigate('SettingsPage', {
-              page: 'connection',
-              focus: { section: '', target: { kind: 'header', label: 'Devices' }, at: Date.now() },
-            });
+            navigation.navigate('SettingsPage', { page: 'devices' });
           }}
           onConnectionSettings={() => {
             setOverlay(NONE);
-            navigation.navigate('SettingsPage', { page: 'connection' });
+            navigation.navigate('SettingsPage', { page: 'devices' });
           }}
         />
       ) : null}

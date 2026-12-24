@@ -42,9 +42,9 @@ export function usePhoneHomeValues(): HomeValues {
   const preset = overallPreset(settings);
   return {
     experience: t(EXPERIENCE_PRESETS.find((entry) => entry.value === preset)?.label ?? 'Custom'),
-    connection: entries.length === 0 ? undefined : t('{count} connected').replace('{count}', String(connected)),
+    devices: entries.length === 0 ? undefined : t('{count} connected').replace('{count}', String(connected)),
     ...(NOTIFICATIONS_SUPPORTED ? { notifications: t(settings.notifications.enabled ? 'On' : 'Off') } : {}),
-    ...(broadcast ? { privacy: t('Broadcast on') } : {}),
+    broadcast: t(broadcast ? 'On' : 'Off'),
     updates: Application.nativeApplicationVersion ?? undefined,
   };
 }
@@ -83,7 +83,7 @@ export function useComputerHomeValues(machine: MachineRecord | null, open: boole
       );
     void readDictateEngine(machine).then(
       (engine) => {
-        if (engine !== null && engine.label !== '') show({ voice: engine.label });
+        if (engine !== null && engine.label !== '') show({ dictation: engine.label });
       },
       () => undefined,
     );

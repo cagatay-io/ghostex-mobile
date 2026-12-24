@@ -1,7 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
 
 import type { RootStackParamList } from '../../navigation/types';
 import {
@@ -11,37 +10,32 @@ import {
   normalizeChatTextScale,
   READ_ALOUD_RATES,
   useSettingsStore,
-  type MarkedHandoversStyle,
   type PreferredAgentInterface,
 } from '../../settings/store';
-import { setChatEnterSends, useChatEnterSends } from '../../settingsSync/chatEnterSends';
+import { overallPreset } from '../../settings/experience';
+import { editSyncedEntry } from '../../settingsSync/settingsSync';
+import { QUEUE_WHILE_WORKING_KEY, queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { readAloudVoices, useReadAloudOnAnywhere } from '../../voice/readAloud';
+import { MARKED_HANDOVERS_STYLES } from './MarkedHandoversPage';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
 import {
-  BoolChoiceRow,
   LinkRow,
   PickerRow,
   SectionHeader,
+  SettingBoolChoice,
   SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
   StepperRow,
+  ToggleRow,
 } from './SettingsControls';
 
 /** Same option order as the desktop app's Default Agent View control. */
 const PREFERRED_AGENT_INTERFACE_ROWS: { value: PreferredAgentInterface; label: string }[] = [
   { value: 'terminal', label: 'Terminal' },
   { value: 'chat', label: 'Chat' },
-];
-
-/** The desktop's Marked sections style options, in its order, plus Plain text (see `MarkedSections.tsx`). */
-const MARKED_HANDOVERS_STYLE_ROWS: { value: MarkedHandoversStyle; label: string }[] = [
-  { value: 'labels', label: 'Coloured labels' },
-  { value: 'rule', label: 'Thin left rule' },
-  { value: 'badge', label: 'Coloured badge' },
-  { value: 'plain', label: 'Plain text' },
 ];
 
 /**
@@ -70,7 +64,9 @@ export default function ChatPage() {
   const preferredAgentInterface = useSettingsStore((state) => state.settings.preferredAgentInterface);
   const markedHandoversStyle = useSettingsStore((state) => state.settings.markedHandoversStyle);
   const setSetting = useSettingsStore((state) => state.setSetting);
-  const chatEnterSends = useChatEnterSends();
+  const advanced = useSettingsStore((state) => overallPreset(state.settings) === 'advanced');
+  const queues = useSyncedEntriesStore(queueWhileWorking);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   return (
     <SettingsScreenLayout>
@@ -92,9 +88,32 @@ export default function ChatPage() {
           </SettingsGroup>
         </SettingsSection>
       ) : null}
+      {/* CDXC:Settings 2026-12-24 DECISION: User (phone Settings page 2): New chats open in and Queue while working move
+          "From Advanced to here", Send with goes "To Keyboard, since it is only for a keyboard you plug in", and the
+          marked sections are "One row, "Marked handovers", the computer's name for it" (MarkedHandoversPage.tsx). */}
       <SettingsSection name="settings:chat:messages">
         <SectionHeader title="Messages" />
         <SettingsGroup>
+          <SettingBoolChoice
+            settingKey="sessionChatDetailedView"
+            label="New chats open in"
+            help="Detailed view shows the work under each reply. In a chat, More actions › View changes it for that chat."
+            choices={[
+              ['Normal view', false],
+              ['Detailed view', true],
+            ]}
+          />
+          {advanced ? (
+            <ToggleRow
+              label="Queue while working"
+              help={[
+                'While the agent works, Send saves your message for its next turn. Hold the clock and choose Send now to send it right away.',
+                'Syncs with your computers.',
+              ]}
+              value={queues}
+              onValueChange={(on) => void editSyncedEntry(QUEUE_WHILE_WORKING_KEY, on)}
+            />
+          ) : null}
           <SettingToggle
             settingKey="sessionChatFileEditPreviews"
             label="Show file edit previews"
@@ -109,45 +128,11 @@ export default function ChatPage() {
               "If the computer's Agent work is Reduced or Quiet, that look is used here instead.",
             ]}
           />
-        </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection name="settings:chat:keyboard">
-        <SectionHeader title="Hardware keyboard" />
-        <SettingsGroup>
-          <BoolChoiceRow
-            label="Send with"
-            help={[
-              Platform.OS === 'ios'
-                ? 'Return sends and Shift+Return adds a line, or Cmd+Return sends and Return adds a line.'
-                : 'Return sends and Shift+Return adds a line, or Ctrl+Return sends and Return adds a line.',
-              'Syncs with your computers. The on-screen keyboard is unchanged.',
-            ]}
-            choices={[
-              ['Return', true],
-              [Platform.OS === 'ios' ? 'Cmd+Return' : 'Ctrl+Return', false],
-            ]}
-            value={chatEnterSends}
-            onChange={setChatEnterSends}
+          <LinkRow
+            title="Marked handovers"
+            value={MARKED_HANDOVERS_STYLES.find(({ value }) => value === markedHandoversStyle)?.label}
+            onPress={() => navigation.navigate('SettingsPage', { page: 'markedHandovers' })}
           />
-        </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection name="settings:chat:marked-sections">
-        <SectionHeader title="Marked sections" />
-        <SettingsGroup>
-          <PickerRow
-            label="Style"
-            help={[
-              'How the chat colours the sections an agent marks, such as ❓ Needs you, ✅ Done and ⚠️ Read this.',
-              'Which agents mark them is set on the computer, in Settings › Chat › Marked handovers.',
-            ]}
-            sheetTitle="Marked sections"
-            options={MARKED_HANDOVERS_STYLE_ROWS}
-            value={markedHandoversStyle}
-            onChange={(value) => setSetting('markedHandoversStyle', value)}
-          />
-          {markedHandoversStyle !== 'plain' ? (
-            <SettingToggle settingKey="markedHandoversEmoji" label="Show marker emojis" dependent />
-          ) : null}
         </SettingsGroup>
       </SettingsSection>
       <SettingsSection name="settings:chat:read-aloud">

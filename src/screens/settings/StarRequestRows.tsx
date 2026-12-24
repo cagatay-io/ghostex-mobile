@@ -1,11 +1,12 @@
 /**
- * The last rows of the Settings list: Star Ghostex on GitHub, always there, and after a star from this
+ * Settings › About: Star Ghostex on GitHub, always there, and after a star from this
  * phone, Post about Ghostex on X, from the next day until it is used. Both open the phone's own browser
  * (Linking), never the app's Web Preview, so GitHub and X find the reader signed in.
  *
  * CDXC:Growth 2026-11-14 DECISION: User (star request page, Q3094): the phone gets "a Settings row only",
  * no card; the post row follows the desktop's rule ("another day and just once"). The state is this
- * phone's own; the desktop keeps its own per computer.
+ * phone's own; the desktop keeps its own per computer. It moved from the end of the Settings list to About on
+ * 2026-12-24 (AboutPage.tsx).
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,9 +14,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 
 import { StarRequestCopy } from '../../copy';
-import { useAppearance } from '../../theme/useAppearance';
 import { LinkRow } from './SettingsControls';
-import { SettingsIcon } from './settingsIcons';
 
 export const GHOSTEX_REPOSITORY_URL = 'https://github.com/maddada/Ghostex';
 const STARRED_ON_KEY = 'ghostex.starRequest.starredOn';
@@ -40,7 +39,6 @@ export function postRowDue(starredOn: string | null, postDone: boolean, day: str
 }
 
 export function StarRequestRows() {
-  const appearance = useAppearance();
   const [postDue, setPostDue] = useState(false);
 
   useEffect(() => {
@@ -73,14 +71,12 @@ export function StarRequestRows() {
     <>
       <LinkRow
         title={StarRequestCopy.starTitle}
-        icon={<SettingsIcon name="star" size={18} color={appearance.mutedGlyph} />}
         external
         onPress={star}
       />
       {postDue ? (
         <LinkRow
           title={StarRequestCopy.postTitle}
-          icon={<SettingsIcon name="star" size={18} color={appearance.mutedGlyph} />}
           external
           onPress={post}
         />

@@ -6,13 +6,15 @@
  * 2. Ghostex uses (Dark / Light / Auto, `sidebarTheme`)
  * 3. The setup's title, "Dark setup" or "Light setup", with the sun/moon button in Auto only
  * 4. Compact live mini-chat preview (with dimmed still artwork backdrop behind the card)
- * 5. Use <computer>'s look: one tap copies the selected computer's colours (UseComputerLookRow); Other computer…
- *    opens the Copy sheet (live swatch preview over chatMachineLink + SSH fallback)
+ * 5. Use a computer's look (UseComputerLookRow): one tap copies the only computer's colours; with more than one the
+ *    Copy sheet asks which (live swatch preview over chatMachineLink + SSH fallback)
  * 6. Themes library: Built-in, Community and Your themes, one row at a time, with the trial bar under the cards
  * 7. Artwork: None and the artworks one row at a time, the Show artwork toggle and the Dimming slider
  * 8. Customize this look: Colours, Chat colours, Fine-tune colours and Terminal colours, each a row that opens in
  *    place
- * 9. Reset to default
+ *
+ * Reset is the button in the page's header (`ThemeResetHeaderButton`); a second one at the bottom of the page went on
+ * 2026-12-24 (the user approved every fix of phone Settings page 3).
  *
  * Desktop-only, so not here: Window transparency, the Theme editor button (it opens a floating editor over the
  * desktop app), Your image and Animated artwork, and Submit to Community themes (it needs the desktop's window picture).
@@ -31,9 +33,7 @@
 
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -53,7 +53,6 @@ import {
   YOUR_IMAGE_ART_ID,
   type ThemeArtwork,
 } from '../../theme/artworks';
-import { GhosttyImportError, importGhosttyTheme } from '../../theme/importGhostty';
 import { colorWithOpacity, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { ScreenArtBackdrop } from '../../theme/ScreenArtBackdrop';
 import {
@@ -94,9 +93,9 @@ import {
   type ThemeRoleId,
 } from '../../theme/themeRoles';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../../theme/useAppearance';
-import { CopyComputerThemeSheet } from './CopyComputerThemeSheet';
 import { ThemeAiCard } from './ThemeAiCard';
 import { ThemeLibrarySection } from './ThemeLibrary';
+import { TerminalBackgroundRows } from './TerminalBackgroundRows';
 import { UseComputerLookRow } from './UseComputerLookRow';
 import { useRowHelp } from './rowHelp';
 import { SettingsSection } from './SectionBoundary';
@@ -117,7 +116,6 @@ import {
 import { FromPrimaryLine } from './FromPrimaryLine';
 import { SettingsSearchAnchor, useSettingsSearchFocus } from './search/SettingsSearchAnchor';
 import type { SettingsSearchFocus } from './search/settingsSearchFocus';
-import { showAlert } from '../../components/common/dialog/alert';
 import { useConfirmInPlace } from '../../components/common/confirmInPlace';
 
 /** What Ghostex uses: Dark, Light, or Auto (`system`, the phone's own light or dark mode). */
@@ -1002,61 +1000,11 @@ function ContentSchemeRows({
   );
 }
 
-/** The setup's terminal palette, and Import Ghostty theme (the imported palettes are offered in both setups). */
+/** The setup's terminal palette. A Ghostty theme is imported on the computer (search/computerOnlySettings.ts). */
 function TerminalPaletteRows({ light: lightSetup }: { light: boolean }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const dark = useSettingsStore((state) => state.settings.terminalGhosttyTheme);
   const light = useSettingsStore((state) => state.settings.terminalGhosttyLightTheme);
-  const hydrated = useSettingsStore((state) => state.hydrated);
-  const settingsStyles = useSettingsStyles();
-  const [importing, setImporting] = useState(false);
-  const picking = useRef(false);
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-
-  const importPalette = async (): Promise<void> => {
-    if (picking.current || !hydrated) return;
-    picking.current = true;
-    setImporting(true);
-    try {
-      const result = await DocumentPicker.getDocumentAsync({ multiple: false, copyToCacheDirectory: true });
-      if (result.canceled) return;
-      const asset = result.assets[0];
-      if (asset === undefined || !asset.uri.startsWith('file://')) {
-        throw new Error('No local file');
-      }
-      const file = new File(asset.uri);
-      let text: string;
-      try {
-        if (!active.current) return;
-        text = await file.text();
-      } finally {
-        file.delete();
-      }
-      if (!active.current) return;
-      const state = useSettingsStore.getState();
-      const next = importGhosttyTheme(state.settings, text, asset.name);
-      state.patchSettings({ importedTerminalPalettes: next.importedTerminalPalettes });
-      showAlert('Palette imported', 'Choose it in the terminal palette list for dark or light mode.');
-    } catch (error) {
-      if (active.current) {
-        showAlert(
-          'Cannot import palette',
-          error instanceof GhosttyImportError
-            ? error.message
-            : 'The file could not be read. Choose a local Ghostty theme file and try again.',
-        );
-      }
-    } finally {
-      picking.current = false;
-      if (active.current) setImporting(false);
-    }
-  };
   return (
     <>
       {lightSetup ? (
@@ -1072,12 +1020,6 @@ function TerminalPaletteRows({ light: lightSetup }: { light: boolean }) {
           onPress={() => navigation.navigate('SettingsPage', { page: 'terminalPaletteDark' })}
         />
       )}
-      <LinkRow
-        title="Import Ghostty theme"
-        help="Adds a terminal palette from a Ghostty theme file on this phone. It stays on this phone, and you pick it in the palette list."
-        value={importing ? 'Reading file…' : undefined}
-        onPress={() => void importPalette()}
-      />
     </>
   );
 }
@@ -1217,7 +1159,7 @@ function useFolds(): { isOpen: (fold: Fold) => boolean; toggle: (fold: Fold) => 
 }
 
 /**
- * What the header Reset button (single & two-column Duo) and the bottom Reset row do once they asked "Are you sure?"
+ * What the header Reset button (single & two-column Duo) does once it asked "Are you sure?"
  * in place (components/common/confirmInPlace.ts): the shown setup (`light`, or the Dark setup) back to Ghostex's
  * default colours, artwork settings and fine-tune overrides; the other setup stays.
  */
@@ -1251,11 +1193,7 @@ export function ThemeResetHeaderButton() {
 
 export default function ThemePage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const settingsStyles = useSettingsStyles();
-  const appearance = useAppearance();
   const isFocused = useIsFocused();
-
-  const [copySheetOpen, setCopySheetOpen] = useState(false);
 
   // The shown setup: what Ghostex uses, or in Auto the page's own choice, starting at the phone's mode.
   const sidebarTheme = useSettingsStore((state) => state.settings.sidebarTheme);
@@ -1275,7 +1213,6 @@ export default function ThemePage() {
   }, [previewing, isFocused, autoLight]);
   useEffect(() => () => setSetupPreview(null), []);
 
-  const confirm = useConfirmInPlace();
   const folds = useFolds();
 
   return (
@@ -1299,7 +1236,7 @@ export default function ThemePage() {
       </SettingsSection>
 
       <SettingsSection name="settings:theme:copy-computer">
-        <UseComputerLookRow onPickOther={() => setCopySheetOpen(true)} />
+        <UseComputerLookRow />
       </SettingsSection>
 
       <SettingsSection name="settings:theme:gallery">
@@ -1353,33 +1290,10 @@ export default function ThemePage() {
           <SettingsGroup>
             <ContentSchemeRows settingKey="terminalColorScheme" title="Terminal theme" rowLabel="Terminal appearance" />
             <TerminalPaletteRows light={setupLight} />
+            <TerminalBackgroundRows />
           </SettingsGroup>
         ) : null}
       </SettingsSection>
-
-      <SettingsSection name="settings:theme:reset">
-        <SettingsSearchAnchor label="Reset to default">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={confirm.label('reset', 'Reset theme to default')}
-            onPress={() => confirm.press('reset', () => resetThemeToDefault(setupLight))}
-            style={({ pressed }) => [
-              settingsStyles.row,
-              styles.resetRow,
-              pressed && settingsStyles.rowPressed,
-            ]}
-          >
-            <Text style={[styles.resetRowText, { color: appearance.danger }]}>
-              {confirm.label('reset', 'Reset to default')}
-            </Text>
-          </Pressable>
-        </SettingsSearchAnchor>
-      </SettingsSection>
-
-      <CopyComputerThemeSheet
-        visible={copySheetOpen}
-        onClose={() => setCopySheetOpen(false)}
-      />
     </SettingsScreenLayout>
   );
 }

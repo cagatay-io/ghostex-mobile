@@ -1,7 +1,7 @@
 /**
  * The computer Settings changes: one for every page that saves on a computer. The button at the top of those pages
  * picks it (screens/settings/SettingsComputerButton.tsx), and a chat that sends someone to a page picks its own
- * (Voice settings, Manage skills). It lasts until the app closes; until one is picked it is the computer selected in
+ * (Dictation settings, Manage skills). It lasts until the app closes; until one is picked it is the computer selected in
  * Sessions, else the first.
  *
  * CDXC:Settings 2026-12-24 DECISION: User (phone Settings pages, Q2452), of "One small button beside the page title. Pick once and every other page follows. Pages that only change the phone don't show it.": picked "At the top of the pages that need it". It supersedes a computer picker of its own on 11 pages and three on Chat, and the 2026-11-05 card at the top of Settings › Voice (Q1275). With one computer nothing shows.

@@ -16,9 +16,8 @@ import { isDemoMachine } from '../../demo/identity';
 import { tailscaleOnPhone } from '../../machines/easyConnectRoute';
 import { usePermissionLabels } from '../../components/permissions/usePermissionLabels';
 import { useSettingsStore } from '../../settings/store';
-import { ScreenArtBackdrop } from '../../theme/ScreenArtBackdrop';
 import { themeColourSettings, useAppearance, useAppearanceIsLight } from '../../theme/useAppearance';
-import { Caption, SectionHeader, useSettingsStyles } from './SettingsControls';
+import { Caption, useSettingsStyles } from './SettingsControls';
 import { Masked } from '../../broadcast/Masked';
 
 // Settings follows the app’s light/dark choice even if chat has a separate override.
@@ -1210,8 +1209,6 @@ export function DeviceChecks({
     });
   return (
     <View style={{ marginHorizontal: -12, paddingHorizontal: 12, paddingBottom: 12, gap: 8 }}>
-      <ScreenArtBackdrop baseColor={appearance.background} area="chat" lightOverride={appearance.light} />
-      <SectionHeader title="Devices" />
       <Network
         keyButton={keyButton}
         notice={

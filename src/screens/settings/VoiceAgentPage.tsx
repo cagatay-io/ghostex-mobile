@@ -1,24 +1,19 @@
 /**
- * Settings › Voice: Dictate and the voice agent on one computer, picked at the top, and the
- * phone's own settings at the bottom: the waiting music in calls (`voice/waitingMusic.ts`) and the
- * microphone. Dictate's engine (Hex 3 on that computer, OpenAI or xAI) and language live on that
- * computer and are read and saved through its gxserver (`voice/dictateSettings.ts`); so are the
- * voice agent's provider and API key (`VoiceKeyBlock.tsx`), its call mode and what it reads out.
+ * Settings › Voice Agent on the Computer list: the voice agent of the computer picked at the top, the desktop's
+ * Settings › Voice Agent. Its provider and API key (`VoiceKeyBlock.tsx`), its call mode, the language and turn words of
+ * calls, and what it reads aloud. All of it lives on that computer (`voice/conversation.ts`, `voice/voiceAgentSaves.ts`).
  *
- * CDXC:VoiceMode 2026-11-05 DECISION: User (Q1275): "Settings › Voice, with a computer picker at the top". Each paired computer has its own Dictate engine, since its gxserver transcribes; the microphone stays a phone setting. The page replaces Settings › Voice agent, whose call mode is now its Voice agent section.
+ * CDXC:VoiceMode 2026-12-24 DECISION: User (phone Settings page 2), of "Two pages, Dictation and Voice Agent, as on the computer. Each has fewer rows and no paragraphs about the other.": Settings › Voice is split in two; Dictate is DictationPage.tsx. What this phone does itself has the same two names on the This phone list (PhoneDictationPage.tsx, PhoneVoiceAgentPage.tsx), because a page never mixes this phone and a computer (Q2450 in pages.ts). It replaces the one Voice page of 2026-11-05 (Q1275: "Settings › Voice, with a computer picker at the top"); the picker at the top stays. "One row, "What it reads aloud", that opens the six" replaces the Read-out section.
  */
 
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import ActionSheet from '../../components/common/ActionSheet';
 import { PlusGlyph, XGlyph } from '../../components/sessions/icons';
 import { useInventoryStore } from '../../inventory/store';
-import { jobActive, runRowAction, useMachineToolsStore } from '../../machines/machineTools';
 import { type MachineRecord } from '../../machines/store';
-import type { RootStackParamList } from '../../navigation/types';
 import { lockSettingsComputer, useSettingsComputer } from '../../settings/settingsComputer';
 import { useAppearance } from '../../theme/useAppearance';
 import {
@@ -47,15 +42,6 @@ import {
   type VoiceCallMode,
   type VoiceReadOutKind,
 } from '../../voice/conversation';
-import {
-  dictateEngines,
-  engineCaption,
-  engineProblem,
-  languageLabel,
-  phoneDictationNote,
-  type DictateEngineId,
-} from '../../voice/dictateModel';
-import { changeDictate, chooseVoiceComputer, loadDictate, useDictateStore } from '../../voice/dictateSettings';
 import { voiceAgentOnIn } from '../../voice/featureSwitch';
 import {
   closeVoiceAgentNotice,
@@ -71,8 +57,6 @@ import {
   type VoiceAgentReadOutcome,
   type VoiceAgentSaveOutcome,
 } from '../../voice/voiceAgentSaves';
-import { usePhoneDictationStore } from '../../voice/phoneDictation';
-import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -89,17 +73,15 @@ import {
   useRowStyle,
   useSettingsStyles,
 } from './SettingsControls';
-import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
+import { SettingsSearchAnchor, useSettingsSearchFocus } from './search/SettingsSearchAnchor';
+import { NoComputerCard } from './NoComputerCard';
 import { computerName } from './voiceComputer';
 import { VoiceKeyBlock } from './VoiceKeyBlock';
 import { isDemoMachine } from '../../demo/identity';
 import { DemoCopy } from '../../demo/copy';
 
-export default function VoicePage() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+export default function VoiceAgentPage() {
   const { machine } = useSettingsComputer(true);
-  const loadedFor = useDictateStore((state) => state.loadedFor);
-  const machineId = machine?.id ?? null;
   /**
    * CDXC:VoiceMode 2026-11-26 DECISION: User: while a save or a read of the voice agent settings is in flight for the shown computer, the computer picker is locked too, so nobody can switch away and back during an operation. The lock ends as soon as the operation ends: a success, a refusal once the read after it answered, that read failing for good, or the request running out of time. After a failed or timed-out read, switching to another computer works again at once, and on the page itself only Try again works.
    * WHY: switching away and back while a save was in flight started a second operation on that computer, so the page could show and then edit the language the save was replacing.
@@ -110,211 +92,21 @@ export default function VoicePage() {
     return () => lockSettingsComputer(false);
   }, [voiceAgentBusy]);
 
-  // Read fresh each time the page opens or another computer is picked (not when the record's
-  // other fields change, such as its last connection time).
-  useEffect(() => {
-    if (machine === null || isDemoMachine(machine)) return;
-    chooseVoiceComputer(machine.id);
-    void loadDictate(machine);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [machineId]);
-
   if (machine === null) {
     return (
       <SettingsScreenLayout>
-        <NoticeCard
-          icon="device-desktop"
-          title="No computer yet"
-          detail="Dictate and the voice agent run on your computer. Add one to set them up."
-          action={{ label: 'Add a computer', onPress: () => navigation.navigate('ConnectChoose') }}
-        />
-      </SettingsScreenLayout>
-    );
-  }
-  if (isDemoMachine(machine)) {
-    return (
-      <SettingsScreenLayout>
-        <Caption>{DemoCopy.voiceNote}</Caption>
+        <NoComputerCard detail="The voice agent runs on your computer. Add one to set it up." />
       </SettingsScreenLayout>
     );
   }
   return (
     <SettingsScreenLayout>
-      {loadedFor === machine.id ? <DictateSection machine={machine} /> : null}
-      <CallModeSection machine={machine} onBusyChange={setVoiceAgentBusy} />
+      {isDemoMachine(machine) ? (
+        <Caption>{DemoCopy.voiceNote}</Caption>
+      ) : (
+        <CallModeSection machine={machine} onBusyChange={setVoiceAgentBusy} />
+      )}
     </SettingsScreenLayout>
-  );
-}
-
-/** Dictate on the picked computer: engine, Hex and its models, and language. */
-function DictateSection({ machine }: { machine: MachineRecord }) {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const overview = useDictateStore((state) => state.overview);
-  const status = useDictateStore((state) => state.status);
-  const problem = useDictateStore((state) => state.problem);
-  const failedChange = useDictateStore((state) => state.failedChange);
-  const onPhone = usePhoneDictationStore((state) => state.enabled);
-  const hexInstall = useHexInstall(machine);
-  const name = computerName(machine);
-
-  if (overview === null) {
-    return (
-      <SettingsSection name="settings:voice:dictate">
-        <SectionHeader title="Dictate" />
-        {status === 'loading' ? <Caption>{`Reading Dictate's settings from ${name}…`}</Caption> : null}
-        {status === 'outdated' ? (
-          <UpdateComputerCard
-            machineId={machine.id}
-            detail={`Ghostex on ${name} is too old to change Dictate from the phone.`}
-          />
-        ) : null}
-        {status === 'failed' ? (
-          <NoticeCard
-            title="Couldn't read Dictate's settings"
-            detail={`${name}: ${problem ?? 'no answer'}`}
-            actions={[{ label: 'Try again', onPress: () => void loadDictate(machine) }]}
-          />
-        ) : null}
-      </SettingsSection>
-    );
-  }
-
-  const { settings } = overview;
-  const chooseEngine = (engine: DictateEngineId) => void changeDictate(machine, { engine });
-  const hex = settings.engine === 'hex' ? overview.hex : undefined;
-  // What the engine lacks is a warning on the engine row, with what fixes it as its buttons; its sentence is the
-  // engine caption, shown on its own only while the engine is ready.
-  const lacking = engineProblem(overview);
-  const install =
-    hex?.state === 'notInstalled' && !hexInstall.installing
-      ? { label: hex.olderVersion ? 'Install Hex 3' : 'Install Hex', onPress: hexInstall.install }
-      : null;
-  const checkAgain =
-    settings.engine === 'hex' && !hexInstall.installing
-      ? { label: 'Check again', onPress: () => void loadDictate(machine, true) }
-      : null;
-  const engineWarning: RowCardSpec | null =
-    lacking === null
-      ? null
-      : {
-          tone: 'warning',
-          title: lacking.title,
-          detail: engineCaption(overview, name),
-          action: install ?? checkAgain,
-          secondaryAction: install !== null ? checkAgain : null,
-          dismissKey: `dictate-engine:${machine.id}:${settings.engine}:${lacking.code}`,
-        };
-  const languageShown = settings.engine !== 'superwhisper';
-  const hexModelShown = hex?.state === 'ready';
-  // A change that failed shows in the row of what was changed; the engine row when that row is gone.
-  const changeRow =
-    problem === null
-      ? null
-      : failedChange === 'language' && languageShown
-        ? 'language'
-        : failedChange === 'hexModel' && hexModelShown
-          ? 'hexModel'
-          : 'engine';
-  const changeCard = (row: 'engine' | 'language' | 'hexModel'): RowCardSpec | null =>
-    problem !== null && changeRow === row ? { tone: 'error', title: "Couldn't change Dictate", detail: problem } : null;
-
-  return (
-    <SettingsSection name="settings:voice:dictate">
-      <SectionHeader title="Dictate" help={onPhone ? undefined : phoneDictationNote(name)} />
-      {onPhone ? <Caption>{phoneDictationNote(name, true)}</Caption> : null}
-      <SettingsGroup>
-        <PickerRow
-          label="Dictate engine"
-          help={lacking === null ? engineCaption(overview, name) : undefined}
-          options={dictateEngines(overview)}
-          value={settings.engine}
-          onChange={chooseEngine}
-          card={[
-            engineWarning,
-            settings.engine === 'hex' && hexInstall.failed
-              ? { tone: 'error', title: "Hex wasn't installed", detail: hexInstall.failed }
-              : null,
-            changeCard('engine'),
-          ]}
-        />
-        {settings.engine === 'hex' ? (
-          <HexBlock
-            machine={machine}
-            ready={lacking === null && !hexInstall.installing}
-            card={changeCard('hexModel')}
-          />
-        ) : null}
-        {/* Superwhisper dictates in the language set in Superwhisper on the computer. */}
-        {languageShown ? (
-          <LinkRow
-            title="Language"
-            value={languageLabel(overview.languages, settings.language)}
-            onPress={() => navigation.navigate('SettingsPage', { page: 'dictateLanguage' })}
-            card={changeCard('language')}
-          />
-        ) : null}
-      </SettingsGroup>
-      {hexInstall.installing ? <Caption>{`Installing Hex on ${name}…`}</Caption> : null}
-    </SettingsSection>
-  );
-}
-
-/**
- * Installing Hex on the picked computer from the engine row's card (the Edit machine screen's install, only on a
- * tap): whether it runs, why it failed, and the install itself. When it ends, Hex is read again.
- */
-function useHexInstall(machine: MachineRecord): { installing: boolean; failed: string | null; install: () => void } {
-  const tools = useMachineToolsStore((state) => state.byMachineId[machine.id]);
-  const hexTool = tools?.tools.data?.find((tool) => tool.id === 'hex');
-  const installing = tools?.starting['tool:hex'] === true || jobActive(hexTool?.job);
-  const failed = tools?.failed['tool:hex'] ?? (hexTool?.job?.status === 'failed' ? (hexTool.job.error ?? null) : null);
-  const wasInstalling = useRef(false);
-
-  // When the install ends, read Hex's state again.
-  useEffect(() => {
-    if (wasInstalling.current && !installing) void loadDictate(machine, true);
-    wasInstalling.current = installing;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [installing]);
-
-  // The install is followed until it ends (machineTools.ts), then Hex is read again above.
-  const install = () => void runRowAction(machine, 'tool:hex', { label: 'Install', operation: 'install' });
-  return { installing, failed: failed || null, install };
-}
-
-/**
- * Hex on the picked computer (`hex` in its Dictate settings): the models Hex has ready to pick from, and Check again
- * while Hex is ready (when it isn't, Install Hex and Check again are the buttons of the engine row's card).
- */
-function HexBlock({
-  machine,
-  ready,
-  card,
-}: {
-  machine: MachineRecord;
-  /** The engine can transcribe (no warning on the engine row) and Hex isn't being installed. */
-  ready: boolean;
-  /** A failed change of the Hex model, inside its row. */
-  card: RowCards;
-}) {
-  const hex = useDictateStore((state) => state.overview?.hex);
-  const hexModel = useDictateStore((state) => state.overview?.settings.hexModel ?? null);
-
-  if (hex === undefined) return null;
-  return (
-    <>
-      {hex.state === 'ready' ? (
-        <PickerRow
-          label="Hex model"
-          dependent
-          options={hex.models.map((model) => ({ value: model.id, label: model.name }))}
-          value={hex.model ?? hexModel}
-          onChange={(model) => void changeDictate(machine, { hexModel: model })}
-          card={card}
-        />
-      ) : null}
-      {ready ? <LinkRow title="Check Hex again" dependent onPress={() => void loadDictate(machine, true)} /> : null}
-    </>
   );
 }
 
@@ -386,7 +178,7 @@ function unclearChangeDetail(change: UnclearChange, shown: VoiceAgentRead | null
   ].join('\n\n');
 }
 
-/** The voice agent's call mode on the picked computer (the old Settings › Voice agent). */
+/** The voice agent on the picked computer: its key, how calls work, and what it reads aloud. */
 function CallModeSection({
   machine,
   onBusyChange,
@@ -426,7 +218,7 @@ function CallModeSection({
   const inFlight = voiceAgentOperation(machine.id);
   const [, redraw] = useState(0);
   const name = computerName(machine);
-  // CDXC:VoiceMode 2026-11-26 DECISION: User: per computer at most one operation is in flight, a save or the read that confirms or replaces it. A save of the call mode, "Answer when I say …", the language or the turn words locks all of these controls from the moment it starts until the page shows a value the computer confirmed: the saved value after a success, or, after a refusal, what the computer answers when it is read again. Nothing is shown before the computer confirmed it. If that read fails, only Try again works until a read succeeds; the page's first read locks the controls the same way. Switching computers during an operation is no longer possible: the computer picker is locked while a read or save is in flight (see `VoicePage`), which replaces dropping the answer of an operation left behind on another computer.
+  // CDXC:VoiceMode 2026-11-26 DECISION: User: per computer at most one operation is in flight, a save or the read that confirms or replaces it. A save of the call mode, "Answer when I say …", the language or the turn words locks all of these controls from the moment it starts until the page shows a value the computer confirmed: the saved value after a success, or, after a refusal, what the computer answers when it is read again. Nothing is shown before the computer confirmed it. If that read fails, only Try again works until a read succeeds; the page's first read locks the controls the same way. Switching computers during an operation is no longer possible: the computer picker is locked while a read or save is in flight (see `VoiceAgentPage`), which replaces dropping the answer of an operation left behind on another computer.
   // CDXC:VoiceMode 2026-11-26 DECISION: User: a save that runs out of the deadline has an unclear outcome: every edit for that computer stays locked and only Try again works, and Try again reads only once that save has really ended (answered or failed); until then it waits and says so. Switching to another computer stays free at once.
   // WHY: optimistic saves running beside re-reads let an older answer overtake a newer one, so the page showed (and the next turn-word edit used) a value the computer did not have; a read sent while a timed-out save is still running can be overtaken by that save the same way.
   // CDXC:VoiceMode 2026-11-26 DECISION: User: a save whose answer is not the computer's refusal (a timeout or a lost request) has an unclear outcome too, like one that runs out of the deadline. When it saved the language or turn words, a notice above the controls says "The last change on <computer> is unclear. Please check the turn words." and, once the computer has been read again, shows for the save's language and the language calls speak now the list read now ("Saved now") beside the one read before the save ("Last read"), and how to fix them. It never says where a word landed, and it stays until the user closes it, also when the page is closed and opened again.
@@ -683,8 +475,7 @@ function CallModeSection({
       : null;
 
   return (
-    <SettingsSection name="settings:voice:call-mode">
-      <SectionHeader title="Voice agent" />
+    <SettingsSection name="settings:voice-agent">
       {!switchedOn ? (
         <NoticeCard
           icon="microphone-off"
@@ -694,7 +485,8 @@ function CallModeSection({
       ) : (
         <>
           {/* The provider and its key, saved on that computer (GitHub #1740); outside the locked controls below. */}
-          <VoiceKeyBlock machine={machine} />
+          {/* A computer that can't be reached is said once, by the card below; Try again reads the key again too. */}
+          {phase === 'readFailed' ? null : <VoiceKeyBlock machine={machine} />}
           {/* Outside the controls, so its Close works and it is announced while they are locked. */}
           {unclear !== undefined ? (
             <NoticeCard
@@ -1000,6 +792,13 @@ function ReadOutBlock({
   computerId: string;
 }) {
   const styles = useSettingsStyles();
+  const [expanded, setExpanded] = useState(false);
+  // A search result for one of the six opens them, so it can land on its row.
+  const focus = useSettingsSearchFocus();
+  useEffect(() => {
+    const label = focus?.target?.label;
+    if (VOICE_READ_OUT_KINDS.some((entry) => entry.label === label)) setExpanded(true);
+  }, [focus]);
   const opened = VOICE_READ_OUT_KINDS.find((entry) => entry.kind === open);
   const unconfirmed = VOICE_READ_OUT_KINDS.flatMap((entry) => {
     const asked = writes[entry.kind]?.unclear ?? [];
@@ -1011,6 +810,9 @@ function ReadOutBlock({
       ? [{ ...entry, applied: voiceReadOutLevelLabel(applied), chosen: voiceReadOutLevelLabel(chosen) }]
       : [];
   });
+  /** A row with something to say shows while the six are folded away. */
+  const needsLook = ({ kind }: { kind: VoiceReadOutKind }): boolean =>
+    cardFor(kind) !== null || [...unconfirmed, ...overtaken].some((entry) => entry.kind === kind);
   /** The row's level, never presented as settled while a write of that row is unclear or overtook the user's. */
   const rowLevel = (kind: VoiceReadOutKind): string => {
     const level = voiceReadOutLevelLabel(readOut.levels[kind]);
@@ -1021,7 +823,6 @@ function ReadOutBlock({
   };
   return (
     <>
-      <SectionHeader title="Read-out" help={VOICE_READ_OUT_NOTE} />
       <View
         pointerEvents={locked ? 'none' : 'auto'}
         accessible={locked}
@@ -1030,15 +831,22 @@ function ReadOutBlock({
         style={locked ? styles.rowDisabled : null}
       >
         <SettingsGroup>
+          <LinkRow
+            title="What it reads aloud"
+            help={VOICE_READ_OUT_NOTE}
+            expanded={expanded}
+            onPress={() => setExpanded((shown) => !shown)}
+          />
           {/* A change the computer didn't confirm, or an earlier one it applied after the user's, is a warning in that
             kind's row (CDXC:Settings 2026-12-09 on `RowCard`); while the rows are locked, the row's level still says it. */}
-          {VOICE_READ_OUT_KINDS.map((entry) => {
+          {(expanded ? VOICE_READ_OUT_KINDS : VOICE_READ_OUT_KINDS.filter(needsLook)).map((entry) => {
             const pending = unconfirmed.find((other) => other.kind === entry.kind);
             const applied = overtaken.find((other) => other.kind === entry.kind);
             return (
               <LinkRow
                 key={entry.kind}
                 title={entry.label}
+                dependent
                 {...(pending !== undefined || applied !== undefined
                   ? { description: rowLevel(entry.kind) }
                   : { value: rowLevel(entry.kind) })}

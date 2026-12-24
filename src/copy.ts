@@ -671,7 +671,7 @@ export const ConnectionsCopy = localized({
   tailscale: 'Tailscale',
   demo: 'Sample, on this phone',
   roundTrip: (ms: number) => `${ms} ms`,
-  /** Settings › Connection. */
+  /** Settings › Devices. */
   computers: 'Computers',
   noComputers: 'No computers yet',
   noComputersDetail: 'Add a computer to see its connection here.',
@@ -2077,6 +2077,18 @@ export const SettingsSearchCopy = localized({
   count: (count: number) => (count === 1 ? '1 result' : `${count} results`),
   /** A result's spoken name: the setting and where it is. */
   resultLabel: (title: string, breadcrumb: string) => `${title}, in ${breadcrumb}`,
+  computerOnly: 'Only on the computer',
+  /** Where a setting is on the computer; `system` when only computers with that system have it. */
+  computerPlace: (page: string, system?: string) =>
+    system === undefined ? `Settings › ${page}` : `Settings › ${page} · ${system} only`,
+  openOnComputer: (computer: string) => `Open on ${computer}`,
+  /** What became of it, by its state. */
+  computerOpened: {
+    opening: (computer: string) => `Opening on ${computer}…`,
+    opened: (computer: string) => `Open on ${computer} now`,
+    closed: (computer: string) => `Couldn't open it. Is the Ghostex app open on ${computer}?`,
+  },
+  showMore: (count: number) => `Show ${count} more`,
 } as const);
 
 /**
@@ -2387,7 +2399,7 @@ export const NotificationsCopy = localized({
   },
   /** Settings > Notifications; the page was "Sounds". */
   settings: {
-    pageDescription: 'Agent alerts and the attention sound.',
+    pageDescription: 'When agents alert this phone, and with which sound.',
     sectionAgents: 'Agent notifications',
     master: 'Notifications',
     limit:
@@ -2418,9 +2430,9 @@ export const NotificationsCopy = localized({
     blockedText:
       'iOS doesn’t allow Ghostex to notify you, so the switches below have no effect. Turn on Allow Notifications in iOS Settings › Apps › Ghostex › Notifications.',
     openSettings: 'Open iOS Settings',
-    hideProjectNamesToggle: 'Hide project names in notifications',
+    hideProjectNamesToggle: 'Hide project names',
     hideProjectNamesCaption:
-      'Omits folder and project names from push alerts and Lock Screen Live Activities. Turning this on shows only the agent or session name.',
+      'Leaves project and folder names out of notifications and the Live Activity. They show only the agent or session name.',
     quietWhileAtComputerToggle: "Quiet the phone while I'm at a computer",
     quietWhileAtComputerCaption:
       'Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.',

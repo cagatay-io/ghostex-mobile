@@ -112,7 +112,7 @@ export function superwhisperCaption(superwhisper: SuperwhisperView | undefined, 
  */
 export function phoneDictationNote(computer: string, onPhone = false): string {
   if (onPhone)
-    return `Dictate on this phone is on, so this phone transcribes what you dictate, not ${computer}. Turn it off in Settings › Voice on this phone.`;
+    return `Dictate on this phone is on, so this phone transcribes what you dictate, not ${computer}. Turn it off in Settings › This phone › Dictation.`;
   return `Dictating on this phone records here and ${computer} transcribes it with its engine, so with Hex the words come from Hex on ${computer}. Nothing to install on the phone.`;
 }
 
@@ -164,16 +164,16 @@ export function engineStatusLine(engine: DictateEngine, computer: string): strin
   if (engine.ready) return `Transcribes on ${computer}.`;
   switch (engine.problem?.code) {
     case 'hexNotInstalled':
-      return `Hex 3 isn't installed on ${computer}. Install it in Voice settings.`;
+      return `Hex 3 isn't installed on ${computer}. Install it in Dictation settings.`;
     case 'hexNotRunning':
       return `Hex isn't running on ${computer}. Open Hex there.`;
     case 'hexNoModels':
     case 'hexModelNotReady':
-      return `Hex on ${computer} has no ready model for Dictate. Download one in Hex there, or pick another in Voice settings.`;
+      return `Hex on ${computer} has no ready model for Dictate. Download one in Hex there, or pick another in Dictation settings.`;
     case 'superwhisperNotInstalled':
-      return `Superwhisper isn't installed on ${computer}. Install it there, or pick another engine in Voice settings.`;
+      return `Superwhisper isn't installed on ${computer}. Install it there, or pick another engine in Dictation settings.`;
     case 'superwhisperUnsupported':
-      return `Superwhisper works with Ghostex on Linux only. Pick another engine in Voice settings.`;
+      return `Superwhisper works with Ghostex on Linux only. Pick another engine in Dictation settings.`;
     case 'noKey':
       return `${computer} has no key for it yet. Add it in Ghostex Settings › Dictation there.`;
     case 'keyUnreadable':
@@ -208,7 +208,7 @@ export function engineCaption(
 
 /**
  * The engine's warning while it can't transcribe yet: a stable `code` for what is wrong and a two to six word `title`
- * for Settings › Voice's card on the engine row, whose sentence is `engineCaption`. Null while the engine is ready.
+ * for Settings › Dictation's card on the engine row, whose sentence is `engineCaption`. Null while the engine is ready.
  */
 export function engineProblem(
   overview: Pick<DictateOverview, 'engine' | 'keys' | 'hex' | 'superwhisper'>,

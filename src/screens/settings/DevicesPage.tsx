@@ -1,21 +1,22 @@
 /**
- * Settings › Connection: every computer with its live route and status, Auto-reconnect, the memory guard
- * (MemoryGuardRows.tsx), Logs, and on iOS the crash reports kept on the phone (CrashReportsPage.tsx).
+ * Settings › Devices: every computer with its live route and status, Auto-reconnect, Logs, and on iOS the crash reports
+ * kept on the phone (CrashReportsPage.tsx). What a computer does with its memory and sleep is on its own page
+ * (machine-form/ComputerPowerSection.tsx).
+ *
+ * CDXC:RemoteMachines 2026-12-24 DECISION: User (phone Settings page 2): "Call it Devices, the name on the computer and on the phone's own bottom bar", and of the second list of computers "Gone. The picture above it already shows the same computers, and Manage opens the same page."
  *
  * CDXC:RemoteMachines 2026-11-12 DECISION:
  * User (Q2732 note): the route is not shown on the Sessions screen while things work; "when it's connected he can see
- * details in settings -> connection". Logs live here and in the ☰ menu (Q2737). The Tailscale reminder toggle went
- * with the amber notice it controlled (Q2740: a computer that can't connect shows its icon red instead).
+ * details in settings -> connection" (Devices since 2026-12-24). Logs live here and in the ☰ menu (Q2737). The Tailscale
+ * reminder toggle went with the amber notice it controlled (Q2740: a computer that can't connect shows its icon red
+ * instead).
  */
 
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 
-import Chevron from '../../components/common/Chevron';
 import LogsSheet from '../../components/common/LogsSheet';
-import { linkStatusColor, LinkIcon } from '../../components/sessions/ConnectionsSheet';
 import { useConnectionEntries } from '../../components/sessions/useConnectionEntries';
 import { ConnectionsCopy } from '../../copy';
 import { CrashReportsSettingsCopy } from '../../copy/crashReports';
@@ -24,8 +25,6 @@ import { tailscaleOnPhone } from '../../machines/easyConnectRoute';
 import { usePermissionLabels } from '../../components/permissions/usePermissionLabels';
 import { isMachineEnabled, useMachinesStore } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
-import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
-import { useAppearance } from '../../theme/useAppearance';
 import { DeviceChecks, ForgetComputer } from './DeviceChecks';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { openAddComputer } from './openAddComputer';
@@ -36,13 +35,10 @@ import {
   SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
-  useSettingsStyles,
 } from './SettingsControls';
 
-export default function ConnectionPage() {
+export default function DevicesPage() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const appearance = useAppearance();
-  const styles = useSettingsStyles();
   const label = usePermissionLabels();
   const saved = useMachinesStore((state) => state.machines);
   const machines = useMemo(() => saved.filter(isMachineEnabled), [saved]);
@@ -52,8 +48,6 @@ export default function ConnectionPage() {
     void tailscaleOnPhone().then(setTailscale);
   }, []);
   const entries = useConnectionEntries(machines, tailscale);
-  const routeInputs = useMemo(() => entries.map((entry) => entry.route), [entries]);
-  const maskRoute = useWasmMaskedTexts(routeInputs);
 
   return (
     <SettingsScreenLayout>
@@ -62,7 +56,6 @@ export default function ConnectionPage() {
         openScreen={(machineId) => navigation.navigate('RemoteScreen', { machineId })}
         openComputer={(machineId) => navigation.navigate('MachineForm', { machineId })}
       />
-      <SectionHeader title={ConnectionsCopy.computers} />
       {saved.length === 0 ? (
         <NoticeCard
           icon="device-desktop"
@@ -71,39 +64,6 @@ export default function ConnectionPage() {
           action={{ label: ConnectionsCopy.addComputer, onPress: openAddComputer }}
         />
       ) : null}
-      {entries.map((entry) => {
-        const color = linkStatusColor(entry.status, appearance);
-        const shownRoute = maskRoute(entry.route);
-        const detail =
-          entry.status === 'failed' && entry.tailscaleOff
-            ? `${ConnectionsCopy.status.failed} · ${ConnectionsCopy.tailscaleOff}`
-            : entry.status === 'connected'
-              ? shownRoute
-              : `${ConnectionsCopy.status[entry.status]} · ${shownRoute}`;
-        return (
-          <SettingsSearchAnchor key={entry.machine.id} label={entry.name}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${entry.name}, ${ConnectionsCopy.status[entry.status]}, ${shownRoute}`}
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              onPress={() => navigation.navigate('MachineForm', { machineId: entry.machine.id })}
-            >
-              <View style={{ marginRight: 10 }}>
-                <LinkIcon entry={entry} size={18} color={color} />
-              </View>
-              <View style={styles.linkText}>
-                <Text numberOfLines={1} style={styles.linkTitle}>
-                  {entry.name}
-                </Text>
-                <Text numberOfLines={2} style={styles.linkDescription}>
-                  {detail}
-                </Text>
-              </View>
-              <Chevron />
-            </Pressable>
-          </SettingsSearchAnchor>
-        );
-      })}
       {saved
         .filter((m) => !isMachineEnabled(m))
         .map((machine) => (

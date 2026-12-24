@@ -1,4 +1,4 @@
-import { LiveActivityCopy, NotificationsCopy } from '../../copy';
+import { LiveActivityCopy } from '../../copy';
 import { DemoCopy } from '../../demo/copy';
 import { isDemoMachine } from '../../demo/identity';
 import { useMachinesStore } from '../../machines/store';
@@ -12,30 +12,31 @@ import {
   type RowCardSpec,
   SectionHeader,
   SettingsGroup,
-  SettingsScreenLayout,
   SettingToggle,
 } from './SettingsControls';
 
 /**
- * Settings › Live Activity (the design's settings; its own page):
- * one switch, on by default (`liveActivityEnabled`). Off ends a running activity at once and starts none.
- * While a computer with agents sends no start times or attention kind, it says which Mac needs an update. iOS only
- * (pages.ts).
+ * Settings › Notifications › Live Activity (iPhone): one switch, on by default (`liveActivityEnabled`). Off ends a
+ * running activity at once and starts none. While a computer with agents sends no start times or attention kind, the
+ * switch's row says which computer needs an update.
  *
  * Under it while it is on, "Keep it updated while locked", off by default (`liveActivityLockedUpdates`): one computer
  * keeps the activity current through Ghostex's push relay while the phone is locked (`liveActivityPush.ts`).
  *
  * A second switch, on by default (`liveActivitySessionNames`): rows lead with the session's name instead of the
- * agent's. It stays on the page while the Live Activity is off, because the Home Screen widgets follow it too.
+ * agent's. It stays while the Live Activity is off, because the Home Screen widgets follow it too.
+ *
+ * CDXC:Notifications 2026-12-24 DECISION: User (phone Settings page 2), of "A part of Notifications instead of its own page", and of Hide project names, "It is on Notifications and on Live Activity today. One switch for both."
  */
-export default function LiveActivityPage() {
+export function LiveActivityRows() {
   const enabled = useSettingsStore((state) => state.settings.liveActivityEnabled);
   const showSessionNames = useSettingsStore((state) => state.settings.liveActivitySessionNames);
   const hideProjectNames = useSettingsStore((state) => state.settings.hideProjectNames);
   const outdated = useComputersNeedingUpdate();
   const demoOn = useMachinesStore((state) => state.machines.some((machine) => isDemoMachine(machine)));
   return (
-    <SettingsScreenLayout>
+    <>
+      <SectionHeader title={LiveActivityCopy.pageTitle} />
       {demoOn ? <Caption>{DemoCopy.liveActivityNote}</Caption> : null}
       <SettingsGroup>
         {/* A computer too old for the Live Activity is about this switch: its update card sits in the switch's row
@@ -79,11 +80,6 @@ export default function LiveActivityPage() {
           label={LiveActivityCopy.sessionNamesToggle}
           help="Rows show the session's name instead of the agent's, also on the Home Screen widgets. Anyone who sees your Lock Screen can read the names."
         />
-        <SettingToggle
-          settingKey="hideProjectNames"
-          label={NotificationsCopy.settings.hideProjectNamesToggle}
-          help={NotificationsCopy.settings.hideProjectNamesCaption}
-        />
       </SettingsGroup>
       {enabled ? (
         <>
@@ -91,6 +87,6 @@ export default function LiveActivityPage() {
           <LiveActivityPreview showSessionNames={showSessionNames} hideProjectNames={hideProjectNames} />
         </>
       ) : null}
-    </SettingsScreenLayout>
+    </>
   );
 }

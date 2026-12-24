@@ -6,27 +6,30 @@ import type { RootStackParamList } from '../../navigation/types';
 import DemoSettingsPage from '../../demo/DemoSettingsPage';
 import AdvancedPage from './AdvancedPage';
 import AgentsHubPage from './AgentsHubPage';
+import AgentPage from './AgentPage';
 import AgentsPage from './AgentsPage';
 import AllowedFoldersPage from './AllowedFoldersPage';
 import AutopilotPage from './AutopilotPage';
-import BackgroundModelPage from './BackgroundModelPage';
 import MediaGenPage from './MediaGenPage';
-import MemoryPage from './MemoryPage';
 import PermissionsPage from './PermissionsPage';
 import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
 import CrashReportsPage from './CrashReportsPage';
-import ConnectionPage from './ConnectionPage';
+import DevicesPage from './DevicesPage';
 import ConnectorsPage from './ConnectorsPage';
 import CoordinatorsPage from './CoordinatorsPage';
 import DictateLanguagePage from './DictateLanguagePage';
 import SoundPickerPage from './SoundPickerPage';
 import KeyboardPage from './KeyboardPage';
 import NotificationsPage from './NotificationsPage';
-import LiveActivityPage from './LiveActivityPage';
 import LicencesPage from './LicencesPage';
-import PrivacyAnalyticsPage from './PrivacyAnalyticsPage';
-import { SETTINGS_PAGES, type SettingsPageId } from './pages';
+import AboutPage from './AboutPage';
+import BroadcastPage from './BroadcastPage';
+import ExperiencePartsPage from './ExperiencePartsPage';
+import MarkedHandoversPage from './MarkedHandoversPage';
+import TerminalButtonsPage from './TerminalButtonsPage';
+import WaitingMusicSongPage from './WaitingMusicSongPage';
+import { agentPageFamily, SETTINGS_PAGES, type SettingsPageId } from './pages';
 import ReadAloudVoicePage from './ReadAloudVoicePage';
 import { SettingsColumnsFrame } from './SettingsColumns';
 import { useSettingsPageHeader } from './settingsPageHeader';
@@ -39,8 +42,10 @@ import TerminalPalettePage from './TerminalPalettePage';
 import ThemePage from './ThemePage';
 import ExperiencePage from './ExperiencePage';
 import UpdatesPage from './UpdatesPage';
-import PhoneVoicePage from './PhoneVoicePage';
-import VoicePage from './VoicePage';
+import DictationPage from './DictationPage';
+import PhoneDictationPage from './PhoneDictationPage';
+import PhoneVoiceAgentPage from './PhoneVoiceAgentPage';
+import VoiceAgentPage from './VoiceAgentPage';
 import { SettingsSearchFocusProvider } from './search/SettingsSearchAnchor';
 import type { SettingsSearchFocus } from './search/settingsSearchFocus';
 
@@ -84,6 +89,8 @@ export function SettingsPageContent({ page, focus }: { page: SettingsPageId; foc
 }
 
 function SettingsPageBody({ page }: { page: SettingsPageId }) {
+  const agent = agentPageFamily(page);
+  if (agent !== null) return <AgentPage family={agent} />;
   switch (page) {
     case 'updates':
       return <UpdatesPage />;
@@ -97,26 +104,24 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ChatPage />;
     case 'agents':
       return <AgentsPage />;
-    case 'voice':
-      return <VoicePage />;
-    case 'phoneVoice':
-      return <PhoneVoicePage />;
+    case 'dictation':
+      return <DictationPage />;
+    case 'voiceAgent':
+      return <VoiceAgentPage />;
+    case 'phoneDictation':
+      return <PhoneDictationPage />;
+    case 'phoneVoiceAgent':
+      return <PhoneVoiceAgentPage />;
     case 'terminal':
       return <TerminalPage />;
     case 'keyboard':
       return <KeyboardPage />;
     case 'notifications':
       return <NotificationsPage />;
-    case 'liveActivity':
-      return <LiveActivityPage />;
-    case 'connection':
-      return <ConnectionPage />;
-    case 'memory':
-      return <MemoryPage />;
+    case 'devices':
+      return <DevicesPage />;
     case 'sync':
       return <SyncPage />;
-    case 'backgroundModel':
-      return <BackgroundModelPage />;
     case 'mediaGen':
       return <MediaGenPage />;
     case 'coordinators':
@@ -133,8 +138,18 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <CollabPage />;
     case 'advanced':
       return <AdvancedPage />;
-    case 'privacy':
-      return <PrivacyAnalyticsPage />;
+    case 'about':
+      return <AboutPage />;
+    case 'broadcast':
+      return <BroadcastPage />;
+    case 'experienceParts':
+      return <ExperiencePartsPage />;
+    case 'markedHandovers':
+      return <MarkedHandoversPage />;
+    case 'terminalButtons':
+      return <TerminalButtonsPage />;
+    case 'waitingMusicSong':
+      return <WaitingMusicSongPage />;
     case 'demo':
       return <DemoSettingsPage />;
     case 'readAloudVoice':

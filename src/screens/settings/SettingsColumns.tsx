@@ -72,7 +72,6 @@ import {
 import { SettingsIcon } from './settingsIcons';
 import { settingsColumnsFor, type ColumnRoute } from './columnRules';
 import { SettingsSearchField, SettingsSearchResults, useSettingsSearching } from './search/SettingsSearch';
-import { StarRequestRows } from './StarRequestRows';
 import type { SettingsSearchFocus } from './search/settingsSearchFocus';
 
 type PageRowProps = {
@@ -193,9 +192,6 @@ function PhonePages(props: PagesProps) {
   return (
     <>
       <PageGroups {...props} values={values} />
-      <SettingsGroup>
-        <StarRequestRows />
-      </SettingsGroup>
     </>
   );
 }

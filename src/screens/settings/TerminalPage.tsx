@@ -1,18 +1,17 @@
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, Text } from 'react-native';
 
+import { t } from '../../i18n';
+import type { RootStackParamList } from '../../navigation/types';
 import {
-  TERMINAL_BACKGROUND_STARTING_COLOR,
   TERMINAL_FONT_SIZE_MAX,
   TERMINAL_FONT_SIZE_MIN,
   useSettingsStore,
-  type TerminalBackgroundMode,
 } from '../../settings/store';
-import { patchThemeSettings } from '../../settingsSync/settingsSync';
 import { useTerminalStore } from '../../terminal/sessions';
-import { useAppearanceIsLight } from '../../theme/useAppearance';
 import {
-  HexColourField,
-  PickerRow,
+  LinkRow,
   SettingsGroup,
   SettingsScreenLayout,
   SettingToggle,
@@ -21,6 +20,7 @@ import {
   useSettingsStyles,
 } from './SettingsControls';
 import { SettingsSection } from './SectionBoundary';
+import { TERMINAL_BUTTONS } from './terminalButtons';
 
 function ResetZoomRow() {
   const styles = useSettingsStyles();
@@ -60,65 +60,18 @@ function FontSizeSection() {
 }
 
 function BehaviorSection() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const shown = useSettingsStore(({ settings }) => TERMINAL_BUTTONS.filter(({ key }) => settings[key]).length);
   return (
     <SettingsGroup>
       <SettingToggle settingKey="keepScreenOn" label="Keep screen on" />
       <SettingToggle settingKey="confirmTabClose" label="Confirm before closing tabs" />
-    </SettingsGroup>
-  );
-}
-
-/** The desktop's Terminal background choices (General › Terminal), in its order. */
-const TERMINAL_BACKGROUND_ROWS: ReadonlyArray<{ value: TerminalBackgroundMode; label: string }> = [
-  { value: 'pure', label: 'Black / white' },
-  { value: 'theme', label: 'Follow theme' },
-  { value: 'custom', label: 'Custom color' },
-];
-
-/**
- * Terminal background and, for Custom, its colour (`terminalBackgroundMode`, `workspaceBackgroundColor`), of the setup
- * Ghostex shows now: the Dark setup's, or the Light setup's twins (CDXC:Theming 2026-12-03 in ../../theme/setups.ts).
- * Choosing Custom while no colour is set seeds #111111 in the same save, as the desktop does.
- */
-function BackgroundSection() {
-  const light = useAppearanceIsLight();
-  const mode = useSettingsStore((state) =>
-    light ? state.settings.terminalBackgroundModeLight : state.settings.terminalBackgroundMode,
-  );
-  const colour = useSettingsStore((state) =>
-    light ? state.settings.workspaceBackgroundColorLight : state.settings.workspaceBackgroundColor,
-  );
-  const modeKey = light ? 'terminalBackgroundModeLight' : 'terminalBackgroundMode';
-  const colourKey = light ? 'workspaceBackgroundColorLight' : 'workspaceBackgroundColor';
-
-  return (
-    <SettingsGroup>
-      <PickerRow
-        label="Background"
-        help={
-          light
-            ? 'Changes only the terminal while Ghostex is light. Black / white is pure white.'
-            : 'Changes only the terminal while Ghostex is dark. Black / white is pure black.'
-        }
-        sheetTitle="Terminal background"
-        options={TERMINAL_BACKGROUND_ROWS}
-        value={mode}
-        onChange={(value) =>
-          patchThemeSettings(
-            value === 'custom' && colour === ''
-              ? { [modeKey]: value, [colourKey]: TERMINAL_BACKGROUND_STARTING_COLOR }
-              : { [modeKey]: value },
-          )
-        }
+      <SettingToggle settingKey="openUrlsOnTap" label="Open URLs on tap" />
+      <LinkRow
+        title="Buttons in the terminal"
+        value={t('{count} of {total}').replace('{count}', String(shown)).replace('{total}', String(TERMINAL_BUTTONS.length))}
+        onPress={() => navigation.navigate('SettingsPage', { page: 'terminalButtons' })}
       />
-      {mode === 'custom' ? (
-        <HexColourField
-          label="Terminal background color"
-          dependent
-          value={colour}
-          onChange={(hex) => patchThemeSettings({ [colourKey]: hex })}
-        />
-      ) : null}
     </SettingsGroup>
   );
 }
@@ -128,9 +81,6 @@ export default function TerminalPage() {
     <SettingsScreenLayout>
       <SettingsSection name="settings:terminal:font-size">
         <FontSizeSection />
-      </SettingsSection>
-      <SettingsSection name="settings:terminal:background">
-        <BackgroundSection />
       </SettingsSection>
       <SettingsSection name="settings:terminal:behavior">
         <BehaviorSection />

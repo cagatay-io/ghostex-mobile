@@ -60,6 +60,7 @@ import { useGbotOfChat } from '../../voice/gbotCall';
 import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
+import { compactionPlace } from '../../screens/settings/compactionPlace';
 import { offersSwitchToTerminalBased } from '../../settings/experience';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
@@ -609,9 +610,9 @@ export default function NativeChatScreen({
         openAgentsHubAt(machine.id, agentsHubProjectPath(machine.id, projectId));
         voiceNavigation.navigate('SettingsPage', { page: 'agentsHub' });
       } else if (action === 'voiceSettings') {
-        // The Dictate menu's Voice settings: Settings › Voice, already on this chat's computer.
+        // The Dictate menu's Voice settings: Settings › Dictation, already on this chat's computer.
         pickSettingsComputer(machine.id);
-        voiceNavigation.navigate('SettingsPage', { page: 'voice' });
+        voiceNavigation.navigate('SettingsPage', { page: 'dictation' });
       } else if (action === 'voiceCall') {
         callVoiceAbout(
           machine,
@@ -1429,14 +1430,7 @@ function useChatViewRequests(
               // The compact card's Settings (the row that says when it asks) and an automatic compaction's
               // Open this setting: the row the core names, on this chat's computer.
               pickSettingsComputer(machineId);
-              navigation.navigate('SettingsPage', {
-                page: 'agents',
-                focus: {
-                  section: 'settings:agents:claude-code',
-                  target: { kind: 'row', label: searchOf(request.params) },
-                  at: Date.now(),
-                },
-              });
+              navigation.navigate('SettingsPage', compactionPlace(searchOf(request.params)));
             } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'agents') {
               // The model picker's "+": this computer's Agent CLIs, where agents are installed.
               navigation.navigate('MachineSection', { machineId, section: 'tools' });
