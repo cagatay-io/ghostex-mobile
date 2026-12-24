@@ -307,6 +307,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "closeFinishedWorkers": {
+    "title": "Close finished workers",
+    "subtitle": "A worker's chat closes by itself two hours after it finishes. Anything it still needs from you goes to your Inbox first. Pinned chats and chats with unmerged work stay open, and a closed chat opens again with its history.",
+    "options": [],
+    "keywords": []
+  },
   "collabEnabled": {
     "title": "Ghostex Collab",
     "subtitle": "Collab is installed on this computer (Settings > Extensions installs it; this page shows only once it is). Share is in each chat's header. Uninstall ends every share at once and removes Collab from this computer.",
