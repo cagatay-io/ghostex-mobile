@@ -69,6 +69,7 @@ import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
   NONE,
+  refusedProjectNames,
   sessionTitle,
   type Overlay,
 } from './session-actions';
@@ -713,7 +714,10 @@ export function SessionsScreenOverlays({
           title={ProjectRenameCopy.title}
           body={ProjectRenameCopy.body}
           placeholder={ProjectRenameCopy.inputHint}
-          initialValue={overlay.ctx.header.title}
+          initialValue={
+            refusedProjectNames.get(`${overlay.ctx.machine.id}:${overlay.ctx.header.projectId}`) ??
+            overlay.ctx.header.title
+          }
           error={overlay.error}
           confirmLabel="Rename"
           onSubmit={(value) => void submitProjectRename(overlay.ctx, value)}
@@ -944,7 +948,9 @@ export function SessionsScreenOverlays({
               confirm: true,
               onPress: () => {
                 setOverlay(NONE);
-                void runSessionCommand(machine, removeProjectCommand(header.projectId));
+                void runSessionCommand(machine, removeProjectCommand(header.projectId), {
+                  optimisticChange: { kind: 'projectHide', projectId: header.projectId },
+                });
               },
             });
             return (

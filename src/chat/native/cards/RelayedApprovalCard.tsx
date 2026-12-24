@@ -390,7 +390,9 @@ export function RelayedApprovalsMenu({ chat, document }: { chat: RustChat; docum
  * The thread card's own choices as the buttons of its board card or Inbox row; the board has the question on the line
  * under them (the phone has no tooltip). Where all of them fit on the line they are one segmented pill as wide as its
  * words. Where they do not, each is a button of its own: the buttons wrap onto more lines and a long choice wraps in
- * its button, so none is cut off. Both grow with the text size.
+ * its button, so none is cut off. Both grow with the text size. While Autopilot decides, its words
+ * stand to the right of the buttons, as on the desktop (`board_relay_buttons` in native_chat/relayed_approval.rs,
+ * which holds the user's decision, Q2707).
  *
  * WHY: The phone has no tooltip for words that are cut, so it wraps them where desktop `board_relay_buttons` cuts.
  * 28 points is the least a finger needs; 44 would make the line much taller than the rows around it.
@@ -400,7 +402,9 @@ export function BoardRelayButtons({ card, dispatch }: { card: JsonRecord; dispat
   const key = str(card, 'key');
   const busy = isTrue(card, 'busy');
   const choices = relayedChoices(card);
-  const guard = useRelayedGuard(card, choices);
+  // Under answers that wrap, Autopilot's words take a line of their own. In the Inbox that moves the answers, and
+  // another one can come under the finger. So the answers wait again when the words come or go.
+  const guard = useRelayedGuard({ ...card, key: `${key}:${isTrue(card.autopilot, 'deciding')}` }, choices);
   const line = useRef<ViewInstance>(null);
   const whole = useRef<ViewInstance>(null);
   // Single buttons until measured: they show every choice at any width.
@@ -418,6 +422,7 @@ export function BoardRelayButtons({ card, dispatch }: { card: JsonRecord; dispat
   // Before the line shows, so no frame has the other shape first. `onLayout` hears a width or text size that changes
   // while nothing draws the line again.
   useLayoutEffect(measure);
+  const autopilot = obj(card.autopilot);
   const words = (choice: JsonRecord, lines?: number) => (
     <Text
       style={[styles.segmentText, str(choice, 'tone') === 'deny' && { color: SidebarPalette.ROW_APPROVAL }]}
@@ -464,6 +469,11 @@ export function BoardRelayButtons({ card, dispatch }: { card: JsonRecord; dispat
           </Pressable>
         ))}
       </View>
+      {autopilot !== null && isTrue(autopilot, 'deciding') ? (
+        <Text style={styles.relayAutopilot} numberOfLines={1}>
+          {str(autopilot, 'text')}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -583,10 +593,22 @@ const useStyles = themedStyles((P) => ({
   },
   // Takes the room its line has, whatever shape the choices are in.
   relayLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 8,
+    rowGap: 4,
+    maxWidth: '100%',
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    alignItems: 'flex-start',
+  },
+  relayAutopilot: {
+    color: P.cardMuted,
+    fontSize: 12.5,
+    lineHeight: 17,
+    flexShrink: 1,
+    minWidth: 0,
   },
   // Out of the flow, and wide enough for any pill.
   relayMeasure: { position: 'absolute', left: 0, top: 0, width: 20000, opacity: 0, alignItems: 'flex-start' },
