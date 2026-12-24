@@ -3764,5 +3764,22 @@
  "The summary didn't work": "要約できませんでした",
  "Try again, or open a new chat with an empty box.": "もう一度試すか、チャット欄が空の新規チャットを開いてください。",
  "Continue in a new chat": "新規チャットで続ける",
- "Open an empty chat": "空のチャットを開く"
+ "Open an empty chat": "空のチャットを開く",
+ "A safety check stopped Claude": "安全チェックが Claude を停止しました",
+ "Claude switched to {model}": "Claude が {model} に切り替えました",
+ "Your organization doesn't allow {model}.": "組織が {model} を許可していません。",
+ "Your organization doesn't allow the model you picked.": "組織が、選んだモデルを許可していません。",
+ "A safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "安全チェックが {model} の返信を停止しました。戻すには、チャット欄で {same} を選んでください。",
+ "A safety check stopped the reply. Pick your old model in the chat box to go back.": "安全チェックが返信を停止しました。戻すには、チャット欄で前のモデルを選んでください。",
+ "A cybersecurity safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "サイバーセキュリティの安全チェックが {model} の返信を停止しました。戻すには、チャット欄で {same} を選んでください。",
+ "A cybersecurity safety check stopped the reply. Pick your old model in the chat box to go back.": "サイバーセキュリティの安全チェックが返信を停止しました。戻すには、チャット欄で前のモデルを選んでください。",
+ "A biology safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "生物学の安全チェックが {model} の返信を停止しました。戻すには、チャット欄で {same} を選んでください。",
+ "A biology safety check stopped the reply. Pick your old model in the chat box to go back.": "生物学の安全チェックが返信を停止しました。戻すには、チャット欄で前のモデルを選んでください。",
+ "A safety check stopped the reply": "安全チェックが返信を停止しました",
+ "Change your message and send it again. If it is stopped again, start a new chat.": "メッセージを変えてもう一度送ってください。また停止されたら、新規チャットを始めてください。",
+ "Codex used another model": "Codex が別のモデルを使いました",
+ "This reply came from {model}, because a safety check flagged your message.": "安全チェックがメッセージに反応したため、この返信は {model} が書きました。",
+ "This reply came from {model}.": "この返信は {model} が書きました。",
+ "A safety check stopped a helper": "安全チェックがヘルパーを停止しました",
+ "Its part of the work may be missing. Check the answer before you use it.": "担当していた作業が抜けている可能性があります。使う前に回答を確認してください。"
 }

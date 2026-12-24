@@ -3764,5 +3764,22 @@
  "The summary didn't work": "Сводка не получилась",
  "Try again, or open a new chat with an empty box.": "Попробуйте ещё раз или откройте новый чат с пустым полем.",
  "Continue in a new chat": "Продолжить в новом чате",
- "Open an empty chat": "Открыть пустой чат"
+ "Open an empty chat": "Открыть пустой чат",
+ "A safety check stopped Claude": "Проверка безопасности остановила Claude",
+ "Claude switched to {model}": "Claude переключился на {model}",
+ "Your organization doesn't allow {model}.": "Ваша организация не разрешает {model}.",
+ "Your organization doesn't allow the model you picked.": "Ваша организация не разрешает выбранную модель.",
+ "A safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "Проверка безопасности остановила ответ {model}. Чтобы вернуться, выберите {same} в поле чата.",
+ "A safety check stopped the reply. Pick your old model in the chat box to go back.": "Проверка безопасности остановила ответ. Чтобы вернуться, выберите прежнюю модель в поле чата.",
+ "A cybersecurity safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "Проверка безопасности по кибербезопасности остановила ответ {model}. Чтобы вернуться, выберите {same} в поле чата.",
+ "A cybersecurity safety check stopped the reply. Pick your old model in the chat box to go back.": "Проверка безопасности по кибербезопасности остановила ответ. Чтобы вернуться, выберите прежнюю модель в поле чата.",
+ "A biology safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "Проверка безопасности по биологии остановила ответ {model}. Чтобы вернуться, выберите {same} в поле чата.",
+ "A biology safety check stopped the reply. Pick your old model in the chat box to go back.": "Проверка безопасности по биологии остановила ответ. Чтобы вернуться, выберите прежнюю модель в поле чата.",
+ "A safety check stopped the reply": "Проверка безопасности остановила ответ",
+ "Change your message and send it again. If it is stopped again, start a new chat.": "Измените сообщение и отправьте его снова. Если его опять остановят, начните новый чат.",
+ "Codex used another model": "Codex использовал другую модель",
+ "This reply came from {model}, because a safety check flagged your message.": "Этот ответ дала модель {model}, потому что проверка безопасности отметила ваше сообщение.",
+ "This reply came from {model}.": "Этот ответ дала модель {model}.",
+ "A safety check stopped a helper": "Проверка безопасности остановила помощника",
+ "Its part of the work may be missing. Check the answer before you use it.": "Его части работы может не хватать. Проверьте ответ, прежде чем использовать его."
 }

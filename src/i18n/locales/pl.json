@@ -3764,5 +3764,22 @@
  "The summary didn't work": "Podsumowanie się nie udało",
  "Try again, or open a new chat with an empty box.": "Spróbuj ponownie albo otwórz nowy czat z pustym polem.",
  "Continue in a new chat": "Kontynuuj w nowym czacie",
- "Open an empty chat": "Otwórz pusty czat"
+ "Open an empty chat": "Otwórz pusty czat",
+ "A safety check stopped Claude": "Kontrola bezpieczeństwa zatrzymała Claude",
+ "Claude switched to {model}": "Claude przełączył się na {model}",
+ "Your organization doesn't allow {model}.": "Twoja organizacja nie zezwala na {model}.",
+ "Your organization doesn't allow the model you picked.": "Twoja organizacja nie zezwala na wybrany model.",
+ "A safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "Kontrola bezpieczeństwa zatrzymała odpowiedź {model}. Wybierz {same} w polu czatu, aby wrócić.",
+ "A safety check stopped the reply. Pick your old model in the chat box to go back.": "Kontrola bezpieczeństwa zatrzymała odpowiedź. Wybierz poprzedni model w polu czatu, aby wrócić.",
+ "A cybersecurity safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "Kontrola bezpieczeństwa dotycząca cyberbezpieczeństwa zatrzymała odpowiedź {model}. Wybierz {same} w polu czatu, aby wrócić.",
+ "A cybersecurity safety check stopped the reply. Pick your old model in the chat box to go back.": "Kontrola bezpieczeństwa dotycząca cyberbezpieczeństwa zatrzymała odpowiedź. Wybierz poprzedni model w polu czatu, aby wrócić.",
+ "A biology safety check stopped {model}'s reply. Pick {same} in the chat box to go back.": "Kontrola bezpieczeństwa dotycząca biologii zatrzymała odpowiedź {model}. Wybierz {same} w polu czatu, aby wrócić.",
+ "A biology safety check stopped the reply. Pick your old model in the chat box to go back.": "Kontrola bezpieczeństwa dotycząca biologii zatrzymała odpowiedź. Wybierz poprzedni model w polu czatu, aby wrócić.",
+ "A safety check stopped the reply": "Kontrola bezpieczeństwa zatrzymała odpowiedź",
+ "Change your message and send it again. If it is stopped again, start a new chat.": "Zmień wiadomość i wyślij ją ponownie. Jeśli znów zostanie zatrzymana, zacznij nowy czat.",
+ "Codex used another model": "Codex użył innego modelu",
+ "This reply came from {model}, because a safety check flagged your message.": "Ta odpowiedź pochodzi od {model}, bo kontrola bezpieczeństwa oznaczyła Twoją wiadomość.",
+ "This reply came from {model}.": "Ta odpowiedź pochodzi od {model}.",
+ "A safety check stopped a helper": "Kontrola bezpieczeństwa zatrzymała pomocnika",
+ "Its part of the work may be missing. Check the answer before you use it.": "Może brakować jego części pracy. Sprawdź odpowiedź, zanim jej użyjesz."
 }
