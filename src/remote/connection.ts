@@ -715,7 +715,7 @@ async function runProbe(
   if ((await waitForLinkProgressOrIdle(machineId, since)) === 'progress') return 'answered';
   if (expired.value || connectionGeneration(machineId) !== generation) return 'unknown';
   const outcome = await echoProbe(machineId, timeoutMs);
-  // Uploads tell JavaScript nothing until they end, so an echo queued behind one proves nothing stuck.
+  // An upload tells JavaScript nothing until it (or its piece) ends, so an echo queued behind one proves nothing stuck.
   return outcome === 'stalled' && linkTransferring(machineId) ? 'unknown' : outcome;
 }
 
