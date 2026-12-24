@@ -1,9 +1,8 @@
 /**
  * The words of the card a safety check stop leaves above the chat box. gxserver sends them finished, in English
- * (server/src/model_switch_question.rs), with the model's name already in some; `safetyStopWords` finds the sentence
- * and gives it in the phone's language. The desktop does the same through packages/i18n/src/sent.rs.
+ * (server/src/model_switch_question.rs), with the model's name already in some.
  */
-import { t } from '../i18n';
+import { sentWords } from './sentWords';
 
 /** Listed so the translations are looked up and collected (scripts/extract-i18n-strings.mjs). */
 export const SAFETY_STOP_SENTENCES = [
@@ -20,17 +19,11 @@ export const SAFETY_STOP_SENTENCES = [
   'Try again, or open a new chat with an empty box.',
   'Try again',
   'Open an empty chat',
+  'A safety check stopped {model}',
+  '{model} was stopped again',
+  'Use {model}',
 ];
 
-const WITH_MODEL = ['A safety check stopped {model}', '{model} was stopped again', 'Use {model}'];
-
 export function safetyStopWords(text: string): string {
-  if (SAFETY_STOP_SENTENCES.includes(text)) return t(text);
-  for (const sentence of WITH_MODEL) {
-    const [start = '', end = ''] = sentence.split('{model}');
-    if (text.length > start.length + end.length && text.startsWith(start) && text.endsWith(end)) {
-      return t(sentence).replace('{model}', () => text.slice(start.length, text.length - end.length));
-    }
-  }
-  return text;
+  return sentWords(SAFETY_STOP_SENTENCES, text);
 }
