@@ -27,7 +27,7 @@ import { resetAfterAbandonedUpload } from './channelPressure';
 import { localFile, OwnUploadError } from './commands';
 import { ensureConnected } from './connection';
 import { dialWaitMs } from './dialBackoff';
-import { beginLinkTransfer, noteLinkProgress } from './linkActivity';
+import { beginLinkTransfer, noteLinkProgress, TRANSFER_SILENCE_MS } from './linkActivity';
 import { RECEIVE_EXIT, receiveCommand, receivedState, type ReceiveCommand, type ReceiveFolder } from './posixReceive';
 import { mayRecoverConnection } from './stallWatch';
 import { base64Bytes } from './windowsUpload';
@@ -36,17 +36,21 @@ import { base64Bytes } from './windowsUpload';
 const FIRST_PIECE_BYTES = 16 * 1024;
 /** The largest piece, which also bounds the memory an upload takes. */
 const MAX_PIECE_BYTES = 1024 * 1024;
+/** The smallest piece; chosen, not measured. */
 const MIN_PIECE_BYTES = 1024;
-/** The largest piece after one that got no answer. */
+/**
+ * The largest piece after one that got no answer. With it uploads went on within 40 s in all 12 runs measured on a line
+ * that fell to 5 or 10 KB/s. That such a piece is also at most a quarter of the lost one is chosen, not measured.
+ */
 const PIECE_AFTER_FAILURE_BYTES = 8 * 1024;
-/** Pieces are sized so that their bytes take about this long. */
+/** Pieces are sized so that their bytes take about this long: the sessions list and messages wait for them. */
 const PIECE_TARGET_MS = 4_000;
 /** The bytes get less when the whole command would pass this, well inside `COMMAND_DEADLINE_MS` … */
 const COMMAND_TARGET_MS = 10_000;
 /** … but never less than this, or a computer that is slow to start a command would get hardly any bytes per command. */
 const PIECE_LEAST_MS = 1_500;
-/** How long one command may take; also how long a quiet link may stay unjudged (`TRANSFER_SILENCE_MS`). */
-const COMMAND_DEADLINE_MS = 15_000;
+/** How long one command may take: as long as a quiet link may stay unjudged. */
+const COMMAND_DEADLINE_MS = TRANSFER_SILENCE_MS;
 /** An upload is given up after this long in front with nothing confirmed. */
 const NO_PROGRESS_MS = 60_000;
 /**
@@ -59,8 +63,9 @@ const NO_PROGRESS_MS = 60_000;
 const OWN_DIAL_MS = 45_000;
 /** What must be left of the wait: a dial still running at its end would stand in for the app's own next one. */
 const DIAL_RUNS_MS = 20_000;
+/** The pause between two tries; chosen, not measured. */
 const RETRY_MS = 500;
-/** A receiver on the computer that holds the state this long is replaced. */
+/** A receiver on the computer that holds the state this long is replaced; chosen, not measured. */
 const STEAL_AFTER_MS = 5_000;
 /** A file up to this size goes past a larger one; larger ones to the same computer wait for each other. */
 const SMALL_FILE_BYTES = 10_000_000;
@@ -116,6 +121,7 @@ const randomHex = (bytes: number): string =>
  * is mostly the same computer again; on another one a random id meets nothing.
  */
 const UNFINISHED_KEY = 'uploads.unfinished.v1';
+/** How many notes stay per computer; chosen, not measured. */
 const UNFINISHED_KEPT = 20;
 const UNFINISHED_NOTE = /^[ift]:[0-9a-f]{32}$/u;
 const underWay = new Set<string>();
@@ -370,6 +376,8 @@ class PieceUpload {
    * The size after a piece of `count` bytes that was confirmed in `ms`. A command also takes time that is not the
    * line's: a busy computer needs seconds to start one, whatever its size. Sized by the whole time, pieces shrank to
    * 1 KB there, and an upload took hours. Two pieces of different size show what the bytes alone take.
+   * The shares (15 %, a fifth, twice) and the 50 ms are chosen; the rule was calculated for slow lines and slow
+   * computers, not measured.
    */
   private nextPiece(count: number, ms: number): number {
     const last = this.measured;

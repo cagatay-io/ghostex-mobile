@@ -167,6 +167,7 @@ const RECEIVE_SCRIPT = [
   '    fi',
   '    [ "$path" -ef "$d/part.$size/d" ] && return 0',
   '    turn=$((turn + 1))',
+  // The same limit as in the path script for the chat's files (`remoteSessionChatUploadPathScript`).
   '    [ "$turn" -lt 100 ] || exit 74',
   '    path=$b/$head-$turn$tail',
   '  done',
@@ -191,7 +192,10 @@ const RECEIVE_SCRIPT = [
   'esac',
 ].join('\n');
 
-/** Minutes without a new piece until the background command removes an upload, and seconds between its looks. */
+/**
+ * Minutes without a new piece until the background command removes an upload, and seconds between its looks (these
+ * are chosen, not measured).
+ */
 const LIMITS = 'limit=120; tick=600';
 
 export function receiveCommand(command: ReceiveCommand): string {
