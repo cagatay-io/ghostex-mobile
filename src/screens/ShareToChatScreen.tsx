@@ -225,17 +225,18 @@ export default function ShareToChatScreen({ navigation }: Props) {
                 onPress={() => setChoosing(true)}
                 style={({ pressed }) => [styles.row, styles.newRow, pressed && styles.rowPressed]}
               >
-                {newChat.kind === 'starting' ? (
-                  <ActivityIndicator size="small" color={appearance.muted} />
-                ) : (
-                  <PlusGlyph size={18} color={appearance.foreground} />
-                )}
                 <View style={styles.newWords}>
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {newChat.kind === 'starting' ? ShareNewChatCopy.starting : ShareNewChatCopy.row}
                   </Text>
                   <Text style={styles.rowPlace}>{ShareNewChatCopy.rowDetail}</Text>
                 </View>
+                {/* At the end, so the words start where the chats' do. */}
+                {newChat.kind === 'starting' ? (
+                  <ActivityIndicator size="small" color={appearance.muted} />
+                ) : (
+                  <PlusGlyph size={18} color={appearance.foreground} />
+                )}
               </Pressable>
               {newChat.kind === 'failed' ? (
                 <Text style={styles.problem} accessibilityRole="alert">
