@@ -530,6 +530,8 @@ export default function App() {
                   <Stack.Screen
                     name="SettingsPage"
                     component={SettingsPageScreen}
+                    // A page opened from another one is a screen of its own, so Back returns to the page it came from.
+                    getId={({ params }) => params.page}
                     options={({ route }) => ({ title: SETTINGS_PAGES[route.params.page].title })}
                   />
                   <Stack.Screen

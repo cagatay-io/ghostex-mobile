@@ -95,7 +95,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   draws it, never from the terminal's drawing. A screen prompt without rows beside a visible hook card gets no mark and
   no buttons: the app's own card still answers it, but from outside the app no answer goes to Claude Code's hook card.
 - Text level: event and session; the approval card adds the command text only from the app's own data. The leading
-  name is the session's name as the Sessions list shows it while Settings › Live Activity › "Show session names" is
+  name is the session's name as the Sessions list shows it while Settings › Notifications › Live Activity › "Show session names" is
   on (`liveActivitySessionNames`, on by default) and the session has one, else the agent's name; the mark tells the
   agent either way. The Live Activity's rows follow the same switch and rule (`leadingName` in
   `src/notifications/contentState.ts`).

@@ -13,7 +13,7 @@
  * its request only from the app's own approval data (`approvals`): its id, the command text the app's card shows and
  * whether that card answers it with exact buttons; without it the widget pauses Approve/Deny for that session. The
  * leading name is the Live Activity row's (`leadingName`): the agent's, or the session's name where
- * Settings › Live Activity › "Show session names" is on and the session has one.
+ * Settings › Notifications › Live Activity › "Show session names" is on and the session has one.
  *
  * Kept free of React Native so the rules are testable under `bun test`.
  */
