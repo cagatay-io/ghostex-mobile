@@ -42,7 +42,6 @@ import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missi
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
 import { remotePathForChatFile } from '../../docs/openDoc';
 import GhostexImageIntakeView from '../../../modules/ghostex-native/src/GhostexImageIntakeView';
-import { goOnInboxTour } from '../../inbox/tour';
 import { useInventoryStore } from '../../inventory/store';
 import { openChatLink } from '../../links/chatLink';
 import { openStartedBoxChat } from '../../cloudBoxes/open';
@@ -1511,8 +1510,6 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
-            } else if (request.action === 'inboxCatchUpNext') {
-              goOnInboxTour();
             } else if (request.action === 'openCoordinatorThread') {
               // A worker on another computer (`serverId`) cannot be opened from here: say where it runs
               // (cards/remoteWorker.ts). The sheet's row says so before asking; this covers any other way in.

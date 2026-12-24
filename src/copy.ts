@@ -2302,16 +2302,56 @@ export const InboxCopy = localized({
     return `${parts.length > 0 ? `${parts.join(', ')} and ` : ''}${last}, not counted`;
   },
   catchUp: 'Catch up',
+  /** The group of what an agent has stopped for, on top of the list. */
+  urgent: 'Urgent',
+  /** Over an item of that group in Catch up. */
+  agentWaits: 'An agent waits for this',
+  start: 'Start',
+  justAPart: 'Or just a part',
+  /** Catch up's parts (`inbox/run.ts`). */
+  part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
+  /** What an item is, over its title in Catch up. */
+  kinds: {
+    approval: 'Approval',
+    todo: 'To-do',
+    blocked: 'Blocked',
+    wait: 'Waiting',
+    question: 'Question',
+    page: 'Live page',
+    review: 'To review',
+    finished: 'Finished',
+  },
+  stop: 'Stop Catch Up',
+  showList: 'Show the List',
+  place: (at: number, of: number) => `${at} of ${of}`,
+  later: 'Later',
+  snooze: 'Snooze',
+  snoozedMark: 'Snoozed',
+  reply: 'Reply',
+  replied: 'Replied',
+  answered: 'Answered',
+  replyTo: (name: string) => (name.length > 0 ? `Reply to ${name}` : 'Your reply'),
+  send: 'Send',
+  cancel: 'Cancel',
+  copy: 'Copy',
+  readAll: 'Mark all seen',
+  next: 'Next',
+  elsewhere: 'This was answered somewhere else.',
+  skip: (project: string) => `Skip ${project}`,
+  skipShort: 'Skip',
+  skipped: 'Skipped',
+  newMark: 'New',
+  /** An item with nothing to tap in Catch up: a form of several questions. */
+  answerInChat: 'Answer it there, then come back to go on',
+  backToInbox: 'Back to the Inbox',
+  goOn: 'Go on',
   caughtUp: "You're all caught up",
-  /** What the next chat of a Catch up holds. */
-  waits: (pings: number, finished: number, review: number) =>
-    [pings > 0 ? plural(pings, 'ping', 'pings') : '', review > 0 ? `${review} to review` : '', finished > 0 ? `${finished} finished` : '']
-      .filter((part) => part.length > 0)
-      .join(', '),
   openChat: 'Open Chat',
-  markRead: 'Mark as Read',
-  /** Before a finished item's title while it can be taken back. */
-  read: 'Read',
+  showInChat: 'Show in chat',
+  /** Also before a finished item's title while it can be taken back, like the two after it. */
+  read: 'Seen',
+  dismissed: 'Dismissed',
+  markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */
