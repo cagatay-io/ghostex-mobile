@@ -13,6 +13,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { ChatInViewContext, ChatShownContext } from '../chatShown';
 import type { ChatDocument, ChatLook, Json } from '../../rust/document';
 import { arr, obj, str, type JsonRecord } from './json';
+import { OPEN_STATUSES } from '../cards/questionAge';
 import { relayedByReport } from '../cards/relayedApprovals';
 import { withoutHeldCards } from './quietLines';
 import { workCardIndex, type WorkCardIndex } from '../cards/WorkCards';
@@ -409,6 +410,8 @@ export function useTranscriptEnv(): TranscriptEnv {
   return getFallbackTranscriptEnv();
 }
 
+export type UnsendingMessage = NonNullable<ChatDocument['unsending']>[number];
+
 /** The document fields rows read, gathered once per document so rows compare cheaply. */
 export type TranscriptFlags = {
   finalIds: ReadonlySet<string>;
@@ -453,12 +456,14 @@ export type TranscriptFlags = {
   sendFailureCardPromptId: string | null;
   /** The card under each waiting or failed message, by its delivery's promptId (core `composer/delivery_card.rs`). */
   deliveryCards: { [promptId: string]: Json };
-  /** Messages the agent itself queued, which Back to composer takes back into the composer. */
+  /** Messages the agent itself queued, which Unsend takes back into the chat box. */
   takeBackIds: ReadonlySet<string>;
-  /** The message a Back to composer is taking back right now. */
+  /** The message an Unsend is taking back right now. */
   takeBackBusy: string | null;
   /** Your messages still waiting for their pictures (core `composer/attaching.rs`), by id. */
   attaching: ReadonlyMap<string, { pictures: number; status: boolean }>;
+  /** Your messages still waiting out their Unsend (core `composer/unsend.rs`), by id. */
+  unsending: ReadonlyMap<string, UnsendingMessage>;
   deferredWork: { [itemId: string]: { loading: boolean; error?: string | null } };
   /** The open API error card (`apiErrorCard`); the row whose id it names draws it, other failed-call rows a quiet line. */
   apiErrorCard: Json;
@@ -570,6 +575,7 @@ const EMPTY_FLAGS: TranscriptFlags = {
   takeBackIds: new Set(),
   takeBackBusy: null,
   attaching: new Map(),
+  unsending: new Map(),
   deferredWork: {},
   apiErrorCard: null,
   markedHeadingStrength: 0.6,
@@ -623,10 +629,10 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
     withdrawnPages: obj(document.withdrawnPages) === null ? {} : (document.withdrawnPages ?? {}),
     pageOpenQuestions: obj(document.pageOpenQuestions) === null ? {} : (document.pageOpenQuestions ?? {}),
     unansweredQuestions: new Set(
-      (document.openQuestions?.sections ?? [])
-        .filter((section) => section.id === 'unanswered')
-        // The Unanswered group also lists the For later ones (marked `later`); only the waiting offer For later.
-        .flatMap((section) => section.rows.filter((row) => row.status !== 'later').map((row) => row.id)),
+      // By status, not by group: a page that asks nothing sits under Earlier and can still be put off.
+      (document.openQuestions?.sections ?? []).flatMap((section) =>
+        section.rows.filter((row) => OPEN_STATUSES.has(row.status ?? '')).map((row) => row.id),
+      ),
     ),
     laterQuestions: new Set(arr(document.laterQuestions).filter((id): id is string => typeof id === 'string')),
     starredPages: new Set(arr(document.starredPages).filter((id): id is string => typeof id === 'string')),
@@ -654,6 +660,7 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
         .filter((entry): entry is { id: string; pictures: number; status: boolean } => typeof entry?.id === 'string')
         .map((entry) => [entry.id, { pictures: Number(entry.pictures) || 0, status: entry.status === true }]),
     ),
+    unsending: new Map((document.unsending ?? []).map((entry) => [entry.id, entry])),
     deferredWork: obj(document.deferredWork) === null ? {} : document.deferredWork,
     apiErrorCard: document.apiErrorCard ?? null,
     markedHeadingStrength:
