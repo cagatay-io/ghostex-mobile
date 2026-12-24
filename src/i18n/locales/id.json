@@ -3665,6 +3665,11 @@
  "This link is broken": "Tautan ini rusak",
  "Transcribe again": "Transkripsikan lagi",
  "Add pictures": "Tambahkan gambar",
+ "Already sent": "Sudah terkirim",
+ "Answers not sent": "Jawaban tidak terkirim",
+ "Answers not sent yet": "Jawaban belum terkirim",
+ "Change request not sent": "Permintaan perubahan tidak terkirim",
+ "Change request not sent yet": "Permintaan perubahan belum terkirim",
  "Couldn't read the recordings": "Tidak dapat membaca rekaman",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Chat itu tidak ada di komputer yang terhubung. Mungkin ada di salah satu komputer ini, yang tidak terhubung:",
  "Say which one, or press its Stop.": "Katakan yang mana, atau tekan Hentikan miliknya.",
@@ -3693,6 +3698,14 @@
  "No words were heard.": "Tidak ada kata yang terdengar.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "Komputer chat ini tidak terhubung. Hubungkan, lalu buka tautannya lagi.",
  "It is closed, and its computer has nothing left to bring it back from.": "Chat ini ditutup, dan komputernya tidak punya apa pun lagi untuk mengembalikannya.",
+ "It reached {computer} before you cancelled.": "Sudah sampai di {computer} sebelum Anda batalkan.",
+ "Open the page to send it again.": "Buka halamannya untuk mengirim lagi.",
+ "Page not archived": "Halaman tidak diarsipkan",
+ "Page not archived yet": "Halaman belum diarsipkan",
+ "Send again": "Kirim lagi",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "Agen proyek itu tidak terpasang di komputer tersebut. Pilih proyek lain atau chat di bawah.",
- "Stop this one?": "Hentikan yang ini?"
+ "Stop this one?": "Hentikan yang ini?",
+ "You cancelled it.": "Anda membatalkannya.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} tidak menjawab selama 24 jam. Yang Anda kirim untuk “{page}” disimpan di sini.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} belum menjawab. Ponsel terus mencoba mengirim “{page}” hingga 24 jam."
 }

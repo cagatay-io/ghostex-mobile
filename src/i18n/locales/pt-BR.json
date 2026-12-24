@@ -3664,6 +3664,11 @@
  "This link is broken": "Este link está quebrado",
  "Transcribe again": "Transcrever de novo",
  "Add pictures": "Adicionar imagens",
+ "Already sent": "Já enviado",
+ "Answers not sent": "Respostas não enviadas",
+ "Answers not sent yet": "Respostas ainda não enviadas",
+ "Change request not sent": "Pedido de alteração não enviado",
+ "Change request not sent yet": "Pedido de alteração ainda não enviado",
  "Couldn't read the recordings": "Não foi possível ler as gravações",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Esse chat não está em nenhum computador conectado. Ele pode estar em um destes, que não estão conectados:",
  "Say which one, or press its Stop.": "Diga qual ou toque no Parar dele.",
@@ -3692,6 +3697,14 @@
  "No words were heard.": "Nenhuma palavra foi ouvida.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "O computador deste chat não está conectado. Conecte-se a ele e abra o link de novo.",
  "It is closed, and its computer has nothing left to bring it back from.": "Ele está fechado, e o computador dele não tem mais nada para trazê-lo de volta.",
+ "It reached {computer} before you cancelled.": "Chegou a {computer} antes de você cancelar.",
+ "Open the page to send it again.": "Abra a página para enviar de novo.",
+ "Page not archived": "Página não arquivada",
+ "Page not archived yet": "Página ainda não arquivada",
+ "Send again": "Enviar de novo",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "O agente do projeto não está instalado nesse computador. Escolha outro projeto ou um chat abaixo.",
- "Stop this one?": "Parar este?"
+ "Stop this one?": "Parar este?",
+ "You cancelled it.": "Você cancelou.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} não respondeu por 24 horas. O que você enviou para “{page}” fica guardado aqui.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} ainda não respondeu. O celular continua tentando enviar “{page}” por até 24 horas."
 }

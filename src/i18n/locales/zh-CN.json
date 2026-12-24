@@ -3665,6 +3665,11 @@
  "This link is broken": "此链接已损坏",
  "Transcribe again": "重新转写",
  "Add pictures": "添加图片",
+ "Already sent": "已经发送",
+ "Answers not sent": "回答未发送",
+ "Answers not sent yet": "回答尚未发送",
+ "Change request not sent": "修改请求未发送",
+ "Change request not sent yet": "修改请求尚未发送",
  "Couldn't read the recordings": "无法读取录音",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "该聊天不在已连接的电脑上。它可能在以下某台未连接的电脑上：",
  "Say which one, or press its Stop.": "说出是哪一个，或按它的“停止”。",
@@ -3693,6 +3698,14 @@
  "No words were heard.": "没有听到任何话语。",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "此聊天所在的电脑未连接。请先连接，再重新打开链接。",
  "It is closed, and its computer has nothing left to bring it back from.": "它已关闭，所在电脑上已没有可用于恢复的内容。",
+ "It reached {computer} before you cancelled.": "在你取消之前已送达 {computer}。",
+ "Open the page to send it again.": "打开页面即可重新发送。",
+ "Page not archived": "页面未归档",
+ "Page not archived yet": "页面尚未归档",
+ "Send again": "重新发送",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "该项目的智能体没有安装在那台电脑上。请选择其他项目或下面的聊天。",
- "Stop this one?": "停止这个？"
+ "Stop this one?": "停止这个？",
+ "You cancelled it.": "你已取消。",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} 已有 24 小时未响应。你为“{page}”发送的内容保留在这里。",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} 尚未响应。手机最多会持续 24 小时尝试发送“{page}”。"
 }

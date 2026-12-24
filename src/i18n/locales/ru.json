@@ -3665,6 +3665,11 @@
  "This link is broken": "Эта ссылка повреждена",
  "Transcribe again": "Расшифровать ещё раз",
  "Add pictures": "Добавить изображения",
+ "Already sent": "Уже отправлено",
+ "Answers not sent": "Ответы не отправлены",
+ "Answers not sent yet": "Ответы ещё не отправлены",
+ "Change request not sent": "Запрос на изменение не отправлен",
+ "Change request not sent yet": "Запрос на изменение ещё не отправлен",
  "Couldn't read the recordings": "Не удалось прочитать записи",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Этого чата нет ни на одном подключённом компьютере. Возможно, он на одном из этих, они не подключены:",
  "Say which one, or press its Stop.": "Скажите какой или нажмите его «Остановить».",
@@ -3693,6 +3698,14 @@
  "No words were heard.": "Слов не расслышано.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "Компьютер этого чата не подключён. Подключитесь к нему и откройте ссылку снова.",
  "It is closed, and its computer has nothing left to bring it back from.": "Он закрыт, и на его компьютере не осталось ничего, из чего его можно вернуть.",
+ "It reached {computer} before you cancelled.": "{computer} получил это до отмены.",
+ "Open the page to send it again.": "Откройте страницу, чтобы отправить снова.",
+ "Page not archived": "Страница не в архиве",
+ "Page not archived yet": "Страница ещё не в архиве",
+ "Send again": "Отправить снова",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "Агент проекта не установлен на том компьютере. Выберите другой проект или чат ниже.",
- "Stop this one?": "Остановить этот?"
+ "Stop this one?": "Остановить этот?",
+ "You cancelled it.": "Вы отменили отправку.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} не отвечал 24 часа. То, что вы отправили для «{page}», хранится здесь.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} пока не отвечает. Телефон пытается отправить «{page}» до 24 часов."
 }

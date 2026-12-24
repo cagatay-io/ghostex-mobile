@@ -3665,6 +3665,11 @@
  "This link is broken": "このリンクは壊れています",
  "Transcribe again": "もう一度文字にする",
  "Add pictures": "画像を追加",
+ "Already sent": "送信済みです",
+ "Answers not sent": "回答は送信されませんでした",
+ "Answers not sent yet": "回答はまだ送信されていません",
+ "Change request not sent": "変更依頼は送信されませんでした",
+ "Change request not sent yet": "変更依頼はまだ送信されていません",
  "Couldn't read the recordings": "録音を読み込めませんでした",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "そのチャットは接続中のコンピューターにはありません。接続されていない次のコンピューターにあるかもしれません:",
  "Say which one, or press its Stop.": "どれかを言うか、その停止を押してください。",
@@ -3693,6 +3698,14 @@
  "No words were heard.": "言葉は聞き取れませんでした。",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "このチャットのコンピューターが接続されていません。接続してから、リンクをもう一度開いてください。",
  "It is closed, and its computer has nothing left to bring it back from.": "閉じられていて、元に戻すためのデータがコンピューターに残っていません。",
+ "It reached {computer} before you cancelled.": "キャンセルする前に {computer} に届いていました。",
+ "Open the page to send it again.": "もう一度送信するにはページを開いてください。",
+ "Page not archived": "ページはアーカイブされませんでした",
+ "Page not archived yet": "ページはまだアーカイブされていません",
+ "Send again": "もう一度送信",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "プロジェクトのエージェントがそのコンピューターにインストールされていません。別のプロジェクトか、下のチャットを選んでください。",
- "Stop this one?": "これを停止しますか？"
+ "Stop this one?": "これを停止しますか？",
+ "You cancelled it.": "キャンセルしました。",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} から 24 時間応答がありませんでした。「{page}」に送った内容はここに保存されています。",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} からまだ応答がありません。スマートフォンは最長 24 時間、「{page}」の送信を試み続けます。"
 }

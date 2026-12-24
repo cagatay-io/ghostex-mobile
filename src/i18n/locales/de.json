@@ -3663,6 +3663,11 @@
  "This link is broken": "Dieser Link ist defekt",
  "Transcribe again": "Erneut transkribieren",
  "Add pictures": "Bilder hinzufügen",
+ "Already sent": "Schon gesendet",
+ "Answers not sent": "Antworten nicht gesendet",
+ "Answers not sent yet": "Antworten noch nicht gesendet",
+ "Change request not sent": "Änderungswunsch nicht gesendet",
+ "Change request not sent yet": "Änderungswunsch noch nicht gesendet",
  "Couldn't read the recordings": "Aufnahmen konnten nicht gelesen werden",
  "That chat isn't on a connected computer. It may be on one of these, which aren't connected:": "Dieser Chat ist auf keinem verbundenen Computer. Er könnte auf einem von diesen sein, die nicht verbunden sind:",
  "Say which one, or press its Stop.": "Sagen Sie, welchen, oder tippen Sie auf sein Stoppen.",
@@ -3691,6 +3696,14 @@
  "No words were heard.": "Es waren keine Wörter zu hören.",
  "This chat's computer isn't connected. Connect to it, then open the link again.": "Der Computer dieses Chats ist nicht verbunden. Verbinden Sie sich mit ihm und öffnen Sie den Link dann erneut.",
  "It is closed, and its computer has nothing left to bring it back from.": "Er ist geschlossen, und auf seinem Computer ist nichts mehr da, woraus er sich zurückholen ließe.",
+ "It reached {computer} before you cancelled.": "Es kam vor dem Abbrechen bei {computer} an.",
+ "Open the page to send it again.": "Öffne die Seite, um es erneut zu senden.",
+ "Page not archived": "Seite nicht archiviert",
+ "Page not archived yet": "Seite noch nicht archiviert",
+ "Send again": "Erneut senden",
  "The project's agent isn't installed on that computer. Pick another project or a chat below.": "Der Agent des Projekts ist auf diesem Computer nicht installiert. Wählen Sie ein anderes Projekt oder unten einen Chat.",
- "Stop this one?": "Diesen stoppen?"
+ "Stop this one?": "Diesen stoppen?",
+ "You cancelled it.": "Du hast es abgebrochen.",
+ "{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.": "{computer} hat 24 Stunden lang nicht geantwortet. Was du für „{page}“ gesendet hast, bleibt hier gespeichert.",
+ "{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.": "{computer} hat noch nicht geantwortet. Das Telefon versucht bis zu 24 Stunden lang, „{page}“ zu senden."
 }
