@@ -370,7 +370,7 @@ const CHAT_MENU_MAKE: SessionMenuMake<MenuRow> = {
   separator: () => ({ separator: true }),
   tiles: (tiles) => ({ tiles }),
   more: (label, icon, children) => ({ label, iconPath: iconPathOf(icon), children }),
-  // A group of More (Write, Files and code, Chat): a heading over a grid of tiles (MenuSheet `grid`).
+  // A group of More (Write, Chat): a heading over a grid of tiles (MenuSheet `grid`).
   group: (label, rows) => ({ group: label, grid: rows }),
   isSeparator: (row) => row.separator === true,
 };
