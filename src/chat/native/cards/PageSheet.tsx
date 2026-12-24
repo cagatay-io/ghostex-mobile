@@ -17,10 +17,11 @@
  */
 
 import { Masked } from '../../../broadcast/Masked';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Image,
   Linking,
   Modal,
@@ -57,6 +58,7 @@ import { chatIsLightNow, themedStyles, useTranscriptTheme } from '../transcript/
 import { Glyph } from './icons';
 import { ImageViewerModal, type ImageViewerList } from './ImageViewer';
 import { CardMoreMenu, pageMenuRows } from './CardMoreMenu';
+import type { MenuRow } from '../composer/MenuSheet';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
 import { useHeldLinkMenu } from '../../../webPreview/HeldLinkMenu';
@@ -218,9 +220,36 @@ export type PageSheetProps = {
   starredPages?: readonly string[];
   /** False for a page opened outside its chat, from the waiting card on the Sessions screen. */
   inChat?: boolean;
+  inline?: InlinePage;
 };
 
-export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, onHide, onOpenLink }: PageSheetProps) {
+/**
+ * The page as a part of its opener's screen, not a sheet of its own: Catch up through the Inbox (`screens/inbox/`),
+ * where the page is one item of several. The screen draws the bar, and leaves with `leaving`.
+ */
+export type InlinePage = {
+  /** The bar over the page, around its Refresh and its ⋯. */
+  bar: (tools: ReactNode) => ReactNode;
+  /** The ⋯ menu's first rows, and what runs the command of one. */
+  rows: MenuRow[];
+  onRow: (command: MenuRow) => void;
+  /** The "Ask for changes" box opened under the page, or closed. */
+  onChangeBox: (open: boolean) => void;
+  /** Holds, while the page is up, what keeps its unsaved words: to wait for before it goes. */
+  leaving: RefObject<(() => Promise<void>) | null>;
+};
+
+export function PageSheet({
+  chat,
+  machine,
+  page,
+  starredPages,
+  inChat,
+  inline,
+  onClose,
+  onHide,
+  onOpenLink,
+}: PageSheetProps) {
   useHoldAutoReload(page !== null, 'live-page');
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -285,7 +314,8 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
     return () => subscription.remove();
   }, []);
   const artBackdrop = usePageArtBackdrop({
-    open: page !== null,
+    // Inline the screen around the page is plain, and the page with it.
+    open: page !== null && inline === undefined,
     light: P.light,
     baseColor: P.background,
     sheetSize,
@@ -527,6 +557,19 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
     });
   }, [keepPendingDraft, onClose, pageId]);
 
+  const leaving = inline?.leaving;
+  useEffect(() => {
+    if (leaving === undefined) return undefined;
+    const target = machineRef.current;
+    leaving.current = async () => {
+      await keepPendingDraft();
+      if (pageId !== null) void sendUnsavedDraft(target.id, pageId);
+    };
+    return () => {
+      leaving.current = null;
+    };
+  }, [leaving, keepPendingDraft, pageId]);
+
   /**
    * The page's Send or Archive, or its request for a change: it goes to the phone's queue
    * (pageAnswers.ts) and the sheet closes now. What the page was still saving goes with it.
@@ -560,6 +603,19 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
     setChangeBox(null);
     webviewRef.current?.injectJavaScript(changeBoxScript('cancelled'));
   }, []);
+
+  const changeBoxOpen = changeBox !== null;
+  const onChangeBox = inline?.onChangeBox;
+  useEffect(() => onChangeBox?.(changeBoxOpen), [changeBoxOpen, onChangeBox]);
+  // A sheet's own `onRequestClose` does this; inline, Android's back closes the box before it leaves the screen.
+  useEffect(() => {
+    if (inline === undefined || !changeBoxOpen) return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeChangeBox();
+      return true;
+    });
+    return () => back.remove();
+  }, [inline === undefined, changeBoxOpen, closeChangeBox]);
 
   /** The page's "Ask for changes" button or menu row, and its newer answers while the box is open. */
   const changeBoxAsked = useCallback(
@@ -721,19 +777,72 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
   const retry = () => setAttempt((current) => current + 1);
   // What the page leaves free above the area's bottom in the laptop pose; 0 elsewhere.
   const pageInset = pageBottom === null ? 0 : foldUpperHalfInset(fold, pageBottom);
-  return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={closeOrCancelAlert(backPressed)}
-      statusBarTranslucent
-      navigationBarTranslucent
-    >
+  const tools = (
+    <>
+      {changed || refreshing ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh the page"
+          accessibilityHint="The page's file changed on the computer"
+          disabled={refreshing}
+          onPress={() => void refresh()}
+          hitSlop={6}
+          style={({ pressed }) => [styles.refresh, pressed && { opacity: 0.8 }]}
+        >
+          {refreshing ? (
+            <ActivityIndicator size="small" color={P.background} />
+          ) : (
+            <Glyph name="refresh" size={14} color={P.background} />
+          )}
+          <Text style={styles.refreshText}>{refreshing ? 'Refreshing…' : 'Refresh'}</Text>
+        </Pressable>
+      ) : null}
+      {pageId !== null ? (
+        // This page: Snooze, Star, Copy reference and Reference in chat; Share: optional Share link,
+        // Export page and Import answers (`CardMoreMenu.tsx` `pageMenuRows`); a snoozed page's
+        // sheet closes, and so does one put in the chat box, which then shows its pill.
+        <CardMoreMenu
+          rows={[
+            ...(inline?.rows ?? []),
+            ...pageMenuRows(pageId, {
+            // Inline the screen has its own Snooze.
+            snooze: canSnooze && inline === undefined,
+            starred: starredPages?.includes(pageId) ?? false,
+            shared: canShare ? sharedPages.has(pageId) : null,
+            title,
+            theme: pageTheme,
+            askForChanges: canAskForChanges,
+            withdraw: canWithdraw,
+            inChat,
+          }),
+          ]}
+          onTheme={(theme) => {
+            webviewRef.current?.injectJavaScript(setThemeScript(theme));
+            setPageTheme(theme);
+          }}
+          onAskForChanges={() => {
+            webviewRef.current?.injectJavaScript(
+              'window.__ghostexKit&&window.__ghostexKit.openChangeBox&&window.__ghostexKit.openChangeBox();true;',
+            );
+          }}
+          onWithdrawn={close}
+          dispatch={(action) =>
+            inline?.rows.some((row) => row.command === action) ? inline.onRow(action) : chat.dispatch(action)
+          }
+          color={P.primary}
+          onSnoozed={close}
+          onReferenced={close}
+          onShare={canShare ? () => setShareOpen(true) : undefined}
+        />
+      ) : null}
+    </>
+  );
+  const content = (
+    <>
       <KeyboardAvoidingContainer
         // The chat box under the page keeps the bottom inset, and on iPhone the keyboard's lift, itself.
         enabled={changeBox !== null && Platform.OS === 'android'}
-        style={[styles.sheet, safe.page, changeBox !== null && { paddingBottom: 0 }]}
+        style={[styles.sheet, inline === undefined && safe.page, changeBox !== null && { paddingBottom: 0 }]}
         onLayout={(event) => {
           const { width, height } = event.nativeEvent.layout;
           setMeasuredSheetSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
@@ -766,92 +875,47 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
             <View style={[StyleSheet.absoluteFill, { backgroundColor: artBackdrop.tint }]} />
           </View>
         ) : null}
-        <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
-          <View style={styles.heading}>
-            {title.length > 0 ? (
-              <Text numberOfLines={1} style={styles.title}>
-                {/* The page's own title, read from the WebView, not from the masked chat document. */}
-                <Masked text={title} />
-              </Text>
-            ) : null}
-            {armed ? (
-              <Text numberOfLines={1} style={styles.detail}>
-                Press back again to close
-              </Text>
-            ) : null}
-          </View>
-          {changed || refreshing ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Refresh the page"
-              accessibilityHint="The page's file changed on the computer"
-              disabled={refreshing}
-              onPress={() => void refresh()}
-              hitSlop={6}
-              style={({ pressed }) => [styles.refresh, pressed && { opacity: 0.8 }]}
-            >
-              {refreshing ? (
-                <ActivityIndicator size="small" color={P.background} />
-              ) : (
-                <Glyph name="refresh" size={14} color={P.background} />
-              )}
-              <Text style={styles.refreshText}>{refreshing ? 'Refreshing…' : 'Refresh'}</Text>
-            </Pressable>
-          ) : null}
-          {pageId !== null ? (
-            // This page: Snooze, Star, Copy reference and Reference in chat; Share: optional Share link,
-            // Export page and Import answers (`CardMoreMenu.tsx` `pageMenuRows`); a snoozed page's
-            // sheet closes, and so does one put in the chat box, which then shows its pill.
-            <CardMoreMenu
-              rows={pageMenuRows(pageId, {
-                snooze: canSnooze,
-                starred: starredPages?.includes(pageId) ?? false,
-                shared: canShare ? sharedPages.has(pageId) : null,
-                title,
-                theme: pageTheme,
-                askForChanges: canAskForChanges,
-                withdraw: canWithdraw,
-                inChat,
-              })}
-              onTheme={(theme) => {
-                webviewRef.current?.injectJavaScript(setThemeScript(theme));
-                setPageTheme(theme);
-              }}
-              onAskForChanges={() => {
-                webviewRef.current?.injectJavaScript(
-                  'window.__ghostexKit&&window.__ghostexKit.openChangeBox&&window.__ghostexKit.openChangeBox();true;',
-                );
-              }}
-              onWithdrawn={close}
-              dispatch={chat.dispatch}
-              color={P.primary}
-              onSnoozed={close}
-              onReferenced={close}
-              onShare={canShare ? () => setShareOpen(true) : undefined}
-            />
-          ) : null}
-          {onHide !== undefined ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Hide page"
-              accessibilityHint="Keeps the page as a pill above the chat box"
-              onPress={hide}
-              hitSlop={6}
-              style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
-            >
-              <Glyph name="window-minimize" size={18} color={P.primary} />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close page"
-            onPress={close}
-            hitSlop={6}
-            style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
-          >
-            <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
-          </Pressable>
-        </View>
+        {inline !== undefined ? (
+          inline.bar(tools)
+        ) : (
+            <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
+              <View style={styles.heading}>
+                {title.length > 0 ? (
+                  <Text numberOfLines={1} style={styles.title}>
+                    {/* The page's own title, read from the WebView, not from the masked chat document. */}
+                    <Masked text={title} />
+                  </Text>
+                ) : null}
+                {armed ? (
+                  <Text numberOfLines={1} style={styles.detail}>
+                    Press back again to close
+                  </Text>
+                ) : null}
+              </View>
+              {tools}
+              {onHide !== undefined ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Hide page"
+                  accessibilityHint="Keeps the page as a pill above the chat box"
+                  onPress={hide}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
+                >
+                  <Glyph name="window-minimize" size={18} color={P.primary} />
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close page"
+                onPress={close}
+                hitSlop={6}
+                style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
+              >
+                <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
+              </Pressable>
+            </View>
+        )}
         <View
           style={styles.page}
           onLayout={(event) => {
@@ -962,6 +1026,19 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
         />
       ) : null}
       {heldLinkMenu.menu}
+    </>
+  );
+  if (inline !== undefined) return content;
+  return (
+    <Modal
+      visible
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={closeOrCancelAlert(backPressed)}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      {content}
       <AlertOutlet active />
     </Modal>
   );

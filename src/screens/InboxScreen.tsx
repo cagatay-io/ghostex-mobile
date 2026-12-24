@@ -1,9 +1,10 @@
 /**
  * The Inbox of every project (`inbox/list.ts`): what waits for the user in every chat on every computer, grouped by
- * project, with the finished work folded under its pings and what is snoozed or muted at the end. Drawn as the
- * desktop's Inbox page (`apps/desktop/src/app/native_inbox/` in the main repo; the user's decisions are there), with
- * touch in place of its buttons: a tap opens the item in its chat, a long press on an item or a project opens what
- * else can be done with it. An approval's menu shows what it would allow above Allow and Deny.
+ * project, with what an agent has stopped for on top (Urgent), the finished work folded under a project's pings and
+ * what is snoozed or muted at the end. Drawn as the desktop's Inbox page (`apps/desktop/src/app/native_inbox/` in the
+ * main repo; the user's decisions are there), with touch in place of its buttons: a tap opens the item and Catch up
+ * goes on from it (`inbox/`), a long press on an item or a project opens what else can be done with it. An approval's
+ * menu shows what it would allow above Allow and Deny.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -15,31 +16,37 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type ViewI
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
-import { answeredColor, askColor, tint } from '../chat/native/cards/askCard';
+import { answeredColor, askColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
-import { reviewColor } from '../chat/native/cards/InboxStatuses';
 import { ageLabel } from '../chat/native/cards/questionAge';
-import { CountBadge } from '../components/common/CountBadge';
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
 import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../components/sessions/ContextMenu';
 import { ChevronDownGlyph, ChevronRightGlyph, FilterGlyph } from '../components/sessions/icons';
-import { LetterTile, ProjectIcon } from '../components/sessions/rows';
 import { InboxCopy } from '../copy';
 import { inboxMark } from '../inbox/mark';
 import { openInboxChat, openInboxItem } from '../inbox/open';
-import { inboxItemKey, type InboxItem, type InboxList, type InboxProject, type InboxSnoozed } from '../inbox/list';
+import {
+  inboxItemKey,
+  urgentIn,
+  type InboxItem,
+  type InboxList,
+  type InboxProject,
+  type InboxSnoozed,
+} from '../inbox/list';
+import type { InboxPart } from '../inbox/run';
 import { answerInboxItem, leaveOutInboxProject, muteInboxProject, refreshEveryInbox, useInbox } from '../inbox/store';
-import { startInboxTour } from '../inbox/tour';
-import { useInventoryStore } from '../inventory/store';
+import { changeInboxRun, inboxRun, openInInboxRun, startInboxRun, stopInboxRun, useInboxRunStore } from '../inbox/runStore';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } from '../theme/palette';
 import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
+import { InboxCounts, InboxProjectIcon } from './inbox/parts';
+import StartSheet from './inbox/StartSheet';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
@@ -48,8 +55,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 const CLOCK_TICK_MS = 30_000;
 
 type Entry =
-  | { type: 'project'; key: string; project: InboxProject; folded: boolean }
-  | { type: 'item'; key: string; project: InboxProject; item: InboxItem }
+  | { type: 'urgent'; key: string; count: number }
+  | { type: 'project'; key: string; project: InboxProject; pings: number; folded: boolean }
+  | { type: 'item'; key: string; project: InboxProject; item: InboxItem; urgent: boolean }
   | { type: 'fold'; key: string; label: string; icon: GlyphName; finished: boolean; open: boolean }
   | { type: 'snoozed'; key: string; project: InboxProject; item: InboxSnoozed }
   | { type: 'muted'; key: string; project: InboxProject }
@@ -63,17 +71,23 @@ type Menu =
 /** The list as rows; `flipped` holds the folds that are not as they start (projects open, the rest folded). */
 function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
   const entries: Entry[] = [];
-  const rows = (project: InboxProject, items: readonly InboxItem[]): void => {
+  const rows = (project: InboxProject, items: readonly InboxItem[], urgent = false): void => {
     for (const item of items) {
-      entries.push({ type: 'item', key: inboxItemKey(project.machineId, item), project, item });
+      entries.push({ type: 'item', key: inboxItemKey(project.machineId, item), project, item, urgent });
     }
   };
+  const urgent = urgentIn(inbox);
+  if (urgent.length > 0) entries.push({ type: 'urgent', key: 'urgent', count: urgent.length });
+  for (const { project, item } of urgent) rows(project, [item], true);
   for (const project of inbox.shown) {
+    // What is urgent stands in the group on top.
+    const pings = urgent.length > 0 ? project.pings.filter((item) => !item.urgent) : project.pings;
+    if (pings.length + project.review.length + project.finished.length === 0) continue;
     if (entries.length > 0) entries.push({ type: 'line', key: `line:${project.key}` });
     const folded = flipped.has(project.key);
-    entries.push({ type: 'project', key: project.key, project, folded });
+    entries.push({ type: 'project', key: project.key, project, pings: pings.length, folded });
     if (folded) continue;
-    rows(project, project.pings);
+    rows(project, pings);
     // Never folded away with the finished work.
     rows(project, project.review);
     if (project.finished.length === 0) continue;
@@ -105,21 +119,6 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     if (open) for (const project of muted) entries.push({ type: 'muted', key: `muted:${project.key}`, project });
   }
   return entries;
-}
-
-/** The project's own icon as the Sessions list draws it, or its letter. */
-function InboxProjectIcon({ project, title }: { project: InboxProject; title: string }) {
-  const icon = useInventoryStore(
-    (state) =>
-      state.inventoriesByMachineId[project.machineId]?.summary?.projects.find(
-        (entry) => entry.projectId === project.projectId,
-      )?.icon,
-  );
-  return icon === undefined ? (
-    <LetterTile title={title} size={TILE} />
-  ) : (
-    <ProjectIcon icon={icon} title={title} size={TILE} />
-  );
 }
 
 function SmallButton({
@@ -227,6 +226,19 @@ export default function InboxScreen({ navigation }: Props) {
     setPulling(true);
     void refreshEveryInbox().finally(() => setPulling(false));
   }, []);
+  const run = useInboxRunStore((state) => state.run);
+  const catchUp = (): void => {
+    // One thing to go through opens right away; more show the start first.
+    if (startInboxRun() && inboxRun()?.phase === 'item') navigation.navigate('InboxCatchUp');
+  };
+  const begin = (part: InboxPart | null): void => {
+    changeInboxRun((next) => next.begin(part));
+    navigation.navigate('InboxCatchUp');
+  };
+  // Everything was answered somewhere else while the start was open.
+  useEffect(() => {
+    if (run?.phase === 'end' && navigation.isFocused()) stopInboxRun();
+  }, [navigation, run]);
   const flip = useCallback((key: string) => {
     setFlipped((folds) => {
       const next = new Set(folds);
@@ -265,7 +277,6 @@ export default function InboxScreen({ navigation }: Props) {
   );
   const pink = askColor(appearance.light);
   const green = answeredColor(appearance.light);
-  const blue = reviewColor(appearance.light);
   const pressedFill = colorWithOpacity(appearance.foreground, 7);
 
   /** The menu, from the list as it is now: a row that left closes it, a changed one shows what it offers now. */
@@ -350,13 +361,21 @@ export default function InboxScreen({ navigation }: Props) {
     switch (entry.type) {
       case 'line':
         return <View style={[styles.line, { backgroundColor: appearance.border }]} />;
+      case 'urgent':
+        return (
+          <View accessibilityRole="header" style={styles.project}>
+            <Glyph name="clock" size={18} color={pink} />
+            <Text style={[styles.projectName, { color: appearance.foreground }]}>{InboxCopy.urgent}</Text>
+            <InboxCounts pings={entry.count} review={0} finished={0} light={appearance.light} />
+          </View>
+        );
       case 'project': {
-        const { project, folded } = entry;
+        const { project, pings, folded } = entry;
         const name = masked(project.name);
         const Chevron = folded ? ChevronRightGlyph : ChevronDownGlyph;
         return (
           <HeldRow
-            label={InboxCopy.projectLabel(name, project.pings.length, project.finished.length, project.review.length)}
+            label={InboxCopy.projectLabel(name, pings, project.finished.length, project.review.length)}
             expanded={!folded}
             style={styles.project}
             pressedFill={pressedFill}
@@ -373,48 +392,32 @@ export default function InboxScreen({ navigation }: Props) {
                 {machineNameById(project.machineId)}
               </Text>
             ) : null}
-            {project.pings.length > 0 ? (
-              <CountBadge
-                count={project.pings.length}
-                light={appearance.light}
-                color={pink}
-                backgroundColor={tint(pink, 0.14)}
-              />
-            ) : null}
-            {project.review.length > 0 ? (
-              <CountBadge
-                count={project.review.length}
-                light={appearance.light}
-                color={blue}
-                backgroundColor={tint(blue, 0.14)}
-              />
-            ) : null}
-            {project.finished.length > 0 ? (
-              <CountBadge
-                count={project.finished.length}
-                light={appearance.light}
-                color={green}
-                backgroundColor={tint(green, 0.14)}
-              />
-            ) : null}
+            <InboxCounts
+              pings={pings}
+              review={project.review.length}
+              finished={project.finished.length}
+              light={appearance.light}
+            />
           </HeldRow>
         );
       }
       case 'item': {
-        const { project, item } = entry;
+        const { project, item, urgent } = entry;
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.title);
         // What is to review reads like a ping until it was opened.
         const quiet = item.finished && item.review?.opened !== false;
         return (
           <HeldRow
-            label={[title, item.review?.pill ?? '', masked(item.from), age(item.at)]
+            label={[title, item.review?.pill ?? '', masked(item.from), urgent ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
-            hint={InboxCopy.openChat}
-            style={styles.item}
+            style={[styles.item, urgent && styles.urgentItem]}
             pressedFill={pressedFill}
-            onPress={() => openInboxItem(project, item)}
+            onPress={() => {
+              openInInboxRun({ item: entry.key });
+              navigation.navigate('InboxCatchUp');
+            }}
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
@@ -422,6 +425,11 @@ export default function InboxScreen({ navigation }: Props) {
               <Text numberOfLines={1} style={[styles.itemTitle, { color: quiet ? muted : appearance.foreground }]}>
                 {title}
               </Text>
+              {urgent ? (
+                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
+                  {masked(project.name)}
+                </Text>
+              ) : null}
               {item.review !== null ? (
                 <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
                   {item.review.pill}
@@ -515,7 +523,7 @@ export default function InboxScreen({ navigation }: Props) {
             label={InboxCopy.catchUp}
             appearance={appearance}
             testID="inbox-catch-up"
-            onPress={startInboxTour}
+            onPress={catchUp}
           >
             <Glyph name="player-play" size={12} color={appearance.foreground} />
           </SmallButton>
@@ -563,6 +571,7 @@ export default function InboxScreen({ navigation }: Props) {
           />
         </FoldListFrame>
       </View>
+      <StartSheet run={run} onStart={begin} onClose={stopInboxRun} />
       <ContextMenu
         visible={menu !== null}
         title={menuTitle}
@@ -574,8 +583,6 @@ export default function InboxScreen({ navigation }: Props) {
     </SafeAreaView>
   );
 }
-
-const TILE = 20;
 
 const styles = StyleSheet.create({
   container: { flex: 1, overflow: 'hidden' },
@@ -603,6 +610,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     borderRadius: GhostexRadii.card,
   },
+  urgentItem: { paddingLeft: 8 },
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },

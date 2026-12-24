@@ -29,7 +29,7 @@ import {
 
 const READ_TIMEOUT_MS = 15_000;
 /** How long an answer can be taken back, as in Catch up (gx-chat-core `inbox_catch_up`) and on the desktop. */
-const UNDO_MS = 5_000;
+export const UNDO_MS = 5_000;
 
 type InboxState = {
   /** Per computer, its last answer. A computer that cannot be reached keeps it; one without an Inbox has none. */
@@ -76,11 +76,11 @@ async function ask(machineId: string, method: 'readInbox' | 'updateInbox', param
   return { ok: false, code: answer.error.code ?? '', message: answer.error.message };
 }
 
-/** Reads one computer's Inbox again. */
-export async function refreshInbox(machineId: string): Promise<void> {
+/** Reads one computer's Inbox again; `fresh` has it look at its chats first, for something that just happened there. */
+export async function refreshInbox(machineId: string, fresh = false): Promise<void> {
   const call = ++calls;
   try {
-    const answer = await ask(machineId, 'readInbox', {});
+    const answer = await ask(machineId, 'readInbox', { fresh });
     if (answer.ok) keep(machineId, call, parseInbox(machineId, answer.result));
     // Any other refusal is a Ghostex without an Inbox, or one that gives this phone none.
     else if (answer.code !== 'unreachable') keep(machineId, call, null);
@@ -147,36 +147,40 @@ export function noteAskedPage(pageId: string, ask: 'onItsWay' | 'taken' | 'notSe
   for (const machineId of Object.keys(useInboxStore.getState().projects)) void refreshInbox(machineId);
 }
 
-/** Runs an item's own command; with `undo` words the answer can be taken back for a moment. */
-export async function answerInboxItem(
-  project: InboxProject,
+/** Calls back whenever the joined list (`currentInbox`) may read differently. */
+export function onInboxListChange(changed: () => void): () => void {
+  const stops = [
+    useInboxStore.subscribe(changed),
+    useMachinesStore.subscribe((now, before) => {
+      if (now.machines !== before.machines) changed();
+    }),
+    useInventoryStore.subscribe((now, before) => {
+      if (now.inventoriesByMachineId !== before.inventoriesByMachineId) changed();
+    }),
+    useAttentionFeedStore.subscribe((now, before) => {
+      if (now.feeds !== before.feeds) changed();
+    }),
+  ];
+  return () => stops.forEach((stop) => stop());
+}
+
+/** The answers taken back while they waited out their Undo: their items are back already. */
+const takenBack = new Set<string>();
+
+/**
+ * Sends an item's own command; `waitMs` is how long the computer holds it for an Undo (`takeBackInboxAnswer`). The item
+ * leaves the list at once, and is back when it did not go through.
+ */
+export async function sendInboxAnswer(
+  { machineId, projectId }: Pick<InboxProject, 'machineId' | 'projectId'>,
   item: InboxItem | InboxSnoozed,
   command: unknown,
-  undo: string | null,
-): Promise<void> {
-  const { machineId, projectId } = project;
+  answerId: string,
+  waitMs: number,
+): Promise<boolean> {
   const key = inboxItemKey(machineId, item);
-  if (useInboxStore.getState().leaving.has(key)) return;
-  const answerId = randomUuid();
   useInboxStore.setState({ returned: null });
   setLeaving(key, true);
-  let undone = false;
-  const toast =
-    undo === null
-      ? 0
-      : showToast(undo, {
-          durationMs: UNDO_MS,
-          action: {
-            label: InboxCopy.undo,
-            onPress: () => {
-              undone = true;
-              useInboxStore.setState({ returned: key });
-              clearToast(toast);
-              setLeaving(key, false);
-              void update(machineId, { op: 'undo', answerId }, InboxCopy.tooLate);
-            },
-          },
-        });
   const taken = await update(
     machineId,
     {
@@ -187,12 +191,50 @@ export async function answerInboxItem(
       offer: item.offer,
       command,
       answerId,
-      waitMs: undo === null ? 0 : UNDO_MS,
+      waitMs,
     },
     InboxCopy.answerNotSent,
   );
-  if (!undone) setLeaving(key, false);
-  if (!taken) clearToast(toast);
+  if (!takenBack.delete(answerId)) setLeaving(key, false);
+  return taken;
+}
+
+export async function takeBackInboxAnswer(
+  machineId: string,
+  item: InboxItem | InboxSnoozed,
+  answerId: string,
+): Promise<void> {
+  const key = inboxItemKey(machineId, item);
+  takenBack.add(answerId);
+  useInboxStore.setState({ returned: key });
+  setLeaving(key, false);
+  await update(machineId, { op: 'undo', answerId }, InboxCopy.tooLate);
+}
+
+/** Runs an item's own command; with `undo` words the answer can be taken back for a moment. */
+export async function answerInboxItem(
+  project: InboxProject,
+  item: InboxItem | InboxSnoozed,
+  command: unknown,
+  undo: string | null,
+): Promise<void> {
+  const { machineId } = project;
+  if (useInboxStore.getState().leaving.has(inboxItemKey(machineId, item))) return;
+  const answerId = randomUuid();
+  const toast =
+    undo === null
+      ? 0
+      : showToast(undo, {
+          durationMs: UNDO_MS,
+          action: {
+            label: InboxCopy.undo,
+            onPress: () => {
+              clearToast(toast);
+              void takeBackInboxAnswer(machineId, item, answerId);
+            },
+          },
+        });
+  if (!(await sendInboxAnswer(project, item, command, answerId, undo === null ? 0 : UNDO_MS))) clearToast(toast);
 }
 
 /** Every computer's Inbox as one list, in the Sessions list's project order. */
