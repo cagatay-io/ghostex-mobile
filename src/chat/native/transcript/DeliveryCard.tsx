@@ -28,11 +28,13 @@ const MENU_ICONS: Record<string, string> = {
   'terminal-2': 'titlebar/terminal-2.svg',
   trash: 'titlebar/trash.svg',
   pencil: 'titlebar/pencil.svg',
+  'info-circle': 'titlebar/info-circle.svg',
 };
 
 const BUTTON_ICONS: Record<string, CardGlyphName> = {
   refresh: 'refresh',
   'terminal-2': 'terminal-2',
+  'info-circle': 'info-circle',
 };
 
 export function DeliveryCard({ card, end = true }: { card: JsonRecord; end?: boolean }) {
