@@ -31,6 +31,7 @@ import { ensureConnected } from '../../inventory/client';
 import { saveTerminalView } from '../../terminal/terminalHold';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineConnectionTarget } from '../../machines/credentials';
+import { pairingEpoch } from '../../machines/pairingEpoch';
 import { execRemoteScript } from '../../remote/commands';
 import { powershellQuote } from '../../remote/powershell';
 import { machineRecordFor } from '../../screens/terminal-screen/session-lookups';
@@ -374,6 +375,8 @@ export async function carryTranscript(
   path: string,
   to: MachineConnectionTarget,
 ): Promise<string> {
+  // The transcript and its files are for the computer as it is paired now.
+  const epoch = pairingEpoch(to.id);
   const [read] = await readRemoteFiles(from, [path], TRANSCRIPT_CARRY_MAX_BYTES);
   if (read?.status === 'tooLarge') throw new Error('This conversation is too long to carry to another computer.');
   if (read?.status !== 'ok') throw new Error('The transcript could not be read on its computer.');
@@ -382,13 +385,13 @@ export async function carryTranscript(
     try {
       const [file] = await readRemoteFiles(from, [carried], TRANSCRIPT_CARRY_MAX_BYTES);
       if (file?.status !== 'ok') continue;
-      const copy = await uploadCarriedFile(to, carried, file.base64, 'base64');
+      const copy = await uploadCarriedFile(to, epoch, carried, file.base64, 'base64');
       markdown = markdown.split(carried).join(copy);
     } catch {
       // Its link stays as it was.
     }
   }
-  return uploadCarriedFile(to, path, markdown, 'utf8');
+  return uploadCarriedFile(to, epoch, path, markdown, 'utf8');
 }
 
 /**
@@ -411,6 +414,7 @@ function carriedFilePaths(markdown: string, transcriptPath: string): string[] {
 /** Saves `content` on `to` as a chat attachment named like `sourcePath`, and answers its path there. */
 async function uploadCarriedFile(
   to: MachineConnectionTarget,
+  epoch: number,
   sourcePath: string,
   content: string,
   encoding: 'base64' | 'utf8',
@@ -423,7 +427,7 @@ async function uploadCarriedFile(
   try {
     if (encoding === 'base64') file.write(content, { encoding: 'base64' });
     else file.write(content);
-    return await uploadSessionChatLocalFile(to, file.uri, name, 'file');
+    return await uploadSessionChatLocalFile(to, file.uri, name, 'file', undefined, epoch);
   } finally {
     file.delete();
   }
