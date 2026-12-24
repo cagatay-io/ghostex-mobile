@@ -775,7 +775,9 @@ export function useSessionsScreenMenus({
       }
       case 'removeWorkspaceProjectForGroup': {
         const { header } = requireProject();
-        void runSessionCommand(machine, removeProjectCommand(header.projectId));
+        void runSessionCommand(machine, removeProjectCommand(header.projectId), {
+          optimisticChange: { kind: 'projectHide', projectId: header.projectId },
+        });
         return;
       }
       case 'setProjectMainFolder':
