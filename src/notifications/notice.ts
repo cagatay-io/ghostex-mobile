@@ -35,7 +35,9 @@ export async function noticeWords(request: NotificationRequest): Promise<{ title
     timeoutMs: NOTIFICATION_MASK_TIMEOUT_MS,
     always: broadcastModeForOutsideText(),
   });
-  const [title, body] =
-    masked ?? ['Ghostex', request.data.kind === 'finished' ? 'An agent finished.' : 'An agent needs you.'];
+  const [title, body] = masked ?? [
+    'Ghostex',
+    request.data.kind === 'finished' ? 'An agent finished.' : 'An agent needs you.',
+  ];
   return { title: title ?? '', body: body ?? '' };
 }
