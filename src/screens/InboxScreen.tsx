@@ -15,6 +15,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type ViewI
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useAnswerGuard } from '../chat/native/cards/AnswerGuard';
 import { answeredColor, askColor, tint } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { reviewColor } from '../chat/native/cards/InboxStatuses';
@@ -333,6 +334,12 @@ export default function InboxScreen({ navigation }: Props) {
     }
     return items;
   }, [menu, inbox, masked, severalComputers]);
+  // Approve and a ping's answers wait from when they show in the open menu, also again; its other rows answer nothing.
+  const answers = (entry: ContextMenuItem) => menu?.kind === 'item' && /^(approve$|answer-)/u.test(entry.key);
+  const guard = useAnswerGuard(JSON.stringify(menuItems.filter(answers).map((one) => one.key)), [], menu !== null);
+  const guardedItems = menuItems.map((entry) =>
+    entry.kind === 'item' && answers(entry) ? { ...entry, onPress: guard.press(entry.onPress) } : entry,
+  );
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -563,7 +570,7 @@ export default function InboxScreen({ navigation }: Props) {
         visible={menu !== null}
         title={menuTitle}
         subtitle={menuSubtitle}
-        items={menuItems}
+        items={guardedItems}
         onClose={() => setMenu(null)}
         rowAnchor={menu?.frame}
       />
