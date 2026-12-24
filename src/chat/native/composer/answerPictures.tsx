@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { create } from 'zustand';
 
 import { AnswerPicturesCopy } from '../../../copy/chatBox';
@@ -139,16 +139,18 @@ export function AnswerPictureTiles({
   answer,
   saving = 0,
   onRemove,
+  style,
 }: {
   answer: string;
   saving?: number;
   onRemove?: (index: number) => void;
+  style?: StyleProp<ViewStyle>;
 }) {
   const pictures = answerPictures(answer);
   if (pictures.length === 0 && saving === 0) return null;
   const images = pictures.map(({ path, label }) => ({ transport: 'read', path, label, alt: label, copyPath: path }));
   return (
-    <View style={styles.tiles}>
+    <View style={[styles.tiles, style]}>
       {pictures.map((picture, index) => (
         <PictureTile
           key={`${picture.path}:${index}`}
