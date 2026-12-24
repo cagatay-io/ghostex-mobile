@@ -2576,8 +2576,10 @@ export const LicencesCopy = localized({
   componentCount: (count: number) => (count === 1 ? '1 component' : `${count} components`),
   noMatches: 'No component matches that search.',
   loading: 'Reading the licence notices…',
-  loadFailed: 'Could not read the licence notices',
-  retry: 'Retry',
+  loadFailed: "Couldn't open the licences",
+  loadFailedDetail: 'They come with the app. Try again, or restart Ghostex.',
+  details: 'Details',
+  retry: 'Try again',
   missingEntry: 'This component is not in the licence notices of this version.',
   entryLine: (version: string, licence: string | undefined) =>
     licence === undefined ? version : `${version} · ${licence}`,

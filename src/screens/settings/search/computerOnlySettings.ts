@@ -114,8 +114,6 @@ export const COMPUTER_ONLY_ROWS = [
   'coordinatorKeepStorageFree',
   'coordinatorAccounts',
   'coordinatorBoardView',
-  // Shared Chats
-  'collabOwnerName',
   // Dictation
   'dictateHotkey',
   'dictateHotkeyMode',

@@ -147,6 +147,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'theme',
+    section: 'settings:theme:artwork',
+    title: 'Artwork dimming',
+    description: 'How dark the artwork is drawn behind the sessions list and chat.',
+    catalog: 'windowArtDim',
+  },
+  {
+    page: 'theme',
     section: 'settings:theme:appearance',
     title: 'Ghostex uses',
     description: 'Dark, Light, or Auto, which follows your phone’s light or dark mode.',
@@ -521,6 +528,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Queue while working',
     description: 'Queue follow-ups for the next turn. Hold the clock and choose Send now to send right away.',
     catalog: 'chatQueueWhileWorking',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:messages',
+    group: 'Messages',
+    title: 'Marked handovers',
+    description: 'How the chat draws the sections an agent marks.',
+    catalog: 'markedHandovers',
   },
   {
     page: 'markedHandovers',
@@ -1089,6 +1104,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'devices',
     section: '',
+    title: 'Check connections',
+    anchor: null,
+    description: 'Which of your computers and phones reach each other, and pairing the ones that do not.',
+    keywords: ['recheck all', 'pair', 'connect both ways', 'mesh'],
+  },
+  {
+    page: 'devices',
+    section: '',
     title: 'Auto-reconnect on disconnect',
     description: 'Reconnects when the connection to your computer drops, and reopens interrupted agent terminals.',
   },
@@ -1179,6 +1202,16 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'A picture or video that costs more than this asks first.',
     catalog: 'mediaGenConfirmAbove',
     keywords: ['spend cap', 'spending limit', 'budget'],
+  },
+
+  // Connectors, listed only while a computer has it on
+  {
+    page: 'connectors',
+    section: 'settings:connectors:hub',
+    title: 'Connect app',
+    anchor: null,
+    description: 'Connect an app once for every agent, or for one of them.',
+    keywords: ['composio', 'mcp', 'gmail', 'slack', 'linear', 'github', 'share with all agents'],
   },
 
   // Coordinators
@@ -1337,7 +1370,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'autopilot',
     section: 'settings:autopilot:advanced',
     group: 'Choices',
-    title: 'Supervisor',
+    title: 'Supervisor model',
     anchor: row('Supervisor and sweep'),
     description: 'The model that wakes for judgment calls.',
     catalog: 'autopilotSupervisor',
@@ -1376,22 +1409,29 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     catalog: 'autopilotLog',
   },
 
-  // Collab
+  {
+    page: 'autopilot',
+    section: 'settings:autopilot:permission',
+    title: 'Let read-only threads leave plan mode',
+    description: 'Threads that only read can start without asking you to leave plan mode.',
+    catalog: 'autopilotReadOnlyLeavePlan',
+  },
+
+  // Shared Chats (formerly Collab)
   {
     page: 'collab',
     section: 'settings:collab:switch',
-    // The section is titled by the computer's name (CollabPage), so the search lands on its first row.
-    title: 'Collab on your computer',
-    anchor: row('Uninstall Collab'),
-    keywords: ['ghostex collab', 'this computer'],
-    catalog: 'collabEnabled',
+    title: 'Your name',
+    description: 'The name guests see on your shared chats.',
+    catalog: 'collabOwnerName',
   },
   {
     page: 'collab',
-    section: 'settings:collab:switch',
-    group: 'Collab on your computer',
-    formerGroup: 'Ghostex Collab',
-    title: 'Uninstall Collab',
+    section: 'settings:collab:uninstall',
+    title: 'Uninstall Shared Chats',
+    description: 'Ends every share at once and removes it from the computer.',
+    keywords: ['ghostex collab', 'uninstall collab'],
+    catalog: 'collabEnabled',
   },
   {
     page: 'collab',
@@ -1441,6 +1481,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'Pick how much the chat box, chat and sidebar show.',
     catalog: 'experiencePreset',
     options: ['Chill', 'Regular', 'Advanced', 'Custom'],
+  },
+  {
+    page: 'experience',
+    section: 'settings:experience:preset',
+    title: 'Change one part',
+    description: 'The chat box, the chat or the sessions list on its own.',
+    keywords: ['custom'],
   },
   {
     page: 'experienceParts',

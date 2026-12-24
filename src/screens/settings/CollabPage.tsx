@@ -34,6 +34,7 @@ import { useSettingsComputer } from '../../settings/settingsComputer';
 import { useAppearance } from '../../theme/useAppearance';
 import { openAddComputer } from './openAddComputer';
 import { useRowHelp } from './rowHelp';
+import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { SettingsSection } from './SectionBoundary';
 import {
   Caption,
@@ -103,25 +104,25 @@ async function call(
 
 /** `computer` is the computer's name (`machineName`). */
 function installStatus(component: Component | undefined, computer: string): string {
-  if (component === undefined) return `Collab isn't installed on ${computer}.`;
+  if (component === undefined) return `Shared Chats isn't installed on ${computer}.`;
   switch (component.phase) {
     case 'downloading': {
       const done = component.doneBytes ?? 0;
       const total = component.totalBytes ?? 0;
       return total > 0
-        ? `Downloading Collab… ${Math.floor((done / total) * 100)}% of ${Math.round(total / 1_000_000)} MB`
-        : 'Downloading Collab…';
+        ? `Downloading Shared Chats… ${Math.floor((done / total) * 100)}% of ${Math.round(total / 1_000_000)} MB`
+        : 'Downloading Shared Chats…';
     }
     case 'installing':
-      return 'Installing Collab…';
+      return 'Installing Shared Chats…';
     case 'removing':
-      return 'Uninstalling Collab…';
+      return 'Uninstalling Shared Chats…';
     case 'failed':
-      return `Couldn't install Collab. ${component.error ?? ''}`;
+      return `Couldn't install Shared Chats. ${component.error ?? ''}`;
     default:
-      if (component.installed) return 'Collab is installed and starting…';
-      if (component.canInstall === false) return `Ghostex on ${computer} has no Collab component to install.`;
-      return `Collab isn't installed on ${computer}. Installing it downloads the Collab component and asks for your approval.`;
+      if (component.installed) return 'Shared Chats is installed and starting…';
+      if (component.canInstall === false) return `Ghostex on ${computer} can't install Shared Chats.`;
+      return `Shared Chats isn't installed on ${computer}. Installing it downloads it and asks for your approval.`;
   }
 }
 
@@ -191,7 +192,7 @@ export default function CollabPage() {
         <NoticeCard
           icon="device-desktop"
           title="No computer yet"
-          detail="Ghostex Collab shares chats from your computer. Add one to set it up."
+          detail="Your computer shares the chats. Add one to set it up."
           action={{ label: 'Add a computer', onPress: openAddComputer }}
         />
       </SettingsScreenLayout>
@@ -218,7 +219,7 @@ export default function CollabPage() {
       {error !== null ? (
         <NoticeCard
           tone="error"
-          title="Collab didn't go through"
+          title="That didn't go through"
           detail={error}
           action={view === null ? { label: 'Try again', onPress: () => void send({ op: 'read' }) } : null}
         />
@@ -230,7 +231,7 @@ export default function CollabPage() {
       ) : null}
       {view === null ? (
         error === null ? (
-          <Caption>Reading Ghostex Collab…</Caption>
+          <Caption>Reading Shared Chats…</Caption>
         ) : null
       ) : view.installed === false || view.config === undefined ? (
         <SettingsSection name="settings:collab:install">
@@ -240,7 +241,7 @@ export default function CollabPage() {
           </Caption>
           {view.component?.installed !== true && view.component?.canInstall !== false && waiting === null ? (
             <SettingsGroup>
-              <LinkRow title="Install Collab" onPress={() => void component('install')} />
+              <LinkRow title="Install Shared Chats" onPress={() => void component('install')} />
             </SettingsGroup>
           ) : null}
         </SettingsSection>
@@ -362,8 +363,8 @@ function CollabBody({
         {/* The computer by its name, never "This computer" (CDXC:RemoteMachines 2026-11-19 in packages/gx-chat-core/src/extras/where_pill.rs). */}
         <SettingsGroup>
           <LinkRow
-            title="Uninstall Collab"
-            help={`Ends every share at once and removes Collab${view.version ? ` ${view.version}` : ''} from ${computerName}.`}
+            title="Uninstall Shared Chats"
+            help={`Ends every share at once and removes Shared Chats${view.version ? ` ${view.version}` : ''} from ${computerName}.`}
             onPress={uninstall}
           />
         </SettingsGroup>
@@ -403,40 +404,42 @@ function NameRow({
     [],
   );
   return (
-    <View style={row}>
-      <View style={{ flex: 1, gap: 6 }}>
-        <View style={styles.titleLine}>
-          <Text style={styles.cardLabel}>Your name</Text>
-          {button}
+    <SettingsSearchAnchor label="Your name">
+      <View style={row}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={styles.titleLine}>
+            <Text style={styles.cardLabel}>Your name</Text>
+            {button}
+          </View>
+          {sheet}
+          {broadcastMode ? (
+            <>
+              <Text style={{ color: appearance.muted, fontSize: 15, paddingVertical: 4 }}>
+                {text.length > 0 || placeholder.length > 0 ? MASK_SHORT_DOTS : 'Hidden in Broadcast mode'}
+              </Text>
+              <Text style={styles.linkDescription}>Turn Broadcast mode off to view or edit.</Text>
+            </>
+          ) : (
+            <>
+              <TextInput
+                accessibilityLabel="Your name"
+                value={text}
+                placeholder={placeholder}
+                placeholderTextColor={appearance.muted}
+                maxLength={40}
+                autoCorrect={false}
+                style={{ color: appearance.foreground, fontSize: 15, paddingVertical: 4, paddingHorizontal: 0 }}
+                onChangeText={(next) => {
+                  setText(next);
+                  if (timer.current) clearTimeout(timer.current);
+                  timer.current = setTimeout(() => onSave(next), 700);
+                }}
+              />
+            </>
+          )}
         </View>
-        {sheet}
-        {broadcastMode ? (
-          <>
-            <Text style={{ color: appearance.muted, fontSize: 15, paddingVertical: 4 }}>
-              {text.length > 0 || placeholder.length > 0 ? MASK_SHORT_DOTS : 'Hidden in Broadcast mode'}
-            </Text>
-            <Text style={styles.linkDescription}>Turn Broadcast mode off to view or edit.</Text>
-          </>
-        ) : (
-          <>
-            <TextInput
-              accessibilityLabel="Your name"
-              value={text}
-              placeholder={placeholder}
-              placeholderTextColor={appearance.muted}
-              maxLength={40}
-              autoCorrect={false}
-              style={{ color: appearance.foreground, fontSize: 15, paddingVertical: 4, paddingHorizontal: 0 }}
-              onChangeText={(next) => {
-                setText(next);
-                if (timer.current) clearTimeout(timer.current);
-                timer.current = setTimeout(() => onSave(next), 700);
-              }}
-            />
-          </>
-        )}
       </View>
-    </View>
+    </SettingsSearchAnchor>
   );
 }
 
