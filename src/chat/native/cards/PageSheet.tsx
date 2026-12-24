@@ -69,7 +69,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { chatIsLightNow, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph } from './icons';
 import { ImageViewerModal, type ImageViewerList } from './ImageViewer';
-import { CardMoreMenu, pageMenuRows } from './CardMoreMenu';
+import { CardMoreMenu, joinMenus, pageMenuRows } from './CardMoreMenu';
 import type { MenuRow } from '../composer/MenuSheet';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
@@ -257,8 +257,6 @@ export type PageSheetProps = {
   onOpenLink: (url: string) => void;
   /** The pages starred in this chat (the document's `starredPages`), for the ⋯ menu's Star or Unstar. */
   starredPages?: readonly string[];
-  /** False for a page opened outside its chat, from the waiting card on the Sessions screen. */
-  inChat?: boolean;
   /** Draws the page in its parent's room instead of over the whole screen. */
   inside?: PagePlace;
   inline?: InlinePage;
@@ -288,7 +286,6 @@ export function PageSheet({
   page,
   sentFrom,
   starredPages,
-  inChat,
   inside,
   inline,
   onClose,
@@ -882,24 +879,21 @@ export function PageSheet({
         </Pressable>
       ) : null}
       {pageId !== null ? (
-        // This page: Snooze, Star, Copy reference and Reference in chat; Share: optional Share link,
-        // Export page and Import answers (`CardMoreMenu.tsx` `pageMenuRows`); a snoozed page's
-        // sheet closes, and so does one put in the chat box, which then shows its pill.
+        // The rows are `CardMoreMenu.tsx` `pageMenuRows`; a snoozed or dismissed page's sheet closes.
         <CardMoreMenu
-          rows={[
-            ...(inline?.rows ?? []),
-            ...pageMenuRows(pageId, {
-            // Inline the screen has its own Snooze.
-            snooze: canSnooze && inline === undefined,
-            starred: starredPages?.includes(pageId) ?? false,
-            shared: canShare ? sharedPages.has(pageId) : null,
-            title,
-            theme: pageTheme,
-            askForChanges: canAskForChanges,
-            dismiss: canWithdraw,
-            inChat,
-          }),
-          ]}
+          rows={joinMenus(
+            inline?.rows ?? [],
+            pageMenuRows(pageId, {
+              // Inline the screen has its own Snooze, and Dismiss is one of the item's rows.
+              snooze: canSnooze && inline === undefined,
+              dismiss: canWithdraw && inline === undefined,
+              starred: starredPages?.includes(pageId) ?? false,
+              shared: canShare ? sharedPages.has(pageId) : null,
+              title,
+              theme: pageTheme,
+              askForChanges: canAskForChanges,
+            }),
+          )}
           onTheme={(theme) => {
             webviewRef.current?.injectJavaScript(setThemeScript(theme));
             setPageTheme(theme);
@@ -915,7 +909,6 @@ export function PageSheet({
           }
           color={P.primary}
           onSnoozed={close}
-          onReferenced={close}
           onShare={canShare ? () => setShareOpen(true) : undefined}
         />
       ) : null}
