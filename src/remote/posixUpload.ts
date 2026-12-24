@@ -39,8 +39,9 @@ const MAX_PIECE_BYTES = 1024 * 1024;
 /** The smallest piece; chosen, not measured. */
 const MIN_PIECE_BYTES = 1024;
 /**
- * The largest piece after one that got no answer. With it uploads went on within 40 s in all 12 runs measured on a line
- * that fell to 5 or 10 KB/s. That such a piece is also at most a quarter of the lost one is chosen, not measured.
+ * The largest piece after one that got no answer. With it and a new connection, uploads went on after 20 to 40 s in
+ * all 12 runs measured on a line that fell to 5 or 10 KB/s; with it alone, 5 of 12 took longer than 60 s. That such a
+ * piece is also at most a quarter of the lost one is chosen, not measured.
  */
 const PIECE_AFTER_FAILURE_BYTES = 8 * 1024;
 /** Pieces are sized so that their bytes take about this long: the sessions list and messages wait for them. */
