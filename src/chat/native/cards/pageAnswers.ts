@@ -36,6 +36,7 @@ import { GhostexNative } from '../../../../modules/ghostex-native/src';
 import { showToast } from '../../../components/common/appToast';
 import { showAlert } from '../../../components/common/dialog/alert';
 import { PageAnswersCopy } from '../../../copy';
+import { pageSent } from '../../../inbox/pageSent';
 import { noteAskedPage } from '../../../inbox/store';
 import type { MachineConnectionTarget } from '../../../machines/credentials';
 import { machineNameById } from '../../../machines/store';
@@ -171,6 +172,7 @@ function notifyPageSubmit(
 
 function notifyPending(entry: PendingAnswers): void {
   if (entry.change) noteAskedPage(entry.pageId, 'onItsWay');
+  pageSent({ machineId: entry.machine.id, pageId: entry.pageId, state: 'onItsWay' });
   notifyPageSubmit(entry.machine.id, pendingAction(entry));
 }
 
@@ -196,6 +198,7 @@ function notifySettled(entry: PendingAnswers): void {
   if (anotherChangeWaits(entry)) return;
   const { machine, pageId, body, change } = entry;
   if (change) noteAskedPage(pageId, 'taken');
+  pageSent({ machineId: machine.id, pageId, state: 'taken' });
   if (change) notifyPageSubmit(machine.id, { type: 'pageChangeSettled', pageId });
   else notifyPageSubmit(machine.id, { type: 'pageSubmitSettled', pageId, seenOnly: isSeenOnlyBody(body) });
 }
@@ -204,6 +207,7 @@ function notifyFailed(entry: PendingAnswers): void {
   if (anotherChangeWaits(entry)) return;
   const { machine, pageId, change } = entry;
   if (change) noteAskedPage(pageId, 'notSent');
+  pageSent({ machineId: machine.id, pageId, state: 'notSent' });
   notifyPageSubmit(machine.id, { type: change ? 'pageChangeFailed' : 'pageSubmitFailed', pageId, error: '' });
 }
 
@@ -447,6 +451,7 @@ export function queuePageAnswers(
  */
 export function notePageChange(machine: MachineConnectionTarget, pageId: string, title: string, asked: boolean): void {
   noteAskedPage(pageId, asked ? 'onItsWay' : 'notSent');
+  pageSent({ machineId: machine.id, pageId, state: asked ? 'onItsWay' : 'notSent' });
   notifyPageSubmit(
     machine.id,
     asked
