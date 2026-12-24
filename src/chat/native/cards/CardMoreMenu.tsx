@@ -153,6 +153,32 @@ export function pageMenuRows(
   ];
 }
 
+/**
+ * Two menus as one: the rows `more` has under a heading `own` has too go under that one, so no heading
+ * shows twice; the rest follows `own`'s.
+ */
+export function joinMenus(own: MenuRow[], more: MenuRow[]): MenuRow[] {
+  const sections: { heading: string | null; rows: MenuRow[] }[] = [];
+  for (const row of [...own, ...more]) {
+    const heading = row.heading === true ? String(row.label) : null;
+    if (heading !== null) {
+      const known = sections.some((section) => section.heading === heading);
+      sections.push({ heading, rows: known ? [] : [row] });
+    } else if (row.separator === true || sections.length === 0) {
+      sections.push({ heading: null, rows: [row] });
+    } else {
+      sections[sections.length - 1]?.rows.push(row);
+    }
+  }
+  const joined: typeof sections = [];
+  for (const section of sections) {
+    const same = section.heading === null ? undefined : joined.find((one) => one.heading === section.heading);
+    if (same !== undefined) same.rows.push(...section.rows);
+    else joined.push(section);
+  }
+  return joined.flatMap((section) => section.rows);
+}
+
 /** A page's Light theme switch, on while the page is light. It stays on screen when pressed. */
 export function lightThemeRow(theme: 'dark' | 'light'): MenuRow {
   return {
