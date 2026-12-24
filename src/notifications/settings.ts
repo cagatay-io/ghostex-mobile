@@ -71,6 +71,11 @@ export type NotificationSettings = {
    * was answered (ISO time), either way; absent until then (`askAfterPairing.ts`).
    */
   pairingAskAt?: string;
+  /**
+   * Android: when the question about agent alerts was answered (ISO time), either way (`askAfterPairing.ts`); absent
+   * until then, also for a person who answered `pairingAskAt` before Android had alerts.
+   */
+  androidAlertsAskAt?: string;
 };
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -114,7 +119,7 @@ function choiceLabel(choice: AlertChoice): string {
  * and text, naming those of `computers` (the shown ones, in their order) that `bundling` lists and that take this
  * phone's pushes (`pushComputers`; null while unknown, then each counts), and the choice they apply to all three now.
  * Null while the master switch is off, while the three agree (the bundled choice then is each of them), or when no
- * such computer is left.
+ * such computer is left. Android only: every computer that sends through Apple takes the three choices one by one.
  */
 export function olderComputerNotice(
   settings: Pick<NotificationSettings, 'enabled' | 'choices'>,
@@ -216,11 +221,11 @@ export function sanitizeNotificationSettings(value: unknown): NotificationSettin
   const record = value as Record<string, unknown>;
   const askedAt =
     typeof record.askedAt === 'string' && !Number.isNaN(Date.parse(record.askedAt)) ? record.askedAt : undefined;
-  const pairingAskAt =
-    typeof record.pairingAskAt === 'string' && !Number.isNaN(Date.parse(record.pairingAskAt))
-      ? record.pairingAskAt
-      : undefined;
-  const asked = pairingAskAt === undefined ? {} : { pairingAskAt };
+  const asked: Pick<NotificationSettings, 'pairingAskAt' | 'androidAlertsAskAt'> = {};
+  for (const key of ['pairingAskAt', 'androidAlertsAskAt'] as const) {
+    const at = record[key];
+    if (typeof at === 'string' && !Number.isNaN(Date.parse(at))) asked[key] = at;
+  }
   if (askedAt === undefined) return { ...DEFAULT_NOTIFICATION_SETTINGS, ...asked };
   const bool = (key: 'enabled' | 'finished' | 'waiting' | 'error'): boolean => record[key] === true;
   const stored =

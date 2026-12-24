@@ -61,6 +61,7 @@ import {
   rowFolded,
   terminalIssue,
   sendMenuRows,
+  triggerRows,
   type ComposerActionId,
   type ComposerControlId,
 } from './menus';
@@ -78,8 +79,9 @@ import { FilesLinksCard } from '../cards/FilesLinksCard';
 import { privatePaste } from '../../rust/secretLike';
 import { secretRequestOpen, usePrivatePaste } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
-import { OptionPills, modeInModelPill, modeLook, optionPillsLeadIn, type PillKind } from './OptionPills';
+import { OptionPills, hasModeRow, modeLook, modeName, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
+import { ClearArmedLine } from './ClearArmedLine';
 import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
@@ -117,17 +119,16 @@ import { Suggestions } from './Suggestions';
 import {
   EXPAND_SHOWS_FROM_LINES,
   fieldMaxHeight,
-  fitRow,
   INBOX_FOLDS_PAST_LINES,
   linesOf,
   measuredText,
-  ONE_ROW_TEXT_ROOM,
 } from './composerRows';
 import { DictationBar, DictationCard, unavailableProblem } from './DictationBar';
 import { PhoneDictationSheet } from './PhoneDictationSheet';
 import { toneLook } from '../cards/ToneCard';
 import { dictationClock, useDictation } from './useDictation';
 import { engineStatusLine, type DictateEngine } from '../../../voice/dictateModel';
+import { openHexSetup } from '../../../voice/hexSetup';
 import { computerName } from '../../../screens/settings/voiceComputer';
 import { KeyboardLiftedView } from './KeyboardLiftedView';
 import { useChatPlacement } from '../chatPlacement';
@@ -185,6 +186,11 @@ export type NativeComposerProps = {
   renderStrip?: (draftToggles: DraftStripToggles | null, controlPanel: ReactNode) => ReactNode;
   /** The session sleeps: More actions' Sleep row reads Wake. */
   sleeping?: boolean;
+  /**
+   * This is a Live page's "Ask for changes" box (`cards/PageChangeBox.tsx`), not the chat's own: Attach stands where
+   * More actions does, and Return stays a new line, as in the page's own box.
+   */
+  pageBox?: boolean;
   /**
    * The chat's computer runs the voice agent: the headset button stands in the bottom row (the host's `voiceAgent`
    * action starts a conversation or opens the running one, which keeps the button lit wherever it was started).
@@ -340,6 +346,7 @@ export function NativeComposer({
   strip,
   renderStrip,
   sleeping = false,
+  pageBox = false,
   voiceAgent = false,
   holdSend = false,
   expanded,
@@ -397,6 +404,18 @@ export function NativeComposer({
       pendingTrayGen.current += 1;
     }
   }, [sessionId]);
+  // The core dims the levels a coordinator can't run on while the switch is on, and moves the chat off one already
+  // picked (gx-chat-core menus/draft_coordinator.rs). A send turns the switch off itself, which changes nothing there.
+  const coordinatorTold = useRef<boolean | null>(null);
+  const documentReady = document !== null;
+  useEffect(() => {
+    coordinatorTold.current = null;
+  }, [sessionId]);
+  useEffect(() => {
+    if (pageBox || !documentReady || pendingMoveInFlight || coordinatorTold.current === draftCoordinatorMode) return;
+    coordinatorTold.current = draftCoordinatorMode;
+    dispatch({ type: 'setDraftCoordinator', on: draftCoordinatorMode });
+  }, [dispatch, documentReady, draftCoordinatorMode, pageBox, pendingMoveInFlight, sessionId]);
   const homeProjectId = effectiveMachineId.length > 0 ? homeProjectIdForMachine(effectiveMachineId) : null;
   const noProjectOn = isHome && (pendingTarget?.isMainHub === true || homeProjectId !== null);
   const setPendingTargetHere = useCallback(
@@ -674,11 +693,10 @@ export function NativeComposer({
    * Supersedes the headset always standing in the bottom row (the decision above it, same day).
    */
   const voiceInMic = !compact && voiceAgent && dictation.available;
-  const voiceShown = !compact && (voiceLit || (voiceAgent && !dictation.available));
+  const voiceShown = !compact && !pageBox && (voiceLit || (voiceAgent && !dictation.available));
   const terminalFixed = !compact && available('terminal') && !(document !== null && rowFolded(document, 'terminal'));
   const [footerWidth, setFooterWidth] = useState(0);
   const [optionsWidth, setOptionsWidth] = useState(0);
-  const [iconOptionsWidth, setIconOptionsWidth] = useState(0);
   // More actions, Terminal View, the headset and Dictate never fold, so their width is fixed with Send's.
   const fixedToolbarWidth =
     (1 +
@@ -688,9 +706,8 @@ export function NativeComposer({
       (CONTROL_WIDTH + ACTION_GAP) +
     SEND_WIDTH +
     (terminalFixed && document?.terminalTail?.readiness === 'notReady' ? COPY_REPORT_PILL_WIDTH + ACTION_GAP : 0);
-  // The draft as the field shows it, its chips as their labels, measured by the hidden texts under the row.
+  // The draft as the field shows it, its chips as their labels, measured by the hidden text under the row.
   const shownText = useMemo(() => measuredText(projectDraft(text, references).shown), [text, references]);
-  const [textWidth, setTextWidth] = useState(0);
   const [textHeight, setTextHeight] = useState(0);
   const lines = shownText.length === 0 ? 1 : linesOf(textHeight);
   const longText = lines > INBOX_FOLDS_PAST_LINES;
@@ -717,7 +734,6 @@ export function NativeComposer({
       footerGap: FOOTER_GAP,
       actionGap: ACTION_GAP,
       clearance: CLEARANCE,
-      textRoom: ONE_ROW_TEXT_ROOM,
       // The context meter folds into More actions only where Session details does not carry it (`menus.ts`).
       hasOverflowOptions:
         (isTrue(labels, 'showOptions') && obj(document.modelMenu) === null) ||
@@ -738,6 +754,15 @@ export function NativeComposer({
     },
     [onHostAction],
   );
+
+  /** The sheet that sets up Hex on the chat's computer; its Voice settings when its Ghostex predates that. */
+  const chatMachine = chat.machine;
+  const setUpHex = useCallback(() => {
+    if (chatMachine === null) return;
+    void openHexSetup(chatMachine).then((opened) => {
+      if (!opened) host('voiceSettings', { machineId: chatMachine.id });
+    });
+  }, [chatMachine, host]);
 
   const openAttach = useCallback(async () => {
     // A copied screenshot leads the sheet: iOS's long-press Paste offers none for a text field.
@@ -1028,14 +1053,15 @@ export function NativeComposer({
         return;
       }
       const rows = optionMenuRows(document, kind);
-      // Layout A: the model pill carries the permission mode, so its sheet leads with a Mode submenu.
-      if (kind === 'model' && modeInModelPill(document, compact)) {
+      // A plain model list leads with a Mode submenu (`mode_section.rs` on the computer).
+      if (kind === 'model' && hasModeRow(document)) {
         const labels = obj(document.optionLabels);
         const glyph = modeLook(str(labels, 'modeValue'), false).mode;
         rows.unshift(
           {
             label: 'Mode',
-            detail: str(labels, 'mode'),
+            detail: modeName(labels) || 'Choose…',
+            description: str(labels, 'modeNote'),
             iconPath: glyph === 'advance' ? 'titlebar/mode-advance.svg' : 'titlebar/mode-pause.svg',
             children: optionMenuRows(document, 'mode'),
           },
@@ -1044,7 +1070,7 @@ export function NativeComposer({
       }
       if (rows.length > 0) setMenu({ kind: 'rows', rows });
     },
-    [compact, document],
+    [document],
   );
 
   const handledAccountsRequest = useRef(openAccountsRequestId);
@@ -1140,7 +1166,9 @@ export function NativeComposer({
     if (document === null || model === null) return;
     setMenu({
       kind: 'rows',
-      rows: sendMenuRows({
+      rows: pageBox
+        ? triggerRows(model.ready)
+        : sendMenuRows({
         sendWillQueue: document.sendWillQueue,
         ready: model.ready,
         canQueue: document.queue.capabilities.canQueue === true,
@@ -1150,7 +1178,7 @@ export function NativeComposer({
         working: document.working === true,
       }),
     });
-  }, [document, model]);
+  }, [document, model, pageBox]);
 
   /**
    * The Terminal View button's readiness light reads the agent's screen on hover or focus on
@@ -1322,11 +1350,12 @@ export function NativeComposer({
   // ---- layout ------------------------------------------------------------------------------------
 
   if (state === null || input === null || model === null) return null;
-  // The Mode row of the merged model sheet, while the model pill carries the mode (layout A, `OptionPills.tsx`).
+  // The Mode row of the merged model sheet.
   const sheetMode: ModelSheetMode | null =
-    document !== null && modeInModelPill(document, compact)
+    document !== null && hasModeRow(document)
       ? {
-          label: str(obj(document.optionLabels), 'mode'),
+          label: modeName(obj(document.optionLabels)),
+          note: str(obj(document.optionLabels), 'modeNote'),
           look: modeLook(str(obj(document.optionLabels), 'modeValue'), P.light),
           rows: optionMenuRows(document, 'mode'),
         }
@@ -1397,63 +1426,50 @@ export function NativeComposer({
           input?.replace(
             [
               draftAt.current.text,
-              'Read ghostex coordinator panel show --json and propose this change for my review with ghostex coordinator panel propose. ' + request,
+              'Read ghostex coordinator panel show --json and make this change. Use ghostex coordinator panel set for a switch panel show marks as yours to change. If it refuses, do what it says. Propose thread rules, playbook text and prompts for my review with ghostex coordinator panel propose. ' + request,
             ].filter(Boolean).join('\n\n'),
           )
         }
       />
     ) : null;
   const toolbarPanel = compact || !renderStrip ? controlPanel : null;
-  const leadIn = document !== null ? optionPillsLeadIn(document, compact) : 0;
-  const rowFit = fitRow({
-    width: footerWidth,
-    pills: Math.max(0, optionsWidth - leadIn),
-    iconPills: Math.max(0, iconOptionsWidth - leadIn),
-    toolbar: fixedToolbarWidth,
-    gap: FOOTER_GAP,
-    text: shownText,
-    textWidth,
-  });
-  // The expanded box and what only a new chat's box holds keep the text on a row of its own.
-  const fit =
-    expanded === true || boostHint !== null || toolbarPanel !== null ? { oneRow: false, iconOnly: false } : rowFit;
-  const bareRow =
-    fit.oneRow &&
-    document?.firstMessageCard == null &&
-    !draftCoordinatorMode &&
-    (document?.queue.prompts.length ?? 0) === 0 &&
-    (document?.pendingAttachments ?? 0) === 0 &&
-    (model?.failedPictures.length ?? 0) === 0 &&
-    !references.some((reference) => reference.kind === 'image');
   const expandShown =
     onExpandedChange !== undefined && !compact && (expanded === true || lines >= EXPAND_SHOWS_FROM_LINES);
   const options = (
                       <View
                         style={[
                           styles.options,
-                          fit.oneRow ? styles.optionsFixed : null,
                           { marginLeft: document !== null ? -optionPillsLeadIn(document, compact) : 0 },
                         ]}
                       >
                         {document !== null ? (
-                          <OptionPills document={document} onOpen={openPill} modelOnly={compact} iconOnly={fit.iconOnly} />
+                          <OptionPills document={document} onOpen={openPill} modelOnly={compact} />
                         ) : null}
                       </View>
   );
   const toolbar = (
                       <View style={styles.toolbar}>
                         {toolbarPanel}
-                        <ToolbarButton
-                          glyph="dots"
-                          label={
-                            document !== null && terminalIssue(document) !== null
-                              ? `More actions. Terminal problem: ${terminalIssue(document)}`
-                              : 'More actions'
-                          }
-                          onPress={openMore}
-                          disabled={document === null}
-                          tint={document !== null && terminalIssue(document) !== null ? NOT_READY_TINT : null}
-                        />
+                        {pageBox ? (
+                          <ToolbarButton
+                            glyph="paperclip"
+                            label="Attach"
+                            onPress={() => void openAttach()}
+                            disabled={document === null}
+                          />
+                        ) : (
+                          <ToolbarButton
+                            glyph="dots"
+                            label={
+                              document !== null && terminalIssue(document) !== null
+                                ? `More actions. Terminal problem: ${terminalIssue(document)}`
+                                : 'More actions'
+                            }
+                            onPress={openMore}
+                            disabled={document === null}
+                            tint={document !== null && terminalIssue(document) !== null ? NOT_READY_TINT : null}
+                          />
+                        )}
                         {document !== null && !compact
                           ? COMPOSER_CONTROLS.filter(
                               (control) =>
@@ -1564,19 +1580,17 @@ export function NativeComposer({
             onCancel={() => void dictation.cancel()}
             onRetry={() => void dictation.retry()}
             onFix={() => {
-              // Open settings: the computer's Voice settings, where the engine, Install Hex and the keys are.
+              // Open settings: the computer's Voice settings, where the engine and the keys are.
               if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
             }}
+            onSetUpHex={setUpHex}
           />
           <PhoneDictationSheet
             visible={dictation.choices}
             computer={machineLabel ?? 'Your computer'}
             onClose={dictation.closeChoices}
             onUsePhone={() => void dictation.dictateOnPhone()}
-            onSetUpHex={() => {
-              // Set up Hex: the computer's Voice settings, where Install Hex and its steps are.
-              if (chat.machine !== null) host('voiceSettings', { machineId: chat.machine.id });
-            }}
+            onSetUpHex={setUpHex}
           />
           <ProjectPickerSheet
             visible={projectChoices !== null}
@@ -1707,6 +1721,7 @@ export function NativeComposer({
               noProject={noProjectOn}
             />
           ) : null}
+          {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
             CDXC:SessionChat 2026-11-28 DECISION:
             User: "For the mobile app let's make the chat box fill the bottom width and not rounded." The box is a
@@ -1743,7 +1758,7 @@ export function NativeComposer({
                     setFooterWidth(Math.round(event.nativeEvent.layout.width) - CARD_PADDING * 2);
                     measureContent();
                   }}
-                  style={[styles.cardBody, bareRow ? styles.cardOneRow : null]}
+                  style={styles.cardBody}
                 >
                   {/* A new coordinator's first message, waiting for Start (`FirstMessageCard.tsx`); desktop draws it above the image tiles too. */}
                   {document !== null ? (
@@ -1781,8 +1796,7 @@ export function NativeComposer({
                     />
                   ) : null}
                   {document !== null ? <QueueList document={document} dispatch={dispatch} /> : null}
-                  <View style={[styles.editorRow, fit.oneRow ? styles.oneRow : null]}>
-                    {fit.oneRow ? options : null}
+                  <View style={styles.editorRow}>
                         <View
                           ref={fieldRef}
                           style={styles.grow}
@@ -1839,7 +1853,7 @@ export function NativeComposer({
                               if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
                               receiveImages(event);
                             }}
-                            enterSends={chatEnterSends}
+                            enterSends={chatEnterSends && !pageBox}
                             autoList={chatAutoList}
                             onHardwareSend={() => {
                               if (pendingSuggestionPickRef.current) {
@@ -1863,6 +1877,12 @@ export function NativeComposer({
                                 (hasDraft || draftCoordinatorMode || (document?.pendingAttachments ?? 0) > 0)
                               ) {
                                 submitDraft('send');
+                              } else if (!chatEnterSends && !hasDraft && (document?.unsending?.length ?? 0) > 0) {
+                                // Ctrl+Return (Cmd+Return on iPhone) in the empty box sends what still waits, as on the
+                                // computer (gx-chat-core composer/unsend.rs). Only while it is the key that sends: with
+                                // Return sending, the native view reports both keys alike, and a second Return must not
+                                // skip the wait.
+                                dispatch({ type: 'sendWaitingNow' });
                               }
                             }}
                           />
@@ -1879,18 +1899,15 @@ export function NativeComposer({
                         <Glyph name={expanded === true ? 'minimize' : 'maximize'} size={16} color={P.muted} />
                       </Pressable>
                     ) : null}
-                    {fit.oneRow ? toolbar : null}
                   </View>
                   {/* Quiet lines about the box itself, under its text (`BoxNotes.tsx`). */}
                   <SecretSendWarning model={model} cardOpen={secretRequestOpen(document)} />
                   {document !== null ? <BoxNotes document={document} /> : null}
-                  {fit.oneRow ? null : (
-                    <View style={styles.footer}>
-                      {options}
-                      {toolbar}
-                    </View>
-                  )}
-                  {/* The text and the pills at their full size, unseen: what the row is fitted from (`composerRows.ts`). */}
+                  <View style={styles.footer}>
+                    {options}
+                    {toolbar}
+                  </View>
+                  {/* The text and the pills at their full size, unseen: the line count and what the controls are fitted from. */}
                   <View
                     style={styles.measure}
                     pointerEvents="none"
@@ -1898,48 +1915,32 @@ export function NativeComposer({
                     importantForAccessibility="no-hide-descendants"
                   >
                     {shownText.length > 0 ? (
-                      <>
-                        <View style={styles.measureLine}>
-                          <Text
-                            style={styles.measureText}
-                            onLayout={(event: LayoutChangeEvent) => setTextWidth(Math.ceil(event.nativeEvent.layout.width))}
-                          >
-                            {shownText}
-                          </Text>
-                        </View>
-                        <Text
-                          style={[styles.measureText, { width: Math.max(1, footerWidth) }]}
-                          onLayout={(event: LayoutChangeEvent) => setTextHeight(event.nativeEvent.layout.height)}
-                        >
-                          {shownText}
-                        </Text>
-                      </>
+                      <Text
+                        style={[styles.measureText, { width: Math.max(1, footerWidth) }]}
+                        onLayout={(event: LayoutChangeEvent) => setTextHeight(event.nativeEvent.layout.height)}
+                      >
+                        {shownText}
+                      </Text>
                     ) : null}
-                    {document !== null
-                      ? ([false, true] as const).map((iconOnly) => (
-                          <View
-                            key={String(iconOnly)}
-                            style={styles.measurePills}
-                            onLayout={(event: LayoutChangeEvent) =>
-                              (iconOnly ? setIconOptionsWidth : setOptionsWidth)(
-                                Math.round(event.nativeEvent.layout.width),
-                              )
-                            }
-                          >
-                            <OptionPills
-                              document={
-                                {
-                                  ...document,
-                                  composerOverflow: { overflowed: [], optionsOverflowed: false },
-                                } as ChatDocument
-                              }
-                              onOpen={() => undefined}
-                              modelOnly={compact}
-                              iconOnly={iconOnly}
-                            />
-                          </View>
-                        ))
-                      : null}
+                    {document !== null ? (
+                      <View
+                        style={styles.measurePills}
+                        onLayout={(event: LayoutChangeEvent) =>
+                          setOptionsWidth(Math.round(event.nativeEvent.layout.width))
+                        }
+                      >
+                        <OptionPills
+                          document={
+                            {
+                              ...document,
+                              composerOverflow: { overflowed: [], optionsOverflowed: false },
+                            } as ChatDocument
+                          }
+                          onOpen={() => undefined}
+                          modelOnly={compact}
+                        />
+                      </View>
+                    ) : null}
                   </View>
                 </Pressable>
               </View>
@@ -2071,13 +2072,11 @@ const useStyles = themedStyles((P) => ({
     paddingBottom: 8,
     gap: 6,
   },
-  /** One row and nothing over it: a 32pt button centred in 48. */
-  cardOneRow: { paddingTop: 8 },
   editorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: FOOTER_GAP },
-  oneRow: { alignItems: 'center' },
   expand: { width: 26, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1, minWidth: 0 },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: FOOTER_GAP },
+  /** Pulled up to 4pt under the text (`CONTROLS_GAP` in `composer_rows.rs`), so two rows stay as low as they can. */
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: FOOTER_GAP, marginTop: -2 },
   /*
    * CDXC:SessionChat 2026-11-12 DECISION:
    * User, with layout A: "less space left of the model pill so it matches the space right of the send button". The
@@ -2086,7 +2085,6 @@ const useStyles = themedStyles((P) => ({
    * from the other one.
    */
   options: { flexShrink: 1, minWidth: 0, flexDirection: 'row' },
-  optionsFixed: { flexShrink: 0 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: ACTION_GAP, marginLeft: 'auto' },
   control: {
     width: CONTROL_WIDTH,
@@ -2126,7 +2124,6 @@ const useStyles = themedStyles((P) => ({
   badgeText: { color: P.background, fontSize: 11, lineHeight: 11, fontWeight: '600' },
   /** No size of its own and clipped, so what is measured in it never moves the box. */
   measure: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, opacity: 0, overflow: 'hidden' },
-  measureLine: { position: 'absolute', width: 4_000, flexDirection: 'row' },
   /** The field's own text (`ComposerInput`). */
   measureText: { position: 'absolute', color: P.foreground, fontSize: 15, lineHeight: 21 },
   measurePills: { position: 'absolute', left: 0, top: 0, width: 'auto', flexDirection: 'row' },

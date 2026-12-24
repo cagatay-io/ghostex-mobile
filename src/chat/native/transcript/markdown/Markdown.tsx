@@ -45,6 +45,7 @@ import { BlockLongPress } from './blockLongPress';
 import { isRunCommandHref } from './runCommands';
 import { fitTableColumns } from './tableLayout';
 import { TablePicture } from './TablePicture';
+import { DiagramBlock } from './DiagramBlock';
 import { InlineMath, MathBlock } from './MathFormula';
 import { RIGHT_TO_LEFT_TEXT, startsRightToLeft } from './textDirection';
 import { MarkedSection, useMarkedEmoji, useMarkedStyle } from './MarkedSections';
@@ -52,6 +53,7 @@ import { SessionPill } from '../SessionPill';
 import type { MentionTarget } from '../mentionedSession';
 import { openQuestionReply, useQuestionReplyOwner } from '../QuestionReply';
 import { chatTextSheet, scaledSize } from '../chatText';
+import { steadyHold } from '../steadyHold';
 
 /** One `markdownReferences` entry; `record` is the whole entry (a `session` pill reads its logo and state). */
 type Reference = { label: string; kind: string; state: string; title: string; record: JsonRecord };
@@ -90,6 +92,7 @@ type InlineContext = {
 type BlockBuckets = {
   code: Extract<Block, { t: 'code' }>[];
   table: Extract<Block, { t: 'table' }>[];
+  mermaid: Extract<Block, { t: 'mermaid' }>[];
   visual: Extract<Block, { t: 'visual' }>[];
   math: Extract<Block, { t: 'math' }>[];
   /** Each link written in the Markdown, once. */
@@ -139,6 +142,9 @@ function collectBlocks(blocks: readonly Block[], out: BlockBuckets): void {
         out.table.push(block);
         for (const cell of block.head) collectLinks(cell, out.links);
         for (const row of block.rows) for (const cell of row) collectLinks(cell, out.links);
+        break;
+      case 'mermaid':
+        out.mermaid.push(block);
         break;
       case 'visual':
         out.visual.push(block);
@@ -325,7 +331,7 @@ function mapLinksByPosition(
 }
 
 /**
- * Pairs each copyable block (code, table, visual, math) in `shown` with the item at the same index
+ * Pairs each copyable block (code, table, diagram, visual, math) in `shown` with the item at the same index
  * in `real` (parsed with the same `parseMarkdown`), and maps inline links by position against
  * `realText` using `chat`-mode `screenMask` spans.
  */
@@ -336,8 +342,8 @@ function pairRealPieces(
   real: readonly Block[],
   spans: readonly WasmScreenMaskSpan[] | undefined,
 ): RealPairs {
-  const shownBuckets: BlockBuckets = { code: [], table: [], visual: [], math: [], links: [], copies: [] };
-  const realBuckets: BlockBuckets = { code: [], table: [], visual: [], math: [], links: [], copies: [] };
+  const shownBuckets: BlockBuckets = { code: [], table: [], mermaid: [], visual: [], math: [], links: [], copies: [] };
+  const realBuckets: BlockBuckets = { code: [], table: [], mermaid: [], visual: [], math: [], links: [], copies: [] };
   collectBlocks(shown, shownBuckets);
   collectBlocks(real, realBuckets);
   const blocks = new WeakMap<Block, string>();
@@ -351,6 +357,9 @@ function pairRealPieces(
   }
   if (shownBuckets.table.length === realBuckets.table.length) {
     shownBuckets.table.forEach((block, index) => blocks.set(block, realBuckets.table[index]!.source));
+  }
+  if (shownBuckets.mermaid.length === realBuckets.mermaid.length) {
+    shownBuckets.mermaid.forEach((block, index) => blocks.set(block, realBuckets.mermaid[index]!.source));
   }
   if (shownBuckets.visual.length === realBuckets.visual.length) {
     shownBuckets.visual.forEach((block, index) => blocks.set(block, realBuckets.visual[index]!.source));
@@ -530,7 +539,7 @@ function renderInlines(
               suppressHighlighting={false}
               onPress={() => context.openLink(href)}
               {...(context.longPressLink !== undefined
-                ? { onLongPress: () => context.longPressLink?.(href) }
+                ? steadyHold(() => context.longPressLink?.(href))
                 : {})}
               accessibilityRole="link"
             >
@@ -596,7 +605,7 @@ function renderInlines(
             suppressHighlighting={false}
             {...(withheld ? {} : { onPress: () => context.openLink(actionHref) })}
             {...(context.longPressLink !== undefined && !withheld
-              ? { onLongPress: () => context.longPressLink?.(actionHref) }
+              ? steadyHold(() => context.longPressLink?.(actionHref))
               : {})}
             accessibilityRole="link"
             // The pill's hover on the desktop (`title`: "Q4933: <label>" and its state, "Live page: <label>").
@@ -644,7 +653,7 @@ function QuestionTagPill({ reference, href, context }: { reference: Reference; h
         accessibilityRole="link"
         accessibilityLabel={shownTitle}
         onPress={() => (here.length > 0 ? openQuestionReply({ form: null, tag: here }, owner) : context.openLink(href))}
-        {...(context.longPressLink !== undefined ? { onLongPress: () => context.longPressLink?.(href) } : {})}
+        {...(context.longPressLink !== undefined ? steadyHold(() => context.longPressLink?.(href)) : {})}
         style={({ pressed }) => [
           styles.questionTag,
           { borderColor: tone.border, backgroundColor: pressed ? tone.border : 'transparent' },
@@ -1345,6 +1354,17 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
                 />
               </View>
             );
+          case 'mermaid':
+            return (
+              <View key={key} style={spacing}>
+                <DiagramBlock
+                  source={block.source}
+                  realSource={context.realPieces?.get(block)}
+                  blockKey={key}
+                  selectable={context.selectable}
+                />
+              </View>
+            );
           case 'visual':
             return (
               <View key={key} style={spacing}>
@@ -1558,7 +1578,7 @@ function Blocks({ blocks, context, color, depth, listDepth, lead }: BlockProps) 
 
 export type MarkdownProps = {
   text: string;
-  /** Real-text twin of `text` while Broadcast mode masks it (for Copy of code, tables, visuals, math); never drawn. */
+  /** Real-text twin of `text` while Broadcast mode masks it (for Copy of code, tables, diagrams, visuals, math); never drawn. */
   realText?: string;
   /** The message's `markdownReferences`: the pill label and kind of each link, by href and source label. */
   references?: unknown;
@@ -1596,7 +1616,7 @@ export const Markdown = memo(function Markdown({
   const hasRealTwin = typeof realText === 'string' && realText.length > 0 && realText !== text;
   const hasLinks = useMemo(() => {
     if (!hasRealTwin) return false;
-    const buckets: BlockBuckets = { code: [], table: [], visual: [], math: [], links: [], copies: [] };
+    const buckets: BlockBuckets = { code: [], table: [], mermaid: [], visual: [], math: [], links: [], copies: [] };
     collectBlocks(blocks, buckets);
     return buckets.links.length > 0;
   }, [blocks, hasRealTwin]);

@@ -43,6 +43,8 @@ import { useAppearanceHeader } from './settings/useAppearanceHeader';
 import { AlertOutlet, closeOrCancelAlert } from '../components/common/dialog/AlertHost';
 import { showAlert } from '../components/common/dialog/alert';
 import { useConfirmInPlace } from '../components/common/confirmInPlace';
+import SheetBackdrop from '../components/common/SheetBackdrop';
+import { DialogButton, DialogButtonPair } from '../components/common/dialog/DialogParts';
 
 const STATUS_LINE = SettingsCopy.extraKeysStatus;
 const EXAMPLES_LINE =
@@ -308,8 +310,9 @@ export default function ExtraKeysEditorScreen() {
           onRequestClose={closeOrCancelAlert(() => setAddTargetRow(null))}
         >
           <KeyboardAvoidingContainer safeAreaTop style={styles.modalKeyboardFill}>
-            <Pressable style={[styles.modalBackdrop, addPlacement.style]} onPress={() => setAddTargetRow(null)}>
-              <Pressable style={styles.modalCard} onLayout={addPlacement.onCardLayout} onPress={() => undefined}>
+            <View style={[styles.modalBackdrop, addPlacement.style]}>
+              <SheetBackdrop onPress={() => setAddTargetRow(null)} hasCloseButton={false} />
+              <View style={styles.modalCard} onLayout={addPlacement.onCardLayout}>
                 <Text style={styles.modalTitle}>Add key</Text>
                 <ScrollView style={styles.modalScroll}>
                   <Text style={styles.modalSection}>Custom actions</Text>
@@ -346,8 +349,8 @@ export default function ExtraKeysEditorScreen() {
                     </Pressable>
                   ))}
                 </ScrollView>
-              </Pressable>
-            </Pressable>
+              </View>
+            </View>
           </KeyboardAvoidingContainer>
           <AlertOutlet active={addTargetRow !== null && customDraft === null} />
         </Modal>
@@ -360,8 +363,9 @@ export default function ExtraKeysEditorScreen() {
           onRequestClose={closeOrCancelAlert(() => setCustomDraft(null))}
         >
           <KeyboardAvoidingContainer safeAreaTop style={styles.modalKeyboardFill}>
-            <Pressable style={[styles.modalBackdrop, customPlacement.style]} onPress={() => setCustomDraft(null)}>
-              <Pressable style={styles.modalCard} onLayout={customPlacement.onCardLayout} onPress={() => undefined}>
+            <View style={[styles.modalBackdrop, customPlacement.style]}>
+              <SheetBackdrop onPress={() => setCustomDraft(null)} hasCloseButton />
+              <View style={styles.modalCard} onLayout={customPlacement.onCardLayout}>
                 {customDraft !== null && (
                   <KeyboardAwareScrollView style={styles.modalScroll} contentContainerStyle={styles.modalForm}>
                     <Text style={styles.modalTitle}>
@@ -432,21 +436,14 @@ export default function ExtraKeysEditorScreen() {
                         />
                       </>
                     )}
-                    <View style={styles.modalActions}>
-                      <Pressable
-                        style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
-                        onPress={() => setCustomDraft(null)}
-                      >
-                        <Text style={styles.secondaryButtonLabel}>Cancel</Text>
-                      </Pressable>
-                      <Pressable style={[styles.primaryButton, styles.modalPrimaryButton]} onPress={submitCustomDraft}>
-                        <Text style={styles.primaryButtonLabel}>Add key</Text>
-                      </Pressable>
-                    </View>
+                    <DialogButtonPair>
+                      <DialogButton label="Cancel" kind="neutral" onPress={() => setCustomDraft(null)} />
+                      <DialogButton label="Add key" kind="primary" onPress={submitCustomDraft} />
+                    </DialogButtonPair>
                   </KeyboardAwareScrollView>
                 )}
-              </Pressable>
-            </Pressable>
+              </View>
+            </View>
           </KeyboardAvoidingContainer>
           <AlertOutlet active={customDraft !== null} />
         </Modal>
@@ -474,10 +471,8 @@ function createStyles(appearance: Appearance) {
     },
     rowHeader: {
       color: appearance.muted,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginTop: 8,
       marginBottom: 6,
       paddingHorizontal: 2,
@@ -624,10 +619,8 @@ function createStyles(appearance: Appearance) {
     },
     modalSection: {
       color: appearance.muted,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginTop: 10,
       marginBottom: 4,
     },
@@ -666,15 +659,6 @@ function createStyles(appearance: Appearance) {
     inputMultiline: {
       minHeight: 70,
       textAlignVertical: 'top',
-    },
-    modalActions: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      gap: 8,
-      marginTop: 12,
-    },
-    modalPrimaryButton: {
-      paddingHorizontal: 16,
     },
   });
 }

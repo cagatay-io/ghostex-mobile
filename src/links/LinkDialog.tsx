@@ -13,6 +13,7 @@ import { createPromptDialogStyles } from '../components/common/PromptDialog';
 import { useFoldCardPlacement } from '../components/common/foldAvoidance';
 import KeyboardAvoidingContainer from '../components/common/keyboard/KeyboardAvoidingContainer';
 import KeyboardAwareScrollView from '../components/common/keyboard/KeyboardAwareScrollView';
+import SheetBackdrop from '../components/common/SheetBackdrop';
 import { WorldGlyph } from '../components/sessions/icons';
 import { LinksCopy } from '../copy';
 import { GhostexRadii, GhostexStrokeWidth } from '../theme/palette';
@@ -20,6 +21,7 @@ import { useAppearance } from '../theme/useAppearance';
 import { useHoldAutoReload } from '../updates/reloadRestore';
 import { isKnownLinkIcon, LINK_ICON_CHOICES, LinkIcon, linkIconLabel } from './linkIcons';
 import { isComputerLink, normalizeLinkUrl } from './links';
+import { DialogButton, DialogButtonPair } from '../components/common/dialog/DialogParts';
 
 export type LinkDialogProps = {
   visible: boolean;
@@ -97,8 +99,9 @@ export default function LinkDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingContainer safeAreaTop style={styles.keyboardFill}>
-        <Pressable style={[styles.backdrop, placement.style]} onPress={onCancel}>
-          <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+        <View style={[styles.backdrop, placement.style]}>
+          <SheetBackdrop onPress={onCancel} hasCloseButton />
+          <View style={styles.card} onLayout={placement.onCardLayout}>
             <KeyboardAwareScrollView bounces={false} contentContainerStyle={styles.cardContent}>
               <Text style={styles.title}>{editing ? LinksCopy.editTitle : LinksCopy.addTitle}</Text>
               <Text style={styles.body}>{editing ? LinksCopy.editBody : LinksCopy.addBody}</Text>
@@ -262,27 +265,20 @@ export default function LinkDialog({
                 </View>
               ) : null}
 
-              <View style={[styles.buttonRow, { marginTop: 12 }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
-                  onPress={onCancel}
-                >
-                  <Text style={styles.cancelLabel}>{LinksCopy.cancelButton}</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" style={styles.confirmButton} onPress={submit}>
-                  <Text style={styles.confirmLabel}>{editing ? LinksCopy.saveButton : LinksCopy.addButton}</Text>
-                </Pressable>
-              </View>
+              <DialogButtonPair style={local.buttons}>
+                <DialogButton label={LinksCopy.cancelButton} kind="neutral" onPress={onCancel} />
+                <DialogButton label={editing ? LinksCopy.saveButton : LinksCopy.addButton} kind="primary" onPress={submit} />
+              </DialogButtonPair>
             </KeyboardAwareScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
     </Modal>
   );
 }
 
 const local = StyleSheet.create({
+  buttons: { marginTop: 12 },
   iconRow: {
     marginTop: 4,
     flexDirection: 'row',

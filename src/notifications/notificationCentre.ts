@@ -4,8 +4,8 @@
  * straight from Apple: the device token, its changes, the keys the phone shares with its computers so only it reads a
  * notification's text, and the run iOS gives the app for a push with content-available.
  *
- * iOS only: on Android the module is absent and nothing here does anything; the Android persistent
- * notification (`src/app/persistentNotification.ts`) stays what it was.
+ * iOS only: Android's file is `notificationCentre.android.ts`, which Metro takes there for the same import. Nothing
+ * here may import `expo-notifications` or `expo-task-manager`: both are installed, but linked on Android only.
  */
 
 import * as Application from 'expo-application';
@@ -25,18 +25,27 @@ import {
   nativePermission,
   obtainNativeDeviceToken,
   watchNativeDeviceToken,
-  type DeviceToken,
 } from '../../modules/ghostex-push/src/pushAdapter';
 import { logAppEvent } from '../app/appLog';
-import { useSettingsStore } from '../settings/store';
 import type { BackgroundPushResult } from './backgroundPush';
 import type { PermissionAdapter } from './firstAsk';
-import { maskScreenTextsAsync } from '../broadcast/wasmMask';
-import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
+import { chosenSoundName, noticeSound, noticeWords } from './notice';
 import type { NotificationCentre, NotificationData } from './notify';
-import { effectiveSound, notificationSoundName } from './sounds';
+import type { PushAddress, PushChannels, PushService } from './pushToken';
 
 export const NOTIFICATIONS_SUPPORTED = Platform.OS === 'ios' && GhostexPush !== null;
+
+/** Who carries this phone's pushes: Apple, straight from the computers' relay. */
+export const PUSH_SERVICE: PushService = 'apple';
+
+/** Android's notification channels (`androidChannels.ts`); the iPhone has none. */
+export function alertChannels(): PushChannels | undefined {
+  return undefined;
+}
+
+export function ensureAlertChannels(): Promise<void> {
+  return Promise.resolve();
+}
 
 /** True only on iOS builds that include the native in-app notification settings bridge. */
 const SUPPORTS_APP_SETTINGS = NOTIFICATIONS_SUPPORTED && GhostexNotificationSettings !== null;
@@ -100,34 +109,11 @@ export function ensureProvidesAppNotificationSettings(): Promise<void> {
   return appSettingsRefresh;
 }
 
-/** The notification sound for `kind` as Settings › Notifications chose it: a bundled `.caf` file, or `default`. */
-function chosenSoundName(kind: 'finished' | 'needsYou'): string {
-  return notificationSoundName(effectiveSound(kind, useSettingsStore.getState().settings));
-}
-
-/** The chosen Agent needs you sound for a wait, else the Agent finished sound (`default` for Standard). */
-function soundFile(data: NotificationData): string {
-  return chosenSoundName(data.kind === 'needsInput' ? 'needsYou' : 'finished');
-}
-
-/** How long a notification waits for the Broadcast-mode mask before it posts the generic words. */
-const NOTIFICATION_MASK_TIMEOUT_MS = 1_500;
-
 export const expoNotificationCentre: NotificationCentre = {
   post: async (request) => {
-    /*
-     * CDXC:ScreenshotMode 2026-12-19 WHY: the mask comes from the chat-core page, which Android and iOS hold back in
-     * the background, so waiting for it with no limit could hold a notification for the page's 20 s start wait or lose
-     * it (phone review 3). Past the limit the notification still posts, with gxserver's own Broadcast-mode words
-     * (`broadcast_words` in server/src/push/message.rs) and none of the request's text.
-     */
-    const masked = await maskScreenTextsAsync([request.title, request.line], {
-      timeoutMs: NOTIFICATION_MASK_TIMEOUT_MS,
-      always: broadcastModeForOutsideText(),
-    });
-    const [title, body] =
-      masked ?? ['Ghostex', request.data.kind === 'finished' ? 'An agent finished.' : 'An agent needs you.'];
-    await nativeNotificationCentre(native(), soundFile).post({ ...request, title: title ?? '', line: body ?? '' });
+    const { title, body } = await noticeWords(request);
+    const centre = nativeNotificationCentre(native(), (data) => chosenSoundName(noticeSound(data)));
+    await centre.post({ ...request, title, line: body });
   },
 };
 
@@ -191,7 +177,7 @@ async function pushEnvironment(): Promise<PushEnvironment> {
 /** Asks iOS for the phone's device token and the Apple service it belongs to; rejects when it gives none. */
 export function obtainDeviceToken(
   startTimer: (ms: number) => { expired: Promise<void>; cancel(): void },
-): Promise<DeviceToken> {
+): Promise<PushAddress | null> {
   return obtainNativeDeviceToken(native(), pushEnvironment, startTimer);
 }
 

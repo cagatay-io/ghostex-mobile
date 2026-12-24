@@ -31,6 +31,7 @@ import { SpinningLoader } from './MachineTabs';
 import type { ConnectionEntry } from './useConnectionEntries';
 import type { LinkStatus } from '../../machines/linkStatus';
 import { EasyConnectFallbackSwitch } from '../../screens/machine-form/EasyConnectFallbackSwitch';
+import SheetBackdrop from '../common/SheetBackdrop';
 
 export type ConnectionsSheetProps = {
   entries: readonly ConnectionEntry[];
@@ -64,8 +65,8 @@ export function linkStatusColor(status: LinkStatus, appearance: Appearance): str
 
 /** A computer's icon in its link's colour (the cloud while its icon is unknown). */
 export function LinkIcon({ entry, size, color }: { entry: ConnectionEntry; size: number; color: string }) {
-  return entry.iconDrawing !== undefined ? (
-    <ComputerIconGlyph drawing={entry.iconDrawing} size={size} color={color} />
+  return entry.icon !== undefined ? (
+    <ComputerIconGlyph look={entry.icon} size={size} color={color} />
   ) : (
     <CloudGlyph size={size} color={color} />
   );
@@ -257,10 +258,10 @@ export default function ConnectionsSheet({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, safe.frame]} onPress={onClose}>
-        <Pressable
+      <View style={[styles.backdrop, safe.frame]}>
+        <SheetBackdrop onPress={onClose} hasCloseButton={false} />
+        <View
           style={[styles.sheet, safe.sheetFooter, foldMaxHeight !== undefined && { maxHeight: foldMaxHeight }]}
-          onPress={(event) => event.stopPropagation()}
         >
           <View style={styles.grab} />
           <Text accessibilityRole="header" style={styles.title}>
@@ -289,8 +290,8 @@ export default function ConnectionsSheet({
             <SetupButton label={ConnectionsCopy.logs} onPress={() => onLogs(null)} />
             <SetupButton label={ConnectionsCopy.connectionSettings} onPress={onConnectionSettings} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

@@ -1,5 +1,6 @@
 import type { AddProjectSourceId } from '../addProject/client';
 import type { ContextSession } from '../files/sessionContext';
+import type { RemoteScreenLink } from '../notifications/screenTarget';
 import type { SettingsPageId } from '../screens/settings/pages';
 import type { SettingsSearchFocus } from '../screens/settings/search/settingsSearchFocus';
 
@@ -73,12 +74,21 @@ export type RootStackParamList = {
    */
   MachineSection: MachineSectionParams;
   Terminal: { sessionKey: string; machineId: string; title?: string };
+  /** A new chat its computer is still making (chat/native/startingChats.ts). */
+  StartingChat: { startingId: string; title: string };
   /** Find Prompts: search every prompt this machine sent to an agent (`gx f`). */
   FindPrompts: { machineId: string };
   /** One Find result in full, addressed by its stable prompt key. */
   FindPrompt: { machineId: string; promptKey: string };
   /** A computer's screen, seen and driven from the phone (CDXC:RemoteScreen 2026-11-26 in remoteScreen/api.ts). */
-  RemoteScreen: { machineId: string };
+  RemoteScreen: {
+    machineId: string;
+    windowId?: number;
+    displayId?: number;
+    lockWindowScope?: boolean;
+  };
+  /** Fresh waiting-window snapshot with one-tap approval card and Displays and windows picker. */
+  RemoteScreenSnapshot: RemoteScreenLink;
   /** Web preview opening screen: enter an address or select a listening port. */
   WebPreviewPorts: { machineId: string };
   /** Browse a computer-side port through SSH, or an ordinary website directly. */
@@ -95,7 +105,7 @@ export type RootStackParamList = {
   );
   /**
    * Files: a project's file browser, the whole project folder by folder with search, Recently changed on top.
-   * `session`: the agent session it was opened from (the terminal screen's menu), which Add to Session Context
+   * `session`: the agent session it was opened from (the terminal screen's menu), which Reference in Session
    * fills; absent when opened from a project's menu.
    */
   Docs: {
@@ -142,12 +152,16 @@ export type RootStackParamList = {
     fragment?: string;
     /** The session's project, whose file link streams a video or audio file (`docs/mediaStream.ts`). */
     projectId?: string;
+    /** Opened from Files: that project's folder, for a computer whose list of projects is not here yet. */
+    projectPath?: string;
     /** Opened from Files: the file's path in the project, which Share… fetches. */
     entryPath?: string;
     /** Opened from Files: the listed size; null when unknown. Enables the browser's preview policy. */
     size?: number | null;
-    /** Opened from Files from an agent session: the session Add to Session Context fills. */
+    /** Opened from Files from an agent session: the session Reference in Session fills. */
     session?: ContextSession;
+    /** Opened from a line Files' text search found (1-based): the file as source, at that line. */
+    line?: number;
   };
   /**
    * Send Bug / Feedback; `machineId` is the computer the "Collect details with AI to help the developer" switch uses,
@@ -158,7 +172,7 @@ export type RootStackParamList = {
   /** Settings home: the list of Settings pages. */
   Settings: undefined;
   /**
-   * One Settings page, including Notifications, Live Activity, Short replies and Licences.
+   * One Settings page, including Notifications, Live Activity and Licences.
    * `listOffset`: in two columns, where the Settings list stood when a row opened this page, so the
    * list this screen draws starts there. `focus`: opened from a Settings search result, the row it scrolls to and
    * flashes.
@@ -166,6 +180,10 @@ export type RootStackParamList = {
   SettingsPage: { page: SettingsPageId; listOffset?: number; focus?: SettingsSearchFocus };
   /** Notifications: the attention list, what needs the user on every computer (the bell on the Sessions screen). */
   AttentionList: undefined;
+  /** The Inbox of every project (`inbox/list.ts`), from its row on the Sessions screen. */
+  Inbox: undefined;
+  /** Catch up through it (`inbox/runStore.ts` holds the run). */
+  InboxCatchUp: undefined;
   /** Share into Ghostex: the chat picker for what another app shared (`share/shareInbox.ts`). */
   ShareToChat: undefined;
   /**

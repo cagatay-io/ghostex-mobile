@@ -17,13 +17,17 @@ import { nextDraftVersion, randomUuid } from './host-records';
 import type { UserAction } from './actions';
 import { endAnswerHoldForSend } from '../native/transcript/answerHold';
 import { looksLikeSecret } from './secretLike';
+import { unsendMs } from '../../settingsSync/unsend';
 import { useTranscriptBottomStore } from '../native/transcript/bottomStore';
 import {
   findUploadTokens,
   insertUploadTokens,
   landedReferences,
+  nextReferenceLabel,
+  referenceNoun,
   replaceUploadToken,
   stripUploadTokens,
+  uploadPath,
   type UploadTokenState,
 } from './uploadTokens';
 
@@ -98,6 +102,9 @@ export type ComposerModelState = {
  * in the text, which Send's retry lands in place.
  */
 export type FailedPicture = { key: number; uri: string; name?: string; error: string; token?: number };
+
+/** A failed picture of a chat box that closed (`ComposerModel.leftPictures`), and whether its stand-in was in the text. */
+export type LeftPicture = FailedPicture & { inText: boolean };
 
 export type ComposerHooks = {
   dispatch(action: UserAction): void;
@@ -337,6 +344,9 @@ export class ComposerModel {
       type: mode,
       text: this.state.text,
       draftVersion: this.version(),
+      unsendMs: unsendMs(),
+      // This chat box draws the line a waiting `/clear` shows (`native/composer/ClearArmedLine.tsx`).
+      ...(mode === 'send' ? { clearArm: true } : {}),
       ...(sendNow ? { sendNow } : {}),
       ...(interrupt ? { interrupt } : {}),
       ...(uploading ? { caret: firstAt ?? utf16Caret(sent, this.state.selection.end) } : {}),
@@ -372,7 +382,7 @@ export class ComposerModel {
   // ---- the core's composer requests ----------------------------------------------------------
 
   /** `composerInit`: the boot read's client id, draft identity and stored text. */
-  init(read: { clientId?: unknown; entry?: unknown }, sessionId: string): void {
+  init(read: { clientId?: unknown; entry?: unknown }, sessionId: string, left: readonly LeftPicture[] = []): void {
     const entry = (read.entry ?? {}) as { text?: unknown; parked?: unknown; submitted?: unknown; version?: unknown };
     const version = (entry.version ?? {}) as { draftId?: unknown; revision?: unknown };
     // A core that restarted (its page crashed or reloaded) finds the field already ready: what it
@@ -392,6 +402,7 @@ export class ComposerModel {
       caret: null,
       replaceSequence: text === this.state.text ? this.state.replaceSequence : this.state.replaceSequence + 1,
     });
+    if (!restarted) this.restorePictures(left);
     // The new core gets what the field shows when it is not what the store held.
     if (typedBeforeReady !== null || (restarted && text !== restored)) {
       this.set({ revision: this.state.revision + 1 });
@@ -400,6 +411,23 @@ export class ComposerModel {
     }
     // The stash badge and the session-note dot need their first read (`native-composer-chrome.ts`).
     this.hooks.dispatch({ type: 'refreshComposerChrome', sessionId });
+  }
+
+  /** The failed pictures the chat box holds as its chat closes: they are on this phone only, so no draft brings them back. */
+  leftPictures(): LeftPicture[] {
+    const present = new Set(findUploadTokens(this.state.text).map((entry) => entry.token));
+    return this.state.failedPictures.map((picture) => ({
+      ...picture,
+      inText: picture.token !== undefined && present.has(picture.token),
+    }));
+  }
+
+  /** Puts them back as the chat opens again, but for one whose stand-in left the draft meanwhile (sent or edited elsewhere). */
+  private restorePictures(left: readonly LeftPicture[]): void {
+    const present = new Set(findUploadTokens(this.state.text).map((entry) => entry.token));
+    for (const { inText, key: _key, ...picture } of left) {
+      if (!inText || (picture.token !== undefined && present.has(picture.token))) this.uploadFailed(picture);
+    }
   }
 
   /** An upload into the field began (`RustChatHost.attachFiles`); answers the id the core knows it by. */
@@ -462,6 +490,32 @@ export class ComposerModel {
     // The box takes the keyboard after a pick, as it did when the reference landed.
     this.hooks.onFocusRequested();
     return uploads.map((upload) => upload.token);
+  }
+
+  /**
+   * The picture `reference` (its whole `[label](path)`) is being uploaded again as `name`, marked up: its reference
+   * becomes a stand-in with the same label where it stands, so "Image #2" stays "Image #2". Answers the stand-in's
+   * token for `attachFiles`, or null when the reference has left the text.
+   */
+  replaceWithUpload(reference: string, name: string): number | null {
+    const text = this.state.text;
+    const start = text.indexOf(reference);
+    const label = /^\[((?:\\.|[^\]\\\r\n])*)\]\(/u.exec(reference)?.[1];
+    if (start < 0 || label === undefined) return null;
+    for (const entry of findUploadTokens(text)) this.lastUploadToken = Math.max(this.lastUploadToken, entry.token);
+    const token = ++this.lastUploadToken;
+    const standIn = `[${label.trim().length > 0 ? label : nextReferenceLabel(text, referenceNoun(name))}](${uploadPath(token)})`;
+    const end = start + reference.length;
+    const shift = standIn.length - reference.length;
+    const map = (offset: number): number =>
+      offset <= start ? offset : offset >= end ? offset + shift : start + standIn.length;
+    const { selection } = this.state;
+    this.set({
+      uploadTokens: { ...this.state.uploadTokens, [token]: 'uploading' },
+      selection: { start: map(selection.start), end: map(selection.end) },
+    });
+    this.write(text.slice(0, start) + standIn + text.slice(end), null);
+    return token;
   }
 
   /** A long paste that looks like a key went in as the file at `path` (its stand-in's, then the landed one). */

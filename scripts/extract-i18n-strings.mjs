@@ -14,12 +14,15 @@ import { join, relative } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const SOURCES = [
+  'src/chat/native/transcript/UnsendControls.tsx',
   'src/copy.ts',
   'src/copy',
   'src/screens/SettingsScreen.tsx',
   'src/screens/settings',
   'src/settings/experience.ts',
 ];
+/** Drawn words that look like an identifier: the unit after a number box. */
+const LOWER_CASE_WORDS = ['seconds'];
 const NATIVE_NAMES = new Set([
   'English',
   'Bahasa Indonesia',
@@ -36,9 +39,20 @@ const NATIVE_NAMES = new Set([
 const NOT_UI_LINE = /\b(console\.|logAppEvent|throw new|import |require\(|testID|accessibilityRole|name=)/;
 const LITERAL = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\$]|\\.)*)`/g;
 
+/** What a literal's escapes stand for: the key is the text the app looks up. */
+function unescape(literal) {
+  return literal
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/\\n/g, '\n')
+    .replace(/\\(["'`\\])/g, '$1');
+}
+
 function looksLikeUi(text) {
   if (text.length < 2 || !/[A-Za-z]/.test(text)) return false;
-  if (!/^[A-Z0-9(•+−…]/u.test(text)) return false;
+  // An icon's path data, a rotation, or code quoted in a comment.
+  if (/^M-?[\d.]+[ ,]?-?[\d.]+\s?[A-Za-z]/.test(text) || /^\d+deg$/.test(text) || /\w\[\w+\]/.test(text)) return false;
+  // A sentence may start with what is filled in: "{names} didn't update".
+  if (!/^([A-Z0-9(•+−…]|\{\w+\} )/u.test(text)) return false;
   if (/^[A-Z0-9_]+$/.test(text) && /_/.test(text)) return false;
   if (/\/|\.svg$|\.png$|^https?:|\.json$|^#/.test(text)) return false;
   if (/^[A-Z][a-z]+[A-Z][A-Za-z]*$/.test(text)) return false;
@@ -58,7 +72,8 @@ function* sourceFiles(path) {
 }
 
 function extract() {
-  const found = new Set();
+  // The chat core's words the phone draws (src/i18n/coreText.ts) are in no phone source: they are listed.
+  const found = new Set([...LOWER_CASE_WORDS, ...JSON.parse(readFileSync(join(root, 'src/i18n/core-strings.json'), 'utf8'))]);
   for (const source of SOURCES) {
     for (const file of sourceFiles(source)) {
       const text = readFileSync(join(root, file), 'utf8');
@@ -66,7 +81,7 @@ function extract() {
         const trimmed = line.trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('*') || NOT_UI_LINE.test(line)) continue;
         for (const match of line.matchAll(LITERAL)) {
-          const value = (match[1] ?? match[2] ?? match[3] ?? '').replace(/\\'/g, "'").replace(/\\"/g, '"');
+          const value = unescape(match[1] ?? match[2] ?? match[3] ?? '');
           if (looksLikeUi(value)) found.add(value);
         }
       }
@@ -78,10 +93,11 @@ function extract() {
 const out = join(root, 'src/i18n/source-strings.json');
 if (process.argv.includes('--missing')) {
   const strings = JSON.parse(readFileSync(out, 'utf8'));
+  const keep = new Set(JSON.parse(readFileSync(join(root, 'src/i18n/keep-english.json'), 'utf8')));
   const dir = join(root, 'src/i18n/locales');
   for (const name of readdirSync(dir).sort()) {
     const table = JSON.parse(readFileSync(join(dir, name), 'utf8'));
-    const done = strings.filter((s) => table[s]).length;
+    const done = strings.filter((s) => table[s] || keep.has(s)).length;
     console.log(`${name}: ${done}/${strings.length} translated`);
   }
 } else {

@@ -7,6 +7,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,6 +20,7 @@ import { useScrollToBarEdges } from '../../components/common/verticalBar/Vertica
 import { ChevronRightGlyph } from '../../components/onboarding/SetupIcons';
 import { SetupButton, StatusDot } from '../../components/onboarding/SetupPrimitives';
 import { ApprovalsCopy, RemoteScreenCopy, SshPairingCopy } from '../../copy';
+import { ComputerPageRowsCopy } from '../../copy/computerPage';
 import { ComputerPageCopy, EditMachineCopy } from '../../copy/machines';
 import DemoMachineForm from '../../demo/DemoMachineForm';
 import { isDemoMachine } from '../../demo/identity';
@@ -30,6 +32,8 @@ import {
   refreshAppUpdate,
   useAppUpdateStore,
 } from '../../machines/appUpdate';
+import { openComputerResourcesSheet, useHasComputerResources } from '../../machines/computerResources';
+import { useComputerUse } from '../../machines/computerUse';
 import { easyConnectRouteName, useEasyConnectPath } from '../../machines/easyConnectPath';
 import { checkEasyConnectOn } from '../../machines/easyConnectDial';
 import {
@@ -44,6 +48,13 @@ import { agentCliRow, toolRow } from '../../machines/machineToolsView';
 import { removeComputerFromPhone } from '../../machines/removeComputer';
 import { signsInOverSsh, startSshPairing, useSshPairings } from '../../machines/sshPairing';
 import {
+  refreshComputerUpdates,
+  updateAll,
+  updateAllView,
+  useComputerUpdatesStore,
+  type UpdateAllView,
+} from '../../machines/updateAll';
+import {
   isMachineEnabled,
   isTailscaleSshMachine,
   sshRouteLabel,
@@ -51,7 +62,9 @@ import {
   type MachineRecord,
 } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
-import { useRemoteScreenAvailability } from '../../remoteScreen/api';
+import { availabilityFromEntryStatus } from '../../remoteScreen/entryModel';
+import { buildSetupChecklistRows, SetupStatusCard, setupStepsLeft } from '../../remoteScreen/SetupStatusCard';
+import { useRemoteScreenEntry } from '../../remoteScreen/useRemoteScreenHealthAndEntry';
 import { useRemovalAsksComputer } from '../../notifications/pushStore';
 import {
   approvalMode,
@@ -63,6 +76,7 @@ import {
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
 import { useAppearance } from '../../theme/useAppearance';
 import { machineCardStatus, machineCardTitle } from '../machines-screen/machineCardModel';
+import { joinNames } from '../settings/agentsHub/parts';
 import { EasyConnectFallbackSwitch } from './EasyConnectFallbackSwitch';
 import PairedDevicesSection from './PairedDevicesSection';
 import ServerLinksSection from './ServerLinksSection';
@@ -115,9 +129,7 @@ function ComputerPageBody({
   const formStyles = useFormStyles();
   const edges = useScrollToBarEdges(formStyles.scroll);
   const copy = ComputerPageCopy;
-  /** Open screen shows only while that computer has Remote screen switched on (remoteScreen/api.ts). */
-  const screenAvailability = useRemoteScreenAvailability(machine);
-  const remoteScreen = screenAvailability.enabled;
+  const isFocused = useIsFocused();
   const inventory = useInventoryStore((state) => state.inventoriesByMachineId[machine.id]);
   const status = machineCardStatus(machine, inventory);
   const easyConnect = machine.transport === 'tailcat';
@@ -127,6 +139,12 @@ function ComputerPageBody({
     !inventory.fromCache &&
     inventory.lastError === null &&
     inventory.summary !== null;
+  const screenEntry = useRemoteScreenEntry(machine, { enabled: reachable, live: isFocused && reachable });
+  const screenAvailability =
+    screenEntry.model.status !== null
+      ? availabilityFromEntryStatus(screenEntry.model.status)
+      : { enabled: false, missing: null, canSee: true };
+  const remoteScreen = screenAvailability.enabled;
   const connectedNow =
     reachable &&
     machine.lastConnectedAt !== null &&
@@ -147,6 +165,10 @@ function ComputerPageBody({
   const path = useEasyConnectPath(machine.id, connectedNow && viaEasyConnect);
   const update = useAppUpdateStore((state) => state.byMachineId[machine.id]);
   const tools = useMachineToolsStore((state) => state.byMachineId[machine.id]);
+  const together = updateAllView(useComputerUpdatesStore((state) => state.byMachineId[machine.id]));
+  const uses = useComputerUse(reachable ? [machine.id] : [], isFocused);
+  const use = reachable ? uses[machine.id] : undefined;
+  const hasResources = useHasComputerResources(machine.id, reachable);
   const sshPairing = useSshPairings((state) => state.pairings[machine.id]);
   const plainApprovals = usePlainApprovals((state) => state.plain[machine.id] === true);
   const removalAsksComputer = useRemovalAsksComputer();
@@ -177,6 +199,7 @@ function ComputerPageBody({
     if (!reachable) return;
     refreshAppUpdate(machine, { ifOlderThanMs: APP_UPDATE_FRESH_MS });
     void refreshMachineTools(machine, { ifOlderThanMs: APP_UPDATE_FRESH_MS });
+    void refreshComputerUpdates(machine);
     let live = true;
     listApprovals(machine)
       .then((requests) => {
@@ -284,7 +307,9 @@ function ComputerPageBody({
   const updateLine = (() => {
     if (update === undefined) return reachable ? copy.rows.updatesReading : copy.rows.updatesUnknown;
     const view = appUpdateView(update, name);
-    const line = appUpdateCardLine(view) ?? copy.rows.updatesReading;
+    // Updates ready names Ghostex while it can be updated there, so this row says only what runs now.
+    const line =
+      (together?.app === true ? view.versionText : null) ?? appUpdateCardLine(view) ?? copy.rows.updatesReading;
     return view.autoUpdate === true ? `${line} · ${copy.rows.updatesByItself}` : line;
   })();
   const toolUpdates =
@@ -296,6 +321,12 @@ function ComputerPageBody({
         ].filter((row) => row.action?.operation === 'update').length;
   const showsApprovals = easyConnect || machine.deviceId !== undefined || plainApprovals;
 
+  // The card names what is missing, so the Open screen row below it doesn't say it again.
+  const showsScreenSetup =
+    reachable &&
+    screenEntry.model.status?.enabled === true &&
+    setupStepsLeft(buildSetupChecklistRows(name, screenEntry.model)) > 0;
+
   const moreRows: { key: string; label: string; detail: string; onPress: () => void }[] = [
     ...(remoteScreen
       ? [
@@ -303,8 +334,10 @@ function ComputerPageBody({
             key: 'screen',
             label: copy.rows.screen,
             detail:
-              screenAvailability.missing === null
-                ? copy.rows.screenDetail
+              screenAvailability.missing === null || showsScreenSetup
+                ? screenEntry.model.status?.locked === true
+                  ? `${RemoteScreenCopy.snapshot.lockedTitle}. ${RemoteScreenCopy.snapshot.lockedBody}`
+                  : copy.rows.screenDetail
                 : RemoteScreenCopy.permissionHint(name, screenAvailability.missing, screenAvailability.canSee),
             onPress: () => navigation.navigate('RemoteScreen', { machineId: machine.id }),
           },
@@ -325,9 +358,19 @@ function ComputerPageBody({
     {
       key: 'tools',
       label: copy.rows.tools,
-      detail: toolUpdates > 0 ? copy.rows.toolsUpdates(toolUpdates) : copy.rows.toolsNone,
+      detail: together === null && toolUpdates > 0 ? copy.rows.toolsUpdates(toolUpdates) : copy.rows.toolsNone,
       onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'tools' }),
     },
+    ...(hasResources && reachable
+      ? [
+          {
+            key: 'resources',
+            label: ComputerPageRowsCopy.resources,
+            detail: ComputerPageRowsCopy.resourcesDetail,
+            onPress: () => openComputerResourcesSheet(machine.id, name),
+          },
+        ]
+      : []),
     {
       key: 'advanced',
       label: copy.rows.advanced,
@@ -370,9 +413,32 @@ function ComputerPageBody({
                 <Text style={formStyles.rowLabel}>{copy.status[status]}</Text>
               </View>
               <Text style={formStyles.rowDetail}>{how}</Text>
+              {use !== undefined ? (
+                <Text style={formStyles.rowDetail}>
+                  <Masked text={use.line} />
+                </Text>
+              ) : null}
             </View>
           </View>
+          {use !== undefined && use.facts.length > 0 ? (
+            <View style={formStyles.row}>
+              <View style={styles.readings}>
+                {use.facts.map((fact) => (
+                  <View key={fact.label} style={styles.reading}>
+                    <Text style={formStyles.rowDetail}>{fact.label}</Text>
+                    <Text style={[formStyles.rowDetail, styles.readingValue, { color: appearance.foreground }]}>
+                      <Masked text={fact.value} />
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
         </View>
+
+        {showsScreenSetup ? (
+          <SetupStatusCard computerName={name} model={screenEntry.model} />
+        ) : null}
 
         {twoRoutes ? (
           <>
@@ -529,10 +595,17 @@ function ComputerPageBody({
 
         <Text style={formStyles.sectionLabel}>{copy.moreLabel}</Text>
         <View style={formStyles.rowsCard}>
+          {together !== null ? (
+            <UpdateAllRow
+              view={together}
+              disabled={removing || !reachable}
+              onUpdate={(ids) => void updateAll(machine, ids)}
+            />
+          ) : null}
           {moreRows.map((row, index) => (
             <PageRow
               key={row.key}
-              first={index === 0}
+              first={index === 0 && together === null}
               label={row.label}
               detail={row.detail}
               onPress={removing ? () => undefined : row.onPress}
@@ -579,6 +652,63 @@ function ComputerPageBody({
   );
 }
 
+/** What can be updated on the computer, by name, with the one button for all of it; then how that went. */
+function UpdateAllRow({
+  view,
+  disabled,
+  onUpdate,
+}: {
+  view: UpdateAllView;
+  disabled: boolean;
+  onUpdate: (ids: string[]) => void;
+}) {
+  const formStyles = useFormStyles();
+  const copy = ComputerPageRowsCopy;
+  const failed = view.kind === 'ended' && view.notUpdated.length > 0;
+  let title: string;
+  let detail: string;
+  if (view.kind === 'ended') {
+    // CDXC:Updates 2026-12-24 DECISION: User picked 'A clearer "didn't update" line': what went wrong comes first, in one sentence with its name, and the button says Try again.
+    title = failed ? copy.notUpdated(joinNames(view.notUpdated)) : copy.updated;
+    detail = !failed
+      ? view.updated.join(', ')
+      : view.updated.length > 0
+        ? copy.upToDate(joinNames(view.updated), view.updated.length)
+        : '';
+  } else {
+    title = view.kind === 'running' ? copy.updating : copy.updatesReady;
+    detail = view.names.join(', ');
+  }
+  return (
+    <View style={[formStyles.row, formStyles.rowFirst]}>
+      <View style={formStyles.rowMain}>
+        <Text style={formStyles.rowLabel}>
+          <Masked text={title} />
+        </Text>
+        {detail.length > 0 ? (
+          <Text style={formStyles.rowDetail}>
+            <Masked text={detail} />
+          </Text>
+        ) : null}
+        {view.kind === 'ready' && view.notStarted ? (
+          <Text style={[formStyles.rowDetail, formStyles.danger]}>{copy.notStarted}</Text>
+        ) : null}
+      </View>
+      {view.kind === 'running' || view.ids.length > 0 ? (
+        <SetupButton
+          small
+          label={failed ? copy.tryAgain : copy.updateAll}
+          busy={view.kind === 'running'}
+          disabled={disabled}
+          onPress={() => {
+            if (view.kind !== 'running') onUpdate(view.ids);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** A row that opens a page: label, one line of state, and a chevron. */
 function PageRow({
   label,
@@ -618,6 +748,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  readings: {
+    flex: 1,
+    gap: 4,
+  },
+  reading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 16,
+  },
+  readingValue: {
+    flexShrink: 1,
+    textAlign: 'right',
   },
   removeButton: {
     paddingVertical: 12,

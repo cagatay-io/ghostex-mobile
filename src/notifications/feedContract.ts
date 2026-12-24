@@ -16,6 +16,8 @@
  * Kept free of React Native so it is testable under `bun test`.
  */
 
+import { parseScreenTarget, type ScreenTarget } from './screenTarget';
+
 export const FEED_KINDS = [
   'finished',
   'needsInput',
@@ -101,11 +103,19 @@ export type FeedRow = {
    */
   awaitingApproval?: boolean;
   /**
+   * Coordinator-owned `needsInput` row fired directly from a worker question in the coordinator's Inbox
+   * (CDXC:Notifications 2026-12-23 in `server/src/notification_feed/worker_ask.rs`). A computer that
+   * predates it never sends it.
+   */
+  coordinatorAsk?: boolean;
+  /**
    * The session a tap opens when it is not the row's own: a coordinator's thread's approval opens the coordinator,
    * where the card is relayed (CDXC:Notifications 2026-11-14 in `server/src/worker_alerts.rs`). A computer that
    * predates it never sends it.
    */
   openSessionId?: string;
+  /** Optional waiting-window target attached by newer computers (`server/src/notification_feed/screen_target.rs`). */
+  screenTarget?: ScreenTarget;
 };
 
 export type FeedSnapshot = {
@@ -132,6 +142,7 @@ export function parseFeedRow(value: unknown): FeedRow | null {
   if (kind === undefined) return null;
   const accountId = text(raw, 'accountId');
   const openSessionId = text(raw, 'openSessionId');
+  const screenTarget = parseScreenTarget(raw.screenTarget);
   const removeRaw = raw.removeDevice;
   const removeDevice =
     typeof removeRaw === 'object' && removeRaw !== null && !Array.isArray(removeRaw)
@@ -151,7 +162,9 @@ export function parseFeedRow(value: unknown): FeedRow | null {
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
     ...(accountId !== undefined && accountId.length > 0 ? { accountId } : {}),
     ...(raw.awaitingApproval === true ? { awaitingApproval: true } : {}),
+    ...(raw.coordinatorAsk === true ? { coordinatorAsk: true } : {}),
     ...(openSessionId !== undefined && openSessionId.length > 0 ? { openSessionId } : {}),
+    ...(screenTarget !== undefined ? { screenTarget } : {}),
     ...(removeDevice !== null && removeDevice.id.length > 0 ? { removeDevice } : {}),
   };
 }

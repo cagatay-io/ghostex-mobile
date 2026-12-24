@@ -278,10 +278,10 @@ export type GhostexSettings = ThemeColourSettings & {
   /** Tool call lines (experimental): each run of tool calls as one quiet line with its calls as rows under it (desktop `chatToolCallLines`). */
   chatToolCallLines: boolean;
   /**
-   * The chat box row switches Settings › Experience sets on this phone (desktop `chatComposerModePicker`,
-   * `chatComposerTerminalButton`, `chatComposerContextRing`; gx-chat-core `composer/row.rs`). On by default.
+   * The chat box row switches Settings › Experience sets on this phone (desktop
+   * `chatComposerTerminalButton`, `chatComposerContextRing`; gx-chat-core `composer/row.rs`). On by default. A
+   * `chatComposerModePicker` saved before 2026-12-23 is ignored: the mode lives in the model list.
    */
-  chatComposerModePicker: boolean;
   chatComposerTerminalButton: boolean;
   chatComposerContextRing: boolean;
   /** The language of the app's own words (src/i18n); English until one is picked in Settings › Experience. */
@@ -353,11 +353,6 @@ export type GhostexSettings = ThemeColourSettings & {
    * iPhone Duo; kept while folded, where the list always shows rows.
    */
   sessionListView: SessionListView;
-  /**
-   * The short replies the folded triage offers on a waiting session (Settings › Short Replies), in their order on the
-   * cards; a tap sends the text to that session. Only non-empty entries are kept.
-   */
-  shortReplies: string[];
   // SSH connection (appended group).
   autoReconnect: boolean;
   keepAliveEnabled: boolean;
@@ -500,7 +495,6 @@ export function defaultSettings(): GhostexSettings {
     sessionChatFileEditPreviews: false,
     sessionChatMutedThinking: false,
     chatToolCallLines: false,
-    chatComposerModePicker: true,
     chatComposerTerminalButton: true,
     chatComposerContextRing: true,
     language: 'en',
@@ -522,7 +516,6 @@ export function defaultSettings(): GhostexSettings {
     tailscaleReminder: true,
     showHiddenFiles: false,
     sessionListView: 'list',
-    shortReplies: [...DEFAULT_SHORT_REPLIES],
     autoReconnect: true,
     keepAliveEnabled: true,
     keepAliveIntervalSec: 30,
@@ -544,14 +537,6 @@ function clampSidebarSurfaceOpacity(value: number, fallback: number): number {
 export function clampScrollbackRows(value: number): number {
   const stepped = Math.round(value / SCROLLBACK_ROWS_STEP) * SCROLLBACK_ROWS_STEP;
   return Math.min(SCROLLBACK_ROWS_MAX, Math.max(SCROLLBACK_ROWS_MIN, stepped));
-}
-
-/** The short replies of a fresh install. */
-export const DEFAULT_SHORT_REPLIES: readonly string[] = ['continue', 'yes'];
-
-/** The entries as they are kept: text only, trimmed, empty ones dropped. */
-export function keptShortReplies(entries: readonly unknown[]): string[] {
-  return entries.flatMap((entry) => (typeof entry === 'string' && entry.trim().length > 0 ? [entry.trim()] : []));
 }
 
 /** The keys the colour model added to the stored settings; `themeSettingsFromRecord` derives each missing one. */
@@ -913,7 +898,6 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     sessionChatFileEditPreviews: bool('sessionChatFileEditPreviews', defaults.sessionChatFileEditPreviews),
     sessionChatMutedThinking: bool('sessionChatMutedThinking', defaults.sessionChatMutedThinking),
     chatToolCallLines: bool('chatToolCallLines', defaults.chatToolCallLines),
-    chatComposerModePicker: bool('chatComposerModePicker', defaults.chatComposerModePicker),
     chatComposerTerminalButton: bool('chatComposerTerminalButton', defaults.chatComposerTerminalButton),
     chatComposerContextRing: bool('chatComposerContextRing', defaults.chatComposerContextRing),
     language: sanitizeLanguage(record.language),
@@ -960,7 +944,6 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     tailscaleReminder: bool('tailscaleReminder', defaults.tailscaleReminder),
     showHiddenFiles: bool('showHiddenFiles', defaults.showHiddenFiles),
     sessionListView: record.sessionListView === 'tiles' ? 'tiles' : defaults.sessionListView,
-    shortReplies: Array.isArray(record.shortReplies) ? keptShortReplies(record.shortReplies) : defaults.shortReplies,
     autoReconnect: bool('autoReconnect', defaults.autoReconnect),
     keepAliveEnabled: bool('keepAliveEnabled', defaults.keepAliveEnabled),
     keepAliveIntervalSec,

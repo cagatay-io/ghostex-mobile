@@ -21,7 +21,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "agentSessionMode": {
     "title": "Session mode",
-    "subtitle": "Choose Native (best for most people: Ghostex talks to the agent directly, so it's more stable; the default on new Chat-first installs; switching a chat to Terminal-based asks first and interrupts any active turn) or Terminal-based (best if you prefer the terminal: the agent's own CLI, with all its options and instant switching between Chat and Terminal). Applies to sessions started or resumed after you change it.",
+    "subtitle": "Native is best for most people. Ghostex talks to the agent directly, so it's more stable. It's the default.\n\nTerminal-based is best if you prefer the terminal. It runs the agent's own CLI with all its options, and you can switch between Chat and Terminal at any time. Applies to new or resumed sessions.",
     "options": [],
     "keywords": []
   },
@@ -57,8 +57,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "antigravityIdleCompaction": {
-    "title": "Compact idle Antigravity chats",
-    "subtitle": "Ghostex compacts a long Antigravity chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Antigravity's row.",
+    "title": "Compact idle Antigravity chats automatically",
+    "subtitle": "A long Antigravity chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -151,15 +151,25 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "broadcastAutoOn": {
+    "title": "Turn on Broadcast mode automatically",
+    "subtitle": "Broadcast mode turns on by itself while Ghostex shares this computer's screen or your phone records its screen, and off again when that stops. Off: only you turn it on. It syncs to your other computers and your phone.",
+    "options": [],
+    "keywords": [
+      "privacy",
+      "broadcast privacy",
+      "screenshot mode",
+      "screen sharing",
+      "screen recording",
+      "live stream",
+      "streamer mode",
+      "streaming",
+      "obs"
+    ]
+  },
   "chatComposerContextRing": {
     "title": "Context ring in the phone's chat box",
     "subtitle": "Show how full the agent's context is as a ring in the phone's chat box. Off, it stays in ••• › More. On the computer the Session Details button at the top of the window shows it.",
-    "options": [],
-    "keywords": []
-  },
-  "chatComposerModePicker": {
-    "title": "Mode in the chat box",
-    "subtitle": "Show the mode picker (Auto, Plan, Full permissions and the like) in the chat box. Off, new chats follow the permission level in Settings > Permissions. The phone has its own switch.",
     "options": [],
     "keywords": []
   },
@@ -209,9 +219,37 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "chatUnsend": {
+    "title": "Unsend",
+    "subtitle": "Every message you send waits a few seconds before the agent gets it, so you can unsend it. Press Esc or Ctrl+Z (Cmd+Z on a Mac), or the arrow beside the message, to get it back in the chat box. Answers to an agent's question go right away. Your phone follows this switch.",
+    "options": [],
+    "keywords": [
+      "undo",
+      "undo send",
+      "take back",
+      "recall",
+      "cancel",
+      "delay",
+      "seconds"
+    ]
+  },
+  "chatUnsendSeconds": {
+    "title": "Unsend for",
+    "subtitle": "How many seconds a message waits before the agent gets it, from 1 to 60.",
+    "options": [],
+    "keywords": [
+      "undo",
+      "undo send",
+      "take back",
+      "recall",
+      "cancel",
+      "delay",
+      "seconds"
+    ]
+  },
   "chiefShowOnAllSpaces": {
     "title": "Show Ghostex AI on all Spaces",
-    "subtitle": "Show Ghostex AI at the top of every Space. Off, it stays at the top of the Space you moved it to.",
+    "subtitle": "Show Ghostex AI at the top of every Space. Off, it is only at Home, the first Space.",
     "options": [],
     "keywords": []
   },
@@ -252,8 +290,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "claudeIdleCompaction": {
-    "title": "Compact idle chats before the prompt cache expires",
-    "subtitle": "Claude Code compacts a long chat that has been idle for about 54 minutes, just before its 1-hour prompt cache expires, so your next message doesn't re-read the whole chat uncached. Runs only on a 1-hour cache. Auto Sleep waits for it before sleeping a qualifying Claude chat. In Claude Code's row. Applies to Claude sessions started or resumed after you change it.",
+    "title": "Compact idle Claude chats automatically",
+    "subtitle": "A long Claude chat that has sat idle for almost an hour is compacted automatically, just before it drops out of Claude's cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. It needs a 1-hour cache, and Auto Sleep waits for it. Native chats follow a change at once, Terminal-based ones when you start or reopen them.",
     "options": [],
     "keywords": []
   },
@@ -266,6 +304,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "claudePromptSuggestions": {
     "title": "Suggested prompts",
     "subtitle": "After each reply in a Native chat, Claude guesses your next message: the empty chat box shows it as faint text (Tab puts it in the box), and the phone shows it as a pill above the chat box. Ghostex turns them on or off for its Claude chats, whatever Claude Code's own setting says. Turning it off hides them right away; turning it on applies to Claude sessions started or resumed after you change it.",
+    "options": [],
+    "keywords": []
+  },
+  "closeFinishedWorkers": {
+    "title": "Close finished workers",
+    "subtitle": "A worker's chat closes by itself two hours after it finishes. Anything it still needs from you goes to your Inbox first. Pinned chats and chats with unmerged work stay open, and a closed chat opens again with its history.",
     "options": [],
     "keywords": []
   },
@@ -301,7 +345,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "compactBeforeSendingAbove": {
     "title": "Offer to compact before sending",
-    "subtitle": "After a long break the agent reads the whole chat again, so sending to a big chat offers to compact it first. Automatic goes by the size each agent compacts at by itself. For Claude that is 367K in a 1M chat: Claude Code's own number, its 400K automatic size minus the 33K it keeps free. For the other agents it is 80% of theirs. Or pick a size, or Never.",
+    "subtitle": "After a long break the agent reads the whole chat again, so sending to a big chat offers to compact it first. Automatic goes by the size each agent compacts at by itself. For Claude that is 367K in a 1M chat. For the other agents it is 80% of theirs. Or pick a size, or Never.",
     "options": [
       "Automatic",
       "auto",
@@ -317,8 +361,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "compactWorkersBeforeReturn": {
-    "title": "Compact workers before a coordinator returns to them",
-    "subtitle": "When a coordinator messages one of its workers after the worker sat idle longer than its prompt cache lasts (5 minutes or 1 hour for Claude, 30 minutes for Codex), Ghostex compacts a worker at or above Compact chats above first, then hands it the message, to save tokens. Messages you type are never held.",
+    "title": "Compact workers before giving them more work",
+    "subtitle": "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact chats above, under Defaults, are compacted.",
     "options": [],
     "keywords": []
   },
@@ -398,8 +442,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "coordinatorComputers": {
-    "title": "Computers threads may run on",
-    "subtitle": "This computer and every connected computer whose agents are shared, each with a switch.",
+    "title": "When agents may start work on each computer",
+    "subtitle": "Always, Only when I'm away or Never, for this computer and every connected one whose agents are shared. While you use a computer set to Only when I'm away, only reading and writing may start there, and work already running slows down.",
     "options": [],
     "keywords": []
   },
@@ -418,12 +462,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   "coordinatorUseV2": {
     "title": "Use Coordinator v2",
     "subtitle": "New coordinators start on Coordinator v2: work items, an Inbox for what needs you, and Live pages for status. Off, they start on v1. Coordinators you already have keep their version; while this is on, a v1 coordinator shows Coordinator v2 is out! above its chat box.",
-    "options": [],
-    "keywords": []
-  },
-  "coordinatorWeeklyCap": {
-    "title": "Keep every account under",
-    "subtitle": "No cap, or a share of the weekly limit no new thread starts above (85% of weekly and the like). Also ghostex coordinator setup weekly-cap.",
     "options": [],
     "keywords": []
   },
@@ -533,7 +571,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "experienceChatBox": {
     "title": "Chat box",
-    "subtitle": "Chill: the field, the model, the effort, •••, the mic and Send. Regular adds the mode and Maximize chat box; the terminal is in •••. Advanced adds the terminal button and the context ring.",
+    "subtitle": "Chill: the field, the model, the effort, •••, the mic and Send. Regular adds Maximize chat box; the terminal is in •••. Advanced adds the terminal button and the context ring.",
     "options": [
       "Chill",
       "chill",
@@ -548,7 +586,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "experiencePreset": {
     "title": "Experience",
-    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box in Auto mode, one-line status while agents work, and a clean sidebar with names only. Regular: mode picker and Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
+    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box, one-line status while agents work, and a clean sidebar with names only. Regular: Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
     "options": [
       "Chill",
       "chill",
@@ -596,8 +634,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "grokIdleCompaction": {
-    "title": "Compact idle Grok Build chats",
-    "subtitle": "Ghostex compacts a long Grok Build chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In Grok Build's row.",
+    "title": "Compact idle Grok Build chats automatically",
+    "subtitle": "A long Grok Build chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -698,6 +736,106 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     ],
     "keywords": []
   },
+  "macPermissionComputerUse": {
+    "title": "Computer Use",
+    "subtitle": "Lets agents see, click and type in your apps. macOS lists it as Cua Driver. Shown once Fast Computer Use is installed.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionFolders": {
+    "title": "All your folders",
+    "subtitle": "Optional. Lets agents open any folder without macOS asking each time (Full Disk Access). It includes Mail and Messages.",
+    "options": [],
+    "keywords": [
+      "full disk access",
+      "files and folders",
+      "tcc"
+    ]
+  },
+  "macPermissionFreefall": {
+    "title": "Freefall",
+    "subtitle": "Lets Freefall see your screen, click and type when you ask it to. macOS lists it as Ghostex. Shown while Freefall is on in Extensions.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionMicrophone": {
+    "title": "Microphone",
+    "subtitle": "Lets Dictation and Voice Agent hear you.",
+    "options": [],
+    "keywords": [
+      "mic",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionNotifications": {
+    "title": "Notifications",
+    "subtitle": "Lets Ghostex tell you when an agent finishes or needs you.",
+    "options": [],
+    "keywords": []
+  },
+  "macPermissionRemoteScreen": {
+    "title": "Remote screen",
+    "subtitle": "Lets you see and use this Mac from your other devices. macOS lists it as GhostexScreen, apart from Ghostex. Shown while Remote screen is on.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionScreenshots": {
+    "title": "Screenshots",
+    "subtitle": "Lets Capture, and agents that look at this screen, take pictures of it. macOS lists it as Ghostex under Screen & System Audio Recording. Press Allow and follow the window beside System Settings.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "screen capture",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionSpaceo": {
+    "title": "SpaceO",
+    "subtitle": "Lets agents use apps on a screen of their own. macOS lists it as spaceo. Shown once SpaceO is installed.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionStartWithMac": {
+    "title": "Start with this Mac",
+    "subtitle": "Lets your agents come back by themselves after a restart. macOS lists it under Login Items & Extensions.",
+    "options": [],
+    "keywords": [
+      "login items",
+      "background items",
+      "launch at login"
+    ]
+  },
   "markedHandoversEmoji": {
     "title": "Show marker emojis",
     "subtitle": "Not recommended. Show the marker emoji (❓ ✅ ⚠️ and the rest) at the start of each coloured section, in every style. Off: the colour and the label show the kind. Shown while Marked handovers is not Off.",
@@ -749,8 +887,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "keywords": []
   },
   "opencodeIdleCompaction": {
-    "title": "Compact idle OpenCode chats",
-    "subtitle": "Ghostex compacts a long OpenCode chat that has been idle for 25 minutes, so your next message doesn't re-read the whole chat. Only chats at or above its Compact chats above. Auto Sleep waits for it. In OpenCode's row.",
+    "title": "Compact idle OpenCode chats automatically",
+    "subtitle": "A long OpenCode chat that has sat idle for 25 minutes is compacted automatically, before it drops out of the cache, so your next message costs less. The chat says when this happened, and the three dots there turn it off. Only chats at or above its Compact chats above. Auto Sleep waits for it.",
     "options": [],
     "keywords": []
   },
@@ -825,6 +963,32 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "subtitle": "The voice Read aloud speaks the agent's replies with: System voice, or one of the voices installed on this computer. Add voices in your computer's speech or accessibility settings. The phone has its own Voice in its Settings > Chat.",
     "options": [],
     "keywords": []
+  },
+  "remoteScreenEnabled": {
+    "title": "Allow remote screen",
+    "subtitle": "Let your other computers and phone view and control this screen. Off by default; each new device asks first.",
+    "options": [],
+    "keywords": [
+      "remote desktop",
+      "screen sharing",
+      "view screen"
+    ]
+  },
+  "screenshotMode": {
+    "title": "Broadcast mode",
+    "subtitle": "Hide emails, keys, IPs, hosts, pairing codes, account names and your home folder on screen while you stream, record or take screenshots, and cover web pages and the Code tab until you allow them. Agents still get the real text and Copy copies it. A Broadcasting pill shows while it is on. It syncs to your other computers and your phone. It can't catch everything: pictures, other apps and passwords that look like words still show.",
+    "options": [],
+    "keywords": [
+      "privacy",
+      "broadcast privacy",
+      "screenshot mode",
+      "screen sharing",
+      "screen recording",
+      "live stream",
+      "streamer mode",
+      "streaming",
+      "obs"
+    ]
   },
   "sessionChatCustomTranscriptWidthEnabled": {
     "title": "Custom transcript width (set with Transcript width)",
@@ -2191,7 +2355,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "voiceAgentCallMode": {
     "title": "Call mode",
-    "subtitle": "Regular calls listen hands-free; on Grok they're billed for the whole time the call is connected, quiet and muted time included (about $0.08 a minute). Push-to-talk calls listen only while you hold the talk button next to Mute (or Space, or the Hold to Talk hotkey); on Grok you pay only for the audio you send and the agent's replies. In a muted Regular call, holding it unmutes you for as long as you hold. GPT Realtime bills only audio in both modes. A change applies to your next call; the gear in the voice panel changes it too.",
+    "subtitle": "Regular calls listen hands-free; on Grok they're billed for the whole time the call is connected, quiet and muted time included (about $0.08 a minute). Push-to-talk calls listen only while you hold the talk button next to Mute (or Space, or the Hold to Talk hotkey); on Grok you pay only for the audio you send and the agent's replies. In a muted Regular call, holding it unmutes you for as long as you hold. GPT Realtime bills only audio in both modes. A change during a call switches that call at once; the gear in the voice panel changes it too.",
     "options": [
       "Regular",
       "regular",

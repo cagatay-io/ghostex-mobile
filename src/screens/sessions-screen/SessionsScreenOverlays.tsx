@@ -4,7 +4,7 @@
  * and the Cloud Box start prompt. Moved from src/screens/SessionsScreen.tsx, which keeps the state and the handlers.
  */
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -28,7 +28,11 @@ import type { Notice } from '../../components/common/NoticeToast';
 import DetailsSheet from '../../components/common/DetailsSheet';
 import LogsSheet from '../../components/common/LogsSheet';
 import PromptDialog from '../../components/common/PromptDialog';
-import type { useLiveMenuAnchor } from '../../components/common/verticalBar/VerticalBarArea';
+import {
+  railMenuItems,
+  type RailEntry,
+  type useLiveMenuAnchor,
+} from '../../components/common/verticalBar/VerticalBarArea';
 import ConnectionsSheet from '../../components/sessions/ConnectionsSheet';
 import ContextMenu, { type ContextMenuItem } from '../../components/sessions/ContextMenu';
 import { ProjectMachineIcons } from '../../components/sessions/rows';
@@ -45,9 +49,10 @@ import RecentProjectsSheet from './RecentProjectsSheet';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
-import { ProgressCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
+import { ProgressCopy, ProjectRenameCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
 import type { MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
+import { refreshProjectAutopilot } from '../../machines/projectAutopilot';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
@@ -64,6 +69,7 @@ import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
   NONE,
+  refusedProjectNames,
   sessionTitle,
   type Overlay,
 } from './session-actions';
@@ -259,6 +265,8 @@ export type SessionsScreenOverlaysProps = {
   inventoriesByMachineId: Record<string, MachineInventory>;
   sidebarAppearance: Appearance;
   appMenuAnchor: ReturnType<typeof useLiveMenuAnchor>;
+  /** The header's buttons that had no room in the iPhone Duo's status band when the app menu opened, its first rows. */
+  appMenuOverflow: readonly RailEntry[];
   /** The screen's toast: a message, or `null` to clear it, with its title and error mark. */
   setTransientStatus: (message: string | null, options?: Partial<Pick<Notice, 'title' | 'error'>>) => void;
   setProgress: (message: string | null) => void;
@@ -288,6 +296,7 @@ export function SessionsScreenOverlays({
   inventoriesByMachineId,
   sidebarAppearance,
   appMenuAnchor,
+  appMenuOverflow,
   setTransientStatus,
   setProgress,
   phoneBoxStart,
@@ -300,6 +309,7 @@ export function SessionsScreenOverlays({
     runSessionCommand,
     runCreationFlow,
     submitRename,
+    submitProjectRename,
     submitSessionNote,
     restoreRecentProject,
   } = actions;
@@ -309,7 +319,6 @@ export function SessionsScreenOverlays({
     sessionMenuView,
     projectMenuView,
     projectFolderMenuView,
-    startTranscriptConversation,
     loadWorkLinkCandidates,
     saveWorkLinks,
     collectionMenuRootItems,
@@ -335,6 +344,14 @@ export function SessionsScreenOverlays({
     resolvePrimaryAgent,
   } = menus;
   const { tagFilters, tagLabel } = sortFilter;
+  // A project menu's Autopilot row needs its computer's answer, asked for each time one opens.
+  const autopilotMachine = overlay.kind === 'projectMenu' ? overlay.ctx.machine : null;
+  const autopilotMachineId = autopilotMachine?.id;
+  useEffect(() => {
+    if (autopilotMachine !== null) void refreshProjectAutopilot(autopilotMachine).catch(() => undefined);
+    // The record's identity changes with every list refresh; its id names the computer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autopilotMachineId]);
   // The New session sheet's rows, read while it is open: New Chat first, then the projects.
   const newSessionSheet =
     overlay.kind === 'newSessionProject'
@@ -479,10 +496,6 @@ export function SessionsScreenOverlays({
           visible
           sessionTitle={overlay.exported.sessionTitle}
           path={overlay.exported.path}
-          agentLabel={overlay.exported.agentId.length > 0 ? overlay.exported.agentLabel : ''}
-          starting={false}
-          error={null}
-          onStartNewConversation={() => startTranscriptConversation(overlay.exported, overlay.projectTitle)}
           onClose={() => setOverlay(NONE)}
         />
       ) : null}
@@ -563,6 +576,7 @@ export function SessionsScreenOverlays({
           visible
           title="Ghostex"
           items={[
+            ...railMenuItems(appMenuOverflow, () => setOverlay(NONE)),
             ...(unified.on
               ? [
                   {
@@ -691,6 +705,23 @@ export function SessionsScreenOverlays({
             },
           ]}
           onClose={() => setOverlay(NONE)}
+        />
+      ) : null}
+
+      {overlay.kind === 'projectRename' ? (
+        <PromptDialog
+          visible
+          title={ProjectRenameCopy.title}
+          body={ProjectRenameCopy.body}
+          placeholder={ProjectRenameCopy.inputHint}
+          initialValue={
+            refusedProjectNames.get(`${overlay.ctx.machine.id}:${overlay.ctx.header.projectId}`) ??
+            overlay.ctx.header.title
+          }
+          error={overlay.error}
+          confirmLabel="Rename"
+          onSubmit={(value) => void submitProjectRename(overlay.ctx, value)}
+          onCancel={() => setOverlay(NONE)}
         />
       ) : null}
 
@@ -917,7 +948,9 @@ export function SessionsScreenOverlays({
               confirm: true,
               onPress: () => {
                 setOverlay(NONE);
-                void runSessionCommand(machine, removeProjectCommand(header.projectId));
+                void runSessionCommand(machine, removeProjectCommand(header.projectId), {
+                  optimisticChange: { kind: 'projectHide', projectId: header.projectId },
+                });
               },
             });
             return (

@@ -23,8 +23,10 @@ import {
   SessionGroupsCopy,
 } from '../../../copy';
 import { CrashReportsSettingsCopy } from '../../../copy/crashReports';
+import { MacPermissionsCopy } from '../../../copy/macPermissions';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../../feedback/crashReports';
 import { LIVE_ACTIVITY_PUSH_SUPPORTED } from '../../../notifications/liveActivityPushStore';
+import { AndroidNotificationsCopy } from '../../../copy/androidNotifications';
 import { NOTIFICATIONS_SUPPORTED } from '../../../notifications/notificationCentre';
 import { BUNDLED_SOUNDS } from '../../../notifications/sounds';
 import { ANALYTICS_PURPOSE_COPY, ANALYTICS_TOGGLE_TITLE } from '../../../copy/privacy';
@@ -453,6 +455,24 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'chat',
+    section: 'settings:chat:messages',
+    group: 'Messages',
+    title: 'Unsend',
+    catalog: 'chatUnsend',
+    description: 'Every message you send waits a few seconds, so you can unsend it.',
+    keywords: ['undo', 'undo send', 'take back', 'recall', 'delay'],
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:messages',
+    group: 'Messages',
+    title: 'Unsend for',
+    catalog: 'chatUnsendSeconds',
+    description: 'How many seconds a message waits before the agent gets it, from 1 to 60.',
+    keywords: ['undo send', 'seconds', 'delay'],
+  },
+  {
+    page: 'chat',
     section: 'settings:chat:keyboard',
     group: 'Hardware keyboard',
     title: 'Send with',
@@ -509,7 +529,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Claude Code',
-    title: 'Compact idle chats before the prompt cache expires',
+    title: 'Compact idle Claude chats automatically',
     description:
       'Claude Code compacts a long idle chat just before its 1-hour prompt cache expires; Auto Sleep waits for it.',
     catalog: 'claudeIdleCompaction',
@@ -544,9 +564,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Claude Code',
-    title: 'Compact workers before a coordinator returns to them',
+    title: 'Compact workers before giving them more work',
     description:
-      'Compacts a big worker that sat idle past its prompt cache before its coordinator messages it, to save tokens.',
+      'Compacts a big worker that has been idle for a while before its coordinator sends it something new, to save usage.',
     catalog: 'compactWorkersBeforeReturn',
   },
   {
@@ -569,7 +589,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Other agents',
-    title: 'Compact idle Antigravity chats',
+    title: 'Compact idle Antigravity chats automatically',
     description: 'Ghostex compacts a long Antigravity chat that has been idle for 25 minutes.',
     catalog: 'antigravityIdleCompaction',
   },
@@ -585,7 +605,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Other agents',
-    title: 'Compact idle OpenCode chats',
+    title: 'Compact idle OpenCode chats automatically',
     description: 'Ghostex compacts a long OpenCode chat that has been idle for 25 minutes.',
     catalog: 'opencodeIdleCompaction',
   },
@@ -601,7 +621,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'chat',
     section: 'settings:chat:claude-code',
     group: 'Other agents',
-    title: 'Compact idle Grok Build chats',
+    title: 'Compact idle Grok Build chats automatically',
     description: 'Ghostex compacts a long Grok Build chat that has been idle for 25 minutes.',
     catalog: 'grokIdleCompaction',
   },
@@ -637,6 +657,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Language',
     description: 'The language Dictate listens for.',
     catalog: 'dictateLanguage',
+  },
+  {
+    page: 'voice',
+    section: 'settings:voice:dictate',
+    group: 'Dictate',
+    title: 'Past recordings',
+    description: 'Listen to what you dictated, copy it, or have it transcribed again.',
+    keywords: ['dictation history', 'recording', 'play', 'transcribe again', 'copy', 'old dictations'],
   },
   // VoiceKeyBlock.tsx: its rows' titles change with the provider and the saved key, so the result lands on the
   // section's top.
@@ -868,6 +896,18 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         } as const,
       ]
     : []),
+  ...(NOTIFICATIONS_SUPPORTED && Platform.OS === 'android'
+    ? [
+        {
+          page: 'notifications',
+          section: '',
+          group: NotificationsCopy.settings.sectionAgents,
+          title: AndroidNotificationsCopy.sessionNamesToggle,
+          description: AndroidNotificationsCopy.sessionNamesCaption,
+          keywords: ['session names', 'title', 'lock screen', 'privacy', 'push'],
+        } as const,
+      ]
+    : []),
   ...(NOTIFICATIONS_SUPPORTED
     ? [
         {
@@ -880,7 +920,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         } as const,
         ...(
           [
-            [NotificationChoicesCopy.approvals, NotificationChoicesCopy.approvalsDetail],
+            [
+              NotificationChoicesCopy.approvals,
+              (Platform.OS === 'android' ? AndroidNotificationsCopy : NotificationChoicesCopy).approvalsDetail,
+            ],
             [NotificationChoicesCopy.questions, NotificationChoicesCopy.questionsDetail],
             [NotificationChoicesCopy.waiting, NotificationChoicesCopy.waitingDetail],
             [NotificationChoicesCopy.finished, NotificationChoicesCopy.finishedDetail],
@@ -921,7 +964,8 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
           section: '',
           group: NotificationsCopy.settings.sectionAgents,
           title: NotificationsCopy.settings.quietWhileAtComputerToggle,
-          description: NotificationsCopy.settings.quietWhileAtComputerCaption,
+          description: (Platform.OS === 'android' ? AndroidNotificationsCopy : NotificationsCopy.settings)
+            .quietWhileAtComputerCaption,
           catalog: 'quietPhoneWhileActive',
           keywords: ['quiet', 'pause', 'mute', 'computer', 'desktop', 'active', 'away', 'push'],
         } as const,
@@ -930,8 +974,16 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
           section: '',
           group: NotificationsCopy.settings.sectionAgents,
           title: NotificationsCopy.settings.hideProjectNamesToggle,
-          description: NotificationsCopy.settings.hideProjectNamesCaption,
-          keywords: ['project names', 'hide project', 'folder', 'privacy', 'live activity', 'push'],
+          description: (Platform.OS === 'android' ? AndroidNotificationsCopy : NotificationsCopy.settings)
+            .hideProjectNamesCaption,
+          keywords: [
+            'project names',
+            'hide project',
+            'folder',
+            'privacy',
+            'push',
+            ...(Platform.OS === 'android' ? [] : ['live activity']),
+          ],
         } as const,
       ]
     : []),
@@ -1012,6 +1064,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Computers',
     description: 'Every computer with its live route (Tailscale, Private Relay, Global Relay, Direct) and status.',
     keywords: ['tailscale', 'easy connect', 'relay', 'route', 'vpn', 'slow'],
+  },
+  {
+    page: 'connection',
+    section: '',
+    title: 'Remote screen',
+    description: 'Open or check Remote screen on your computers (permissions, control, microphone, clipboard, lock on end).',
+    catalog: 'remoteScreenEnabled',
+    keywords: ['open screen', 'phone microphone', 'clipboard', 'lock on end', 'idle timeout', 'waiting window'],
   },
   {
     page: 'connection',
@@ -1191,14 +1251,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'coordinators',
-    section: 'settings:coordinators:low-usage',
-    group: 'When usage runs low',
-    title: 'Keep every account under',
-    description: 'A new thread never starts on an account that has used this much of its weekly limit.',
-    catalog: 'coordinatorWeeklyCap',
-  },
-  {
-    page: 'coordinators',
     section: 'settings:coordinators:computers',
     title: 'Where threads run',
     description: 'Computers a coordinator may start threads on.',
@@ -1226,6 +1278,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'coordinators',
     section: 'settings:coordinators:playbook',
     group: 'Playbook',
+    title: 'Close finished workers',
+    description: 'Worker chats close two hours after they finish; open questions go to your Inbox first.',
+    catalog: 'closeFinishedWorkers',
+    keywords: ['close', 'finished', 'done', 'workers', 'threads', 'tidy', 'two hours', 'automatically'],
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:playbook',
+    group: 'Playbook',
     title: 'View playbook',
     description: "How your coordinators work: Ghostex's playbook, then your overrides.",
     catalog: 'orchestratorPlaybook',
@@ -1238,7 +1299,81 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'Your own rules, which coordinators follow over the playbook.',
     keywords: ['playbook', 'overrides', 'instructions'],
   },
-  // Permissions
+  // macOS Permissions
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.screen,
+    title: MacPermissionsCopy.rows.screenshots.title,
+    description: MacPermissionsCopy.rows.screenshots.detail,
+    catalog: 'macPermissionScreenshots',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.screen,
+    title: MacPermissionsCopy.rows.remoteScreen.title,
+    description: MacPermissionsCopy.rows.remoteScreen.detail,
+    catalog: 'macPermissionRemoteScreen',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.screen,
+    title: MacPermissionsCopy.rows.computerUse.title,
+    description: MacPermissionsCopy.rows.computerUse.detail,
+    catalog: 'macPermissionComputerUse',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.screen,
+    title: MacPermissionsCopy.rows.spaceo.title,
+    description: MacPermissionsCopy.rows.spaceo.detail,
+    catalog: 'macPermissionSpaceo',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.screen,
+    title: MacPermissionsCopy.rows.freefall.title,
+    description: MacPermissionsCopy.rows.freefall.detail,
+    catalog: 'macPermissionFreefall',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.voice,
+    title: MacPermissionsCopy.rows.microphone.title,
+    description: MacPermissionsCopy.rows.microphone.detail,
+    catalog: 'macPermissionMicrophone',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.voice,
+    title: MacPermissionsCopy.rows.notifications.title,
+    description: MacPermissionsCopy.rows.notifications.detail,
+    catalog: 'macPermissionNotifications',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.files,
+    title: MacPermissionsCopy.rows.folders.title,
+    description: MacPermissionsCopy.rows.folders.detail,
+    catalog: 'macPermissionFolders',
+  },
+  {
+    page: 'macPermissions',
+    section: 'settings:macPermissions:list',
+    group: MacPermissionsCopy.groups.files,
+    title: MacPermissionsCopy.rows.startWithMac.title,
+    description: MacPermissionsCopy.rows.startWithMac.detail,
+    catalog: 'macPermissionStartWithMac',
+  },
+
+  // Agent Permissions
   {
     page: 'permissions',
     section: 'settings:permissions:computer',
@@ -1433,13 +1568,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'experience',
     section: 'settings:experience:switches',
     group: 'Switches',
-    title: 'Mode in the chat box',
-    catalog: 'chatComposerModePicker',
-  },
-  {
-    page: 'experience',
-    section: 'settings:experience:switches',
-    group: 'Switches',
     title: 'Terminal button in the chat box',
     catalog: 'chatComposerTerminalButton',
   },
@@ -1602,6 +1730,16 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'privacy',
+    section: 'settings:privacy:broadcast',
+    group: 'Broadcast mode',
+    title: 'Turn on Broadcast mode automatically',
+    description:
+      "Broadcast mode turns on while this phone records or mirrors its screen, or Ghostex shares a computer's screen. It turns off again when that stops.",
+    catalog: 'broadcastAutoOn',
+    keywords: ['broadcast', 'automatic', 'auto', 'record', 'recording', 'mirror', 'remote screen', 'privacy'],
+  },
+  {
+    page: 'privacy',
     section: 'settings:privacy:analytics',
     group: 'Usage analytics',
     title: ANALYTICS_TOGGLE_TITLE,
@@ -1631,6 +1769,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
 const SUB_PAGE_PARENT: Partial<Record<SettingsPageId, SettingsPageId>> = {
   readAloudVoice: 'chat',
   dictateLanguage: 'voice',
+  pastRecordings: 'voice',
   terminalPaletteDark: 'theme',
   terminalPaletteLight: 'theme',
   crashReports: 'connection',

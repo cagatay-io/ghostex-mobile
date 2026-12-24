@@ -88,7 +88,7 @@ export function RecentRow({ row, chat, onPress }: { row: JsonRecord; chat: RustC
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [menu, setMenu] = useState(false);
-  const menuRows = obj(row.markUnread) !== null ? workMenuRows(row, '', '') : [];
+  const menuRows = obj(row.markUnread) !== null ? workMenuRows(row) : [];
   const glyph = recentGlyph(row);
   // The answer on one line with no box behind it; the core leaves out generic words and folds line
   // breaks (gx-chat-core extras/recent_answers.rs `outcome`, where the user's decision lives).
@@ -355,7 +355,7 @@ function RecentAnswer({ row, chat, show }: { row: JsonRecord; chat: RustChat; sh
           <Text style={styles.saidLabel}>{label}</Text>
           <Text style={styles.saidWords} selectable>
             {/* A terminal row's `answer` is a key the chat core keeps real: masked where drawn. */}
-            <Masked text={words} />
+            <Masked text={words} chat />
           </Text>
         </View>
       ) : null}

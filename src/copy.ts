@@ -9,9 +9,15 @@
  * User decision: Ghostex-owned user-facing copy in the desktop, web, and mobile apps uses no em dashes; use punctuation that preserves the sentence's natural reading instead.
  */
 
-import { localized } from './i18n';
+import { localized, t } from './i18n';
 import { gitHostTerms, type GitHostProvider } from './contract/gitProvider';
 import { plural } from './plural';
+import {
+  RemoteScreenFilesErrorCopy,
+  RemoteScreenKeyboardCopy,
+  RemoteScreenSecurityCopy,
+  RemoteScreenSnapshotCopy,
+} from './copy/remoteScreen';
 
 /** The first screen, shown while no computer is saved: the app's name over the connect steps. */
 export const WelcomeCopy = localized({
@@ -154,7 +160,8 @@ export const ScanCopy = localized({
  */
 export const PairingCopy = localized({
   checkTitle: 'Check your computer',
-  checkPinLede: (computer: string) => `${computer} shows a 4-character PIN. If it matches this one, click Approve there.`,
+  checkPinLede: (computer: string) =>
+    `${computer} shows a 4-character PIN. If it matches this one, click Approve there.`,
   checkLede: (computer: string) => `${computer} shows three words. If they are the same as these, click Approve there.`,
   waiting: 'Waiting for Approve on the computer…',
   minutesLeft: (minutes: number) => (minutes <= 1 ? 'Less than a minute left' : `${minutes} minutes left`),
@@ -251,7 +258,11 @@ export const SessionCopy = localized({
    * What a coordinator's older-threads row reads: `finished` of its `count` older threads are finished (merged or
    * cleaned up), and when they all are it names them so (desktop threads.rs `render_older_threads_row`).
    */
-  olderThreadsRow: (count: number, finished: number, shown: boolean): string => {
+  olderThreadsRow: (count: number, finished: number, shown: boolean, subworkers = false): string => {
+    if (subworkers) {
+      if (shown) return 'Hide finished subworkers';
+      return count === 1 ? '1 finished subworker' : `${count} finished subworkers`;
+    }
     const allFinished = finished === count;
     if (shown) return allFinished ? 'Hide finished threads' : 'Hide older threads';
     if (allFinished) return count === 1 ? '1 finished thread' : `${count} finished threads`;
@@ -392,27 +403,36 @@ export const SessionGroupsCopy = localized({
 } as const);
 
 /**
- * The folded triage: the waiting sessions above the Sessions list on the iPhone Duo's outer display (the triage
- * design's words). Allow and Deny are the chat's approval card's labels.
+ * The triage: the waiting sessions' card above the Sessions screen's bottom bar, on every phone and in every
+ * pose of the iPhone Duo (the triage design's words). Allow and Deny are the chat's approval card's labels.
  */
 export const TriageCopy = localized({
   /** The section for VoiceOver. */
   section: 'Waiting for you',
-  heading: (count: number) => `Waiting for you · ${count}`,
-  /** The quiet row when nothing waits. */
-  nothingWaiting: 'Nothing is waiting for you',
+  /** Which card is in front. */
+  place: (at: number, count: number) => `${at} of ${count}`,
+  /** On the tucked line: the sessions that wait without anything in the Inbox, after the Inbox's own counts. */
+  more: (count: number, others: boolean) => (others ? `${count} more waiting` : `${count} waiting`),
+  /** A screen reader's way around the swipes. */
+  next: 'Next',
+  previous: 'Previous',
+  tuck: 'Tuck away',
   /** A card's head, which opens the session: its title and, when known, how long it has waited. */
   open: (title: string, waited: string | null) =>
     waited === null ? `Open ${title}` : `Open ${title}, waiting ${waited}`,
   deny: 'Deny',
   allow: 'Allow',
   sending: 'Sending…',
-  /** An approval the chat does not show (the agent asks on its screen only). */
-  approvalInSession: 'Answer it in the session.',
   answers: 'Answers',
   /** The header of the first of several questions in a row. */
   stepHeader: (header: string, steps: number) => (header.length > 0 ? `${header} · 1 of ${steps}` : `1 of ${steps}`),
   openQuestion: 'Open Question',
+  /** While the chat is read: what it asks decides which button stands here. */
+  readingQuestion: 'Loading…',
+  /** The Finished cards' own words for a Live page's button. */
+  openPage: 'Open Live page',
+  openChat: 'Open Chat',
+  needsReply: 'Needs your reply',
   hint: {
     multiSelect: 'You can pick several options. Choose them in the session.',
     steps: (steps: number) =>
@@ -421,24 +441,10 @@ export const TriageCopy = localized({
         : `${steps} questions in a row. Answer them in the session.`,
     text: 'Needs a written answer.',
   },
-  lastOutput: 'Last output',
-  shortReplies: 'Short replies',
   /** The message after an answer went out: what, and to which session. */
   sent: (label: string) => `Sent “${label}”`,
   answered: (label: string) => `Answered “${label}”`,
   sessionLine: (title: string, project: string) => (project.length > 0 ? `${title} · ${project}` : title),
-  notSent: 'Not sent',
-} as const);
-
-/** Settings › Short Replies: the replies the folded triage offers on a waiting session. */
-export const ShortRepliesCopy = localized({
-  pageTitle: 'Short Replies',
-  pageDescription: 'Quick answers for waiting agents when folded.',
-  intro: 'Shown on a waiting session when the phone is folded. A tap sends the text to that session.',
-  entry: (position: number) => `Short reply ${position}`,
-  remove: (text: string) => `Remove “${text}”`,
-  add: 'Add Reply',
-  footer: 'Replies appear on the cards in this order. Empty entries are not kept.',
 } as const);
 
 /** The floating context menu (`ContextMenu.tsx`). */
@@ -455,11 +461,12 @@ export const ContextMenuCopy = localized({
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
 export const SessionSearchCopy = localized({
   buttonLabel: 'Search sessions',
-  placeholder: 'Search sessions and messages...',
+  placeholder: 'Search sessions, messages and files...',
+  filesHeading: 'Files',
   close: 'Close search',
   clear: 'Clear search',
-  noMatchesTitle: 'No sessions found',
-  noMatches: 'No sessions match that search.',
+  nothingFound: (words: string) => t('Nothing has the words “{words}”').replace('{words}', () => words),
+  nothingFoundDetail: 'Check the spelling, or try a shorter word.',
   noSessionsTitle: 'No sessions yet',
   noSessions: 'Start an agent and it shows up here.',
   noClosedTitle: 'No closed sessions yet',
@@ -555,7 +562,7 @@ export const EasyConnectFallbackCopy = localized({
   askTitle: 'Fall back to Easy Connect?',
   /** `via` is how this phone reaches the computer otherwise: "Tailscale", or "SSH" for a plain SSH pairing. */
   askBody: (computer: string, via: string) =>
-    `When ${via} can't reach ${computer}, this phone can connect through Easy Connect instead. You can change this later on ${computer}'s page in Machines.`,
+    `When ${via} can't reach ${computer}, this phone can connect through Easy Connect instead. You can change this later on ${computer}'s page in Devices.`,
   yes: 'Fall back',
   no: "Don't fall back",
   label: 'Fall back to Easy Connect',
@@ -753,7 +760,7 @@ export const FailureCopy = localized({
   noCli:
     'Connected over SSH, but the computer could not find the Ghostex CLI. Install Ghostex CLI and make sure ghostex is available in the SSH login shell.',
   oldCli:
-    'Connected over SSH, but this computer has an older Ghostex CLI. Update Ghostex so ghostex android-check --json is available.',
+    'Connected over SSH, but this computer has an older Ghostex CLI. Update Ghostex on that computer, then try again.',
   outdatedForFeature:
     "This machine's Ghostex is too old for this feature. Update Ghostex on the machine, then try again.",
   persistenceNotZmx:
@@ -822,6 +829,18 @@ export const ProgressCopy = localized({
  * project sheet and what it says when it cannot start, as card wording (a short title, then what
  * happened and what to do).
  */
+/** A new chat that opens before its computer has made it (screens/StartingChatScreen.tsx). */
+export const StartingChatCopy = localized({
+  starting: 'Starting the chat…',
+  sendsWhenReady: 'Sends when the chat is ready…',
+  placeholder: 'Type your first message',
+  send: 'Send',
+  failedTitle: "Couldn't start the chat",
+  tryAgain: 'Try again',
+  lateTitle: 'Message not sent',
+  late: 'The chat took too long to start. Your message was copied, so you can paste it there.',
+});
+
 export const NewSessionCopy = localized({
   button: 'New session',
   offlineTitle: 'Computer not connected',
@@ -959,6 +978,16 @@ export const RenameCopy = localized({
   body: 'This updates the session title in Ghostex on the connected computer.',
   inputHint: 'Session title',
   emptyTitleError: 'Enter a session title.',
+} as const);
+
+/** Rename Project's name box, the one a session's Rename uses. */
+export const ProjectRenameCopy = localized({
+  title: 'Rename project',
+  body: 'This changes the name in Ghostex. The folder on the computer keeps its name.',
+  inputHint: 'Project name',
+  emptyNameError: 'Enter a project name.',
+  failed: 'Could not rename the project',
+  tooOld: 'The Ghostex on that computer is too old to rename projects. Update it, then try again.',
 } as const);
 
 /**
@@ -1332,24 +1361,48 @@ export const DocsCopy = localized({
   menuLabel: 'Files',
   listTitle: 'Files',
   searchPlaceholder: 'Search files',
+  /** The search row's back arrow (`files/FilesSearchBar.tsx`). */
+  closeSearch: 'Close the search',
+  // The switch under Files' search field (`files/textSearch.ts`).
+  searchInLabel: 'Search in',
+  searchNames: 'File names',
+  searchText: 'Words in files',
+  textSearchSection: (matches: number, files: number) =>
+    (matches === 1
+      ? t('1 match in 1 file')
+      : files === 1
+        ? t('{matches} matches in 1 file')
+        : t('{matches} matches in {files} files')
+    )
+      .replace('{matches}', String(matches))
+      .replace('{files}', String(files)),
+  moreMatches: (count: number) => t('Show {count} more').replace('{count}', String(count)),
+  openAtLineHint: 'Opens the file at this line',
+  noTextMatches: (words: string) => t('No file has the words “{words}”').replace('{words}', () => words),
+  noTextMatchesDetail: 'Files that Git ignores and copied-in code are not searched.',
+  textSearchCapped: (limit: number) =>
+    t('Showing the first {limit} matches. Type more to narrow them.').replace('{limit}', String(limit)),
+  /** Under "Update Ghostex on <computer>" on the update card. */
+  textSearchOldDetail: 'Searching the words in files needs a newer Ghostex. File names still work.',
   recentSection: 'Recently changed',
-  foldersSection: 'Project Docs',
-  searchSection: (count: number) => (count === 1 ? '1 match' : `${count} matches`),
+  searchSection: (count: number) => (count === 1 ? t('1 match') : t('{count} matches').replace('{count}', String(count))),
   loading: 'Listing this project’s files…',
   noFiles: 'No files found',
   noFilesDetail: 'This project has no files to show yet.',
-  noMatches: 'No matching files',
-  noMatchesDetail: 'No file or folder name matches this search.',
+  noMatches: (words: string) => t('No file has “{words}” in its name').replace('{words}', () => words),
+  noMatchesDetail: 'Check the spelling, or try a shorter word.',
+  noTypeMatches: 'No files of these types',
+  noTypeMatchesDetail: 'Pick other types in the ⋯ menu.',
   searching: 'Searching…',
   searchIncompleteDetail: 'This project is large, so search covers its first 200,000 files and folders.',
   searchFailed: 'Couldn’t search the files',
-  clearTheSearch: 'Clear the search',
   tryAgain: 'Try again',
   searchTruncated: 'Showing the best matches. Type more to narrow them.',
   filterTruncated: 'Showing the first 3,000 files of these types. Type a name to narrow them.',
   clearSearch: 'Clear search',
-  filterByType: 'Filter by file type',
-  filterShowing: (types: readonly string[]) => `Showing ${types.join(', ')} files`,
+  filterByType: 'Show only',
+  filterShowing: (types: readonly string[]) => t('Showing only: {types}').replace('{types}', () => types.join(', ')),
+  showEveryType: 'Show every type of file',
   allFiles: 'All files',
   typeFilterLabels: { markdown: 'Markdown', html: 'HTML', excalidraw: 'Excalidraw', image: 'Image', video: 'Video' },
   filesMenu: 'Files menu',
@@ -1360,9 +1413,9 @@ export const DocsCopy = localized({
   copyFullPath: 'Copy Full Path',
   /** A chat file's hold menu: the file in the Web preview (`openComputerFileInBrowser`). */
   openInBrowser: 'Open in Browser',
-  // Add to Session Context: the desktop's row label and its messages (native_docs/actions.rs,
+  // Reference in Session: the desktop's row label and its messages (native_docs/actions.rs,
   // gpui_engine_terminal_attachment.rs), in the row menu and a text preview's header; the notices are the design's.
-  addToSessionContext: 'Add to Session Context',
+  addToSessionContext: 'Reference in Session',
   contextAdded: (session: string) => `Added to ${session}`,
   contextNotSent: 'Not sent yet. Write your message there and send it.',
   contextFailed: (name: string) => `Can't add ${name}`,
@@ -1395,11 +1448,17 @@ export const DocsCopy = localized({
   reload: 'Reload',
   copyPath: 'Copy path',
   copyFailed: 'Could not copy the path',
+  /** The pencil over a drawing: shows the drawing tools, and puts them away again. */
+  editDrawing: 'Edit the drawing',
+  stopEditingDrawing: 'Stop editing',
+  drawingFailed: 'The computer could not open this drawing. Try again.',
+  drawingOldComputer: 'Update Ghostex on the computer to open drawings on the phone.',
   sourceView: (name: string) => `Source of ${name}`,
   infoWhy: {
-    image: 'Images are not shown on the phone.',
+    image: 'The phone can’t show this kind of picture.',
     binary: 'Binary files are not shown on the phone.',
     large: 'Files over 2 MB are not shown on the phone.',
+    largeImage: 'Pictures over 12 MB are not shown on the phone.',
   },
   infoKind: (extension: string, image: boolean) =>
     extension.length === 0 ? 'File' : `${extension.toUpperCase()} ${image ? 'image' : 'file'}`,
@@ -1585,6 +1644,31 @@ export const FeedbackCopy = localized({
 } as const);
 
 /** The one-time notice on a TestFlight install: 11.8.0 is the last TestFlight build (src/updates/testFlightNotice.ts). */
+/** The ☰ menu's More › Ghostex docs, which opens ghostex.dev/docs in the browser. */
+export const GhostexDocsCopy = localized({
+  menuLabel: 'Ghostex docs',
+  failedTitle: "Couldn't open the docs",
+  failed: 'Open ghostex.dev in your browser.',
+} as const);
+
+/** A project's More › Autopilot row (machines/projectAutopilot.ts). */
+export const ProjectAutopilotCopy = localized({
+  on: 'Autopilot is on for this project.',
+  off: 'Autopilot is off for this project.',
+  failedTitle: "Autopilot didn't change",
+  failed: "Your computer didn't save it. Try again.",
+} as const);
+
+/** A coordinator's Details › Notes. */
+export const CoordinatorNotesCopy = localized({
+  passedOn: 'The coordinator passes on the notes a thread needs when it briefs it.',
+} as const);
+
+/** What became of a failed dictation's recording, at the end of its message (voice/dictation.ts `keptSentence`). */
+export const DictationKeptCopy = localized({
+  onComputer: 'Your recording is in Settings > Voice > Past recordings.',
+} as const);
+
 export const TestFlightNoticeCopy = localized({
   title: 'Switch to the App Store version',
   body: 'This is the last TestFlight build. New versions of Ghostex come only on the App Store now, so please switch. Install it from the App Store without deleting this app first, and your computers and sessions stay as they are.',
@@ -1702,7 +1786,7 @@ export const PanesCopy = localized({
 export const UsageCopy = localized({
   readingFrom: (computer: string) => `From ${computer}`,
   readingOffline: (computer: string) => `${computer} offline`,
-  readingAge: (minutes: number) => minutes < 1 ? 'Just now' : `${minutes} min ago`,
+  readingAge: (minutes: number) => (minutes < 1 ? 'Just now' : `${minutes} min ago`),
   readingUnknown: 'Age unknown',
   lastReading: 'Last reading',
   /** The strip at the top of Usage: today's limits, then the computer's Cost and Tokens. */
@@ -2186,6 +2270,141 @@ export const CommandPadCopy = localized({
 } as const);
 
 /**
+ * What was sent from a Live page and still waits on the phone for its computer (`chat/native/cards/PageAnswersWaiting.tsx`).
+ */
+export const PageAnswersCopy = localized({
+  waitingTitle: {
+    answers: 'Answers not sent yet',
+    change: 'Change request not sent yet',
+    archive: 'Page not archived yet',
+  },
+  waiting: (page: string, computer: string) =>
+    t('{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.')
+      .replace('{page}', () => page)
+      .replace('{computer}', () => computer),
+  stoppedTitle: { answers: 'Answers not sent', change: 'Change request not sent', archive: 'Page not archived' },
+  stopped: (page: string, computer: string) =>
+    t('{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.')
+      .replace('{computer}', () => computer)
+      .replace('{page}', () => page),
+  /** The page's name when it has none. */
+  untitled: 'Live page',
+  cancel: 'Cancel',
+  sendAgain: 'Send again',
+  cancelledTitle: 'Not sent',
+  cancelled: 'Open the page to send it again.',
+  alreadySentTitle: 'Already sent',
+  alreadySent: (computer: string) =>
+    t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
+  /** Why the words of a change request are back in the page’s box. */
+  youCancelled: 'You cancelled it.',
+} as const);
+
+/** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
+export const InboxCopy = localized({
+  title: 'Inbox',
+  /** On the card above the bottom bar. */
+  seeAll: 'See all',
+  seeAllLabel: 'See the whole Inbox',
+  summary: (pings: number, finished: number, review: number) =>
+    [pings > 0 ? plural(pings, 'needs you', 'need you') : '', review > 0 ? `${review} to review` : '', finished > 0 ? `${finished} finished` : '']
+      .filter((part) => part.length > 0)
+      .join(', '),
+  projectLabel: (name: string, pings: number, finished: number, review: number) =>
+    `${name}, ${plural(pings, 'needs you', 'need you')}, ${review > 0 ? `${review} to review, ` : ''}${finished} finished`,
+  finished: (count: number) => `${count} finished`,
+  snoozed: (count: number) => `${count} snoozed`,
+  muted: (count: number) => plural(count, 'muted project', 'muted projects'),
+  projects: 'Projects',
+  projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),
+  mutedMark: 'Muted',
+  mute: 'Mute Project',
+  muteNote: 'Stays out of the Inbox and its count.',
+  unmute: 'Unmute',
+  /** Beside a muted project. */
+  notCounted: (pings: number, finished: number, review: number) => {
+    const parts = [
+      pings > 0 ? plural(pings, 'ping', 'pings') : '',
+      review > 0 ? `${review} to review` : '',
+      finished > 0 ? `${finished} finished` : '',
+    ].filter((part) => part.length > 0);
+    const last = parts.pop();
+    if (last === undefined) return '';
+    return `${parts.length > 0 ? `${parts.join(', ')} and ` : ''}${last}, not counted`;
+  },
+  catchUp: 'Catch up',
+  /** The group of what an agent has stopped for, on top of the list. */
+  urgent: 'Urgent',
+  /** Over an item of that group in Catch up. */
+  agentWaits: 'An agent waits for this',
+  start: 'Start',
+  justAPart: 'Or just a part',
+  /** Catch up's parts (`inbox/run.ts`). */
+  part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
+  /** What an item is, over its title in Catch up. */
+  kinds: {
+    approval: 'Approval',
+    todo: 'To-do',
+    blocked: 'Blocked',
+    wait: 'Waiting',
+    question: 'Question',
+    page: 'Live page',
+    review: 'To review',
+    finished: 'Finished',
+  },
+  stop: 'Stop Catch Up',
+  showList: 'Show the List',
+  place: (at: number, of: number) => `${at} of ${of}`,
+  later: 'Later',
+  snooze: 'Snooze',
+  snoozedMark: 'Snoozed',
+  reply: 'Reply',
+  replied: 'Replied',
+  answered: 'Answered',
+  replyTo: (name: string) => (name.length > 0 ? `Reply to ${name}` : 'Your reply'),
+  send: 'Send',
+  cancel: 'Cancel',
+  copy: 'Copy',
+  readAll: 'Mark all seen',
+  next: 'Next',
+  elsewhere: 'This was answered somewhere else.',
+  skip: (project: string) => `Skip ${project}`,
+  skipShort: 'Skip',
+  skipped: 'Skipped',
+  newMark: 'New',
+  /** An item with nothing to tap in Catch up: a form of several questions. */
+  answerInChat: 'Answer it there, then come back to go on',
+  backToInbox: 'Back to the Inbox',
+  goOn: 'Go on',
+  caughtUp: "You're all caught up",
+  openChat: 'Open Chat',
+  showInChat: 'Show in chat',
+  /** Also before a finished item's title while it can be taken back, like the two after it. */
+  read: 'Seen',
+  dismissed: 'Dismissed',
+  markedAnswered: 'Marked answered',
+  approve: 'Approve',
+  whatToCheck: 'What to check',
+  /** Before a reviewed item's title while it can be taken back. */
+  approved: 'Approved',
+  recommended: 'Recommended',
+  bringBack: 'Bring back',
+  sending: 'Sending…',
+  undo: 'Undo',
+  tooLate: 'Too late to undo',
+  answerNotSent: 'Your answer was not sent',
+  choiceNotSaved: 'Your choice was not saved',
+  unreachable: 'This computer can’t be reached now.',
+  offline: (computers: readonly string[]) =>
+    computers.length === 1
+      ? `${computers[0]} is offline. What waits there shows up here when it is back.`
+      : `${computers.slice(0, -1).join(', ')} and ${computers[computers.length - 1]} are offline. What waits there shows up here when they are back.`,
+  loading: 'Looking through your projects…',
+  emptyTitle: 'All caught up',
+  emptyText: 'Nothing waits in the projects shown here.',
+} as const);
+
+/**
  * Agent notifications and the attention list (the notifications design and the state inbox): the
  * four event wordings, the list, the bell and Settings > Notifications. Text level: event and session
  * only, never anything the agent wrote.
@@ -2295,6 +2514,9 @@ export const NotificationsCopy = localized({
     `${machine} runs a Ghostex that can’t share its notifications with the phone. Update Ghostex on that computer.`,
   /** Under "Update Ghostex on <computer>" on the update card. */
   tooOldDetail: (machine: string) => `${machine}’s Ghostex is too old to send its notifications to this phone.`,
+  /** The same card for a computer whose Ghostex cannot send notifications through Apple. */
+  olderPushDetail: (machine: string) =>
+    `Until Ghostex on ${machine} is updated, it can’t notify this iPhone while Ghostex is closed.`,
   tryAgain: 'Try again',
   bell: 'Notifications',
   bellNeedsYou: (count: number) => `Notifications, ${plural(count, 'needs you', 'need you')}`,
@@ -2402,7 +2624,8 @@ export const NotificationChoicesCopy = localized({
   questions: 'Questions',
   questionsDetail: 'An agent asked you a question.',
   workerQuestions: 'Include worker questions',
-  workerQuestionsDetail: 'Also notify when a coordinator’s worker asks a question, even while Workers is Off.',
+  workerQuestionsDetail:
+    'Also notify right away when a coordinator’s worker asks its built-in question tool, before the 1-minute handoff to your coordinator’s Inbox.',
   waiting: 'Waiting',
   waitingDetail: 'An agent is waiting for your reply (not an approval or a question).',
   finished: 'Finished',
@@ -2412,11 +2635,11 @@ export const NotificationChoicesCopy = localized({
   errorsDetail: 'A session stopped on an error, is stuck, or is out of usage on every account.',
   threadReports: 'Workers',
   threadReportsDetail:
-    'A coordinator’s worker finished, asked a question, stopped moving or hit an error. Its coordinator is told first, so this is Off unless you want them too. Approvals use Approvals; worker questions can be enabled under Questions.',
+    'A coordinator’s worker finished, asked its coordinator a question, stopped moving or hit an error. Its coordinator is told first, so this is Off unless you want them too. Approvals use Approvals; any worker question sent to your coordinator’s Inbox (including one still waiting after a minute) uses Questions.',
   kindsCaption:
-    'Turned-off kinds stay quiet even when an agent waits; check widgets, Live Activity, or the bell. Silent shows a notice without sound. Security notices never turn off and follow Approvals’ sound; an older Ghostex on a computer can still play a sound for them. Nothing notifies for a session open on screen, or for an agent starting or working.',
+    'Turned-off kinds stay quiet even when an agent waits; check widgets, Live Activity, or the bell. Silent shows a notice without sound. Security notices never turn off and follow Approvals’ sound. Nothing notifies for a session open on screen, or for an agent starting or working.',
   pushCaption:
-    'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. An older Ghostex on a computer can still push a kind set to Silent or Off, with sound. iOS decides when a push arrives, and one can come late or not at all.',
+    'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. iOS decides when a push arrives, and one can come late or not at all.',
   quietHours:
     'For quiet hours, use an iOS Focus (iOS Settings › Focus): it holds Ghostex’s notifications until it ends.',
   olderComputerTitle: (names: readonly string[]) =>
@@ -2546,8 +2769,8 @@ export const SshPairingCopy = localized({
     `This phone isn't approved on ${computer} yet, and nobody approved its last request in time. Tap Ask again, then approve it in Ghostex on ${computer}.`,
   lapsedRow: 'Not approved in time',
   meanwhile: 'Until then you can read everything here. Replying, Stop and typing wait for approval on the computer.',
-  hideHint: (computer: string) => `Hide puts this away. To see it again, open Machines and tap ${computer}.`,
-  hideHintMany: 'Hide puts this away. To see it again, open Machines and tap the computer.',
+  hideHint: (computer: string) => `Hide puts this away. To see it again, open Devices and tap ${computer}.`,
+  hideHintMany: 'Hide puts this away. To see it again, open Devices and tap the computer.',
   pairedTitle: (computer: string) => `Paired with ${computer}`,
   pairedRow: 'Paired',
   pairedBody: 'Replying, Stop and typing from this phone go through now.',
@@ -2561,7 +2784,7 @@ export const SshPairingCopy = localized({
   actionDenied: (computer: string) => `You denied this on ${computer}.`,
   actionLapsed: (computer: string) =>
     `This wasn't approved on ${computer} in time. Approve this phone on ${computer} once and it won't have to be.`,
-  /** The computer's page under Machines, while this phone isn't approved there. */
+  /** The computer's page under Devices, while this phone isn't approved there. */
   rowLabel: 'Approve this phone',
   rowDetail: (computer: string) =>
     `Not approved on ${computer} yet. Replying, Stop and typing wait for approval there.`,
@@ -2736,13 +2959,38 @@ export const AutomationsCopy = localized({
   runNowFailed: 'Could not run automation.',
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
-  settingsSearchBreadcrumb: 'Menu › Automations',
+  settingsSearchBreadcrumb: 'Menu › More › Automations',
   settingsSearchDescription: 'See, pause, resume and run each computer’s scheduled automations, runs and triage.',
 } as const);
+
+/**
+ * What a computer says when its screen could not be shown (the main repo's packages/gx-protocol/src/
+ * remote_screen_words.rs, the same sentences). It sends them in English; they are listed here so they are translated,
+ * and remoteScreen/problemReport.ts looks the arriving sentence up.
+ */
+export const RemoteScreenProblemWords: readonly string[] = [
+  'Picture format not supported',
+  "That computer's desktop hands over its screen in a picture format Ghostex can't read. Copy the report to send it to us, or give it to your agent.",
+  "The screen didn't open",
+  'Screen sharing on that computer failed to start. Try again, or copy the report to send it to us or give it to your agent.',
+  'The screen stopped',
+  'Screen sharing on that computer ended unexpectedly. Open the screen again, or copy the report to send it to us or give it to your agent.',
+  'No desktop to share',
+  "Ghostex can't find a signed-in desktop on that computer. Sign in to its desktop, quit Ghostex there and open it again, then try again.",
+  'PipeWire is missing',
+  'Screen sharing on Linux needs PipeWire and the desktop portal. Install pipewire and xdg-desktop-portal with the portal for its desktop on that computer, sign out and back in, then try again.',
+  "Screen sharing wasn't allowed",
+  'The desktop on that computer refused or closed its screen sharing dialog. Someone there needs to allow it when it appears. If no dialog appears, install the desktop portal for its desktop, sign out and back in, then try again.',
+  'You can watch but not control',
+  'Ghostex could not take over the mouse and keyboard on that computer. Copy the fix steps and give them to your agent.',
+  "Screen sharing isn't included",
+  'The Ghostex on that computer has no screen sharing. Update Ghostex there and try again.',
+];
 
 /** The remote screen viewer (CDXC:RemoteScreen 2026-11-26 in remoteScreen/api.ts). */
 export const RemoteScreenCopy = localized({
   close: 'Close',
+  opening: 'Opening…',
   /** The monitor button in a chat's pill strip, read out (it shows no words). */
   controlScreen: (computer: string) => `Control ${computer} screen`,
   starting: (computer: string) => (computer === '' ? 'Opening the screen…' : `Opening ${computer}'s screen…`),
@@ -2753,10 +3001,9 @@ export const RemoteScreenCopy = localized({
       ? 'Allow this phone on the computer to see its screen.'
       : `Allow this phone on ${computer} to see its screen.`,
   declinedTitle: 'Remote screen declined',
-  declinedBody: (computer: string) =>
-    `${computer === '' ? 'The computer' : computer} said no. Ask again from the computer's page.`,
+  declinedBody: (computer: string) => `${computer === '' ? 'The computer' : computer} said no.`,
   timeoutTitle: (computer: string) => (computer === '' ? 'No answer from the computer' : `No answer from ${computer}`),
-  timeoutBody: 'Nobody allowed it in time. Try again.',
+  timeoutBody: 'Nobody allowed it in time.',
   failedTitle: (computer: string) =>
     computer === '' ? "Couldn't open the screen" : `Couldn't open ${computer}'s screen`,
   failedBody: (code: string, message: string, computer: string) => {
@@ -2764,6 +3011,8 @@ export const RemoteScreenCopy = localized({
     switch (code) {
       case 'remoteScreenOff':
         return `Remote screen is off on ${there}.`;
+      case 'remoteScreenDisplayUnavailable':
+        return message !== '' ? message : `The display on ${there} is asleep. Wake it or open the lid, then try again.`;
       case 'remoteScreenHelperMissing':
         return `Ghostex on ${there} has no screen helper yet.`;
       case 'forbidden':
@@ -2779,6 +3028,8 @@ export const RemoteScreenCopy = localized({
   tryAgain: 'Try again',
   /** Copies the computer's fix steps and details, for an agent on that computer or a bug report. */
   copyFixSteps: 'Copy fix steps',
+  /** On the card of a screen that failed or stopped: the computer's report, for a bug report or an agent. */
+  copyReport: 'Copy report',
   /** Under Open screen while that Mac hasn't allowed GhostexScreen yet. */
   permissionHint: (computer: string, missing: string, canSee: boolean) =>
     `${computer} still needs ${missing} turned on for GhostexScreen, in System Settings > Privacy & Security on ${computer}. Until then ${canSee ? 'you can see it but not control it' : "you can't see its screen"}.`,
@@ -2792,4 +3043,304 @@ export const RemoteScreenCopy = localized({
   displays: 'Displays',
   displayLabel: (name: string, index: number) => (name.trim() === '' ? `Display ${index + 1}` : name),
   displaySwitchFailed: "Couldn't switch displays. Try again.",
+  /** Brief Android toast on the first bare Back press while a stream is live. */
+  pressBackAgainToClose: 'Press Back again to close',
+  /** Fallback label when a computer has no name. */
+  computerFallback: 'computer',
+  computerFallbackTitle: 'Computer',
+  /** Viewer chrome: header, bottom bar, rails and status readouts. */
+  back: 'Back',
+  cancel: 'Cancel',
+  done: 'Done',
+  gotIt: 'Got it',
+  fit: 'Fit',
+  soundOn: 'Turn sound on',
+  soundOff: 'Turn sound off',
+  notConnected: 'Not connected',
+  delayMs: (ms: number) => `${ms} ms`,
+  percent: (value: number) => `${value}%`,
+  releasedMouseButton: 'Let go of the mouse button',
+  releasedHeldKeys: 'Let go of the held keys',
+  bar: {
+    trackpad: 'Trackpad',
+    touch: 'Touch',
+    keyboard: 'Keyboard',
+    voice: 'Voice',
+    controls: 'Controls',
+  },
+  trackpad: {
+    hintMove: 'Slide to move the pointer',
+    hintClick: 'Tap to click',
+    dragHeldTitle: 'The mouse button is held',
+    dragHeldHint: 'Slide to drag, then tap Release',
+    rightClick: 'Right-click',
+    rightShort: 'Right',
+    drag: 'Drag',
+    release: 'Release',
+    scrollStripLabel: 'Scroll strip',
+  },
+  touch: {
+    hintTop: 'Tap to click · Hold for right-click',
+    hintBottom: 'Pinch to zoom',
+  },
+  /** The computer shows its screen but takes no clicks or keys (`hello.readOnly`): a Mac without the permission. */
+  cannotControl: {
+    short: "Can't control",
+    title: (computer: string) => `Can't control ${computer === '' ? 'this computer' : computer}`,
+    body: (computer: string) =>
+      `You can see its screen, but not click or type. On ${computer === '' ? 'the computer' : computer}, open Settings › Devices › Remote screen and finish the setup.`,
+  },
+  guide: {
+    title: 'How to move around',
+    note: 'Only a pinch zooms. The keyboard has its own button.',
+    trackpadRows: [
+      { icon: 'hand-move', what: 'Move the pointer', how: 'Slide' },
+      { icon: 'hand-click', what: 'Click', how: 'Tap' },
+      { icon: 'hand-two-fingers', what: 'Right-click', how: 'Hold, or tap two fingers' },
+      { icon: 'arrows-move-vertical', what: 'Scroll', how: 'Slide two fingers' },
+      { icon: 'hand-grab', what: 'Drag', how: 'Double-tap and slide' },
+      { icon: 'zoom-in', what: 'Zoom the picture', how: 'Pinch' },
+    ],
+    touchRows: [
+      { icon: 'hand-click', what: 'Click', how: 'Tap the spot' },
+      { icon: 'hand-two-fingers', what: 'Right-click', how: 'Hold, or tap two fingers' },
+      { icon: 'hand-grab', what: 'Drag', how: 'Slide' },
+      { icon: 'arrows-move-vertical', what: 'Scroll', how: 'Slide two fingers' },
+      { icon: 'zoom-in', what: 'Zoom the picture', how: 'Pinch' },
+      { icon: 'arrows-move', what: 'Move a zoomed picture', how: 'Slide two fingers' },
+    ],
+  },
+  controls: {
+    title: 'Controls',
+    switchApp: 'Switch app',
+    switchWindow: 'Switch window',
+    spotlight: 'Spotlight',
+    startMenu: 'Start menu',
+    superKey: 'Super',
+    missionControl: 'Mission Control',
+    showDesktop: 'Show desktop',
+    screenshot: 'Screenshot',
+    files: 'Files',
+    clipboard: 'Clipboard',
+    closeQuitOrLock: 'Close, quit or lock',
+    quitOrLockShort: 'Quit or lock',
+    sessionSettings: 'Screen settings',
+    settingsShort: 'Settings',
+    gestures: 'Gestures',
+  },
+  actions: {
+    title: 'Close, quit or lock',
+    closeWindowRow: 'Close the window…',
+    quitAppRow: (app: string) => (app === '' ? 'Quit the app…' : `Quit ${app}…`),
+    forceQuitRow: 'Force quit…',
+    taskManagerRow: 'Task Manager',
+    lockComputerRow: (computer: string) => `Lock ${computer === '' ? 'the computer' : computer}…`,
+    lockAndEndRow: 'Lock and end…',
+    footerNote: 'Close, quit and lock ask first.',
+  },
+  screenshot: {
+    title: 'Screenshot',
+    dimensions: (w: number, h: number) => `${w} × ${h}`,
+    saveToPhotos: 'Save to Photos',
+    savedToPhotos: 'Saved to Photos',
+    share: 'Share',
+    copy: 'Copy',
+    copied: 'Copied',
+    failed: "Couldn't take the screenshot. Try again.",
+    copyFailed: "Couldn't copy the screenshot.",
+  },
+  settings: {
+    title: 'Screen settings',
+    qualityHeading: 'Picture while things move',
+    sharp: 'Sharp',
+    balanced: 'Balanced',
+    smooth: 'Smooth',
+    qualityDetail: (quality: 'sharp' | 'balanced' | 'smooth') => {
+      switch (quality) {
+        case 'sharp':
+          return 'Readable text, up to 15 frames a second.';
+        case 'smooth':
+          return 'Up to 60 frames a second, text can blur.';
+        default:
+          return 'Up to 60 frames a second, 30 on a slow connection.';
+      }
+    },
+    qualityLive: (fps: number | null, delayMs: number | null) => {
+      if (fps !== null && delayMs !== null) return ` Now: ${fps} frames, ${delayMs} ms.`;
+      if (fps !== null) return ` Now: ${fps} frames.`;
+      if (delayMs !== null) return ` Now: ${delayMs} ms.`;
+      return '';
+    },
+    qualityChangeFailed: "Couldn't change the picture on this computer.",
+    saveDataTitle: 'Save data',
+    saveDataDetail: 'A smaller picture, for mobile internet',
+    pointerHeading: 'Pointer',
+    speedLabel: 'Speed',
+    followPointerLabel: 'Follow the pointer when zoomed',
+    reverseMouseTitle: 'Reverse mouse scrolling',
+    reverseMouseDetail: 'Flips the wheel of a mouse connected to this phone.',
+    reverseTrackpadTitle: 'Reverse trackpad scrolling',
+    reverseTrackpadDetail: 'Flips scrolling on a trackpad connected to this phone. Two fingers on the screen stay as they are.',
+    whenEndHeading: 'When I close the screen',
+    lockComputerLabel: (computer: string) => `Lock ${computer === '' ? 'the computer' : computer}`,
+    lockSetOnComputer: (computer: string) => `Set on ${computer === '' ? 'the computer' : computer}`,
+    allowedHeading: (computer: string) => `Allowed on ${computer === '' ? 'this computer' : computer}`,
+    allowedClipboard: 'Clipboard',
+    allowedMic: 'Phone microphone',
+    statusOn: 'On',
+    statusOff: 'Off',
+    statusReady: 'Ready',
+    statusNotSetUp: 'Not set up',
+    allowedFootnote: 'Change these there: Settings › Devices › Remote screen.',
+  },
+  /** Files sheet (`src/remoteScreen/FilesSheet.tsx`). */
+  filesHome: 'Home',
+  filesBack: 'Back',
+  filesSendFiles: 'Send files',
+  filesOpening: 'Opening…',
+  filesEmpty: 'This folder is empty.',
+  filesDownloadAsZip: 'Download as a zip',
+  filesDownloadAsZipBody: 'Download this folder as a zip file to this phone.',
+  filesSendTo: (folder: string) => `Send to ${folder}`,
+  filesSendSubtitle: (computer: string) =>
+    `On ${computer === '' ? 'the computer' : computer}. You can pick several at once.`,
+  filesSourcePhotos: 'Photos and videos',
+  filesSourceCamera: 'Camera',
+  filesSourceFiles: 'Files',
+  filesTransferSent: 'Sent',
+  filesTransferOpen: 'Open',
+  filesTransferStop: 'Stop',
+  filesTransferRetry: 'Try again',
+  filesCameraDeniedTitle: 'Camera is off',
+  filesCameraDeniedBody: 'Allow camera access for Ghostex in Settings to take a photo or video.',
+  filesOpenFailedTitle: "Couldn't open this file",
+  filesCancel: 'Cancel',
+  filesPictureSaveToPhotos: 'Save to Photos',
+  filesPictureSaved: 'Saved',
+  filesPictureShare: 'Share',
+  filesPictureCopy: 'Copy',
+  filesPictureCopied: 'Copied',
+  filesPictureClose: 'Close',
+  /** Two-way Clipboard sheet (`src/remoteScreen/ClipboardSheet.tsx`). */
+  clipboardTitle: 'Clipboard',
+  clipboardDirectionLabel: 'Clipboard direction',
+  clipboardTabSend: 'Send',
+  clipboardTabCopy: 'Copy',
+  clipboardOnThisPhone: 'On this phone',
+  clipboardOnComputer: (computer: string) => `On ${computer === '' ? 'the computer' : computer}`,
+  clipboardSendCaption: (count: number) =>
+    `${plural(count, 'character', 'characters')}. It stays on the phone until you send it.`,
+  clipboardCopyCaption: (count: number) =>
+    `${plural(count, 'character', 'characters')}. This phone keeps it once you tap Copy.`,
+  clipboardSendButton: (computer: string) => `Send to ${computer === '' ? 'the computer' : computer}`,
+  clipboardSending: 'Sending…',
+  clipboardCopyButton: 'Copy to this phone',
+  clipboardSentTitle: (computer: string) => `On ${computer === '' ? "the computer's" : `${computer}'s`} clipboard`,
+  clipboardCopiedTitle: "On this phone's clipboard",
+  clipboardReceiptDetail: (count: number) => `${plural(count, 'character', 'characters')}, just now`,
+  clipboardPasteNow: 'Paste there now',
+  clipboardDone: 'Done',
+  clipboardOffTitle: (computer: string) => `Clipboard is off on ${computer === '' ? 'the computer' : computer}`,
+  clipboardOffBody:
+    'Turn on Clipboard there, in\nSettings › Devices › Remote screen.\nThis page opens by itself once it is on.',
+  clipboardEmptyTitle: 'Nothing to send',
+  clipboardEmptyBody: 'Copy some text on this phone first.',
+  /** iOS asks before an app reads what was copied elsewhere, so the text shows only after a tap. */
+  clipboardUnreadTitle: 'Text on this phone',
+  clipboardUnreadBody: 'Your phone may ask before Ghostex can read it.',
+  clipboardShowText: 'Show it',
+  clipboardDeniedTitle: "Couldn't read the text",
+  clipboardDeniedBody: 'Your phone did not let Ghostex paste. Try again and allow it.',
+  clipboardNonTextTitle: 'Only text can be sent',
+  clipboardNonTextBody: 'Use Files for pictures and files.',
+  clipboardSendFailedTitle: "Couldn't send it",
+  clipboardSendFailedBody: (computer: string) =>
+    `${computer === '' ? 'The computer' : computer} didn't answer. Try again.`,
+  clipboardSendStaleBody: (computer: string) =>
+    `The picture from ${computer === '' ? 'the computer' : computer} is paused. Wait for a fresh picture, then try again.`,
+  clipboardSendDisconnectedBody: (computer: string) =>
+    `Not connected to ${computer === '' ? 'the computer' : computer}. Try again once the picture is back.`,
+  clipboardLockedTitle: (computer: string) => `${computer === '' ? 'The computer' : computer} is locked`,
+  clipboardLockedBody: 'Unlock it there to use the clipboard.',
+  clipboardRemoteEmptyTitle: 'Nothing to copy',
+  clipboardRemoteEmptyBody: (computer: string) =>
+    `Copy some text on ${computer === '' ? 'the computer' : computer} first.`,
+  clipboardRemoteNonTextTitle: 'Only text can be copied',
+  clipboardRemoteFailedTitle: "Couldn't read it",
+  clipboardChecking: (computer: string) => `Checking ${computer === '' ? 'the computer' : computer}…`,
+  clipboardCheckAgain: 'Check again',
+  clipboardOpenFiles: 'Open Files',
+  /** Devices card action buttons. */
+  openScreen: 'Open screen',
+  setUpScreen: 'Set up screen',
+  /** Computer page Setup card. */
+  screenSectionLabel: 'Screen',
+  setupCardTitle: (remaining: number, computer: string) => {
+    const target = computer === '' ? 'this computer' : computer;
+    switch (remaining) {
+      case 1:
+        return `One thing left on ${target}`;
+      case 2:
+        return `Two things left on ${target}`;
+      case 3:
+        return `Three things left on ${target}`;
+      case 4:
+        return `Four things left on ${target}`;
+      default:
+        return `${remaining} things left on ${target}`;
+    }
+  },
+  setupCardSubtitle: (canSee: boolean, canControl: boolean) => {
+    if (!canSee) return "Until then you can't see or control its screen.";
+    if (!canControl) return 'Until then you can see it, but not click or type.';
+    return 'Allow this phone the first time you open its screen.';
+  },
+  setupStepRemoteOn: 'Remote screen is on',
+  setupStepRemoteOnDetail: 'Settings › Devices',
+  setupStepScreenRecording: 'Screen & System Audio Recording (Screen Recording before macOS 15)',
+  setupStepScreenRecordingDetail: 'System Settings › Privacy & Security',
+  setupStepAccessibility: 'Accessibility (Device Control and Data Access on macOS 27)',
+  setupStepAccessibilityDetail: 'Needed to click and type',
+  setupStepPortal: 'Screen sharing allowed',
+  setupStepPortalDetail: 'Asked the first time',
+  setupStepPhoneAllowed: 'This phone is allowed',
+  setupStepPhoneAllowedDetail: 'Asked the first time',
+  copyTheSteps: 'Copy the steps',
+  setupCardFooter: (total: number) =>
+    total === 4
+      ? 'This card goes away by itself when all four are done.'
+      : total === 3
+        ? 'This card goes away by itself when all three are done.'
+        : 'This card goes away by itself when both are done.',
+  /** Waiting for approval screen with live countdown and desktop ask-card replica. */
+  waitingForComputer: (computer: string) => (computer === '' ? 'Waiting for the computer' : `Waiting for ${computer}`),
+  waitingSecondsRemaining: (seconds: number) => `${seconds} seconds remaining`,
+  /** Far from the computer nobody can press it, so it says who must and how to avoid it next time. */
+  waitingPromptHint: (computer: string) =>
+    computer === ''
+      ? 'Someone at the computer has to press Allow once or Always allow on its screen. Always allow lets this phone open it from anywhere later.'
+      : `Someone at ${computer} has to press Allow once or Always allow on its screen. Always allow lets this phone open ${computer} from anywhere later.`,
+  /** The computer's own words (apps/desktop remote_screen_state.rs in the main repo). */
+  askCardTitle: 'Allow screen control?',
+  askCardBody: (phoneName: string) =>
+    `${phoneName} wants to view and control this computer's screen. You can stop sharing at any time.`,
+  askCardDecline: 'Decline',
+  askCardAllowOnce: 'Allow once',
+  askCardAlwaysAllow: 'Always allow',
+  askAgain: 'Ask again',
+  /** Stale picture and weak-link deck/header states. */
+  pictureOld: (seconds: number) => `Picture is ${Math.max(1, Math.round(seconds))} s old`,
+  staleAgeShort: (seconds: number) => `${Math.max(1, Math.round(seconds))} s old`,
+  /** Only while a weak link costs the person frames and sharpness (`linkSimplifiesPicture`). */
+  pictureSimplified: 'Slow link · picture simplified',
+  pictureSimplifiedShort: 'Picture simplified',
+  reconnecting: 'Reconnecting',
+  staleWaitingTitle: 'Waiting for a fresh picture',
+  staleWaitingBody: 'Taps and keys are paused, so nothing lands in the wrong place.',
+  useSmallerPicture: 'Use a smaller picture',
+  /** Screens 5, 8–10, 11, 12, 13–14, 16 & 18 localized copy (defined in `src/copy/remoteScreen.ts`). */
+  keyboard: RemoteScreenKeyboardCopy,
+  security: RemoteScreenSecurityCopy,
+  snapshot: RemoteScreenSnapshotCopy,
+  filesErrors: RemoteScreenFilesErrorCopy,
 } as const);

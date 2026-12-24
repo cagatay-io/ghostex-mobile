@@ -2,12 +2,13 @@
  * Sessions drawer as the app's home page (docs/specs/sessions-drawer.md §§1-6):
  * header + status line + flat drawer list built from
  * buildDrawerItems, with session/project context menus, creation flows,
- * recovery sheet, and focus-scoped 5s inventory polling. Folded on the iPhone
- * Duo the list starts with the sessions that wait for the user (`triage/`).
+ * recovery sheet, and focus-scoped 5s inventory polling. The sessions that wait
+ * for the user stand on the Inbox card above the bottom bar (`triage/`).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
+import { setNewChatOpener } from './sessions-screen/newChatOpener';
 import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
@@ -38,16 +39,19 @@ import { GhostexNative } from '../../modules/ghostex-native/src';
 import { reportMissingAgentError } from '../agents/missingAgent';
 import { logAppEvent } from '../app/appLog';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import { setToastLift } from '../components/common/appToast';
 import NoticeToast, { type Notice } from '../components/common/NoticeToast';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { bandRowFrame } from '../components/common/verticalBar/layout';
 import {
+  useBandOverflow,
   useContentTop,
   useFoldDivisions,
   useHeaderPlacement,
   useLiveMenuAnchor,
   useRailButtons,
+  useReportedWidth,
   useScrollToBarEdges,
   useVerticalBarSpace,
   type RailButtons,
@@ -64,7 +68,9 @@ import {
   hidesProjectsWithoutSessions,
   type DrawerBlock,
   everyComputerList,
+  everyComputerSessions,
   listMachine,
+  withTagFilter,
 } from '../components/sessions/drawerModel';
 import { useTagFilterStore } from '../components/sessions/tagFilterStore';
 import { enabledVisibleTagFilters, UNTAGGED_TAG_FILTER } from '../contract/sessionTagList';
@@ -81,6 +87,7 @@ import {
   WorldGlyph,
 } from '../components/sessions/icons';
 import { EditGlyph } from '../components/sessions/unified/glyphs';
+import { BellGlyph } from '../notifications/icons';
 import { bellLabel, BellWithCount, useNeedsYouCount } from '../notifications/NotificationsBell';
 import { VoiceButton } from '../voice/VoiceButton';
 import { useVoiceStore, voiceActive, VOICE_SUPPORTED } from '../voice/conversation';
@@ -106,6 +113,12 @@ import {
   homeProjectIdIn,
   MAIN_HUB_EXPLANATION,
   CHIEF_CHANGE_AGENT_BODY,
+  CHIEF_SET_AGENT_TIMEOUT_MS,
+  CHIEF_WORKING_BODY,
+  CHIEF_WORKING_CONFIRM,
+  CHIEF_WORKING_TITLE,
+  chiefChangesAgentInPlace,
+  chiefSetAgentAsks,
   CHIEF_CHANGE_AGENT_TITLE,
   parseChiefAgents,
   parseChiefDefaultAgent,
@@ -132,6 +145,9 @@ import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../cont
 import GbotsList from '../components/sessions/GbotsList';
 import { GbotsMainCard, GbotsMainPill, useGbotsMain } from '../components/sessions/GbotsMainCard';
 import SessionRow from '../components/sessions/SessionRow';
+import { openComputerFile } from '../docs/openComputerFile';
+import { openProjectFile } from '../files/openProjectFile';
+import { failureMessage } from '../files/request';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
@@ -144,6 +160,7 @@ import {
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
+  DocsCopy,
   DuoChromeCopy,
   NewSessionCopy,
   PanesCopy,
@@ -171,9 +188,10 @@ import {
   type MachineRecord,
 } from '../machines/store';
 import {
-  computerIconDrawing,
+  computerLook,
   forgetComputerIcon,
   readComputerIcon,
+  restoreComputerIcons,
   setConnectedComputers,
   useComputerIconsStore,
 } from '../machines/computerIcons';
@@ -211,7 +229,13 @@ import {
   SessionsBottomBar,
   useSessionsListEnd,
 } from './sessions-screen/BottomBar';
-import { SESSIONS_HEADER_HEIGHT, styles } from './sessions-screen/styles';
+import {
+  BAND_ROW_PADDING,
+  HEADER_BAND_BUTTONS,
+  HEADER_GAP,
+  SESSIONS_HEADER_HEIGHT,
+  styles,
+} from './sessions-screen/styles';
 import { useSessionsScreenActions } from './sessions-screen/use-sessions-screen-actions';
 import { useSessionsScreenMenus } from './sessions-screen/use-sessions-screen-menus';
 import { makeSnoozeSession, useUnifiedList } from './sessions-screen/use-unified-list';
@@ -222,9 +246,9 @@ import type { PhoneBoxStart } from '../cloudBoxes/phoneStartFlow';
 import { wallColumns } from './wall/layout';
 import { wallTargets } from './wall/previews';
 import { useWallPreviews } from './wall/useWallPreviews';
-import WallSwitch from './wall/WallSwitch';
-import { foldedOuterDisplay, triageSessions, unifiedTriageWaits, type TriageWait } from './triage/model';
-import TriageSection from './triage/TriageSection';
+import WallSwitch, { WALL_SWITCH_WIDTH } from './wall/WallSwitch';
+import { mergedTriageWaits, triageSessions, unifiedTriageWaits, type TriageWait } from './triage/model';
+import TriageDock from './triage/TriageDock';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
@@ -799,7 +823,7 @@ export default function SessionsScreen({ navigation }: Props) {
         slow,
         onConnect: explained ? () => setOverlay({ kind: 'connections' }) : undefined,
         counts,
-        iconDrawing: iconFacts !== undefined ? computerIconDrawing(iconFacts) : undefined,
+        icon: iconFacts !== undefined ? computerLook(iconFacts) : undefined,
       };
     });
     return [...tabs, MACHINE_TAB_ADD];
@@ -809,6 +833,7 @@ export default function SessionsScreen({ navigation }: Props) {
    * Each computer's icon (machines/computerIcons.ts): asked once a connected computer's sessions have loaded, asked
    * again after it was away; the connected ones decide whether session rows show it (more than one).
    */
+  useEffect(() => void restoreComputerIcons(), []);
   useEffect(() => {
     const isConnected = (machineId: string): boolean => {
       const inventory = inventoriesByMachineId[machineId];
@@ -859,8 +884,10 @@ export default function SessionsScreen({ navigation }: Props) {
     workChipActions,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     reconnectMachine,
     runQuickAction,
+    closeProject,
     sessionsForProject,
   } = actions;
 
@@ -907,6 +934,7 @@ export default function SessionsScreen({ navigation }: Props) {
     attach: (target, session) => attach(target, session),
     runBulkSessionActions,
     snoozeSession,
+    closeProject,
     openAddProject,
     openNewSession: () => openNewSessionSheet(),
     notify: (notice) => setTransientStatus(notice.message, { title: notice.title }),
@@ -950,14 +978,15 @@ export default function SessionsScreen({ navigation }: Props) {
   useWallPreviews(tilesShown && isFocused, unified.on ? unified.wallTargets : classicWallTargets);
 
   /*
-   * The folded triage: on the iPhone Duo's outer display (the header in the status band, no fold divisions) the list
-   * starts with the sessions that wait for the user, from the list's own scope: the classic list's computer, workspace
-   * and Space, or every computer of the Unified list as its filter and search leave them (`triage/model.ts`). Only
-   * while the screen is in front: it holds the waiting sessions' chats open (`triage/useTriageData.ts`).
+   * The Inbox card above the bottom bar, on every phone and in every pose of the iPhone Duo, goes through the Inbox of
+   * every project (`inbox/`); after it come the sessions that wait for the user without anything in it, from the list's own scope: the shown workspace and Space as the Project list's tag filter leaves them (the
+   * Autopilot list has no tag filter), of every computer while it is one list and of the selected one with a tab each,
+   * or every computer of the Unified list as its filter and search leave them (`triage/model.ts`). Half folded as a
+   * book the card keeps off the fold (`triage/layout.ts`). Only while the screen is in front: it holds the waiting
+   * sessions' chats open (`triage/useTriageData.ts`).
    */
-  const triageFolded = foldedOuterDisplay(headerPlacement.kind, foldDivisions);
   const triageWaits = useMemo((): TriageWait<MachineRecord>[] | null => {
-    if (!triageFolded || machine === null || selectedSummary === null) return null;
+    if (machine === null || selectedSummary === null) return null;
     if (unified.on) {
       return unifiedTriageWaits(
         unified.view,
@@ -965,13 +994,34 @@ export default function SessionsScreen({ navigation }: Props) {
         (machineId) => inventoriesByMachineId[machineId]?.summary ?? null,
       );
     }
-    const scoped = filterSummaryForSpace(selectedSummary, selectedSpaceId);
+    const shownTagFilters = autopilotOn ? undefined : tagFilters;
+    const everyComputers = everyComputerSessions(
+      {
+        machines,
+        inventoriesByMachineId,
+        selectedWorkspaceId,
+        workspaceIdOf,
+        selectedSpaceId,
+        selectedSessionKey,
+        nowMs: Math.max(sessionListNowMs, spaceCountsNowMs),
+        tagFilters: shownTagFilters,
+      },
+      machine,
+    );
+    if (everyComputers !== null) return mergedTriageWaits(everyComputers, machines);
+    const scoped = withTagFilter(filterSummaryForSpace(selectedSummary, selectedSpaceId), shownTagFilters);
     return triageSessions(scoped).map((session) => ({ machine, session, capabilities: scoped.capabilities }));
   }, [
-    triageFolded,
     machine,
     selectedSummary,
     selectedSpaceId,
+    selectedWorkspaceId,
+    workspaceIdOf,
+    selectedSessionKey,
+    sessionListNowMs,
+    spaceCountsNowMs,
+    autopilotOn,
+    tagFilters,
     unified.on,
     unified.view,
     machines,
@@ -1000,9 +1050,11 @@ export default function SessionsScreen({ navigation }: Props) {
     attachCreated,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     runQuickAction,
     runSessionCommand,
     sessionsForProject,
+    closeProject,
     setOverlay,
     closeSessionMenuThen,
     setTransientStatus,
@@ -1098,7 +1150,7 @@ export default function SessionsScreen({ navigation }: Props) {
       setChiefMenu(null);
       setProgress(`Starting ${CHIEF_NAME}…`);
       try {
-        const result = await runGhostexCli(target, command);
+        const result = await runGhostexCli(target, command, { timeoutMs: CHIEF_SET_AGENT_TIMEOUT_MS });
         setProgress(null);
         const chief = (result.json as { chief?: { sessionId?: unknown } } | null)?.chief;
         if (typeof chief?.sessionId === 'string') await attachCreated(target, chief.sessionId);
@@ -1121,6 +1173,8 @@ export default function SessionsScreen({ navigation }: Props) {
     command: string;
     changeAgent: boolean;
     dontAskAgain: boolean;
+    /** The agent works: the question is whether to stop it. */
+    working?: boolean;
   } | null>(null);
   const runChiefAsking = useCallback(
     (target: MachineRecord, command: string, changeAgent: boolean): void => {
@@ -1132,6 +1186,42 @@ export default function SessionsScreen({ navigation }: Props) {
       setChiefConfirm({ target, command, changeAgent, dontAskAgain: false });
     },
     [inventoriesByMachineId, runChief],
+  );
+  /** Change Agent on a computer that keeps the chat: asks only when the computer says to. */
+  const changeChiefAgent = useCallback(
+    async (target: MachineRecord, agentId: string): Promise<void> => {
+      setChiefMenu(null);
+      setProgress('Changing the agent…');
+      try {
+        const result = await runGhostexCli(target, chiefSetAgentCommand(agentId, undefined, {}), {
+          timeoutMs: CHIEF_SET_AGENT_TIMEOUT_MS,
+        });
+        setProgress(null);
+        const asks = chiefSetAgentAsks(result.json);
+        if (asks !== null) {
+          setChiefConfirm({
+            target,
+            command: chiefSetAgentCommand(
+              agentId,
+              undefined,
+              asks === 'working' ? { stopWorking: true } : { stopWorking: true, newChat: true },
+            ),
+            changeAgent: true,
+            dontAskAgain: false,
+            working: asks === 'working',
+          });
+          return;
+        }
+        const chief = (result.json as { chief?: { sessionId?: unknown } } | null)?.chief;
+        if (typeof chief?.sessionId === 'string') await attachCreated(target, chief.sessionId);
+        void refreshMachine(target);
+      } catch (error) {
+        setProgress(null);
+        if (reportMissingAgentError(target.id, error)) return;
+        setTransientStatus(error instanceof Error ? error.message : String(error));
+      }
+    },
+    [attachCreated, refreshMachine, setTransientStatus],
   );
   const answerChiefConfirm = useCallback(
     (start: boolean): void => {
@@ -1208,13 +1298,17 @@ export default function SessionsScreen({ navigation }: Props) {
         earlierChats = parseChiefEarlierChats(status.json);
         if (row.session !== null) {
           const current = row.session.agent;
+          const inPlace = chiefChangesAgentInPlace(status.json);
           agents = parseChiefAgents(status.json).map(
             (agent): ContextMenuItem => ({
               kind: 'item',
               key: `chief-agent-${agent.agentId}`,
               label: agent.name,
               selected: agent.agentId === current,
-              onPress: () => runChiefAsking(target, chiefSetAgentCommand(agent.agentId), true),
+              onPress: () =>
+                inPlace
+                  ? void changeChiefAgent(target, agent.agentId)
+                  : runChiefAsking(target, chiefSetAgentCommand(agent.agentId), true),
             }),
           );
         }
@@ -1289,7 +1383,7 @@ export default function SessionsScreen({ navigation }: Props) {
         ],
       });
     },
-    [machine?.id, runChiefAsking, sidebarAppearance.foreground],
+    [changeChiefAgent, machine?.id, runChiefAsking, sidebarAppearance.foreground],
   );
 
   openChiefMenuAgain.current = openChiefMenu;
@@ -1531,16 +1625,23 @@ export default function SessionsScreen({ navigation }: Props) {
       </Text>
     </>
   );
-  // Above the classic and the Unified list alike; a card's head opens its session through the row's own `attach`.
-  const triageHeader =
-    triageWaits !== null && isFocused ? (
-      <TriageSection
+  // The Inbox card above the bar: the last row scrolls clear of it, and the toasts stand above it.
+  const [triageHeight, setTriageHeight] = useState(0);
+  useEffect(() => setToastLift(triageHeight), [triageHeight]);
+  // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a card's head opens
+  // its session through the row's own `attach`.
+  const triageDock =
+    triageWaits !== null && isFocused && !gbotsShown && !extensionPanels.active ? (
+      <TriageDock
         waiting={triageWaits}
         appearance={sidebarAppearance}
+        divisions={foldDivisions}
         onOpen={(target, session) => withMachine(target.id, (saved) => void attach(saved, session))}
         onNotice={showNotice}
+        onHeight={setTriageHeight}
+        onSeeAll={() => navigation.navigate('Inbox')}
       />
-    ) : undefined;
+    ) : null;
 
   const renderBlock = ({ item: block }: { item: DrawerBlock }) => (
     <DrawerBlockView
@@ -1563,6 +1664,9 @@ export default function SessionsScreen({ navigation }: Props) {
   );
 
   const moreButtonRef = useRef<ViewInstance | null>(null);
+  // The header buttons without room in the band now, and those the open app menu lists: it keeps its rows while open.
+  const overflowKeysRef = useRef<readonly string[]>([]);
+  const [appMenuKeys, setAppMenuKeys] = useState<readonly string[]>([]);
   const contentTop = useContentTop();
   // The session list reaches under the iPhone Duo's side bar, its rows keep clear of it.
   const listEdges = useScrollToBarEdges(styles.listContent);
@@ -1570,7 +1674,7 @@ export default function SessionsScreen({ navigation }: Props) {
   // below it; its last row and the toast stay above the bar.
   const listEnd = useSessionsListEnd();
   const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
-  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 }), []);
+  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + triageHeight }), [triageHeight]);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
     overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
@@ -1598,6 +1702,7 @@ export default function SessionsScreen({ navigation }: Props) {
       <PlusGlyph size={22} color={sidebarAppearance.foreground} />
     </Pressable>
   );
+  const newButton = gbotsShown ? newGbotButton : newSessionButton;
   // A GBot's other chats: the ordinary session row (a tap opens it, a long press gives its usual menu).
   const renderGbotChat = (chat: GbotChatItem) => (
     <SessionRow
@@ -1636,11 +1741,11 @@ export default function SessionsScreen({ navigation }: Props) {
       accessibilityLabel={DuoChromeCopy.more}
       style={styles.headerButton}
       // In the iPhone Duo's status band the menu opens below this button.
-      onPress={() =>
-        headerPlacement.kind === 'top'
-          ? setOverlay({ kind: 'appMenu' })
-          : measureInWindow(moreButtonRef, (anchor) => setOverlay({ kind: 'appMenu', anchor }))
-      }
+      onPress={() => {
+        setAppMenuKeys(overflowKeysRef.current);
+        if (headerPlacement.kind === 'top') setOverlay({ kind: 'appMenu' });
+        else measureInWindow(moreButtonRef, (anchor) => setOverlay({ kind: 'appMenu', anchor }));
+      }}
     >
       <MenuGlyph size={20} color={sidebarAppearance.foreground} />
     </Pressable>
@@ -1652,6 +1757,12 @@ export default function SessionsScreen({ navigation }: Props) {
   });
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
+  // The share picker's "New chat in…" starts its chat through this screen (sessions-screen/newChatOpener.ts).
+  const openNewChatRef = useRef(menus.openNewChatFor);
+  useEffect(() => {
+    openNewChatRef.current = menus.openNewChatFor;
+  });
+  useEffect(() => setNewChatOpener((place, request) => openNewChatRef.current(place, request)), []);
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;
@@ -1718,6 +1829,51 @@ export default function SessionsScreen({ navigation }: Props) {
     machine,
   ]);
   useRailButtons(railButtons, sidebarAppearance.background, inRail && isFocused);
+  // The status band's row: the title gives way first, then the bell and New session move into the menu, to leave the
+  // menu room beside the items that keep their place. The buttons may reach the band's end, past the row's padding.
+  const inBand = headerPlacement.kind === 'band';
+  const wallSwitchShown = wallOffered && !inRail && !gbotsShown;
+  const modeButtons = extensionPanels.modeButtons(styles.headerButton, sidebarAppearance.foreground);
+  const [updateWidth, setUpdateWidth] = useState(0);
+  const [mainPillWidth, setMainPillWidth] = useState(0);
+  const withGap = (width: number): number => (width > 0 ? width + HEADER_GAP : 0);
+  const widthBesidePill =
+    withGap(updateWidth) +
+    withGap(wallSwitchShown ? WALL_SWITCH_WIDTH : 0) +
+    Children.count(modeButtons) * (HEADER_BAND_BUTTONS.size + HEADER_BAND_BUTTONS.gap);
+  const keptWidth = widthBesidePill + withGap(mainPillWidth);
+  const buttonsRoom = inBand ? headerPlacement.frame.width - BAND_ROW_PADDING - HEADER_GAP - keptWidth : 0;
+  // The computer pill gets what the menu leaves in a row without a title, so a long name is cut off earlier there. This
+  // never counts the pill's own measured width: the two would chase each other.
+  const mainPillRoom = inBand
+    ? headerPlacement.frame.width - BAND_ROW_PADDING - widthBesidePill - HEADER_GAP - HEADER_BAND_BUTTONS.size
+    : undefined;
+  // Where not even the menu fits beside a title without width, the title's gap goes too.
+  const titleShown = !inBand || buttonsRoom >= HEADER_BAND_BUTTONS.size;
+  // The side bar's entries as the band has them: the list/tiles switch keeps its own place there, and in the menu the
+  // bell's row says its count in words, for the count bubble would cover an icon of that size.
+  const bandButtons = useMemo<RailButtons>(() => {
+    const bell = (size: number) => <BellGlyph size={size} color={sidebarAppearance.foreground} />;
+    const entries = railButtons.entries
+      .filter((entry) => entry.key !== 'wallList' && entry.key !== 'wallTiles')
+      .map((entry) => (entry.key === 'notifications' ? { ...entry, icon: bell } : entry));
+    return { ...railButtons, entries };
+  }, [railButtons, sidebarAppearance.foreground]);
+  const bandOverflow = useBandOverflow(bandButtons, buttonsRoom, HEADER_BAND_BUTTONS, inBand);
+  useLayoutEffect(() => {
+    overflowKeysRef.current = bandOverflow.menu.map((entry) => entry.key);
+  }, [bandOverflow]);
+  // With less room than its first letter and "…" take, the title's word goes, so no sliver of a letter stands there.
+  // Its space stays: the buttons keep their place and its long press works. Not measured yet, the word waits too.
+  const headerTitle = gbotsShown ? 'GBots' : 'Ghostex';
+  const shortTitleRef = useRef<ViewInstance | null>(null);
+  const [shortTitleWidth, setShortTitleWidth] = useState(0);
+  const onShortTitleLayout = useReportedWidth(shortTitleRef, inBand, 0, setShortTitleWidth);
+  const buttonsInRow = bandButtons.entries.length - bandOverflow.menu.length;
+  const bandTitleRoom =
+    buttonsRoom + HEADER_GAP - BAND_ROW_PADDING - buttonsInRow * (HEADER_BAND_BUTTONS.size + HEADER_BAND_BUTTONS.gap);
+  const titleWordShown = !inBand || (shortTitleWidth > 0 && bandTitleRoom >= shortTitleWidth);
+  const appMenuOverflow = inBand ? bandButtons.entries.filter((entry) => appMenuKeys.includes(entry.key)) : [];
   const hasScreenArt = useHasScreenArtBackdrop(sidebarAppearance.light);
 
   return (
@@ -1743,40 +1899,65 @@ export default function SessionsScreen({ navigation }: Props) {
         ]}
       >
         {hasScreenArt ? null : <HeaderBackdrop baseColor={sidebarAppearance.background} />}
+        {inBand ? (
+          <View
+            ref={shortTitleRef}
+            onLayout={onShortTitleLayout}
+            style={styles.shortTitle}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Text style={styles.title} numberOfLines={1}>
+              {`${headerTitle.slice(0, 1)}…`}
+            </Text>
+          </View>
+        ) : null}
         {/*
           Manual refresh is pull-to-refresh on the list below, so the title has
           the header row's leading space to itself. Long-pressing it opens the
           selected machine's menu, the same menu a long press on its tab opens.
         */}
-        <Pressable
-          accessibilityRole="header"
-          accessibilityHint="Touch and hold for the machine menu"
-          onLongPress={() => {
-            if (machine === null) return;
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-            setOverlay({ kind: 'machineMenu', ctx: { machine } });
-          }}
-          style={styles.titlePressable}
-        >
-          <Text style={[styles.title, { color: sidebarAppearance.foreground }]}>
-            {gbotsShown ? 'GBots' : 'Ghostex'}
-          </Text>
-        </Pressable>
+        {titleShown ? (
+          <Pressable
+            accessibilityRole="header"
+            accessibilityLabel={headerTitle}
+            accessibilityHint="Touch and hold for the machine menu"
+            onLongPress={() => {
+              if (machine === null) return;
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              setOverlay({ kind: 'machineMenu', ctx: { machine } });
+            }}
+            style={styles.titlePressable}
+          >
+            {/* Beside Live Activities the status band has little room for the title: cut off there, never wrapped. */}
+            {titleWordShown ? (
+              <Text
+                style={[styles.title, { color: sidebarAppearance.foreground }]}
+                numberOfLines={headerPlacement.kind === 'band' ? 1 : undefined}
+              >
+                {headerTitle}
+              </Text>
+            ) : null}
+          </Pressable>
+        ) : null}
         {gbotsShown && !inRail ? (
           <GbotsMainPill
             status={gbotsMain.status}
             run={gbotsMain.run}
             onShowMain={(machineId) => selectMachine(machineId)}
+            onWidth={inBand ? setMainPillWidth : undefined}
+            room={mainPillRoom}
           />
         ) : null}
-        {wallOffered && !inRail && !gbotsShown ? (
+        {wallSwitchShown ? (
           <WallSwitch view={sessionListView} appearance={sidebarAppearance} onChange={chooseListView} />
         ) : null}
         {/* Shown only while there is an update to take, in the side bar's poses too (CDXC:Updates 2026-11-12). */}
-        <UpdateButton />
-        {extensionPanels.modeButtons(styles.headerButton, sidebarAppearance.foreground)}
-        {inRail ? null : gbotsShown ? newGbotButton : newSessionButton}
-        {inRail ? null : bellButton}
+        <UpdateButton onWidth={inBand ? setUpdateWidth : undefined} />
+        {modeButtons}
+        {inRail || !bandOverflow.shows(gbotsShown ? 'newGbot' : 'newSession') ? null : newButton}
+        {inRail || !bandOverflow.shows('notifications') ? null : bellButton}
         {inRail ? null : moreButton}
       </View>
       {tabsShown ? (
@@ -1990,22 +2171,36 @@ export default function SessionsScreen({ navigation }: Props) {
         <ConfirmDialog
           visible
           title={
-            chiefConfirm.changeAgent ? CHIEF_CHANGE_AGENT_TITLE : `Start a new chat with ${CHIEF_NAME}?`
+            chiefConfirm.working === true
+              ? CHIEF_WORKING_TITLE
+              : chiefConfirm.changeAgent ? CHIEF_CHANGE_AGENT_TITLE : `Start a new chat with ${CHIEF_NAME}?`
           }
           body={
-            chiefConfirm.changeAgent
+            chiefConfirm.working === true
+              ? CHIEF_WORKING_BODY
+              : chiefConfirm.changeAgent
               ? CHIEF_CHANGE_AGENT_BODY
               : `This chat stays under ${CHIEF_NAME} as an earlier chat. Its goal, memory and threads carry over to the new one.`
           }
-          confirmLabel={chiefConfirm.changeAgent ? 'Change Agent' : 'New Chat'}
-          checkbox={{
-            label: "Don't ask again",
-            checked: chiefConfirm.dontAskAgain,
-            onToggle: () =>
-              setChiefConfirm((current) =>
-                current === null ? null : { ...current, dontAskAgain: !current.dontAskAgain },
-              ),
-          }}
+          confirmLabel={
+            chiefConfirm.working === true
+              ? CHIEF_WORKING_CONFIRM
+              : chiefConfirm.changeAgent
+                ? 'Change Agent'
+                : 'New Chat'
+          }
+          checkbox={
+            chiefConfirm.working === true
+              ? undefined
+              : {
+                  label: "Don't ask again",
+                  checked: chiefConfirm.dontAskAgain,
+                  onToggle: () =>
+                    setChiefConfirm((current) =>
+                      current === null ? null : { ...current, dontAskAgain: !current.dontAskAgain },
+                    ),
+                }
+          }
           onConfirm={() => answerChiefConfirm(true)}
           onCancel={() => answerChiefConfirm(false)}
         />
@@ -2062,7 +2257,6 @@ export default function SessionsScreen({ navigation }: Props) {
                     style: [styles.list, listEdges.scroll],
                     contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
                     refreshControl: listRefreshControl,
-                    ListHeaderComponent: triageHeader,
                     ListFooterComponent: listFooter,
                   }
                 : null
@@ -2074,12 +2268,7 @@ export default function SessionsScreen({ navigation }: Props) {
               style: [styles.list, listEdges.scroll],
               contentContainerStyle: [styles.listContent, listEdges.content, listBottom],
               refreshControl: listRefreshControl,
-              ListHeaderComponent: (
-                <>
-                  {triageHeader}
-                  {extensionPanels.sections('projectsTop')}
-                </>
-              ),
+              ListHeaderComponent: <>{extensionPanels.sections('projectsTop')}</>,
               ListFooterComponent: (
                 <>
                   {visibleEntries.emptyProjects > 0 ? (
@@ -2106,8 +2295,9 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} bottom={BOTTOM_BAR_OVER_LIST + 8} />
+        <NoticeToast notice={notice} bottom={BOTTOM_BAR_OVER_LIST + 8 + triageHeight} />
       </SpaceSwipe>
+      {triageDock}
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.
@@ -2235,6 +2425,25 @@ export default function SessionsScreen({ navigation }: Props) {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
         }}
+        onOpenFile={(file) => {
+          setSessionSearch(null);
+          if (file.entryPath === null) {
+            // In one of the project's extra folders, which Files does not list: opened as a chat link to it is.
+            openComputerFile(navigation, file.machineId, file.path, {
+              projectId: file.projectId,
+              notify: (message, error, title) =>
+                showNotice({ message, error, ...(title !== undefined ? { title } : {}) }),
+            });
+            return;
+          }
+          // Its size and its page link come from the computer first, so the tap is answered meanwhile.
+          showNotice({ message: DocsCopy.opening, error: false, lasting: true });
+          void openProjectFile(navigation, { ...file, entryPath: file.entryPath, size: null }).then(
+            () => setNotice((current) => (current?.lasting === true ? null : current)),
+            (error: unknown) =>
+              showNotice({ title: DocsCopy.openFailed, message: failureMessage(error), error: true }),
+          );
+        }}
         onClose={() => setSessionSearch(null)}
       />
 
@@ -2257,6 +2466,7 @@ export default function SessionsScreen({ navigation }: Props) {
         inventoriesByMachineId={inventoriesByMachineId}
         sidebarAppearance={sidebarAppearance}
         appMenuAnchor={appMenuAnchor}
+        appMenuOverflow={appMenuOverflow}
         setTransientStatus={setTransientStatus}
         setProgress={setProgress}
         phoneBoxStart={phoneBoxStart}

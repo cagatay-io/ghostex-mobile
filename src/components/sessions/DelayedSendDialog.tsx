@@ -22,6 +22,8 @@ import KeyboardAwareScrollView from '../common/keyboard/KeyboardAwareScrollView'
 import { SwitchRow } from '../common/SwitchRow';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
 import { formatDeadlineCountdown, remainingMsUntil, useNowTick } from './timerCountdown';
+import SheetBackdrop from '../common/SheetBackdrop';
+import { DialogButton, DialogButtonPair } from '../common/dialog/DialogParts';
 
 /** After a delay uses whole minutes; Specific time can leave a partial minute. */
 export const DELAYED_SEND_MIN_DELAY_MS = 60_000;
@@ -201,8 +203,9 @@ export default function DelayedSendDialog({
       onRequestClose={pickerOpen ? () => setPickerOpen(false) : onCancel}
     >
       <KeyboardAvoidingContainer safeAreaTop style={styles.keyboardFill}>
-        <Pressable style={[styles.backdrop, placement.style]} onPress={onCancel}>
-          <Pressable style={styles.card} onLayout={placement.onCardLayout} onPress={(event) => event.stopPropagation()}>
+        <View style={[styles.backdrop, placement.style]}>
+          <SheetBackdrop onPress={onCancel} hasCloseButton />
+          <View style={styles.card} onLayout={placement.onCardLayout}>
             <KeyboardAwareScrollView contentContainerStyle={styles.cardContent}>
               <Text style={styles.title}>Session Automations</Text>
               <Text style={styles.body}>Configure automations for this agent session.</Text>
@@ -373,26 +376,13 @@ export default function DelayedSendDialog({
                   </View>
                 ) : null}
               </View>
-              <View style={styles.buttonRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
-                  onPress={onCancel}
-                >
-                  <Text style={styles.cancelLabel}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!canSave}
-                  style={[styles.primaryButton, !canSave ? styles.buttonDisabled : null]}
-                  onPress={() => void saveChanges()}
-                >
-                  <Text style={styles.primaryLabel}>Save changes</Text>
-                </Pressable>
-              </View>
+              <DialogButtonPair>
+                <DialogButton label="Cancel" kind="neutral" onPress={onCancel} />
+                <DialogButton label="Save changes" kind="primary" disabled={!canSave} onPress={() => void saveChanges()} />
+              </DialogButtonPair>
             </KeyboardAwareScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingContainer>
       <DateTimeWheelSheet
         inline
@@ -572,39 +562,5 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   dateTimeValue: {
     color: appearance.foreground,
     fontSize: 15,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    marginTop: 16,
-    gap: 8,
-  },
-  primaryButton: {
-    flex: 1,
-    borderRadius: 8,
-    backgroundColor: appearance.primaryFill,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  primaryLabel: {
-    color: appearance.foreground,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  cancelButton: {
-    flex: 1,
-    borderRadius: 8,
-    backgroundColor: appearance.neutralFill,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  cancelButtonPressed: {
-    backgroundColor: appearance.neutralFillPressed,
-  },
-  cancelLabel: {
-    color: appearance.foreground,
-    fontSize: 14,
   },
 });

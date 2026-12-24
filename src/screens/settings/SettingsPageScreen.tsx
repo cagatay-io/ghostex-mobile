@@ -9,6 +9,7 @@ import AllowedFoldersPage from './AllowedFoldersPage';
 import AutopilotPage from './AutopilotPage';
 import BackgroundModelPage from './BackgroundModelPage';
 import MediaGenPage from './MediaGenPage';
+import PastRecordingsPage from './PastRecordingsPage';
 import PermissionsPage from './PermissionsPage';
 import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
@@ -21,6 +22,7 @@ import SoundPickerPage from './SoundPickerPage';
 import KeyboardPage from './KeyboardPage';
 import NotificationsPage from './NotificationsPage';
 import LiveActivityPage from './LiveActivityPage';
+import MacPermissionsPage from './MacPermissionsPage';
 import LicencesPage from './LicencesPage';
 import PrivacyAnalyticsPage from './PrivacyAnalyticsPage';
 import { SETTINGS_PAGES, type SettingsPageId } from './pages';
@@ -28,7 +30,6 @@ import ReadAloudVoicePage from './ReadAloudVoicePage';
 import { SettingsColumnsFrame } from './SettingsColumns';
 import { SettingsPageBadge, SettingsPageIntro } from './SettingsControls';
 import SessionsListPage from './SessionsListPage';
-import ShortRepliesPage from './ShortRepliesPage';
 import SyncPage from './SyncPage';
 import TerminalPage from './TerminalPage';
 import { SettingsPageBoundary } from './SectionBoundary';
@@ -91,8 +92,6 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <TerminalPage />;
     case 'keyboard':
       return <KeyboardPage />;
-    case 'shortReplies':
-      return <ShortRepliesPage />;
     case 'notifications':
       return <NotificationsPage />;
     case 'liveActivity':
@@ -109,6 +108,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <CoordinatorsPage />;
     case 'permissions':
       return <PermissionsPage />;
+    case 'macPermissions':
+      return <MacPermissionsPage />;
     case 'autopilot':
       return <AutopilotPage />;
     case 'agentsHub':
@@ -127,6 +128,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ReadAloudVoicePage />;
     case 'dictateLanguage':
       return <DictateLanguagePage />;
+    case 'pastRecordings':
+      return <PastRecordingsPage />;
     case 'allowedFolders':
       return <AllowedFoldersPage />;
     case 'finishedSound':

@@ -121,7 +121,7 @@
     },
     "export": {
       "icon": "file-export",
-      "label": "Handoff / Export"
+      "label": "Export"
     },
     "files": {
       "icon": "folder",
@@ -709,6 +709,9 @@
         "row": "projectActions"
       },
       {
+        "row": "renameProject"
+      },
+      {
         "rows": [
           {
             "row": "copyPath"
@@ -760,6 +763,9 @@
       },
       {
         "row": "closeInactive"
+      },
+      {
+        "row": "closeProject"
       }
     ],
     "phoneRow": [

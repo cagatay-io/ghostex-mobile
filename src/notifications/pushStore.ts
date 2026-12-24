@@ -12,7 +12,8 @@
  * no registration, counts as one whose pushes the app does not count on (Settings says so) and is looked at again at
  * the next occasion, while a removal of the token still goes to it. One that lists only the first cannot send through
  * Apple and is asked to remove what it holds, also while it is hidden, the permission is missing or Apple gives no
- * token; it counts the same way. A hidden computer that still holds the registration of an app version from before
+ * token; it counts the same way, and the app remembers it as too old (`noteOlderPush`), for the card that asks to
+ * update it. A hidden computer that still holds the registration of an app version from before
  * Apple's token gets the new one once in its place. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
  * nor what the computer before confirmed, and is registered anew, a hidden one once it is shown again.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
@@ -22,6 +23,10 @@
  * route are not asked again until the app starts again, the token changes or their link shows that this is over;
  * only the second is known to hold no token. When the person removes a computer, the screen that removes it first asks it to remove this phone's token
  * (`unregisterBeforeRemoval`, bounded by `REMOVAL_WAIT_MS` in `pushToken.ts`), before its link is closed.
+ *
+ * On Android the token is the phone's Expo push token and goes to every enabled computer that lists
+ * `pushNotifications`, with its notification channels where the computer lists `pushChannels`; Apple, `pushRelayAlerts`
+ * and the keys play no part there (`PUSH_SERVICE`).
  *
  * Background pushes are taken from when this module loads: iOS can start the app in the background for a push,
  * and then no screen is mounted and `initPushNotifications` does not run. The run brings the Live Activity and
@@ -38,9 +43,17 @@ import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStor
 import { useSettingsStore } from '../settings/store';
 import { ensureSettingsSyncLoaded } from '../settingsSync/settingsSync';
 import { handleBackgroundPush } from './backgroundPush';
-import { pushAccepted, recordPushShownByIos, setPushSplitSupported, useAttentionFeedStore } from './feedStore';
+import {
+  noteOlderPush,
+  pushAccepted,
+  recordPushShownByIos,
+  setPushSplitSupported,
+  useAttentionFeedStore,
+} from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
+  alertChannels,
+  ensureAlertChannels,
   expoPermission,
   forgetPairingKey,
   handleBackgroundPushes,
@@ -48,6 +61,7 @@ import {
   NOTIFICATIONS_SUPPORTED,
   obtainDeviceToken,
   pairingKey,
+  PUSH_SERVICE,
   watchPushToken,
 } from './notificationCentre';
 import { PUSH_NOTIFICATIONS_CAPABILITY, PUSH_RELAY_ALERTS_CAPABILITY, REGISTER_PUSH_TOKEN_METHOD } from './pushMessage';
@@ -114,6 +128,16 @@ function offersSounds(machineId: string): boolean {
   return chatMachineLink(machine).capabilities()?.includes(PUSH_SOUNDS_CAPABILITY) ?? false;
 }
 
+/** gxserver's capability for `channels` (an Android phone's notification channels) in `/api/registerPushToken`. */
+const PUSH_CHANNELS_CAPABILITY = 'pushChannels';
+
+/** Whether the computer's endpoint lists `pushChannels`; false while its link has settled no endpoint. */
+function offersChannels(machineId: string): boolean {
+  const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
+  if (machine === undefined) return false;
+  return chatMachineLink(machine).capabilities()?.includes(PUSH_CHANNELS_CAPABILITY) ?? false;
+}
+
 /** The push sound files the Agent finished and Agent needs you sounds chose. */
 function pushSounds(): PushSounds {
   const settings = useSettingsStore.getState().settings;
@@ -132,12 +156,13 @@ function offersSessionNames(machineId: string): boolean {
 
 /**
  * One registration request to a computer's gxserver over its warm link. `current` is the pass's check that the
- * master switch and the token still ask for it: looking up the link's route can take a handshake, so it is checked
- * again once the route is known, and nothing is sent when it no longer holds (`superseded`). A registration built
- * while the link knew nothing of the computer's endpoint is not sent either (`superseded`): the pass that follows
- * builds it by what the computer offers. A registration goes
- * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and `pushRelayAlerts`
- * (`superseded` when the link reads now that it does not: the pass that follows asks for the removal); a removal goes
+ * master switch and the token still ask for it, and that a registration was built by what the computer offers:
+ * looking up the link's route can take a handshake, so it is checked again once the route is known, and nothing is
+ * sent when it no longer holds (`superseded`), to no computer and from neither phone: the pass that follows builds
+ * the registration anew. A registration goes
+ * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and, for an iPhone,
+ * `pushRelayAlerts` (`superseded` when the link reads now that it does not: the pass that follows asks for the
+ * removal); a removal goes
  * to any, since an earlier registration may still be there. Any saved computer can be asked, a hidden one as well:
  * whom a pass asks is `pushToken.ts`'s to say.
  */
@@ -149,7 +174,6 @@ async function sendPushToken(
   const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
   if (machine === undefined) return 'unreachable';
   const link = chatMachineLink(machine);
-  const offersKnownBefore = offersPush(machineId) !== null;
   const route = await link.route();
   if (route === 'legacy') return 'legacy';
   if (route !== 'socket') return 'unreachable';
@@ -159,7 +183,8 @@ async function sendPushToken(
     const offers = offersPush(machineId);
     if (offers === null) return 'unreachable';
     if (!offers) return 'noPush';
-    if (!offersKnownBefore || offersRelay(machineId) !== true) return 'superseded';
+    // Only the iPhone's needs the relay: Android's goes through Expo, which every computer that offers push takes.
+    if (PUSH_SERVICE === 'apple' && offersRelay(machineId) !== true) return 'superseded';
   }
   let answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
   if (
@@ -199,7 +224,14 @@ async function sendPushToken(
 }
 
 const registration = new PushTokenRegistration({
-  permission: () => expoPermission.current(),
+  service: PUSH_SERVICE,
+  permission: async () => {
+    // Every registration pass asks for the permission first: Android's channels it names exist by then.
+    await ensureAlertChannels().catch(() => {
+      logAppEvent('Notifications: Android did not make the alert channels; tried again at the next occasion');
+    });
+    return expoPermission.current();
+  },
   settings: () => useSettingsStore.getState().settings.notifications,
   obtainToken: () => obtainDeviceToken(startTimer),
   pairingKey,
@@ -221,6 +253,8 @@ const registration = new PushTokenRegistration({
   offersAlertChoices,
   offersSounds,
   sounds: pushSounds,
+  offersChannels,
+  channels: alertChannels,
   offersSeparateNeedsYou,
   sessionNames: () => useSettingsStore.getState().settings.liveActivitySessionNames,
   hideProjectNames: () => useSettingsStore.getState().settings.hideProjectNames,
@@ -231,8 +265,8 @@ const registration = new PushTokenRegistration({
     if (machine !== undefined) void chatMachineLink(machine).route();
   },
   accepted: pushAccepted,
-  acceptedBefore: (machineId) => useAttentionFeedStore.getState().pushComputers?.includes(machineId) ?? null,
   splitSupported: setPushSplitSupported,
+  acceptedBefore: (machineId) => useAttentionFeedStore.getState().pushComputers?.includes(machineId) ?? null,
   log: logAppEvent,
   startTimer,
   inFront: () => AppState.currentState === 'active',
@@ -284,7 +318,7 @@ export function useRemovalAsksComputer(): boolean {
 /**
  * The person removes computer `machineId`; call it while its saved record and link still exist, before the link is
  * closed. Asks the computer to remove this phone's push token (when `removalAsksComputer`) and resolves with its
- * answer or after the removal's wait at the latest; never throws. iOS only; on Android it resolves at once.
+ * answer or after the removal's wait at the latest; never throws.
  */
 export async function unregisterBeforeRemoval(machineId: string): Promise<void> {
   if (!NOTIFICATIONS_SUPPORTED) return;
@@ -341,6 +375,8 @@ export function initPushNotifications(): void {
       .join('\n');
   let computers = enabledIds();
   const pairingChanged = (id: string): void => {
+    // What the computer before said about its Ghostex says nothing about this one.
+    noteOlderPush(id, false);
     const machine = useMachinesStore.getState().machines.find((entry) => entry.id === id);
     if (machine !== undefined) registration.pairingChanged({ id, label: machineDisplayLabel(machine) });
   };
@@ -367,7 +403,11 @@ export function initPushNotifications(): void {
     if (next === 'active') sync();
   });
   // A link's handshake settles what its computer offers (also after Ghostex there was updated): a pass registers by
-  // it now instead of at the next occasion, so a computer that takes separate choices gets them.
-  onChatLinkHandshake(() => sync());
+  // it now instead of at the next occasion, so a computer that takes separate choices gets them. It also says whether
+  // that Ghostex is too old to push through Apple.
+  onChatLinkHandshake((machine, capabilities) => {
+    noteOlderPush(machine.id, !capabilities.includes(PUSH_RELAY_ALERTS_CAPABILITY));
+    sync();
+  });
   sync();
 }

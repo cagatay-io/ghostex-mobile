@@ -43,6 +43,7 @@ import { CountBadge } from '../../../components/common/CountBadge';
 import {
   consumePendingAskDetails,
   hasPendingAskDetails,
+  pendingAskItem,
   subscribeOpenAskDetails,
 } from '../../../notifications/pendingAskDetails';
 import { attachSessionKey } from '../../../terminal/sessions';
@@ -93,7 +94,6 @@ import {
   snoozeChoiceSpoken,
   isClearLabel,
   openWorkReply,
-  rowMarkdown,
   workMenuRows,
 } from './workItemParts';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
@@ -106,16 +106,18 @@ import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import {
+  dockStatuses,
+  reviewColor,
   StatusActionButton,
   StatusAvailabilityPill,
   StatusCount,
-  StatusDetailsFold,
   StatusDetailsBox,
+  StatusDetailsFold,
   StatusesSection,
-  SuggestionFoot,
-  dockStatuses,
-  StatusRowMark,
   statusRowInFinished,
+  StatusRowMark,
+  SuggestionFoot,
+  WhatToCheck,
 } from './InboxStatuses';
 import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
 import {
@@ -128,6 +130,7 @@ import {
 } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
+import { useChatViewSize } from '../chatPlacement';
 import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import {
@@ -269,8 +272,10 @@ const DOCK_MAX_HEIGHT = 420;
 const DOCK_LEAD = 23;
 const DOCK_INSETS = 12 * 2 + 4 * 2 + 8 * 2 + 2;
 
-/** The header bar's height with the surface's borders: what the cap leaves the rows is the rest. */
-const DOCK_HEAD_HEIGHT = 36 + 3;
+/** The header bar's height on one line of standard type; larger type and more lines make it taller. */
+const DOCK_HEAD_HEIGHT = 36;
+/** The surface's borders around the header and the rows: what the cap leaves the rows is the rest of both. */
+const DOCK_BORDERS = 3;
 /** The least room the rows keep under the bar when the cap is tight: about one closed row. */
 const DOCK_MIN_ROWS = 44;
 
@@ -511,9 +516,11 @@ export function WorkDock({
   useEffect(() => subscribeOpenAskDetails(() => setPendingDetailsTick((n) => n + 1)), []);
   useEffect(() => {
     if (dockSessionKey === null || sheetKey !== null || !hasPendingAskDetails(dockSessionKey)) return;
+    const item = pendingAskItem();
     const askRow = rows.find((row) => {
       const rowKind = str(row, 'kind');
       return (
+        (item === null || str(row, 'key') === item) &&
         (rowKind === 'ask' || rowKind === 'question') &&
         !isTrue(row, 'settled') &&
         (isTrue(row, 'details') || str(row, 'body').trim().length > 0)
@@ -579,6 +586,8 @@ export function WorkDock({
   // Catch up stays in the Inbox bar (Q1146 A).
   const catchUpButton = dockCatchUpButton(document);
   const [headMenu, setHeadMenu] = useState(false);
+  // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
+  const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
@@ -657,7 +666,7 @@ export function WorkDock({
     shownCollapsed.current = null;
     return null;
   }
-  // With nothing docked the bar is one line: no chevron, nothing to open.
+  // With nothing docked the bar has no chevron and nothing to open.
   const collapsible =
     rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = dockHiddenOverride?.toggle.target ?? coreHidden;
@@ -707,6 +716,20 @@ export function WorkDock({
   const listRows = heldPings.rows;
   const hidden = Math.max(0, listRows.length - limit);
   const shown = all && hidden > 0 ? listRows : listRows.slice(0, limit);
+  const unfoldInbox = () => {
+    if (!collapsed) return;
+    if (errorShown) setErrorPeek(true);
+    if (typing) setPeek(true);
+    if (hiddenInCore) setOptimisticDockHidden(false);
+  };
+  /** The header's "to review" count: opens the Inbox with Review unfolded. */
+  const openReview = () => {
+    unfoldInbox();
+    const section = statusSections.find((entry) => str(entry, 'id') === 'review');
+    if (section !== undefined && isTrue(section, 'folded')) {
+      dispatch({ type: 'inboxStatuses', op: 'unfold', section: 'review' } as never);
+    }
+  };
   /**
    * The header's blocked count: opens the Inbox, not the Work sheet. One blocked row opens as a
    * tap on it does (its sheet, or its page, form or thread); with more, the list scrolls to the
@@ -718,11 +741,7 @@ export function WorkDock({
    * `native_chat/inbox_blocked.rs`. The needs you and in progress counts still open the Work sheet.
    */
   const openBlocked = () => {
-    if (collapsed) {
-      if (errorShown) setErrorPeek(true);
-      if (typing) setPeek(true);
-      if (hiddenInCore) setOptimisticDockHidden(false);
-    }
+    unfoldInbox();
     const blocked = rows.filter((row) => str(row, 'status') === 'blocked' && !isTrue(row, 'settled'));
     if (blocked.length === 1) {
       const only = blocked[0];
@@ -760,16 +779,22 @@ export function WorkDock({
               rows={rows}
               board={board}
               pingCount={dockPingCount(document)}
+              reviewCount={dockReviewCount(document)}
               status={status}
               working={document.workingCard?.working === true}
               collapsible={collapsible}
               open={!collapsed}
               onOpenGroup={(group) =>
-                group === 'blocked' ? openBlocked() : dispatch({ type: 'showCoordinatorBoardGroup', group } as never)
+                group === 'blocked'
+                  ? openBlocked()
+                  : group === 'review'
+                    ? openReview()
+                    : dispatch({ type: 'showCoordinatorBoardGroup', group } as never)
               }
               catchUp={catchUpButton}
               onCatchUp={(command) => dispatch(command as never)}
               onMore={clearInbox !== null ? () => setHeadMenu(true) : undefined}
+              onHeight={setHeadHeight}
               onOpenWork={
                 onOpenWork ?? (() => dispatch({ type: 'showCoordinatorBoardGroup', group: 'needs' } as never))
               }
@@ -797,7 +822,7 @@ export function WorkDock({
                     maxHeight:
                       maxHeight === undefined
                         ? DOCK_MAX_HEIGHT
-                        : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - DOCK_HEAD_HEIGHT)),
+                        : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS)),
                   }}
                   ref={dockScroll}
                   contentContainerStyle={styles.dockRows}
@@ -829,7 +854,7 @@ export function WorkDock({
                         <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
                       );
                       // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
-                      // Seen on a page, Not needed on a to-do, All seen on a group, Dismiss on a question.
+                      // Seen on a page, All seen on a group, Dismiss on the rest.
                       const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
                       return (
                         <View
@@ -1154,6 +1179,15 @@ const HEADER_GROUPS: { id: string; status: string; one: string; many: string }[]
   { id: 'moving', status: 'moving', one: 'in progress', many: 'in progress' },
 ];
 
+/**
+ * How many items wait in Review, after the pings.
+ *
+ * CDXC:Coordinators 2026-12-24 DECISION: User (Q2483), of the closed bar: "show count". While the Inbox is folded the
+ * bar says how many are left to review (gx-chat-core `inbox_review::bar`); what is finished is still not counted.
+ * Same as the desktop's `work_dock_header`.
+ */
+const REVIEW_GROUP = { id: 'review', status: 'review', one: 'to review', many: 'to review' };
+
 /** The dock's rows (gx-chat-core `workDock.rows`). */
 function dockRows(document: ChatDocument | null): JsonRecord[] {
   return arr(obj(document?.workDock)?.rows)
@@ -1215,6 +1249,12 @@ function dockCounts(
           : 0;
     return { group, count };
   }).filter((entry) => entry.count > 0);
+}
+
+/** How many items wait in Review; 0 from a core or a computer that has no Review. */
+function dockReviewCount(document: ChatDocument | null): number {
+  const count = obj(obj(document?.workDock)?.reviewBar)?.count;
+  return typeof count === 'number' ? count : 0;
 }
 
 /** The core's pink number for a chat with no board, `null` from a core that predates it. */
@@ -1357,6 +1397,7 @@ function DockHeader({
   board,
   statusCount = 0,
   pingCount = null,
+  reviewCount = 0,
   status,
   working,
   collapsible,
@@ -1365,6 +1406,7 @@ function DockHeader({
   onOpenWork,
   onToggle,
   onMore,
+  onHeight,
   catchUp = null,
   onCatchUp,
 }: {
@@ -1374,6 +1416,8 @@ function DockHeader({
   statusCount?: number;
   /** The pings that count (`workDock.pingCount`): the pink number on a chat with no board. */
   pingCount?: number | null;
+  /** The items that wait in Review (`workDock.reviewBar.count`). */
+  reviewCount?: number;
   status: WorkingCardValue | null;
   /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
   working: boolean;
@@ -1384,13 +1428,21 @@ function DockHeader({
   onToggle: () => void;
   /** Hold the Inbox bar for Clear Inbox when available. */
   onMore?: (() => void) | undefined;
+  /** Told the bar's height each time it is laid out at another one. */
+  onHeight: (height: number) => void;
   /** The Catch up ▶ (`workDock.catchUpButton`), there whether the Inbox is open or folded. */
   catchUp?: JsonRecord | null;
   onCatchUp?: (command: JsonRecord) => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const { width } = useWindowDimensions();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // The chat's own width in a split. One of the iPhone Duo's panes knows it. Two tabs side by side do not, but they
+  // meet in the middle of the window, so there a bar in half the window or less tells it.
+  const viewWidth = useChatViewSize().width;
+  const [barWidth, setBarWidth] = useState<number | null>(null);
+  const besideBar = 2 * (styles.dockColumn.paddingHorizontal + styles.dockSurface.borderWidth);
+  const width = barWidth !== null && barWidth + besideBar <= windowWidth / 2 + 1 ? barWidth + besideBar : viewWidth;
   const awayFromBottom = useTranscriptBottomStore((store) => store.awayFromBottom);
   const jumpToBottom = useTranscriptBottomStore((store) => store.jumpToBottom);
   // CDXC:Coordinators 2026-12-08 DECISION: User, of the Inbox bar overflowing on the phone and
@@ -1407,6 +1459,9 @@ function DockHeader({
   // the bar's width with room kept for a long "Worked for" line, never the status's own words, so
   // nothing on the right moves as the status changes.
   const allCounts = open ? [] : dockCounts(rows, board, pingCount);
+  if (!open && reviewCount > 0) {
+    allCounts.splice(allCounts[0]?.group.id === 'needs' ? 1 : 0, 0, { group: REVIEW_GROUP, count: reviewCount });
+  }
   // CDXC:Coordinators 2026-12-16 DECISION: User, of the gray file icon and its number on the Inbox
   // bar: "remove this 1 status icon and number here pls i dont think we need it". The bar no longer
   // counts the unread statuses (the caller passes none); they still show in the open Inbox. Same as
@@ -1441,9 +1496,16 @@ function DockHeader({
   const counts = allCounts.filter((entry) => showMoving || entry.group.id !== 'moving');
   const shownStatusCount = showStatuses ? allStatuses : 0;
   const jump = !collapsible && awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined;
+  // The room the status keeps beside the keys: its mark and "Idle" at the text size. With less left it stands on a line
+  // of its own. Never the status's own words, so the keys stay where they are as it changes.
+  const leastStatus = 24 + 'Idle'.length * 7.4 * fontScale;
   return (
     <Pressable
       accessible={false}
+      onLayout={(event) => {
+        setBarWidth(event.nativeEvent.layout.width);
+        onHeight(event.nativeEvent.layout.height);
+      }}
       onLongPress={onMore}
       onPress={collapsible ? onToggle : jump}
       style={({ pressed }) => [
@@ -1452,10 +1514,13 @@ function DockHeader({
         pressed && (collapsible || jump !== undefined) && { backgroundColor: P.ink(0.055) },
       ]}
     >
-      <View accessibilityLabel={status?.ariaLabel ?? (working ? undefined : 'Idle')} style={styles.dockStatus}>
+      <View
+        accessibilityLabel={status?.ariaLabel ?? (working ? undefined : 'Idle')}
+        style={[styles.dockStatus, { flexBasis: leastStatus }]}
+      >
         {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
       </View>
-      <View style={styles.dockCountsBeside}>
+      <View style={styles.dockKeys}>
         <Pressable
           {...(collapsible
             ? {
@@ -1463,7 +1528,7 @@ function DockHeader({
                 accessibilityLabel: open ? 'Collapse Inbox' : 'Expand Inbox',
                 accessibilityState: { expanded: open },
               }
-            : { accessibilityRole: 'summary' as const })}
+            : { accessibilityRole: 'summary' as const, accessibilityLabel: INBOX_NAME })}
           {...workActions(onMore)}
           onPress={collapsible ? onToggle : (jump ?? onMore)}
           style={styles.inboxTitleSlot}
@@ -1473,16 +1538,31 @@ function DockHeader({
         </Pressable>
         {counts.map(({ group, count }) => {
           const groupTitle =
-            group.id === 'needs' ? ASKS_GROUP_NAME : group.id === 'blocked' ? 'Blocked' : 'In progress';
+            group.id === 'needs'
+              ? ASKS_GROUP_NAME
+              : group.id === 'blocked'
+                ? 'Blocked'
+                : group.id === 'review'
+                  ? 'Review'
+                  : 'In progress';
           const chipLabel = `${count} ${count === 1 ? group.one : group.many}`;
-          // Blocked shows its rows in the Inbox itself (`openBlocked`); the others open the Work sheet.
-          const blockedChip = group.id === 'blocked';
-          return board !== null || blockedChip ? (
+          // Blocked and Review show their rows in the Inbox itself (`openBlocked`, `openReview`); the others open the
+          // Work sheet.
+          const inboxChip = group.id === 'blocked' || group.id === 'review';
+          const marker =
+            group.id === 'review' ? (
+              <Glyph name="eye" size={13} color={reviewColor(P.light)} />
+            ) : (
+              <StatusMarker status={group.status} size={13} />
+            );
+          return board !== null || inboxChip ? (
             <Pressable
               key={group.id}
               accessibilityRole="button"
               accessibilityLabel={
-                blockedChip ? `Show Blocked in ${INBOX_NAME}: ${chipLabel}` : `Open ${groupTitle} in Work: ${chipLabel}`
+                inboxChip
+                  ? `Show ${groupTitle} in ${INBOX_NAME}: ${chipLabel}`
+                  : `Open ${groupTitle} in Work: ${chipLabel}`
               }
               hitSlop={{ top: 6, bottom: 6, left: 3, right: 3 }}
               onPress={(event) => {
@@ -1499,7 +1579,7 @@ function DockHeader({
             >
               {({ pressed }) => (
                 <>
-                  <StatusMarker status={group.status} size={13} />
+                  {marker}
                   <View style={styles.dockCountLabel}>
                     <Text style={styles.dockCountNumber}>{count}</Text>
                     {named ? (
@@ -1513,34 +1593,34 @@ function DockHeader({
             </Pressable>
           ) : (
             <View key={group.id} accessibilityLabel={chipLabel} style={styles.dockCount}>
-              <StatusMarker status={group.status} size={13} />
+              {marker}
               <Text style={styles.dockCountNumber}>{count}</Text>
               {named ? <Text style={styles.dockCountName}>{count === 1 ? group.one : group.many}</Text> : null}
             </View>
           );
         })}
         <StatusCount count={shownStatusCount} named={named && counts.length === 0} />
+        {catchUp !== null && onCatchUp !== undefined ? (
+          <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
+        ) : null}
+        {board !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Work items"
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 4 }}
+            onPress={onOpenWork}
+            style={({ pressed }) => [styles.dockHeadButton, pressed && { backgroundColor: P.neutralFillPressed }]}
+          >
+            <Glyph name="layout-board-split" size={14} color={P.cardMuted} />
+          </Pressable>
+        ) : null}
+        {collapsible ? (
+          <View style={styles.dockHeadButton}>
+            {/* Down while open, up while shut, turning with the dock's fold. */}
+            <FoldChevron open={!open} half size={14} color={P.muted} />
+          </View>
+        ) : null}
       </View>
-      {catchUp !== null && onCatchUp !== undefined ? (
-        <CatchUpButton value={catchUp} dispatch={(command) => onCatchUp(command as unknown as JsonRecord)} />
-      ) : null}
-      {board !== null ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Work items"
-          hitSlop={{ top: 10, bottom: 10, left: 6, right: 4 }}
-          onPress={onOpenWork}
-          style={({ pressed }) => [styles.dockHeadButton, pressed && { backgroundColor: P.neutralFillPressed }]}
-        >
-          <Glyph name="layout-board-split" size={14} color={P.cardMuted} />
-        </Pressable>
-      ) : null}
-      {collapsible ? (
-        <View style={styles.dockHeadButton}>
-          {/* Down while open, up while shut, turning with the dock's fold. */}
-          <FoldChevron open={!open} half size={14} color={P.muted} />
-        </View>
-      ) : null}
     </Pressable>
   );
 }
@@ -1658,7 +1738,7 @@ function DockRow({
   // Why the agent flagged an approval ("Dangerous rm operation …"), on the row itself.
   const note = obj(row.note);
   // `note` is a key the chat core keeps real: its words are masked where drawn.
-  const noteText = useWasmMaskedText(note === null ? '' : str(note, 'text'));
+  const noteText = useWasmMaskedText(note === null ? '' : str(note, 'text'), { chat: true });
   const rawButtons = arr(row.buttons)
     .map(obj)
     .filter((button): button is JsonRecord => button !== null);
@@ -1669,13 +1749,7 @@ function DockRow({
     : rawButtons;
   const reply = obj(row.reply);
   const needs = isTrue(row, 'needs');
-  const menuRows = workMenuRows(
-    row,
-    str(row, 'mention'),
-    chat.state?.composer.text ?? '',
-    rowMarkdown(row, chat.state?.document?.questionForms),
-    str(row, 'reference'),
-  );
+  const menuRows = workMenuRows(row);
   const chips = arr(row.chips)
     .map(obj)
     .filter((chip): chip is JsonRecord => chip !== null);
@@ -1992,6 +2066,7 @@ function DockRow({
                 />
               </View>
             ) : null}
+            <WhatToCheck row={row} dispatch={dispatch} />
             {opened ? (
               statusDetailsOpen ? (
                 <StatusDetailsBox
@@ -3095,8 +3170,17 @@ const useStyles = themedStyles((P) => ({
   whoText: { flexShrink: 1, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   // In the rows' column, as the working card under it (the desktop stack's 768), 8 under the
   // transcript (the desktop stack's own gap, `composer.rs` footer `pt`).
-  dockColumn: { width: '100%', maxWidth: 768, alignSelf: 'center', paddingHorizontal: 12, paddingTop: STACK_GAP },
+  // It and its list shrink where the bar leaves no room for them, before the chat box would leave the screen.
+  dockColumn: {
+    flexShrink: 1,
+    width: '100%',
+    maxWidth: 768,
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+    paddingTop: STACK_GAP,
+  },
   dockSurface: {
+    flexShrink: 1,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: P.inputBorder,
@@ -3118,8 +3202,20 @@ const useStyles = themedStyles((P) => ({
   dockSnoozedMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   dockSnoozedLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
   dockSnoozedRow: { opacity: 0.72 },
-  // The header: the band over the rows while open, as the desktop's (`work_dock_header`).
-  dockHead: { flexDirection: 'row', alignItems: 'center', gap: HEAD_GAP, height: 36, paddingLeft: 12, paddingRight: 6 },
+  // The header: the band over the rows while open, as the desktop's (`work_dock_header`). One line where the keys fit
+  // beside the status, else the status's line with the keys under it.
+  dockHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    columnGap: HEAD_GAP,
+    rowGap: 4,
+    minHeight: DOCK_HEAD_HEIGHT,
+    paddingVertical: 3,
+    paddingLeft: 12,
+    paddingRight: 6,
+  },
   dockHeadOpen: {
     borderBottomWidth: 1,
     borderBottomColor: P.inputBorder,
@@ -3128,7 +3224,23 @@ const useStyles = themedStyles((P) => ({
     borderTopRightRadius: 11,
   },
   dockHeadShut: { borderRadius: 11 },
-  dockCountsBeside: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: HEAD_GAP },
+  // Everything right of the status, wrapped at the right end and kept on the bar's bottom edge, so a status that comes
+  // or goes moves nothing.
+  dockKeys: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    alignSelf: 'flex-end',
+    justifyContent: 'flex-end',
+    columnGap: HEAD_GAP,
+    rowGap: 10,
+    minHeight: 29,
+    maxWidth: '100%',
+    // A thousandth of the room the status leaves: at exactly their own width a rounding rest would wrap the last key.
+    flexGrow: 1,
+    flexShrink: 0,
+  },
   inboxTitleSlot: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3137,7 +3249,14 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: HEAD_CHIP_PAD,
   },
   inboxTitleText: { fontSize: WORKING_VISUAL.fontSize, fontWeight: '600', color: P.foreground },
-  dockStatus: { flex: 1, minWidth: 8, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden' },
+  dockStatus: {
+    flexGrow: 1000,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    overflow: 'hidden',
+  },
   dockCount: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0, paddingHorizontal: HEAD_CHIP_PAD },
   dockCountChip: {
     flexDirection: 'row',

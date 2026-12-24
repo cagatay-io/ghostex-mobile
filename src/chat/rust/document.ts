@@ -417,6 +417,9 @@ export type QuietStretch = {
   startedAt?: number;
   /** Starts open (Expand the last turn). */
   open?: boolean;
+  /** Opening it would show nothing: it has no arrow and stays shut (gx-chat-core `quiet_contents.rs`,
+   *  where the user's decision is). */
+  empty?: boolean;
   tail?: { row: number; turns: QuietTurnTail[] };
   /** The keys of the work item lines the line holds, drawn at the top of the opened line. */
   cards?: string[];
@@ -762,19 +765,24 @@ export type ChatDocument = {
   /** Ghostex's own prompt queue above the composer. Desktop: `queue.rs`, `send_control.rs`. */
   queue: Queue;
   /**
-   * The messages the agent itself queued that Back to composer is offered on, oldest first.
+   * The messages the agent itself queued that Unsend is offered on, oldest first.
    * Desktop: `message_actions.rs`; the core's `composer/queue_take_back.rs`.
    */
   queueTakeBackIds: string[];
-  /** The message a Back to composer is taking back right now, or null. */
+  /** The message an Unsend is taking back right now, or null. */
   queueTakeBackBusy: string | null;
   /**
    * Your messages still waiting for pictures on their way into them: a loading tile per picture,
-   * and once `status` the spinner and Back to composer beside the bubble (core
+   * and once `status` the spinner and Unsend beside the bubble (core
    * `composer/attaching.rs`). Absent when there are none.
    */
   attachingMessages?: { id: string; pictures: number; status: boolean }[];
-  /** The desktop composer's key for Back to composer, which its tooltip names. */
+  /**
+   * Your messages still waiting out their Unsend, oldest first (core `composer/unsend.rs`): when each leaves, how
+   * long it waits in all, and whether its picture still uploads. Absent when there are none.
+   */
+  unsending?: { id: string; dueMs: number; waitMs: number; attaching?: boolean }[];
+  /** The desktop composer's key for that Unsend, which its tooltip names. */
   queueTakeBackHotkey: string;
   /** The cross-client composer draft. Desktop: `composer.rs` (incoming draft bar). */
   draft: DraftState;
@@ -791,6 +799,11 @@ export type ChatDocument = {
    * other devices (gx-chat-core `composer/draft_sync.rs`); a small note says so. Absent when false.
    */
   draftKeptOnDevice?: boolean;
+  /**
+   * The chat's computer can't switch its agent or move it (14.1.0 and older; gx-chat-core `menus/chat_switch.rs`
+   * `hands_off`): another agent's model and More's Handoff / Export open the Handoff sheet. Absent when false.
+   */
+  handsOff?: boolean;
   /** Why sending is blocked, or null. Send shows the `sendBlockedToast` query's text instead.
    * Desktop: `composer.rs`, `send_control.rs`. */
   sendWillQueue?: boolean;
@@ -865,6 +878,7 @@ export type ChatDocument = {
   /**
    * The card under each waiting or failed message, by its `startupDelivery.promptId`: `{ promptId, level, icon, title, sentence,
    * buttons, menu }` (`level` is `working`, `needs` or `failed`; each button or row is `{ id, label, icon?, primary?, command }`).
+   * `details` is the reason as it came, there while the card's Details are open.
    * Core: `composer/delivery_card.rs`. Absent from an older core.
    */
   deliveryCards?: { [promptId: string]: Json };
@@ -1068,6 +1082,9 @@ export type ChatDocument = {
   /** The line above the chat box while the chat shows its saved copy and Ghostex has not answered
    * yet; null otherwise. Absent from an older core. Desktop: `saved_copy_line.rs`. */
   savedCopy?: SavedCopyNotice | null;
+  /** The line on the chat box while a typed `/clear` waits for the next message, with the button that takes it back
+   * (core `composer/clear_arm.rs`). Desktop: `clear_armed.rs`. */
+  clearArmed?: { text: string; keepLabel: string } | null;
   skillsLoading: boolean;
   filesLoading: boolean;
   /** A preview's own display settings; absent on a real session. */
@@ -1234,11 +1251,10 @@ export type ComposerOverflow = { overflowed: string[]; optionsOverflowed: boolea
 
 /**
  * What the chat box row leaves out (Settings › Experience, gx-chat-core `composer/row.rs`): controls that sit in •••
- * (`folded`), no mode, no context ring, and why the terminal reads not ready while its button is off the row.
+ * (`folded`), no context ring, and why the terminal reads not ready while its button is off the row.
  */
 export type ComposerRow = {
   folded?: string[];
-  hideMode?: boolean;
   hideContextRing?: boolean;
   terminalIssue?: string;
 };
@@ -1290,9 +1306,6 @@ export type CompactBeforeSendOffer = {
   open: boolean;
   tokens: number;
   tokensLabel: string;
-  /** How full the chat is, e.g. "330K of 1M tokens (33%)". */
-  sizeLabel?: string | null;
-  idleLabel?: string | null;
   title: string;
   detail: string;
   /** What the countdown runs when it ends: the user's last pick (`send` before any). */
@@ -1424,9 +1437,10 @@ export type QuestionListRow = {
   /**
    * Where it stands: `waiting`, `later` (put off For later, still unanswered), `answered`, `seen`
    * (a page that only waited to be seen, done with), `withdrawn`, `canceled` (removed by the reader
-   * without an answer), or `other` for a page or chart that asks nothing.
+   * without an answer), `unread` or `opened` (a page that asks nothing and is not marked Seen),
+   * or `other` for a chart or any other page.
    */
-  status?: 'waiting' | 'later' | 'answered' | 'seen' | 'withdrawn' | 'canceled' | 'other';
+  status?: 'waiting' | 'later' | 'answered' | 'seen' | 'withdrawn' | 'canceled' | 'unread' | 'opened' | 'other';
   /** The thread that posted this page, on a row of a coordinator's Thread pages group. */
   thread?: string;
   /** A page the reader starred: the row shows a yellow star (Resources' Starred filter lists it). */
@@ -1465,6 +1479,8 @@ export type SentHistoryItem = {
   referenceLink?: string | null;
   /** Reference in chat's inline pill, for a numbered message of the main chat. */
   referencePill?: string | null;
+  /** From before the chat's agent, project or computer last changed: it can't be rewound to. */
+  beforeChange?: boolean;
 };
 
 export type SentHistoryState = {
@@ -1555,6 +1571,8 @@ export type WherePill = {
     rows: { [key: string]: unknown }[];
     create?: { from: string; command: { [key: string]: unknown } } | null;
   } | null;
+  /** The chat can go to another project or computer from here (gx-chat-core `extras/chat_move.rs`). */
+  movable?: boolean;
   ariaLabel: string;
   /** The details: the project and computer as the header, then one row per other fact. */
   card: { title: string; subtitle: string; rows: WherePillRow[]; icon?: 'folder' | 'mainHub' | string };

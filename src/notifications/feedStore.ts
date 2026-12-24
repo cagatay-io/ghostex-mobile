@@ -90,7 +90,13 @@ import {
   type FeedUpdate,
 } from './feedClient';
 import { ACCOUNT_SESSION_PREFIX, COMPUTER_SESSION_PREFIX, isAccountRow, isSessionlessRow, type FeedRow, type FeedSnapshot } from './feedContract';
+import { inboxChanged } from '../inbox/inboxChanges';
 import { metersChanged } from '../usage/meterChanges';
+import {
+  noteNotificationStreamOpen,
+  notifyRemoteScreenStateEvent,
+  registerNotificationStreamEnsurer,
+} from '../remoteScreen/stateStream';
 import { NOTIFICATION_STREAM_CAPABILITY, openFeedStream } from './feedStream';
 import { noteSwitchRequestFrame } from './switchRequestStore';
 import { catchUpApprovalAlerts, noteApprovalFrame } from '../security/approvalAlerts';
@@ -108,6 +114,7 @@ import {
 import { announcedEvents, provenAttention, type AnnouncedEventsStorage, type EventIdentity } from './eventIdentity';
 import { processHostEvents, type NotificationData, type NotificationOutcome, type NotifyDeps } from './notify';
 import { pushEventFromData, pushMachineId, type PushEvent } from './pushMessage';
+import { isRemoteScreenLink, resolveTappedNotificationScreenTarget } from './screenTarget';
 import { alertChoiceFor } from './settings';
 
 const FEED_REQUEST_TIMEOUT_MS = 10_000;
@@ -124,7 +131,7 @@ export type MachineFeedState = {
 type AttentionFeedState = {
   /** Per enabled computer; a computer appears once its first read finished. */
   feeds: Record<string, MachineFeedState>;
-  /** iOS's notification permission; null until read (and always on Android). */
+  /** The system's notification permission; null until read. */
   permission: PermissionState | null;
   /**
    * The computers that confirmed they accepted this phone's push registration, as the record of announced events
@@ -133,6 +140,12 @@ type AttentionFeedState = {
    * closed.
    */
   pushComputers: readonly string[] | null;
+  /**
+   * The saved computers whose last answer in this launch came from a Ghostex that cannot push through Apple
+   * (`noteOlderPush`): their endpoint does not list `pushRelayAlerts`, or they are too old for the feed itself. A
+   * computer that has not answered yet is not here, one that answered stays while it cannot be reached or is hidden.
+   */
+  olderPushComputers: readonly string[];
   /**
    * Enabled push computers that registered without `pushSeparateNeedsYou` in this launch, so Settings › Notifications
    * can name them when Approvals, Questions and Waiting do not share one choice.
@@ -152,6 +165,7 @@ export const useAttentionFeedStore = create<AttentionFeedState>()(() => ({
   feeds: {},
   permission: null,
   pushComputers: null,
+  olderPushComputers: [],
   legacySplitComputers: [],
   closed: {},
   restores: {},
@@ -504,6 +518,19 @@ export function pushAccepted(machineId: string, holds: boolean): void {
 }
 
 /**
+ * What a computer's answer said about its Ghostex: too old to push through Apple (`olderPushComputers`), or not. An
+ * answer that comes after the computer was removed is not kept.
+ */
+export function noteOlderPush(machineId: string, older: boolean): void {
+  const known = useAttentionFeedStore.getState().olderPushComputers;
+  if (known.includes(machineId) === older) return;
+  if (older && !useMachinesStore.getState().machines.some((machine) => machine.id === machineId)) return;
+  useAttentionFeedStore.setState({
+    olderPushComputers: older ? [...known, machineId] : known.filter((id) => id !== machineId),
+  });
+}
+
+/**
  * Records whether a registered push computer supports separate Approvals, Questions and Waiting choices
  * (`pushSeparateNeedsYou`): false lists it for the older-computer notice in Settings › Notifications.
  */
@@ -764,6 +791,7 @@ function pushHostEvent(push: PushEvent): HostEvent | null {
       ? useAttentionFeedStore.getState().feeds[machineId]?.rows.find((entry) => entry.id === push.notificationId)
       : undefined;
   const openSessionId = push.openSessionId ?? row?.openSessionId;
+  const screenTarget = row?.screenTarget ?? push.screenTarget;
   return {
     machineId,
     sessionId: push.sessionId,
@@ -772,6 +800,7 @@ function pushHostEvent(push: PushEvent): HostEvent | null {
     occurredAt: row?.createdAt ?? new Date().toISOString(),
     ...(row?.awaitingApproval === true ? { awaitingApproval: true } : {}),
     ...(openSessionId !== undefined && openSessionId.length > 0 ? { openSessionId } : {}),
+    ...(screenTarget !== undefined ? { screenTarget } : {}),
   };
 }
 
@@ -877,6 +906,7 @@ const source = new FeedEventSource({
     const previous = useAttentionFeedStore.getState().feeds[machineId];
     // Rows already read stay visible under the notice that the computer cannot be reached now.
     setFeed(machineId, { ...previous, status: outcome.reason, rows: previous?.rows ?? [] });
+    if (outcome.reason === 'legacy') noteOlderPush(machineId, true);
   },
   onNewRows: (machineId, rows) => {
     const events = rows
@@ -923,22 +953,30 @@ function ensureStream(machineId: string): void {
         () => {
           if (streams.get(machineId) === close) streams.delete(machineId);
           source.setStreamed(machineId, false);
+          noteNotificationStreamOpen(machineId, false);
         },
         () => redialAfterServerStop(machineId),
         () => {
           logAppEvent(`gxserver: ${machineId} says it started`);
           catchUpApprovals(machineId);
+          notifyRemoteScreenStateEvent(machineId);
         },
         (frame) => noteApprovalFrame(machineId, frame),
         (frame) => noteSwitchRequestFrame(machineId, frame),
         () => metersChanged(machineId),
+        () => inboxChanged(machineId),
+        (frame) => notifyRemoteScreenStateEvent(machineId, frame),
+        () => noteNotificationStreamOpen(machineId, true),
       );
       streams.set(machineId, close);
       source.setStreamed(machineId, true);
       catchUpApprovals(machineId);
+      inboxChanged(machineId);
     })
     .catch(reservation);
 }
+
+registerNotificationStreamEnsurer(ensureStream);
 
 /**
  * The requests waiting on `machineId` as its live channel opens, as cards (CDXC:Security 2026-12-03 in
@@ -1522,14 +1560,33 @@ function openTapped(data: Partial<NotificationData>): void {
   // A computer short of disk or memory (`ghostex://computer-load`): the fix chat on the computer that pushed it.
   const computerLoad =
     sessionId.startsWith(COMPUTER_SESSION_PREFIX) || (typeof data.url === 'string' && parseComputerLoadLink(data.url) !== null);
+  // A waiting desktop window notification (CDXC:Security 2026-12-05 in app/deepLinkHandler.ts): always pin
+  // `machineId` to the computer that pushed it, never one `data.url` names; enrich from or clear by the
+  // cached feed row when present, and never let a rejected `ghostex://remote-screen` URL fall through raw.
+  const hasRemoteScreenUrl = typeof data.url === 'string' && isRemoteScreenLink(data.url);
+  const cachedRow =
+    notificationId !== undefined && notificationId.length > 0
+      ? useAttentionFeedStore.getState().feeds[machineId]?.rows.find((entry) => entry.id === notificationId)
+      : undefined;
+  const screenTargetUrl = resolveTappedNotificationScreenTarget({
+    machineId,
+    sessionId,
+    notificationId,
+    url: hasRemoteScreenUrl ? data.url : undefined,
+    screenTarget: data.screenTarget,
+    cachedRow,
+  });
   const opening =
-    isAccount || accountsLink !== null || approvalsLink || computerLoad ? undefined : tapOpens(machineId, sessionId);
+    isAccount || accountsLink !== null || approvalsLink || computerLoad || screenTargetUrl !== null
+      ? undefined
+      : tapOpens(machineId, sessionId);
   const navigations = personNavigations();
   const current = (): boolean => tap === taps && personNavigations() === navigations;
   if (computerLoad) openDeepLink(computerLoadDeepLink(machineId), current);
   else if (approvalsLink) openDeepLink(approvalsDeepLink(machineId), current);
   else if (accountsLink !== null) openDeepLink(accountsDeepLink(accountsLink.machineId ?? machineId), current);
-  else if (typeof data.url === 'string') openDeepLink(data.url, current, opening);
+  else if (screenTargetUrl !== null) openDeepLink(screenTargetUrl, current);
+  else if (typeof data.url === 'string' && !hasRemoteScreenUrl) openDeepLink(data.url, current, opening);
   else if (isAccount) openDeepLink(accountsDeepLink(machineId), current);
   else if (data.kind === 'needsInput' && opening !== undefined) {
     whenComputersLoaded(() => void openWaitingPush(machineId, sessionId, current, opening));
@@ -1561,6 +1618,8 @@ export function initAttentionNotifications(): void {
   if (installed) return;
   installed = true;
   installNotificationCentre(openTapped, takeForegroundPush, () => openDeepLink(notificationsSettingsDeepLink()));
+  // The bell's update cards show only while iOS lets Ghostex notify (`computersToUpdateForPush`).
+  void refreshNotificationPermission();
   // A tapped Android persistent notification row opens its session as the bell's row does.
   setSessionOpenedMarker(markSessionOpened);
   // What was announced before this launch, so a late copy of it stays silent (`eventIdentity.ts`, rule 4).
@@ -1587,6 +1646,7 @@ export function initAttentionNotifications(): void {
   useMachinesStore.subscribe(() => {
     const saved = new Set(useMachinesStore.getState().machines.map((machine) => machine.id));
     for (const id of [...heldByChoice.keys()]) if (!saved.has(id)) dropHeld(id);
+    for (const id of useAttentionFeedStore.getState().olderPushComputers) if (!saved.has(id)) noteOlderPush(id, false);
     keepKnownComputers();
     const ids = new Set(enabledMachines(useMachinesStore.getState()).map((machine) => machine.id));
     const feeds = useAttentionFeedStore.getState().feeds;

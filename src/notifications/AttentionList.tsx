@@ -24,7 +24,7 @@
  * desktop. The card's ⋯, or a long press, opens its menu: Open Session, Mark as Read or Unread (the desktop's right
  * click) and Clear. A tap opens the session without marking the card read (rows become read when marked read manually
  * or when the list closes); an ended session's card opens the "Session ended" sheet
- * (Restore) instead of a dead terminal. Every change goes to the computer that owns the row, so it is the same on every
+ * (Restore) instead of a dead terminal, and a "Check this was you" card opens that computer's activity log. Every change goes to the computer that owns the row, so it is the same on every
  * device.
  *
  * Half folded like a laptop the list ends above the fold, so no row, section title, notice or empty state is drawn on
@@ -36,6 +36,7 @@
  * page colour itself, so in a pane its text stands on the colour its ink is made for.
  */
 
+import { PLAIN_COMPUTER } from '../machines/computerLook';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -65,6 +66,7 @@ import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
 import { agentIconTint, resolveAgentIconId } from '../contract/mobileSummary';
 import { NotificationsCopy } from '../copy';
+import { ActivityLogCopy } from '../copy/activityLog';
 import { useInventoryStore } from '../inventory/store';
 import { useSessionComputerIcon } from '../machines/computerIcons';
 import { UpdateComputerCard } from '../machines/UpdateComputerCard';
@@ -72,6 +74,7 @@ import { enabledMachines, machineDisplayLabel, machineNameById, useMachinesStore
 import type { PaneBarInset } from '../panes/geometry';
 import { reconnectMachine } from '../remote/connection';
 import type { ClosedSession } from '../sessions/sessionSearch';
+import ActivityLogSheet from '../security/ActivityLogSheet';
 import { useSettingsStore } from '../settings/store';
 import {
   ATTENTION_ROW_WASH,
@@ -86,13 +89,14 @@ import {
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { sessionKey, type AttentionInbox } from './attentionRows';
-import { attentionInboxOf, type Notice } from './attentionInbox';
+import { attentionInboxOf, updateNotices, useComputersToUpdateForPush, type Notice } from './attentionInbox';
 import {
   feedKindLabel,
   feedRelativeTime,
   feedRowCanBeDone,
   feedRowMeta,
   feedRowOpensAccounts,
+  feedRowOpensActivityLog,
   feedRowOpensNothing,
   feedRowStartsFix,
   feedRowTitle,
@@ -110,8 +114,10 @@ import {
   useAttentionFeedStore,
 } from './feedStore';
 import { feedKindGlyph, PanelGlyph, type PanelGlyphName } from './icons';
+import { resolveNotificationScreenTargetUrl, shouldRouteTapToRemoteScreen } from './screenTarget';
 import { useFeedPanel } from './useFeedPanel';
 import { activateComputerLoad } from '../machines/computerLoadFix';
+import { SnapshotCopy } from '../remoteScreen/snapshotCopy';
 
 /** What opening a row's session asks for. */
 export type OpenSessionTarget = { machineId: string; sessionId: string; question: boolean };
@@ -150,9 +156,9 @@ function accentOf(row: PanelRow): string {
 }
 
 /**
- * The enabled computers' notices (one too old to share its notifications), whether the list still loads, and the
- * computer named when none can be read; with the inbox, which says which waiting sessions have a question (a tap on
- * such a card opens the question card).
+ * The enabled computers' update cards (one too old to share its notifications, or to push them while Ghostex is
+ * closed), whether the list still loads, and the computer named when none can be read; with the inbox, which says
+ * which waiting sessions have a question (a tap on such a card opens the question card).
  */
 export function useAttentionInbox(): {
   inbox: AttentionInbox;
@@ -168,6 +174,7 @@ export function useAttentionInbox(): {
   const inventories = useInventoryStore((state) => state.inventoriesByMachineId);
   const settingsLoaded = useSettingsStore((state) => state.hydrated);
   const removedKeys = useSettingsStore((state) => state.settings.attentionRemovedSessions);
+  const toUpdate = useComputersToUpdateForPush();
   return useMemo(() => {
     const { inbox, loadingIds, legacyIds, unreachableIds } = attentionInboxOf({
       feeds,
@@ -178,19 +185,14 @@ export function useAttentionInbox(): {
       removedKeys,
     });
     const enabled = enabledMachines({ machines });
-    const notices: Notice[] = [];
-    for (const machine of enabled) {
-      if (legacyIds.includes(machine.id)) {
-        notices.push({ key: machine.id, text: NotificationsCopy.tooOld(machineDisplayLabel(machine)) });
-      }
-    }
+    const notices = updateNotices(machines, legacyIds, toUpdate);
     const failing = enabled.find((machine) => unreachableIds.includes(machine.id));
     const unreachable =
       failing !== undefined && legacyIds.length + unreachableIds.length === enabled.length
         ? machineDisplayLabel(failing)
         : null;
     return { inbox, notices, loading: loadingIds.length > 0, unreachable, unreachableIds };
-  }, [feeds, closed, machines, inventories, settingsLoaded, removedKeys]);
+  }, [feeds, closed, machines, inventories, settingsLoaded, removedKeys, toUpdate]);
 }
 
 /** The sessions whose wait is a question, by `sessionKey`: opening their card opens the question card. */
@@ -213,11 +215,11 @@ function TileIcon({ row, appearance }: { row: PanelRow; appearance: Appearance }
  * a computer whose icon is not known yet wears the plain computer, as on the desktop. None with one computer.
  */
 function RowComputerIcon({ row, color }: { row: PanelRow; color: string }) {
-  const drawing = useSessionComputerIcon(row.machineId);
+  const look = useSessionComputerIcon(row.machineId);
   if (row.machineLabel === null) return null;
   return (
     <View style={styles.computerIcon}>
-      <ComputerIconGlyph drawing={drawing ?? 'desktop'} size={13} color={color} />
+      <ComputerIconGlyph look={look ?? PLAIN_COMPUTER} size={13} color={color} />
     </View>
   );
 }
@@ -258,7 +260,7 @@ function RowContent({
   const rawBody = row.body ?? '';
   const rawSubtitle = subtitle ?? '';
   const maskInputs = useMemo(() => [rawTitle, rawBody, rawSubtitle], [rawBody, rawSubtitle, rawTitle]);
-  const maskText = useWasmMaskedTexts(maskInputs);
+  const maskText = useWasmMaskedTexts(maskInputs, { chat: true });
   const shownTitle = maskText(rawTitle);
   const shownBody = maskText(rawBody);
   const shownSubtitle = maskText(rawSubtitle);
@@ -407,7 +409,7 @@ const Row = memo(function Row({
     () => [feedRowTitle(row), row.body ?? '', feedRowMeta(row), row.removeDevice?.name ?? ''],
     [row],
   );
-  const maskText = useWasmMaskedTexts(labelInputs);
+  const maskText = useWasmMaskedTexts(labelInputs, { chat: true });
   return (
     <Pressable
       ref={ref}
@@ -420,7 +422,11 @@ const Row = memo(function Row({
             ? NotificationsCopy.fixComputer
             : feedRowOpensAccounts(row)
             ? NotificationsCopy.openAccounts
-            : NotificationsCopy.openSession
+            : feedRowOpensActivityLog(row)
+              ? ActivityLogCopy.open
+            : shouldRouteTapToRemoteScreen(row.screenTarget)
+              ? SnapshotCopy.seeWindow
+              : NotificationsCopy.openSession
       }
       testID={`attention-row-${row.id}`}
       onPress={() => onOpen(row)}
@@ -700,6 +706,7 @@ export default function AttentionList({
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState<{ row: PanelRow; frame: MenuAnchor } | null>(null);
   const [endedTarget, setEndedTarget] = useState<EndedTarget | null>(null);
+  const [logMachineId, setLogMachineId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
 
@@ -728,13 +735,17 @@ export default function AttentionList({
 
   /** A tap: opens its session (or Accounts for a pool row) without marking the card read. */
   const open = useCallback(
-    (row: PanelRow, questionSessions: Set<string> = questions) => {
+    (row: PanelRow, questionSessions: Set<string> = questions, inChat = false) => {
       setMenu(null);
       if (feedRowOpensAccounts(row)) {
         openDeepLink(accountsDeepLink(row.machineId));
         return;
       }
       if (feedRowOpensNothing(row)) return;
+      if (feedRowOpensActivityLog(row)) {
+        setLogMachineId(row.machineId);
+        return;
+      }
       if (feedRowStartsFix(row)) {
         void activateComputerLoad(row.machineId);
         return;
@@ -742,6 +753,19 @@ export default function AttentionList({
       const ended = closed[row.machineId]?.find((session) => session.sessionId === row.sessionId);
       if (ended !== undefined) {
         setEndedTarget({ machineId: row.machineId, sessionId: row.sessionId, title: feedRowTitle(row), ended });
+        return;
+      }
+      // A waiting-window to-do notification lands on that window's fresh snapshot (approvals inside
+      // Ghostex keep returning null and open the chat below).
+      const seeWindowUrl = resolveNotificationScreenTargetUrl({
+        machineId: row.machineId,
+        sessionId: row.openSessionId ?? row.sessionId,
+        projectId: row.projectId,
+        notificationId: row.id,
+        screenTarget: row.screenTarget,
+      });
+      if (seeWindowUrl !== null && !inChat) {
+        openDeepLink(seeWindowUrl);
         return;
       }
       // A thread's approval opens its coordinator, where the card is relayed (`openSessionId`).
@@ -867,7 +891,16 @@ export default function AttentionList({
     const items: ContextMenuItem[] = [];
     if (feedRowStartsFix(row)) items.push(item('open', NotificationsCopy.fixComputer, () => open(row)));
     else if (feedRowOpensAccounts(row)) items.push(item('open', NotificationsCopy.openAccounts, () => open(row)));
-    else if (!feedRowOpensNothing(row)) items.push(item('open', NotificationsCopy.openSession, () => open(row)));
+    else if (feedRowOpensActivityLog(row)) items.push(item('open', ActivityLogCopy.open, () => open(row)));
+    else if (shouldRouteTapToRemoteScreen(row.screenTarget)) {
+      // The tap goes to the window, so the menu is the way to the chat.
+      items.push(
+        item('seeWindow', SnapshotCopy.seeWindow, () => open(row)),
+        item('open', SnapshotCopy.openChat, () => open(row, undefined, true)),
+      );
+    } else if (!feedRowOpensNothing(row)) {
+      items.push(item('open', NotificationsCopy.openSession, () => open(row)));
+    }
     if (feedRowCanBeDone(row)) {
       items.push(
         row.read
@@ -933,10 +966,7 @@ export default function AttentionList({
     <>
       {notices.map((notice) => (
         <View key={notice.key} style={styles.noticeCard}>
-          <UpdateComputerCard
-            machineId={notice.key}
-            detail={NotificationsCopy.tooOldDetail(machineNameById(notice.key))}
-          />
+          <UpdateComputerCard machineId={notice.key} detail={notice.text} />
         </View>
       ))}
       {panel.offlineNotice !== null ? (
@@ -1057,6 +1087,7 @@ export default function AttentionList({
         }
       />
       <EndedSheet target={endedTarget} onClose={() => setEndedTarget(null)} appearance={appearance} />
+      <ActivityLogSheet machineId={logMachineId} onClose={() => setLogMachineId(null)} />
     </View>
   );
 }
@@ -1079,12 +1110,10 @@ const styles = StyleSheet.create({
     borderRadius: GhostexRadii.card,
     borderWidth: GhostexStrokeWidth,
   },
-  // The desktop's UNREAD / READ headings: small, bold, capitals.
+  // The desktop's Unread / Read headings, without its capitals (SectionKindLabelRow.tsx).
   sectionTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
     marginTop: 6,
     marginBottom: 9,
     paddingHorizontal: 4,

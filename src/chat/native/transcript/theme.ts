@@ -16,7 +16,7 @@ import { type ImageStyle, Platform, StyleSheet, type TextStyle, type ViewStyle }
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore, type GhostexSettings } from '../../../settings/store';
-import { colorOver, colorWithOpacity, destructiveButtonFills, mixHexColors, neutralButtonFills, primaryButtonFills } from '../../../theme/palette';
+import { colorOver, colorWithOpacity, destructiveButtonFills, mainButtonColours, mixHexColors, neutralButtonFills, primaryButtonFills } from '../../../theme/palette';
 import {
   contentIsLight,
   isLightBackground,
@@ -120,6 +120,10 @@ export type TranscriptTheme = {
   neutralFillPressed: string;
   primaryFill: string;
   primaryFillPressed: string;
+  /** The main button of a chat popup or sheet (`mainButtonColours`). */
+  mainButton: string;
+  mainButtonPressed: string;
+  mainButtonText: string;
   destructiveFill: string;
   destructiveFillPressed: string;
   /** A selected choice's fill and border (`control_primary` at 10% / 30%). */
@@ -237,6 +241,9 @@ const DARK: ChatRoles = {
   neutralFillPressed: neutralButtonFills(false).pressed,
   primaryFill: primaryButtonFills(false).rest,
   primaryFillPressed: primaryButtonFills(false).pressed,
+  mainButton: mainButtonColours(false).rest,
+  mainButtonPressed: mainButtonColours(false).pressed,
+  mainButtonText: mainButtonColours(false).text,
   destructiveFill: destructiveButtonFills('#ef9999', false).rest,
   destructiveFillPressed: destructiveButtonFills('#ef9999', false).pressed,
   selectedFill: 'rgba(229,229,229,0.10)',
@@ -327,6 +334,9 @@ const LIGHT: ChatRoles = {
   neutralFillPressed: neutralButtonFills(true).pressed,
   primaryFill: primaryButtonFills(true).rest,
   primaryFillPressed: primaryButtonFills(true).pressed,
+  mainButton: mainButtonColours(true).rest,
+  mainButtonPressed: mainButtonColours(true).pressed,
+  mainButtonText: mainButtonColours(true).text,
   destructiveFill: destructiveButtonFills('#c53030', true).rest,
   destructiveFillPressed: destructiveButtonFills('#c53030', true).pressed,
   selectedFill: 'rgba(24,24,27,0.10)',
@@ -599,21 +609,27 @@ export function currentTranscriptTheme(): TranscriptTheme {
   return transcriptThemeFor(themeColourSettings(useSettingsStore.getState().settings), chatIsLightNow());
 }
 
-/** The chat theme for the current settings: Chat theme (Follow app, System, Light, Dark) over the app's colours. */
-export function useTranscriptTheme(): TranscriptTheme {
+/**
+ * The chat theme for the current settings: Chat theme (Follow app, System, Light, Dark) over the
+ * app's colours. Pass `forceLight` when rendering chat text components on a fixed-appearance
+ * surface (such as the always-dark remote screen viewer) so light chat ink never lands on a dark
+ * card.
+ */
+export function useTranscriptTheme(forceLight?: boolean): TranscriptTheme {
   const settings = useSettingsStore(useShallow(({ settings }) => chatThemeSettings(settings)));
-  const light = contentIsLight(settings, 'sessionChatTheme', useSystemIsLight());
+  const systemLight = useSystemIsLight();
+  const light = forceLight ?? contentIsLight(settings, 'sessionChatTheme', systemLight);
   return useMemo(() => transcriptThemeFor(settings, light), [settings, light]);
 }
 
 /**
  * A style sheet built from the chat theme, created once per theme: `const useStyles =
  * themedStyles((t) => ({ ... }))` at module scope, then `const styles = useStyles()` in a component. A sheet lives as
- * long as its theme object.
+ * long as its theme object. Pass an explicit `themeOverride` when rendering on a fixed-appearance surface.
  */
 export function themedStyles<T extends { [P in keyof T]: ViewStyle | TextStyle | ImageStyle }>(
   build: (theme: TranscriptTheme) => T,
-): () => T {
+): (themeOverride?: TranscriptTheme) => T {
   const sheets = new WeakMap<TranscriptTheme, T>();
   const sheetFor = (theme: TranscriptTheme): T => {
     let sheet = sheets.get(theme);
@@ -623,7 +639,10 @@ export function themedStyles<T extends { [P in keyof T]: ViewStyle | TextStyle |
     }
     return sheet;
   };
-  return () => sheetFor(useTranscriptTheme());
+  return (themeOverride?: TranscriptTheme) => {
+    const current = useTranscriptTheme();
+    return sheetFor(themeOverride ?? current);
+  };
 }
 
 /** The transcript's one prose size and its leading (React: `0.875rem` at `1.625`). */

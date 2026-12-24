@@ -7,6 +7,13 @@
  * `bun test`.
  */
 
+import {
+  parsePushScreenTarget,
+  parseRemoteScreenLink,
+  resolveTappedNotificationScreenTarget,
+  type PushScreenTarget,
+} from './screenTarget';
+
 /** The warm link's method that registers or removes the phone's push token on a computer (`POST /api/<method>`). */
 export const REGISTER_PUSH_TOKEN_METHOD = 'registerPushToken';
 
@@ -30,6 +37,8 @@ export type PushEvent = {
   notificationId: string;
   worker?: boolean;
   openSessionId?: string;
+  /** Optional privacy-safe waiting-window target attached by newer computers, as `screenTarget` or in the link. */
+  screenTarget?: PushScreenTarget;
 };
 
 /** Printable ASCII without spaces, as the computer writes its identifiers. */
@@ -37,6 +46,19 @@ const IDENTIFIER = /^[\x21-\x7e]+$/u;
 
 function identifier(value: unknown, maxLength: number): string | null {
   return typeof value === 'string' && value.length <= maxLength && IDENTIFIER.test(value) ? value : null;
+}
+
+/**
+ * The waiting window a push's link (`url`) names: the push relay takes no `screenTarget`, so through it the window
+ * comes only in the link. Read by the rules of a tap on the push itself; only the window, the display, the reason and
+ * the mode come from the link, never the computer. One that names another computer or an unreadable window gives none.
+ */
+function linkScreenTarget(url: unknown, machineId: string): PushScreenTarget | undefined {
+  if (typeof url !== 'string' || (parseRemoteScreenLink(url)?.machineId ?? machineId) !== machineId) return undefined;
+  const link = parseRemoteScreenLink(resolveTappedNotificationScreenTarget({ machineId, url }) ?? '');
+  if (link === null || (link.windowId === undefined && url.includes('windowId='))) return undefined;
+  const { reason, windowId, displayId, mode } = link;
+  return parsePushScreenTarget({ reason, windowId, displayId, mode });
 }
 
 /** The event a push message's data names; null when it names no computer, session or kind the app can use. */
@@ -55,6 +77,10 @@ export function pushEventFromData(data: unknown): PushEvent | null {
     notificationId = id;
   }
   const openSessionId = record.openSessionId !== undefined ? identifier(record.openSessionId, 64) : null;
+  const screenTarget =
+    record.screenTarget === undefined
+      ? linkScreenTarget(record.url, machineId)
+      : parsePushScreenTarget(record.screenTarget);
   return {
     kind,
     machineId,
@@ -62,6 +88,7 @@ export function pushEventFromData(data: unknown): PushEvent | null {
     notificationId,
     ...(record.worker === true ? { worker: true } : {}),
     ...(openSessionId !== null ? { openSessionId } : {}),
+    ...(screenTarget !== undefined ? { screenTarget } : {}),
   };
 }
 

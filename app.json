@@ -31,7 +31,8 @@
           "speechRecognitionPermission": "Ghostex turns what you dictate in the chat into text."
         }
       ],
-      "./plugins/withPushNotifications.js"
+      "./plugins/withPushNotifications.js",
+      "./plugins/withoutBackgroundFetch.js"
     ],
     "ios": {
       "supportsTablet": true,

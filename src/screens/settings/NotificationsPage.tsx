@@ -1,16 +1,19 @@
 /**
  * Settings > Notifications (was Sounds): one master switch and separate Sound, Silent or Off choices for
  * Approvals, Questions (with an Include worker questions sub-switch while Questions is not Off), Waiting,
- * Finished, Errors and Workers, plus the older-computer notice when a push computer predates separate kinds,
- * the delivery text, test notification, quiet the phone while at a computer, hide project names and the attention
- * sound with the Agent finished and Agent needs you sounds. When the master switch is off, the per-kind controls
- * stay hidden (while keeping their stored choices). When iOS blocks notifications the page says so and leads to
- * iOS Settings, because iOS asks only once.
- * Agent notifications are iOS only; Android also controls which chats the ongoing notification lists.
+ * Finished, Errors and Workers, plus the delivery text, test notification, quiet the phone while at a computer,
+ * hide project names and the attention sound with the Agent finished and Agent needs you sounds. When the master
+ * switch is off, the per-kind controls stay hidden (while keeping their stored choices). When the phone blocks
+ * notifications the page says so and leads to its settings, because the system asks only once (iOS) or twice
+ * (Android). On the iPhone a computer whose Ghostex is too old to notify while the app is closed has its update card
+ * in the master switch's row (`computersToUpdateForPush`).
+ * On Android a notice names the push computers that predate separate kinds (`olderComputerNotice`).
+ * Android says a few things in its own words (`AndroidNotificationsCopy`: no Live Activity, no widgets, Do Not Disturb
+ * instead of Focus) and also controls which chats the ongoing notification lists.
  *
  * The delivery text follows what the app knows: while an enabled computer confirmed it accepted this phone's push
  * registration, and while the stored record that says so is not read yet, it says a computer that accepted this
- * iPhone can also notify while Ghostex is closed, with no promise that a push arrives; otherwise the text for a
+ * phone can also notify while Ghostex is closed, with no promise that a push arrives; otherwise the text for a
  * running app.
  */
 
@@ -22,7 +25,10 @@ import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 're
 import { SwitchRow as RowToggle } from '../../components/common/SwitchRow';
 import type { RootStackParamList } from '../../navigation/types';
 import { NotificationChoicesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
-import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../machines/store';
+import { AndroidNotificationsCopy } from '../../copy/androidNotifications';
+import { enabledMachines, machineDisplayLabel, machineName, useMachinesStore } from '../../machines/store';
+import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
+import { useComputersToUpdateForPush } from '../../notifications/attentionInbox';
 import {
   askForNotificationsOnce,
   refreshNotificationPermission,
@@ -31,10 +37,10 @@ import {
 import { NOTIFICATIONS_SUPPORTED, postTestNotification } from '../../notifications/notificationCentre';
 import {
   hasAnySoundChoice,
-  olderComputerNotice,
   type AlertChoice,
   type AlertKindKey,
   type NotificationSettings,
+  olderComputerNotice,
   testNotificationSound,
   withAlertChoices,
 } from '../../notifications/settings';
@@ -56,8 +62,14 @@ import {
   useRowStyle,
   useSettingsStyles,
   type RowCards,
+  type RowCardSpec,
 } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
+
+const ANDROID = Platform.OS === 'android';
+/** The page's words that name the system or what only one of them has. */
+const SettingsWords = ANDROID ? AndroidNotificationsCopy : NotificationsCopy.settings;
+const ChoiceWords = ANDROID ? AndroidNotificationsCopy : NotificationChoicesCopy;
 
 type KindDot = 'approval' | 'question' | 'waiting' | 'error';
 
@@ -80,7 +92,7 @@ const KIND_ROWS: readonly { key: AlertKindKey; label: string; detail: string; do
   {
     key: 'approvals',
     label: NotificationChoicesCopy.approvals,
-    detail: NotificationChoicesCopy.approvalsDetail,
+    detail: ChoiceWords.approvalsDetail,
     dot: 'approval',
   },
   {
@@ -177,7 +189,7 @@ function TestNotification({ settings }: { settings: NotificationSettings }) {
             ? {
                 tone: 'error',
                 title: NotificationChoicesCopy.testFailedTitle,
-                detail: NotificationChoicesCopy.testFailed,
+                detail: ChoiceWords.testFailed,
               }
             : null
         }
@@ -215,7 +227,7 @@ type SwitchRowProps = {
   disabled?: boolean;
   nested?: boolean;
   onValueChange: (value: boolean) => void;
-  /** A warning about this switch, inside its row (the master switch's "Blocked in iOS Settings"). */
+  /** A warning about this switch, inside its row (the master switch's "Blocked in iOS Settings" or "Blocked in Android Settings"). */
   card?: RowCards;
 };
 
@@ -282,13 +294,19 @@ function AgentNotifications() {
   const machines = useMachinesStore((state) => state.machines);
   const enabled = enabledMachines({ machines });
   const pushing = pushComputers === null || enabled.some((machine) => pushComputers.includes(machine.id));
-  const olderComputers = olderComputerNotice(
-    notifications,
-    enabled.map((machine) => ({ id: machine.id, label: machineDisplayLabel(machine) })),
-    legacySplitComputers,
-    pushComputers,
-  );
+  // The iPhone's computers all take the separate kinds, or have the update card below.
+  const olderComputers = ANDROID
+    ? olderComputerNotice(
+        notifications,
+        enabled.map((machine) => ({ id: machine.id, label: machineDisplayLabel(machine) })),
+        legacySplitComputers,
+        pushComputers,
+      )
+    : null;
+  const toUpdate = useComputersToUpdateForPush();
   const copy = NotificationsCopy.settings;
+  // On Android a permission taken away in its settings can read as one that can still be asked for.
+  const blocked = permission === 'denied' || (ANDROID && notifications.enabled && permission === 'undetermined');
 
   useFocusEffect(
     useCallback(() => {
@@ -311,24 +329,40 @@ function AgentNotifications() {
         <NoticeCard tone="info" title={olderComputers.title} detail={olderComputers.detail} />
       ) : null}
       <SectionHeader title={copy.sectionAgents} />
-      {/* iOS blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
-          because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). */}
+      {/* The phone blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
+          because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). A computer too
+          old to notify while the app is closed is about it too: its update card folds into the yellow i. */}
       <SwitchRow
         label={copy.master}
         value={notifications.enabled}
         onValueChange={setMaster}
         card={
-          permission === 'denied'
+          blocked
             ? {
                 tone: 'warning',
-                title: copy.blockedTitle,
-                detail: copy.blockedText,
-                action: { label: copy.openSettings, onPress: () => void Linking.openSettings() },
+                title: SettingsWords.blockedTitle,
+                detail: SettingsWords.blockedText,
+                action: { label: SettingsWords.openSettings, onPress: () => void Linking.openSettings() },
               }
-            : null
+            : toUpdate.map((computer): RowCardSpec => {
+                const name = machineName(computer);
+                return {
+                  tone: 'warning',
+                  title: `Update Ghostex on ${name}`,
+                  dismissKey: `push-update:${computer.id}`,
+                  render: ({ style, dismiss }) => (
+                    <UpdateComputerCard
+                      machineId={computer.id}
+                      detail={NotificationsCopy.olderPushDetail(name)}
+                      secondaryAction={dismiss}
+                      style={style}
+                    />
+                  ),
+                };
+              })
         }
       />
-      <Caption>{pushing ? NotificationChoicesCopy.pushCaption : copy.limit}</Caption>
+      <Caption>{pushing ? ChoiceWords.pushCaption : SettingsWords.limit}</Caption>
       {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): the kinds show only while the
           master switch is on, no longer dimmed. */}
       {notifications.enabled ? (
@@ -354,15 +388,22 @@ function AgentNotifications() {
               ) : null}
             </KindChoice>
           ))}
-          <Caption>{NotificationChoicesCopy.kindsCaption}</Caption>
-          <Caption>{NotificationChoicesCopy.quietHours}</Caption>
+          <Caption>{ChoiceWords.kindsCaption}</Caption>
+          <Caption>{ChoiceWords.quietHours}</Caption>
           <TestNotification settings={notifications} />
         </>
       ) : null}
       <SettingToggle settingKey="quietPhoneWhileActive" label={copy.quietWhileAtComputerToggle} />
-      <Caption>{copy.quietWhileAtComputerCaption}</Caption>
+      <Caption>{SettingsWords.quietWhileAtComputerCaption}</Caption>
+      {/* On the iPhone this switch is on the Live Activity page, which Android does not have. */}
+      {ANDROID ? (
+        <>
+          <SettingToggle settingKey="liveActivitySessionNames" label={AndroidNotificationsCopy.sessionNamesToggle} />
+          <Caption>{AndroidNotificationsCopy.sessionNamesCaption}</Caption>
+        </>
+      ) : null}
       <SettingToggle settingKey="hideProjectNames" label={copy.hideProjectNamesToggle} />
-      <Caption>{copy.hideProjectNamesCaption}</Caption>
+      <Caption>{SettingsWords.hideProjectNamesCaption}</Caption>
     </>
   );
 }
@@ -388,14 +429,15 @@ function AlertsFor() {
 }
 
 /**
- * Agent finished sound and Agent needs you sound, each opening its list (Q5431). On Android they only choose the
- * attention sound, so they show only while that switch is on (CDXC:Settings 2026-11-14, dependent rows hidden); on
- * the iPhone they also choose the sound of notifications set to Sound, so they stay.
+ * Agent finished sound and Agent needs you sound, each opening its list (Q5431). They choose the attention sound and
+ * the sound of notifications set to Sound; on Android they show only while one of the two is on (CDXC:Settings
+ * 2026-11-14, dependent rows hidden).
  */
 function SoundRows() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const settings = useSettingsStore((state) => state.settings);
-  if (!NOTIFICATIONS_SUPPORTED && !settings.doneNotificationSound) {
+  const notifying = NOTIFICATIONS_SUPPORTED && (!ANDROID || settings.notifications.enabled);
+  if (!notifying && !settings.doneNotificationSound) {
     return <Caption>{NotificationsCopy.settings.soundDetail}</Caption>;
   }
   return (
@@ -411,7 +453,7 @@ function SoundRows() {
         onPress={() => navigation.navigate('SettingsPage', { page: 'needsYouSound' })}
       />
       <Caption>
-        {NOTIFICATIONS_SUPPORTED ? NotificationSoundsCopy.caption : NotificationSoundsCopy.captionWithoutNotifications}
+        {notifying ? NotificationSoundsCopy.caption : NotificationSoundsCopy.captionWithoutNotifications}
       </Caption>
     </>
   );
@@ -426,7 +468,7 @@ export default function NotificationsPage() {
       <SettingToggle settingKey="doneNotificationSound" label={copy.sound} />
       <SoundRows />
       <AlertsFor />
-      {Platform.OS === 'android' ? (
+      {ANDROID ? (
         <SettingBoolChoice
           settingKey="ongoingNeedsYouOnly"
           label={copy.ongoingNotification}
