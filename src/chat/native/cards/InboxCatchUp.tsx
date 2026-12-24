@@ -413,7 +413,7 @@ function Why({ why, oneLine = false }: { why: JsonRecord | null; oneLine?: boole
 }
 
 /** The bar at the bottom, in the same place on every card: Later, Snooze and Dismiss (an ask's),
- * then the card's next step (Reply, Read, Go to the asks, Back to the chat).
+ * then the card's next step (Reply, Seen, Go to the asks, Back to the chat).
  * Snooze shows its lengths in the bar itself. */
 function Bar({
   value,
@@ -476,8 +476,8 @@ function Bar({
         {snoozeButton}
       </>
     );
-    const read = <FilledButton next label={str(card, 'readLabel') || 'Read'} onPress={() => run(obj(card.read))} />;
-    // Reply beside Read, on a Live page too: words to the agent need no trip to the page's end.
+    const read = <FilledButton next label={str(card, 'readLabel') || 'Seen'} onPress={() => run(obj(card.read))} />;
+    // Reply beside Seen, on a Live page too: words to the agent need no trip to the page's end.
     const reply = replyButton({ reply: card.reply, replied: str(obj(card.row), 'replied') }, onReply);
     right =
       reply !== null ? (

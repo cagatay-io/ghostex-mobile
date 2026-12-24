@@ -951,7 +951,7 @@ export function PageSheet({
                 title,
                 theme: pageTheme,
                 askForChanges: canAskForChanges,
-                withdraw: canWithdraw,
+                dismiss: canWithdraw,
                 inChat,
               })}
               onTheme={(theme) => {
@@ -963,7 +963,7 @@ export function PageSheet({
                   'window.__ghostexKit&&window.__ghostexKit.openChangeBox&&window.__ghostexKit.openChangeBox();true;',
                 );
               }}
-              onWithdrawn={close}
+              onDismissed={close}
               dispatch={chat.dispatch}
               color={P.primary}
               onSnoozed={close}
