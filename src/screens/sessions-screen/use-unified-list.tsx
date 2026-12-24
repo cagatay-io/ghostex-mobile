@@ -37,7 +37,7 @@ import {
   type UnifiedShelf,
   type UnifiedStatus,
 } from '../../contract/unified/build';
-import { unifiedProjectChoices, type UnifiedProjectChoice } from '../../contract/unified/choices';
+import { joiningFilter, unifiedProjectChoices, type UnifiedProjectChoice } from '../../contract/unified/choices';
 import { toggleUnifiedFilter, unifiedFilterLabel, unifiedFilterMenu } from '../../contract/unified/filterMenu';
 import {
   closableProjects,
@@ -98,7 +98,7 @@ import { sessionTarget, type PreviewTarget } from '../wall/previews';
 import { UnifiedSessionTile } from '../wall/SessionTile';
 import WallTileRow from '../wall/WallTileRow';
 import { lifecycleSessionAction, parkSessionAction, type BulkSessionAction, type Overlay } from './session-actions';
-import { shelfOpen, useUnifiedListStore } from './unified-list-store';
+import { shelfOpen, startedJustNow, useUnifiedListStore } from './unified-list-store';
 import { unifiedPinnedPeersOf } from './pinned-move';
 import { useSettingsStore } from '../../settings/store';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
@@ -402,9 +402,9 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   /**
    * Opening a session brings it on screen, from the list, a coordinator's Workers sheet, a notification or a link, as
    * the desktop's reveal does (gx-core unified_sidebar/reveal.rs): the coordinators above it unfold, the shelf and
-   * project group holding its card open, and a filter or search that leaves it out gives way. The open session is
-   * watched rather than each way in, and a reveal completes only once the saved folds are read and every computer's
-   * list has answered, so a thread whose coordinator's computer answers later still nests and unfolds. Each time a
+   * project group holding its card open, and a filter or search that leaves it out gives way (a session just started
+   * here joins the filter instead). The open session is watched rather than each way in, and a reveal completes only
+   * once the saved folds are read and every computer's list has answered, so a thread whose coordinator's computer answers later still nests and unfolds. Each time a
    * session is opened it is revealed once (again only when a computer that answers later gives it coordinators it did not have),
    * so folding its coordinator again afterwards sticks; a session in no list yet stays pending until it is. The open
    * session is listed rather than its coordinator's older threads (`focusedSession`).
@@ -472,7 +472,8 @@ export function useUnifiedList(deps: UnifiedListDeps) {
         foldsShelf && !shelfOpen(shelf, toggledShelves, repoKey) ? (repoKey === null ? shelf : `${repoKey}|${shelf}`) : null,
       groupKey: inGroup ? card.repo.key : null,
       // Every revealed row is let through: a search can keep its coordinator for a sibling and still hide it.
-      filter: admittingFilter(view.filter, row),
+      // A session just started here joins the picks instead, and leaves the search as it is.
+      filter: startedJustNow(selectedSessionKey) ? joiningFilter(view.filter, row) : admittingFilter(view.filter, row),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, selectedSessionKey, view, storeReady, inventoriesReady]);

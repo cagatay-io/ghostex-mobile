@@ -77,6 +77,7 @@ import {
   type ProjectContext,
   type SessionContext,
 } from './session-actions';
+import { noteStarted } from './unified-list-store';
 
 type SessionsNavigation = NativeStackScreenProps<RootStackParamList, 'Sessions'>['navigation'];
 
@@ -455,6 +456,7 @@ export function useSessionsScreenActions({
       const open = async (sessionId: string, launchOptions?: unknown): Promise<void> => {
         if (!chatLaunch) await refreshMachine(target);
         setProgress(null);
+        noteStarted(attachSessionKey(target.id, sessionId));
         await attachCreated(target, sessionId, chatLaunch, { launchOptions });
         if (chatLaunch)
           void refreshMachine(target).catch((error: unknown) => {
