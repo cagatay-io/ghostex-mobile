@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { askColor } from '../../chat/native/cards/askCard';
@@ -18,7 +19,7 @@ import KeyboardAvoidingContainer from '../../components/common/keyboard/Keyboard
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 import { InboxCopy } from '../../copy';
-import type { InboxItem } from '../../inbox/list';
+import { inboxMenu, menuAnswer } from '../../inbox/menu';
 import { openInboxChat, openInboxItem } from '../../inbox/open';
 import type { InboxRun, InboxRunEntry, InboxRunStep, InboxStepId } from '../../inbox/run';
 import {
@@ -28,6 +29,7 @@ import {
   putOffInboxItem,
   skipInboxProject,
   stopInboxRun,
+  takeInboxWrite,
   useInboxRunStore,
 } from '../../inbox/runStore';
 import { useMachinesStore } from '../../machines/store';
@@ -45,10 +47,22 @@ import RunListSheet from './RunListSheet';
 type Props = NativeStackScreenProps<RootStackParamList, 'InboxCatchUp'>;
 
 const CLOCK_TICK_MS = 30_000;
-/** The ⋯ menu's own rows, beside a Live page's. */
-const OPEN_CHAT = { type: 'inboxRun', op: 'openChat' };
-const NOT_NEEDED = { type: 'inboxRun', op: 'notNeeded' };
-const SKIP = { type: 'inboxRun', op: 'skip' };
+/** The ⋯ menu's own rows, beside a Live page's: which of them was picked is told by the command itself. */
+const COMMANDS = new Map<string, MenuRow>();
+function commandOf(op: string): MenuRow {
+  const command = COMMANDS.get(op) ?? { type: 'inboxRun', op };
+  COMMANDS.set(op, command);
+  return command;
+}
+const ICONS: Record<string, string> = {
+  openChat: 'titlebar/message-circle.svg',
+  showInChat: 'titlebar/message-circle.svg',
+  markAnswered: 'titlebar/circle-check.svg',
+  dismiss: 'titlebar/x.svg',
+  seen: 'titlebar/x.svg',
+  copyCommand: 'titlebar/copy.svg',
+  copyReference: 'titlebar/hash.svg',
+};
 
 export default function InboxCatchUpScreen({ navigation }: Props) {
   const appearance = useAppearance();
@@ -75,6 +89,7 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
   const [listOpen, setListOpen] = useState(false);
   const [changeBox, setChangeBox] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
+  const [asks, setAsks] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   /** What a page keeps before it goes (`InlinePage.leaving`). */
   const leaving = useRef<(() => Promise<void>) | null>(null);
@@ -89,7 +104,9 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
   const since = useRef({ on: '', at: 0 });
   if (since.current.on !== on) since.current = { on, at: Date.now() };
   useEffect(() => {
-    setReply(null);
+    const write = takeInboxWrite(inboxRun()?.current ?? null);
+    setReply(write === 'reply' ? '' : null);
+    setAsks(write === 'askForChanges');
     setChangeBox(false);
   }, [on]);
 
@@ -149,6 +166,7 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
             masked={masked}
             top={top}
             leaving={leaving}
+            asks={asks}
             onAnswer={answer}
             onSkip={skip}
             onOpen={open}
@@ -198,6 +216,7 @@ function Item({
   masked,
   top,
   leaving,
+  asks,
   onAnswer,
   onSkip,
   onOpen,
@@ -210,6 +229,7 @@ function Item({
   masked: (text: string) => string;
   top: (tools: ReactNode) => ReactNode;
   leaving: { current: (() => Promise<void>) | null };
+  asks: boolean;
   onAnswer: (answer: RunAnswer) => void;
   onSkip: (project: string) => void;
   onOpen: (id: InboxStepId) => void;
@@ -220,22 +240,33 @@ function Item({
   const machine = useMachinesStore((state) => state.machines.find((one) => one.id === project?.machineId));
   const single = step.entries.length === 1;
   const { item } = entry;
-  const { dismiss } = item;
   const skippable = run.canSkip();
+  const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone }) : [];
   const rows: MenuRow[] = [
-    ...(single ? [{ label: InboxCopy.openChat, iconPath: 'titlebar/message-circle.svg', command: OPEN_CHAT }] : []),
-    ...(single && dismiss !== null && !entry.gone
-      ? [{ label: dismiss.label, iconPath: 'titlebar/x.svg', command: NOT_NEEDED }]
-      : []),
+    ...own.map(({ action, label }) =>
+      action === null
+        ? { heading: true, label }
+        : { label, iconPath: ICONS[action] ?? 'titlebar/check.svg', command: commandOf(action) },
+    ),
     ...(skippable !== null
-      ? [{ label: InboxCopy.skip(masked(skippable.name)), iconPath: 'titlebar/arrow-up-right.svg', command: SKIP }]
+      ? [
+          ...(own.length > 0 ? [{ separator: true }] : []),
+          {
+            label: InboxCopy.skip(masked(skippable.name)),
+            iconPath: 'titlebar/arrow-up-right.svg',
+            command: commandOf('skip'),
+          },
+        ]
       : []),
   ];
   const runRow = (command: MenuRow): void => {
-    if (command.op === 'openChat') openChat(run, entry, !item.finished);
-    else if (command.op === 'skip' && skippable !== null) onSkip(skippable.key);
-    else if (command.op === 'notNeeded' && dismiss !== null)
-      onAnswer({ mark: 'notNeeded', label: dismiss.label, command: (one: InboxItem) => one.dismiss?.command });
+    const op = String(command.op);
+    const answer = menuAnswer(op, item);
+    if (answer !== null) onAnswer(answer);
+    else if (op === 'openChat' || op === 'showInChat') openChat(run, entry, !item.finished);
+    else if (op === 'copyReference') void Clipboard.setStringAsync(item.reference);
+    else if (op === 'copyCommand') void Clipboard.setStringAsync(item.copies);
+    else if (op === 'skip' && skippable !== null) onSkip(skippable.key);
   };
 
   const { page, sessionId } = item;
@@ -267,6 +298,7 @@ function Item({
           rows,
           onRow: runRow,
           onChangeBox,
+          asks,
           leaving,
         }}
       />

@@ -60,8 +60,20 @@ export function startInboxRun(): boolean {
   return true;
 }
 
-/** A row tapped in the Inbox: its item, and Catch up goes on from it. */
-export function openInInboxRun(id: InboxStepId): void {
+/** What a row's menu writes to the agent with, once its item is on screen. */
+export type InboxWrite = 'reply' | 'askForChanges';
+let write: { on: InboxStepId; with: InboxWrite } | null = null;
+
+/** The box the item that just came on screen was opened for. */
+export function takeInboxWrite(on: InboxStepId | null): InboxWrite | null {
+  const wanted = write !== null && sameStep(write.on, on) ? write.with : null;
+  write = null;
+  return wanted;
+}
+
+/** A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. */
+export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): void {
+  write = writing === null ? null : { on: id, with: writing };
   if (inboxRun() === null) hold(InboxRun.over(currentInbox()));
   change((run) => run.open(id));
 }

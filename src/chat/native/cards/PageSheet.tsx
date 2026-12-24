@@ -235,6 +235,8 @@ export type InlinePage = {
   onRow: (command: MenuRow) => void;
   /** The "Ask for changes" box opened under the page, or closed. */
   onChangeBox: (open: boolean) => void;
+  /** The page is opened to ask for a change: the box is there from the start. */
+  asks: boolean;
   /** Holds, while the page is up, what keeps its unsaved words: to wait for before it goes. */
   leaving: RefObject<(() => Promise<void>) | null>;
 };
@@ -650,6 +652,14 @@ export function PageSheet({
     },
     [changeBox, closeChangeBox, page, pageId],
   );
+
+  const askNow = useRef(changeBoxAsked);
+  askNow.current = changeBoxAsked;
+  const asks = inline?.asks === true;
+  useEffect(() => {
+    if (asks && pageId !== null)
+      askNow.current({ type: 'askChanges', path: `/visual/${pageId}`, toggle: false, answers: {} });
+  }, [asks, pageId]);
 
   /** Android's back: the first one arms, a second within `CLOSE_ARMED_FOR_MS` closes. */
   const backPressed = useCallback(() => {

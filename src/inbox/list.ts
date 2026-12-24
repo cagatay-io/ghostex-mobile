@@ -54,10 +54,16 @@ export type InboxItem = {
   choices: { label: string; description: string; recommended: boolean }[];
   /** Snooze's rows with their commands (`runSnoozeChoice`), a line among them as `{separator: true}`. */
   snooze: Record<string, unknown>[];
-  /** Takes it out of the Inbox without an answer ("Not needed"). */
+  /** Takes it out of the Inbox without an answer. */
   dismiss: { label: string; command: unknown } | null;
+  /** Closes a question that was answered in the chat in the reader's own words. */
+  markAnswered: unknown;
+  /** Its menu's rows, in order (`menu.ts`); null from a Ghostex that lists none yet. */
+  menu: InboxMenuEntry[] | null;
+  /** What Copy reference copies. */
+  reference: string;
   reply: InboxReply | null;
-  /** The command that marks a finished item read. */
+  /** The command that marks a finished item seen. */
   read: unknown;
   /** For something the reader should look at (gx-chat-core `inbox_review`); null for the rest. */
   review: { pill: string; icon: string; what: string; opened: boolean; approve: unknown } | null;
@@ -66,6 +72,9 @@ export type InboxItem = {
   /** Why the last answer did not go through. */
   refused: string;
 };
+
+/** A row of an item's menu, or with no action a heading over the ones after it. */
+export type InboxMenuEntry = { action: string | null; label: string };
 
 export type InboxSnoozed = {
   id: string;
@@ -180,6 +189,14 @@ function itemOf(row: Fields): InboxItem {
     })),
     snooze: list(row.snooze),
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
+    markAnswered: row.markAnswered ?? null,
+    menu: Array.isArray(row.menu)
+      ? list(row.menu).map((entry) => ({
+          action: entry.heading === true ? null : text(entry.action),
+          label: text(entry.label),
+        }))
+      : null,
+    reference: text(row.reference),
     reply:
       typeof reply.command === 'object' && reply.command !== null
         ? { name: text(reply.name), command: fields(reply.command) }

@@ -12,13 +12,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, type ViewInstance } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { answeredColor, askColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { ageLabel } from '../chat/native/cards/questionAge';
+import { MenuSheet } from '../chat/native/composer/MenuSheet';
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
@@ -27,10 +29,12 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { ChevronDownGlyph, ChevronRightGlyph, FilterGlyph } from '../components/sessions/icons';
 import { InboxCopy } from '../copy';
 import { inboxMark } from '../inbox/mark';
+import { inboxMenu, menuAnswer } from '../inbox/menu';
 import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
   inboxItemKey,
   urgentIn,
+  type InboxEntry,
   type InboxItem,
   type InboxList,
   type InboxProject,
@@ -38,7 +42,15 @@ import {
 } from '../inbox/list';
 import type { InboxPart } from '../inbox/run';
 import { answerInboxItem, leaveOutInboxProject, muteInboxProject, refreshEveryInbox, useInbox } from '../inbox/store';
-import { changeInboxRun, inboxRun, openInInboxRun, startInboxRun, stopInboxRun, useInboxRunStore } from '../inbox/runStore';
+import {
+  changeInboxRun,
+  inboxRun,
+  openInInboxRun,
+  startInboxRun,
+  stopInboxRun,
+  useInboxRunStore,
+  type InboxWrite,
+} from '../inbox/runStore';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } from '../theme/palette';
@@ -205,6 +217,8 @@ export default function InboxScreen({ navigation }: Props) {
   const severalComputers = useMachinesStore((state) => state.machines.length > 1);
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [snoozing, setSnoozing] = useState<InboxEntry | null>(null);
+  const snoozeNext = useRef<InboxEntry | null>(null);
   const [pulling, setPulling] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const projectsButton = useRef<ViewInstance | null>(null);
@@ -318,18 +332,7 @@ export default function InboxScreen({ navigation }: Props) {
       }
       items.push({ kind: 'separator', key: 'allows-line' });
     }
-    items.push(row('open', InboxCopy.openChat, () => openInboxItem(project, item)));
-    if (item.busy) return items;
-    const { review } = item;
-    if (review !== null && review.approve !== null) {
-      const words = `${InboxCopy.approved}: ${masked(item.title)}`;
-      items.push(row('approve', InboxCopy.approve, () => void answerInboxItem(project, item, review.approve, words)));
-    } else if (item.finished && item.read !== null) {
-      const words = `${InboxCopy.read}: ${masked(item.title)}`;
-      items.push(row('read', InboxCopy.markRead, () => void answerInboxItem(project, item, item.read, words)));
-    }
-    if (!item.finished && item.answers !== null) {
-      items.push({ kind: 'separator', key: 'answers-line' });
+    if (!item.finished && !item.busy && item.answers !== null) {
       item.answers.forEach((answer, index) => {
         const words = `${answer.label}: ${masked(item.title)}`;
         items.push(
@@ -345,9 +348,43 @@ export default function InboxScreen({ navigation }: Props) {
           ),
         );
       });
+      items.push({ kind: 'separator', key: 'answers-line' });
+    }
+    const write = (writing: InboxWrite) => (): void => {
+      openInInboxRun({ item: inboxItemKey(project.machineId, item) }, writing);
+      navigation.navigate('InboxCatchUp');
+    };
+    const does = (action: string): (() => void) => {
+      const answer = menuAnswer(action, item);
+      if (answer !== null) {
+        const words = `${answer.label}: ${masked(item.title)}`;
+        return () => void answerInboxItem(project, item, answer.command(item), words);
+      }
+      switch (action) {
+        case 'reply':
+        case 'askForChanges':
+          return write(action);
+        case 'copyReference':
+          return () => void Clipboard.setStringAsync(item.reference);
+        case 'copyCommand':
+          return () => void Clipboard.setStringAsync(item.copies);
+        default:
+          return () => openInboxItem(project, item);
+      }
+    };
+    for (const { action, label } of inboxMenu(item, { onScreen: false })) {
+      if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+      else if (action === 'snooze') {
+        const more = row(action, label, () => {
+          // Two sheets at once can't be up on an iPhone: the second waits for the first to be gone.
+          if (Platform.OS === 'ios') snoozeNext.current = { project, item };
+          else setSnoozing({ project, item });
+        });
+        items.push({ ...more, submenu: true } as ContextMenuItem);
+      } else items.push(row(action, label, does(action)));
     }
     return items;
-  }, [menu, inbox, masked, severalComputers]);
+  }, [menu, inbox, masked, navigation, severalComputers]);
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -578,7 +615,22 @@ export default function InboxScreen({ navigation }: Props) {
         subtitle={menuSubtitle}
         items={menuItems}
         onClose={() => setMenu(null)}
+        onDismissed={() => {
+          if (snoozeNext.current !== null) setSnoozing(snoozeNext.current);
+          snoozeNext.current = null;
+        }}
         rowAnchor={menu?.frame}
+      />
+      <MenuSheet
+        title={InboxCopy.snooze}
+        rows={snoozing?.item.snooze ?? null}
+        onClose={() => setSnoozing(null)}
+        onCommand={(command) => {
+          setSnoozing(null);
+          if (snoozing === null) return;
+          const words = `${InboxCopy.snoozedMark}: ${masked(snoozing.item.title)}`;
+          void answerInboxItem(snoozing.project, snoozing.item, command, words);
+        }}
       />
     </SafeAreaView>
   );

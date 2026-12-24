@@ -500,9 +500,9 @@ export class InboxRun {
       [
         [tally.answered, 'answered'],
         [tally.approved, 'approved'],
-        [tally.read, 'read'],
+        [tally.read, 'seen'],
         [tally.snoozed, 'snoozed'],
-        [tally.notNeeded, 'not needed'],
+        [tally.notNeeded, 'dismissed'],
       ] as const
     )
       .filter(([count]) => count > 0)

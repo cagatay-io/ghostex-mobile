@@ -2314,7 +2314,7 @@ export const InboxCopy = localized({
   send: 'Send',
   cancel: 'Cancel',
   copy: 'Copy',
-  readAll: 'Read all',
+  readAll: 'Mark all seen',
   next: 'Next',
   elsewhere: 'This was answered somewhere else.',
   skip: (project: string) => `Skip ${project}`,
@@ -2327,9 +2327,10 @@ export const InboxCopy = localized({
   goOn: 'Go on',
   caughtUp: "You're all caught up",
   openChat: 'Open Chat',
-  markRead: 'Mark as Read',
-  /** Before a finished item's title while it can be taken back. */
-  read: 'Read',
+  /** Also before a finished item's title while it can be taken back, like the two after it. */
+  read: 'Seen',
+  dismissed: 'Dismissed',
+  markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */
