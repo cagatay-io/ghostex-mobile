@@ -28,12 +28,14 @@ import { useSettingsStore } from '../settings/store';
 import { showAlert } from '../components/common/dialog/alert';
 import { ANDROID_ALERTS_ON } from './androidAlerts';
 
-export const PAIRING_ASK_TITLE = 'Get a ping when an agent needs you';
-export const PAIRING_ASK_BODY =
-  'Ghostex can tell you when an agent finishes or has a question, even while the app is closed. You can change it later in Settings > Notifications.';
-
 /** Android without agent alerts: the question is only about its own permission, for the ongoing notification. */
 const PERMISSION_ONLY = Platform.OS === 'android' && !ANDROID_ALERTS_ON;
+
+export const PAIRING_ASK_TITLE = PERMISSION_ONLY ? 'See your agents in a notification' : 'Get a ping when an agent needs you';
+export const PAIRING_ASK_BODY = PERMISSION_ONLY
+  ? 'While Ghostex runs, a notification can list your agents and show which ones need you. You can change it later in Settings > Notifications.'
+  : 'Ghostex can tell you when an agent finishes or has a question, even while the app is closed. You can change it later in Settings > Notifications.';
+
 /** Android with agent alerts keeps its answer apart, so a person who answered before is asked once more. */
 const ANSWERED_AT = Platform.OS === 'android' && ANDROID_ALERTS_ON ? 'androidAlertsAskAt' : 'pairingAskAt';
 
