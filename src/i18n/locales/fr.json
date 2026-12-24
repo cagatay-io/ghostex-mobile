@@ -3582,5 +3582,7 @@
  "Could not rename the project": "Impossible de renommer le projet",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Cela change le nom dans Ghostex. Le dossier sur l'ordinateur garde son nom.",
  "Enter a project name.": "Saisissez un nom de projet.",
- "Project name": "Nom du projet"
+ "Project name": "Nom du projet",
+ "A safety check stopped a helper": "Un contrôle de sécurité a arrêté un assistant",
+ "Its part of the work may be missing. Check the answer before you use it.": "Sa partie du travail manque peut-être. Vérifie la réponse avant de l'utiliser."
 }

@@ -3585,5 +3585,7 @@
  "Could not rename the project": "Proje yeniden adlandırılamadı",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Bu, Ghostex'teki adı değiştirir. Bilgisayardaki klasörün adı aynı kalır.",
  "Enter a project name.": "Bir proje adı girin.",
- "Project name": "Proje adı"
+ "Project name": "Proje adı",
+ "A safety check stopped a helper": "Bir güvenlik denetimi bir yardımcıyı durdurdu",
+ "Its part of the work may be missing. Check the answer before you use it.": "Onun yaptığı kısım eksik olabilir. Kullanmadan önce yanıtı kontrol et."
 }

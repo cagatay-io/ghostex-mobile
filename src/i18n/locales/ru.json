@@ -3585,5 +3585,7 @@
  "Could not rename the project": "Не удалось переименовать проект",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Имя изменится в Ghostex. Папка на компьютере сохранит своё имя.",
  "Enter a project name.": "Введите имя проекта.",
- "Project name": "Имя проекта"
+ "Project name": "Имя проекта",
+ "A safety check stopped a helper": "Проверка безопасности остановила помощника",
+ "Its part of the work may be missing. Check the answer before you use it.": "Его части работы может не хватать. Проверьте ответ, прежде чем использовать его."
 }

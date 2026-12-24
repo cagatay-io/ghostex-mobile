@@ -16,6 +16,8 @@ export const CHAT_NOTE_SENTENCES = [
   'A cybersecurity safety check stopped the reply. Pick your old model in the chat box to go back.',
   "A biology safety check stopped {model}'s reply. Pick {same} in the chat box to go back.",
   'A biology safety check stopped the reply. Pick your old model in the chat box to go back.',
+  'A safety check stopped a helper',
+  'Its part of the work may be missing. Check the answer before you use it.',
   'A safety check stopped Claude',
   'A safety check stopped the reply',
   'Change your message and send it again. If it is stopped again, start a new chat.',

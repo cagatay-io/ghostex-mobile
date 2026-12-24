@@ -3585,5 +3585,7 @@
  "Could not rename the project": "プロジェクト名を変更できませんでした",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ghostex での名前が変わります。コンピューターのフォルダー名は変わりません。",
  "Enter a project name.": "プロジェクト名を入力してください。",
- "Project name": "プロジェクト名"
+ "Project name": "プロジェクト名",
+ "A safety check stopped a helper": "安全チェックがヘルパーを停止しました",
+ "Its part of the work may be missing. Check the answer before you use it.": "担当していた作業が抜けている可能性があります。使う前に回答を確認してください。"
 }

@@ -3585,5 +3585,7 @@
  "Could not rename the project": "Tidak dapat mengganti nama proyek",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ini mengubah nama di Ghostex. Folder di komputer tetap memakai namanya.",
  "Enter a project name.": "Masukkan nama proyek.",
- "Project name": "Nama proyek"
+ "Project name": "Nama proyek",
+ "A safety check stopped a helper": "Pemeriksaan keamanan menghentikan satu pembantu",
+ "Its part of the work may be missing. Check the answer before you use it.": "Bagian pekerjaannya mungkin hilang. Periksa jawabannya sebelum dipakai."
 }
