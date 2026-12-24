@@ -59,13 +59,13 @@ export function CatchUpBackdrop({ open, onSize }: { open: boolean; onSize: (size
   );
 }
 
-/** The blank cards' edges under a card. */
-function Behind() {
+/** The blank cards' edges under a card, for as many as are `left` after it. */
+function Behind({ left }: { left: number }) {
   const styles = useStyles();
   return (
     <View pointerEvents="none">
-      <View style={[styles.behind, styles.behindOne]} />
-      <View style={[styles.behind, styles.behindTwo]} />
+      {left > 0 ? <View style={[styles.behind, styles.behindOne]} /> : null}
+      {left > 1 ? <View style={[styles.behind, styles.behindTwo]} /> : null}
     </View>
   );
 }
@@ -83,14 +83,14 @@ function useArrive() {
 }
 
 /** One item's card. Give it the item's key, so the next item's card comes in anew. */
-export function DeckCard({ children }: { children: ReactNode }) {
+export function DeckCard({ left, children }: { left: number; children: ReactNode }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   const arrive = useArrive();
   return (
     <Animated.View style={arrive}>
       <View style={[styles.card, { backgroundColor: cardWash(P.light) }]}>{children}</View>
-      <Behind />
+      <Behind left={left} />
     </Animated.View>
   );
 }

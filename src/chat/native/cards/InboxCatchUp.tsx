@@ -276,17 +276,17 @@ function CatchUpBody({
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
               {phase === 'status' ? <StatusCard key={key} value={value} dispatch={dispatch} /> : null}
               {phase === 'ask' ? (
-                <DeckCard key={key}>
+                <DeckCard key={key} left={itemsLeft(value)}>
                   <AskCard ask={obj(value.ask) ?? {}} dispatch={dispatch} />
                 </DeckCard>
               ) : null}
               {phase === 'pause' ? (
-                <DeckCard key="pause">
+                <DeckCard key="pause" left={itemsLeft(value)}>
                   <Pause pause={obj(value.pause)} />
                 </DeckCard>
               ) : null}
               {phase === 'end' ? (
-                <DeckCard key="end">
+                <DeckCard key="end" left={itemsLeft(value)}>
                   <End end={obj(value.end)} />
                 </DeckCard>
               ) : null}
@@ -653,6 +653,13 @@ function Progress({ value }: { value: JsonRecord }) {
   );
 }
 
+/** How many items come after the one on screen. */
+function itemsLeft(value: JsonRecord): number {
+  return arr(obj(value.listView)?.sections)
+    .flatMap((section) => arr(obj(section)?.items))
+    .filter((item) => str(obj(item), 'state') === 'left').length;
+}
+
 /** The desktop's double check over its list's section this status is in, which the phone does not draw. */
 function readAllOf(value: JsonRecord): JsonRecord | null {
   const review = obj(obj(value.card)?.review) !== null;
@@ -706,7 +713,7 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
   return (
     <View>
       <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: tx }, { rotate }] }}>
-        <DeckCard>
+        <DeckCard left={itemsLeft(value)}>
           <CardTop
             row={note ?? card}
             from={[str(card, 'from') || str(card, 'thread'), str(card, 'place')].filter((part) => part.length > 0).join(' · ')}
