@@ -196,6 +196,36 @@ const GLYPHS = {
   },
   /** "Back to open" on a For later row (desktop `titlebar/arrow-back-up.svg`). */
   /** Mark up's tools (desktop `capture/crop.svg`, `rectangle.svg` and `text.svg`). */
+  /** An app on the computer. */
+  window: {
+    paths: ['M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10', 'M6 8h.01', 'M9 8h.01'],
+  },
+  /** Opens a picture over the whole screen. */
+  maximize: {
+    paths: ['M4 8v-2a2 2 0 0 1 2 -2h2', 'M4 16v2a2 2 0 0 0 2 2h2', 'M16 4h2a2 2 0 0 1 2 2v2', 'M16 20h2a2 2 0 0 0 2 -2v-2'],
+  },
+  /** Uses the same words again. */
+  repeat: {
+    paths: ['M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3', 'M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3'],
+  },
+  'photo-edit': {
+    paths: [
+      'M15 8h.01',
+      'M11 20h-4a3 3 0 0 1 -3 -3v-10a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v4',
+      'M4 15l4 -4c.928 -.893 2.072 -.893 3 0l3 3',
+      'M14 14l1 -1c.31 -.298 .644 -.497 .987 -.596',
+      'M18.42 15.61a2.1 2.1 0 0 1 2.97 2.97l-3.39 3.42h-3v-3l3.42 -3.39',
+    ],
+  },
+  wand: {
+    paths: [
+      'M6 21l15 -15l-3 -3l-15 15l3 3',
+      'M15 6l3 3',
+      'M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2',
+      'M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2',
+    ],
+  },
+  'arrow-up': { paths: ['M12 5l0 14', 'M18 11l-6 -6', 'M6 11l6 -6'] },
   crop: { paths: ['M8 5v10a1 1 0 0 0 1 1h10', 'M5 8h10a1 1 0 0 1 1 1v10'] },
   rectangle: { paths: ['M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z'] },
   text: { paths: ['M6 4h12', 'M12 4v16'] },
@@ -269,6 +299,7 @@ const GLYPHS = {
     ],
     strokeWidth: 1.8,
   },
+  list: { paths: ['M9 6l11 0', 'M9 12l11 0', 'M9 18l11 0', 'M5 6l0 .01', 'M5 12l0 .01', 'M5 18l0 .01'], strokeWidth: 2 },
   'list-check': {
     paths: [
       'M3.5 5.5l1.5 1.5l2.5 -2.5',
@@ -280,6 +311,13 @@ const GLYPHS = {
     ],
   },
   loader: { paths: ['M12 3a9 9 0 1 0 9 9'], strokeWidth: 1.8 },
+  /** Urgent in the Inbox (desktop `titlebar/flame-filled.svg`). */
+  'flame-filled': {
+    paths: [
+      'M10 2c0 -.88 1.056 -1.331 1.692 -.722c1.958 1.876 3.096 5.995 1.75 9.12l-.08 .174l.012 .003c.625 .133 1.203 -.43 2.303 -2.173l.14 -.224a1 1 0 0 1 1.582 -.153c1.334 1.435 2.601 4.377 2.601 6.27c0 4.265 -3.591 7.705 -8 7.705s-8 -3.44 -8 -7.706c0 -2.252 1.022 -4.716 2.632 -6.301l.605 -.589c.241 -.236 .434 -.43 .618 -.624c1.43 -1.512 2.145 -2.924 2.145 -4.78',
+    ],
+    filled: true,
+  },
   'circle-check-filled': {
     paths: [
       'M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z',

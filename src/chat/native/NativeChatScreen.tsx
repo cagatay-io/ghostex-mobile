@@ -42,8 +42,8 @@ import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missi
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
 import { remotePathForChatFile } from '../../docs/openDoc';
 import GhostexImageIntakeView from '../../../modules/ghostex-native/src/GhostexImageIntakeView';
-import { goOnInboxTour } from '../../inbox/tour';
 import { useInventoryStore } from '../../inventory/store';
+import { openChatLink } from '../../links/chatLink';
 import { openStartedBoxChat } from '../../cloudBoxes/open';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import type { RootStackParamList } from '../../navigation/types';
@@ -70,7 +70,7 @@ import GbotSettingsHost from '../../screens/sessions-screen/GbotSettingsHost';
 import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettingsSheet';
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
 import { useArmedActions } from './armedActions';
-import { NativeChatCards, NativeChatOverlays, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
+import { NativeChatCards, NativeChatOverlays, PageHostContext, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
 import { ErrorLine } from './cards/ErrorLine';
 import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
 import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
@@ -81,6 +81,7 @@ import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
 import { readExportedPage, shareExportedPage } from './cards/pageExport';
 import { openNamedSession, usePageLinks } from './cards/pageLinks';
 import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
+import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
 import { num, obj, str } from './cards/json';
@@ -279,6 +280,18 @@ export default function NativeChatScreen({
   useChatExtensionUndo(chat, document?.chatExtensionUndo ?? null, showUndo);
   const openPageLink = usePageLinks(machine, projectId, setPage, show);
   const closePage = useCallback(() => setPage(null), [setPage]);
+  const starredPages = document?.starredPages;
+  /** What Catch up's own page needs (`CatchUpPageCard.tsx`). */
+  const pageHost = useMemo(
+    () => ({
+      chat,
+      machine,
+      sentFrom: { projectId, sessionId },
+      starredPages: starredPages ?? [],
+      onOpenLink: openPageLink,
+    }),
+    [chat, machine, projectId, sessionId, starredPages, openPageLink],
+  );
   /** Hide in the sheet: the page waits as a pill, which asks its computer how much is answered. */
   const hidePage = useCallback(
     (pageTitle: string) => {
@@ -964,6 +977,11 @@ export default function NativeChatScreen({
                   row while shown (`NativeChatErrorCards`, `ConnectionLostNotice`). The offline computer
                   is a row of the dock (gx-chat-core `extras/dock_stack.rs`), so "Reconnecting to …"
                   steps aside while it shows. */}
+                <PageAnswersWaiting
+                  machineId={machine.id}
+                  sessionId={sessionId}
+                  gapBelow={errorBannerShown || belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
+                />
                 {document?.computerNotice != null ? null : (
                   <ConnectionLostNotice
                     machine={machine}
@@ -1008,30 +1026,32 @@ export default function NativeChatScreen({
                   below. That bar needs to be right above the composer. The Needs You part needs to be
                   above it." The gaps are the desktop's stack (`composer.rs` footer: 8 between members,
                   8 above the dock; `WORKING_CARD_GAP` 9 from the working card to the box). */}
-                <WorkDock
-                  document={document}
-                  chat={chat}
-                  onHostAction={hostAction}
-                  projectId={projectId}
-                  sessionId={sessionId}
-                  status={dockStatus}
-                  onOpenWork={openWorkSheet}
-                  onAskSettled={(title) => show(title, false)}
-                  onUndoToast={showUndo}
-                  typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
-                  errorShown={errorBannerShown}
-                  {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
-                  gapBelow={
-                    document === null
-                      ? STACK_GAP - COMPOSER_TOP_PADDING
-                      : dockStatus !== null
-                        ? // In the working card's place: its gap to what is under it.
-                          cardGap(document)
-                        : chatCardsShown(document)
-                          ? 0
-                          : STACK_GAP - COMPOSER_TOP_PADDING
-                  }
-                />
+                <PageHostContext.Provider value={pageHost}>
+                  <WorkDock
+                    document={document}
+                    chat={chat}
+                    onHostAction={hostAction}
+                    projectId={projectId}
+                    sessionId={sessionId}
+                    status={dockStatus}
+                    onOpenWork={openWorkSheet}
+                    onAskSettled={(title) => show(title, false)}
+                    onUndoToast={showUndo}
+                    typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
+                    errorShown={errorBannerShown}
+                    {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
+                    gapBelow={
+                      document === null
+                        ? STACK_GAP - COMPOSER_TOP_PADDING
+                        : dockStatus !== null
+                          ? // In the working card's place: its gap to what is under it.
+                            cardGap(document)
+                          : chatCardsShown(document)
+                            ? 0
+                            : STACK_GAP - COMPOSER_TOP_PADDING
+                    }
+                  />
+                </PageHostContext.Provider>
                 {/* The working card in its own row right above the cards and the composer. */}
                 {document === null ? null : <WorkingCard document={document} hidden={dockShown || workedLineSpent} />}
                 <NativeChatCards chat={chat} onHostAction={hostAction} />
@@ -1169,6 +1189,7 @@ export default function NativeChatScreen({
                   chat={chat}
                   machine={machine}
                   page={page}
+                  sentFrom={{ projectId, sessionId }}
                   starredPages={document?.starredPages ?? []}
                   onClose={closePage}
                   {...(pageIdOfPath(page?.path ?? '') !== null ? { onHide: hidePage } : {})}
@@ -1502,8 +1523,6 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
-            } else if (request.action === 'inboxCatchUpNext') {
-              goOnInboxTour();
             } else if (request.action === 'openCoordinatorThread') {
               // A worker on another computer (`serverId`) cannot be opened from here: say where it runs
               // (cards/remoteWorker.ts). The sheet's row says so before asking; this covers any other way in.
@@ -1705,6 +1724,7 @@ function useTranscriptMenuHost(
         }
         if (command.action === 'openLink' && typeof command.url === 'string') {
           const url = command.url;
+          if (openChatLink(url)) return;
           const link = classifyMachineLink(url);
           /*
            * An address on the computer opens in the Web preview whichever browser was asked for:

@@ -15,6 +15,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 
 import { tapTarget } from '../../modules/ghostex-push/src/pushAdapter';
+import { ANDROID_ALERTS_ON } from './androidAlerts';
 import { alertChannels, ensureAlertChannels } from './androidChannels';
 import type { PermissionAdapter, PermissionState } from './firstAsk';
 import { chosenSoundName, noticeSound, noticeWords } from './notice';
@@ -23,7 +24,7 @@ import type { PushAddress, PushService } from './pushToken';
 
 export { alertChannels, ensureAlertChannels };
 
-export const NOTIFICATIONS_SUPPORTED = true;
+export const NOTIFICATIONS_SUPPORTED: boolean = ANDROID_ALERTS_ON;
 
 /** Who carries this phone's pushes: Expo, which hands them to Firebase. */
 export const PUSH_SERVICE: PushService = 'expo';
@@ -113,6 +114,7 @@ export function installNotificationCentre(
   onTap: (data: Partial<NotificationData>) => void,
   onPush: (data: unknown, sound: boolean) => boolean,
 ): void {
+  if (!NOTIFICATIONS_SUPPORTED) return;
   Notifications.setNotificationHandler({
     handleNotification: async ({ request }) => {
       // A trigger as the native side reports it: `push` for a remote notification, else the app's own.
