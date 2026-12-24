@@ -3820,10 +3820,12 @@
  "This automation isn't saved yet.": "Эта автоматизация ещё не сохранена.",
  "Thursday": "Четверг",
  "Time": "Время",
+ "Times are in {zone}, as this automation was set up.": "Время указано в поясе {zone}, как задано в этой автоматизации.",
  "Tuesday": "Вторник",
  "Wednesday": "Среда",
  "Weekdays": "По будням",
  "Weekly": "Еженедельно",
  "What should the agent do each time?": "Что агент должен делать каждый раз?",
- "Write what the agent should do.": "Напишите, что должен сделать агент."
+ "Write what the agent should do.": "Напишите, что должен сделать агент.",
+ "Your changes to {name} aren't saved.": "Изменения в {name} не сохранены."
 }

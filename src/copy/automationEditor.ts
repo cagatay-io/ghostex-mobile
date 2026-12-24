@@ -1,6 +1,6 @@
 /** Creating, editing and deleting an automation on the phone, in the words of the desktop's Automate form. */
 
-import { localized } from '../i18n';
+import { localized, t } from '../i18n';
 
 export const AutomationEditorCopy = localized({
   add: 'Create automation',
@@ -36,7 +36,7 @@ export const AutomationEditorCopy = localized({
   weekday: 'Day',
   weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   time: 'Time',
-  timeZone: (zone: string) => `Times are in ${zone}, as this automation was set up.`,
+  timeZone: (zone: string) => t('Times are in {zone}, as this automation was set up.').replace('{zone}', () => zone),
   runAt: 'Runs at',
   pickTime: 'Pick a time',
   trigger: 'Trigger',
@@ -55,7 +55,7 @@ export const AutomationEditorCopy = localized({
   computerGone: 'That computer is not connected any more.',
   leaveAsk: 'Leave without saving?',
   leaveNew: "This automation isn't saved yet.",
-  leaveDetail: (name: string) => `Your changes to ${name} aren't saved.`,
+  leaveDetail: (name: string) => t("Your changes to {name} aren't saved.").replace('{name}', () => name),
   leave: 'Leave',
   keepEditing: 'Keep editing',
   deleteAsk: 'Delete this automation?',

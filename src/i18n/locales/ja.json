@@ -3820,10 +3820,12 @@
  "This automation isn't saved yet.": "このオートメーションはまだ保存されていません。",
  "Thursday": "木曜日",
  "Time": "時刻",
+ "Times are in {zone}, as this automation was set up.": "時刻は、このオートメーションの設定どおり {zone} です。",
  "Tuesday": "火曜日",
  "Wednesday": "水曜日",
  "Weekdays": "平日",
  "Weekly": "毎週",
  "What should the agent do each time?": "エージェントに毎回何をさせますか？",
- "Write what the agent should do.": "エージェントにさせることを書いてください。"
+ "Write what the agent should do.": "エージェントにさせることを書いてください。",
+ "Your changes to {name} aren't saved.": "{name} への変更は保存されていません。"
 }

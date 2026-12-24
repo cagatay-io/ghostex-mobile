@@ -3820,10 +3820,12 @@
  "This automation isn't saved yet.": "Otomatisasi ini belum disimpan.",
  "Thursday": "Kamis",
  "Time": "Waktu",
+ "Times are in {zone}, as this automation was set up.": "Waktu dalam {zone}, sesuai pengaturan otomatisasi ini.",
  "Tuesday": "Selasa",
  "Wednesday": "Rabu",
  "Weekdays": "Hari kerja",
  "Weekly": "Mingguan",
  "What should the agent do each time?": "Apa yang harus dilakukan agen setiap kali?",
- "Write what the agent should do.": "Tulis apa yang harus dilakukan agen."
+ "Write what the agent should do.": "Tulis apa yang harus dilakukan agen.",
+ "Your changes to {name} aren't saved.": "Perubahan Anda pada {name} belum disimpan."
 }

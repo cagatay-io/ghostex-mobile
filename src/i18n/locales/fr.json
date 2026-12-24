@@ -3817,10 +3817,12 @@
  "This automation isn't saved yet.": "Cette automatisation n'est pas encore enregistrée.",
  "Thursday": "Jeudi",
  "Time": "Heure",
+ "Times are in {zone}, as this automation was set up.": "Les heures sont en {zone}, comme défini pour cette automatisation.",
  "Tuesday": "Mardi",
  "Wednesday": "Mercredi",
  "Weekdays": "En semaine",
  "Weekly": "Toutes les semaines",
  "What should the agent do each time?": "Que doit faire l'agent à chaque fois ?",
- "Write what the agent should do.": "Écrivez ce que l'agent doit faire."
+ "Write what the agent should do.": "Écrivez ce que l'agent doit faire.",
+ "Your changes to {name} aren't saved.": "Vos modifications de {name} ne sont pas enregistrées."
 }

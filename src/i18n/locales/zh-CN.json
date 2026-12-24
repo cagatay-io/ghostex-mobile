@@ -3820,10 +3820,12 @@
  "This automation isn't saved yet.": "此自动化尚未保存。",
  "Thursday": "星期四",
  "Time": "时间",
+ "Times are in {zone}, as this automation was set up.": "时间采用 {zone} 时区，与此自动化的设置一致。",
  "Tuesday": "星期二",
  "Wednesday": "星期三",
  "Weekdays": "工作日",
  "Weekly": "每周",
  "What should the agent do each time?": "智能体每次应做什么？",
- "Write what the agent should do.": "请写明智能体要做什么。"
+ "Write what the agent should do.": "请写明智能体要做什么。",
+ "Your changes to {name} aren't saved.": "你对 {name} 的更改尚未保存。"
 }
