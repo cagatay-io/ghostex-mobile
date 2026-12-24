@@ -3575,7 +3575,6 @@
  "Couldn't read the recordings": "録音を読み込めませんでした",
  "Couldn't restore this chat": "このチャットを復元できませんでした",
  "Couldn't start the new chat. Try again, or pick a chat below.": "新しいチャットを開始できませんでした。もう一度試すか、下のチャットを選んでください。",
- "Couldn't stop that chat. Press Stop again, or say yes.": "そのチャットを停止できませんでした。もう一度停止を押すか、「はい」と言ってください。",
  "Couldn't transcribe it": "文字にできませんでした",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ghostex での名前が変わります。コンピューターのフォルダー名は変わりません。",
  "Enter a project name.": "プロジェクト名を入力してください。",
@@ -3600,7 +3599,6 @@
  "Project name": "プロジェクト名",
  "Reading the recordings…": "録音を読み込んでいます…",
  "Restore this chat?": "このチャットを復元しますか？",
- "Saving the pictures…": "画像を保存中…",
  "Saving the picture…": "画像を保存中…",
  "Say which one, or press its Stop.": "どれかを言うか、その停止を押してください。",
  "Say yes or press Stop.": "「はい」と言うか、停止を押してください。",
@@ -3632,5 +3630,6 @@
  "You dismissed this one before it was transcribed.": "文字にする前に取り消されました。",
  "Your computer keeps your dictations. Add one to see them here.": "音声入力はコンピューターに保存されます。追加するとここに表示されます。",
  "Your next message starts a fresh session.": "次のメッセージから新しいセッションが始まります。",
- "Your recording is in Settings > Voice > Past recordings.": "録音は「設定 > 音声 > 過去の録音」にあります。"
+ "Your recording is in Settings > Voice > Past recordings.": "録音は「設定 > 音声 > 過去の録音」にあります。",
+ "Couldn't stop that chat.": "そのチャットを停止できませんでした。"
 }

@@ -52,10 +52,12 @@ import type { DrawnBox } from '../composer/dictationTarget';
 import { Glyph as ComposerGlyph } from '../composer/icons';
 import {
   AddPicturesButton,
+  AnswerPictureTiles,
   useAnswerPictures,
   useFormPicturesReport,
   useFormPicturesSaving,
 } from '../composer/answerPictures';
+import { answerOffset, answerWords, withWords, wordsOffset } from '../composer/answerText';
 import { imagesFromIntake } from '../composer/imageIntake';
 
 /** The document's `questionForms`, by form id. */
@@ -375,11 +377,7 @@ function FormNotes({
   const [text, setText, expect, adopt] = useEchoedText(`${formId}:notes`, notes, report);
   const reveal = useRevealFocusedField();
   if (!enabled) {
-    return (
-      <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
-        Notes: {notes}
-      </Text>
-    );
+    return <SentWords text={notes} lead="Notes: " />;
   }
   return (
     <FormBox
@@ -396,7 +394,7 @@ function FormNotes({
       {(box) => (
         <TextInput
           multiline
-          value={text}
+          value={box.value}
           placeholder={NOTES_PLACEHOLDER}
           placeholderTextColor={theme.placeholder}
           accessibilityLabel="Notes"
@@ -440,6 +438,8 @@ type BoxEdit = { core: string; rev: number; caret: number };
  * type into it.
  */
 type FormBoxInput = {
+  /** The words the field shows; the pictures are tiles under it. */
+  value: string;
   onChange: (event: TextInputChangeEvent) => void;
   onSelectionChange: (event: { nativeEvent: { selection: { start: number; end: number } } }) => void;
   onFocus: () => void;
@@ -463,9 +463,11 @@ const neverChanges = (): (() => void) => () => undefined;
  * takes an image the keyboard inserts or the long-press Paste puts in (`GhostexImageIntakeView`,
  * Android), the composer's own intake: a picture is uploaded like an attached
  * photo and written into the box as the composer's `[Image #N](path)` reference, numbered on from the
- * form's other boxes (gx-chat-core `insert_answer_attachments`), so the answers carry it.
+ * form's other boxes (gx-chat-core `insert_answer_attachments`), so the answers carry it. The field
+ * shows the words alone and the pictures as tiles under it (`composer/answerText.ts`): `text` and
+ * everything told to the core is the whole answer, the field's own text and `selection` are its words.
  *
- * CDXC:Clipboard 2026-11-02 SEE-ALSO: the user's DECISION on pasting images into question notes is in apps/desktop/src/app/native_chat/form_attachments.rs. A React Native `TextInput` cannot draw a pill inside its text without the composer's hidden-glyph projection, so the box shows the reference as text.
+ * CDXC:Clipboard 2026-11-02 SEE-ALSO: the user's DECISION on pasting images into question notes is in apps/desktop/src/app/native_chat/form_attachments.rs.
  */
 function FormBox({
   formId,
@@ -509,6 +511,7 @@ function FormBox({
   const documentRev = useRef(rev);
   documentRev.current = rev;
   edit.current.rev = shownRev.current;
+  /** In the words the field shows. */
   const selection = useRef<{ start: number; end: number } | null>(null);
   /**
    * The text the field is about to be handed without having typed it (`hand`): where its caret
@@ -528,11 +531,12 @@ function FormBox({
   const [drawn] = useState<DrawnBox>(() => {
     const shown = () => {
       const current = textRef.current;
-      const { start, end } = selection.current ?? { start: current.length, end: current.length };
+      if (selection.current === null) return { text: current, start: current.length, end: current.length };
+      const { start, end } = selection.current;
       return {
         text: current,
-        start: Math.min(start, end, current.length),
-        end: Math.min(Math.max(start, end), current.length),
+        start: answerOffset(current, Math.min(start, end)),
+        end: answerOffset(current, Math.max(start, end)),
       };
     };
     return {
@@ -581,12 +585,13 @@ function FormBox({
       // repeats (a held Backspace) arrive before the next render, so both are the box's at once.
       // The caret is never worked out from the two texts: Backspace and forward Delete inside a
       // run of one letter leave the same text and different carets.
-      const next = event.nativeEvent.text;
-      if (next === textRef.current) return;
-      const at = Math.min(event.nativeEvent.selection?.end ?? next.length, next.length);
+      const words = event.nativeEvent.text;
+      if (words === answerWords(textRef.current)) return;
+      const at = Math.min(event.nativeEvent.selection?.end ?? words.length, words.length);
+      const next = withWords(textRef.current, words);
       textRef.current = next;
       selection.current = { start: at, end: at };
-      edit.current = { core, rev: shownRev.current, caret: at };
+      edit.current = { core, rev: shownRev.current, caret: answerOffset(next, at) };
       typed.current = next;
       setTextRef.current(next);
     },
@@ -603,7 +608,7 @@ function FormBox({
     // A text the box was handed keeps the `rev` this copy shows; any other is the document's.
     if (handed.current === null) shownRev.current = documentRev.current;
     // The field reports no caret for a text it is given (iOS), so it is kept here too.
-    const at = Math.min(handed.current?.caret ?? text.length, text.length);
+    const at = wordsOffset(text, Math.min(handed.current?.caret ?? text.length, text.length));
     handed.current = null;
     selection.current = { start: at, end: at };
     setPlaced({ start: at, end: at });
@@ -628,10 +633,10 @@ function FormBox({
       others: () => otherBoxes(forms[formId], slot),
     },
   );
-  const { status, add, fail } = pictures;
+  const { error, add, fail } = pictures;
   useFormPicturesReport(formId, pictures.saving);
   // Broadcast mode: a save error can name a path with the computer's user in it.
-  const shownStatus = useWasmMaskedText(status?.text ?? '');
+  const shownError = useWasmMaskedText(error ?? '');
   const onImages = useCallback(
     (event: { nativeEvent: unknown }) => {
       const { files, failed } = imagesFromIntake(event.nativeEvent);
@@ -639,10 +644,7 @@ function FormBox({
         if (failed > 0) fail('The pasted image could not be read.');
         return;
       }
-      add(files, {
-        saving: files.length > 1 ? 'Saving the pasted images…' : 'Saving the pasted image…',
-        failed: 'The image reference could not be inserted. Please paste it again.',
-      });
+      add(files, 'The image reference could not be inserted. Please paste it again.');
     },
     [add, fail],
   );
@@ -652,6 +654,7 @@ function FormBox({
         <View style={styles.boxField}>
           <GhostexImageIntakeView onImages={onImages}>
             {children({
+              value: answerWords(text),
               onChange,
               onSelectionChange,
               onFocus,
@@ -671,9 +674,25 @@ function FormBox({
           <AddPicturesButton color={theme.muted} pressedColor={theme.ink(0.08)} onPress={pictures.pick} />
         ) : null}
       </View>
-      {status !== null ? (
-        <Text style={[styles.hint, { color: status.error ? '#fb7185' : theme.muted }]}>{shownStatus}</Text>
+      <AnswerPictureTiles answer={text} saving={pictures.saving} onRemove={pictures.remove} />
+      {error !== null ? <Text style={[styles.hint, styles.boxError]}>{shownError}</Text> : null}
+    </View>
+  );
+}
+
+/** What was written into a box of a sent form, its pictures as tiles under the words. */
+function SentWords({ text, lead }: { text: string; lead: string }) {
+  const { theme } = useTranscriptEnv();
+  const words = answerWords(text).trim();
+  return (
+    <View>
+      {words.length > 0 ? (
+        <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
+          {lead}
+          {words}
+        </Text>
       ) : null}
+      <AnswerPictureTiles answer={text} />
     </View>
   );
 }
@@ -830,7 +849,7 @@ function FormQuestion({
           {(box) => (
             <TextInput
               multiline
-              value={text}
+              value={box.value}
               placeholder={placeholder(question, picked.size > 0)}
               placeholderTextColor={theme.placeholder}
               onFocus={() => {
@@ -856,9 +875,7 @@ function FormQuestion({
           )}
         </FormBox>
       ) : written.trim().length > 0 ? (
-        <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
-          {isText ? written : picked.size === 0 ? `Other: ${written}` : `Note: ${written}`}
-        </Text>
+        <SentWords text={written} lead={isText ? '' : picked.size === 0 ? 'Other: ' : 'Note: '} />
       ) : draft?.otherPicked === true ? (
         <Text selectable style={[styles.detail, { color: theme.cardMuted }]}>
           Other
@@ -892,6 +909,7 @@ const styles = chatTextSheet({
   questionTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 22, fontWeight: '500' },
   detail: { fontSize: 13, lineHeight: 19 },
   hint: { fontSize: 12 },
+  boxError: { color: '#fb7185' },
   boxRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   boxField: { flex: 1, minWidth: 0 },
   // On the box's first line, inside its right edge (`input`'s border and padding).

@@ -3575,7 +3575,6 @@
  "Couldn't read the recordings": "Kayıtlar okunamadı",
  "Couldn't restore this chat": "Bu sohbet geri yüklenemedi",
  "Couldn't start the new chat. Try again, or pick a chat below.": "Yeni sohbet başlatılamadı. Yeniden deneyin veya aşağıdan bir sohbet seçin.",
- "Couldn't stop that chat. Press Stop again, or say yes.": "O sohbet durdurulamadı. Durdur'a yeniden basın veya evet deyin.",
  "Couldn't transcribe it": "Yazıya dökülemedi",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Bu, Ghostex'teki adı değiştirir. Bilgisayardaki klasörün adı aynı kalır.",
  "Enter a project name.": "Bir proje adı girin.",
@@ -3600,7 +3599,6 @@
  "Project name": "Proje adı",
  "Reading the recordings…": "Kayıtlar okunuyor…",
  "Restore this chat?": "Bu sohbet geri yüklensin mi?",
- "Saving the pictures…": "Resimler kaydediliyor…",
  "Saving the picture…": "Resim kaydediliyor…",
  "Say which one, or press its Stop.": "Hangisi olduğunu söyleyin veya onun Durdur'una basın.",
  "Say yes or press Stop.": "Evet deyin veya Durdur'a basın.",
@@ -3632,5 +3630,6 @@
  "You dismissed this one before it was transcribed.": "Bunu yazıya dökülmeden önce kapattınız.",
  "Your computer keeps your dictations. Add one to see them here.": "Diktelerinizi bilgisayarınız saklar. Burada görmek için bir tane ekleyin.",
  "Your next message starts a fresh session.": "Bir sonraki mesajınız yeni bir oturum başlatır.",
- "Your recording is in Settings > Voice > Past recordings.": "Kaydınız Ayarlar > Ses > Geçmiş kayıtlar bölümünde."
+ "Your recording is in Settings > Voice > Past recordings.": "Kaydınız Ayarlar > Ses > Geçmiş kayıtlar bölümünde.",
+ "Couldn't stop that chat.": "Bu sohbet durdurulamadı."
 }

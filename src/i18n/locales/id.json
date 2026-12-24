@@ -3575,7 +3575,6 @@
  "Couldn't read the recordings": "Tidak dapat membaca rekaman",
  "Couldn't restore this chat": "Tidak dapat memulihkan chat ini",
  "Couldn't start the new chat. Try again, or pick a chat below.": "Tidak dapat memulai chat baru. Coba lagi, atau pilih chat di bawah.",
- "Couldn't stop that chat. Press Stop again, or say yes.": "Tidak dapat menghentikan chat itu. Tekan Hentikan lagi, atau katakan ya.",
  "Couldn't transcribe it": "Tidak dapat mentranskripsikan",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ini mengubah nama di Ghostex. Folder di komputer tetap memakai namanya.",
  "Enter a project name.": "Masukkan nama proyek.",
@@ -3600,7 +3599,6 @@
  "Project name": "Nama proyek",
  "Reading the recordings…": "Membaca rekaman…",
  "Restore this chat?": "Pulihkan chat ini?",
- "Saving the pictures…": "Menyimpan gambar…",
  "Saving the picture…": "Menyimpan gambar…",
  "Say which one, or press its Stop.": "Katakan yang mana, atau tekan Hentikan miliknya.",
  "Say yes or press Stop.": "Katakan ya atau tekan Hentikan.",
@@ -3632,5 +3630,6 @@
  "You dismissed this one before it was transcribed.": "Anda menutup yang ini sebelum ditranskripsikan.",
  "Your computer keeps your dictations. Add one to see them here.": "Komputer Anda menyimpan dikte Anda. Tambahkan satu untuk melihatnya di sini.",
  "Your next message starts a fresh session.": "Pesan Anda berikutnya memulai sesi baru.",
- "Your recording is in Settings > Voice > Past recordings.": "Rekaman Anda ada di Pengaturan > Suara > Rekaman sebelumnya."
+ "Your recording is in Settings > Voice > Past recordings.": "Rekaman Anda ada di Pengaturan > Suara > Rekaman sebelumnya.",
+ "Couldn't stop that chat.": "Tidak bisa menghentikan chat itu."
 }

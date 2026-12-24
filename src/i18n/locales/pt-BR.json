@@ -3574,7 +3574,6 @@
  "Couldn't read the recordings": "Não foi possível ler as gravações",
  "Couldn't restore this chat": "Não foi possível restaurar este chat",
  "Couldn't start the new chat. Try again, or pick a chat below.": "Não foi possível iniciar o novo chat. Tente de novo ou escolha um chat abaixo.",
- "Couldn't stop that chat. Press Stop again, or say yes.": "Não foi possível parar esse chat. Toque em Parar de novo ou diga sim.",
  "Couldn't transcribe it": "Não foi possível transcrever",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Isso muda o nome no Ghostex. A pasta no computador mantém o nome.",
  "Enter a project name.": "Digite um nome de projeto.",
@@ -3599,7 +3598,6 @@
  "Project name": "Nome do projeto",
  "Reading the recordings…": "Lendo as gravações…",
  "Restore this chat?": "Restaurar este chat?",
- "Saving the pictures…": "Salvando as imagens…",
  "Saving the picture…": "Salvando a imagem…",
  "Say which one, or press its Stop.": "Diga qual ou toque no Parar dele.",
  "Say yes or press Stop.": "Diga sim ou toque em Parar.",
@@ -3631,5 +3629,6 @@
  "You dismissed this one before it was transcribed.": "Você descartou este antes da transcrição.",
  "Your computer keeps your dictations. Add one to see them here.": "O seu computador guarda os seus ditados. Adicione um para vê-los aqui.",
  "Your next message starts a fresh session.": "Sua próxima mensagem inicia uma sessão nova.",
- "Your recording is in Settings > Voice > Past recordings.": "A sua gravação está em Configurações > Voz > Gravações anteriores."
+ "Your recording is in Settings > Voice > Past recordings.": "A sua gravação está em Configurações > Voz > Gravações anteriores.",
+ "Couldn't stop that chat.": "Não foi possível parar esse chat."
 }
