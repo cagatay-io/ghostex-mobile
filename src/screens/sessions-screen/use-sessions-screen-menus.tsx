@@ -126,6 +126,7 @@ import {
   StripCopy,
   WebPreviewCopy,
 } from '../../copy';
+import { isDemoMachine } from '../../demo/identity';
 import { Glyph } from '../../chat/native/cards/icons';
 import { currentInbox } from '../../inbox/store';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
@@ -297,6 +298,18 @@ export type SessionsScreenMenusDeps = {
       createdSessionIdOf?: (reason: string) => string | null;
     },
   ) => Promise<CreationRefusal | null>;
+  /** Starts a chat and opens it before the computer has made it (use-sessions-screen-actions.ts). */
+  openNewChat: (
+    target: MachineRecord,
+    command: string,
+    chatLaunch: {
+      agentId: string;
+      sessionAgentId?: string;
+      projectId: string;
+      title: string;
+      trackUntouchedDraft?: boolean;
+    },
+  ) => Promise<void>;
   runQuickAction: (target: MachineRecord, projectId: string, projectTitle: string, entry: QuickActionEntry) => void;
   runSessionCommand: (
     target: MachineRecord,
@@ -341,6 +354,7 @@ export function useSessionsScreenMenus({
   attachCreated,
   runBulkSessionActions,
   runCreationFlow,
+  openNewChat,
   runQuickAction,
   runSessionCommand,
   sessionsForProject,
@@ -1962,22 +1976,22 @@ export function useSessionsScreenMenus({
       const iconId = resolveAgentIconId(agent.icon, agentName);
       const chatFirst =
         useSettingsStore.getState().settings.preferredAgentInterface === 'chat' && isSessionChatSupportedAgent(iconId);
-      void runCreationFlow(
-        target,
-        createAgentCommand(agent.agentId, header.projectId, undefined, chatFirst, true),
-        ProgressCopy.startingAgent(agentName, header.title),
-        chatFirst
-          ? {
-              agentId: iconId,
-              sessionAgentId: agent.agentId,
-              projectId: header.projectId,
-              title: agentName,
-              trackUntouchedDraft: true,
-            }
-          : undefined,
-      );
+      const command = createAgentCommand(agent.agentId, header.projectId, undefined, chatFirst, true);
+      const chatLaunch = {
+        agentId: iconId,
+        sessionAgentId: agent.agentId,
+        projectId: header.projectId,
+        title: agentName,
+        trackUntouchedDraft: true,
+      };
+      // The demo makes its chat at once, and its scripted chat takes no text from outside.
+      if (chatFirst && !isDemoMachine(target)) void openNewChat(target, command, chatLaunch);
+      else {
+        const message = ProgressCopy.startingAgent(agentName, header.title);
+        void runCreationFlow(target, command, message, chatFirst ? chatLaunch : undefined);
+      }
     },
-    [agentChoiceContext, runCreationFlow, setTransientStatus],
+    [agentChoiceContext, openNewChat, runCreationFlow, setTransientStatus],
   );
 
   /**
