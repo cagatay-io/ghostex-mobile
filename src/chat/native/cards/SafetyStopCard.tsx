@@ -20,16 +20,19 @@ export function SafetyStopCard({ chat, document }: { chat: RustChat; document: C
     <ToneCard
       tone="warning"
       title={safetyStopWords(card.title)}
-      detail={safetyStopWords(card.text)}
-      body={
-        card.reconnecting
+      body={[
+        // In the body, not `detail`, which is one line and cut the sentence off.
+        <Text key="text" style={cardText.prose}>
+          {safetyStopWords(card.text)}
+        </Text>,
+        ...(card.reconnecting
           ? [
               <Text key="reconnecting" style={cardText.prose}>
                 {RECONNECTING_NOTE}
               </Text>,
             ]
-          : []
-      }
+          : []),
+      ]}
       footerEnd={card.options.map((option, index) => (
         <ToneButton
           key={option.label}
