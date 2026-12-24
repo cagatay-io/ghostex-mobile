@@ -3748,5 +3748,20 @@
  "Your message is typed in the agent's input box but wasn't sent. Send it from Terminal view.": "Sua mensagem está digitada na caixa de entrada do agente, mas não foi enviada. Envie pela visão do terminal.",
  "A picture in this message is gone. Add it again, then send.": "Uma imagem desta mensagem sumiu. Adicione-a de novo e envie.",
  "Something went wrong while sending this. Try again.": "Algo deu errado ao enviar. Tente de novo.",
- "Ghostex couldn't see the agent's screen, so nothing was sent. Try again.": "O Ghostex não conseguiu ver a tela do agente, então nada foi enviado. Tente de novo."
+ "Ghostex couldn't see the agent's screen, so nothing was sent. Try again.": "O Ghostex não conseguiu ver a tela do agente, então nada foi enviado. Tente de novo.",
+ "A safety check stopped {model}": "Uma verificação de segurança parou o {model}",
+ "{model} was stopped again": "O {model} foi parado de novo",
+ "Your message is back in the chat box. Change it and send it again, or choose another way.": "Sua mensagem voltou para a caixa de chat. Mude o texto e envie de novo, ou escolha outro caminho.",
+ "The last step was taken back. Everything before it is still there.": "O último passo foi desfeito. Tudo o que veio antes continua aí.",
+ "This can happen with harmless work. Send a new message, or choose another way.": "Isso pode acontecer com trabalho inofensivo. Envie uma nova mensagem ou escolha outro caminho.",
+ "Something earlier in this chat may be the reason. A new chat starts without it.": "Algo anterior neste chat pode ser o motivo. Um novo chat começa sem isso.",
+ "Use {model}": "Usar {model}",
+ "Writing the summary…": "Escrevendo o resumo…",
+ "A new chat opens when it is ready. This can take a few minutes.": "Um novo chat se abre quando ele estiver pronto. Isso pode levar alguns minutos.",
+ "The summary was stopped too": "O resumo também foi parado",
+ "A safety check stopped it as well. Try again, or open a new chat with an empty box.": "Uma verificação de segurança também o parou. Tente de novo ou abra um novo chat com a caixa vazia.",
+ "The summary didn't work": "O resumo não funcionou",
+ "Try again, or open a new chat with an empty box.": "Tente de novo ou abra um novo chat com a caixa vazia.",
+ "Continue in a new chat": "Continuar em um novo chat",
+ "Open an empty chat": "Abrir um chat vazio"
 }
