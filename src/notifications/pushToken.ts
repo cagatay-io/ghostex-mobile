@@ -10,6 +10,12 @@
  * later occasion registers with the key. Sending nothing instead would lose every notification of a first registration
  * or a new token, and a kind just turned off would go on coming.
  *
+ * Android's pushes go through Expo and Firebase instead (`service` `expo`): the registration carries the phone's Expo
+ * push token (`token`) in place of Apple's fields, has no key, so the text goes through Expo readable, and names the
+ * notification channels for a computer that lists `pushChannels`. Every computer that offers push takes it, so what
+ * follows about Apple, keys and registrations from an earlier app version is the iPhone's alone; the rest holds for
+ * both.
+ *
  * A computer that offers push but not through Apple (an older Ghostex) is asked to remove what it holds, so nothing
  * goes on through another service once it did; also while it is hidden, the permission is missing or Apple gives no
  * token. Once its Ghostex sends through Apple, the next pass registers it when it is shown.
@@ -96,6 +102,12 @@ import type { DeviceToken } from '../../modules/ghostex-push/src/pushAdapter';
 import type { PermissionState } from './firstAsk';
 import { legacyNeedsYouChoice, type AlertChoice, type NotificationSettings } from './settings';
 
+/** Who carries a phone's pushes: Apple for the iPhone, Expo (and Firebase) for Android. */
+export type PushService = 'apple' | 'expo';
+
+/** Where a computer sends this phone's pushes: Apple's device token and its service, or (null) an Expo push token. */
+export type PushAddress = { token: string; environment: DeviceToken['environment'] | null };
+
 /** The finished, waiting and error switches as a registration carries them: the computer pushes no kind that is off. */
 export type PushKinds = { finished: boolean; waiting: boolean; error: boolean };
 
@@ -127,14 +139,21 @@ export function isSplitPushAlertChoices(alerts: PushAlertChoices): alerts is Spl
   return 'approvals' in alerts;
 }
 
-/** One request of the `registerPushToken` route; each names the computer by the phone's own id for it. */
-export type PushTokenParams =
+/** A registration's part that depends on the service: Apple's fields, or the Expo push token. */
+type PushAddressParams =
   | {
-      action: 'register';
       apnsToken: string;
       apnsEnvironment: DeviceToken['environment'];
       /** The key the computer encrypts this phone's notifications with (standard base64). */
       pairingKey?: string;
+      token?: undefined;
+    }
+  | { token: string; apnsToken?: undefined; apnsEnvironment?: undefined; pairingKey?: undefined };
+
+/** One request of the `registerPushToken` route; each names the computer by the phone's own id for it. */
+export type PushTokenParams =
+  | (PushAddressParams & {
+      action: 'register';
       machineId: string;
       kinds: PushKinds;
       deviceId?: string;
@@ -153,7 +172,7 @@ export type PushTokenParams =
       sounds?: PushSounds;
       /** The Android channel each push goes to, sent only by an Android phone to a computer that lists `pushChannels`. */
       channels?: PushChannels;
-    }
+    })
   | { action: 'unregister'; machineId: string };
 
 /**
@@ -174,11 +193,13 @@ export type PushTokenSendOutcome =
   | 'noPush';
 
 export type PushTokenDeps = {
-  /** iOS's notification permission now. */
+  /** Who carries this phone's pushes. */
+  service: PushService;
+  /** The system's notification permission now. */
   permission(): Promise<PermissionState>;
   settings(): NotificationSettings;
-  /** Asks iOS for the device token; rejects when it gives none. */
-  obtainToken(): Promise<DeviceToken>;
+  /** Asks for the phone's push token; null when this build has no push project (Expo), rejects when there is none. */
+  obtainToken(): Promise<PushAddress | null>;
   /** The key the phone shares with a computer, made when there is none; null when it cannot be saved or read now. */
   pairingKey(machineId: string): Promise<string | null>;
   /** Whether there is a key shared with a computer, also one that cannot be read now; makes none. */
@@ -247,6 +268,9 @@ export const REMOVAL_WAIT_MS = 2_000;
 /** A device token as the computer accepts it (the registration's schema): 32 to 256 bytes in lowercase hex. */
 const APNS_TOKEN = /^(?:[0-9a-f]{2}){32,256}$/u;
 
+/** An Expo push token as the computer accepts it (the registration's schema). */
+const EXPO_PUSH_TOKEN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]{8,64}\]$/u;
+
 /** Whether two registrations carry the same choices (both none, or the same choice for every field). */
 function sameChoices(a: PushAlertChoices | undefined, b: PushAlertChoices | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
@@ -291,6 +315,7 @@ function holdsAlready(taken: PushTokenParams, wanted: PushTokenParams): boolean 
   if (taken.action === 'unregister' || wanted.action === 'unregister') return taken.action === wanted.action;
   return (
     taken.apnsToken === wanted.apnsToken &&
+    taken.token === wanted.token &&
     taken.pairingKey === wanted.pairingKey &&
     taken.deviceId === wanted.deviceId &&
     taken.sessionNames === wanted.sessionNames &&
@@ -306,7 +331,9 @@ function holdsAlready(taken: PushTokenParams, wanted: PushTokenParams): boolean 
 }
 
 export class PushTokenRegistration {
-  private token: DeviceToken | null = null;
+  private token: PushAddress | null = null;
+  /** Whether the log said that this build has no push project (it cannot change while the app runs). */
+  private toldNoProject = false;
   /** How often iOS issued a new token: a fetch that began before the latest issue is stale. */
   private tokenIssues = 0;
   /** iOS's device token from its last announcement (`tokenChanged`); it stays here, never in the log. */
@@ -546,7 +573,7 @@ export class PushTokenRegistration {
             ? `${machine.label}: push token removed`
             : `Push: ${machine.label} registered this phone's push token; its notifications reach the phone`,
         );
-        if (params.action === 'register' && params.pairingKey === undefined) {
+        if (params.action === 'register' && params.apnsToken !== undefined && params.pairingKey === undefined) {
           this.deps.log(
             `${machine.label}: registered without a notification key (not saved or not readable on this phone); its notifications come with fixed words`,
           );
@@ -621,18 +648,25 @@ export class PushTokenRegistration {
     return true;
   }
 
-  /** Whether the computer's Ghostex sends pushes, but not through Apple: what it holds goes through another service. */
+  /**
+   * Whether the computer's Ghostex sends pushes, but not through Apple: what it holds for an iPhone goes through
+   * another service. Never for Android, whose pushes every such Ghostex sends through Expo.
+   */
   private sendsThroughOtherService(machineId: string): boolean {
-    return this.deps.offersPush(machineId) === true && this.deps.offersRelay(machineId) === false;
+    return (
+      this.deps.service === 'apple' &&
+      this.deps.offersPush(machineId) === true &&
+      this.deps.offersRelay(machineId) === false
+    );
   }
 
   /**
    * Whether `machine` holds, as far as the phone knows, the registration of an app version that did not use Apple
    * yet: it confirmed one, and the phone has no key for it, which every registration with Apple makes. A shown one is
-   * registered in any case, so for it "not known yet" counts, too.
+   * registered in any case, so for it "not known yet" counts, too. Never for Android, which did not change its service.
    */
   private async holdsEarlierRegistration(machine: { id: string; hidden: boolean }): Promise<boolean> {
-    if (this.registeredWithApple.has(machine.id)) return false;
+    if (this.deps.service !== 'apple' || this.registeredWithApple.has(machine.id)) return false;
     const accepted = this.deps.acceptedBefore(machine.id);
     if (accepted === false || (accepted === null && machine.hidden)) return false;
     return !(await this.deps.hasPairingKey(machine.id));
@@ -644,15 +678,9 @@ export class PushTokenRegistration {
    */
   private async request(
     machine: { id: string; label: string; deviceId?: string },
-    wanted: DeviceToken,
+    wanted: PushAddress,
   ): Promise<PushTokenParams> {
-    if (this.foreignKeys.has(machine.id)) await this.forgetKey(machine);
-    // While it is not known whether the computer sends through Apple, `send` finds out first and does not send this
-    // one, so no key is made for a computer that may not take it.
-    const key =
-      this.deps.offersRelay(machine.id) !== true || this.foreignKeys.has(machine.id)
-        ? null
-        : await this.deps.pairingKey(machine.id);
+    const address = await this.addressParams(machine, wanted);
     const { finished, waiting, error, choices, workerQuestions } = this.deps.settings();
     const deviceId = machine.deviceId ?? '';
     const wantsSplit = this.deps.offersSeparateNeedsYou(machine.id);
@@ -680,9 +708,7 @@ export class PushTokenRegistration {
         : undefined;
     return {
       action: 'register',
-      apnsToken: wanted.token,
-      apnsEnvironment: wanted.environment,
-      ...(key === null ? {} : { pairingKey: key }),
+      ...address,
       machineId: machine.id,
       kinds: { finished, waiting, error },
       ...(DEVICE_ID.test(deviceId) ? { deviceId } : {}),
@@ -721,8 +747,25 @@ export class PushTokenRegistration {
     };
   }
 
+  /** Where `machine` sends this phone's pushes: Apple's token with the key shared with it, or the Expo push token. */
+  private async addressParams(machine: { id: string; label: string }, wanted: PushAddress): Promise<PushAddressParams> {
+    if (wanted.environment === null) return { token: wanted.token };
+    if (this.foreignKeys.has(machine.id)) await this.forgetKey(machine);
+    // While it is not known whether the computer sends through Apple, `send` finds out first and does not send this
+    // one, so no key is made for a computer that may not take it.
+    const key =
+      this.deps.offersRelay(machine.id) !== true || this.foreignKeys.has(machine.id)
+        ? null
+        : await this.deps.pairingKey(machine.id);
+    return {
+      apnsToken: wanted.token,
+      apnsEnvironment: wanted.environment,
+      ...(key === null ? {} : { pairingKey: key }),
+    };
+  }
+
   /** Whether the master switch and the phone's token still ask each computer to hold `wanted`. */
-  private stillWanted(wanted: DeviceToken | null | undefined): boolean {
+  private stillWanted(wanted: PushAddress | null | undefined): boolean {
     const settings = this.deps.settings();
     if (settings.askedAt === undefined || wanted === undefined) return false;
     if (!settings.enabled) return wanted === null;
@@ -733,7 +776,7 @@ export class PushTokenRegistration {
    * The token each computer should hold: the phone's (master switch on, permission), null (master switch off: none),
    * or undefined when there is none to register now.
    */
-  private async wantedToken(): Promise<DeviceToken | null | undefined> {
+  private async wantedToken(): Promise<PushAddress | null | undefined> {
     if (!this.deps.settings().enabled) return null;
     if ((await this.deps.permission()) !== 'granted') return undefined;
     if (this.token !== null) return this.token;
@@ -741,13 +784,20 @@ export class PushTokenRegistration {
     this.fetching = true;
     try {
       const token = await this.deps.obtainToken();
-      if (!APNS_TOKEN.test(token.token)) throw new TokenFetchError('notADeviceToken');
-      // iOS issued a newer token while this one was fetched: the pass that issue asked for fetches that one.
+      if (token === null) {
+        if (!this.toldNoProject) this.deps.log('Push: this build has no push project; push notifications stay off');
+        this.toldNoProject = true;
+        return undefined;
+      }
+      if (token.environment === null) {
+        if (!EXPO_PUSH_TOKEN.test(token.token)) throw new TokenFetchError('notAnExpoPushToken');
+      } else if (!APNS_TOKEN.test(token.token)) throw new TokenFetchError('notADeviceToken');
+      // The system issued a newer token while this one was fetched: the pass that issue asked for fetches that one.
       if (issued !== this.tokenIssues) return undefined;
       this.token = token;
       return token;
     } catch (error) {
-      // iOS's own error text stays out of the app log; its code says why.
+      // The system's or Expo's own error text stays out of the app log (it can carry the token); its code says why.
       this.deps.log(`Push: no push token this time (${tokenFetchFailure(error)}); asked again at the next occasion`);
       return undefined;
     } finally {
@@ -763,11 +813,15 @@ class TokenFetchError extends Error {
 }
 
 /**
- * Why a token fetch failed, fit for the app log: the error's code (`registrationFailed`, `noAnswer`), else its name;
- * never the message, which can name the network or the device.
+ * Why a token fetch failed, fit for the app log: the error's code (`registrationFailed`, `noAnswer`, Expo's
+ * `ERR_NOTIFICATIONS_…`), else its name, and, for an answer Expo refused, its HTTP status; never the message, which
+ * can name the network or the device, or quote the token.
  */
 export function tokenFetchFailure(error: unknown): string {
-  const record = typeof error === 'object' && error !== null ? (error as { code?: unknown }) : {};
-  if (typeof record.code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/u.test(record.code)) return record.code;
-  return error instanceof Error && /^[A-Za-z]{1,40}$/u.test(error.name) ? error.name : 'unexpected';
+  const record = typeof error === 'object' && error !== null ? (error as { code?: unknown; message?: unknown }) : {};
+  const code = typeof record.code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/u.test(record.code) ? record.code : null;
+  const message = typeof record.message === 'string' ? record.message : '';
+  const status = /expected an OK response, received: (\d{3})\b/u.exec(message)?.[1];
+  const name = error instanceof Error && /^[A-Za-z]{1,40}$/u.test(error.name) ? error.name : 'unexpected';
+  return [code ?? name, status === undefined ? null : `HTTP ${status}`].filter(Boolean).join(', ');
 }

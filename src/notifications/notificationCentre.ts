@@ -4,8 +4,8 @@
  * straight from Apple: the device token, its changes, the keys the phone shares with its computers so only it reads a
  * notification's text, and the run iOS gives the app for a push with content-available.
  *
- * iOS only: on Android the module is absent and nothing here does anything; the Android persistent
- * notification (`src/app/persistentNotification.ts`) stays what it was.
+ * iOS only: Android's file is `notificationCentre.android.ts`, which Metro takes there for the same import. Nothing
+ * here may import `expo-notifications` or `expo-task-manager`: both are installed, but linked on Android only.
  */
 
 import * as Application from 'expo-application';
@@ -25,7 +25,6 @@ import {
   nativePermission,
   obtainNativeDeviceToken,
   watchNativeDeviceToken,
-  type DeviceToken,
 } from '../../modules/ghostex-push/src/pushAdapter';
 import { logAppEvent } from '../app/appLog';
 import { useSettingsStore } from '../settings/store';
@@ -34,9 +33,22 @@ import type { PermissionAdapter } from './firstAsk';
 import { maskScreenTextsAsync } from '../broadcast/wasmMask';
 import { broadcastModeForOutsideText } from '../settingsSync/broadcastMode';
 import type { NotificationCentre, NotificationData } from './notify';
+import type { PushAddress, PushChannels, PushService } from './pushToken';
 import { effectiveSound, notificationSoundName } from './sounds';
 
 export const NOTIFICATIONS_SUPPORTED = Platform.OS === 'ios' && GhostexPush !== null;
+
+/** Who carries this phone's pushes: Apple, straight from the computers' relay. */
+export const PUSH_SERVICE: PushService = 'apple';
+
+/** Android's notification channels (`androidChannels.ts`); the iPhone has none. */
+export function alertChannels(): PushChannels | undefined {
+  return undefined;
+}
+
+export function ensureAlertChannels(): Promise<void> {
+  return Promise.resolve();
+}
 
 /** True only on iOS builds that include the native in-app notification settings bridge. */
 const SUPPORTS_APP_SETTINGS = NOTIFICATIONS_SUPPORTED && GhostexNotificationSettings !== null;
@@ -192,7 +204,7 @@ async function pushEnvironment(): Promise<PushEnvironment> {
 /** Asks iOS for the phone's device token and the Apple service it belongs to; rejects when it gives none. */
 export function obtainDeviceToken(
   startTimer: (ms: number) => { expired: Promise<void>; cancel(): void },
-): Promise<DeviceToken> {
+): Promise<PushAddress | null> {
   return obtainNativeDeviceToken(native(), pushEnvironment, startTimer);
 }
 

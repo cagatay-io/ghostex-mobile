@@ -24,6 +24,10 @@
  * only the second is known to hold no token. When the person removes a computer, the screen that removes it first asks it to remove this phone's token
  * (`unregisterBeforeRemoval`, bounded by `REMOVAL_WAIT_MS` in `pushToken.ts`), before its link is closed.
  *
+ * On Android the token is the phone's Expo push token and goes to every enabled computer that lists
+ * `pushNotifications`, with its notification channels where the computer lists `pushChannels`; Apple, `pushRelayAlerts`
+ * and the keys play no part there (`PUSH_SERVICE`).
+ *
  * Background pushes are taken from when this module loads: iOS can start the app in the background for a push,
  * and then no screen is mounted and `initPushNotifications` does not run. The run brings the Live Activity and
  * widgets in line after reading the session list (`updateLiveActivity`, `updateWidgets`). iOS only.
@@ -42,6 +46,8 @@ import { handleBackgroundPush } from './backgroundPush';
 import { noteOlderPush, pushAccepted, recordPushShownByIos, useAttentionFeedStore } from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
+  alertChannels,
+  ensureAlertChannels,
   expoPermission,
   forgetPairingKey,
   handleBackgroundPushes,
@@ -49,6 +55,7 @@ import {
   NOTIFICATIONS_SUPPORTED,
   obtainDeviceToken,
   pairingKey,
+  PUSH_SERVICE,
   watchPushToken,
 } from './notificationCentre';
 import { PUSH_NOTIFICATIONS_CAPABILITY, PUSH_RELAY_ALERTS_CAPABILITY, REGISTER_PUSH_TOKEN_METHOD } from './pushMessage';
@@ -115,6 +122,16 @@ function offersSounds(machineId: string): boolean {
   return chatMachineLink(machine).capabilities()?.includes(PUSH_SOUNDS_CAPABILITY) ?? false;
 }
 
+/** gxserver's capability for `channels` (an Android phone's notification channels) in `/api/registerPushToken`. */
+const PUSH_CHANNELS_CAPABILITY = 'pushChannels';
+
+/** Whether the computer's endpoint lists `pushChannels`; false while its link has settled no endpoint. */
+function offersChannels(machineId: string): boolean {
+  const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
+  if (machine === undefined) return false;
+  return chatMachineLink(machine).capabilities()?.includes(PUSH_CHANNELS_CAPABILITY) ?? false;
+}
+
 /** The push sound files the Agent finished and Agent needs you sounds chose. */
 function pushSounds(): PushSounds {
   const settings = useSettingsStore.getState().settings;
@@ -134,11 +151,12 @@ function offersSessionNames(machineId: string): boolean {
 /**
  * One registration request to a computer's gxserver over its warm link. `current` is the pass's check that the
  * master switch and the token still ask for it: looking up the link's route can take a handshake, so it is checked
- * again once the route is known, and nothing is sent when it no longer holds (`superseded`). A registration built
- * while the link knew nothing of the computer's endpoint is not sent either (`superseded`): the pass that follows
- * builds it by what the computer offers. A registration goes
- * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and `pushRelayAlerts`
- * (`superseded` when the link reads now that it does not: the pass that follows asks for the removal); a removal goes
+ * again once the route is known, and nothing is sent when it no longer holds (`superseded`). An iPhone's registration
+ * built while the link knew nothing of the computer's endpoint is not sent either (`superseded`): the pass that
+ * follows builds it by what the computer offers. A registration goes
+ * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and, for an iPhone,
+ * `pushRelayAlerts` (`superseded` when the link reads now that it does not: the pass that follows asks for the
+ * removal); a removal goes
  * to any, since an earlier registration may still be there. Any saved computer can be asked, a hidden one as well:
  * whom a pass asks is `pushToken.ts`'s to say.
  */
@@ -160,7 +178,8 @@ async function sendPushToken(
     const offers = offersPush(machineId);
     if (offers === null) return 'unreachable';
     if (!offers) return 'noPush';
-    if (!offersKnownBefore || offersRelay(machineId) !== true) return 'superseded';
+    // Android's registration goes through Expo, which every computer that offers push takes.
+    if (PUSH_SERVICE === 'apple' && (!offersKnownBefore || offersRelay(machineId) !== true)) return 'superseded';
   }
   let answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
   if (
@@ -200,7 +219,14 @@ async function sendPushToken(
 }
 
 const registration = new PushTokenRegistration({
-  permission: () => expoPermission.current(),
+  service: PUSH_SERVICE,
+  permission: async () => {
+    // Every registration pass asks for the permission first: Android's channels it names exist by then.
+    await ensureAlertChannels().catch(() => {
+      logAppEvent('Notifications: Android did not make the alert channels; tried again at the next occasion');
+    });
+    return expoPermission.current();
+  },
   settings: () => useSettingsStore.getState().settings.notifications,
   obtainToken: () => obtainDeviceToken(startTimer),
   pairingKey,
@@ -222,6 +248,8 @@ const registration = new PushTokenRegistration({
   offersAlertChoices,
   offersSounds,
   sounds: pushSounds,
+  offersChannels,
+  channels: alertChannels,
   offersSeparateNeedsYou,
   sessionNames: () => useSettingsStore.getState().settings.liveActivitySessionNames,
   hideProjectNames: () => useSettingsStore.getState().settings.hideProjectNames,
@@ -284,7 +312,7 @@ export function useRemovalAsksComputer(): boolean {
 /**
  * The person removes computer `machineId`; call it while its saved record and link still exist, before the link is
  * closed. Asks the computer to remove this phone's push token (when `removalAsksComputer`) and resolves with its
- * answer or after the removal's wait at the latest; never throws. iOS only; on Android it resolves at once.
+ * answer or after the removal's wait at the latest; never throws.
  */
 export async function unregisterBeforeRemoval(machineId: string): Promise<void> {
   if (!NOTIFICATIONS_SUPPORTED) return;
