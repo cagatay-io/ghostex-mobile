@@ -1813,8 +1813,9 @@ export class RustChatHost {
       const paths = Array.isArray(fields.paths)
         ? fields.paths.filter((path): path is string => typeof path === 'string')
         : [];
+      const files = paths.map((uri) => ({ uri }));
       const epoch = pairingEpoch(this.target.machine.id);
-      void this.uploadLocalFiles(paths.map((uri) => ({ uri })), undefined, epoch)
+      void this.uploadLocalFiles(files, undefined, epoch)
         .then((uploaded): RpcAnswer => ({ result: uploaded, error: null }))
         .catch((error: unknown): RpcAnswer => ({
           error: {
