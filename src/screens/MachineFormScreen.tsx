@@ -550,7 +550,7 @@ function MachineFormBody({ navigation, route }: Props) {
       }
     }
     if (shortNameShown && lettersEdited.current && letters.trim() !== pickedLetters) {
-      const saved = await saveComputerLetters(existing, letters);
+      const saved = await saveComputerLetters(result.machine, letters);
       if (saved !== 'saved') {
         showToast(saved === 'older' ? EditMachineCopy.letters.older : EditMachineCopy.letters.failed, {
           error: true,
