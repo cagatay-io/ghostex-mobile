@@ -7,6 +7,7 @@
  * notifications the page says so and leads to its settings, because the system asks only once (iOS) or twice
  * (Android). On the iPhone a computer whose Ghostex is too old to notify while the app is closed has its update card
  * in the master switch's row (`computersToUpdateForPush`).
+ * On Android a notice names the push computers that predate separate kinds (`olderComputerNotice`).
  * Android says a few things in its own words (`AndroidNotificationsCopy`: no Live Activity, no widgets, Do Not Disturb
  * instead of Focus) and also controls which chats the ongoing notification lists.
  *
@@ -25,7 +26,7 @@ import { SwitchRow as RowToggle } from '../../components/common/SwitchRow';
 import type { RootStackParamList } from '../../navigation/types';
 import { NotificationChoicesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
 import { AndroidNotificationsCopy } from '../../copy/androidNotifications';
-import { enabledMachines, machineName, useMachinesStore } from '../../machines/store';
+import { enabledMachines, machineDisplayLabel, machineName, useMachinesStore } from '../../machines/store';
 import { UpdateComputerCard } from '../../machines/UpdateComputerCard';
 import { useComputersToUpdateForPush } from '../../notifications/attentionInbox';
 import {
@@ -39,6 +40,7 @@ import {
   type AlertChoice,
   type AlertKindKey,
   type NotificationSettings,
+  olderComputerNotice,
   testNotificationSound,
   withAlertChoices,
 } from '../../notifications/settings';
@@ -49,6 +51,7 @@ import { useAppearance } from '../../theme/useAppearance';
 import {
   Caption,
   LinkRow,
+  NoticeCard,
   RowWithCard,
   SectionHeader,
   SegmentedRow,
@@ -287,9 +290,19 @@ function AgentNotifications() {
   const setSetting = useSettingsStore((state) => state.setSetting);
   const permission = useAttentionFeedStore((state) => state.permission);
   const pushComputers = useAttentionFeedStore((state) => state.pushComputers);
+  const legacySplitComputers = useAttentionFeedStore((state) => state.legacySplitComputers);
   const machines = useMachinesStore((state) => state.machines);
   const enabled = enabledMachines({ machines });
   const pushing = pushComputers === null || enabled.some((machine) => pushComputers.includes(machine.id));
+  // The iPhone's computers all take the separate kinds, or have the update card below.
+  const olderComputers = ANDROID
+    ? olderComputerNotice(
+        notifications,
+        enabled.map((machine) => ({ id: machine.id, label: machineDisplayLabel(machine) })),
+        legacySplitComputers,
+        pushComputers,
+      )
+    : null;
   const toUpdate = useComputersToUpdateForPush();
   const copy = NotificationsCopy.settings;
   // On Android a permission taken away in its settings can read as one that can still be asked for.
@@ -312,6 +325,9 @@ function AgentNotifications() {
 
   return (
     <>
+      {olderComputers !== null ? (
+        <NoticeCard tone="info" title={olderComputers.title} detail={olderComputers.detail} />
+      ) : null}
       <SectionHeader title={copy.sectionAgents} />
       {/* The phone blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
           because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). A computer too

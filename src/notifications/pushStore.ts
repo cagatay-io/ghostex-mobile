@@ -43,7 +43,13 @@ import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStor
 import { useSettingsStore } from '../settings/store';
 import { ensureSettingsSyncLoaded } from '../settingsSync/settingsSync';
 import { handleBackgroundPush } from './backgroundPush';
-import { noteOlderPush, pushAccepted, recordPushShownByIos, useAttentionFeedStore } from './feedStore';
+import {
+  noteOlderPush,
+  pushAccepted,
+  recordPushShownByIos,
+  setPushSplitSupported,
+  useAttentionFeedStore,
+} from './feedStore';
 import { updateLiveActivity } from './liveActivity';
 import {
   alertChannels,
@@ -260,6 +266,7 @@ const registration = new PushTokenRegistration({
     if (machine !== undefined) void chatMachineLink(machine).route();
   },
   accepted: pushAccepted,
+  splitSupported: setPushSplitSupported,
   acceptedBefore: (machineId) => useAttentionFeedStore.getState().pushComputers?.includes(machineId) ?? null,
   log: logAppEvent,
   startTimer,

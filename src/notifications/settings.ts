@@ -7,6 +7,8 @@
  * under `bun test`.
  */
 
+import { NotificationChoicesCopy } from '../copy';
+
 /** How a kind of notice reaches the phone: with the notification sound, shown without a sound, or not at all. */
 export type AlertChoice = 'sound' | 'silent' | 'off';
 
@@ -99,6 +101,43 @@ export function moreAlerting(a: AlertChoice, b: AlertChoice): AlertChoice {
 /** Bundled `needsYou` fallback (`sound` > `silent` > `off`) for computers that predate separate kinds. */
 export function legacyNeedsYouChoice(choices: Pick<AlertChoices, 'approvals' | 'questions' | 'waiting'>): AlertChoice {
   return moreAlerting(moreAlerting(choices.approvals, choices.questions), choices.waiting);
+}
+
+/** Whether Approvals, Questions and Waiting do not all share the same choice. */
+function splitNeedsYouChoicesDiffer(choices: Pick<AlertChoices, 'approvals' | 'questions' | 'waiting'>): boolean {
+  return choices.approvals !== choices.questions || choices.questions !== choices.waiting;
+}
+
+function choiceLabel(choice: AlertChoice): string {
+  if (choice === 'sound') return NotificationChoicesCopy.choiceSound;
+  if (choice === 'silent') return NotificationChoicesCopy.choiceSilent;
+  return NotificationChoicesCopy.choiceOff;
+}
+
+/**
+ * The Settings notice for the computers that push Approvals, Questions and Waiting by one bundled choice: its title
+ * and text, naming those of `computers` (the shown ones, in their order) that `bundling` lists and that take this
+ * phone's pushes (`pushComputers`; null while unknown, then each counts), and the choice they apply to all three now.
+ * Null while the master switch is off, while the three agree (the bundled choice then is each of them), or when no
+ * such computer is left. Android only: every computer that sends through Apple takes the three choices one by one.
+ */
+export function olderComputerNotice(
+  settings: Pick<NotificationSettings, 'enabled' | 'choices'>,
+  computers: readonly { id: string; label: string }[],
+  bundling: readonly string[],
+  pushComputers: readonly string[] | null,
+): { title: string; detail: string } | null {
+  if (!settings.enabled || !splitNeedsYouChoicesDiffer(settings.choices)) return null;
+  const names = computers
+    .filter(
+      (computer) => bundling.includes(computer.id) && (pushComputers === null || pushComputers.includes(computer.id)),
+    )
+    .map((computer) => computer.label);
+  if (names.length === 0) return null;
+  return {
+    title: NotificationChoicesCopy.olderComputerTitle(names),
+    detail: NotificationChoicesCopy.olderComputerDetail(names, choiceLabel(legacyNeedsYouChoice(settings.choices))),
+  };
 }
 
 /** Whether at least one notification kind is configured with Sound (used by Send a test notification). */

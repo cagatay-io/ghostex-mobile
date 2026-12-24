@@ -2489,6 +2489,14 @@ export const NotificationChoicesCopy = localized({
     'A computer that accepted this iPhone for push follows these choices too, also while Ghostex is closed. iOS decides when a push arrives, and one can come late or not at all.',
   quietHours:
     'For quiet hours, use an iOS Focus (iOS Settings › Focus): it holds Ghostex’s notifications until it ends.',
+  olderComputerTitle: (names: readonly string[]) =>
+    names.length === 1
+      ? `${names[0]} needs a Ghostex update`
+      : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} need a Ghostex update`,
+  olderComputerDetail: (names: readonly string[], effective: string) =>
+    names.length === 1
+      ? `Until Ghostex on ${names[0]} is updated, it bundles Approvals, Questions, and Waiting under one choice (currently ${effective}).`
+      : `Until Ghostex on ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} is updated, they bundle Approvals, Questions, and Waiting under one choice (currently ${effective}).`,
   test: 'Send a test notification',
   testWithSound: 'With sound',
   testSilent: 'Silent',

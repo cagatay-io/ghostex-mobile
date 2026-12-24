@@ -247,6 +247,12 @@ export type PushTokenDeps = {
   lookUp(machineId: string): void;
   /** A computer confirmed that it holds this phone's token (true) or that it holds none (false). */
   accepted(machineId: string, holds: boolean): void;
+  /**
+   * Whether a computer that took this phone's request pushes Approvals, Questions and Waiting by one bundled choice
+   * (false: it took a single Needs you choice) or not (true: it takes separate choices, only the finished, waiting
+   * and error switches, or holds no registration of this phone).
+   */
+  splitSupported(machineId: string, supported: boolean): void;
   /** What `accepted` last heard of a computer, across launches and app versions; null while that is not read yet. */
   acceptedBefore(machineId: string): boolean | null;
   log(message: string): void;
@@ -568,6 +574,12 @@ export class PushTokenRegistration {
         this.taken.set(machine.id, params);
         if (params.action === 'register') this.registeredWithApple.add(machine.id);
         this.deps.accepted(machine.id, params.action === 'register');
+        // Only a registration that sent one Needs you choice for the three bundles them. A computer that takes only
+        // the switches (`kinds`) gets them as before and has no choices to bundle.
+        this.deps.splitSupported(
+          machine.id,
+          params.action === 'unregister' || params.alerts === undefined || isSplitPushAlertChoices(params.alerts),
+        );
         this.deps.log(
           params.action === 'unregister'
             ? `${machine.label}: push token removed`
@@ -581,7 +593,10 @@ export class PushTokenRegistration {
       } else if (outcome === 'unsupported' || outcome === 'legacy') {
         this.blocked.set(machine.id, outcome);
         // Only a Ghostex that answered it knows no push route surely holds no token.
-        if (outcome === 'unsupported') this.deps.accepted(machine.id, false);
+        if (outcome === 'unsupported') {
+          this.deps.accepted(machine.id, false);
+          this.deps.splitSupported(machine.id, true);
+        }
         this.deps.log(`${machine.label}: this computer has no push yet; not asked again until the app starts again`);
       } else {
         if (params.action === 'register') notTaken ??= machine.label;
@@ -630,6 +645,7 @@ export class PushTokenRegistration {
   private offersNoPush(machine: { id: string; label: string }): void {
     this.taken.delete(machine.id);
     this.deps.accepted(machine.id, false);
+    this.deps.splitSupported(machine.id, true);
     this.deps.log(`${machine.label}: this computer does not offer push; no push token registered`);
   }
 

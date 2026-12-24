@@ -25,6 +25,7 @@ import type { ClosedSession } from '../sessions/sessionSearch';
 import { buildAttentionList, machineFeed, type AttentionInbox, type MachineFeed } from './attentionRows';
 import { useAttentionFeedStore, type MachineFeedState } from './feedStore';
 import type { PermissionState } from './firstAsk';
+import { PUSH_SERVICE } from './notificationCentre';
 
 /** An update card above the bell's list: its computer's id, and what the old Ghostex there keeps from working. */
 export type Notice = { key: string; text: string };
@@ -32,8 +33,8 @@ export type Notice = { key: string; text: string };
 /**
  * The computers whose update card says that they can't notify this iPhone while Ghostex is closed, in their order:
  * the shown ones that answered as too old for it (`olderPushComputers`). None while notifications are off or iOS
- * does not let Ghostex notify, since an update would bring none then; so none on Android, which has no permission
- * here. The one rule for the bell's list and Settings › Notifications.
+ * does not let Ghostex notify, since an update would bring none then, and none on Android, whose pushes these computers
+ * send through Expo. The one rule for the bell's list and Settings › Notifications.
  */
 export function computersToUpdateForPush(inputs: {
   machines: readonly MachineRecord[];
@@ -41,7 +42,7 @@ export function computersToUpdateForPush(inputs: {
   notificationsOn: boolean;
   permission: PermissionState | null;
 }): MachineRecord[] {
-  if (!inputs.notificationsOn || inputs.permission !== 'granted') return [];
+  if (PUSH_SERVICE !== 'apple' || !inputs.notificationsOn || inputs.permission !== 'granted') return [];
   return enabledMachines({ machines: [...inputs.machines] }).filter((machine) => inputs.older.includes(machine.id));
 }
 
