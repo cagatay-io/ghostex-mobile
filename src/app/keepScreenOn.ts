@@ -4,6 +4,7 @@
  */
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
+import { logAppEvent } from './appLog';
 
 const holders = new Set<unknown>();
 
@@ -11,5 +12,5 @@ const holders = new Set<unknown>();
 export function keepScreenOn(holder: unknown, on: boolean): void {
   if (on) holders.add(holder);
   else holders.delete(holder);
-  void GhostexNative.setKeepScreenOn(holders.size > 0).catch(() => undefined);
+  void GhostexNative.setKeepScreenOn(holders.size > 0).catch(() => logAppEvent('Keep screen on could not be changed'));
 }

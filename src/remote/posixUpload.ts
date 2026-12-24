@@ -137,14 +137,19 @@ function loadUnfinished(): Promise<Map<string, string[]>> {
       }
       return notes;
     })
-    .catch(() => new Map<string, string[]>());
+    .catch(() => {
+      logAppEvent('Upload: this phone could not read which uploads are unfinished');
+      return new Map<string, string[]>();
+    });
   return unfinished;
 }
 
 async function changeUnfinished(machineId: string, change: (notes: string[]) => string[]): Promise<void> {
   const all = await loadUnfinished();
   all.set(machineId, change(all.get(machineId) ?? []).slice(-UNFINISHED_KEPT));
-  await AsyncStorage.setItem(UNFINISHED_KEY, JSON.stringify(Object.fromEntries(all))).catch(() => undefined);
+  await AsyncStorage.setItem(UNFINISHED_KEY, JSON.stringify(Object.fromEntries(all))).catch(() =>
+    logAppEvent(`Upload: ${machineId}: this phone could not store which uploads are unfinished`),
+  );
 }
 
 // ---- whose turn it is ------------------------------------------------------------------------------------------------
@@ -208,7 +213,6 @@ class PieceUpload {
     this.ended = new Promise<never>((_, reject) => {
       this.fail = reject;
     });
-    this.ended.catch(() => undefined);
   }
 
   async run(): Promise<string> {
@@ -484,8 +488,9 @@ class PieceUpload {
     void this.command('drop', randomHex(8), '')
       .then(async ({ exitCode }) => {
         if (exitCode === 0) await changeUnfinished(machineId, (notes) => notes.filter((note) => note !== this.note));
+        else this.logStop(`exit ${exitCode} while its hidden folder was cleared away`);
       })
-      .catch(() => undefined);
+      .catch(() => this.logStop('its hidden folder could not be cleared away'));
   }
 
   private logStop(what: string): void {
