@@ -658,6 +658,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     description: 'The language Dictate listens for.',
     catalog: 'dictateLanguage',
   },
+  {
+    page: 'voice',
+    section: 'settings:voice:dictate',
+    group: 'Dictate',
+    title: 'Past recordings',
+    description: 'Listen to what you dictated, copy it, or have it transcribed again.',
+    keywords: ['dictation history', 'recording', 'play', 'transcribe again', 'copy', 'old dictations'],
+  },
   // VoiceKeyBlock.tsx: its rows' titles change with the provider and the saved key, so the result lands on the
   // section's top.
   {
@@ -1266,6 +1274,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'coordinators',
     section: 'settings:coordinators:playbook',
     group: 'Playbook',
+    title: 'Close finished workers',
+    description: 'Worker chats close two hours after they finish; open questions go to your Inbox first.',
+    catalog: 'closeFinishedWorkers',
+    keywords: ['close', 'finished', 'done', 'workers', 'threads', 'tidy', 'two hours', 'automatically'],
+  },
+  {
+    page: 'coordinators',
+    section: 'settings:coordinators:playbook',
+    group: 'Playbook',
     title: 'View playbook',
     description: "How your coordinators work: Ghostex's playbook, then your overrides.",
     catalog: 'orchestratorPlaybook',
@@ -1748,6 +1765,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
 const SUB_PAGE_PARENT: Partial<Record<SettingsPageId, SettingsPageId>> = {
   readAloudVoice: 'chat',
   dictateLanguage: 'voice',
+  pastRecordings: 'voice',
   terminalPaletteDark: 'theme',
   terminalPaletteLight: 'theme',
   crashReports: 'connection',
