@@ -367,7 +367,7 @@ type SessionCapabilities = {
 
 /**
  * gx-core `SessionCapabilities::resolve` for a row on the machine the menu is about, which is how
- * the computer's own sidebar sees it. Note, Park and Handoff / Export additionally need the
+ * the computer's own sidebar sees it. Note, Park and Export additionally need the
  * session's project id, because their `ghostex` verbs select the session by project and id.
  */
 function sessionCapabilities(session: GhostexSession): SessionCapabilities {
@@ -883,6 +883,10 @@ function coordinatorPlaceRows(
     ];
     if (sleepInactive !== null) children.push(sleepInactive);
     rows.push(submenu(entryLabel(layout, 'coordinator'), entryIcon(layout, 'coordinator'), children));
+  } else if (session.isSubworker) {
+    // CDXC:SubworkerSessions 2026-12-24 (gx-core `coordinator_rows`): the user keeps it as an ordinary session, which
+    // nothing closes.
+    rows.push(row('Keep as a Normal Session', 'unlink', coordinatorAction(session, 'unlinkLead')));
   } else if ((session.coordinatorSessionId ?? '').length === 0 && (session.leadSessionId ?? '').length > 0) {
     // Lead links (gx-core `coordinator_rows`, CDXC:LeadLinks 2026-11-20): a linked session is an ordinary session, so
     // Unlink only, never Mark Thread Done; no menu ever offers linking.
@@ -903,7 +907,7 @@ function coordinatorPlaceRows(
 
 /** The `markThreadDone` place (gx-core `thread_rows`): a thread's Mark Thread Done (disabled while it works or waits on an answer), or Reopen Thread once done. */
 function threadRows(session: GhostexSession, layout: SessionMenuLayout): SidebarMenuItem[] {
-  if (session.isDraft === true || session.isCoordinator || (session.coordinatorSessionId ?? '').length === 0) return [];
+  if (session.isSubworker || session.isDraft === true || session.isCoordinator || (session.coordinatorSessionId ?? '').length === 0) return [];
   const state = session.coordinatorThreadState;
   if (state === 'done') {
     return [layoutRow(layout, 'markThreadDone', coordinatorAction(session, 'reopen'), true)];
@@ -966,7 +970,7 @@ export const SIDEBAR_MENU_MAKE: SessionMenuMake<SidebarMenuItem> = {
  * What the phone's session menus fill each place of the one session menu with, for one session (gx-core `full_menu`'s
  * `fill`): none, one row, or a block. The long-press menu fills every place from here (`buildSessionMenu`); the chat's
  * and the terminal's ⋯ take the places they share with it (Coordinator, Mark Thread Done, Copy, Tag As, Close After
- * Done, Handoff / Export, Link to, Make Coordinator, Postpone By, Close) and fill the rest themselves.
+ * Done, Export, Link to, Make Coordinator, Postpone By, Close) and fill the rest themselves.
  *
  * Fill nothing, because the phone has no way to run them: Switch Account, Branches, Box, claude.ai and Move to Group,
  * and Postpone By's presets (no verb for `/api/postponeDelayedSend`; Edit and Disable Delayed Send stay).

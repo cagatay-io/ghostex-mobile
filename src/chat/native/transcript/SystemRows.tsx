@@ -35,6 +35,7 @@ import {
   singleLineShell,
   SingleLineOpenBody,
 } from './singleLineCard';
+import { AgentLogo } from './AgentMessageCards';
 import { MONO_FONT, PROSE_LINE, PROSE_SIZE, type TranscriptTheme } from './theme';
 import { ROW_GAP } from './cardSpacing';
 import { useInnerGap, useRowGap } from './messageSpacing';
@@ -164,12 +165,22 @@ function AutoNamedCard({ card }: { card: JsonRecord }) {
   );
 }
 
+/** The line's icon: another computer, another project's folder, or a fork (`boundary_card` in the core). */
+function boundaryGlyph(icon: string): 'device-desktop' | 'folder' | 'git-branch' {
+  return icon === 'device-desktop' || icon === 'folder' ? icon : 'git-branch';
+}
+
 function ForkBoundary({ card }: { card: JsonRecord }) {
   const { theme } = useTranscriptEnv();
   return (
     <View style={styles.forkBoundary}>
       <View style={[styles.forkRule, { backgroundColor: theme.border }]} />
-      <Glyph name="git-branch" size={14} color={theme.muted} />
+      {str(card, 'agentIcon').length > 0 ? (
+        // Another agent took over this chat: its logo (desktop `fork_boundary_row`).
+        <AgentLogo card={card} size={14} />
+      ) : (
+        <Glyph name={boundaryGlyph(str(card, 'icon'))} size={14} color={theme.muted} />
+      )}
       <Text style={[styles.prose, { color: theme.muted }]}>{str(card, 'text')}</Text>
       <View style={[styles.forkRule, { backgroundColor: theme.border }]} />
     </View>
@@ -551,6 +562,17 @@ export const SuppressedRow = memo(function SuppressedRow({ message }: { message:
     case 'status': {
       const compaction = obj(suppressed.compaction);
       if (compaction !== null) return <CompactionRow id={message.id} suppressed={suppressed} compaction={compaction} />;
+      // A model Claude changed by itself says why under its row too (gx-chat-core `transcript/model_change.rs`).
+      if (str(suppressed, 'note').length > 0) {
+        return (
+          <CompactionRow
+            id={message.id}
+            suppressed={suppressed}
+            compaction={suppressed}
+            glyph={subjectGlyph(str(suppressed, 'subject'))}
+          />
+        );
+      }
       return <StatusRows id={message.id} suppressed={suppressed} />;
     }
     case 'inline':

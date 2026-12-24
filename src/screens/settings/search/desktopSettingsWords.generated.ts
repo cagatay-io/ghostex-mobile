@@ -151,6 +151,22 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
+  "broadcastAutoOn": {
+    "title": "Turn on Broadcast mode automatically",
+    "subtitle": "Broadcast mode turns on by itself while Ghostex shares this computer's screen or your phone records its screen, and off again when that stops. Off: only you turn it on. It syncs to your other computers and your phone.",
+    "options": [],
+    "keywords": [
+      "privacy",
+      "broadcast privacy",
+      "screenshot mode",
+      "screen sharing",
+      "screen recording",
+      "live stream",
+      "streamer mode",
+      "streaming",
+      "obs"
+    ]
+  },
   "chatComposerContextRing": {
     "title": "Context ring in the phone's chat box",
     "subtitle": "Show how full the agent's context is as a ring in the phone's chat box. Off, it stays in ••• › More. On the computer the Session Details button at the top of the window shows it.",
@@ -719,6 +735,106 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "custom"
     ],
     "keywords": []
+  },
+  "macPermissionComputerUse": {
+    "title": "Computer Use",
+    "subtitle": "Lets agents see, click and type in your apps. macOS lists it as Cua Driver. Shown once Fast Computer Use is installed.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionFolders": {
+    "title": "All your folders",
+    "subtitle": "Optional. Lets agents open any folder without macOS asking each time (Full Disk Access). It includes Mail and Messages.",
+    "options": [],
+    "keywords": [
+      "full disk access",
+      "files and folders",
+      "tcc"
+    ]
+  },
+  "macPermissionFreefall": {
+    "title": "Freefall",
+    "subtitle": "Lets Freefall see your screen, click and type when you ask it to. macOS lists it as Ghostex. Shown while Freefall is on in Extensions.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionMicrophone": {
+    "title": "Microphone",
+    "subtitle": "Lets Dictation and Voice Agent hear you.",
+    "options": [],
+    "keywords": [
+      "mic",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionNotifications": {
+    "title": "Notifications",
+    "subtitle": "Lets Ghostex tell you when an agent finishes or needs you.",
+    "options": [],
+    "keywords": []
+  },
+  "macPermissionRemoteScreen": {
+    "title": "Remote screen",
+    "subtitle": "Lets you see and use this Mac from your other devices. macOS lists it as GhostexScreen, apart from Ghostex. Shown while Remote screen is on.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionScreenshots": {
+    "title": "Screenshots",
+    "subtitle": "Lets Capture, and agents that look at this screen, take pictures of it. macOS lists it as Ghostex under Screen & System Audio Recording. Press Allow and follow the window beside System Settings.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "screen capture",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionSpaceo": {
+    "title": "SpaceO",
+    "subtitle": "Lets agents use apps on a screen of their own. macOS lists it as spaceo. Shown once SpaceO is installed.",
+    "options": [],
+    "keywords": [
+      "screen recording",
+      "screen & system audio recording",
+      "accessibility",
+      "device control and data access",
+      "privacy & security",
+      "tcc"
+    ]
+  },
+  "macPermissionStartWithMac": {
+    "title": "Start with this Mac",
+    "subtitle": "Lets your agents come back by themselves after a restart. macOS lists it under Login Items & Extensions.",
+    "options": [],
+    "keywords": [
+      "login items",
+      "background items",
+      "launch at login"
+    ]
   },
   "markedHandoversEmoji": {
     "title": "Show marker emojis",
