@@ -81,6 +81,7 @@ import { secretRequestOpen, usePrivatePaste } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, hasModeRow, modeLook, modeName, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
+import { ClearArmedLine } from './ClearArmedLine';
 import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
@@ -1425,7 +1426,7 @@ export function NativeComposer({
           input?.replace(
             [
               draftAt.current.text,
-              'Read ghostex coordinator panel show --json and make this change. Turn a switch on or off yourself with ghostex coordinator panel set; propose anything else for my review with ghostex coordinator panel propose. ' + request,
+              'Read ghostex coordinator panel show --json and make this change. Use ghostex coordinator panel set for a switch panel show marks as yours to change. If it refuses, do what it says. Propose thread rules, playbook text and prompts for my review with ghostex coordinator panel propose. ' + request,
             ].filter(Boolean).join('\n\n'),
           )
         }
@@ -1720,6 +1721,7 @@ export function NativeComposer({
               noProject={noProjectOn}
             />
           ) : null}
+          {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
             CDXC:SessionChat 2026-11-28 DECISION:
             User: "For the mobile app let's make the chat box fill the bottom width and not rounded." The box is a

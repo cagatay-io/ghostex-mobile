@@ -88,6 +88,7 @@ import SessionsScreen from './src/screens/SessionsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SettingsPageScreen from './src/screens/settings/SettingsPageScreen';
 import { SETTINGS_PAGES } from './src/screens/settings/pages';
+import StartingChatScreen from './src/screens/StartingChatScreen';
 import TerminalScreen from './src/screens/TerminalScreen';
 import VoiceScreen from './src/screens/VoiceScreen';
 import { initVoice } from './src/voice/conversation';
@@ -103,6 +104,7 @@ import ScanCodeScreen from './src/screens/ScanCodeScreen';
 import CantReachScreen from './src/screens/CantReachScreen';
 import AttentionListScreen from './src/screens/AttentionListScreen';
 import InboxScreen from './src/screens/InboxScreen';
+import InboxCatchUpScreen from './src/screens/inbox/InboxCatchUpScreen';
 import ShareToChatScreen from './src/screens/ShareToChatScreen';
 import ChangesScreen from './src/screens/ChangesScreen';
 import DocsScreen from './src/screens/DocsScreen';
@@ -444,6 +446,15 @@ export default function App() {
                     })}
                   />
                   <Stack.Screen
+                    name="StartingChat"
+                    component={StartingChatScreen}
+                    options={({ route }) => ({
+                      title: route.params.title,
+                      headerStyle: { backgroundColor: terminalSurface.background },
+                      contentStyle: { backgroundColor: terminalSurface.background },
+                    })}
+                  />
+                  <Stack.Screen
                     name="FindPrompts"
                     component={FindPromptsScreen}
                     options={{ title: FindPromptsCopy.title }}
@@ -499,6 +510,7 @@ export default function App() {
                     options={{ title: NotificationsCopy.title }}
                   />
                   <Stack.Screen name="Inbox" component={InboxScreen} options={{ title: InboxCopy.title }} />
+                  <Stack.Screen name="InboxCatchUp" component={InboxCatchUpScreen} options={{ headerShown: false }} />
                   <Stack.Screen
                     name="ShareToChat"
                     component={ShareToChatScreen}

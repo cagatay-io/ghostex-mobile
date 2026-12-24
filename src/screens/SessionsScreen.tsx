@@ -8,6 +8,7 @@
 
 import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
+import { setNewChatOpener } from './sessions-screen/newChatOpener';
 import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
@@ -187,9 +188,10 @@ import {
   type MachineRecord,
 } from '../machines/store';
 import {
-  computerIconDrawing,
+  computerLook,
   forgetComputerIcon,
   readComputerIcon,
+  restoreComputerIcons,
   setConnectedComputers,
   useComputerIconsStore,
 } from '../machines/computerIcons';
@@ -821,7 +823,7 @@ export default function SessionsScreen({ navigation }: Props) {
         slow,
         onConnect: explained ? () => setOverlay({ kind: 'connections' }) : undefined,
         counts,
-        iconDrawing: iconFacts !== undefined ? computerIconDrawing(iconFacts) : undefined,
+        icon: iconFacts !== undefined ? computerLook(iconFacts) : undefined,
       };
     });
     return [...tabs, MACHINE_TAB_ADD];
@@ -831,6 +833,7 @@ export default function SessionsScreen({ navigation }: Props) {
    * Each computer's icon (machines/computerIcons.ts): asked once a connected computer's sessions have loaded, asked
    * again after it was away; the connected ones decide whether session rows show it (more than one).
    */
+  useEffect(() => void restoreComputerIcons(), []);
   useEffect(() => {
     const isConnected = (machineId: string): boolean => {
       const inventory = inventoriesByMachineId[machineId];
@@ -881,6 +884,7 @@ export default function SessionsScreen({ navigation }: Props) {
     workChipActions,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     reconnectMachine,
     runQuickAction,
     closeProject,
@@ -1046,6 +1050,7 @@ export default function SessionsScreen({ navigation }: Props) {
     attachCreated,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     runQuickAction,
     runSessionCommand,
     sessionsForProject,
@@ -1752,6 +1757,12 @@ export default function SessionsScreen({ navigation }: Props) {
   });
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
+  // The share picker's "New chat in…" starts its chat through this screen (sessions-screen/newChatOpener.ts).
+  const openNewChatRef = useRef(menus.openNewChatFor);
+  useEffect(() => {
+    openNewChatRef.current = menus.openNewChatFor;
+  });
+  useEffect(() => setNewChatOpener((place, request) => openNewChatRef.current(place, request)), []);
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;
