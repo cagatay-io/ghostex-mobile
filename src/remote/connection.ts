@@ -75,6 +75,11 @@ export function cancelConnectionAttempt(machineId: string): void {
   unansweredChecks.delete(machineId);
 }
 
+/** Whether an attempt is dialling `machineId` now (its tunnel included), past any check of the old connection. */
+export function isDialling(machineId: string): boolean {
+  return attempts.get(machineId)?.dialed === true;
+}
+
 /** Ends a computer's connection and its Easy Connect tunnel; never throws. */
 async function dropConnection(machineId: string): Promise<void> {
   unansweredChecks.delete(machineId);
@@ -189,8 +194,9 @@ export function ensureConnected(
     dialNow?: boolean;
     /**
      * One dial inside that wait, for an upload that would end before it (`posixUpload.ts`). Without an answer the wait
-     * goes on as it was, and other callers meanwhile get the wait's answer. Once the wait is cleared while it runs (a
-     * network change, the app back in front, the person asking), they wait for this dial first, as for any other one.
+     * goes on as it was, and other callers meanwhile get the wait's answer. Once the wait is cleared while it runs (the
+     * app back in front, a terminal opened), they join this dial, as any other one. A network change or Retry calls it
+     * off, but on iOS the next dial still waits until it has ended, 30 s at most (`changeConnection`).
      */
     withinWait?: boolean;
   } = {},
