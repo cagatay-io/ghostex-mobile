@@ -60,6 +60,9 @@ export type GroupContext = { machine: MachineRecord; item: GroupHeaderItem };
 export type ParkedContext = { machine: MachineRecord; item: SessionKindLabelItem };
 export type MachineContext = { machine: MachineRecord };
 
+/** Project names a computer could not save, by `<computer>:<project>`: the next Rename opens with the one typed. */
+export const refusedProjectNames = new Map<string, string>();
+
 export type Overlay =
   | { kind: 'none' }
   /** `menuPath`: the labels of the submenus opened so far, root first. */
@@ -77,8 +80,8 @@ export type Overlay =
   | { kind: 'coordinatorDetails'; ctx: SessionContext; mode: 'goal' | 'memory' }
   /** An orchestrator's playbook, read-only (./CoordinatorPlaybookSheet.tsx). */
   | { kind: 'coordinatorPlaybook'; ctx: SessionContext }
-  /** Handoff / Export's result: the exported path and the follow-up conversation. */
-  | { kind: 'exportedTranscript'; exported: ExportedTranscript; projectTitle: string }
+  /** Export's result: the exported path. */
+  | { kind: 'exportedTranscript'; exported: ExportedTranscript }
   | { kind: 'projectMenu'; ctx: ProjectContext; menuPath: readonly string[] }
   /** A long press on one of a project's folder rows (components/sessions/ProjectFolders.tsx): null is the main folder. */
   | { kind: 'projectFolderMenu'; ctx: ProjectContext; folder: string | null }
@@ -93,6 +96,7 @@ export type Overlay =
   | { kind: 'newSessionProject'; currentMachineId: string }
   | { kind: 'newCoordinator'; ctx: ProjectContext }
   | { kind: 'actionsMenu'; ctx: ProjectContext }
+  | { kind: 'projectRename'; ctx: ProjectContext; error: string | null }
   | { kind: 'collectionMenu'; ctx: CollectionContext; view: 'root' | 'colors' }
   | { kind: 'collectionRename'; ctx: CollectionContext; error: string | null }
   | { kind: 'groupMenu'; ctx: GroupContext }

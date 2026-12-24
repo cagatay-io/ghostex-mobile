@@ -11,6 +11,7 @@ import AgentsPage from './AgentsPage';
 import AllowedFoldersPage from './AllowedFoldersPage';
 import AutopilotPage from './AutopilotPage';
 import MediaGenPage from './MediaGenPage';
+import PastRecordingsPage from './PastRecordingsPage';
 import PermissionsPage from './PermissionsPage';
 import CollabPage from './CollabPage';
 import ChatPage from './ChatPage';
@@ -22,6 +23,7 @@ import DictateLanguagePage from './DictateLanguagePage';
 import SoundPickerPage from './SoundPickerPage';
 import KeyboardPage from './KeyboardPage';
 import NotificationsPage from './NotificationsPage';
+import MacPermissionsPage from './MacPermissionsPage';
 import LicencesPage from './LicencesPage';
 import AboutPage from './AboutPage';
 import BroadcastPage from './BroadcastPage';
@@ -128,6 +130,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <CoordinatorsPage />;
     case 'permissions':
       return <PermissionsPage />;
+    case 'macPermissions':
+      return <MacPermissionsPage />;
     case 'autopilot':
       return <AutopilotPage />;
     case 'agentsHub':
@@ -156,6 +160,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <ReadAloudVoicePage />;
     case 'dictateLanguage':
       return <DictateLanguagePage />;
+    case 'pastRecordings':
+      return <PastRecordingsPage />;
     case 'allowedFolders':
       return <AllowedFoldersPage />;
     case 'finishedSound':

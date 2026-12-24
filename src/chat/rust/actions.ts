@@ -44,6 +44,10 @@ export type ActionFields = {
   pageSubmitPending: { pageId: string; seenOnly?: boolean; atMs?: number };
   pageSubmitSettled: { pageId: string; seenOnly?: boolean };
   pageSubmitFailed: { pageId: string; error?: string };
+  /** The same for a change asked for on the open page ("Ask for changes"). */
+  pageChangePending: { pageId: string; title: string; note: string; atMs?: number };
+  pageChangeSettled: { pageId: string };
+  pageChangeFailed: { pageId: string; error?: string };
   /** Run an allowlisted Ghostex command attached to an open Needs you card on the connected computer. */
   runNeedsYouCommand: { key: string; item: string; ask?: string };
   /** Stop an in-flight Needs you command running on the connected computer. */
@@ -179,6 +183,8 @@ export type ActionFields = {
   goToResource: { id: string };
   /** The ? pill's list shows what the filter picks: `all`, `html`, `qa` or `charts`. */
   questionListFilter: { filter: string };
+  /** The list's search field: only the rows that match stay (cleared by `questionListReset`). */
+  questionListSearch: { text: string };
   /** The list's "Show more" (and scrolling to its end after one): one more page of rows (gx-chat-core `questions/open_questions.rs`). */
   questionListMore: {};
   /** The list closed: back to its first page. */
@@ -231,8 +237,10 @@ export type ActionFields = {
 
   // ---- sending ------------------------------------------------------------------------------
   /** `interrupt`: interrupt and send, which stops the agent's running turn first (the core's `interrupts_turn`). */
-  /** `caret`: where pictures still uploading go in `text` (core `composer/attaching.rs`). */
-  send: { text: string; draftVersion: DraftVersion; imagePaths?: string[]; sendNow?: boolean; interrupt?: boolean; caret?: number };
+  /** `caret`: where pictures still uploading go in `text` (core `composer/attaching.rs`). `clearArm`: a typed `/clear` may wait for the next message (`clearArmed`). */
+  send: { text: string; draftVersion: DraftVersion; imagePaths?: string[]; sendNow?: boolean; interrupt?: boolean; caret?: number; clearArm?: boolean };
+  /** Keep this session: takes a waiting `/clear` back (core `composer/clear_arm.rs`). */
+  clearKeep: {};
   queue: { text: string; draftVersion: DraftVersion; caret?: number };
   compact: { text: string; draftVersion: DraftVersion; caret?: number };
   /** Ask-on-Enter compact-before-sending prompt (core `composer/compact_prompt.rs`). */
@@ -258,8 +266,12 @@ export type ActionFields = {
   sendQueue: { promptId: string };
   reorderQueue: { promptIds: string[] };
   moveQueue: { promptId: string; targetId: string };
-  /** Back to composer: takes a message the agent itself queued back into the composer. */
+  /** Unsend: a message the agent itself queued comes back to the chat box. */
   takeBackQueued: { messageId?: string };
+  /** Unsend a message that still waits (`unsending`): it comes back to the chat box (core `composer/unsend.rs`). */
+  unsend: { messageId?: string };
+  /** End a waiting message's countdown and send it now, all of them without `messageId`; `appLeft` sends those the computer keeps no copy of. */
+  sendWaitingNow: { messageId?: string; appLeft?: boolean };
 
   // ---- a new coordinator's first message (core `composer/first_message.rs`) ----------------
   /** Start on the card: hand the waiting first message to the agent. */
@@ -343,6 +355,8 @@ export type ActionFields = {
   asyncQuestionOption: { key: string; index: number };
   asyncQuestionSend: {};
   asyncQuestionSkip: {};
+  /** Pictures for the answer are being saved: its Send waits (core `questions/async_controller.rs`). */
+  asyncQuestionImagesPending: { pending: boolean };
   dismissNotice: {};
   noticePrimary: { kind?: string; choiceIndex?: number };
   noticeSecondary: { kind?: string; choiceIndex?: number };

@@ -26,7 +26,7 @@ const keywordsFile = path.join(ghostexRoot, 'packages', 'settings-catalog', 'src
 const indexFile = path.join(mobileRoot, 'src', 'screens', 'settings', 'search', 'settingsSearchIndex.ts');
 const onlyFile = path.join(mobileRoot, 'src', 'screens', 'settings', 'search', 'computerOnlySettings.ts');
 const onlyOutFile = path.join(mobileRoot, 'src', 'screens', 'settings', 'search', 'computerOnlySettings.generated.ts');
-const tabsFile = path.join(ghostexRoot, 'packages', 'gx-core', 'src', 'renderer_commands', 'verbs.rs');
+const tabsFile = path.join(ghostexRoot, 'packages', 'settings-catalog', 'src', 'pages_list.rs');
 const outFile = path.join(mobileRoot, 'src', 'screens', 'settings', 'search', 'desktopSettingsWords.generated.ts');
 
 const wanted = [
@@ -117,7 +117,7 @@ const pageNames = onlyList('COMPUTER_ONLY_PAGE_NAMES');
 const rows = onlyList('COMPUTER_ONLY_ROWS');
 const alsoHere = new Set([...onlyList('ON_THE_PHONE_TOO'), ...wanted]);
 const tabTitles = new Map(catalog.settings.map((setting) => [setting.tab, setting.tabTitle]));
-const openable = new Set(rustStrings(fs.readFileSync(tabsFile, 'utf8').match(/SETTINGS_MODAL_TABS: \[&str; \d+\] = \[([^\]]*)\]/)[1]));
+const openable = new Set(rustStrings(fs.readFileSync(tabsFile, 'utf8').match(/\bSETTINGS_PAGES: &\[&str\] = &\[([^\]]*)\]/)[1]));
 const unknown = [
   ...[...pages, ...pageNames].filter((tab) => !tabTitles.has(tab)),
   ...rows.filter((key) => !byKey.has(key)),
@@ -167,7 +167,7 @@ const only = [
 const unopened = [...new Set(only.map(({ tab }) => tab))].filter((tab) => !openable.has(tab));
 // A warning only: the phone still says where the setting is, so this never holds up an update.
 if (unopened.length > 0) {
-  console.warn(`Open on <computer> can't open these pages yet, add them to SETTINGS_MODAL_TABS: ${unopened.join(', ')}`);
+  console.warn(`Open on <computer> can't open these pages yet, add them to SETTINGS_PAGES in pages_list.rs: ${unopened.join(', ')}`);
 }
 fs.writeFileSync(
   onlyOutFile,

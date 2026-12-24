@@ -319,10 +319,8 @@ function createStyles(appearance: Appearance) {
     },
     sectionHeader: {
       color: appearance.muted,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginTop: 14,
       paddingHorizontal: 4,
     },

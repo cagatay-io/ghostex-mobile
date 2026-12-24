@@ -155,13 +155,13 @@ export function AgentCompactionRows({ family, machine, values, saveError }: Rows
       {/* CDXC:Coordinators 2026-11-15 DECISION in server/src/carry_on_compaction.rs: on by default. */}
       {family === 'claude' && values.compactWorkersBeforeReturn !== null ? (
         <ToggleRow
-          label="Compact workers before a coordinator returns to them"
+          label="Compact workers before giving them more work"
           value={values.compactWorkersBeforeReturn}
           onValueChange={(next) => change('compactWorkersBeforeReturn', next)}
           card={saveErrorCard(saveError, 'compactWorkersBeforeReturn')}
         />
       ) : null}
-      {family === 'claude' ? (
+      {family === 'claude' && (values.paysByToken || values.claudeOneHourPromptCache) ? (
         <ToggleRow
           label="Use a 1-hour prompt cache"
           help="For Claude through an API key, Bedrock, Vertex or Foundry, whose cache lasts 5 minutes otherwise. Writing to a 1-hour cache costs more. A Claude subscription has it already."

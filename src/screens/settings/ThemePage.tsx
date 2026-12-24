@@ -1192,7 +1192,6 @@ export function ThemeResetHeaderButton() {
 }
 
 export default function ThemePage() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isFocused = useIsFocused();
 
   // The shown setup: what Ghostex uses, or in Auto the page's own choice, starting at the phone's mode.

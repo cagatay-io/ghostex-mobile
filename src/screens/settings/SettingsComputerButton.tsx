@@ -13,6 +13,7 @@ import { usePermissionLabels } from '../../components/permissions/usePermissionL
 import { t } from '../../i18n';
 import type { MachineRecord } from '../../machines/store';
 import { useConnectorsComputer } from '../../settings/connectors';
+import { useMacPermissionsComputer } from '../../settings/macPermissions';
 import { pickSettingsComputer, useSettingsComputer, useSettingsComputerLocked } from '../../settings/settingsComputer';
 import { useAppearance } from '../../theme/useAppearance';
 import { SettingsIcon } from './settingsIcons';
@@ -86,6 +87,11 @@ export function SharedComputerButton() {
 /** Settings › Connectors' button: only the computers that have Connectors on. */
 export function ConnectorsComputerButton() {
   return <SettingsComputerButton {...useConnectorsComputer()} />;
+}
+
+/** Settings › macOS Permissions' button: only the Macs with a list. */
+export function MacPermissionsComputerButton() {
+  return <SettingsComputerButton {...useMacPermissionsComputer()} />;
 }
 
 const styles = StyleSheet.create({

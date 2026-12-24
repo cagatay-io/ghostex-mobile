@@ -1,10 +1,11 @@
 import type { FunctionComponent, ReactElement } from 'react';
 
 import { useConnectorsComputer } from '../../settings/connectors';
+import { useMacPermissionsComputer } from '../../settings/macPermissions';
 import { useSettingsComputer } from '../../settings/settingsComputer';
 import { AgentsHubHeaderButton, useAgentsHubSaving } from './agentsHub/EditorView';
 import { settingsPageUsesComputer, type SettingsPageId } from './pages';
-import { ConnectorsComputerButton, SharedComputerButton } from './SettingsComputerButton';
+import { ConnectorsComputerButton, MacPermissionsComputerButton, SharedComputerButton } from './SettingsComputerButton';
 import { ThemeResetHeaderButton } from './ThemePage';
 
 /**
@@ -15,8 +16,10 @@ export function useSettingsPageHeader(page: SettingsPageId): ReactElement<object
   const editing = useAgentsHubSaving();
   const shared = useSettingsComputer().machines.length;
   const connectors = useConnectorsComputer(page === 'connectors').machines.length;
+  const macs = useMacPermissionsComputer(page === 'macPermissions').machines.length;
   if (page === 'theme') return <ThemeResetHeaderButton />;
   if (page === 'agentsHub' && editing) return <AgentsHubHeaderButton />;
   if (page === 'connectors') return connectors > 1 ? <ConnectorsComputerButton /> : undefined;
+  if (page === 'macPermissions') return macs > 1 ? <MacPermissionsComputerButton /> : undefined;
   return settingsPageUsesComputer(page) && shared > 1 ? <SharedComputerButton /> : undefined;
 }

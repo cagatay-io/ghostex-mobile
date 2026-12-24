@@ -595,7 +595,7 @@ function AutopilotBody({
                 onValueChange={(on) => set({ enabled: on })}
               />
               <LinkRow
-                title="Permissions"
+                title="Agent Permissions"
                 onPress={() => {
                   if (navigationRef.isReady()) navigationRef.navigate('SettingsPage', { page: 'permissions' });
                 }}

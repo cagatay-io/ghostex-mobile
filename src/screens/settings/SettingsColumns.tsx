@@ -48,6 +48,7 @@ import { useUpdateNotice } from '../../updates/updateNotice';
 import { isDemoMachine } from '../../demo/identity';
 import { useMachinesStore } from '../../machines/store';
 import { useConnectorsListed } from '../../settings/connectors';
+import { useMacPermissionsListed } from '../../settings/macPermissions';
 import { useSettingsComputer } from '../../settings/settingsComputer';
 import {
   SETTINGS_PAGE_GROUPS,
@@ -123,11 +124,13 @@ export function SettingsPageList({
 }) {
   const demoOn = useMachinesStore((state) => state.machines.some((machine) => isDemoMachine(machine)));
   const connectorsOn = useConnectorsListed();
+  const macListed = useMacPermissionsListed();
   const groups = useMemo(() => {
-    const listed = (page: SettingsPageId) => (page === 'connectors' ? connectorsOn : page === 'demo' ? demoOn : true);
+    const listed = (page: SettingsPageId) =>
+      page === 'connectors' ? connectorsOn : page === 'macPermissions' ? macListed : page === 'demo' ? demoOn : true;
     const of = (side: SettingsSide) => SETTINGS_PAGE_GROUPS[side].map((group) => group.filter(listed));
     return { phone: of('phone'), computer: of('computer') };
-  }, [demoOn, connectorsOn]);
+  }, [demoOn, connectorsOn, macListed]);
   const pages = useMemo(() => [...groups.phone, ...groups.computer].flat(), [groups]);
   const searching = useSettingsSearching();
   const side = useSettingsSide();

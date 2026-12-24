@@ -18,6 +18,7 @@ import { QUEUE_WHILE_WORKING_KEY, queueWhileWorking, useSyncedEntriesStore } fro
 import { VOICE_SUPPORTED } from '../../voice/conversation';
 import { readAloudVoices, useReadAloudOnAnywhere } from '../../voice/readAloud';
 import { MARKED_HANDOVERS_STYLES } from './MarkedHandoversPage';
+import { UnsendRows } from './UnsendRows';
 import { voiceLabel } from './ReadAloudVoicePage';
 import { SettingsSection } from './SectionBoundary';
 import {
@@ -114,6 +115,7 @@ export default function ChatPage() {
               onValueChange={(on) => void editSyncedEntry(QUEUE_WHILE_WORKING_KEY, on)}
             />
           ) : null}
+          <UnsendRows />
           <SettingToggle
             settingKey="sessionChatFileEditPreviews"
             label="Show file edit previews"

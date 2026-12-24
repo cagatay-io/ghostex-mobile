@@ -43,6 +43,8 @@ export type CompactionValues = {
   /** When the card before sending asks. Null: the computer's Ghostex has no Automatic, so its switch shows instead. */
   compactBeforeSendingAbove: SendAbove | null;
   claudeOneHourPromptCache: boolean;
+  /** False: Claude is on a subscription there, which has the 1-hour cache, so its row is not shown. */
+  paysByToken: boolean;
   /** Null: the computer's Ghostex predates the switch, so the row is not shown. */
   compactWorkersBeforeReturn: boolean | null;
   /** Null: the computer's Ghostex predates the switch, so the row is not shown. */
@@ -97,6 +99,8 @@ export async function readCompaction(machine: MachineRecord): Promise<ReadCompac
         typeof result.offerCompactBeforeSending === 'boolean' ? result.offerCompactBeforeSending : null,
       compactBeforeSendingAbove: sendAbove(result.compactBeforeSendingAbove),
       claudeOneHourPromptCache: result.oneHourPromptCache === true,
+      // CDXC:Settings 2026-12-24 DECISION in server/src/agents/claude_rows_shown.rs; an older computer doesn't say.
+      paysByToken: result.paysByToken !== false,
       compactWorkersBeforeReturn:
         typeof result.compactWorkersBeforeReturn === 'boolean' ? result.compactWorkersBeforeReturn : null,
       antigravityIdleCompaction:

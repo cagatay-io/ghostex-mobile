@@ -4,13 +4,14 @@
  * Finished, Errors and Workers, plus the older-computer notice when a push computer predates separate kinds,
  * the delivery text, test notification, quiet the phone while at a computer, hide project names and the attention
  * sound with the Agent finished and Agent needs you sounds. When the master switch is off, the per-kind controls
- * stay hidden (while keeping their stored choices). When iOS blocks notifications the page says so and leads to
- * iOS Settings, because iOS asks only once.
- * Agent notifications are iOS only; Android also controls which chats the ongoing notification lists.
+ * stay hidden (while keeping their stored choices). When the phone blocks notifications the page says so and leads to
+ * its settings, because the system asks only once (iOS) or twice (Android).
+ * Android says a few things in its own words (`AndroidNotificationsCopy`: no Live Activity, no widgets, Do Not Disturb
+ * instead of Focus) and also controls which chats the ongoing notification lists.
  *
  * The delivery text follows what the app knows: while an enabled computer confirmed it accepted this phone's push
  * registration, and while the stored record that says so is not read yet, it says a computer that accepted this
- * iPhone can also notify while Ghostex is closed, with no promise that a push arrives; otherwise the text for a
+ * phone can also notify while Ghostex is closed, with no promise that a push arrives; otherwise the text for a
  * running app.
  */
 
@@ -21,6 +22,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import type { RootStackParamList } from '../../navigation/types';
 import { NotificationChoicesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
+import { AndroidNotificationsCopy } from '../../copy/androidNotifications';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import {
   askForNotificationsOnce,
@@ -60,6 +62,11 @@ import {
 } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 
+const ANDROID = Platform.OS === 'android';
+/** The page's words that name the system or what only one of them has. */
+const SettingsWords = ANDROID ? AndroidNotificationsCopy : NotificationsCopy.settings;
+const ChoiceWords = ANDROID ? AndroidNotificationsCopy : NotificationChoicesCopy;
+
 type KindDot = 'approval' | 'question' | 'waiting' | 'error';
 
 /** Status dot colour for each kind card, keeping card titles strictly neutral in both dark and light appearances. */
@@ -81,7 +88,7 @@ const KIND_ROWS: readonly { key: AlertKindKey; label: string; detail: string; do
   {
     key: 'approvals',
     label: NotificationChoicesCopy.approvals,
-    detail: NotificationChoicesCopy.approvalsDetail,
+    detail: ChoiceWords.approvalsDetail,
     dot: 'approval',
   },
   {
@@ -114,6 +121,21 @@ const KINDS_HELP = [
   'Silent shows a notice without a sound. A kind that is off stays quiet even when an agent waits; the bell still shows it.',
   'Security notices always show. Nothing notifies for a session that is open on screen.',
 ];
+
+/** When an alert can arrive: from a computer that took this phone's push registration, or only while the app runs. */
+const DELIVERY_HELP = ANDROID
+  ? {
+      pushing:
+        'A computer that accepted this phone also notifies you while Ghostex is closed. Android decides when a notification arrives, and one can come late or not at all, for example while battery saving limits Ghostex.',
+      running:
+        'Ghostex can notify you only while it runs. If you exit it or Android stops it, the bell on the Sessions screen shows what needs you when you open it again.',
+    }
+  : {
+      pushing:
+        'A computer that accepted this iPhone for push also notifies you while Ghostex is closed. iOS decides when a push arrives, and one can come late.',
+      running:
+        'Ghostex can notify you only while it runs. Once iOS pauses it, the bell on the Sessions screen shows what needs you when you open it again.',
+    };
 
 const CHOICE_OPTIONS: readonly { value: AlertChoice; label: string }[] = [
   { value: 'sound', label: NotificationChoicesCopy.choiceSound },
@@ -178,7 +200,7 @@ function TestNotification({ settings }: { settings: NotificationSettings }) {
               ? {
                   tone: 'error',
                   title: NotificationChoicesCopy.testFailedTitle,
-                  detail: NotificationChoicesCopy.testFailed,
+                  detail: ChoiceWords.testFailed,
                 }
               : null
           }
@@ -226,6 +248,8 @@ function AgentNotifications() {
     pushComputers,
   );
   const copy = NotificationsCopy.settings;
+  // On Android a permission taken away in its settings can read as one that can still be asked for.
+  const blocked = permission === 'denied' || (ANDROID && notifications.enabled && permission === 'undetermined');
 
   useFocusEffect(
     useCallback(() => {
@@ -248,31 +272,21 @@ function AgentNotifications() {
         <NoticeCard tone="info" title={olderComputers.title} detail={olderComputers.detail} />
       ) : null}
       <SectionHeader title={copy.sectionAgents} />
-      {/* iOS blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
+      {/* The phone blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
           because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). */}
       <SettingsGroup>
         <ToggleRow
           label={copy.master}
-          help={
-            pushing
-              ? [
-                  'A computer that accepted this iPhone for push also notifies you while Ghostex is closed. iOS decides when a push arrives, and one can come late.',
-                  NotificationChoicesCopy.quietHours,
-                ]
-              : [
-                  'Ghostex can notify you only while it runs. Once iOS pauses it, the bell on the Sessions screen shows what needs you when you open it again.',
-                  NotificationChoicesCopy.quietHours,
-                ]
-          }
+          help={[pushing ? DELIVERY_HELP.pushing : DELIVERY_HELP.running, ChoiceWords.quietHours]}
           value={notifications.enabled}
           onValueChange={setMaster}
           card={
-            permission === 'denied'
+            blocked
               ? {
                   tone: 'warning',
-                  title: copy.blockedTitle,
-                  detail: copy.blockedText,
-                  action: { label: copy.openSettings, onPress: () => void Linking.openSettings() },
+                  title: SettingsWords.blockedTitle,
+                  detail: SettingsWords.blockedText,
+                  action: { label: SettingsWords.openSettings, onPress: () => void Linking.openSettings() },
                 }
               : null
           }
@@ -280,12 +294,20 @@ function AgentNotifications() {
         <SettingToggle
           settingKey="quietPhoneWhileActive"
           label={copy.quietWhileAtComputerToggle}
-          help={copy.quietWhileAtComputerCaption}
+          help={SettingsWords.quietWhileAtComputerCaption}
         />
+        {/* On the iPhone this switch is under Live Activity, which Android does not have. */}
+        {ANDROID ? (
+          <SettingToggle
+            settingKey="liveActivitySessionNames"
+            label={AndroidNotificationsCopy.sessionNamesToggle}
+            help={AndroidNotificationsCopy.sessionNamesCaption}
+          />
+        ) : null}
         <SettingToggle
           settingKey="hideProjectNames"
           label={copy.hideProjectNamesToggle}
-          help={copy.hideProjectNamesCaption}
+          help={SettingsWords.hideProjectNamesCaption}
         />
       </SettingsGroup>
       {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): the kinds show only while the
@@ -344,29 +366,28 @@ function AlertsFor() {
 }
 
 /**
- * Agent finished sound and Agent needs you sound, each opening its list (Q5431). On Android they only choose the
- * attention sound, so they show only while that switch is on (CDXC:Settings 2026-11-14, dependent rows hidden); on
- * the iPhone they also choose the sound of notifications set to Sound, so they stay.
+ * Agent finished sound and Agent needs you sound, each opening its list (Q5431). They choose the attention sound and
+ * the sound of notifications set to Sound; on Android they show only while one of the two is on (CDXC:Settings
+ * 2026-11-14, dependent rows hidden).
  */
 function SoundRows() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const settings = useSettingsStore((state) => state.settings);
-  if (!NOTIFICATIONS_SUPPORTED && !settings.doneNotificationSound) return null;
-  const help = NOTIFICATIONS_SUPPORTED
-    ? NotificationSoundsCopy.caption
-    : NotificationSoundsCopy.captionWithoutNotifications;
+  const notifying = NOTIFICATIONS_SUPPORTED && (!ANDROID || settings.notifications.enabled);
+  if (!notifying && !settings.doneNotificationSound) return null;
+  const help = notifying ? NotificationSoundsCopy.caption : NotificationSoundsCopy.captionWithoutNotifications;
   return (
     <>
       <LinkRow
         title={NotificationSoundsCopy.finished}
-        dependent={!NOTIFICATIONS_SUPPORTED}
+        dependent={!notifying}
         value={soundLabel(settings.finishedSound)}
         onPress={() => navigation.navigate('SettingsPage', { page: 'finishedSound' })}
       />
       <LinkRow
         title={NotificationSoundsCopy.needsYou}
         help={help}
-        dependent={!NOTIFICATIONS_SUPPORTED}
+        dependent={!notifying}
         value={soundLabel(settings.needsYouSound)}
         onPress={() => navigation.navigate('SettingsPage', { page: 'needsYouSound' })}
       />
@@ -384,7 +405,7 @@ export default function NotificationsPage() {
         <SettingToggle settingKey="doneNotificationSound" label={copy.sound} help={copy.soundDetail} />
         <SoundRows />
         <AlertsFor />
-        {Platform.OS === 'android' ? (
+        {ANDROID ? (
           <SettingBoolChoice
             settingKey="ongoingNeedsYouOnly"
             label={copy.ongoingNotification}

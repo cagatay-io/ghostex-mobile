@@ -17,6 +17,8 @@ import {
   NotificationsCopy,
 } from '../../copy';
 import { CrashReportsSettingsCopy } from '../../copy/crashReports';
+import { MacPermissionsCopy } from '../../copy/macPermissions';
+import { PastRecordingsCopy } from '../../copy/pastRecordings';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../feedback/crashReports';
 import { OTA_ENABLED } from '../../updates/overTheAir';
 import { VOICE_SUPPORTED } from '../../voice/conversation';
@@ -40,6 +42,7 @@ export type SettingsPageId =
   | 'phoneVoiceAgent'
   | 'terminal'
   | 'keyboard'
+  | 'macPermissions'
   | 'notifications'
   | 'broadcast'
   | 'devices'
@@ -60,6 +63,7 @@ export type SettingsPageId =
   | 'waitingMusicSong'
   | 'readAloudVoice'
   | 'dictateLanguage'
+  | 'pastRecordings'
   | 'allowedFolders'
   | 'finishedSound'
   | 'needsYouSound'
@@ -72,7 +76,7 @@ export type SettingsPageId =
 const AGENT_PAGES = Object.fromEntries(
   NATIVE_MODE_AGENTS.map(({ family, label }) => [
     `agent-${family}`,
-    { title: label, description: 'What its new chats start on, and how it runs.' },
+    { title: label, description: 'How it runs, and when its long chats are compacted.' },
   ]),
 ) as Record<AgentPageId, { title: string; description: string }>;
 
@@ -119,7 +123,9 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
       title: 'Coordinators',
       description: 'What threads start on, where they run, and when usage runs low.',
     },
-    permissions: { title: 'Permissions', description: 'How agents ask before acting on each computer.' },
+    permissions: { title: 'Agent Permissions', description: 'How agents ask before acting on each computer.' },
+    // Listed only while a connected computer is a Mac that sends its list (settings/macPermissions.ts).
+    macPermissions: { title: MacPermissionsCopy.title, description: MacPermissionsCopy.pageDetail },
     autopilot: { title: 'Autopilot', description: 'Keep sessions going while you are away, and what it did.' },
     // Settings › Agents Hub (AgentsHubPage.tsx); the chat's Manage skills opens it too.
     agentsHub: {
@@ -155,6 +161,8 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
     readAloudVoice: { title: 'Read aloud voice', description: "Which of this phone's voices reads replies aloud." },
     // Opened from Settings › Dictation, for the computer picked there; not listed on the Settings home.
     dictateLanguage: { title: 'Language', description: 'The language Dictate listens for.' },
+    // The same: the recordings of the computer picked there.
+    pastRecordings: { title: PastRecordingsCopy.title, description: PastRecordingsCopy.description },
     // Opened from Settings › Permissions, for the computer picked there; not listed on the Settings home.
     allowedFolders: {
       title: 'Allowed folders',
@@ -199,13 +207,13 @@ export const SETTINGS_PAGE_GROUPS: Readonly<Record<SettingsSide, readonly (reado
   ],
   computer: [
     ['agents', 'agentsHub', 'coordinators', 'mediaGen', 'connectors'],
-    ['permissions', 'autopilot'],
+    ['permissions', 'macPermissions', 'autopilot'],
     ...(VOICE_SUPPORTED ? [['dictation', 'voiceAgent'] as const] : []),
     ['collab', 'sync'],
   ],
 };
 
-/** Every listed page in the home's order; `demo` and `connectors` are listed only while their feature is there. */
+/** Every listed page in the home's order; `demo`, `connectors` and `macPermissions` are listed only while their feature is there. */
 export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
   ...SETTINGS_PAGE_GROUPS.phone,
   ...SETTINGS_PAGE_GROUPS.computer,
@@ -214,6 +222,7 @@ export const SETTINGS_PAGE_ORDER: readonly SettingsPageId[] = [
 const COMPUTER_PAGES: ReadonlySet<SettingsPageId> = new Set([
   ...SETTINGS_PAGE_GROUPS.computer.flat(),
   'dictateLanguage',
+  'pastRecordings',
   'allowedFolders',
   ...AGENT_PAGE_IDS,
 ]);
@@ -252,6 +261,7 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   mediaGen: 'photo',
   connectors: 'plug-connected',
   permissions: 'barrier-block',
+  macPermissions: 'brand-apple',
   autopilot: 'plane',
   dictation: 'microphone',
   voiceAgent: 'headset',

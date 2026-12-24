@@ -15,7 +15,7 @@
  * Claude Code's Suggested prompts off on the chat's computer (`claudePromptSuggestions`, the switch in Settings > Agents
  * > Claude Code on the computer and Settings › Computer › Agents here), which Ghostex then forces off for its Claude
  * chats whatever Claude Code's own setting says (Q5936; server/src/agents/claude_prompt_suggestions.rs).
- * SEE-ALSO: src/screens/settings/ClaudeCompactionRows.tsx (the phone's switch), apps/desktop/src/app/native_chat/
+ * SEE-ALSO: src/screens/settings/AgentPage.tsx (the phone's switch), apps/desktop/src/app/native_chat/
  * composer.rs (the desktop's faint text and Tab).
  */
 

@@ -21,6 +21,7 @@ import {
 } from '../../settings/permissionLevel';
 import { useSettingsComputer } from '../../settings/settingsComputer';
 import type { MachineRecord } from '../../machines/store';
+import { AgentChangesSection } from './AgentChangesSection';
 import { openAddComputer } from './openAddComputer';
 import { SettingsSection } from './SectionBoundary';
 import {
@@ -176,6 +177,8 @@ function ComputerPermissions({ machine }: { machine: MachineRecord | null }) {
           </SettingsGroup>
         </SettingsSection>
       ) : null}
+      <AgentChangesSection machine={machine} />
+      {machine !== null ? <AgentChangesSection machine={machine} /> : null}
       <SkipNoticeSheet
         computer={computer}
         visible={noticeOpen}

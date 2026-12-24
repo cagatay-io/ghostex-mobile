@@ -8,7 +8,7 @@
  * CDXC:AgentProviders 2026-11-24 SEE-ALSO:
  * packages/settings-catalog/src/pages/agents.rs (`agentSessionMode`),
  * server/src/settings_agent_writable.rs (`api_writable_json_keys`),
- * apps/mobile/app/src/screens/settings/AgentSessionModeRows.tsx,
+ * apps/mobile/app/src/screens/settings/AgentPage.tsx,
  * apps/mobile/app/src/screens/machine-form/MachineToolsSection.tsx.
  */
 
