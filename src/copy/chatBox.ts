@@ -14,11 +14,10 @@ export const ClearArmedCopy = localized({
   keep: 'Keep this session',
 } as const);
 
-/** The photo button beside an answer box, and the line under the box while a picked picture is saved. */
+/** The photo button beside an answer box, a picture on its way to the computer, and what went wrong with one. */
 export const AnswerPicturesCopy = localized({
   add: 'Add pictures',
   savingOne: 'Saving the picture…',
-  savingMany: 'Saving the pictures…',
   notOpened: 'The pictures could not be opened.',
   notSaved: 'The picture could not be saved.',
 } as const);

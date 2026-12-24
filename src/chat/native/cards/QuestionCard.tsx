@@ -15,7 +15,8 @@ import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
 import { RECONNECTING_NOTE, questionOptionAnswer } from './answers';
 import { ApprovalSpansText, hasApprovalSpans, hasShortApprovalDisplay } from './ApprovalText';
-import { AddPicturesButton, useAnswerPictures } from '../composer/answerPictures';
+import { AddPicturesButton, AnswerPictureTiles, useAnswerPictures } from '../composer/answerPictures';
+import { answerWords, withWords, wordsOffset } from '../composer/answerText';
 import { Glyph } from './icons';
 import { arr, isTrue, obj, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -97,7 +98,8 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
     selection: () => selection.current,
     write: (text, caret) => {
       otherRef.current = text;
-      selection.current = { start: caret, end: caret };
+      const at = wordsOffset(text, caret);
+      selection.current = { start: at, end: at };
       setOther(text);
     },
     others: () =>
@@ -143,8 +145,8 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
               selection.current = event.nativeEvent.selection;
             }}
             style={styles.answerInput}
-            value={other}
-            onChangeText={setOther}
+            value={answerWords(other)}
+            onChangeText={(words) => setOther(withWords(otherRef.current, words))}
             editable={!busy}
             multiline
             submitBehavior="submit"
@@ -235,11 +237,10 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
           {card.reconnecting === true ? <Text style={cardText.hint}>{RECONNECTING_NOTE}</Text> : null}
         </View>
       )}
-      {pictures.status === null || collapsed ? null : pictures.status.error ? (
-        <ErrorLine message={pictures.status.text} />
-      ) : (
-        <Text style={cardText.hint}>{pictures.status.text}</Text>
+      {collapsed ? null : (
+        <AnswerPictureTiles answer={other} saving={pictures.saving} {...(busy ? {} : { onRemove: pictures.remove })} />
       )}
+      {pictures.error === null || collapsed ? null : <ErrorLine message={pictures.error} />}
       <AutopilotLine line={card.autopilot} dispatch={dispatch} />
     </AskCard>
   );

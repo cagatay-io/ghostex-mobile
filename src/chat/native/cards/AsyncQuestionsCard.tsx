@@ -10,7 +10,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import type { ChatDocument } from '../../rust/document';
 import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
-import { AddPicturesButton, useAnswerPictures } from '../composer/answerPictures';
+import { AddPicturesButton, AnswerPictureTiles, useAnswerPictures } from '../composer/answerPictures';
+import { answerWords, withWords, wordsOffset } from '../composer/answerText';
 import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -36,7 +37,8 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
     selection: () => selection.current,
     write: (text, caret) => {
       answerRef.current = text;
-      selection.current = { start: caret, end: caret };
+      const at = wordsOffset(text, caret);
+      selection.current = { start: at, end: at };
       setAnswer(text);
     },
     others: () => '',
@@ -111,8 +113,8 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
                 selection.current = event.nativeEvent.selection;
               }}
               style={styles.answer}
-              value={answer}
-              onChangeText={setAnswer}
+              value={answerWords(answer)}
+              onChangeText={(words) => setAnswer(withWords(answerRef.current, words))}
               editable={!inputLocked}
               multiline
               submitBehavior="submit"
@@ -134,11 +136,12 @@ export function AsyncQuestionsCard({ chat, document }: { chat: RustChat; documen
               onPress={pictures.pick}
             />
           </View>
-          {pictures.status === null ? null : pictures.status.error ? (
-            <ErrorLine message={pictures.status.text} />
-          ) : (
-            <Text style={styles.readOnly}>{pictures.status.text}</Text>
-          )}
+          <AnswerPictureTiles
+            answer={answer}
+            saving={pictures.saving}
+            {...(inputLocked ? {} : { onRemove: pictures.remove })}
+          />
+          {pictures.error === null ? null : <ErrorLine message={pictures.error} />}
           {state.error.length > 0 ? <ErrorLine message={state.error} /> : null}
           {state.canSend === false ? (
             <Text style={styles.readOnly}>Answers are unavailable while this chat is read-only or disconnected.</Text>

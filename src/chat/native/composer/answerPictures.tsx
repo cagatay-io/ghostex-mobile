@@ -2,7 +2,8 @@
  * Pictures in an answer box (a question form's boxes, the question card, Codex's question strip): the
  * photo button beside the box picks from the photo library, as Reply's does (`transcript/ReplySheet.tsx`),
  * and a picture is uploaded like an attached photo and written into the answer at the caret as the
- * chat box's `[Image #N](path)` reference (gx-chat-core `insert_answer_attachments`).
+ * chat box's `[Image #N](path)` reference (gx-chat-core `insert_answer_attachments`). The field shows only
+ * the words (`answerText.ts`); each picture is a small tile under it with an x that takes it out again.
  *
  * CDXC:Clipboard 2026-12-24 SEE-ALSO: the user's DECISION on pictures in question notes is in
  * apps/desktop/src/app/native_chat/form_attachments.rs, and the desktop's answer field in
@@ -11,22 +12,25 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { create } from 'zustand';
 
 import { AnswerPicturesCopy } from '../../../copy/chatBox';
 import type { RustChat } from '../../rust/useRustChat';
 import { pickAttachments, type PickedFile } from './attachments';
+import { answerOffset, answerPictures, withoutPicture } from './answerText';
+import { PictureTile, SavingTile } from './AttachmentPreviews';
 import { Glyph } from './icons';
 import { obj, type JsonRecord } from './json';
 
-export type AnswerPicturesStatus = { text: string; error: boolean };
-
-/** The box a picture goes into: what it holds now, where its caret is, and how it takes a new text. */
+/** The box a picture goes into: the answer it holds now, where its field's caret is, and how it takes a new answer. */
 export type AnswerBox = {
+  /** The whole answer, its pictures' references included. */
   read(): string;
+  /** The field's selection, in the words it shows. */
   selection(): { start: number; end: number } | null;
-  write(text: string, caret: number): void;
+  /** Takes the whole answer, with the caret at `caret` of it. */
+  write(answer: string, caret: number): void;
   /** The message's other boxes, so the picture's number goes on from theirs. */
   others(): string;
   /** The question a one-question card's box answers: a picture saved after it went away is written nowhere. */
@@ -34,14 +38,17 @@ export type AnswerBox = {
 };
 
 export type AnswerPictures = {
-  status: AnswerPicturesStatus | null;
-  /** How many saves are on their way: Send waits for them. */
+  /** What went wrong with the last picture, for the line under the box. */
+  error: string | null;
+  /** How many pictures are on their way: Send waits for them. */
   saving: number;
-  /** Uploads `files` into the box; the two sentences are what the line under it says meanwhile and when it fails. */
-  add(files: readonly PickedFile[], words: { saving: string; failed: string }): void;
+  /** Uploads `files` into the box; `failed` is said when they cannot be put in it. */
+  add(files: readonly PickedFile[], failed: string): void;
   /** The photo button: the photo library, then `add`. */
   pick(): void;
   fail(message: string): void;
+  /** Takes the answer's picture at `index` out of it. */
+  remove(index: number): void;
 };
 
 export function useAnswerPictures(
@@ -51,7 +58,7 @@ export function useAnswerPictures(
   const { uploadFiles, queryAsync } = chat;
   const boxRef = useRef(box);
   boxRef.current = box;
-  const [status, setStatus] = useState<AnswerPicturesStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(0);
   /** The card holding the box is no longer drawn. */
   const gone = useRef(false);
@@ -61,16 +68,17 @@ export function useAnswerPictures(
       gone.current = true;
     };
   }, []);
-  const fail = useCallback((message: string) => setStatus({ text: message, error: true }), []);
   const add = useCallback(
-    (files: readonly PickedFile[], words: { saving: string; failed: string }) => {
+    (files: readonly PickedFile[], failed: string) => {
       if (uploadFiles === undefined || queryAsync === undefined || files.length === 0) return;
       const { question } = boxRef.current;
       const past = () => question !== undefined && (gone.current || boxRef.current.question !== question);
       const original = boxRef.current.read();
-      const { start, end } = boxRef.current.selection() ?? { start: original.length, end: original.length };
-      setStatus({ text: words.saving, error: false });
-      setSaving((count) => count + 1);
+      const shown = boxRef.current.selection();
+      const start = shown === null ? original.length : answerOffset(original, shown.start);
+      const end = shown === null ? original.length : answerOffset(original, shown.end);
+      setError(null);
+      setSaving((count) => count + files.length);
       uploadFiles(files)
         .then(async (paths) => {
           // The core answers on a later turn. An answer for a text the box no longer shows (typed into, or given a
@@ -78,7 +86,7 @@ export function useAnswerPictures(
           let asked: string;
           let inserted: JsonRecord | null;
           do {
-            if (past()) return setStatus(null);
+            if (past()) return;
             asked = boxRef.current.read();
             inserted = obj(
               await queryAsync('insertAnswerAttachments', [
@@ -91,30 +99,69 @@ export function useAnswerPictures(
               ]),
             );
           } while (boxRef.current.read() !== asked);
-          if (past()) return setStatus(null);
-          if (typeof inserted?.text !== 'string') throw new Error(words.failed);
+          if (past()) return;
+          if (typeof inserted?.text !== 'string') throw new Error(failed);
           boxRef.current.write(
             inserted.text,
             typeof inserted.caret === 'number' ? inserted.caret : inserted.text.length,
           );
-          setStatus(null);
         })
-        .catch((error: unknown) => fail(error instanceof Error ? error.message : words.failed))
-        .finally(() => setSaving((count) => count - 1));
+        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : failed))
+        .finally(() => setSaving((count) => count - files.length));
     },
-    [fail, queryAsync, uploadFiles],
+    [queryAsync, uploadFiles],
   );
   const pick = useCallback(() => {
     pickAttachments('library').then(
-      (files) =>
-        add(files, {
-          saving: files.length > 1 ? AnswerPicturesCopy.savingMany : AnswerPicturesCopy.savingOne,
-          failed: AnswerPicturesCopy.notSaved,
-        }),
-      (error: unknown) => fail(error instanceof Error ? error.message : AnswerPicturesCopy.notOpened),
+      (files) => add(files, AnswerPicturesCopy.notSaved),
+      (reason: unknown) => setError(reason instanceof Error ? reason.message : AnswerPicturesCopy.notOpened),
     );
-  }, [add, fail]);
-  return { status, saving, add, pick, fail };
+  }, [add]);
+  const remove = useCallback((index: number) => {
+    const answer = boxRef.current.read();
+    const picture = answerPictures(answer)[index];
+    if (picture === undefined) return;
+    const caret = boxRef.current.selection()?.end;
+    const left = withoutPicture(answer, picture);
+    boxRef.current.write(left, caret === undefined ? left.length : answerOffset(left, caret));
+  }, []);
+  return { error, saving, add, pick, fail: setError, remove };
+}
+
+/**
+ * The pictures in `answer` as the chat box's small tiles: a tap opens one, the x (with `onRemove`) takes it out.
+ * An answer already sent shows them the same way without the x.
+ *
+ * CDXC:Clipboard 2026-12-24 WHY: A picture is a tile here and not the chat box's chip in the text: only the chat
+ * box's own field can draw one (`chipText.ts`), and in any other field the reference reads as a raw path.
+ */
+export function AnswerPictureTiles({
+  answer,
+  saving = 0,
+  onRemove,
+}: {
+  answer: string;
+  saving?: number;
+  onRemove?: (index: number) => void;
+}) {
+  const pictures = answerPictures(answer);
+  if (pictures.length === 0 && saving === 0) return null;
+  const images = pictures.map(({ path, label }) => ({ transport: 'read', path, label, alt: label, copyPath: path }));
+  return (
+    <View style={styles.tiles}>
+      {pictures.map((picture, index) => (
+        <PictureTile
+          key={`${picture.path}:${index}`}
+          images={images}
+          index={index}
+          {...(onRemove !== undefined ? { onRemove: () => onRemove(index) } : {})}
+        />
+      ))}
+      {Array.from({ length: saving }, (_, index) => (
+        <SavingTile key={`saving:${index}`} label={AnswerPicturesCopy.savingOne} />
+      ))}
+    </View>
+  );
 }
 
 /** The photo button beside an answer box. */
@@ -166,6 +213,8 @@ export function useFormPicturesSaving(formId: string): boolean {
 }
 
 const styles = StyleSheet.create({
+  // Room above for the x, which stands on a tile's corner.
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingTop: 8 },
   button: { width: 38, height: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.5 },
 });
