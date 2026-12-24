@@ -425,8 +425,9 @@ async function uploadCarriedFile(
   const file = new File(folder, `${Date.now()}-${sanitizeAttachmentFilename(name)}`);
   file.create({ overwrite: true });
   try {
-    if (encoding === 'base64') file.write(content, { encoding: 'base64' });
-    else file.write(content);
+    // Not `write`, which goes on after it returned: the upload takes the size the file has at that moment.
+    if (encoding === 'base64') file.writeSync(content, { encoding: 'base64' });
+    else file.writeSync(content);
     return await uploadSessionChatLocalFile(to, file.uri, name, 'file', undefined, epoch);
   } finally {
     file.delete();
