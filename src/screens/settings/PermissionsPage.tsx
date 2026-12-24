@@ -178,7 +178,6 @@ function ComputerPermissions({ machine }: { machine: MachineRecord | null }) {
         </SettingsSection>
       ) : null}
       <AgentChangesSection machine={machine} />
-      {machine !== null ? <AgentChangesSection machine={machine} /> : null}
       <SkipNoticeSheet
         computer={computer}
         visible={noticeOpen}
