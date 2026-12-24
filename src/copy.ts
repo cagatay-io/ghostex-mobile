@@ -148,7 +148,7 @@ export const ScanCopy = localized({
     summary: { computer: 'Computer', address: 'Address', username: 'Username' },
     passwordLabel: (user: string) => `Password for ${user}`,
     button: 'Save and connect',
-    keyHint: 'Prefer an SSH key? Skip the password and set one up later under Edit machine → Advanced.',
+    keyHint: "Prefer an SSH key? Skip the password and set one up later on the computer's page, under Advanced.",
     emptyPassword: 'Enter the password for this user on the computer.',
   },
 } as const);
@@ -672,12 +672,12 @@ export const ConnectionsCopy = localized({
   remoteSettings: 'Remote Settings',
   sendLogs: 'Send logs',
   logs: 'Logs',
-  connectionSettings: 'Connection settings',
+  devices: 'Devices',
   easyConnect: 'Easy Connect',
   tailscale: 'Tailscale',
   demo: 'Sample, on this phone',
   roundTrip: (ms: number) => `${ms} ms`,
-  /** Settings › Connection. */
+  /** Settings › Devices. */
   computers: 'Computers',
   noComputers: 'No computers yet',
   noComputersDetail: 'Add a computer to see its connection here.',
@@ -727,7 +727,7 @@ export const SendLogsCopy = localized({
 /** Failure summarization copy map, sessions-drawer.md §5. */
 export const FailureCopy = localized({
   hostKey:
-    "SSH host key verification failed. Reset this phone's saved host key under Edit machine → Advanced → Host key, or confirm you are connecting to the right computer.",
+    "SSH host key verification failed. Reset this phone's saved host key on its page, under Advanced › Host key, or confirm you are connecting to the right computer.",
   permissionDeniedWithPassword:
     'SSH rejected the saved password. Update the saved machine password or choose another machine.',
   permissionDeniedWithoutPassword:
@@ -2160,6 +2160,20 @@ export const SettingsSearchCopy = localized({
   count: (count: number) => (count === 1 ? '1 result' : `${count} results`),
   /** A result's spoken name: the setting and where it is. */
   resultLabel: (title: string, breadcrumb: string) => `${title}, in ${breadcrumb}`,
+  computerOnly: 'Only on the computer',
+  /** Where a setting is on the computer; `system` when only computers with that system have it. */
+  computerPlace: (page: string, system?: string) =>
+    system === undefined ? `Settings › ${page}` : `Settings › ${page} · ${system} only`,
+  openOnComputer: (computer: string) => `Open on ${computer}`,
+  /** What became of it, by its state. */
+  computerOpened: {
+    opening: (computer: string) => `Opening on ${computer}…`,
+    opened: (computer: string) => `Opened on ${computer}`,
+    unreached: (computer: string) => `Couldn't reach ${computer}. Try again in a moment.`,
+    old: (computer: string) => `Update Ghostex on ${computer} to open this page from here.`,
+    closed: (computer: string) => `Couldn't open it. Is the Ghostex app open on ${computer}?`,
+  },
+  showMore: (count: number) => `Show ${count} more`,
 } as const);
 
 /**
@@ -2553,7 +2567,7 @@ export const NotificationsCopy = localized({
   },
   /** Settings > Notifications; the page was "Sounds". */
   settings: {
-    pageDescription: 'Agent alerts and the attention sound.',
+    pageDescription: 'When agents alert this phone, and with which sound.',
     sectionAgents: 'Agent notifications',
     master: 'Notifications',
     limit:
@@ -2584,9 +2598,9 @@ export const NotificationsCopy = localized({
     blockedText:
       'iOS doesn’t allow Ghostex to notify you, so the switches below have no effect. Turn on Allow Notifications in iOS Settings › Apps › Ghostex › Notifications.',
     openSettings: 'Open iOS Settings',
-    hideProjectNamesToggle: 'Hide project names in notifications',
+    hideProjectNamesToggle: 'Hide project names',
     hideProjectNamesCaption:
-      'Omits folder and project names from push alerts and Lock Screen Live Activities. Turning this on shows only the agent or session name.',
+      'Leaves project and folder names out of notifications and the Live Activity. They show only the agent or session name.',
     quietWhileAtComputerToggle: "Quiet the phone while I'm at a computer",
     quietWhileAtComputerCaption:
       'Pauses phone push notifications while you are typing, clicking or focusing Ghostex on a connected computer. Pushes resume after 2 minutes away. Approval requests, alerts to check an action was you, and the Lock Screen Live Activity still go through.',
@@ -2730,8 +2744,10 @@ export const LicencesCopy = localized({
   componentCount: (count: number) => (count === 1 ? '1 component' : `${count} components`),
   noMatches: 'No component matches that search.',
   loading: 'Reading the licence notices…',
-  loadFailed: 'Could not read the licence notices',
-  retry: 'Retry',
+  loadFailed: "Couldn't open the licences",
+  loadFailedDetail: 'They come with the app. Try again, or restart Ghostex.',
+  details: 'Details',
+  retry: 'Try again',
   missingEntry: 'This component is not in the licence notices of this version.',
   entryLine: (version: string, licence: string | undefined) =>
     licence === undefined ? version : `${version} · ${licence}`,
