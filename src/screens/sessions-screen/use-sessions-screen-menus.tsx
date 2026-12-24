@@ -126,6 +126,7 @@ import {
   StripCopy,
   WebPreviewCopy,
 } from '../../copy';
+import { isDemoMachine } from '../../demo/identity';
 import { Glyph } from '../../chat/native/cards/icons';
 import { currentInbox } from '../../inbox/store';
 import type { OptimisticInventoryChange } from '../../inventory/optimistic';
@@ -1974,15 +1975,19 @@ export function useSessionsScreenMenus({
       const chatFirst =
         useSettingsStore.getState().settings.preferredAgentInterface === 'chat' && isSessionChatSupportedAgent(iconId);
       const command = createAgentCommand(agent.agentId, header.projectId, undefined, chatFirst, true);
-      if (chatFirst) {
-        void openNewChat(target, command, {
-          agentId: iconId,
-          sessionAgentId: agent.agentId,
-          projectId: header.projectId,
-          title: agentName,
-          trackUntouchedDraft: true,
-        });
-      } else void runCreationFlow(target, command, ProgressCopy.startingAgent(agentName, header.title));
+      const chatLaunch = {
+        agentId: iconId,
+        sessionAgentId: agent.agentId,
+        projectId: header.projectId,
+        title: agentName,
+        trackUntouchedDraft: true,
+      };
+      // The demo makes its chat at once, and its scripted chat takes no text from outside.
+      if (chatFirst && !isDemoMachine(target)) void openNewChat(target, command, chatLaunch);
+      else {
+        const message = ProgressCopy.startingAgent(agentName, header.title);
+        void runCreationFlow(target, command, message, chatFirst ? chatLaunch : undefined);
+      }
     },
     [agentChoiceContext, openNewChat, runCreationFlow, setTransientStatus],
   );

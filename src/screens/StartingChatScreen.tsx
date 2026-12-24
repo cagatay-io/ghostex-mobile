@@ -5,13 +5,14 @@
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { KeyboardLiftedView } from '../chat/native/composer/KeyboardLiftedView';
 import { Glyph } from '../chat/native/composer/icons';
 import { retryStartingChat } from '../chat/native/startingChatRetry';
 import { useStartingChats } from '../chat/native/startingChats';
 import { themedStyles, useTranscriptTheme } from '../chat/native/transcript/theme';
+import KeyboardAvoidingContainer from '../components/common/keyboard/KeyboardAvoidingContainer';
 import { StartingChatCopy } from '../copy';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -40,7 +41,8 @@ export default function StartingChatScreen({
   const sending = chat?.sending === true;
   const sendable = text.trim().length > 0 && !sending && failed === null;
   return (
-    <View style={styles.screen}>
+    // On Android the box only keeps its gap to the keyboard, and the screen ends at its top (KeyboardLiftedView).
+    <KeyboardAvoidingContainer enabled={Platform.OS === 'android'} style={styles.screen}>
       <ScrollView
         style={styles.transcript}
         contentContainerStyle={styles.transcriptContent}
@@ -106,7 +108,7 @@ export default function StartingChatScreen({
           </View>
         )}
       </KeyboardLiftedView>
-    </View>
+    </KeyboardAvoidingContainer>
   );
 }
 
