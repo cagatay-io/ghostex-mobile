@@ -144,6 +144,9 @@ import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../cont
 import GbotsList from '../components/sessions/GbotsList';
 import { GbotsMainCard, GbotsMainPill, useGbotsMain } from '../components/sessions/GbotsMainCard';
 import SessionRow from '../components/sessions/SessionRow';
+import { openComputerFile } from '../docs/openComputerFile';
+import { openProjectFile } from '../files/openProjectFile';
+import { failureMessage } from '../files/request';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
@@ -156,6 +159,7 @@ import {
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
+  DocsCopy,
   DuoChromeCopy,
   NewSessionCopy,
   PanesCopy,
@@ -183,9 +187,10 @@ import {
   type MachineRecord,
 } from '../machines/store';
 import {
-  computerIconDrawing,
+  computerLook,
   forgetComputerIcon,
   readComputerIcon,
+  restoreComputerIcons,
   setConnectedComputers,
   useComputerIconsStore,
 } from '../machines/computerIcons';
@@ -817,7 +822,7 @@ export default function SessionsScreen({ navigation }: Props) {
         slow,
         onConnect: explained ? () => setOverlay({ kind: 'connections' }) : undefined,
         counts,
-        iconDrawing: iconFacts !== undefined ? computerIconDrawing(iconFacts) : undefined,
+        icon: iconFacts !== undefined ? computerLook(iconFacts) : undefined,
       };
     });
     return [...tabs, MACHINE_TAB_ADD];
@@ -827,6 +832,7 @@ export default function SessionsScreen({ navigation }: Props) {
    * Each computer's icon (machines/computerIcons.ts): asked once a connected computer's sessions have loaded, asked
    * again after it was away; the connected ones decide whether session rows show it (more than one).
    */
+  useEffect(() => void restoreComputerIcons(), []);
   useEffect(() => {
     const isConnected = (machineId: string): boolean => {
       const inventory = inventoriesByMachineId[machineId];
@@ -877,6 +883,7 @@ export default function SessionsScreen({ navigation }: Props) {
     workChipActions,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     reconnectMachine,
     runQuickAction,
     closeProject,
@@ -1042,6 +1049,7 @@ export default function SessionsScreen({ navigation }: Props) {
     attachCreated,
     runBulkSessionActions,
     runCreationFlow,
+    openNewChat,
     runQuickAction,
     runSessionCommand,
     sessionsForProject,
@@ -2409,6 +2417,25 @@ export default function SessionsScreen({ navigation }: Props) {
           ).catch((error: unknown) => {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
+        }}
+        onOpenFile={(file) => {
+          setSessionSearch(null);
+          if (file.entryPath === null) {
+            // In one of the project's extra folders, which Files does not list: opened as a chat link to it is.
+            openComputerFile(navigation, file.machineId, file.path, {
+              projectId: file.projectId,
+              notify: (message, error, title) =>
+                showNotice({ message, error, ...(title !== undefined ? { title } : {}) }),
+            });
+            return;
+          }
+          // Its size and its page link come from the computer first, so the tap is answered meanwhile.
+          showNotice({ message: DocsCopy.opening, error: false, lasting: true });
+          void openProjectFile(navigation, { ...file, entryPath: file.entryPath, size: null }).then(
+            () => setNotice((current) => (current?.lasting === true ? null : current)),
+            (error: unknown) =>
+              showNotice({ title: DocsCopy.openFailed, message: failureMessage(error), error: true }),
+          );
         }}
         onClose={() => setSessionSearch(null)}
       />
