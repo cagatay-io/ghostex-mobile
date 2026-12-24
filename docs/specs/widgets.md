@@ -55,7 +55,9 @@ Code: `src/notifications/widgetSnapshot.ts`,
   session's chat, its Catch up and the triage it stands dimmed, its buttons held, until it is gone, as after an answer in
   the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends. Its Inbox row is
   busy for as long, on the card and in the list, whose menu then has no answers (`answeredOutside` in
-  `src/inbox/store.ts`).
+  `src/inbox/store.ts`). A thread's approval stands under its coordinator there: its row is held from when the app holds
+  the thread's chat and that shows the answered approval, but not when the thread runs on another computer than the
+  coordinator.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the
   "Terminal view" card in the approval card's place on the small, medium and large widget in full colour, on the
   unlocked Lock Screen and on the expanded island: its row, the two lines "No Approve or Deny for this request." /
