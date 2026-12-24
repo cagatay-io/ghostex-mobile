@@ -1211,7 +1211,7 @@ export class RustChatHost {
    * note box writes the references itself (`QuestionForm.tsx`).
    */
   uploadFiles(files: readonly { uri: string; name?: string }[]): Promise<string[]> {
-    return this.uploadLocalFiles(files);
+    return this.uploadLocalFiles(files, undefined, pairingEpoch(this.target.machine.id));
   }
 
   // ---- the drive loop ----------------------------------------------------------------------------
@@ -1813,7 +1813,8 @@ export class RustChatHost {
       const paths = Array.isArray(fields.paths)
         ? fields.paths.filter((path): path is string => typeof path === 'string')
         : [];
-      void this.uploadLocalFiles(paths.map((uri) => ({ uri })))
+      const epoch = pairingEpoch(this.target.machine.id);
+      void this.uploadLocalFiles(paths.map((uri) => ({ uri })), undefined, epoch)
         .then((uploaded): RpcAnswer => ({ result: uploaded, error: null }))
         .catch((error: unknown): RpcAnswer => ({
           error: {
@@ -1900,7 +1901,7 @@ export class RustChatHost {
   private async uploadLocalFiles(
     files: readonly { uri: string; name?: string }[],
     log: { origin: UploadOrigin; retry?: 'retried' | 'retry' } = { origin: 'chat' },
-    epoch = pairingEpoch(this.target.machine.id),
+    epoch: number,
   ): Promise<string[]> {
     const uploaded: string[] = [];
     for (const file of files) {

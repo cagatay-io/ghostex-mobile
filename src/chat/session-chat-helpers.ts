@@ -21,7 +21,7 @@ import {
 } from '../components/terminal/uploads';
 import { ensureConnected } from '../inventory/client';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
+import { samePairing } from '../machines/pairingEpoch';
 import { cachedRemoteEnvironment, type RemoteEnvironment } from '../remote/commands';
 import { windowsChatUploadPath } from '../remote/files';
 import { SESSION_CHAT_SUPPORTED_AGENT_IDS } from './session-chat-agents.generated';
@@ -86,7 +86,8 @@ async function uploadStagedChatFile(
  * else, the folders those endpoints use). Used by the Rust chat host for the core's
  * `importNativeAttachments` request, which carries local paths. A failed attempt is logged once (`log`:
  * where it started, and whether it is tried again or was the retry) and thrown as an `UploadStepError`.
- * `epoch` is the entry's pairing when the user picked the file, for a caller that sends more than once.
+ * `epoch` is the entry's pairing when the user picked the file. It has no default: read here, it would be the pairing
+ * at the time of the upload, and a file could go to a computer paired meanwhile.
  */
 export async function uploadSessionChatLocalFile(
   machine: MachineConnectionTarget,
@@ -94,7 +95,7 @@ export async function uploadSessionChatLocalFile(
   suggestedName: string | undefined,
   kind: 'image' | 'file',
   log: { origin: UploadOrigin; retry?: 'retried' | 'retry' } = { origin: 'chat' },
-  epoch: number = pairingEpoch(machine.id),
+  epoch: number,
 ): Promise<string> {
   const prefix = String(Date.now());
   const tail =
