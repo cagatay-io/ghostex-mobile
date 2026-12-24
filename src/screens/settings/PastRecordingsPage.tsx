@@ -1,6 +1,8 @@
 /**
  * Settings › Voice › Past recordings: the dictations kept on the computer picked in Settings › Voice, newest first and
- * grouped by day, each with Play, Copy and Transcribe again. As on the computer, words transcribed here are copied too.
+ * grouped by day. A row is quiet: a round play button, when it was and how long, the words, and Copy and Transcribe
+ * again as small icons; Transcribe is spelled out only where there are no words yet. As on the computer, words
+ * transcribed here are copied too.
  *
  * CDXC:VoiceMode 2026-12-24 SEE-ALSO: the user's decision on this list is in
  * apps/desktop/src/app/window/settings_modal/tabs/voice_agent_history.rs (Ghostex repo).
@@ -13,6 +15,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import { PastRecordingsCopy as Copy } from '../../copy/pastRecordings';
+import { Glyph } from '../../chat/native/cards/icons';
 import type { MachineRecord } from '../../machines/store';
 import { GhostexRadii } from '../../theme/palette';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
@@ -253,32 +256,60 @@ function RecordingRow({
               ? null
               : Copy.notYet;
 
+  const playLabel = playing === 'loading' ? Copy.loadingAudio : playing === 'playing' ? Copy.stop : Copy.play;
+
   return (
     <RowWithCard card={card ?? failed}>
       <RecordingCard>
-        <Text style={styles.when}>{`${clock(dictation.createdAt)} · ${length(dictation.durationMs)}`}</Text>
-        {state !== null ? <Text style={styles.state}>{state}</Text> : null}
-        {state === null && text.length > 0 ? (
-          <Text style={styles.text} numberOfLines={open ? undefined : 4} onPress={() => setOpen(!open)}>
-            {shown}
-          </Text>
-        ) : null}
-        {audioGone && text.length === 0 ? null : (
-          <View style={styles.actions}>
-            {audioGone ? null : (
-              <SmallButton
-                label={playing === 'loading' ? Copy.loadingAudio : playing === 'playing' ? Copy.stop : Copy.play}
-                onPress={onPlay}
+        <View style={styles.row}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={playLabel}
+            accessibilityState={{ disabled: audioGone, busy: playing === 'loading' }}
+            disabled={audioGone}
+            hitSlop={6}
+            onPress={onPlay}
+            style={({ pressed }) => [styles.play, pressed && styles.pressed, audioGone && styles.off]}
+          >
+            {playing === 'loading' ? (
+              <ActivityIndicator size="small" color={appearance.foreground} />
+            ) : (
+              <Glyph
+                name={playing === 'playing' ? 'player-stop' : 'player-play'}
+                size={17}
+                color={appearance.foreground}
               />
             )}
-            {text.length > 0 ? (
-              <SmallButton label={copied ? Copy.copied : Copy.copy} onPress={() => onCopy(text)} />
+          </Pressable>
+          <View style={styles.body}>
+            <View style={styles.head}>
+              <Text style={styles.when} numberOfLines={1}>
+                {`${clock(dictation.createdAt)} · ${length(dictation.durationMs)}`}
+              </Text>
+              {text.length > 0 ? (
+                <IconButton
+                  label={copied ? Copy.copied : Copy.copy}
+                  glyph={copied ? 'check' : 'copy'}
+                  onPress={() => onCopy(text)}
+                />
+              ) : null}
+              {audioGone || transcribing || text.length === 0 ? null : (
+                <IconButton label={Copy.transcribeAgain} glyph="refresh" onPress={onTranscribe} />
+              )}
+            </View>
+            {state !== null ? <Text style={styles.state}>{state}</Text> : null}
+            {state === null && text.length > 0 ? (
+              <Text style={styles.text} numberOfLines={open ? undefined : 4} onPress={() => setOpen(!open)}>
+                {shown}
+              </Text>
             ) : null}
-            {audioGone || transcribing ? null : (
-              <SmallButton label={text.length > 0 ? Copy.transcribeAgain : Copy.transcribe} onPress={onTranscribe} />
+            {audioGone || transcribing || text.length > 0 ? null : (
+              <View style={styles.transcribe}>
+                <SmallButton label={Copy.transcribe} onPress={onTranscribe} />
+              </View>
             )}
           </View>
-        )}
+        </View>
       </RecordingCard>
     </RowWithCard>
   );
@@ -289,6 +320,31 @@ function RecordingCard({ children }: { children: ReactNode }) {
   const styles = useSettingsStyles();
   const { framed } = useRowFrame();
   return <View style={framed ? [styles.card, styles.framed, styles.cardFramed] : styles.card}>{children}</View>;
+}
+
+/** A row's quiet action: a small muted icon, its name for a screen reader. */
+function IconButton({
+  label,
+  glyph,
+  onPress,
+}: {
+  label: string;
+  glyph: 'copy' | 'check' | 'refresh';
+  onPress: () => void;
+}) {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.icon, pressed && styles.iconPressed]}
+    >
+      <Glyph name={glyph} size={16} color={appearance.muted} />
+    </Pressable>
+  );
 }
 
 function SmallButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -342,10 +398,25 @@ const pageStyles = StyleSheet.create({
 
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
-    when: { color: appearance.muted, fontSize: 13 },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+    play: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: appearance.neutralFill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    off: { opacity: 0.4 },
+    body: { flex: 1, minWidth: 0, gap: 4 },
+    // The icons' height whether they show or not, so every row starts alike.
+    head: { flexDirection: 'row', alignItems: 'center', minHeight: 28, gap: 2 },
+    icon: { width: 36, height: 28, borderRadius: GhostexRadii.row, alignItems: 'center', justifyContent: 'center' },
+    iconPressed: { backgroundColor: appearance.neutralFill },
+    transcribe: { alignItems: 'flex-start', paddingTop: 4 },
+    when: { flex: 1, color: appearance.muted, fontSize: 13 },
     state: { color: appearance.muted, fontSize: 15 },
     text: { color: appearance.foreground, fontSize: 15, lineHeight: 21 },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     button: {
       minHeight: 38,
       paddingHorizontal: 14,
