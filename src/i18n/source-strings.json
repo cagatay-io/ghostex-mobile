@@ -109,6 +109,7 @@
  "A read-only thread's cards always wait for you.",
  "A red dot (an approval, a stuck or blocked session) always alerts. All plays the sound and shows the system notification whenever an agent finishes, and for a coordinator only once none of its workers is still working; Needs you only does that only when it asks you something, waits for approval, or ends with Blocked or Needs you. Workers follow the Workers setting instead. The bell keeps a row either way.",
  "A router can give the computer a new IP after a restart. Check its address there, and that this phone is on a network that reaches it.",
+ "A safety check stopped Claude",
  "A safety check stopped the reply",
  "A safety check stopped the reply. Pick your old model in the chat box to go back.",
  "A safety check stopped {model}'s reply. Pick {same} in the chat box to go back.",
