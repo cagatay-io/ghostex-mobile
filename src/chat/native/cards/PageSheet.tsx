@@ -216,11 +216,9 @@ export type PageSheetProps = {
   onOpenLink: (url: string) => void;
   /** The pages starred in this chat (the document's `starredPages`), for the ⋯ menu's Star or Unstar. */
   starredPages?: readonly string[];
-  /** False for a page opened outside its chat, from the waiting card on the Sessions screen. */
-  inChat?: boolean;
 };
 
-export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, onHide, onOpenLink }: PageSheetProps) {
+export function PageSheet({ chat, machine, page, starredPages, onClose, onHide, onOpenLink }: PageSheetProps) {
   useHoldAutoReload(page !== null, 'live-page');
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -799,9 +797,7 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
             </Pressable>
           ) : null}
           {pageId !== null ? (
-            // This page: Snooze, Star, Copy reference and Reference in chat; Share: optional Share link,
-            // Export page and Import answers (`CardMoreMenu.tsx` `pageMenuRows`); a snoozed page's
-            // sheet closes, and so does one put in the chat box, which then shows its pill.
+            // The rows are `CardMoreMenu.tsx` `pageMenuRows`; a snoozed or dismissed page's sheet closes.
             <CardMoreMenu
               rows={pageMenuRows(pageId, {
                 snooze: canSnooze,
@@ -811,7 +807,6 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
                 theme: pageTheme,
                 askForChanges: canAskForChanges,
                 dismiss: canWithdraw,
-                inChat,
               })}
               onTheme={(theme) => {
                 webviewRef.current?.injectJavaScript(setThemeScript(theme));
@@ -826,7 +821,6 @@ export function PageSheet({ chat, machine, page, starredPages, inChat, onClose, 
               dispatch={chat.dispatch}
               color={P.primary}
               onSnoozed={close}
-              onReferenced={close}
               onShare={canShare ? () => setShareOpen(true) : undefined}
             />
           ) : null}

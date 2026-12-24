@@ -93,7 +93,6 @@ export default function WaitingPage({ target, page: { id, url }, onClose }: Wait
       machine={target.machine}
       page={page}
       starredPages={chat.state?.document?.starredPages ?? []}
-      inChat={false}
       onClose={onClose}
       onOpenLink={openLink}
     />
