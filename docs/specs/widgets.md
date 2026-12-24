@@ -54,8 +54,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
   an answer to gets no buttons again, though Claude Code's stays stored there until the command is done. In the
   session's chat, its Catch up and the triage it stands dimmed, its buttons held, until it is gone, as after an answer in
   the chat (`holdAnsweredApproval` in `src/chat/rust/host.ts`); the app forgets that when it ends. Its Inbox row is
-  busy for as long, on the card and in the list, whose menu then has no answers (`answeredOutside` in
-  `src/inbox/store.ts`). A thread's approval stands under its coordinator there: its row is held from when the app holds
+  busy for as long, on the card, in the list, whose menu then has no answers, and in the Inbox's Catch up, which has
+  Later and the last Undo there instead (`answeredOutside` in `src/inbox/store.ts`). A thread's approval stands under its coordinator there: its row is held from when the app holds
   the thread's chat and that shows the answered approval, but not when the thread runs on another computer than the
   coordinator.
 - An approval whose card in the app offers only Terminal view (the app's mark `answerInTerminal`, below) gets the

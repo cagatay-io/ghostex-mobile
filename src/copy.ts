@@ -829,6 +829,18 @@ export const ProgressCopy = localized({
  * project sheet and what it says when it cannot start, as card wording (a short title, then what
  * happened and what to do).
  */
+/** A new chat that opens before its computer has made it (screens/StartingChatScreen.tsx). */
+export const StartingChatCopy = localized({
+  starting: 'Starting the chat…',
+  sendsWhenReady: 'Sends when the chat is ready…',
+  placeholder: 'Type your first message',
+  send: 'Send',
+  failedTitle: "Couldn't start the chat",
+  tryAgain: 'Try again',
+  lateTitle: 'Message not sent',
+  late: 'The chat took too long to start. Your message was copied, so you can paste it there.',
+});
+
 export const NewSessionCopy = localized({
   button: 'New session',
   offlineTitle: 'Computer not connected',
@@ -1654,7 +1666,7 @@ export const CoordinatorNotesCopy = localized({
 
 /** What became of a failed dictation's recording, at the end of its message (voice/dictation.ts `keptSentence`). */
 export const DictationKeptCopy = localized({
-  onComputer: 'Your recording is on your computer, in Settings > Dictation > Past recordings.',
+  onComputer: 'Your recording is in Settings > Voice > Past recordings.',
 } as const);
 
 export const TestFlightNoticeCopy = localized({
@@ -2257,6 +2269,37 @@ export const CommandPadCopy = localized({
   reset: 'Reset',
 } as const);
 
+/**
+ * What was sent from a Live page and still waits on the phone for its computer (`chat/native/cards/PageAnswersWaiting.tsx`).
+ */
+export const PageAnswersCopy = localized({
+  waitingTitle: {
+    answers: 'Answers not sent yet',
+    change: 'Change request not sent yet',
+    archive: 'Page not archived yet',
+  },
+  waiting: (page: string, computer: string) =>
+    t('{computer} has not answered yet. The phone keeps trying to send “{page}” for up to 24 hours.')
+      .replace('{page}', () => page)
+      .replace('{computer}', () => computer),
+  stoppedTitle: { answers: 'Answers not sent', change: 'Change request not sent', archive: 'Page not archived' },
+  stopped: (page: string, computer: string) =>
+    t('{computer} did not answer for 24 hours. What you sent for “{page}” is kept here.')
+      .replace('{computer}', () => computer)
+      .replace('{page}', () => page),
+  /** The page's name when it has none. */
+  untitled: 'Live page',
+  cancel: 'Cancel',
+  sendAgain: 'Send again',
+  cancelledTitle: 'Not sent',
+  cancelled: 'Open the page to send it again.',
+  alreadySentTitle: 'Already sent',
+  alreadySent: (computer: string) =>
+    t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
+  /** Why the words of a change request are back in the page’s box. */
+  youCancelled: 'You cancelled it.',
+} as const);
+
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
   title: 'Inbox',
@@ -2290,16 +2333,56 @@ export const InboxCopy = localized({
     return `${parts.length > 0 ? `${parts.join(', ')} and ` : ''}${last}, not counted`;
   },
   catchUp: 'Catch up',
+  /** The group of what an agent has stopped for, on top of the list. */
+  urgent: 'Urgent',
+  /** Over an item of that group in Catch up. */
+  agentWaits: 'An agent waits for this',
+  start: 'Start',
+  justAPart: 'Or just a part',
+  /** Catch up's parts (`inbox/run.ts`). */
+  part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
+  /** What an item is, over its title in Catch up. */
+  kinds: {
+    approval: 'Approval',
+    todo: 'To-do',
+    blocked: 'Blocked',
+    wait: 'Waiting',
+    question: 'Question',
+    page: 'Live page',
+    review: 'To review',
+    finished: 'Finished',
+  },
+  stop: 'Stop Catch Up',
+  showList: 'Show the List',
+  place: (at: number, of: number) => `${at} of ${of}`,
+  later: 'Later',
+  snooze: 'Snooze',
+  snoozedMark: 'Snoozed',
+  reply: 'Reply',
+  replied: 'Replied',
+  answered: 'Answered',
+  replyTo: (name: string) => (name.length > 0 ? `Reply to ${name}` : 'Your reply'),
+  send: 'Send',
+  cancel: 'Cancel',
+  copy: 'Copy',
+  readAll: 'Mark all seen',
+  next: 'Next',
+  elsewhere: 'This was answered somewhere else.',
+  skip: (project: string) => `Skip ${project}`,
+  skipShort: 'Skip',
+  skipped: 'Skipped',
+  newMark: 'New',
+  /** An item with nothing to tap in Catch up: a form of several questions. */
+  answerInChat: 'Answer it there, then come back to go on',
+  backToInbox: 'Back to the Inbox',
+  goOn: 'Go on',
   caughtUp: "You're all caught up",
-  /** What the next chat of a Catch up holds. */
-  waits: (pings: number, finished: number, review: number) =>
-    [pings > 0 ? plural(pings, 'ping', 'pings') : '', review > 0 ? `${review} to review` : '', finished > 0 ? `${finished} finished` : '']
-      .filter((part) => part.length > 0)
-      .join(', '),
   openChat: 'Open Chat',
-  markRead: 'Mark as Read',
-  /** Before a finished item's title while it can be taken back. */
-  read: 'Read',
+  showInChat: 'Show in chat',
+  /** Also before a finished item's title while it can be taken back, like the two after it. */
+  read: 'Seen',
+  dismissed: 'Dismissed',
+  markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */

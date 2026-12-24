@@ -878,6 +878,7 @@ export type ChatDocument = {
   /**
    * The card under each waiting or failed message, by its `startupDelivery.promptId`: `{ promptId, level, icon, title, sentence,
    * buttons, menu }` (`level` is `working`, `needs` or `failed`; each button or row is `{ id, label, icon?, primary?, command }`).
+   * `details` is the reason as it came, there while the card's Details are open.
    * Core: `composer/delivery_card.rs`. Absent from an older core.
    */
   deliveryCards?: { [promptId: string]: Json };
@@ -1081,6 +1082,9 @@ export type ChatDocument = {
   /** The line above the chat box while the chat shows its saved copy and Ghostex has not answered
    * yet; null otherwise. Absent from an older core. Desktop: `saved_copy_line.rs`. */
   savedCopy?: SavedCopyNotice | null;
+  /** The line on the chat box while a typed `/clear` waits for the next message, with the button that takes it back
+   * (core `composer/clear_arm.rs`). Desktop: `clear_armed.rs`. */
+  clearArmed?: { text: string; keepLabel: string } | null;
   skillsLoading: boolean;
   filesLoading: boolean;
   /** A preview's own display settings; absent on a real session. */

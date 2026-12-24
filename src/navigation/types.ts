@@ -74,6 +74,8 @@ export type RootStackParamList = {
    */
   MachineSection: MachineSectionParams;
   Terminal: { sessionKey: string; machineId: string; title?: string };
+  /** A new chat its computer is still making (chat/native/startingChats.ts). */
+  StartingChat: { startingId: string; title: string };
   /** Find Prompts: search every prompt this machine sent to an agent (`gx f`). */
   FindPrompts: { machineId: string };
   /** One Find result in full, addressed by its stable prompt key. */
@@ -180,6 +182,8 @@ export type RootStackParamList = {
   AttentionList: undefined;
   /** The Inbox of every project (`inbox/list.ts`), from its row on the Sessions screen. */
   Inbox: undefined;
+  /** Catch up through it (`inbox/runStore.ts` holds the run). */
+  InboxCatchUp: undefined;
   /** Share into Ghostex: the chat picker for what another app shared (`share/shareInbox.ts`). */
   ShareToChat: undefined;
   /**
