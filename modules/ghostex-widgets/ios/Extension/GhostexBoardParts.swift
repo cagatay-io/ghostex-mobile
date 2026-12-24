@@ -560,6 +560,7 @@ struct PagerView: View {
       .overlay(shape.strokeBorder(enabled ? palette.pagerPillBorder : palette.line, lineWidth: 1))
       .opacity(enabled ? 1 : 0.28)
       .gxTag("p-pill-\(name)")
+      .accessibilityHidden(true)
       .overlay(alignment: alignment) {
         // The tap area adds no layout size (the set's overlay hit boxes), 7 pt above the pill's top.
         TapTarget(actions: actions, intent: step.map { .show($0.place) }, label: step?.spoken ?? "")
