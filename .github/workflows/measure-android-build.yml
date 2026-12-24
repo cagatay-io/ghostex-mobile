@@ -409,8 +409,11 @@ jobs:
             READ_ONCE=yes
           }
           shows() { grep -qF -e "text=\"$1" -e "content-desc=\"$1" "$UI"; }
-          # The switch of all agent alerts. The page's title has the same word but cannot be tapped.
-          alerts_switch() { grep -F 'content-desc="Notifications"' "$UI" | grep -F 'clickable="true"' | head -n 1 || true; }
+          # The switch of all agent alerts. The page's title and the bell on the list of sessions have the same word, but
+          # only a switch is checkable.
+          alerts_switch() { grep -F 'content-desc="Notifications"' "$UI" | grep -F 'clickable="true"' | grep -F 'checkable="true"' | head -n 1 || true; }
+          demo_link() { grep -F 'content-desc="Try demo experience"' "$UI" | head -n 1 || true; }
+          not_now_button() { grep -F 'content-desc="Not now"' "$UI" | head -n 1 || true; }
           allow_button() { grep -F 'permission_allow_button"' "$UI" | head -n 1 || true; }
           test_row() { grep -F 'text="Send a test notification"' "$UI" | head -n 1 || true; }
 
@@ -472,6 +475,57 @@ jobs:
           alive "within 20 seconds of its first screen"
           picture 1-first-screen
 
+          # The app has no Settings screen until a computer is saved, and its demo computer counts as one. With the first
+          # computer the app asks about notifications by itself (src/notifications/askAfterPairing.ts). "Not now" leaves
+          # the switch in Settings off, so that this job can turn it on there. When these steps do not go as expected,
+          # nothing is known about Settings yet: UNDECIDED.
+          echo "== The demo computer"
+          if [[ "$HALF" == "as submitted" ]]; then
+            QUESTION="See your agents in a notification"
+          else
+            QUESTION="Get a ping when an agent needs you"
+          fi
+          read_screen || true
+          DEMO="$(demo_link)"
+          [[ -n "$DEMO" ]] || stop UNDECIDED "the first screen has no 'Try demo experience'"
+          tap "$DEMO"
+          ASKED=no
+          for _ in $(seq 1 30); do
+            if read_screen && shows "$QUESTION" && [[ -n "$(not_now_button)" ]]; then
+              ASKED=yes
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ASKED" != yes ]]; then
+            alive "after 'Try demo experience'"
+            if shows "Your agents, from your pocket."; then stop UNDECIDED "the first screen stayed after 'Try demo experience'"; fi
+            stop UNDECIDED "the app did not ask '$QUESTION' after 'Try demo experience'"
+          fi
+          echo "seen: $QUESTION"
+          # The question slides in: only now is its button where the tap goes.
+          sleep 2
+          picture 1b-question-after-demo
+          ANSWERED=no
+          for _ in $(seq 1 15); do
+            if read_screen; then
+              BUTTON="$(not_now_button)"
+              if [[ -n "$BUTTON" ]]; then
+                tap "$BUTTON"
+              elif ! shows "$QUESTION" && grep -qF 'package="io.ghostex"' "$UI"; then
+                ANSWERED=yes
+                break
+              fi
+            fi
+            sleep 2
+          done
+          if [[ "$ANSWERED" != yes ]]; then
+            alive "after 'Not now'"
+            stop UNDECIDED "the question '$QUESTION' did not close after 'Not now'"
+          fi
+          # The app keeps the answer once the question is gone.
+          sleep 2
+
           echo "== Settings, Notifications"
           adb shell am start -W -a android.intent.action.VIEW -d "ghostex://settings/notifications" "$APP"
 
@@ -496,6 +550,9 @@ jobs:
             alive "in Settings"
             echo "GREEN: the app opens, and Settings has no rows for agent alerts" >"$OUT/verdict"
           else
+            # A text that only this page has, and a moment for the page to stop moving, before anything is tapped.
+            expect "Quiet the phone while" 60
+            sleep 2
             SWITCH=
             for _ in $(seq 1 25); do
               if read_screen; then SWITCH="$(alerts_switch)"; fi
@@ -504,6 +561,8 @@ jobs:
             done
             [[ -n "$SWITCH" ]] || missing "the switch 'Notifications'"
             picture 2-settings
+            # Already on, a tap would turn it off and Android would not ask.
+            if grep -qF 'checked="true"' <<<"$SWITCH"; then stop UNDECIDED "the switch 'Notifications' was on before this job touched it"; fi
             tap "$SWITCH"
 
             echo "== Android's own question"
