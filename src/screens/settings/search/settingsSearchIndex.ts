@@ -1010,6 +1010,10 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
           title: NotificationsCopy.settings.ongoingNotification,
           options: [NotificationsCopy.settings.fullList, NotificationsCopy.settings.alertsForNeedsYou],
         } as const,
+      ]
+    : []),
+  ...(NOTIFICATIONS_SUPPORTED && Platform.OS === 'android'
+    ? [
         {
           page: 'notifications',
           section: '',
