@@ -174,7 +174,8 @@ const RECEIVE_SCRIPT = [
   '}',
   'report() {',
   '  [ -d "$d" ] || exit 76',
-  '  have=$(ls "$d" | sed -n \'s/^part[.]//p\')',
+  // The shell lists the names: `ls` can write colors into them (`CLICOLOR_FORCE`), and then nothing is found.
+  '  have=$(for x in "$d"/part.*; do [ "$x" = "$d/part.*" ] || echo "${x##*/part.}"; done)',
   '  [ -n "$have" ] || exit 75',
   `  if [ "$have" = "$size" ]; then finish; printf '\\n${PATH_MARKER}%s\\n' "$path"; fi`,
   '  printf \'\\n__GHOSTEX_UPLOADED__%s\\n\' "$have"',
