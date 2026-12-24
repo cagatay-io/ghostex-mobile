@@ -521,10 +521,15 @@ export class PushTokenRegistration {
         continue;
       }
       if (this.stillBlocked(machine.id)) continue;
+      const knowsOffer = (): boolean => this.deps.offersPush(machine.id) !== null;
+      const knewOffer = knowsOffer();
       const params: PushTokenParams =
         older || wanted === null || wanted === undefined
           ? { action: 'unregister', machineId: machine.id }
           : await this.request(machine, wanted);
+      // Built without knowing what the computer offers, a registration lacks the person's choices, on both phones, also
+      // when the link learns or loses it meanwhile. It only makes the link look; the next pass builds the whole one.
+      const incomplete = params.action === 'register' && !(knewOffer && knowsOffer());
       const taken = this.taken.get(machine.id);
       if (taken !== undefined && holdsAlready(taken, params)) continue;
       const now = this.deps.machines().find((entry) => entry.id === machine.id);
@@ -532,6 +537,7 @@ export class PushTokenRegistration {
       const current = (): boolean =>
         !this.removed.has(machine.id) &&
         samePairing() &&
+        !(incomplete && knowsOffer()) &&
         (older ? this.sendsThroughOtherService(machine.id) : this.stillWanted(wanted));
       const answer: Promise<PushTokenSendOutcome> = current()
         ? this.deps.send(machine.id, params, current).catch((): PushTokenSendOutcome => 'unreachable')

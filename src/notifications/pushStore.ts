@@ -156,10 +156,10 @@ function offersSessionNames(machineId: string): boolean {
 
 /**
  * One registration request to a computer's gxserver over its warm link. `current` is the pass's check that the
- * master switch and the token still ask for it: looking up the link's route can take a handshake, so it is checked
- * again once the route is known, and nothing is sent when it no longer holds (`superseded`). An iPhone's registration
- * built while the link knew nothing of the computer's endpoint is not sent either (`superseded`): the pass that
- * follows builds it by what the computer offers. A registration goes
+ * master switch and the token still ask for it, and that a registration was built by what the computer offers:
+ * looking up the link's route can take a handshake, so it is checked again once the route is known, and nothing is
+ * sent when it no longer holds (`superseded`), to no computer and from neither phone: the pass that follows builds
+ * the registration anew. A registration goes
  * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and, for an iPhone,
  * `pushRelayAlerts` (`superseded` when the link reads now that it does not: the pass that follows asks for the
  * removal); a removal goes
@@ -174,7 +174,6 @@ async function sendPushToken(
   const machine = useMachinesStore.getState().machines.find((entry) => entry.id === machineId);
   if (machine === undefined) return 'unreachable';
   const link = chatMachineLink(machine);
-  const offersKnownBefore = offersPush(machineId) !== null;
   const route = await link.route();
   if (route === 'legacy') return 'legacy';
   if (route !== 'socket') return 'unreachable';
@@ -184,8 +183,8 @@ async function sendPushToken(
     const offers = offersPush(machineId);
     if (offers === null) return 'unreachable';
     if (!offers) return 'noPush';
-    // Android's registration goes through Expo, which every computer that offers push takes.
-    if (PUSH_SERVICE === 'apple' && (!offersKnownBefore || offersRelay(machineId) !== true)) return 'superseded';
+    // Only the iPhone's needs the relay: Android's goes through Expo, which every computer that offers push takes.
+    if (PUSH_SERVICE === 'apple' && offersRelay(machineId) !== true) return 'superseded';
   }
   let answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
   if (
