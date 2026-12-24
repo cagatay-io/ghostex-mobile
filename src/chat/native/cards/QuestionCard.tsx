@@ -138,24 +138,32 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
       {index > 0 ? <CardButton label="←" disabled={busy} onPress={() => dispatch({ type: 'questionBack' })} /> : null}
       {allowCustom ? (
         <View style={styles.answerField}>
-          <Glyph name="pencil" size={13} color={P.muted} />
-          <TextInput
-            accessibilityLabel="Your answer"
-            onSelectionChange={(event) => {
-              selection.current = event.nativeEvent.selection;
-            }}
-            style={styles.answerInput}
-            value={answerWords(other)}
-            onChangeText={(words) => setOther(withWords(otherRef.current, words))}
-            editable={!busy}
-            multiline
-            submitBehavior="submit"
-            returnKeyType="send"
-            onSubmitEditing={() => dispatch({ type: 'questionNext' })}
-            placeholder={draft.indices.length > 0 ? 'Add a note (optional)' : 'Or type your own answer'}
-            placeholderTextColor={P.placeholder}
+          <View style={styles.answerLine}>
+            <Glyph name="pencil" size={13} color={P.muted} />
+            <TextInput
+              accessibilityLabel="Your answer"
+              onSelectionChange={(event) => {
+                selection.current = event.nativeEvent.selection;
+              }}
+              style={styles.answerInput}
+              value={answerWords(other)}
+              onChangeText={(words) => setOther(withWords(otherRef.current, words))}
+              editable={!busy}
+              multiline
+              submitBehavior="submit"
+              returnKeyType="send"
+              onSubmitEditing={() => dispatch({ type: 'questionNext' })}
+              placeholder={draft.indices.length > 0 ? 'Add a note (optional)' : 'Or type your own answer'}
+              placeholderTextColor={P.placeholder}
+            />
+            <AddPicturesButton color={P.muted} pressedColor={P.pressedFill} disabled={busy} onPress={pictures.pick} />
+          </View>
+          <AnswerPictureTiles
+            answer={other}
+            saving={pictures.saving}
+            {...(busy ? {} : { onRemove: pictures.remove })}
+            style={styles.answerTiles}
           />
-          <AddPicturesButton color={P.muted} pressedColor={P.pressedFill} disabled={busy} onPress={pictures.pick} />
         </View>
       ) : (
         <View style={styles.spacer} />
@@ -237,9 +245,6 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
           {card.reconnecting === true ? <Text style={cardText.hint}>{RECONNECTING_NOTE}</Text> : null}
         </View>
       )}
-      {collapsed ? null : (
-        <AnswerPictureTiles answer={other} saving={pictures.saving} {...(busy ? {} : { onRemove: pictures.remove })} />
-      )}
       {pictures.error === null || collapsed ? null : <ErrorLine message={pictures.error} />}
       <AutopilotLine line={card.autopilot} dispatch={dispatch} />
     </AskCard>
@@ -273,14 +278,19 @@ const useStyles = themedStyles((P) => ({
     flexGrow: 1,
     flexBasis: 160,
     minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
     paddingLeft: 10,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: P.inputBorder,
     backgroundColor: P.light ? P.background : P.cardRow,
+  },
+  answerLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  answerTiles: {
+    paddingBottom: 8,
   },
   answerInput: {
     flex: 1,
