@@ -242,7 +242,7 @@ export function answeredOutside({ machineId, projectId }: InboxProject, item: In
   return shown === 'unknown' ? approvalWaitFor(machineId, item.sessionId) === null : shown !== 'another';
 }
 
-/** The project with such an approval busy, as its computer marks one answered in the chat; without one as it is. */
+/** The project with such an approval busy, so its card and menu take no answer; without one as it is. */
 function withAnswered(project: InboxProject): InboxProject {
   if (!project.pings.some((item) => answeredOutside(project, item))) return project;
   const pings = project.pings.map((item) => (answeredOutside(project, item) ? { ...item, busy: true } : item));
