@@ -141,10 +141,7 @@ export function QuestionFormCard({
   const { theme, dispatch } = useTranscriptEnv();
   const form = obj(useContext(FormsContext)[id]);
   // What an open form sends. Send's own words are left out: they change with what is picked, under a finger too.
-  const guard = useAnswerGuard(
-    JSON.stringify([id, str(form, 'core')]),
-    str(form, 'state') === 'open' ? ['Skip all', 'Send'] : [],
-  );
+  const guard = useAnswerGuard(JSON.stringify([id, str(form, 'core')]), str(form, 'state') === 'open' ? ['Send'] : []);
   // Send waits for a picture still being saved, so the answers never go without it.
   const picturesSaving = useFormPicturesSaving(id);
   if (form === null) {
@@ -337,16 +334,6 @@ export function QuestionFormCard({
           tight
           label={later ? 'Back to unanswered' : 'For later'}
           onPress={() => dispatch({ type: 'questionForLater', id, later: !later })}
-        />
-      ) : null}
-      {enabled ? (
-        // Skip all sends at once, every question skipped whatever is picked (the core's `skip_all`; the
-        // SessionChat 2026-10-16 DECISION on `SKIPPED` in packages/gx-visual/src/questions.rs).
-        <SoftButton
-          key={`skip:${guard.key}`}
-          tight
-          label="Skip all"
-          onPress={guard.press(() => dispatch({ type: 'formSkipAll', form: id }))}
         />
       ) : null}
       {canceled ? null : (

@@ -8,13 +8,14 @@ import type { SettingsSearchFocus } from '../screens/settings/search/settingsSea
  * Add/edit machine form params. `tailcatToken` prefills the Easy Connect
  * address when the scanner read a bare legacy address. `focus` opens the
  * editor with that field focused (Can't reach → Wrong password → Edit machine).
- * `machineId` alone opens that computer's page; one part of its settings is `MachineSection`.
+ * `machineId` alone opens that computer's page, with `at: 'power'` scrolled to its Power and memory; one part of its settings is `MachineSection`.
  */
 export type MachineFormParams =
   | {
       machineId?: string;
       tailcatToken?: string;
       focus?: 'password';
+      at?: 'power';
       section?: never;
     }
   | undefined;
@@ -27,6 +28,7 @@ export type MachineSectionParams = {
   section: MachineFormSection;
   tailcatToken?: never;
   focus?: never;
+  at?: never;
 };
 
 /** Root native-stack route map. */
@@ -212,7 +214,7 @@ export type RootStackParamList = {
   CommandPadKeysEditor: undefined;
   /** Settings › Licences: one component's licence texts, by the `name` and `version` of its notices entry. */
   LicenceNotice: { name: string; version: string };
-  /** Settings › Connection › Crash reports: one kept crash report, by its id (iOS). */
+  /** Settings › Devices › Crash reports: one kept crash report, by its id (iOS). */
   CrashReport: { id: string };
   /** Add Project step 1: pick a source on an already-chosen machine. */
   AddProjectSource: { machineId: string };
