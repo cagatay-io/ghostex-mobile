@@ -1666,7 +1666,7 @@ export const CoordinatorNotesCopy = localized({
 
 /** What became of a failed dictation's recording, at the end of its message (voice/dictation.ts `keptSentence`). */
 export const DictationKeptCopy = localized({
-  onComputer: 'Your recording is on your computer, in Settings > Dictation > Past recordings.',
+  onComputer: 'Your recording is in Settings > Voice > Past recordings.',
 } as const);
 
 export const TestFlightNoticeCopy = localized({
