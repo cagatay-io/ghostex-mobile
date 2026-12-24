@@ -150,6 +150,7 @@
  "Add link…": "添加链接…",
  "Add only ": "仅添加 ",
  "Add picture": "添加图片",
+ "Add pictures": "添加图片",
  "Add project": "添加项目",
  "Add skill": "添加技能",
  "Add the computer that runs Ghostex and its sessions.": "添加运行 Ghostex 及其会话的电脑。",
@@ -3570,5 +3571,11 @@
  "Could not rename the project": "无法重命名项目",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "这会更改在 Ghostex 中的名称。电脑上的文件夹名称保持不变。",
  "Enter a project name.": "请输入项目名称。",
- "Project name": "项目名称"
+ "Keep this session": "保留此会话",
+ "Project name": "项目名称",
+ "Saving the pictures…": "正在保存图片…",
+ "Saving the picture…": "正在保存图片…",
+ "The picture could not be saved.": "无法保存图片。",
+ "The pictures could not be opened.": "无法打开图片。",
+ "Your next message starts a fresh session.": "你的下一条消息会开始新的会话。"
 }

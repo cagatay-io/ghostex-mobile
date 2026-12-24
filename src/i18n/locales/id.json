@@ -150,6 +150,7 @@
  "Add link…": "Tambah tautan…",
  "Add only ": "Tambahkan hanya ",
  "Add picture": "Tambah gambar",
+ "Add pictures": "Tambahkan gambar",
  "Add project": "Tambah proyek",
  "Add skill": "Tambah skill",
  "Add the computer that runs Ghostex and its sessions.": "Tambahkan komputer yang menjalankan Ghostex dan sesinya.",
@@ -3570,5 +3571,11 @@
  "Could not rename the project": "Tidak dapat mengganti nama proyek",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Ini mengubah nama di Ghostex. Folder di komputer tetap memakai namanya.",
  "Enter a project name.": "Masukkan nama proyek.",
- "Project name": "Nama proyek"
+ "Keep this session": "Pertahankan sesi ini",
+ "Project name": "Nama proyek",
+ "Saving the pictures…": "Menyimpan gambar…",
+ "Saving the picture…": "Menyimpan gambar…",
+ "The picture could not be saved.": "Gambar tidak dapat disimpan.",
+ "The pictures could not be opened.": "Gambar tidak dapat dibuka.",
+ "Your next message starts a fresh session.": "Pesan Anda berikutnya memulai sesi baru."
 }

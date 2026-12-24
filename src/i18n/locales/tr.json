@@ -150,6 +150,7 @@
  "Add link…": "Bağlantı ekle…",
  "Add only ": "Yalnızca şunu ekle: ",
  "Add picture": "Görüntü ekle",
+ "Add pictures": "Resim ekle",
  "Add project": "Proje ekle",
  "Add skill": "Beceri ekle",
  "Add the computer that runs Ghostex and its sessions.": "Ghostex'i ve oturumlarını çalıştıran bilgisayarı ekleyin.",
@@ -3570,5 +3571,11 @@
  "Could not rename the project": "Proje yeniden adlandırılamadı",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Bu, Ghostex'teki adı değiştirir. Bilgisayardaki klasörün adı aynı kalır.",
  "Enter a project name.": "Bir proje adı girin.",
- "Project name": "Proje adı"
+ "Keep this session": "Bu oturumu koru",
+ "Project name": "Proje adı",
+ "Saving the pictures…": "Resimler kaydediliyor…",
+ "Saving the picture…": "Resim kaydediliyor…",
+ "The picture could not be saved.": "Resim kaydedilemedi.",
+ "The pictures could not be opened.": "Resimler açılamadı.",
+ "Your next message starts a fresh session.": "Bir sonraki mesajınız yeni bir oturum başlatır."
 }

@@ -150,6 +150,7 @@
  "Add link…": "Добавить ссылку…",
  "Add only ": "Добавить только ",
  "Add picture": "Добавить картинку",
+ "Add pictures": "Добавить изображения",
  "Add project": "Добавить проект",
  "Add skill": "Добавить навык",
  "Add the computer that runs Ghostex and its sessions.": "Добавьте компьютер, на котором работают Ghostex и его сессии.",
@@ -3570,5 +3571,11 @@
  "Could not rename the project": "Не удалось переименовать проект",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Имя изменится в Ghostex. Папка на компьютере сохранит своё имя.",
  "Enter a project name.": "Введите имя проекта.",
- "Project name": "Имя проекта"
+ "Keep this session": "Оставить эту сессию",
+ "Project name": "Имя проекта",
+ "Saving the pictures…": "Сохраняем изображения…",
+ "Saving the picture…": "Сохраняем изображение…",
+ "The picture could not be saved.": "Не удалось сохранить изображение.",
+ "The pictures could not be opened.": "Не удалось открыть изображения.",
+ "Your next message starts a fresh session.": "Следующее сообщение начнёт новую сессию."
 }

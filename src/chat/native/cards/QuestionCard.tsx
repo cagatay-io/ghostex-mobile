@@ -7,7 +7,7 @@
  * decides that (see `questionReplacesComposer`).
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import type { ChatDocument } from '../../rust/document';
@@ -15,6 +15,7 @@ import { useChatViewSize } from '../chatPlacement';
 import type { RustChat } from '../../rust/useRustChat';
 import { RECONNECTING_NOTE, questionOptionAnswer } from './answers';
 import { ApprovalSpansText, hasApprovalSpans, hasShortApprovalDisplay } from './ApprovalText';
+import { AddPicturesButton, useAnswerPictures } from '../composer/answerPictures';
 import { Glyph } from './icons';
 import { arr, isTrue, obj, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -23,6 +24,7 @@ import { SingleLineTile } from '../transcript/singleLineCard';
 import { CardButton, CardHeader, StatusCard, useCardText } from './primitives';
 import { ApprovalCard } from './ApprovalCard';
 import { useEchoedText } from './useEchoedText';
+import { ErrorLine } from './ErrorLine';
 import { AutopilotLine } from './AutopilotLine';
 
 /**
@@ -78,7 +80,6 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
   const index = card.questionIndex ?? 0;
   const question = questions[index];
   const draft = card.drafts[index] ?? { indices: [], other: '' };
-  const busy = card.busy;
   const multi = isTrue(question, 'multiSelect');
   const header = str(question, 'header');
   const promptKey = useMemo(() => JSON.stringify(prompt), [prompt]);
@@ -88,6 +89,26 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
 
   const reportText = useCallback((text: string) => dispatch({ type: 'questionText', text }), [dispatch]);
   const [other, setOther] = useEchoedText(`${promptKey}:${index}`, draft.other ?? '', reportText);
+  const otherRef = useRef(other);
+  otherRef.current = other;
+  const selection = useRef<{ start: number; end: number } | null>(null);
+  const pictures = useAnswerPictures(chat, {
+    read: () => otherRef.current,
+    selection: () => selection.current,
+    write: (text, caret) => {
+      otherRef.current = text;
+      selection.current = { start: caret, end: caret };
+      setOther(text);
+    },
+    others: () =>
+      card.drafts
+        .map((entry, at) => (at === index ? '' : (entry.other ?? '')))
+        .filter((text) => text.length > 0)
+        .join('\n'),
+    question: `${promptKey}:${index}`,
+  });
+  // The card stays on its question until a picture is saved, so the answer never goes without it.
+  const busy = card.busy || pictures.saving > 0;
   const allowCustom = obj(question)?.allowCustom !== false;
 
   // The header names the ask over the question's own header and its place (desktop question.rs, CDXC:SessionChat 2026-10-11).
@@ -118,6 +139,9 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
           <Glyph name="pencil" size={13} color={P.muted} />
           <TextInput
             accessibilityLabel="Your answer"
+            onSelectionChange={(event) => {
+              selection.current = event.nativeEvent.selection;
+            }}
             style={styles.answerInput}
             value={other}
             onChangeText={setOther}
@@ -129,6 +153,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
             placeholder={draft.indices.length > 0 ? 'Add a note (optional)' : 'Or type your own answer'}
             placeholderTextColor={P.placeholder}
           />
+          <AddPicturesButton color={P.muted} pressedColor={P.pressedFill} disabled={busy} onPress={pictures.pick} />
         </View>
       ) : (
         <View style={styles.spacer} />
@@ -157,11 +182,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
                   selectable
                 />
                 {hasShortApprovalDisplay(obj(question)?.questionDisplay) ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={6}
-                    onPress={() => setQuestionExpanded((was) => !was)}
-                  >
+                  <Pressable accessibilityRole="button" hitSlop={6} onPress={() => setQuestionExpanded((was) => !was)}>
                     <Text style={cardText.hint}>{questionExpanded ? 'Show less' : 'Show all'}</Text>
                   </Pressable>
                 ) : null}
@@ -214,6 +235,11 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
           {card.reconnecting === true ? <Text style={cardText.hint}>{RECONNECTING_NOTE}</Text> : null}
         </View>
       )}
+      {pictures.status === null || collapsed ? null : pictures.status.error ? (
+        <ErrorLine message={pictures.status.text} />
+      ) : (
+        <Text style={cardText.hint}>{pictures.status.text}</Text>
+      )}
       <AutopilotLine line={card.autopilot} dispatch={dispatch} />
     </AskCard>
   );
@@ -249,7 +275,7 @@ const useStyles = themedStyles((P) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingHorizontal: 10,
+    paddingLeft: 10,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: P.inputBorder,

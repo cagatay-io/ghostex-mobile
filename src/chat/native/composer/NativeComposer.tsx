@@ -81,6 +81,7 @@ import { secretRequestOpen, usePrivatePaste } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, hasModeRow, modeLook, modeName, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
+import { ClearArmedLine } from './ClearArmedLine';
 import { SavedCopyLine } from './SavedCopyLine';
 import { ProjectPickerSheet } from './ProjectPickerSheet';
 import {
@@ -1720,6 +1721,7 @@ export function NativeComposer({
               noProject={noProjectOn}
             />
           ) : null}
+          {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
             CDXC:SessionChat 2026-11-28 DECISION:
             User: "For the mobile app let's make the chat box fill the bottom width and not rounded." The box is a

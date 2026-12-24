@@ -150,6 +150,7 @@
  "Add link…": "Ajouter un lien…",
  "Add only ": "Ajouter seulement ",
  "Add picture": "Ajouter une image",
+ "Add pictures": "Ajouter des images",
  "Add project": "Ajouter le projet",
  "Add skill": "Ajouter une compétence",
  "Add the computer that runs Ghostex and its sessions.": "Ajoutez l'ordinateur qui exécute Ghostex et ses sessions.",
@@ -3567,5 +3568,11 @@
  "Could not rename the project": "Impossible de renommer le projet",
  "This changes the name in Ghostex. The folder on the computer keeps its name.": "Cela change le nom dans Ghostex. Le dossier sur l'ordinateur garde son nom.",
  "Enter a project name.": "Saisissez un nom de projet.",
- "Project name": "Nom du projet"
+ "Keep this session": "Garder cette session",
+ "Project name": "Nom du projet",
+ "Saving the pictures…": "Enregistrement des images…",
+ "Saving the picture…": "Enregistrement de l’image…",
+ "The picture could not be saved.": "Impossible d’enregistrer l’image.",
+ "The pictures could not be opened.": "Impossible d’ouvrir les images.",
+ "Your next message starts a fresh session.": "Votre prochain message démarre une nouvelle session."
 }
