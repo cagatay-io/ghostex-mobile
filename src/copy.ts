@@ -2328,6 +2328,7 @@ export const InboxCopy = localized({
   goOn: 'Go on',
   caughtUp: "You're all caught up",
   openChat: 'Open Chat',
+  showInChat: 'Show in chat',
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
   dismissed: 'Dismissed',
