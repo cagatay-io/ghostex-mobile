@@ -188,8 +188,9 @@ export function ensureConnected(
     /** The person asked for this: it dials even while the computer waits after unanswered dials (dialBackoff.ts). */
     dialNow?: boolean;
     /**
-     * One dial inside that wait, for an upload that would end before it (`posixUpload.ts`). It changes nothing for
-     * anyone else: without an answer the wait goes on as it was, and other callers meanwhile get the wait's answer.
+     * One dial inside that wait, for an upload that would end before it (`posixUpload.ts`). Without an answer the wait
+     * goes on as it was, and other callers meanwhile get the wait's answer. Once the wait is cleared while it runs (a
+     * network change, the app back in front, the person asking), they wait for this dial first, as for any other one.
      */
     withinWait?: boolean;
   } = {},
