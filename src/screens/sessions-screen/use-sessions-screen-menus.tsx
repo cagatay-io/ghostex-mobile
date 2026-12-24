@@ -8,7 +8,7 @@
  */
 
 import { staysUnderCoordinator } from '../../contract/coordinatorTree';
-import { unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
+import { filteredNewSessionTarget, unifiedNewSessionTarget, type ActiveProject } from '../../contract/unified/choices';
 import { pickSnoozeEnd } from '../../components/common/dialog/pickSnoozeEnd';
 import { snoozeEnd } from '../../contract/unified/snooze';
 import { useCallback, useRef, useState } from 'react';
@@ -2057,9 +2057,10 @@ export function useSessionsScreenMenus({
 
   /**
    * The header's New session (./new-session-button.tsx): immediately creates a Native draft in the
-   * open session's project, or No project when there is no open session (falling back to gx-core's
-   * `unifiedNewSessionTarget`), and opens its empty chat without showing a picker. With no connected
-   * project to start in, returns false so the screen offers Add computer, Add project, or says why.
+   * open session's project; with no open session, in the one project the Unified list is filtered to
+   * (`filteredNewSessionTarget`), else No project (falling back to `unifiedNewSessionTarget`), and
+   * opens its empty chat without showing a picker. With no connected project to start in, returns
+   * false so the screen offers Add computer, Add project, or says why.
    */
   const openNewSessionMenu = (input: {
     currentMachineId: string;
@@ -2085,6 +2086,12 @@ export function useSessionsScreenMenus({
     const active = activeProjectOf(selectedSessionKey);
     if (active !== null) {
       resolved = findConnectedHeader(active.machineId, active.projectId);
+    } else if (unifiedOn) {
+      const target = filteredNewSessionTarget(
+        useUnifiedListStore.getState().filter,
+        projectChoicesNow(currentMachineId),
+      );
+      if (target !== null) resolved = findConnectedHeader(target.machineId, target.projectId);
     }
     if (resolved === null) {
       // No open session (or its computer is disconnected): a chat in No project on the current or first connected
@@ -2103,7 +2110,7 @@ export function useSessionsScreenMenus({
     }
     if (resolved === null) {
       const choices = projectChoicesNow(currentMachineId);
-      const filter = unifiedOn ? useUnifiedListStore.getState().filter : { repos: [] };
+      const filter = unifiedOn ? useUnifiedListStore.getState().filter : { repos: [], machines: [] };
       const target = unifiedNewSessionTarget(filter, choices, active);
       if (target === null) return false;
       resolved = findConnectedHeader(target.machineId, target.projectId);
@@ -2146,7 +2153,7 @@ export function useSessionsScreenMenus({
     const homeId = noProjectIdIn(summary);
     let header = homeId === null ? null : headerOf(homeId);
     if (header === null) {
-      const target = unifiedNewSessionTarget({ repos: [] }, projectChoicesNow(machineId), null);
+      const target = unifiedNewSessionTarget({ repos: [], machines: [] }, projectChoicesNow(machineId), null);
       if (target === null || target.machineId !== machineId) return false;
       header = headerOf(target.projectId);
     }
