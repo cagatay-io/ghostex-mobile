@@ -434,6 +434,8 @@ export class RustChatHost {
         retainedKey: this.retainedKey,
         // The phone's field has no Enter-to-send; the core then names the tap and hold gestures.
         touchComposer: true,
+        // For a computer that can't switch a chat's agent in place (`handsOff` in document.ts).
+        handoffSheet: true,
         // The warm socket is up (or its socket route is already established and warming in parallel),
         // so its WS snapshot brings the transcript once and the seed read asks for 1 row for metadata
         // (with automatic 2.5s core fallback to full seed if no WS frame arrives).
@@ -589,6 +591,8 @@ export class RustChatHost {
       if (next === 'background') {
         this.poll.pause();
         this.appHidden = true;
+        // A message still waiting out its Unsend leaves now unless the computer keeps a copy: the clock stops here.
+        if ((this.state.document?.unsending?.length ?? 0) > 0) this.dispatch({ type: 'sendWaitingNow', appLeft: true });
         this.syncVisibility();
       } else if (next === 'active') {
         this.poll.resume();

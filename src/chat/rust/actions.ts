@@ -179,6 +179,8 @@ export type ActionFields = {
   goToResource: { id: string };
   /** The ? pill's list shows what the filter picks: `all`, `html`, `qa` or `charts`. */
   questionListFilter: { filter: string };
+  /** The list's search field: only the rows that match stay (cleared by `questionListReset`). */
+  questionListSearch: { text: string };
   /** The list's "Show more" (and scrolling to its end after one): one more page of rows (gx-chat-core `questions/open_questions.rs`). */
   questionListMore: {};
   /** The list closed: back to its first page. */
@@ -258,8 +260,12 @@ export type ActionFields = {
   sendQueue: { promptId: string };
   reorderQueue: { promptIds: string[] };
   moveQueue: { promptId: string; targetId: string };
-  /** Back to composer: takes a message the agent itself queued back into the composer. */
+  /** Unsend: a message the agent itself queued comes back to the chat box. */
   takeBackQueued: { messageId?: string };
+  /** Unsend a message that still waits (`unsending`): it comes back to the chat box (core `composer/unsend.rs`). */
+  unsend: { messageId?: string };
+  /** End a waiting message's countdown and send it now, all of them without `messageId`; `appLeft` sends those the computer keeps no copy of. */
+  sendWaitingNow: { messageId?: string; appLeft?: boolean };
 
   // ---- a new coordinator's first message (core `composer/first_message.rs`) ----------------
   /** Start on the card: hand the waiting first message to the agent. */
