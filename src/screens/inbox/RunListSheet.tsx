@@ -7,7 +7,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { askColor } from '../../chat/native/cards/askCard';
 import { Glyph } from '../../chat/native/cards/icons';
 import { ageLabel } from '../../chat/native/cards/questionAge';
 import BottomSheet from '../../components/common/BottomSheet';
@@ -17,7 +16,7 @@ import { sameStep, type InboxRun, type InboxRunEntry, type InboxRunSection, type
 import { changeInboxRun } from '../../inbox/runStore';
 import { GhostexRadii } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
-import { InboxCounts, InboxProjectIcon, useRunMask } from './parts';
+import { InboxProjectIcon, UrgentTile, useRunMask } from './parts';
 
 export default function RunListSheet({
   run,
@@ -93,10 +92,6 @@ function List({
     const state = run.sectionState(one);
     const open = state.kind === 'open' || (state.kind === 'done' && unfolded.has(key));
     const name = project === null ? InboxCopy.urgent : masked(project.name);
-    const waits = (parts: readonly string[]): number =>
-      entries.filter(
-        (entry) => !entry.gone && (entry.mark === null || entry.mark === 'later') && parts.includes(entry.part),
-      ).length;
     const finished = entries.filter((entry) => entry.part === 'finished' && project !== null);
     const several = project !== null && finished.length > 1;
     const all = project === null ? null : { finished: project.key };
@@ -122,7 +117,7 @@ function List({
             style={(press) => [styles.headName, press.pressed && { backgroundColor: pressed }]}
           >
             {project === null ? (
-              <Glyph name="clock" size={17} color={askColor(light)} />
+              <UrgentTile light={light} />
             ) : (
               <InboxProjectIcon project={project} title={name} />
             )}
@@ -132,9 +127,7 @@ function List({
             >
               {name}
             </Text>
-            {state.kind === 'open' ? (
-              <InboxCounts pings={waits(['quick', 'page'])} review={waits(['review'])} finished={waits(['finished'])} light={light} />
-            ) : (
+            {state.kind === 'open' ? null : (
               <Text style={[styles.small, { color: muted }]}>
                 {state.kind === 'done' ? state.words : InboxCopy.skipped}
               </Text>

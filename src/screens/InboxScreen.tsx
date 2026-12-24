@@ -19,7 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
-import { answeredColor, askColor } from '../chat/native/cards/askCard';
+import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { ageLabel } from '../chat/native/cards/questionAge';
 import { MenuSheet } from '../chat/native/composer/MenuSheet';
@@ -59,7 +59,7 @@ import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } fr
 import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
-import { InboxCounts, InboxProjectIcon } from './inbox/parts';
+import { InboxCounts, InboxProjectIcon, UrgentTile } from './inbox/parts';
 import StartSheet from './inbox/StartSheet';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 
@@ -69,7 +69,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 const CLOCK_TICK_MS = 30_000;
 
 type Entry =
-  | { type: 'urgent'; key: string; count: number }
+  | { type: 'urgent'; key: string; count: number; folded: boolean }
   | { type: 'project'; key: string; project: InboxProject; pings: number; folded: boolean }
   | { type: 'item'; key: string; project: InboxProject; item: InboxItem; urgent: boolean }
   | { type: 'fold'; key: string; label: string; icon: GlyphName; finished: boolean; open: boolean }
@@ -91,8 +91,11 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     }
   };
   const urgent = urgentIn(inbox);
-  if (urgent.length > 0) entries.push({ type: 'urgent', key: 'urgent', count: urgent.length });
-  for (const { project, item } of urgent) rows(project, [item], true);
+  if (urgent.length > 0) {
+    const folded = flipped.has('urgent');
+    entries.push({ type: 'urgent', key: 'urgent', count: urgent.length, folded });
+    if (!folded) for (const { project, item } of urgent) rows(project, [item], true);
+  }
   for (const project of inbox.shown) {
     // What is urgent stands in the group on top.
     const pings = urgent.length > 0 ? project.pings.filter((item) => !item.urgent) : project.pings;
@@ -230,8 +233,9 @@ export default function InboxScreen({ navigation }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const projectsButton = useRef<ViewInstance | null>(null);
 
+  // The title stands beside the buttons (the user's 2026-12-24 decision in the main repo's native_inbox/render.rs).
   useLayoutEffect(() => {
-    navigation.setOptions({ title: InboxCopy.title });
+    navigation.setOptions({ headerTitle: '' });
   }, [navigation]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
@@ -296,7 +300,6 @@ export default function InboxScreen({ navigation }: Props) {
     () => readableSecondaryText(SidebarPalette.MENU_DANGER, appearance.foreground, [appearance.background]),
     [appearance],
   );
-  const pink = askColor(appearance.light);
   const green = answeredColor(appearance.light);
   const pressedFill = colorWithOpacity(appearance.foreground, 7);
 
@@ -405,14 +408,26 @@ export default function InboxScreen({ navigation }: Props) {
     switch (entry.type) {
       case 'line':
         return <View style={[styles.line, { backgroundColor: appearance.border }]} />;
-      case 'urgent':
+      case 'urgent': {
+        const Chevron = entry.folded ? ChevronRightGlyph : ChevronDownGlyph;
         return (
-          <View accessibilityRole="header" style={styles.project}>
-            <Glyph name="clock" size={18} color={pink} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${InboxCopy.urgent}, ${entry.count}`}
+            accessibilityState={{ expanded: !entry.folded }}
+            testID="inbox-urgent"
+            onPress={() => flip(entry.key)}
+            style={({ pressed }) => [styles.project, pressed && { backgroundColor: pressedFill }]}
+          >
+            <Chevron size={16} color={muted} />
+            <UrgentTile light={appearance.light} />
             <Text style={[styles.projectName, { color: appearance.foreground }]}>{InboxCopy.urgent}</Text>
-            <InboxCounts pings={entry.count} review={0} finished={0} light={appearance.light} />
-          </View>
+            {entry.folded ? (
+              <InboxCounts pings={entry.count} review={0} finished={0} light={appearance.light} />
+            ) : null}
+          </Pressable>
         );
+      }
       case 'project': {
         const { project, pings, folded } = entry;
         const name = masked(project.name);
@@ -437,12 +452,14 @@ export default function InboxScreen({ navigation }: Props) {
                 {machineNameById(project.machineId)}
               </Text>
             ) : null}
-            <InboxCounts
-              pings={pings}
-              review={project.review.length}
-              finished={project.finished.length}
-              light={appearance.light}
-            />
+            {folded ? (
+              <InboxCounts
+                pings={pings}
+                review={project.review.length}
+                finished={project.finished.length}
+                light={appearance.light}
+              />
+            ) : null}
           </HeldRow>
         );
       }
@@ -457,7 +474,7 @@ export default function InboxScreen({ navigation }: Props) {
             label={[title, item.review?.pill ?? '', masked(item.from), urgent ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
-            style={[styles.item, urgent && styles.urgentItem]}
+            style={styles.item}
             pressedFill={pressedFill}
             onPress={() => {
               openInInboxRun({ item: entry.key });
@@ -560,8 +577,8 @@ export default function InboxScreen({ navigation }: Props) {
   const top = (
     <>
       <View style={styles.top}>
-        <Text numberOfLines={1} style={[styles.summary, { color: muted }]}>
-          {InboxCopy.summary(inbox.pings, inbox.finished, inbox.review)}
+        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: appearance.foreground }]}>
+          {InboxCopy.title}
         </Text>
         {inbox.shown.length > 0 ? (
           <SmallButton
@@ -648,7 +665,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, overflow: 'hidden' },
   content: { paddingHorizontal: 8, paddingBottom: 28, flexGrow: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 8, paddingRight: 4 },
-  summary: { flex: 1, fontSize: 14 },
+  title: { flex: 1, fontSize: 22, fontWeight: '700' },
   offline: { fontSize: 13, lineHeight: 18, paddingHorizontal: 8, paddingBottom: 10 },
   line: { height: StyleSheet.hairlineWidth, marginHorizontal: 8, marginVertical: 6 },
   project: {
@@ -661,16 +678,17 @@ const styles = StyleSheet.create({
   },
   projectName: { flexShrink: 1, fontSize: 16, fontWeight: '600' },
   computer: { flexShrink: 1, fontSize: 13 },
+  // Its mark stands under the project's tile and its title under the project's name.
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 9,
     minHeight: 44,
-    paddingLeft: 32,
+    paddingVertical: 6,
+    paddingLeft: 33,
     paddingRight: 8,
     borderRadius: GhostexRadii.card,
   },
-  urgentItem: { paddingLeft: 8 },
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
@@ -683,7 +701,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: GhostexRadii.card,
   },
-  foldInProject: { paddingLeft: 32 },
+  foldInProject: { paddingLeft: 33, gap: 9 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingLeft: 38, paddingRight: 8 },
   button: {
     flexDirection: 'row',

@@ -1,7 +1,7 @@
 /** What the Inbox and its Catch up share: a project's icon, the colours of the counts, and Catch up's own button. */
 
 import { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { answeredColor, askColor, tint } from '../../chat/native/cards/askCard';
@@ -37,7 +37,17 @@ export function InboxProjectIcon({
   );
 }
 
-/** How much a project, or Urgent, holds of each: what asks, what waits for a review, what finished. */
+/** Urgent's mark, in a tile like a project's, so its head stands on the same line as theirs. */
+export function UrgentTile({ light }: { light: boolean }) {
+  const pink = askColor(light);
+  return (
+    <View style={[styles.tile, { backgroundColor: tint(pink, 0.16) }]}>
+      <Glyph name="flame-filled" size={14} color={pink} />
+    </View>
+  );
+}
+
+/** How much a folded project, or Urgent, holds of each: what asks, what waits for a review, what finished. */
 export function InboxCounts({
   pings,
   review,
@@ -136,6 +146,7 @@ export function RunButton({
 }
 
 const styles = StyleSheet.create({
+  tile: { width: TILE, height: TILE, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
