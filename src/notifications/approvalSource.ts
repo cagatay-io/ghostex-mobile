@@ -384,7 +384,7 @@ export type ApprovalHolder = {
   sync(waits: readonly ApprovalWait[]): void;
   /**
    * The requests and "Terminal view" marks by `approvalKey`, read from the held chats now; a new map only when they
-   * changed. Read now, because the widgets and the Live Activity may hear of a change of Broadcast mode or of the
+   * changed or a chat loaded. Read now, because the widgets and the Live Activity may hear of a change of Broadcast mode or of the
    * private values before a chat does, and would else write the text it drew before.
    */
   approvals(): ApprovalSource;
@@ -401,7 +401,7 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
   /** By `approvalKey`: the chat held, which project it is of, and how to let it go. */
   const chats = new Map<string, { machineId: string; projectId: string; host: ApprovalChat; drop: () => void }>();
   let current: ApprovalSource = new Map();
-  /** `current` as text, and the text `onChange` was last called for. */
+  /** `current` and the chats that have loaded as text, and the text `onChange` was last called for. */
   let shown = '[]';
   let announced = '[]';
   /** By `approvalKey`: the approval kept while its answer is under way, and how it was last shown, under which masks. */
@@ -443,7 +443,9 @@ export function createApprovalHolder(deps: ApprovalHolderDeps): ApprovalHolder {
       const bare = unmasked && 'requestId' in answer;
       next.set(key, bare ? { requestId: answer.requestId, answerable: false } : answer);
     }
-    const text = JSON.stringify([...next]);
+    // A chat that has loaded is a change by itself: the Inbox reads there which approval was answered.
+    const loaded = [...chats].filter(([, { host }]) => host.getState().document !== null).map(([key]) => key);
+    const text = JSON.stringify([...next, ...loaded]);
     if (text === shown) return;
     shown = text;
     current = next;
