@@ -231,6 +231,14 @@ export class InboxRun {
     );
   }
 
+  /** How many cards are still to come after the one on screen. */
+  toCome(): number {
+    return this.steps().filter(
+      (step) =>
+        (this.current === null || !sameStep(this.current, step.id)) && step.entries.some((entry) => this.isLeft(entry)),
+    ).length;
+  }
+
   private steps(): InboxRunStep[] {
     const steps: InboxRunStep[] = [];
     for (const { project, entries } of this.sections()) {

@@ -69,7 +69,7 @@ import GbotSettingsHost from '../../screens/sessions-screen/GbotSettingsHost';
 import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettingsSheet';
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
 import { useArmedActions } from './armedActions';
-import { NativeChatCards, NativeChatOverlays, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
+import { NativeChatCards, NativeChatOverlays, PageHostContext, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
 import { ErrorLine } from './cards/ErrorLine';
 import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
 import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
@@ -278,6 +278,12 @@ export default function NativeChatScreen({
   useChatExtensionUndo(chat, document?.chatExtensionUndo ?? null, showUndo);
   const openPageLink = usePageLinks(machine, projectId, setPage, show);
   const closePage = useCallback(() => setPage(null), [setPage]);
+  const starredPages = document?.starredPages;
+  /** What Catch up's own page needs (`CatchUpPageCard.tsx`). */
+  const pageHost = useMemo(
+    () => ({ chat, machine, starredPages: starredPages ?? [], onOpenLink: openPageLink }),
+    [chat, machine, starredPages, openPageLink],
+  );
   /** Hide in the sheet: the page waits as a pill, which asks its computer how much is answered. */
   const hidePage = useCallback(
     (pageTitle: string) => {
@@ -1007,30 +1013,32 @@ export default function NativeChatScreen({
                   below. That bar needs to be right above the composer. The Needs You part needs to be
                   above it." The gaps are the desktop's stack (`composer.rs` footer: 8 between members,
                   8 above the dock; `WORKING_CARD_GAP` 9 from the working card to the box). */}
-                <WorkDock
-                  document={document}
-                  chat={chat}
-                  onHostAction={hostAction}
-                  projectId={projectId}
-                  sessionId={sessionId}
-                  status={dockStatus}
-                  onOpenWork={openWorkSheet}
-                  onAskSettled={(title) => show(title, false)}
-                  onUndoToast={showUndo}
-                  typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
-                  errorShown={errorBannerShown}
-                  {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
-                  gapBelow={
-                    document === null
-                      ? STACK_GAP - COMPOSER_TOP_PADDING
-                      : dockStatus !== null
-                        ? // In the working card's place: its gap to what is under it.
-                          cardGap(document)
-                        : chatCardsShown(document)
-                          ? 0
-                          : STACK_GAP - COMPOSER_TOP_PADDING
-                  }
-                />
+                <PageHostContext.Provider value={pageHost}>
+                  <WorkDock
+                    document={document}
+                    chat={chat}
+                    onHostAction={hostAction}
+                    projectId={projectId}
+                    sessionId={sessionId}
+                    status={dockStatus}
+                    onOpenWork={openWorkSheet}
+                    onAskSettled={(title) => show(title, false)}
+                    onUndoToast={showUndo}
+                    typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
+                    errorShown={errorBannerShown}
+                    {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
+                    gapBelow={
+                      document === null
+                        ? STACK_GAP - COMPOSER_TOP_PADDING
+                        : dockStatus !== null
+                          ? // In the working card's place: its gap to what is under it.
+                            cardGap(document)
+                          : chatCardsShown(document)
+                            ? 0
+                            : STACK_GAP - COMPOSER_TOP_PADDING
+                    }
+                  />
+                </PageHostContext.Provider>
                 {/* The working card in its own row right above the cards and the composer. */}
                 {document === null ? null : <WorkingCard document={document} hidden={dockShown || workedLineSpent} />}
                 <NativeChatCards chat={chat} onHostAction={hostAction} />

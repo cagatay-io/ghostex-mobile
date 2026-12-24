@@ -11,7 +11,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { PageSheet, type InlinePage } from '../../chat/native/cards';
+import { PageSheet, type InlinePage, type PagePlace } from '../../chat/native/cards';
 import { readExportedPage, shareExportedPage } from '../../chat/native/cards/pageExport';
 import { usePageLinks } from '../../chat/native/cards/pageLinks';
 import { toastKindOfLevel } from '../../chat/native/ChatToast';
@@ -32,12 +32,13 @@ export type OpenedPage = { id: string; url?: string };
 export type WaitingPageProps = {
   target: TriageTarget;
   page: OpenedPage;
-  /** Shows it in its opener's screen: Catch up through the Inbox (`screens/inbox/`). */
+  /** Shows it in a card of its opener's screen: Catch up through the Inbox (`screens/inbox/`). */
+  inside?: PagePlace;
   inline?: InlinePage;
   onClose: () => void;
 };
 
-export default function WaitingPage({ target, page: { id, url }, inline, onClose }: WaitingPageProps) {
+export default function WaitingPage({ target, page: { id, url }, inside, inline, onClose }: WaitingPageProps) {
   const chat = useRustChat(target);
   const [page, setPage] = useState<ComputerAddress | null>(() => (url === undefined ? null : visualPageAddress(url)));
   const latest = useRef({ target, onClose, inline });
@@ -97,6 +98,7 @@ export default function WaitingPage({ target, page: { id, url }, inline, onClose
       page={page}
       starredPages={chat.state?.document?.starredPages ?? []}
       inChat={false}
+      inside={inside}
       inline={inline}
       onClose={onClose}
       onOpenLink={openLink}

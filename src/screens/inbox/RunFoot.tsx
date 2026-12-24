@@ -59,14 +59,13 @@ export default function RunFoot({
   const [first] = step.entries;
   if (first === undefined) return null;
   const only = step.entries.length === 1 ? first.item : null;
-  const line = { borderTopWidth: GhostexStrokeWidth, borderTopColor: border };
   const undo = <RunUndo run={run} masked={masked} />;
 
   if (run.answeredElsewhere()) {
     return (
       <>
         {undo}
-        <View style={[styles.bar, line]}>
+        <View style={styles.bar}>
           <Text style={[styles.gone, { color: muted }]}>{InboxCopy.elsewhere}</Text>
           <RunButton label={InboxCopy.next} primary grow={false} appearance={appearance} onPress={onNext} />
         </View>
@@ -75,7 +74,7 @@ export default function RunFoot({
   }
   if (only?.busy === true) {
     return (
-      <View style={[styles.bar, line]}>
+      <View style={styles.bar}>
         <Text style={[styles.gone, { color: muted }]}>{InboxCopy.sending}</Text>
       </View>
     );
@@ -185,7 +184,7 @@ export default function RunFoot({
       ) : null}
       {undo}
       {reply !== null ? (
-        <View style={[styles.replyBar, line]}>
+        <View style={styles.replyBar}>
           <TextInput
             autoFocus
             multiline
@@ -208,7 +207,7 @@ export default function RunFoot({
           </View>
         </View>
       ) : (
-        <View style={[styles.bar, line]}>
+        <View style={styles.bar}>
           <RunButton
             label={InboxCopy.later}
             glyph={crowded ? undefined : 'clock'}
@@ -251,7 +250,7 @@ export function RunUndo({ run, masked }: { run: InboxRun; masked: (text: string)
   const appearance = useAppearance();
   if (run.undoable === null) return null;
   return (
-    <View style={[styles.undo, { borderTopWidth: GhostexStrokeWidth, borderTopColor: appearance.border }]}>
+    <View style={styles.undo}>
       <Glyph name="check" size={15} color={appearance.muted} />
       <Text numberOfLines={1} style={[styles.undoWords, { color: appearance.muted }]}>
         {masked(run.undoable.words)}
@@ -286,13 +285,13 @@ const styles = StyleSheet.create({
   answerWords: { flex: 1, minWidth: 0 },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   hint: { fontSize: 12.5, lineHeight: 17 },
-  undo: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingLeft: 20, paddingRight: 10 },
+  undo: { ...column, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingLeft: 20, paddingRight: 10 },
   undoWords: { flex: 1, minWidth: 0, fontSize: 13 },
   undoButton: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: GhostexRadii.card },
   undoLabel: { fontSize: 14, fontWeight: '600' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  bar: { ...column, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   gone: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 },
-  replyBar: { gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  replyBar: { ...column, gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   replyButtons: { flexDirection: 'row', gap: 8 },
   input: {
     minHeight: 48,

@@ -5,15 +5,17 @@
  * decision is on packages/gx-core/src/inbox_run.rs).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CatchUpBackdrop, DeckPageCard } from '../../chat/native/cards';
 import { askColor } from '../../chat/native/cards/askCard';
 import { CardMoreMenu } from '../../chat/native/cards/CardMoreMenu';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
+import type { SheetSize } from '../../chat/native/cards/pageArtBackdrop';
 import type { MenuRow } from '../../chat/native/composer/MenuSheet';
 import KeyboardAvoidingContainer from '../../components/common/keyboard/KeyboardAvoidingContainer';
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
@@ -41,7 +43,7 @@ import { ANSWER_ARM_MS } from '../triage/TriageCard';
 import WaitingPage from '../triage/WaitingPage';
 import { InboxProjectIcon, RunButton, useRunMask } from './parts';
 import RunFoot, { RunUndo, type RunAnswer } from './RunFoot';
-import RunItem from './RunItem';
+import RunItem, { Card, runItemKind } from './RunItem';
 import RunListSheet from './RunListSheet';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InboxCatchUp'>;
@@ -67,6 +69,7 @@ const ICONS: Record<string, string> = {
 export default function InboxCatchUpScreen({ navigation }: Props) {
   const appearance = useAppearance();
   const run = useInboxRunStore((state) => state.run);
+  const [size, setSize] = useState<SheetSize | null>(null);
   useStatusBarStyle(appearance.light);
   useEffect(() => navigation.addListener('beforeRemove', stopInboxRun), [navigation]);
   // Reopened without its run, by a reload of the app: the Inbox is under it.
@@ -76,12 +79,13 @@ export default function InboxCatchUpScreen({ navigation }: Props) {
   const leave = useCallback(() => navigation.goBack(), [navigation]);
   return (
     <View style={[styles.fill, { backgroundColor: appearance.background }]}>
-      {run !== null ? <Run run={run} onLeave={leave} /> : null}
+      <CatchUpBackdrop open onSize={setSize} />
+      {run !== null ? <Run run={run} size={size} onLeave={leave} /> : null}
     </View>
   );
 }
 
-function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
+function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; onLeave: () => void }) {
   const appearance = useAppearance();
   const safe = useModalSafeArea();
   const masked = useRunMask(run);
@@ -91,7 +95,9 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
   const [reply, setReply] = useState<string | null>(null);
   const [asks, setAsks] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  /** What a page keeps before it goes (`InlinePage.leaving`). */
+  /** Where the cards stand on the screen: a page's background goes on from the screen's. */
+  const [deck, setDeck] = useState({ x: 0, y: 0 });
+  /** What a page keeps before it goes (`PagePlace.leaving`). */
   const leaving = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), CLOCK_TICK_MS);
@@ -132,16 +138,6 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
   };
   const skip = (project: string): void => move(() => skipInboxProject(project), true);
 
-  const top = (tools: ReactNode) => (
-    <Top
-      run={run}
-      step={step}
-      masked={masked}
-      tools={tools}
-      onLeave={() => move(onLeave, true)}
-      onList={() => setListOpen(true)}
-    />
-  );
   const entry = step?.entries[0];
   const showFoot = !changeBox && (!keyboardUp || reply !== null);
   return (
@@ -149,14 +145,26 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
       enabled={reply !== null}
       style={[styles.fill, safe.page, changeBox && { paddingBottom: 0 }]}
     >
+      <Top
+        run={run}
+        step={step}
+        masked={masked}
+        onLeave={() => move(onLeave, true)}
+        onList={() => setListOpen(true)}
+      />
       {step === null || entry === undefined ? (
         <>
-          {top(null)}
           <End run={run} onLeave={onLeave} />
           <RunUndo run={run} masked={masked} />
         </>
       ) : (
         <>
+          <View
+            style={styles.deck}
+            onLayout={({ nativeEvent: { layout } }) =>
+              setDeck((was) => (was.x === layout.x && was.y === layout.y ? was : { x: layout.x, y: layout.y }))
+            }
+          >
           <Item
             key={entry.key}
             run={run}
@@ -164,7 +172,8 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
             entry={entry}
             nowMs={nowMs}
             masked={masked}
-            top={top}
+            size={size}
+            deck={deck}
             leaving={leaving}
             asks={asks}
             onAnswer={answer}
@@ -172,6 +181,7 @@ function Run({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
             onOpen={open}
             onChangeBox={setChangeBox}
           />
+          </View>
           {showFoot ? (
             <RunFoot
               key={`foot:${on}`}
@@ -214,7 +224,8 @@ function Item({
   entry,
   nowMs,
   masked,
-  top,
+  size,
+  deck,
   leaving,
   asks,
   onAnswer,
@@ -227,8 +238,9 @@ function Item({
   entry: InboxRunEntry;
   nowMs: number;
   masked: (text: string) => string;
-  top: (tools: ReactNode) => ReactNode;
-  leaving: { current: (() => Promise<void>) | null };
+  size: SheetSize | null;
+  deck: { x: number; y: number };
+  leaving: RefObject<(() => Promise<void>) | null>;
   asks: boolean;
   onAnswer: (answer: RunAnswer) => void;
   onSkip: (project: string) => void;
@@ -281,40 +293,40 @@ function Item({
   );
   if (single && page !== null && target !== null) {
     return (
-      <WaitingPage
-        target={target}
-        page={page}
-        // Sent, withdrawn or closed by the page itself: it goes like one that was answered.
-        onClose={() => changeInboxRun((one) => one.pageSent(page.id))}
-        inline={{
-          bar: (tools) => (
-            <>
-              {top(tools)}
-              {step.urgent ? (
-                <Text style={[styles.waits, { color: askColor(appearance.light) }]}>{InboxCopy.agentWaits}</Text>
-              ) : null}
-            </>
-          ),
-          rows,
-          onRow: runRow,
-          onChangeBox,
-          asks,
-          leaving,
-        }}
+      <DeckPageCard
+        url={page.url}
+        title={masked(item.title)}
+        meta={runItemKind(item, nowMs)}
+        above={
+          step.urgent ? (
+            <Text style={[styles.waits, { color: askColor(appearance.light) }]}>{InboxCopy.agentWaits}</Text>
+          ) : null
+        }
+        sheetSize={size}
+        origin={deck}
+        leaving={leaving}
+        draw={({ inside, shown, head }) => (
+          <WaitingPage
+            target={target}
+            page={page}
+            // Sent, withdrawn or closed by the page itself: it goes like one that was answered.
+            onClose={() => changeInboxRun((one) => one.pageSent(page.id))}
+            inside={inside}
+            inline={{ head, shown, rows, onRow: runRow, onChangeBox, asks }}
+          />
+        )}
       />
     );
   }
   return (
-    <>
-      {top(
-        <CardMoreMenu
-          rows={rows}
-          dispatch={(command) => runRow(command)}
-          color={appearance.foreground}
-        />,
-      )}
-      <RunItem step={step} nowMs={nowMs} masked={masked} onOpen={onOpen} />
-    </>
+    <RunItem
+      step={step}
+      left={run.toCome()}
+      tools={<CardMoreMenu rows={rows} dispatch={(command) => runRow(command)} color={appearance.foreground} />}
+      nowMs={nowMs}
+      masked={masked}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -323,14 +335,12 @@ function Top({
   run,
   step,
   masked,
-  tools,
   onLeave,
   onList,
 }: {
   run: InboxRun;
   step: InboxRunStep | null;
   masked: (text: string) => string;
-  tools: ReactNode;
   onLeave: () => void;
   onList: () => void;
 }) {
@@ -366,7 +376,6 @@ function Top({
             </>
           ) : null}
         </View>
-        {tools}
         {step !== null ? button('list', InboxCopy.showList, onList) : null}
       </View>
       <View style={[styles.progress, { backgroundColor: appearance.border }]}>
@@ -381,6 +390,7 @@ function End({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
   const { title, done, kept } = run.endWords();
   const more = run.rest() > 0;
   return (
+    <Card left={0}>
     <View style={styles.end}>
       <View style={[styles.endMark, { backgroundColor: appearance.neutralFill }]}>
         <Glyph name="circle-check" size={24} color={appearance.foreground} />
@@ -409,19 +419,21 @@ function End({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
         />
       </View>
     </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  deck: { flex: 1, marginTop: 8 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 48, paddingHorizontal: 6 },
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   heading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   place: { fontSize: 13, fontVariant: ['tabular-nums'] },
   progress: { height: 2 },
-  waits: { fontSize: 13, lineHeight: 18, paddingHorizontal: 20, paddingVertical: 6 },
-  end: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  waits: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 6 },
+  end: { alignItems: 'center', gap: 8, paddingVertical: 18 },
   endMark: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   endTitle: { fontSize: 20, lineHeight: 27, fontWeight: '600', textAlign: 'center', paddingTop: 6 },
   endWords: { fontSize: 14, lineHeight: 20, textAlign: 'center' },

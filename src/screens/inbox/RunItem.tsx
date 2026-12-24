@@ -1,13 +1,15 @@
 /**
- * One item of Catch up that is no Live page: what it says, or everything a project finished as one list. Its answers
- * stand under it (`RunFoot.tsx`), so they stay in reach while the words scroll.
+ * One item of Catch up that is no Live page, as a card: what it says, or everything a project finished as one list.
+ * Its answers stand under the card (`RunFoot.tsx`), so they stay in reach while the words scroll.
  */
 
 import * as Clipboard from 'expo-clipboard';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApprovalCommandBox } from '../../chat/native/cards/ApprovalText';
 import { askColor } from '../../chat/native/cards/askCard';
+import { DeckCard } from '../../chat/native/cards';
 import { Glyph } from '../../chat/native/cards/icons';
 import { ageLabel } from '../../chat/native/cards/questionAge';
 import MarkdownBox from '../../components/common/MarkdownBox';
@@ -37,13 +39,52 @@ function kindOf(item: InboxItem): string {
   }
 }
 
+/** What an item is and how old: the line at the top of its card. */
+export function runItemKind(item: InboxItem, nowMs: number): string {
+  return [kindOf(item), item.at === null ? '' : ageLabel(nowMs, item.at)].filter((part) => part.length > 0).join(' · ');
+}
+
+function CardHead({ kind, urgent = false, tools }: { kind: string; urgent?: boolean; tools: ReactNode }) {
+  const { muted, light } = useAppearance();
+  return (
+    <View style={styles.meta}>
+      <Text style={[styles.small, { color: muted }]}>{kind}</Text>
+      {urgent ? (
+        <Text numberOfLines={1} style={[styles.small, styles.waits, { color: askColor(light) }]}>
+          {InboxCopy.agentWaits}
+        </Text>
+      ) : (
+        <View style={styles.waits} />
+      )}
+      {tools}
+    </View>
+  );
+}
+
+/** A card of the deck in the middle of the room, which scrolls when it is longer than that. */
+export function Card({ left, children }: { left: number; children: ReactNode }) {
+  return (
+    <ScrollView style={styles.fill} contentContainerStyle={styles.room} alwaysBounceVertical={false}>
+      <View style={styles.column}>
+        <DeckCard left={left}>{children}</DeckCard>
+      </View>
+    </ScrollView>
+  );
+}
+
 export default function RunItem({
   step,
+  left,
+  tools,
   nowMs,
   masked,
   onOpen,
 }: {
   step: InboxRunStep;
+  /** How many cards are still to come. */
+  left: number;
+  /** The ⋯ at the end of the card's first line. */
+  tools: ReactNode;
   nowMs: number;
   masked: (text: string) => string;
   onOpen: (id: InboxStepId) => void;
@@ -54,7 +95,8 @@ export default function RunItem({
   if (first === undefined) return null;
   if (step.entries.length > 1) {
     return (
-      <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
+      <Card left={left}>
+        <CardHead kind={InboxCopy.kinds.finished} tools={tools} />
         <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>
           {InboxCopy.finished(step.entries.length)}
         </Text>
@@ -86,21 +128,15 @@ export default function RunItem({
             );
           })}
         </View>
-      </ScrollView>
+      </Card>
     );
   }
   const { item } = first;
   const { allows, review, why } = item;
   const toCheck = review?.what ?? '';
-  const kind = [kindOf(item), item.at === null ? '' : ageLabel(nowMs, item.at)].filter((part) => part.length > 0);
   return (
-    <ScrollView key={first.key} style={styles.fill} contentContainerStyle={styles.content}>
-      <View style={styles.meta}>
-        <Text style={[styles.small, { color: muted }]}>{kind.join(' · ')}</Text>
-        {step.urgent ? (
-          <Text style={[styles.small, { color: askColor(light) }]}>{InboxCopy.agentWaits}</Text>
-        ) : null}
-      </View>
+    <Card left={left}>
+      <CardHead kind={runItemKind(item, nowMs)} urgent={step.urgent} tools={tools} />
       <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>
         {masked(item.title)}
       </Text>
@@ -147,14 +183,16 @@ export default function RunItem({
           </Text>
         </View>
       ) : null}
-    </ScrollView>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { width: '100%', maxWidth: RUN_COLUMN, alignSelf: 'center', padding: 20, gap: 10 },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
+  room: { flexGrow: 1, justifyContent: 'center', paddingTop: 12, paddingBottom: 16 },
+  column: { width: '100%', maxWidth: RUN_COLUMN, alignSelf: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 26, marginRight: -8 },
+  waits: { flex: 1, minWidth: 0 },
   title: { fontSize: 20, lineHeight: 27, fontWeight: '600' },
   words: { fontSize: 15, lineHeight: 22 },
   toCheck: { fontWeight: '500' },
