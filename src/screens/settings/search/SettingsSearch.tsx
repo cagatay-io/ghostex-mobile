@@ -151,7 +151,7 @@ export function SettingsSearchResults({
     Keyboard.dismiss();
     if (result.route === 'ComputerPage') {
       if (machine === null) onOpen('devices');
-      else navigation.navigate('MachineForm', { machineId: machine.id });
+      else navigation.navigate('MachineForm', { machineId: machine.id, at: 'power' });
     } else if (result.route !== undefined) onOpenScreen?.(result.route);
     else if (result.page !== undefined) {
       onOpen(result.page, result.focus === undefined ? undefined : { ...result.focus, at: Date.now() });

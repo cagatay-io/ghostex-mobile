@@ -160,7 +160,6 @@ const only = [
       ...(/^Only on [^ ]+(?: and [^ ]+)?\.$/.test(setting.availability ?? '')
         ? { system: setting.availability.slice('Only on '.length, -1) }
         : {}),
-      ...(openable.has(setting.tab) ? { tab: setting.tab } : {}),
       words: [...new Set([...(rowWords.get(setting.key) ?? []), ...(sectionWords.get(setting.section) ?? [])])],
     })),
 ];
@@ -174,7 +173,7 @@ export type ComputerOnlySetting = {
   readonly title: string;
   /** The page it is on, in the computer's Settings. */
   readonly page: string;
-  /** That page's id, where a computer opens it by id; without one it is found there by its title. */
+  /** A page's own entry: its id, where a computer opens it by that. Everything else it finds by its title. */
   readonly tab?: string;
   /** The systems that have it, when not every computer does: "macOS". */
   readonly system?: string;

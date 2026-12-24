@@ -173,7 +173,7 @@ export function VoiceKeyBlock({ machine }: { machine: MachineRecord }) {
       <PromptDialog
         visible={pasting}
         title={`${entry.keyName} for ${name}`}
-        body="Paste the key or an op:// reference. It is checked with the provider, then kept on that computer and never shown again."
+        body="Paste the key or a 1Password reference. It is checked with the provider, then kept on that computer and never shown again."
         placeholder="Paste the key"
         secureTextEntry
         confirmLabel="Save"

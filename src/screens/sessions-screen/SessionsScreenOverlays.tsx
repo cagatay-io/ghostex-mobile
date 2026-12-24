@@ -990,11 +990,7 @@ export function SessionsScreenOverlays({
             navigation.navigate('MachineForm', { machineId });
           }}
           onLogs={(machineId) => setOverlay({ kind: 'logs', exportNow: machineId !== null })}
-          onDeviceChecks={() => {
-            setOverlay(NONE);
-            navigation.navigate('SettingsPage', { page: 'devices' });
-          }}
-          onConnectionSettings={() => {
+          onDevices={() => {
             setOverlay(NONE);
             navigation.navigate('SettingsPage', { page: 'devices' });
           }}

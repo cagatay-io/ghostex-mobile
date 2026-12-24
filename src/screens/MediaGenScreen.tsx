@@ -22,13 +22,8 @@ import { useModalSafeArea } from '../components/common/modalSafeArea';
 import * as Clipboard from 'expo-clipboard';
 
 import type { RootStackParamList } from '../navigation/types';
-import {
-  isMachineEnabled,
-  machineDisplayLabel,
-  useMachinesStore,
-  type MachineRecord,
-} from '../machines/store';
-import { pickSettingsComputer } from '../settings/settingsComputer';
+import { isMachineEnabled, machineDisplayLabel, useMachinesStore, type MachineRecord } from '../machines/store';
+import { pickSettingsComputer, useSettingsComputer } from '../settings/settingsComputer';
 import { useAppearance } from '../theme/useAppearance';
 import {
   deleteMediaItem,
@@ -64,7 +59,9 @@ export default function MediaGenScreen({ navigation, route }: Props) {
   const machines = useMachinesStore((s) => s.machines);
   const enabled = useMemo(() => machines.filter(isMachineEnabled), [machines]);
 
-  const [machineId, setMachineId] = useState<string | undefined>(route.params?.machineId);
+  // The computer Settings shows, unless it was opened from a chat (User, phone Settings page 3: "on the same one").
+  const { machine: settingsMachine } = useSettingsComputer();
+  const [machineId, setMachineId] = useState<string | undefined>(route.params?.machineId ?? settingsMachine?.id);
   const machine: MachineRecord | undefined = useMemo(
     () => enabled.find((m) => m.id === machineId) ?? enabled[0],
     [enabled, machineId],

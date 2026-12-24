@@ -91,7 +91,7 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
     theme: { title: 'Themes', description: 'Looks, subtle colours, fine-tune roles, and copying from a computer.' },
     sessionsList: {
       title: 'Sessions',
-      description: 'How the sessions list is organized, synced with your computers.',
+      description: 'How the sessions list is organized.',
     },
     chat: { title: 'Chat', description: 'How chats look and read on this phone.' },
     agents: { title: 'Agents', description: 'Which agent new chats start with, and how each one runs.' },

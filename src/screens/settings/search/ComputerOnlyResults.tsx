@@ -20,7 +20,7 @@ const CALL_TIMEOUT_MS = 10_000;
 /** How many show before "Show more": the phone's own settings are what most searches are for. */
 const FIRST = 6;
 
-type Opened = { key: string; state: 'opening' | 'opened' | 'closed' };
+type Opened = { key: string; state: 'opening' | 'opened' | 'unreached' | 'closed' };
 
 function OpenRow({
   setting,
@@ -76,32 +76,29 @@ export function ComputerOnlyResults({ settings }: { settings: readonly ComputerO
   const { machine } = useSettingsComputer();
   const connected = useComputerReachable(machine);
   const [opened, setOpened] = useState<Opened | null>(null);
-  /** A computer that answered it knows no such command: its rows only say where the setting is. */
+  /** A computer that answered it knows no such command or page: its rows only say where the setting is. */
   const [tooOld, setTooOld] = useState<string | null>(null);
   const [all, setAll] = useState(false);
 
   const open = async (target: MachineRecord, setting: ComputerOnlySetting): Promise<void> => {
     setOpened({ key: setting.key, state: 'opening' });
-    // A page the computer does not open by its id is found by its name; so is each row on its page.
-    const named = setting.tab !== undefined && setting.key.startsWith('page:');
     const answer = await chatMachineLink(target)
       .rpc(
         'dispatchRendererCommand',
         {
           action: 'openSettings',
-          payload: { tab: setting.tab ?? 'settings', ...(named ? {} : { searchQuery: setting.title }) },
+          // A page opens by its id; a row, or a page it does not open by id, is searched for by name there.
+          payload: setting.tab === undefined ? { tab: 'settings', searchQuery: setting.title } : { tab: setting.tab },
         },
         CALL_TIMEOUT_MS,
       )
       .catch(() => null);
-    if (answer !== null && answer.error === null) setOpened({ key: setting.key, state: 'opened' });
-    else {
-      setOpened({ key: setting.key, state: 'closed' });
-      if (answer !== null && answer.error !== null && /unsupported|unknown/iu.test(answer.error.message)) {
-        setTooOld(target.id);
-        setOpened(null);
-      }
-    }
+    if (answer === null || answer.error?.code === 'unreachable') setOpened({ key: setting.key, state: 'unreached' });
+    else if (answer.error === null) setOpened({ key: setting.key, state: 'opened' });
+    else if (/^(unsupported|invalid)/iu.test(answer.error.message)) {
+      setTooOld(target.id);
+      setOpened(null);
+    } else setOpened({ key: setting.key, state: 'closed' });
   };
 
   if (settings.length === 0) return null;
@@ -123,7 +120,11 @@ export function ComputerOnlyResults({ settings }: { settings: readonly ComputerO
           />
         ))}
         {shown.length < settings.length ? (
-          <LinkRow title={SettingsSearchCopy.showMore(settings.length - shown.length)} expanded={false} onPress={() => setAll(true)} />
+          <LinkRow
+            title={SettingsSearchCopy.showMore(settings.length - shown.length)}
+            choices
+            onPress={() => setAll(true)}
+          />
         ) : null}
       </SettingsGroup>
     </>

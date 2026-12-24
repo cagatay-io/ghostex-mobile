@@ -148,7 +148,7 @@ export const ScanCopy = localized({
     summary: { computer: 'Computer', address: 'Address', username: 'Username' },
     passwordLabel: (user: string) => `Password for ${user}`,
     button: 'Save and connect',
-    keyHint: 'Prefer an SSH key? Skip the password and set one up later under Edit machine → Advanced.',
+    keyHint: "Prefer an SSH key? Skip the password and set one up later on the computer's page, under Advanced.",
     emptyPassword: 'Enter the password for this user on the computer.',
   },
 } as const);
@@ -666,7 +666,7 @@ export const ConnectionsCopy = localized({
   remoteSettings: 'Remote Settings',
   sendLogs: 'Send logs',
   logs: 'Logs',
-  connectionSettings: 'Connection settings',
+  devices: 'Devices',
   easyConnect: 'Easy Connect',
   tailscale: 'Tailscale',
   demo: 'Sample, on this phone',
@@ -721,7 +721,7 @@ export const SendLogsCopy = localized({
 /** Failure summarization copy map, sessions-drawer.md §5. */
 export const FailureCopy = localized({
   hostKey:
-    "SSH host key verification failed. Reset this phone's saved host key under Edit machine → Advanced → Host key, or confirm you are connecting to the right computer.",
+    "SSH host key verification failed. Reset this phone's saved host key on its page, under Advanced › Host key, or confirm you are connecting to the right computer.",
   permissionDeniedWithPassword:
     'SSH rejected the saved password. Update the saved machine password or choose another machine.',
   permissionDeniedWithoutPassword:
@@ -2086,6 +2086,7 @@ export const SettingsSearchCopy = localized({
   computerOpened: {
     opening: (computer: string) => `Opening on ${computer}…`,
     opened: (computer: string) => `Open on ${computer} now`,
+    unreached: (computer: string) => `Couldn't reach ${computer}. Try again in a moment.`,
     closed: (computer: string) => `Couldn't open it. Is the Ghostex app open on ${computer}?`,
   },
   showMore: (count: number) => `Show ${count} more`,

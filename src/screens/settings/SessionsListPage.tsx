@@ -258,6 +258,25 @@ export default function SessionsListPage() {
           grouping={unified && organization.groupSessionsByTags}
         />
       ) : null}
+      <SettingsSection name="settings:sessions-list:sync">
+        {!carrying ? (
+          <NoticeCard
+            icon="refresh"
+            title="Carrying settings is off"
+            detail="Carry settings between computers is off, so these stay as they are on this phone."
+            action={{
+              label: 'Open Sync settings',
+              onPress: () => navigation.navigate('SettingsPage', { page: 'sync' }),
+            }}
+          />
+        ) : (
+          <Caption>
+            {syncing
+              ? 'Synced with your computers.'
+              : 'Kept on this phone. To sync these, turn on Sidebar organization in Settings › Sync on a computer.'}
+          </Caption>
+        )}
+      </SettingsSection>
       {/* CDXC:Settings 2026-12-24 DECISION: User (phone Settings page 2), of "From Advanced to here, since they change how this list looks." */}
       <SettingsSection name="settings:sessions-list:looks">
         <SectionHeader title="On this phone" />
@@ -274,22 +293,6 @@ export default function SessionsListPage() {
             onValueChange={(value) => setSetting('sidebarGroupsOpacityPercent', value)}
           />
         </SettingsGroup>
-      </SettingsSection>
-      <SettingsSection name="settings:sessions-list:sync">
-        {!carrying ? (
-          <NoticeCard
-            icon="refresh"
-            title="Carrying settings is off"
-            detail="Carry settings between computers is off, so these stay as they are on this phone."
-            action={{ label: 'Open Sync settings', onPress: () => navigation.navigate('SettingsPage', { page: 'sync' }) }}
-          />
-        ) : (
-          <Caption>
-            {syncing
-              ? 'Synced with your computers.'
-              : 'Kept on this phone. To sync these, turn on Sidebar organization in Settings › Sync on a computer.'}
-          </Caption>
-        )}
       </SettingsSection>
     </SettingsScreenLayout>
   );
