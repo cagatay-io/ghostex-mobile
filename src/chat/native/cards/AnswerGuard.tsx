@@ -34,6 +34,9 @@ export type AnswerGuard = {
   press: (send: () => void) => () => void;
 };
 
+/** The guard of a button while it answers nothing, where an answer can stand the next moment (Review's Open, Approve). */
+export const AT_ONCE: AnswerGuard = { key: 'at once', asked: '', armed: () => true, press: (send) => send };
+
 /**
  * The guard of `card` (what tells it from the next one) and its `answers`, their words in order. Give both without
  * Broadcast mode's masks (`realStr`). `inSight`: whether the reader sees the card, for one that stands in no chat.

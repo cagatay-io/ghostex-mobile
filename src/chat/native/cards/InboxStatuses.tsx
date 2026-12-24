@@ -19,7 +19,7 @@ import type { ChatDocument } from '../../rust/document';
 import { FoldChevron } from '../transcript/foldChevron';
 import { animateNextFold } from '../transcript/foldMotion';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { useAnswerGuard } from './AnswerGuard';
+import { AT_ONCE, useAnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
@@ -205,6 +205,8 @@ export function StatusesSection({
   if (withdraw !== null) menuRows.push({ label: 'Withdraw page', icon: 'file-minus', command: withdraw });
   const seen = obj(menuRow?.seen);
   const menuReview = obj(menuRow?.review);
+  const menuAnswers = arr(menuReview?.menu).map((entry) => obj(obj(entry)?.command));
+  const menuGuard = useAnswerGuard('menu', [], menuRow !== null);
   if (menuReview !== null) {
     arr(menuReview.menu).forEach((raw, index) => {
       const entry = obj(raw);
@@ -222,6 +224,7 @@ export function StatusesSection({
               return (
                 <ReviewRow
                   key={str(row, 'key')}
+                  card={JSON.stringify([markAllCommand, rows.map((one) => str(one, 'key'))])}
                   row={row}
                   dispatch={dispatch}
                   onShow={onShow}
@@ -340,6 +343,8 @@ export function StatusesSection({
             else openReply();
           }}
           onPick={(command) => {
+            // Approve and Nothing to check wait, the menu open meanwhile; its other rows answer nothing.
+            if (menuAnswers.includes(command) && !menuGuard.armed()) return;
             setMenuRow(null);
             dispatch(command as never);
           }}
@@ -367,11 +372,14 @@ export function StatusesSection({
  * packages/gx-chat-core/src/extras/inbox_review.rs.
  */
 function ReviewRow({
+  card,
   row,
   dispatch,
   onShow,
   onMenu,
 }: {
+  /** What Approve belongs to: all that waits in Review and the rows as they stand, which move when one comes or goes. */
+  card: string;
   row: JsonRecord;
   dispatch: (action: never) => void;
   onShow: (key: string) => void;
@@ -391,6 +399,9 @@ function ReviewRow({
     const onOpen = obj(review.onOpen);
     if (onOpen !== null) dispatch(onOpen as never);
   };
+  // Approve takes Open's place as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
+  const waits = useAnswerGuard(card, [realStr(button, 'label')]);
+  const guard = isTrue(review, 'opens') ? AT_ONCE : waits;
   return (
     <View>
       <Pressable
@@ -420,15 +431,16 @@ function ReviewRow({
       {button !== null ? (
         <View style={styles.reviewButton}>
           <WorkButton
+            key={guard.key}
             keep
             label={str(button, 'label')}
             accessibilityLabel={`${str(button, 'label')}: ${title}`}
             hitSlop={7}
-            onPress={() => {
+            onPress={guard.press(() => {
               const command = obj(button.command);
               if (isTrue(review, 'opens')) openWith(command);
               else if (command !== null) dispatch(command as never);
-            }}
+            })}
           />
         </View>
       ) : null}

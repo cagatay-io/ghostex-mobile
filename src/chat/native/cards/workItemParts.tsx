@@ -636,10 +636,12 @@ export function askIdentity(key: string, title: string, answers: JsonRecord[]): 
 
 /**
  * What a row's button can send that answers nothing (Open thread, Seen, Retry, Pick model): it goes at once. Anything
- * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake.
+ * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake. Review's
+ * Approve is Seen's command with `approve`: the agent goes ahead on it, so it waits too.
  */
 const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
-export const answersNothing = (command: JsonRecord | null) => ANSWER_NOTHING.includes(str(command, 'type'));
+export const answersNothing = (command: JsonRecord | null) =>
+  ANSWER_NOTHING.includes(str(command, 'type')) && !isTrue(command, 'approve');
 
 /** The answers folded into Choices, guarded where they stand: they wait from the moment their sheet or fold shows. */
 function GuardedList(props: { card: string; words: string[]; children: (guard: AnswerGuard) => ReactNode }) {

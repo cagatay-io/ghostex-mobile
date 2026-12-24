@@ -35,7 +35,7 @@ import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { useAnswerGuard, type AnswerGuard } from './AnswerGuard';
+import { AT_ONCE, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { StatusActionButton, StatusAvailabilityPill, StatusDetailsFold, WhatToCheck } from './InboxStatuses';
 import { answersNothing, askIdentity, openWorkReply, WorkDescription } from './workItemParts';
@@ -229,6 +229,13 @@ function useAskGuard(ask: JsonRecord | null, inSight?: boolean): AnswerGuard {
   );
 }
 
+/** The guard of a status's Read, which waits only as Approve on an item of Review. Its command names no item and goes to
+ * the one the run stands at, so a quick second tap would approve the next one unread. */
+function useApproveGuard(card: JsonRecord | null, inSight?: boolean): AnswerGuard {
+  const waits = useAnswerGuard(str(card, 'key'), [realStr(card, 'readLabel')], inSight);
+  return obj(card?.review) === null ? AT_ONCE : waits;
+}
+
 /** The answers of an ask, one under another right above the bar, each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
 function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch }) {
@@ -317,8 +324,10 @@ function Bar({
   const itemKey = str(item, 'key');
   const snooze = arr(item?.snooze);
   const showsLengths = snooze.length > 0 && itemKey.length > 0 && snoozing === itemKey;
-  // Snooze's lengths cover the bar's answers and Dismiss, which wait again after them.
-  const guard = useAskGuard(ask, useChatInView() && !showsLengths);
+  // Snooze's lengths cover the bar's answers, Dismiss and Approve, which wait again after them.
+  const inSight = useChatInView() && !showsLengths;
+  const guard = useAskGuard(ask, inSight);
+  const approve = useApproveGuard(phase === 'status' ? item : null, inSight);
   if (showsLengths) {
     return (
       <View style={styles.bar}>
@@ -360,7 +369,8 @@ function Bar({
         {snoozeButton}
       </>
     );
-    const read = <FilledButton label={str(card, 'readLabel') || 'Read'} onPress={() => run(obj(card.read))} />;
+    const send = approve.press(() => run(obj(card.read)));
+    const read = <FilledButton key={approve.key} label={str(card, 'readLabel') || 'Read'} onPress={send} />;
     // Reply beside Read, on a Live page too: words to the agent need no trip to the page's end.
     const reply = replyButton({ reply: card.reply, replied: str(obj(card.row), 'replied') }, onReply);
     right =
@@ -584,9 +594,16 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
       .filter((section) => (str(section, 'id') === 'review') === review)
       .map((section) => obj(section?.readAll))
       .find((found) => obj(found?.command) !== null) ?? null;
+  // Approve all answers for the items that are left, as the Inbox's own does (`MarkAllReadButton`).
+  const left = arr(obj(value.listView)?.sections).flatMap((section) => arr(obj(section)?.items));
+  const waits = useAnswerGuard(JSON.stringify(left.map((item) => str(item, 'id'))), []);
+  const all = review ? waits : AT_ONCE;
   const tx = useRef(new Animated.Value(0)).current;
-  const actions = useRef({ read, later });
-  actions.current = { read, later };
+  const approve = useApproveGuard(card);
+  const actions = useRef({ read, later, approve });
+  actions.current = { read, later, approve };
+  /** The card a finger came down on, by its guard's key. */
+  const landedOn = useRef('');
   // A to-do style status has no page: it shows what its floating card says (`row`).
   const note = isTrue(card, 'note') ? obj(card.row) : null;
   const pageId = str(card, 'id') || str(card, 'pageId');
@@ -596,18 +613,25 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
   const pan = useMemo(
     () =>
       PanResponder.create({
+        onStartShouldSetPanResponderCapture: () => {
+          landedOn.current = actions.current.approve.key;
+          return false;
+        },
         onMoveShouldSetPanResponder: (_evt, gesture) =>
           Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.4,
         onPanResponderMove: (_evt, gesture) => tx.setValue(gesture.dx),
         onPanResponderRelease: (_evt, gesture) => {
-          const { read: right, later: left } = actions.current;
+          const { read: right, later: left, approve } = actions.current;
           const command = gesture.dx >= SWIPE_AT ? right : gesture.dx <= -SWIPE_AT ? left : null;
-          if (command === null) {
+          // A swipe right approves only the item it began on, so not the next one that comes while this one flies out.
+          const began = landedOn.current;
+          const stands = () => command !== right || actions.current.approve.key === began;
+          if (command === null || !stands() || (command === right && !approve.armed())) {
             Animated.spring(tx, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
             return;
           }
           Animated.timing(tx, { toValue: gesture.dx > 0 ? 480 : -480, duration: 160, useNativeDriver: true }).start(
-            () => dispatch(command as never),
+            () => (stands() ? dispatch(command as never) : tx.setValue(0)),
           );
         },
         onPanResponderTerminate: () => Animated.spring(tx, { toValue: 0, useNativeDriver: true }).start(),
@@ -647,7 +671,12 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
       <Text style={styles.hint}>{str(card, 'hint')}</Text>
       {readAll !== null ? (
         <View style={styles.readAll}>
-          <FilledButton icon="checks" label={str(readAll, 'label')} onPress={() => dispatch(readAll.command as never)} />
+          <FilledButton
+            key={all.key}
+            icon="checks"
+            label={str(readAll, 'label')}
+            onPress={all.press(() => dispatch(readAll.command as never))}
+          />
         </View>
       ) : null}
     </View>
