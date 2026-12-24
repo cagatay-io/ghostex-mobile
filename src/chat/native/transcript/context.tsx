@@ -209,7 +209,10 @@ export function NativeChatUiProvider({
   return (
     <UiContext.Provider value={value}>
       <ChatShownContext.Provider value={shown}>
-        <ChatInViewContext.Provider value={inView}>{children}</ChatInViewContext.Provider>
+        <ChatInViewContext.Provider value={inView}>
+          {/* For the pictures of the cards and sheets beside the transcript (an answer's tiles). */}
+          <ChatImagesProvider value={chat.state?.images ?? NO_IMAGES}>{children}</ChatImagesProvider>
+        </ChatInViewContext.Provider>
       </ChatShownContext.Provider>
     </UiContext.Provider>
   );
@@ -705,6 +708,7 @@ export function useRowDetails(): { [key: string]: Json } {
 /** Loaded image bytes by machine path. */
 const ImagesContext = createContext<RustChatImages>({});
 export type RustChatImages = NonNullable<RustChat['state']>['images'];
+const NO_IMAGES: RustChatImages = {};
 export const ChatImagesProvider = ImagesContext.Provider;
 export function useChatImages(): RustChatImages {
   return useContext(ImagesContext);

@@ -77,6 +77,7 @@ import {
   type ProjectContext,
   type SessionContext,
 } from './session-actions';
+import { noteStarted } from './unified-list-store';
 
 type SessionsNavigation = NativeStackScreenProps<RootStackParamList, 'Sessions'>['navigation'];
 
@@ -444,6 +445,10 @@ export function useSessionsScreenActions({
         keepOverlay?: boolean;
         stillOpen?: () => boolean;
         createdSessionIdOf?: (reason: string) => string | null;
+        /** The session exists and opens next. */
+        onCreated?: (sessionId: string) => void;
+        /** The agent is not installed there: the asking form says so itself, instead of the notice card. */
+        onMissingAgent?: (agentName: string) => void;
       },
     ): Promise<CreationRefusal | null> => {
       const keepOverlay = options?.keepOverlay === true;
@@ -455,6 +460,7 @@ export function useSessionsScreenActions({
       const open = async (sessionId: string, launchOptions?: unknown): Promise<void> => {
         if (!chatLaunch) await refreshMachine(target);
         setProgress(null);
+        noteStarted(attachSessionKey(target.id, sessionId));
         await attachCreated(target, sessionId, chatLaunch, { launchOptions });
         if (chatLaunch)
           void refreshMachine(target).catch((error: unknown) => {
@@ -468,7 +474,9 @@ export function useSessionsScreenActions({
         const missingAgent = parseAgentNotInstalled(error);
         if (missingAgent !== null) {
           setProgress(null);
-          if (!keepOverlay || stillOpen()) {
+          if (options?.onMissingAgent !== undefined) {
+            options.onMissingAgent(missingAgent.agentName);
+          } else if (!keepOverlay || stillOpen()) {
             setOverlay(NONE);
             showMissingAgentNotice(target.id, missingAgent.agentName);
           }
@@ -504,6 +512,7 @@ export function useSessionsScreenActions({
         const sessionId = createdSessionId(result);
         if (sessionId !== null) {
           if (!isDemoMachine(target)) recordOnboardingStep('first_session', target);
+          options?.onCreated?.(sessionId);
           await open(sessionId, createdLaunchOptions(result.json));
         } else {
           if (!chatLaunch) await refreshMachine(target);
