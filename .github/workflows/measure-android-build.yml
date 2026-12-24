@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 120
     env:
       # maddada/Ghostex, the commit whose release scripts, Go bridge and chat core are used.
-      GHOSTEX_REF: 28505efb3ed95e2cad1db5fc80f21c59fda01bf1
+      GHOSTEX_REF: 4b0e0b8703d4a58ea1d4da269baa561d45d867de
       # The app commit to build: the pushed one. For a comparison, name an earlier commit of this branch's history.
       APP_REF: ${{ github.sha }}
       HALF: ${{ matrix.half }}
