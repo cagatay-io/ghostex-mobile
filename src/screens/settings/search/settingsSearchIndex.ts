@@ -1239,14 +1239,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'coordinators',
-    section: 'settings:coordinators:low-usage',
-    group: 'When usage runs low',
-    title: 'Keep every account under',
-    description: 'A new thread never starts on an account that has used this much of its weekly limit.',
-    catalog: 'coordinatorWeeklyCap',
-  },
-  {
-    page: 'coordinators',
     section: 'settings:coordinators:computers',
     title: 'Where threads run',
     description: 'Computers a coordinator may start threads on.',
@@ -1714,6 +1706,16 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
       'Hide account emails and names, computer hosts and user names, keys, IPs, pairing codes, Find results, terminals, and non-local web previews while streaming or recording.',
     catalog: 'screenshotMode',
     keywords: ['broadcast', 'screenshot', 'screenshotMode', 'stream', 'record', 'recording', 'mirror', 'mask', 'hide', 'privacy'],
+  },
+  {
+    page: 'privacy',
+    section: 'settings:privacy:broadcast',
+    group: 'Broadcast mode',
+    title: 'Turn on Broadcast mode automatically',
+    description:
+      "Broadcast mode turns on while this phone records or mirrors its screen, or Ghostex shares a computer's screen. It turns off again when that stops.",
+    catalog: 'broadcastAutoOn',
+    keywords: ['broadcast', 'automatic', 'auto', 'record', 'recording', 'mirror', 'remote screen', 'privacy'],
   },
   {
     page: 'privacy',
