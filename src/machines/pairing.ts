@@ -350,21 +350,16 @@ async function waitForApproval(
   }
 }
 
-/**
- * The saved machine for the computer behind `address`, if any (either an existing Easy Connect
- * record to re-pair, or a Tailscale/SSH record to attach Easy Connect to as its fallback route,
- * issue #722). Two records mean duplicate entries and two tunnels to one computer, which break each
- * other (CDXC:RemotePairing 2026-11-05 in computerIdentity.ts).
- */
-async function savedMachineForComputer(address: string, answered: unknown): Promise<string | null> {
+/** What the phone holds to tell which saved computer an address belongs to (computerIdentity.ts). */
+async function savedComputerKeys() {
   const { machines } = useMachinesStore.getState();
   const candidates = machines.filter((machine) => machine.transport !== 'demo');
   const tokens = new Map<string, string | null>(
     await Promise.all(
-      candidates.map(async (machine) => [
-        machine.id,
-        machine.transport === 'tailcat' ? await getTailcatToken(machine.id) : null,
-      ] as const),
+      candidates.map(
+        async (machine) =>
+          [machine.id, machine.transport === 'tailcat' ? await getTailcatToken(machine.id) : null] as const,
+      ),
     ),
   );
   // A computer's second address has its own server key, so a record saved with another address
@@ -386,6 +381,35 @@ async function savedMachineForComputer(address: string, answered: unknown): Prom
   // Since 11.3.0 the code carries the computer's pairing door, a key of its own: a record is
   // found by it only under `machineToPairAgain`'s two-way rule (computerIdentity.ts).
   const proven = await loadProvenServerKeys((id) => scopes.get(id) ?? null);
+  return { candidates, tokens, lists, proven };
+}
+
+/**
+ * Whether the phone is already paired with the computer behind `address`, told before anything is sent to it: a saved
+ * computer (`rePairMachineId` when this pairing replaces that one) was reached at that address or listed it itself.
+ */
+export async function alreadyPairedWith(address: string, rePairMachineId: string | null): Promise<boolean> {
+  const scannedKey = tailcatServerKey(address);
+  if (scannedKey === null) return false;
+  const { candidates, tokens, lists, proven } = await savedComputerKeys();
+  return candidates.some(
+    (machine) =>
+      (rePairMachineId === null || machine.id === rePairMachineId) &&
+      ((proven[machine.id] ?? []).includes(scannedKey) ||
+        [tokens.get(machine.id) ?? null, ...(lists.get(machine.id) ?? [])].some(
+          (saved) => saved !== null && tailcatServerKey(saved) === scannedKey,
+        )),
+  );
+}
+
+/**
+ * The saved machine for the computer behind `address`, if any (either an existing Easy Connect
+ * record to re-pair, or a Tailscale/SSH record to attach Easy Connect to as its fallback route,
+ * issue #722). Two records mean duplicate entries and two tunnels to one computer, which break each
+ * other (CDXC:RemotePairing 2026-11-05 in computerIdentity.ts).
+ */
+async function savedMachineForComputer(address: string, answered: unknown): Promise<string | null> {
+  const { candidates, tokens, lists, proven } = await savedComputerKeys();
   return (
     machineToPairAgain(
       candidates,
@@ -412,6 +436,7 @@ async function saveEasyConnectMachine(
   code: EasyConnectCode,
   registration: PairDeviceResponse,
   requestedRePairId: string | null,
+  syncsSettings: boolean | undefined,
 ): Promise<MachineRecord> {
   const rePairMachineId =
     requestedRePairId ?? (await savedMachineForComputer(code.address, registration.easyConnectAddresses));
@@ -438,6 +463,7 @@ async function saveEasyConnectMachine(
     pairedAt: new Date().toISOString(),
     computerName: registration.computerName,
     gxserverPort: code.port,
+    syncsSettings,
   };
   const result =
     rePairMachineId === null ? await store.addMachine(input) : await store.updateMachine(rePairMachineId, input);
@@ -464,6 +490,8 @@ export async function pairEasyConnect(
   code: EasyConnectCode,
   options: {
     rePairMachineId?: string;
+    /** The answer to "Sync settings with this computer?"; absent when it wasn't asked (`alreadyPairedWith`). */
+    syncsSettings?: boolean;
     /** The phone is Pending: show these words until the owner decides. */
     onPending?: (pending: PairingPending) => void;
     /** Stops waiting (the person left the screen or tapped Cancel). */
@@ -580,11 +608,14 @@ export async function pairEasyConnect(
         await forgetEasyConnectLinkKey(matched.id);
         await GhostexNative.resetHostKey(tailcatSyntheticHost(matched.id), matched.port);
         if (matched.disabled === true) useMachinesStore.getState().setMachineDisabled(matched.id, false);
+        if (options.syncsSettings !== undefined) {
+          useMachinesStore.getState().setMachineSyncsSettings(matched.id, options.syncsSettings);
+        }
         const updated =
           useMachinesStore.getState().machines.find((entry) => entry.id === matched.id) ?? matched;
         return { ok: true, machine: updated };
       }
-      const machine = await saveEasyConnectMachine(code, registration, matchedId);
+      const machine = await saveEasyConnectMachine(code, registration, matchedId, options.syncsSettings);
       await Promise.all([
         setSshKey(machine.id, key.privateKey),
         setPublicKey(machine.id, key.publicKey),
