@@ -221,7 +221,7 @@ export type DeepLinkDeps = {
    * Saves this tab's Terminal View from now on, for a terminal link (`view=terminal`) whose attach succeeded, and ends a
    * Chat View the Chat/Terminal toggle showed for it.
    */
-  saveTerminalView(sessionKey: string): void;
+  saveTerminalView?(sessionKey: string): void;
   /**
    * Attaches the session's terminal and selects its tab. `current`, when the link opens a tapped notification, is
    * that opening's check: an attach that waited for an opening under way selects nothing once it fails.
@@ -362,7 +362,7 @@ function openSession(
       // A terminal link's Terminal View is saved only after a successful attach of an opening still current among every
       // entry path's (a link from outside the app has no `current`): a timed-out tab is held, nothing saved, and a newer
       // opening is the person's newer choice.
-      if (!timedOut && link.view === 'terminal' && opening()) deps.saveTerminalView(sessionKey);
+      if (!timedOut && link.view === 'terminal' && opening()) deps.saveTerminalView?.(sessionKey);
       // On a cold start the summary may only have arrived during the attach.
       deps.revealWorkspace(link.machineId, link.sessionId);
       // A question's Chat View only after a successful attach: a timed-out tab stays on its terminal's failure and
