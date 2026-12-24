@@ -92,6 +92,7 @@ export default function WaitingPage({ target, page: { id, url }, onClose }: Wait
       chat={chat}
       machine={target.machine}
       page={page}
+      sentFrom={{ projectId: target.projectId, sessionId: target.sessionId }}
       starredPages={chat.state?.document?.starredPages ?? []}
       inChat={false}
       onClose={onClose}
