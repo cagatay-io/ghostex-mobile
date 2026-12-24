@@ -12,6 +12,7 @@
  * SEE-ALSO: apps/desktop/src/app/native_chat/notice.rs, packages/gx-chat-core/src/questions/notice_tone.rs
  */
 
+import { chatNoteWords } from '../../../copy/chatNotes';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
@@ -203,12 +204,15 @@ export function NoticeCard({
       />,
     );
   }
+  // The spans are for the words as they were sent, so a translated text is drawn without them.
+  const noticeTitle = chatNoteWords(str(notice, 'title'));
   if (!collapsed && !panel && approval === null && typeof notice.detail === 'string') {
+    const detail = chatNoteWords(notice.detail);
     body.push(
       <ApprovalSpansText
         key="detail"
-        display={notice.detailDisplay}
-        fallback={notice.detail}
+        display={detail === notice.detail ? notice.detailDisplay : undefined}
+        fallback={detail}
         style={cardText.prose}
       />,
     );
@@ -630,7 +634,7 @@ export function NoticeCard({
       title={
         approval !== null
           ? str(approval, 'title')
-          : (panel && str(obj(dialog?.presentation), 'title')) || str(notice, 'title')
+          : (panel && str(obj(dialog?.presentation), 'title')) || noticeTitle
       }
       // The spans belong to the title that is drawn: a panel's own title is not the notice's.
       titleDisplay={
@@ -638,7 +642,9 @@ export function NoticeCard({
           ? approval.titleDisplay
           : panel && str(obj(dialog?.presentation), 'title').length > 0
             ? undefined
-            : notice.titleDisplay
+            : noticeTitle === str(notice, 'title')
+              ? notice.titleDisplay
+              : undefined
       }
       detail={approval !== null ? str(approval, 'source') : undefined}
       detailDisplay={approval !== null ? approval.sourceDisplay : undefined}
