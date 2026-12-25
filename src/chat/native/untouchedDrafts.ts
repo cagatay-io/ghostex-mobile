@@ -5,7 +5,7 @@
  */
 
 import type { MachineConnectionTarget } from '../../machines/credentials';
-import { letGoOfKeyboard } from '../../components/common/keyboard/letGoOfKeyboard';
+import { chatBoxHasKeyboard, letGoOfKeyboard } from '../../components/common/keyboard/letGoOfKeyboard';
 import { sessionChatRpc } from '../rust/transport';
 
 export type UntouchedDraft = {
@@ -35,8 +35,8 @@ export function dismissUntouchedDraft(sessionKey: string, closeTab: (key: string
     finish: true,
     moved: true,
   }).catch(() => undefined);
-  // A new chat has the keyboard as it opens.
-  void letGoOfKeyboard()
+  // A new chat has the keyboard as it opens. The next one's starting screen may have it by now: that keeps it.
+  void (chatBoxHasKeyboard(sessionKey) ? letGoOfKeyboard() : Promise.resolve())
     .then(() => closeTab(sessionKey))
     .catch(() => undefined);
 }

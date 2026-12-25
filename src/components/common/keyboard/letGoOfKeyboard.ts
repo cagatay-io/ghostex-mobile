@@ -12,6 +12,19 @@ import { Keyboard, Platform, TextInput } from 'react-native';
 /** A hardware keyboard, or none up, is never told closed. */
 const WAIT_MS = 600;
 
+let chatBox: { sessionKey: string; field: ReturnType<typeof TextInput.State.currentlyFocusedInput> } | null = null;
+
+/** This chat's message box got the focus. */
+export function chatBoxFocused(sessionKey: string): void {
+  chatBox = { sessionKey, field: TextInput.State.currentlyFocusedInput() };
+}
+
+/** Whether this chat's message box is the field being typed in, not another chat's or the next screen's. */
+export function chatBoxHasKeyboard(sessionKey: string): boolean {
+  const field = TextInput.State.currentlyFocusedInput();
+  return field != null && chatBox?.sessionKey === sessionKey && chatBox.field === field;
+}
+
 export async function letGoOfKeyboard(): Promise<void> {
   const field = TextInput.State.currentlyFocusedInput();
   if (Platform.OS !== 'android' || field == null) return;
