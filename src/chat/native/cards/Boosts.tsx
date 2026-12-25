@@ -68,6 +68,8 @@ function boostGlyph(iconPath: string): GlyphName {
     case 'circle-dot':
     case 'rocket':
     case 'switch-horizontal':
+    case 'cloud':
+    case 'moon':
       return name;
     case 'device-desktop':
       return 'device-desktop';
