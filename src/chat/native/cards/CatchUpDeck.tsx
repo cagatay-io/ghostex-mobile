@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { visualPageAddress } from '../../../webPreview/machineLinks';
+import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme, PROSE_SIZE } from '../transcript/theme';
 import { Glyph } from './icons';
 import { PageArtBackdropView } from './PageArtBackdropView';
@@ -29,8 +30,7 @@ const SMALL_HEIGHT = 168;
 const HEAD_HEIGHT = 46;
 const nowhere = () => undefined;
 
-/** The light layer that lifts a card off the background, and a quieter one under a page. */
-const cardWash = (light: boolean) => (light ? 'rgba(255,255,255,0.62)' : 'rgba(255,255,255,0.075)');
+/** The light layer that lifts a page's card off the background. */
 const pageWash = (light: boolean) => (light ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.034)');
 
 /** Catch up's background, the one a Live page's own sheet has. `onSize` tells its size. */
@@ -87,9 +87,11 @@ export function DeckCard({ left, children }: { left: number; children: ReactNode
   const P = useTranscriptTheme();
   const styles = useStyles();
   const arrive = useArrive();
+  // The Inbox's own fill, your sent messages' (`glassFills.ts`).
+  const fill = useChatGlassFills(P).userBubble;
   return (
     <Animated.View style={arrive}>
-      <View style={[styles.card, { backgroundColor: cardWash(P.light) }]}>{children}</View>
+      <View style={[styles.card, { backgroundColor: fill }]}>{children}</View>
       <Behind left={left} />
     </Animated.View>
   );
@@ -254,8 +256,6 @@ const useStyles = themedStyles((P) => ({
     paddingTop: 18,
     paddingBottom: 20,
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: P.ink(P.light ? 0.12 : 0.1),
   },
   behind: {
     height: 9,

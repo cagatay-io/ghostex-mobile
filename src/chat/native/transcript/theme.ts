@@ -424,6 +424,12 @@ function chatSurfaces(roles: ChatRoles, background: string, menu: string): Pick<
   };
 }
 
+/** How solid a role's colour is, 0 to 1; 1 without one. */
+function cssAlpha(color: string | null): number {
+  const alpha = /^rgba\([^)]*,\s*([\d.]+)\s*\)$/u.exec(color ?? '')?.[1];
+  return alpha === undefined ? 1 : Number(alpha);
+}
+
 /** What the chat's colours read from the settings. */
 type ChatThemeSettings = ThemeColourSettings & {
   sidebarTheme: SidebarThemeSetting;
@@ -547,7 +553,10 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
       ...roles,
       ...surfaces,
       userBubbleGlass: roleCss(activeRoles.userMessage) ?? surfaces.userBubble,
-      composerGlass: roleCss(activeRoles.chatBox) ?? surfaces.composerBackground,
+      // A theme that names no chat box colour: as see-through as your messages, or the box alone would be solid.
+      composerGlass:
+        roleCss(activeRoles.chatBox) ??
+        colorWithOpacity(surfaces.composerBackground, cssAlpha(roleCss(activeRoles.userMessage)) * 100),
       foreground,
       accent,
       send,
