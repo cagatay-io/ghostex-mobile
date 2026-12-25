@@ -1,5 +1,6 @@
 /** Settings › Agents › one agent: the session mode of its new chats, and when its long chats are compacted. */
 
+import { SUGGESTED_PROMPTS_ON_PHONE } from '../../chat/native/cards/suggestedPromptsOnPhone';
 import { useSettingsComputer } from '../../settings/settingsComputer';
 import {
   modeForFamily,
@@ -73,7 +74,8 @@ export default function AgentPage({ family }: { family: NativeModeFamily }) {
       ) : null}
       {/* CDXC:SessionChat 2026-12-03 DECISION in server/src/agents/claude_prompt_suggestions.rs (Q5936): on by default,
           and Ghostex's value wins over Claude Code's own setting. The pill's Disable suggested prompts saves the same key
-          (chat/native/cards/SuggestedPromptPill.tsx). */}
+          (chat/native/cards/SuggestedPromptPill.tsx). While the phone shows no pill (suggestedPromptsOnPhone.ts) the row
+          stays, because it still sets the chats on the computer and in the browser, and its words say so. */}
       {family === 'claude' && compaction !== null && compaction.claudePromptSuggestions !== null ? (
         <SettingsSection name="settings:agent:suggestions">
           <SectionHeader title="In the chat" />
@@ -81,7 +83,9 @@ export default function AgentPage({ family }: { family: NativeModeFamily }) {
             <ToggleRow
               label="Suggested prompts"
               help={[
-                'After each reply in a Native Claude chat, Claude guesses your next message and shows it above the chat box. Tap it to use it, or swipe it away.',
+                SUGGESTED_PROMPTS_ON_PHONE
+                  ? 'After each reply in a Native Claude chat, Claude guesses your next message and shows it above the chat box. Tap it to use it, or swipe it away.'
+                  : "For chats on your computer and in the browser: after each reply, the empty chat box shows Claude's guess at your next message. This phone doesn't show it.",
                 'Turning it on applies to Claude sessions started or resumed after that.',
               ]}
               value={compaction.claudePromptSuggestions}
