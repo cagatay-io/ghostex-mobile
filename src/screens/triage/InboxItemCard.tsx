@@ -1,7 +1,7 @@
 /**
  * One Inbox item on the card above the Sessions screen's bottom bar (`TriageDock.tsx`): its project and chat, what it
  * says and the answers its computer offers for it, which wait out their Undo there (`inbox/store.ts`). Its head opens
- * the item in its chat.
+ * the item in its chat; its ✕ dismisses it on every device.
  *
  * A tap answers the item that stood on the card when the finger came down (`AnswerButton`), and only once it has stood
  * in front for a moment (`ANSWER_ARM_MS`), so a card that slides in under the finger takes none.
@@ -19,6 +19,7 @@ import { useSidebarInk } from '../../components/sessions/rows';
 import { InboxCopy, TriageCopy } from '../../copy';
 import type { InboxAnswer, InboxItem, InboxProject } from '../../inbox/list';
 import { inboxMark } from '../../inbox/mark';
+import { menuAnswer } from '../../inbox/menu';
 import { openInboxChat, openInboxItem } from '../../inbox/open';
 import { answerInboxItem } from '../../inbox/store';
 import { machineNameById } from '../../machines/store';
@@ -38,6 +39,7 @@ export default function InboxItemCard({
   project,
   item,
   nowMs,
+  front,
   onOpenPage,
   appearance,
   heading,
@@ -45,6 +47,7 @@ export default function InboxItemCard({
   onAction,
   maxHeight,
   onScrolls,
+  onAtTop,
   onHeadHeight,
 }: CardShellProps & {
   project: InboxProject;
@@ -76,9 +79,9 @@ export default function InboxItemCard({
   /** What the card asks and since when, read when a tap happens. */
   const stands = useRef({ offer: '', since: 0 });
   useLayoutEffect(() => {
-    // No visible jump: it only notes when this frame's item came to the front.
-    if (stands.current.offer !== offer) stands.current = { offer, since: Date.now() };
-  }, [offer]);
+    // No visible jump: it only notes when this frame's item came to the front. Folded away it takes no tap.
+    stands.current = { offer: front ? offer : '', since: Date.now() };
+  }, [front, offer]);
   const takes = (): boolean => stands.current.offer === offer && Date.now() - stands.current.since >= ANSWER_ARM_MS;
 
   const mark = inboxMark(item, ink.light);
@@ -103,6 +106,12 @@ export default function InboxItemCard({
           ? []
           : [{ label: InboxCopy.read, tone: 'primary', command: item.read }]
         : (item.answers ?? []);
+  // An approval has no dismissal: it is answered, or it waits.
+  const dismissal = item.kind === 'approval' || item.busy ? null : dismissalOf(item);
+  const dismiss = (): void => {
+    if (dismissal === null || !takes()) return;
+    void answerInboxItem(project, item, dismissal.command(item), `${dismissal.label}: ${title}`);
+  };
   const openPage = (): void => {
     const machine = useMachinesStore.getState().machines.find((entry) => entry.id === project.machineId);
     if (machine === undefined || item.page === null) return;
@@ -126,6 +135,8 @@ export default function InboxItemCard({
       label={title}
       maxHeight={maxHeight}
       onScrolls={onScrolls}
+      onAtTop={onAtTop}
+      front={front}
       onHeadHeight={onHeadHeight}
       head={
         <>
@@ -154,6 +165,18 @@ export default function InboxItemCard({
           <Glyph name={mark.name} size={18} color={mark.color} />
         </View>
         <Text style={[styles.titleText, { color: appearance.foreground }]}>{title}</Text>
+        {dismissal !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={InboxCopy.dismissLabel(title)}
+            testID="inbox-card-dismiss"
+            hitSlop={{ top: 6, bottom: 12, left: 8, right: 14 }}
+            onPress={dismiss}
+            style={({ pressed }) => [styles.dismiss, pressed ? { backgroundColor: appearance.cardActive } : null]}
+          >
+            <Glyph name="x" size={18} color={appearance.muted} />
+          </Pressable>
+        ) : null}
       </View>
       {item.detail.length > 0 ? (
         <Text numberOfLines={4} style={[styles.detail, { color: appearance.muted }]}>
@@ -220,6 +243,15 @@ export default function InboxItemCard({
   );
 }
 
+/**
+ * What the ✕ does: the item leaves the Inbox on every device without an answer, as its menu's Dismiss does (`inbox/menu.ts`).
+ * Finished work has its Seen button for that.
+ */
+function dismissalOf(item: InboxItem): ReturnType<typeof menuAnswer> {
+  if (item.review !== null) return item.read === null ? null : menuAnswer('seen', item);
+  return item.finished || item.dismiss === null ? null : menuAnswer('dismiss', item);
+}
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 14 },
   place: { flex: 1, minWidth: 0, fontSize: 13 },
@@ -228,6 +260,15 @@ const styles = StyleSheet.create({
   title: { flexDirection: 'row', gap: 9 },
   mark: { height: 20, justifyContent: 'center' },
   titleText: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  dismiss: {
+    width: 32,
+    height: 32,
+    marginVertical: -6,
+    marginRight: -7,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   detail: { fontSize: 13, lineHeight: 18 },
   row: { flexDirection: 'row', gap: 8 },
   column: { gap: 6 },

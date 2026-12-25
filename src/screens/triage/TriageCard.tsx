@@ -59,6 +59,8 @@ const APPROVAL_HUE = toneLook('approval', false).hue ?? SetupPalette.WARN;
 
 /** What the dock gives every card. */
 export type CardShellProps = {
+  /** Whether this card is the one in sight; no other takes a tap. */
+  front: boolean;
   appearance: SidebarAppearance;
   /** The line at its top: the Inbox, which card this is, See all. */
   heading: ReactNode;
@@ -67,14 +69,13 @@ export type CardShellProps = {
   onAction: (name: string) => void;
   /** The tallest the card may stand; its body scrolls past that. */
   maxHeight: number;
-  /** The head's height and whether the body scrolls, for the swipe down (`TriageDock.tsx`). */
+  /** The head's height, whether the body scrolls and whether it stands at its top, for the swipe down (`TriageDock.tsx`). */
   onScrolls: (scrolls: boolean) => void;
+  onAtTop: (atTop: boolean) => void;
   onHeadHeight: (height: number) => void;
 };
 
 export type TriageCardProps = CardShellProps & {
-  /** Whether this card is the one in sight; the others stay mounted and take no tap. */
-  front: boolean;
   /** The session's computer, named while the phone has several; else empty. */
   computer: string;
   session: GhostexSession;
@@ -126,6 +127,7 @@ export default function TriageCard({
   onAction,
   maxHeight,
   onScrolls,
+  onAtTop,
   onHeadHeight,
 }: TriageCardProps) {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -221,6 +223,7 @@ export default function TriageCard({
       front={front}
       maxHeight={maxHeight}
       onScrolls={onScrolls}
+      onAtTop={onAtTop}
       onHeadHeight={onHeadHeight}
       head={
         <>
@@ -407,9 +410,10 @@ export function CardBody({
   foot = null,
   maxHeight,
   onScrolls,
+  onAtTop,
   onHeadHeight,
   children,
-}: Pick<CardShellProps, 'maxHeight' | 'onScrolls' | 'onHeadHeight'> & {
+}: Pick<CardShellProps, 'maxHeight' | 'onScrolls' | 'onAtTop' | 'onHeadHeight'> & {
   label: string;
   front?: boolean;
   head: ReactNode;
@@ -417,6 +421,7 @@ export function CardBody({
   children: ReactNode;
 }) {
   const frame = useRef({ content: 0, room: 0 });
+  const top = useRef(true);
   const [scrolls, setScrolls] = useState(false);
   const measured = (part: Partial<{ content: number; room: number }>): void => {
     Object.assign(frame.current, part);
@@ -424,14 +429,23 @@ export function CardBody({
     if (room > 0) setScrolls(content > room + 1);
   };
   useEffect(() => {
-    if (front) onScrolls(scrolls);
-  }, [front, scrolls, onScrolls]);
+    if (!front) return;
+    onScrolls(scrolls);
+    onAtTop(top.current);
+  }, [front, scrolls, onScrolls, onAtTop]);
   return (
     <View accessibilityLabel={label} style={{ maxHeight }}>
       <View onLayout={(event) => onHeadHeight(event.nativeEvent.layout.height)}>{head}</View>
       <ScrollView
         scrollEnabled={scrolls}
         bounces={false}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          const atTop = event.nativeEvent.contentOffset.y <= 0;
+          if (atTop === top.current) return;
+          top.current = atTop;
+          if (front) onAtTop(atTop);
+        }}
         style={styles.bodyArea}
         contentContainerStyle={styles.body}
         onLayout={(event) => measured({ room: event.nativeEvent.layout.height })}
