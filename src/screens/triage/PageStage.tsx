@@ -46,6 +46,8 @@ const PAGE_COMES = [0.3, 0.65];
 const TITLE_GOES = [0.96, 0.98];
 /** One of several lines, or in other words than the bar's, goes on the way. */
 const LONG_TITLE_GOES = [0.35, 0.6];
+/** A page that could not be opened has none: the card's stays in its place. */
+const TITLE_STAYS = [2, 3];
 /** Reduce motion: the page fades in where it is. */
 const FADE = { duration: 160, reduceMotion: ReduceMotion.Never };
 /**
@@ -224,7 +226,8 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title]);
   const travels = title !== null;
-  const goes = title !== null && (title.lines > 1 || title.text !== inBar) ? LONG_TITLE_GOES : TITLE_GOES;
+  const long = title !== null && title.lines > 1;
+  const goes = inBar === '' && !long ? TITLE_STAYS : long || title?.text !== inBar ? LONG_TITLE_GOES : TITLE_GOES;
   const barTitle = useAnimatedStyle(() => {
     const rest = travels ? 1 - Math.min(1, Math.max(0, way.value)) : 0;
     return {
