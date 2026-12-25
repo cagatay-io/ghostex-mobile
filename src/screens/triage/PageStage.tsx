@@ -44,7 +44,7 @@ const OVER_CARD = [0, 0.08];
 const PAGE_COMES = [0.3, 0.65];
 /** Its letters are not as heavy as the bar's, so the two are swapped only once they lie on each other. */
 const TITLE_GOES = [0.96, 0.98];
-/** One of several lines has no place in the bar: it goes on the way. */
+/** One of several lines, or in other words than the bar's, goes on the way. */
 const LONG_TITLE_GOES = [0.35, 0.6];
 /** Reduce motion: the page fades in where it is. */
 const FADE = { duration: 160, reduceMotion: ReduceMotion.Never };
@@ -83,6 +83,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   const safe = useModalSafeArea().page;
   const still = useReducedMotion();
   const [ready, setReady] = useState(false);
+  const [inBar, setInBar] = useState('');
   const latest = useRef(staged);
   latest.current = staged;
 
@@ -223,7 +224,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title]);
   const travels = title !== null;
-  const goes = title !== null && title.lines > 1 ? LONG_TITLE_GOES : TITLE_GOES;
+  const goes = title !== null && (title.lines > 1 || title.text !== inBar) ? LONG_TITLE_GOES : TITLE_GOES;
   const barTitle = useAnimatedStyle(() => {
     const rest = travels ? 1 - Math.min(1, Math.max(0, way.value)) : 0;
     return {
@@ -307,7 +308,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   });
 
   const place = useMemo<PageStagePlace>(
-    () => ({ held: phase === 'held', shown: phase === 'open', onReady, paints, onPainted: starts, leave: leaves, onSpent, close, art, comes, title: barTitle }),
+    () => ({ held: phase === 'held', shown: phase === 'open', onReady, paints, onPainted: starts, leave: leaves, onTitle: setInBar, onSpent, close, art, comes, title: barTitle }),
     [phase, onReady, paints, starts, leaves, onSpent, art, comes, barTitle],
   );
   const { default: WaitingPage } = require('./WaitingPage') as typeof WaitingPageModule;

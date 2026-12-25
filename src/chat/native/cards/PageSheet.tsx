@@ -256,6 +256,8 @@ export type PageStagePlace = {
   onPainted: () => void;
   /** Starts the way back; `onClose` says that the page may go once that ended. */
   leave: () => void;
+  /** The title its bar shows. */
+  onTitle: (title: string) => void;
   /** It closed itself, as it does once its answers are sent: it is not kept for another look. */
   onSpent: () => void;
   /** The page's own way to close, for a drag. */
@@ -774,6 +776,8 @@ export function PageSheet({
     return () => back.remove();
   }, [shown]);
 
+  const onTitle = stage?.onTitle;
+  useEffect(() => onTitle?.(title), [onTitle, title]);
   const paints = stage?.paints === true;
   const onPainted = stage?.onPainted;
   const painted = useRef<(() => void) | null>(null);
