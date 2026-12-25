@@ -2319,13 +2319,46 @@ export const InboxCopy = localized({
   /** On the card above the bottom bar. */
   seeAll: 'See all',
   seeAllLabel: 'See the whole Inbox',
-  summary: (pings: number, finished: number, review: number) =>
-    [pings > 0 ? plural(pings, 'needs you', 'need you') : '', review > 0 ? `${review} to review` : '', finished > 0 ? `${finished} finished` : '']
+  summary: (pings: number, review: number, suggestions: number) =>
+    [
+      pings > 0 ? plural(pings, 'needs you', 'need you') : '',
+      review > 0 ? `${review} to review` : '',
+      suggestions > 0 ? plural(suggestions, 'suggestion', 'suggestions') : '',
+    ]
       .filter((part) => part.length > 0)
       .join(', '),
   projectLabel: (name: string, pings: number, finished: number, review: number) =>
     `${name}, ${plural(pings, 'needs you', 'need you')}, ${review > 0 ? `${review} to review, ` : ''}${finished} finished`,
   finished: (count: number) => `${count} finished`,
+  /** The line that offers what is finished once the main Catch up has nothing left. */
+  finishedToSee: (count: number) => `${count} finished to look at`,
+  lookAtFinished: 'Look at them',
+  /** The Catch up of what is finished: its ▶ beside the Finished line. */
+  catchUpFinished: 'Go through what finished',
+  suggestions: 'Suggestions',
+  /** The ⋯ of the whole Inbox and of a project. */
+  allActions: 'More for the whole Inbox',
+  projectActions: (name: string) => `More for ${name}`,
+  /** The words of a section's button and of the rows of its ⋯ (`inbox/clearAll.ts`). */
+  clearAll: 'Clear all',
+  clearFinished: 'Clear All Finished',
+  readAllPings: 'Mark All Pings as Read',
+  approveAll: 'Approve All to Review',
+  readAllSuggestions: 'Mark all as read',
+  removeAnswers: 'Remove All Answers Not Sent',
+  removeAnswer: 'Remove',
+  finishedCleared: (count: number) => `${count} finished cleared`,
+  finishedNotCleared: (count: number) => `${count} finished could not be cleared`,
+  allApproved: (count: number) => `${count} approved`,
+  notApproved: (count: number) => (count === 1 ? '1 was not approved' : `${count} were not approved`),
+  suggestionsRead: (count: number) => plural(count, 'suggestion marked as read', 'suggestions marked as read'),
+  suggestionsNotRead: (count: number) =>
+    count === 1 ? '1 suggestion was not marked as read' : `${count} suggestions were not marked as read`,
+  answersRemoved: (count: number) => plural(count, 'answer removed', 'answers removed'),
+  answersNotRemoved: (count: number) =>
+    count === 1 ? '1 answer was not removed' : `${count} answers were not removed`,
+  pingsRead: (count: number) => plural(count, 'ping marked as read', 'pings marked as read'),
+  pingsNotRead: 'Pings not marked as read',
   snoozed: (count: number) => `${count} snoozed`,
   muted: (count: number) => plural(count, 'muted project', 'muted projects'),
   projects: 'Projects',
@@ -2369,7 +2402,13 @@ export const InboxCopy = localized({
   start: 'Start',
   justAPart: 'Or just a part',
   /** Catch up's parts (`inbox/run.ts`). */
-  part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
+  part: {
+    quick: 'Quick answers',
+    page: 'Pages that ask you',
+    suggestion: 'Suggestions',
+    review: 'To review',
+    finished: 'Finished',
+  },
   /** What an item is, over its title in Catch up. */
   /** A secret request's own buttons (`screens/inbox/SecretFoot.tsx`). */
   decline: 'Decline',
@@ -2382,6 +2421,7 @@ export const InboxCopy = localized({
     wait: 'Waiting',
     question: 'Question',
     page: 'Live page',
+    suggestion: 'Suggestion',
     review: 'To review',
     finished: 'Finished',
   },
@@ -2398,7 +2438,6 @@ export const InboxCopy = localized({
   send: 'Send',
   cancel: 'Cancel',
   copy: 'Copy',
-  readAll: 'Mark all seen',
   next: 'Next',
   elsewhere: 'This was answered somewhere else.',
   skip: (project: string) => `Skip ${project}`,
@@ -2408,6 +2447,7 @@ export const InboxCopy = localized({
   /** An item with nothing to tap in Catch up: a form of several questions. */
   answerInChat: 'Answer it there, then come back to go on',
   backToInbox: 'Back to the Inbox',
+  done: 'Done',
   goOn: 'Go on',
   caughtUp: "You're all caught up",
   openChat: 'Open Chat',

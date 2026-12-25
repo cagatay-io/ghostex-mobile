@@ -4,7 +4,7 @@
  * (`notifications/feedStream.ts`), and it is read again then and whenever that channel opens, so nothing here polls.
  *
  * An answer waits out its Undo on the computer, not here, so leaving the app never loses it;
- * Dismiss all is the exception (`dismissAll.ts`).
+ * what takes many items away at once is the exception (`takeMany.ts`).
  */
 
 import { useMemo } from 'react';
@@ -164,12 +164,17 @@ export async function keepChanging(machineId: string, params: unknown, wanted: (
 }
 
 /** A change to the list itself: what went wrong is only said. */
-async function update(machineId: string, params: unknown, failed: string): Promise<void> {
+async function update(machineId: string, params: unknown, failed: string): Promise<boolean> {
   const answer = await change(machineId, params);
-  if (answer.ok) return;
+  if (answer.ok) return true;
   void refreshInbox(machineId);
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: failed });
+  return false;
 }
+
+/** Marks every ping of a project read: they stay in the list and no longer count. */
+export const markPingsRead = (project: InboxProject): Promise<boolean> =>
+  update(project.machineId, { op: 'markPingsRead', projectId: project.projectId }, InboxCopy.pingsNotRead);
 
 export function muteInboxProject(project: InboxProject, muted: boolean): void {
   void update(project.machineId, { op: 'mute', projectId: project.projectId, muted }, InboxCopy.choiceNotSaved);

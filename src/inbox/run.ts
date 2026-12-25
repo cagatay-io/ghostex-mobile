@@ -5,13 +5,20 @@
  * CDXC:Inbox 2026-12-24 SEE-ALSO: the user's decisions ("Beside the list", "Stopped agents first", "just call it
  * Urgent") and the same rules are in the main repo's packages/gx-core/src/inbox_run.rs (the computer's copy). The two
  * change together.
+ *
+ * There are two of them, each with its own count: the main one over everything that asks something (what an agent has
+ * stopped for, the suggestions, then project by project the pings and what waits for a review), and a quieter one over
+ * only what is finished (`InboxRunKind`).
  */
 
 import { inboxItemKey, itemsOf, secretsFirst, type InboxItem, type InboxList, type InboxProject } from './list';
 
 /** What an item asks for, and the parts the start offers alone. */
-export type InboxPart = 'quick' | 'page' | 'review' | 'finished';
-export const INBOX_PARTS: readonly InboxPart[] = ['quick', 'page', 'review', 'finished'];
+export type InboxPart = 'quick' | 'page' | 'suggestion' | 'review' | 'finished';
+export const INBOX_PARTS: readonly InboxPart[] = ['quick', 'page', 'suggestion', 'review', 'finished'];
+
+/** Which Catch up it is: the main one, or the one over what is finished. */
+export type InboxRunKind = 'main' | 'finished';
 
 /** What became of an item in this run; every one but `later` takes it out of the Inbox. */
 export type InboxMark = 'answered' | 'approved' | 'read' | 'snoozed' | 'notNeeded' | 'later';
@@ -40,11 +47,15 @@ export type InboxRunEntry = {
   returning: boolean;
 };
 
-/** What is on screen: one item, or everything finished in a project as one list. */
-export type InboxStepId = { item: string } | { finished: string };
+/** What is on screen. */
+export type InboxStepId = { item: string };
 
-/** The Urgent group (no project), or a project. */
-export type InboxRunSection = { project: InboxRunProject | null; entries: InboxRunEntry[] };
+/** The Urgent group and the suggestions, which are every project's, or a project. */
+export type InboxRunSection = {
+  group: 'urgent' | 'suggestions' | 'project';
+  project: InboxRunProject | null;
+  entries: InboxRunEntry[];
+};
 
 /** How a section's head reads while the run is on; `done` with its words ("Done", "Later", "2 for later"). */
 export type InboxSectionState = { kind: 'open' } | { kind: 'skipped' } | { kind: 'done'; words: string };
@@ -74,12 +85,13 @@ const settles = (mark: InboxMark | null): boolean => mark !== null && mark !== '
 const canOpen = (entry: InboxRunEntry): boolean => !entry.gone && !settles(entry.mark);
 
 export function partOf(item: InboxItem): InboxPart {
+  if (item.kind === 'suggestion') return 'suggestion';
   if (item.review !== null) return 'review';
   if (item.finished) return 'finished';
   return item.page !== null ? 'page' : 'quick';
 }
 
-const RANK: Record<InboxPart, number> = { quick: 0, page: 0, review: 1, finished: 2 };
+const RANK: Record<InboxPart, number> = { quick: 0, page: 0, suggestion: 0, review: 1, finished: 2 };
 
 export const sameStep = (left: InboxStepId | null, right: InboxStepId | null): boolean =>
   JSON.stringify(left) === JSON.stringify(right);
@@ -92,21 +104,29 @@ export class InboxRun {
   entries: InboxRunEntry[] = [];
   current: InboxStepId | null = null;
   undoable: InboxRunUndo | null = null;
+  readonly kind: InboxRunKind;
+  /** The one project it goes through, by key; null for all of them. */
+  readonly within: string | null;
   /** The projects tapped off at the start or skipped since. */
   private off = new Set<string>();
   private only: InboxPart | null = null;
 
-  /** A run over what `list` shows. One thing to go through opens right away. */
-  static over(list: InboxList): InboxRun {
-    const run = new InboxRun();
+  constructor(kind: InboxRunKind = 'main', within: string | null = null) {
+    this.kind = kind;
+    this.within = within;
+  }
+
+  /** A run over what `list` shows. One thing to go through opens right away, and so does what is finished. */
+  static over(list: InboxList, kind: InboxRunKind = 'main', within: string | null = null): InboxRun {
+    const run = new InboxRun(kind, within);
     run.sync(list);
-    if (run.entries.length === 1) run.begin(null);
+    if (run.entries.length === 1 || (kind === 'finished' && run.entries.length > 0)) run.begin(null);
     return run;
   }
 
   /** A copy to change, so what is drawn never changes under it. */
   copy(): InboxRun {
-    const run = new InboxRun();
+    const run = new InboxRun(this.kind, this.within);
     run.phase = this.phase;
     run.projects = [...this.projects];
     run.entries = this.entries.map((entry) => ({ ...entry }));
@@ -127,7 +147,10 @@ export class InboxRun {
     const listed = new Set<string>();
     let last = -1;
     for (const project of list.shown) {
-      const items = itemsOf(project).filter((item) => item.kind !== 'savedAnswer');
+      if (this.within !== null && project.key !== this.within) continue;
+      const items = itemsOf(project).filter(
+        (item) => item.kind !== 'savedAnswer' && (partOf(item) === 'finished') === (this.kind === 'finished'),
+      );
       if (items.length === 0) continue;
       const { key, machineId, projectId, name } = project;
       let at = this.projects.findIndex((own) => own.key === key);
@@ -185,19 +208,25 @@ export class InboxRun {
     return this.entries.find((entry) => entry.key === key);
   }
 
-  /** The list as it stands beside the item: Urgent, then the projects in the Sessions list's order. */
+  /** The list as it stands beside the item: Urgent, the suggestions, then the projects in the Sessions list's order. */
   sections(): InboxRunSection[] {
     // A project left out takes its urgent items with it, under its own row.
     const urgent = (entry: InboxRunEntry): boolean =>
       entry.urgent && this.entries.length > 1 && !this.isOff(entry.project);
     const sections: InboxRunSection[] = [];
     const stopped = this.entries.filter(urgent).sort((left, right) => secretsFirst(left.item, right.item));
-    if (stopped.length > 0) sections.push({ project: null, entries: stopped });
+    if (stopped.length > 0) sections.push({ group: 'urgent', project: null, entries: stopped });
+    const suggestion = (entry: InboxRunEntry): boolean =>
+      entry.part === 'suggestion' && !urgent(entry) && !this.isOff(entry.project);
+    const suggestions = this.projects.flatMap(({ key }) =>
+      this.entries.filter((entry) => entry.project === key && suggestion(entry)),
+    );
+    if (suggestions.length > 0) sections.push({ group: 'suggestions', project: null, entries: suggestions });
     for (const project of this.projects) {
       const entries = this.entries
-        .filter((entry) => entry.project === project.key && !urgent(entry))
+        .filter((entry) => entry.project === project.key && !urgent(entry) && !suggestion(entry))
         .sort((left, right) => RANK[left.part] - RANK[right.part]);
-      if (entries.length > 0) sections.push({ project, entries });
+      if (entries.length > 0) sections.push({ group: 'project', project, entries });
     }
     return sections;
   }
@@ -242,19 +271,9 @@ export class InboxRun {
   }
 
   private steps(): InboxRunStep[] {
-    const steps: InboxRunStep[] = [];
-    for (const { project, entries } of this.sections()) {
-      const urgent = project === null;
-      const finished = entries.filter((entry) => entry.part === 'finished' && !urgent);
-      for (const entry of entries) {
-        if (!finished.includes(entry)) steps.push({ id: { item: entry.key }, entries: [entry], urgent });
-      }
-      const only = finished[0];
-      if (only === undefined || project === null) continue;
-      const id = finished.length === 1 ? { item: only.key } : { finished: project.key };
-      steps.push({ id, entries: finished, urgent });
-    }
-    return steps;
+    return this.sections().flatMap(({ group, entries }) =>
+      entries.map((entry) => ({ id: { item: entry.key }, entries: [entry], urgent: group === 'urgent' })),
+    );
   }
 
   /** What is on screen. */
@@ -267,9 +286,7 @@ export class InboxRun {
   }
 
   private entriesOf(id: InboxStepId): InboxRunEntry[] {
-    return this.entries.filter((entry) =>
-      'item' in id ? entry.key === id.item : entry.project === id.finished && entry.part === 'finished',
-    );
+    return this.entries.filter((entry) => entry.key === id.item);
   }
 
   private currentKeys(): string[] {
@@ -281,7 +298,7 @@ export class InboxRun {
     return this.step()?.entries.every((entry) => entry.gone) ?? false;
   }
 
-  /** Whether tapping the entry's row, or its finished work's, opens something. */
+  /** Whether tapping the entry's row opens something. */
   opens(id: InboxStepId): boolean {
     return this.entriesOf(id).some(canOpen);
   }
@@ -358,7 +375,24 @@ export class InboxRun {
 
   /** Marks what is on screen and goes on. `label` is what was pressed; `sent` names what the host sends for it. */
   take(mark: InboxMark, label: string, sent: string | null): void {
-    const taken = this.taken();
+    this.takeEach(this.taken(), mark, label, sent);
+  }
+
+  /** What Clear all takes: everything finished that is still to go through, the one on screen with it. */
+  clearable(): InboxRunEntry[] {
+    if (this.kind !== 'finished') return [];
+    const on = this.currentKeys();
+    return this.entries.filter(
+      (entry) => canOpen(entry) && entry.item.read !== null && (entry.mark === null || on.includes(entry.key)),
+    );
+  }
+
+  /** Clear all: everything left is seen at once, behind one Undo. */
+  clear(label: string, sent: string | null): void {
+    this.takeEach(this.clearable(), 'read', label, sent);
+  }
+
+  private takeEach(taken: readonly InboxRunEntry[], mark: InboxMark, label: string, sent: string | null): void {
     const only = taken[0];
     if (only === undefined) return;
     const words = `${label}: ${taken.length === 1 ? only.item.title : `${taken.length} finished`}`;
@@ -464,6 +498,7 @@ export class InboxRun {
 
   /** "22 things in 4 projects", "3 things in Cake orders". */
   startTitle(): string {
+    // What is urgent or suggested is every project's, and counts with its own.
     const projects = this.projectsLeft();
     const [only] = projects;
     if (only === undefined) return things(this.left());
@@ -475,11 +510,14 @@ export class InboxRun {
     if (this.left() === 0) return 'Tap a project to go through it.';
     const urgent = this.entries.filter((entry) => entry.urgent && this.isLeft(entry)).length;
     const many = this.projectsLeft().length > 1;
+    const suggested = this.entries.some((entry) => entry.part === 'suggestion' && !entry.urgent && this.isLeft(entry));
     const rest = many ? 'project by project' : 'in the list’s order';
-    if (urgent === 0) return many ? 'Project by project, from the top of the list.' : 'In the list’s order.';
-    return urgent === 1
-      ? `First the agent that waits for you, then ${rest}.`
-      : `First the ${urgent} agents that wait for you, then ${rest}.`;
+    const first = [
+      urgent === 0 ? '' : urgent === 1 ? 'the agent that waits for you' : `the ${urgent} agents that wait for you`,
+      suggested ? 'the suggestions' : '',
+    ].filter((words) => words.length > 0);
+    if (first.length === 0) return many ? 'Project by project, from the top of the list.' : 'In the list’s order.';
+    return `First ${first.join(' and ')}, then ${rest}.`;
   }
 
   /** The parts with something in them and how much, when there is more than one to choose from. */
@@ -549,15 +587,14 @@ export class InboxRun {
     return { title, done, kept };
   }
 
-  /** Where the item is in its section: 2 of 6. */
+  /** Where the item is in this Catch up: 2 of 6. */
   place(): { at: number; of: number } | null {
-    const step = this.step();
-    const first = step?.entries[0];
-    if (step === null || first === undefined) return null;
-    const mine = this.steps().filter(
-      (own) => own.urgent === step.urgent && (own.urgent || own.entries[0]?.project === first.project),
-    );
-    const at = mine.findIndex((own) => own.entries.some((entry) => entry.key === first.key));
-    return at < 0 ? null : { at: at + 1, of: mine.length };
+    const first = this.step()?.entries[0];
+    if (first === undefined) return null;
+    const all = this.sections()
+      .flatMap(({ entries }) => entries)
+      .filter((entry) => entry.mark !== null || this.inScope(entry));
+    const at = all.indexOf(first);
+    return at < 0 ? null : { at: at + 1, of: all.length };
   }
 }

@@ -12,11 +12,12 @@ import { ageLabel } from '../../chat/native/cards/questionAge';
 import BottomSheet from '../../components/common/BottomSheet';
 import { InboxCopy } from '../../copy';
 import { inboxMark } from '../../inbox/mark';
+import { plainTitle } from '../../inbox/list';
 import { sameStep, type InboxRun, type InboxRunEntry, type InboxRunSection, type InboxStepId } from '../../inbox/run';
 import { changeInboxRun } from '../../inbox/runStore';
 import { GhostexRadii } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
-import { InboxProjectIcon, UrgentTile, useRunMask } from './parts';
+import { InboxProjectIcon, SuggestionsTile, UrgentTile, useRunMask } from './parts';
 
 export default function RunListSheet({
   run,
@@ -60,7 +61,7 @@ function List({
     const on = sameStep(run.current, id);
     const done = entry.mark !== null || entry.gone;
     const mark = inboxMark(entry.item, light);
-    const title = masked(entry.item.title);
+    const title = masked(plainTitle(entry.item));
     return (
       <Pressable
         key={entry.key}
@@ -87,15 +88,16 @@ function List({
   };
 
   const section = (one: InboxRunSection) => {
-    const { project, entries } = one;
-    const key = project?.key ?? 'urgent';
+    const { group, project, entries } = one;
+    const key = project?.key ?? group;
     const state = run.sectionState(one);
     const open = state.kind === 'open' || (state.kind === 'done' && unfolded.has(key));
-    const name = project === null ? InboxCopy.urgent : masked(project.name);
-    const finished = entries.filter((entry) => entry.part === 'finished' && project !== null);
-    const several = project !== null && finished.length > 1;
-    const all = project === null ? null : { finished: project.key };
-    const read = finished.every((entry) => entry.mark !== null || entry.gone);
+    const name =
+      project !== null
+        ? masked(project.name)
+        : group === 'urgent'
+          ? InboxCopy.urgent
+          : InboxCopy.suggestions;
     const tap = (): void => {
       if (state.kind === 'skipped' && project !== null) changeInboxRun((next) => next.unskip(project.key));
       else if (state.kind === 'done')
@@ -117,7 +119,11 @@ function List({
             style={(press) => [styles.headName, press.pressed && { backgroundColor: pressed }]}
           >
             {project === null ? (
-              <UrgentTile light={light} />
+              group === 'urgent' ? (
+                <UrgentTile light={light} />
+              ) : (
+                <SuggestionsTile light={light} />
+              )
             ) : (
               <InboxProjectIcon project={project} title={name} />
             )}
@@ -145,27 +151,7 @@ function List({
             </Pressable>
           ) : null}
         </View>
-        {open ? entries.filter((entry) => !several || entry.part !== 'finished').map(row) : null}
-        {open && several && all !== null ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={!run.opens(all)}
-            onPress={() => onOpen(all)}
-            style={(press) => [
-              styles.row,
-              (press.pressed || sameStep(run.current, all)) && { backgroundColor: pressed },
-            ]}
-          >
-            <Glyph
-              name={read ? 'check' : 'circle-check'}
-              size={17}
-              color={read ? muted : inboxMark(finished[0]!.item, light).color}
-            />
-            <Text style={[styles.title, { color: read ? muted : foreground }]}>
-              {InboxCopy.finished(finished.length)}
-            </Text>
-          </Pressable>
-        ) : null}
+        {open ? entries.map(row) : null}
       </View>
     );
   };

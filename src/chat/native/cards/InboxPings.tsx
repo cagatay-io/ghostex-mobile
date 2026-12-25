@@ -1,7 +1,7 @@
 /**
  * The Inbox's Pings header (gx-chat-core `extras::inbox_pings`, the dock's `pings`): "Pings" over
  * the asks at the top of the open Inbox, drawn as the Statuses header is. A tap folds or unfolds
- * the pings (the core keeps the fold); a long press opens a sheet that
+ * the pings (the core keeps the fold); its ⋯ and a long press open a sheet that
  * has Snooze all (the dock's snooze lengths), Mark all as read and Dismiss all. The phone only lays out what the
  * core gives; an older core sends no `pings` and the rows sit under the Inbox bar as before.
  *
@@ -9,10 +9,11 @@
  * packages/gx-chat-core/src/extras/inbox_pings.rs; the desktop draws the same header
  * (apps/desktop/src/app/native_chat/inbox_pings.rs).
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { CountBadge } from '../../../components/common/CountBadge';
+import { DotsGlyph } from '../../../components/sessions/icons';
 
 import type { ChatDocument } from '../../rust/document';
 import { FoldChevron } from '../transcript/foldChevron';
@@ -35,7 +36,7 @@ export function pingsOpen(value: JsonRecord | null): boolean {
   return value === null || !isTrue(value, 'folded');
 }
 
-/** The header: the pings' dot, "Pings", hold for bulk actions, the chevron. */
+/** The header: "Pings", its count, the ⋯ with what all of them can take at once, the chevron. */
 export function PingsHeader({
   value,
   dispatch,
@@ -97,7 +98,20 @@ export function PingsHeader({
             <CountBadge count={value.count} light={P.light} color="#f472b6" backgroundColor="rgba(244,114,182,0.14)" />
           ) : null}
         </View>
-        <DockHeaderEnd open={open} />
+        <DockHeaderEnd open={open}>
+          {rows.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`More for ${label}`}
+              testID="inbox-pings-more"
+              hitSlop={{ top: 9, bottom: 9, left: 14, right: 2 }}
+              onPress={() => setMenu(true)}
+              style={({ pressed }) => [styles.endBox, styles.more, pressed && { backgroundColor: P.neutralFillPressed }]}
+            >
+              <DotsGlyph size={16} color={P.cardMuted} />
+            </Pressable>
+          ) : null}
+        </DockHeaderEnd>
       </Pressable>
       {rows.length > 0 ? (
         <Sheet visible={menu} onClose={() => setMenu(false)} title={label}>
@@ -114,7 +128,7 @@ export function PingsHeader({
   );
 }
 
-/** What the header's Mark all as read says: its accessibility label and its long-press bubble. */
+/** What the header's Mark all as read says. */
 const MARK_ALL_READ_LABEL = 'Mark all as read';
 
 /**
@@ -146,51 +160,32 @@ export function DockHeaderEnd({ open, children }: { open: boolean; children?: Re
 }
 
 /**
- * A dock header's Mark all as read (Suggestions, Finished): a double-check button that runs the core's `markAllInboxRead` (which keeps an Undo toast). A long press shows its
- * name in a small bubble above it, as the desktop's tooltip does on hover. The tap never reaches
- * the header, so it does not fold the section.
+ * The one thing a dock header does with all of its rows (Clear all, Approve all, Mark all as read), as a button with
+ * its words: the core's `markAllInboxRead`, which keeps an Undo toast. The tap never reaches the header, so it does not
+ * fold the section.
  */
-export function MarkAllReadButton({
+export function SectionButton({
   command,
   dispatch,
   label = MARK_ALL_READ_LABEL,
 }: {
   command: JsonRecord;
   dispatch: (action: never) => void;
-  /** What it does in this section (the core's `markAllRead.label`): "Approve all", "Mark seen". */
   label?: string;
 }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const [hint, setHint] = useState(false);
-  useEffect(() => {
-    if (!hint) return undefined;
-    const timer = setTimeout(() => setHint(false), 1500);
-    return () => clearTimeout(timer);
-  }, [hint]);
   return (
-    <View style={styles.markWrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        hitSlop={{ top: 11, bottom: 11, left: 8, right: 8 }}
-        onPress={() => {
-          setHint(false);
-          dispatch(command as never);
-        }}
-        onLongPress={() => setHint(true)}
-        style={({ pressed }) => [styles.mark, pressed && { backgroundColor: P.neutralFillPressed }]}
-      >
-        <Glyph name="checks" size={14} color={P.cardMuted} />
-      </Pressable>
-      {hint ? (
-        <View pointerEvents="none" style={styles.hint}>
-          <Text style={styles.hintText} numberOfLines={1}>
-            {label}
-          </Text>
-        </View>
-      ) : null}
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      hitSlop={{ top: 8, bottom: 8, left: 6, right: 2 }}
+      onPress={() => dispatch(command as never)}
+      style={({ pressed }) => [styles.action, pressed && { backgroundColor: P.neutralFillPressed }]}
+    >
+      <Text numberOfLines={1} style={styles.actionText}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -209,25 +204,13 @@ const useStyles = themedStyles((P) => ({
   // The Inbox bar's button box (WorkCards.tsx `dockHeadButton`) and its gap (`HEAD_GAP`).
   end: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
   endBox: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  markWrap: {
-    position: 'relative',
-    flexShrink: 0,
-    width: 28,
-    height: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mark: { width: 26, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  hint: {
-    position: 'absolute',
-    bottom: 28,
-    right: -4,
+  more: { borderRadius: 6 },
+  action: {
+    height: 28,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    backgroundColor: P.background,
-    borderWidth: 1,
-    borderColor: P.border,
+    borderRadius: 8,
+    justifyContent: 'center',
+    backgroundColor: P.neutralFill,
   },
-  hintText: { fontSize: 13, color: P.foreground },
+  actionText: { fontSize: 13, color: P.foreground },
 }));

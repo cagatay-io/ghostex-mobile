@@ -46,7 +46,10 @@ export type InboxSecret = {
 export type InboxItem = {
   id: string;
   sessionId: string;
-  /** `secret`, `approval`, `page`, `todo`, `blocked`, `wait`, `question`, `card`, or `note` and `report` for finished work. */
+  /**
+   * `secret`, `approval`, `page`, `todo`, `blocked`, `wait`, `question`, `card`, `suggestion`, or `note` and `report` for
+   * finished work.
+   */
   kind: string;
   finished: boolean;
   title: string;
@@ -65,6 +68,10 @@ export type InboxItem = {
   answers: InboxAnswer[] | null;
   /** An agent has stopped until this is answered. */
   urgent: boolean;
+  /** A ping not marked read. */
+  unread: boolean;
+  /** An answer to a deleted chat that can be taken out of the list (`clearAll.ts`). */
+  removable: boolean;
   /** The words under the title, as Markdown. */
   body: string;
   /** Text to run in a terminal, for its Copy. */
@@ -127,7 +134,11 @@ export type InboxProject = {
   /** The finished items to look at, between the pings and the rest of what is finished. */
   review: InboxItem[];
   finished: InboxItem[];
+  /** What an agent suggests; none from a Ghostex that lists none yet. */
+  suggestions: InboxItem[];
   snoozed: InboxSnoozed[];
+  /** Whether its computer marks all of its pings read at once. */
+  marksPingsRead: boolean;
 };
 
 export type InboxList = {
@@ -140,6 +151,7 @@ export type InboxList = {
   pings: number;
   review: number;
   finished: number;
+  suggestions: number;
   /** The computers that cannot be reached and had something waiting when last read. */
   offline: string[];
   /** The computers whose Inbox is in it. */
@@ -157,6 +169,7 @@ export const EMPTY_INBOX: InboxList = {
   pings: 0,
   review: 0,
   finished: 0,
+  suggestions: 0,
   offline: [],
   machines: [],
   answered: new Set(),
@@ -210,6 +223,8 @@ function itemOf(row: Fields): InboxItem {
     busy: row.busy === true,
     answers,
     urgent: row.urgent === true,
+    unread: row.unread === true,
+    removable: row.removable === true,
     body: text(row.body),
     copies: text(row.command),
     why: text(why.text).length > 0 ? { label: text(why.label), text: text(why.text) } : null,
@@ -283,6 +298,8 @@ export function parseInbox(machineId: string, answer: unknown): InboxProject[] {
       pings: list(project.pings).map(itemOf),
       review: finished.filter((item) => item.review !== null),
       finished: finished.filter((item) => item.review === null),
+      suggestions: list(project.suggestions).map(itemOf),
+      marksPingsRead: project.marksPingsRead === true,
       snoozed: list(project.snoozed).map((row) => ({
         id: text(row.id),
         sessionId: text(row.sessionId),
@@ -309,15 +326,23 @@ export const pageKey = (pageId: string): string => `page:${pageId}`;
 
 export type InboxEntry = { project: InboxProject; item: InboxItem };
 
+/** An item's title where its place already says that it is a suggestion. */
+export const plainTitle = (item: InboxItem): string =>
+  item.kind === 'suggestion' ? item.title.replace(/^Suggestion: /, '') : item.title;
+
 // Saved answers stay visible for copying, but no chat is waiting for them.
 export const needsReply = (item: InboxItem): boolean => item.kind !== 'savedAnswer';
 
 /** Everything open in a project, in the order the list shows it. */
 export const itemsOf = (project: InboxProject): InboxItem[] => [
+  ...project.suggestions,
   ...project.pings,
   ...project.review,
   ...project.finished,
 ];
+
+/** How much the main Catch up goes through: everything open but what is finished, which has a Catch up of its own. */
+export const mainCount = (inbox: InboxList): number => inbox.pings + inbox.review + inbox.suggestions;
 
 /**
  * Secret requests lead what is urgent, the oldest of them first, whichever project they are from; the rest keeps its
@@ -334,32 +359,42 @@ export function secretsFirst(left: InboxItem, right: InboxItem): number {
  * group.
  */
 export function urgentIn(inbox: InboxList): InboxEntry[] {
-  if (inbox.pings + inbox.review + inbox.finished < 2) return [];
+  if (mainCount(inbox) + inbox.finished < 2) return [];
   return inbox.shown
     .flatMap((project) => project.pings.filter((item) => item.urgent).map((item) => ({ project, item })))
     .sort((left, right) => secretsFirst(left.item, right.item));
 }
 
+/** What the agents of the projects shown suggest, for the group under Urgent. */
+export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
+  inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
+
 /**
- * Everything shown, in the order of the card above the Sessions screen's bottom bar: project by project as listed, in
- * each the chats with pings before those with something to review and those that only finished something, and each
- * chat's own items the same way. Catch up has its own order (`run.ts`).
+ * What the card above the Sessions screen's bottom bar goes through, in the main Catch up's order (`run.ts`): what an
+ * agent has stopped for, the suggestions, then project by project its pings before what waits for a review, each
+ * chat's own together. What is finished is not in it: it has a Catch up of its own.
  */
 export function inboxInOrder(inbox: InboxList): InboxEntry[] {
-  return inbox.shown.flatMap((project) => {
-    const chats = new Map<string, InboxEntry[]>();
-    for (const item of [...project.pings, ...project.review, ...project.finished]) {
-      if (item.sessionId.length === 0) continue;
-      const entries = chats.get(item.sessionId);
-      if (entries === undefined) chats.set(item.sessionId, [{ project, item }]);
-      else entries.push({ project, item });
-    }
-    return [...chats.values()].flat();
+  const first = [...urgentIn(inbox), ...suggestionsIn(inbox)];
+  const led = new Set(first.map(({ item }) => item));
+  const rest = inbox.shown.flatMap((project) => {
+    const byChat = (items: readonly InboxItem[]): InboxEntry[] => {
+      const chats = new Map<string, InboxEntry[]>();
+      for (const item of items) {
+        if (led.has(item)) continue;
+        const entries = chats.get(item.sessionId);
+        if (entries === undefined) chats.set(item.sessionId, [{ project, item }]);
+        else entries.push({ project, item });
+      }
+      return [...chats.values()].flat();
+    };
+    return [...byChat(project.pings), ...byChat(project.review)];
   });
+  return [...first, ...rest].filter(({ item }) => item.sessionId.length > 0);
 }
 
 const open = (project: InboxProject): boolean =>
-  project.pings.length + project.review.length + project.finished.length > 0;
+  project.pings.length + project.review.length + project.finished.length + project.suggestions.length > 0;
 
 export type MachineInbox = {
   machineId: string;
@@ -408,6 +443,7 @@ export function joinedInbox(machines: readonly MachineInbox[], answered: Answere
     pings: sum((project) => project.pings.filter(needsReply).length),
     review: sum((project) => project.review.length),
     finished: sum((project) => project.finished.length),
+    suggestions: sum((project) => project.suggestions.length),
     offline,
     machines: listing,
     answered: new Set(Object.values(answered.gone).map(({ machineId, sessionId }) => `${machineId}:${sessionId}`)),
@@ -430,15 +466,18 @@ function withoutAnswered(project: InboxProject, { gone, notSent }: Answered): In
   const pings = open(project.pings);
   const review = open(project.review);
   const finished = open(project.finished);
+  const suggestions = open(project.suggestions);
   const snoozed = project.snoozed.filter((row) => gone[snoozedKey(machineId, row)] === undefined);
   if (
     pings === project.pings &&
     review === project.review &&
     finished === project.finished &&
+    suggestions === project.suggestions &&
     snoozed.length === project.snoozed.length
   ) {
     return project;
   }
-  const unread = Math.max(0, project.unread - (project.pings.length - pings.length));
-  return { ...project, unread, pings, review, finished, snoozed };
+  const unreadIn = (items: readonly InboxItem[]): number => items.filter((item) => item.unread).length;
+  const unread = Math.max(0, project.unread - (unreadIn(project.pings) - unreadIn(pings)));
+  return { ...project, unread, pings, review, finished, suggestions, snoozed };
 }

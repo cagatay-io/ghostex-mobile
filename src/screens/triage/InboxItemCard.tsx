@@ -20,6 +20,7 @@ import { ChevronRightGlyph } from '../../components/sessions/icons';
 import { useSidebarInk } from '../../components/sessions/rows';
 import { InboxCopy, TriageCopy } from '../../copy';
 import type { InboxAnswer, InboxItem, InboxProject } from '../../inbox/list';
+import { removeAnswers } from '../../inbox/clearAll';
 import { inboxMark } from '../../inbox/mark';
 import { menuAnswer } from '../../inbox/menu';
 import { openInboxChat, openInboxItem } from '../../inbox/open';
@@ -247,7 +248,17 @@ export default function InboxItemCard({
             appearance={appearance}
             onPress={() => void Clipboard.setStringAsync(item.copies)}
           />
-        ) : answers.length === 0 && item.page === null ? (
+        ) : null}
+        {saved && item.removable ? (
+          <CardButton
+            label={InboxCopy.removeAnswer}
+            appearance={appearance}
+            onPress={() => {
+              if (takes()) removeAnswers([{ project, item }]);
+            }}
+          />
+        ) : null}
+        {saved ? null : answers.length === 0 && item.page === null ? (
           <CardButton label={InboxCopy.openChat} appearance={appearance} onPress={() => openInboxItem(project, item)} />
         ) : null}
       </View>

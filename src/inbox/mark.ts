@@ -7,6 +7,9 @@ import { reviewColor, reviewIcon } from '../chat/native/cards/InboxStatuses';
 import { SidebarPalette } from '../theme/palette';
 import type { InboxItem } from './list';
 
+/** Nobody waits for a suggestion: its mark is quiet, as in the chat. */
+export const suggestionColor = (light: boolean): string => (light ? '#747B85' : '#a3a3a3');
+
 export function inboxMark(item: InboxItem, light: boolean): { name: GlyphName; color: string } {
   const pink = askColor(light);
   if (item.review !== null) return { name: reviewIcon(item.review), color: reviewColor(light) };
@@ -20,6 +23,8 @@ export function inboxMark(item: InboxItem, light: boolean): { name: GlyphName; c
       return { name: 'file', color: pink };
     case 'todo':
       return { name: 'checkbox', color: pink };
+    case 'suggestion':
+      return { name: 'bulb', color: suggestionColor(light) };
     case 'blocked':
       return { name: 'barrier-block', color: pink };
     case 'wait':

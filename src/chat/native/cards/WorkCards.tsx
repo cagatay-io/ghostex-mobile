@@ -127,6 +127,7 @@ import {
   catchUpButtonWidth,
   dockCatchUp,
   dockCatchUpButton,
+  dockFinishedCatchUp,
   useCatchUpRun,
 } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
@@ -593,6 +594,7 @@ export function WorkDock({
   const clearInbox = obj(dock?.clearInbox);
   // Catch up stays in the Inbox bar (Q1146 A).
   const catchUpButton = dockCatchUpButton(document);
+  const finishedCatchUp = dockFinishedCatchUp(document);
   const [headMenu, setHeadMenu] = useState(false);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
@@ -937,7 +939,14 @@ export function WorkDock({
                   {/* StickyDockScroll indexes direct children. A fragment would hide the section headers. */}
                   {statusSections.flatMap((section) => [
                     <DockStick key={`status-head:${str(section, 'id')}`}>
-                      <StatusesSection value={section} dispatch={dispatch} onShow={setSheetKey} scope={scope} part="header" />
+                      <StatusesSection
+                        value={section}
+                        dispatch={dispatch}
+                        onShow={setSheetKey}
+                        scope={scope}
+                        part="header"
+                        catchUp={finishedCatchUp}
+                      />
                     </DockStick>,
                     <StatusesSection
                       key={`status-body:${str(section, 'id')}`}
@@ -1092,7 +1101,7 @@ export function WorkDock({
                     </>
                   ) : null}
                   {clearInbox !== null || pings !== null || recent.length > 0 ? (
-                    <HoldHint>Hold Inbox, Pings or a title for actions</HoldHint>
+                    <HoldHint>Hold Inbox or a title for actions</HoldHint>
                   ) : null}
                 </StickyDockScroll>
               </InboxHoldArea>
@@ -1452,7 +1461,7 @@ function DockHeader({
   onMore?: (() => void) | undefined;
   /** Told the bar's height each time it is laid out at another one. */
   onHeight: (height: number) => void;
-  /** The Catch up ▶ (`workDock.catchUpButton`), there whether the Inbox is open or folded. */
+  /** The main Catch up's ▶ (`dockCatchUpButton`), there whether the Inbox is open or folded. */
   catchUp?: JsonRecord | null;
   onCatchUp?: (command: JsonRecord) => void;
 }) {

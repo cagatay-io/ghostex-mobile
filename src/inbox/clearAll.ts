@@ -1,0 +1,117 @@
+/**
+ * What a section of the Inbox does with all of its rows at once, beside Dismiss all for the pings (`dismissAll.ts`):
+ * Clear all for what is finished, Approve all for what waits for a review, Mark all as read for the suggestions, and
+ * Remove for answers to chats that were deleted. Every one takes its rows away behind one Undo (`takeMany.ts`). Which
+ * ones a place offers is `sectionActions`, so the whole Inbox, a project and a group read the same everywhere.
+ */
+
+import { showToast } from '../components/common/appToast';
+import { InboxCopy } from '../copy';
+import { canDismissAll, dismissAllPings } from './dismissAll';
+import type { InboxEntry, InboxItem, InboxProject } from './list';
+import { keepChanging, markPingsRead } from './store';
+import { takeMany } from './takeMany';
+
+const entriesIn = (projects: readonly InboxProject[], of: (project: InboxProject) => readonly InboxItem[]): InboxEntry[] =>
+  projects.flatMap((project) => of(project).map((item) => ({ project, item })));
+
+const finishedIn = (projects: readonly InboxProject[]): InboxEntry[] =>
+  entriesIn(projects, (project) => project.finished.filter((item) => item.read !== null && !item.busy));
+const approvable = (projects: readonly InboxProject[]): InboxEntry[] =>
+  entriesIn(projects, (project) =>
+    project.review.filter((item) => item.review !== null && item.review.approve !== null && !item.busy),
+  );
+const suggested = (projects: readonly InboxProject[]): InboxEntry[] =>
+  entriesIn(projects, (project) => project.suggestions.filter((item) => item.read !== null && !item.busy));
+const removable = (projects: readonly InboxProject[]): InboxEntry[] =>
+  entriesIn(projects, (project) => project.pings.filter((item) => item.removable));
+
+export const canClearFinished = (projects: readonly InboxProject[]): boolean => finishedIn(projects).length > 0;
+
+/** Everything finished is seen: it leaves the Inbox on every device. */
+export function clearFinished(projects: readonly InboxProject[]): void {
+  const going = finishedIn(projects);
+  takeMany(going, {
+    command: (item) => item.read,
+    words: InboxCopy.finishedCleared(going.length),
+    failed: InboxCopy.finishedNotCleared,
+  });
+}
+
+function approveAll(projects: readonly InboxProject[]): void {
+  const going = approvable(projects);
+  takeMany(going, {
+    command: (item) => item.review?.approve ?? null,
+    words: InboxCopy.allApproved(going.length),
+    failed: InboxCopy.notApproved,
+  });
+}
+
+export function readSuggestions(projects: readonly InboxProject[]): void {
+  const going = suggested(projects);
+  takeMany(going, {
+    command: (item) => item.read,
+    words: InboxCopy.suggestionsRead(going.length),
+    failed: InboxCopy.suggestionsNotRead,
+  });
+}
+
+/** Takes answers to deleted chats out of the list. Their computer keeps the words. */
+export function removeAnswers(going: readonly InboxEntry[]): void {
+  takeMany(going, {
+    command: () => null,
+    words: InboxCopy.answersRemoved(going.length),
+    failed: InboxCopy.answersNotRemoved,
+    together: async (machineId, items) => {
+      const params = { op: 'removeAnswers', items: items.map(({ id }) => id), removed: true };
+      const answer = await keepChanging(machineId, params, () => true);
+      return answer.ok ? { ok: true, message: '' } : { ok: false, message: answer.message };
+    },
+  });
+}
+
+async function readAllPings(projects: readonly InboxProject[]): Promise<void> {
+  const unread = projects.filter(({ marksPingsRead, unread }) => marksPingsRead && unread > 0);
+  const sent = await Promise.all(unread.map(markPingsRead));
+  const read = unread.reduce((sum, project, at) => sum + (sent[at] === true ? project.unread : 0), 0);
+  if (read > 0) showToast(InboxCopy.pingsRead(read));
+}
+
+export type SectionAction = { key: string; label: string; run: () => void };
+
+/** The rows of the ⋯ of `projects`: what there is something for, in the order the list shows it. */
+export function sectionActions(projects: readonly InboxProject[]): SectionAction[] {
+  const actions: (SectionAction & { shown: boolean })[] = [
+    {
+      key: 'read-pings',
+      label: InboxCopy.readAllPings,
+      shown: projects.some(({ marksPingsRead, unread }) => marksPingsRead && unread > 0),
+      run: () => void readAllPings(projects),
+    },
+    {
+      key: 'dismiss-all',
+      label: InboxCopy.dismissAll,
+      shown: canDismissAll(projects),
+      run: () => dismissAllPings(projects),
+    },
+    {
+      key: 'approve-all',
+      label: InboxCopy.approveAll,
+      shown: approvable(projects).length > 0,
+      run: () => approveAll(projects),
+    },
+    {
+      key: 'clear-finished',
+      label: InboxCopy.clearFinished,
+      shown: canClearFinished(projects),
+      run: () => clearFinished(projects),
+    },
+    {
+      key: 'remove-answers',
+      label: InboxCopy.removeAnswers,
+      shown: removable(projects).length > 0,
+      run: () => removeAnswers(removable(projects)),
+    },
+  ];
+  return actions.filter(({ shown }) => shown);
+}

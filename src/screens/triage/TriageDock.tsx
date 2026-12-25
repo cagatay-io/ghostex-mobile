@@ -2,7 +2,9 @@
  * The Inbox on a card right above the Sessions screen's bottom bar, one item at a time: everything the Inbox of every
  * project shows, in Catch up's order (`inbox/list.ts` `inboxInOrder`, `InboxItemCard.tsx`), then the sessions that wait
  * without anything in it (`model.ts`, `TriageCard.tsx`). A swipe sideways brings the next or the one before (`deck.ts`),
- * and See all opens the Inbox. The list runs behind it and scrolls clear of it. Nothing shows while nothing waits.
+ * and See all opens the Inbox. The list runs behind it and scrolls clear of it. What is finished never comes as a card:
+ * once nothing else waits, one quiet line offers its own Catch up. Nothing shows while nothing waits and nothing is
+ * finished.
  *
  * Dragged down, the whole stack folds into one line right above the bar: its top follows the finger while its foot stays
  * where it is, so nothing goes behind the bar. A tap on the line or a drag up opens it again. However a drag ends, the
@@ -101,6 +103,8 @@ export type TriageDockProps = {
   onNotice: (notice: Omit<Notice, 'id'>) => void;
   /** Opens the whole Inbox. */
   onSeeAll: () => void;
+  /** Opens the Catch up over what is finished. */
+  onFinished: () => void;
   /** The room the dock takes above the bar, which the list and the message leave free; 0 once nothing shows. */
   onHeight: (height: number) => void;
 };
@@ -123,6 +127,7 @@ export default function TriageDock({
   onOpen,
   onNotice,
   onSeeAll,
+  onFinished,
   onHeight,
 }: TriageDockProps) {
   const inbox = useInbox();
@@ -413,7 +418,8 @@ export default function TriageDock({
   const cardFrame = frame === null ? null : { ...frame, x: frame.x + place.left, y: cardTop };
   const report = useRef(onHeight);
   report.current = onHeight;
-  const room = gone ? 0 : folded ? lineHeight + 8 : cardHeight + behind * STACK_STEP + 8;
+  const onlyFinished = gone && inbox.loaded && inbox.finished > 0;
+  const room = onlyFinished ? LINE_HEIGHT + BORDERS + 8 : gone ? 0 : folded ? lineHeight + 8 : cardHeight + behind * STACK_STEP + 8;
   useEffect(() => report.current(room), [room]);
   useEffect(() => () => report.current(0), []);
 
@@ -425,7 +431,7 @@ export default function TriageDock({
   const act = (name: string): void => (name === 'tuck' ? tuck(true) : step(name === 'next' ? 1 : -1));
   const inFront = cardsShown[index];
   const summary = [
-    InboxCopy.summary(inbox.pings, inbox.finished, inbox.review),
+    InboxCopy.summary(inbox.pings, inbox.review, inbox.suggestions),
     shown.length > 0 ? TriageCopy.more(shown.length, items.length > 0) : '',
   ]
     .filter((part) => part.length > 0)
@@ -593,6 +599,28 @@ export default function TriageDock({
         }}
       />
       {gone ? null : card()}
+      {onlyFinished ? (
+        <Pressable
+          accessibilityRole="button"
+          testID="inbox-only-finished-line"
+          onPress={onFinished}
+          style={({ pressed }) => [styles.dock, styles.finishedDock, surface, { bottom }, pressed ? { opacity: 0.8 } : null]}
+        >
+          <FloatingGlass
+            frame={frame === null ? null : { ...frame, y: frame.y - LINE_HEIGHT - BORDERS }}
+          />
+          <View style={styles.line}>
+            <Glyph name="inbox" size={18} color={appearance.muted} />
+            <Text numberOfLines={1} style={[styles.lineText, { color: appearance.foreground }]}>
+              {InboxCopy.emptyTitle}
+            </Text>
+            <Text numberOfLines={1} style={[styles.lineCount, { color: appearance.muted }]}>
+              {InboxCopy.finishedToSee(inbox.finished)}
+            </Text>
+            <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />
+          </View>
+        </Pressable>
+      ) : null}
       {pageSheet}
     </>
   );
@@ -616,6 +644,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
+  finishedDock: { borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
   clip: { flex: 1, borderRadius: RADIUS - 1, overflow: 'hidden' },
   layer: { position: 'absolute', top: 0, left: 0, right: 0 },
   hidden: { display: 'none' },
