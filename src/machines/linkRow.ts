@@ -82,7 +82,10 @@ export function linkRow(input: {
         ? LinkComputersCopy.oneWay(other.name, machine.name)
         : null;
   const canUndo = oneWay !== null && run?.made.some((entry) => entry.deviceId !== null) === true;
-  if (opensIt === true && opensBack === true) return { ...row, text: LinkComputersCopy.done };
+  if (opensIt === true && opensBack === true) {
+    const asked = run?.asked;
+    return { ...row, text: asked ? LinkComputersCopy.doneAsked(asked.name, asked.on) : LinkComputersCopy.done };
+  }
 
   const direction: LinkDirection = opensIt === true ? 'return' : opensBack === true ? 'one' : both ? 'both' : 'one';
   if (run?.state.kind === 'failed') {

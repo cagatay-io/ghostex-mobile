@@ -2912,6 +2912,10 @@ export const LinkComputersCopy = localized({
   oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
   finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
+  doneAsked: (name: string, on: string) =>
+    t('Connected both ways. To let all your computers use {name}, press Approve in Ghostex on {on}.')
+      .replace('{name}', () => name)
+      .replace('{on}', () => on),
   isItself: (other: string, computer: string) => `${other} is ${computer} itself, saved twice on this phone.`,
   isDouble: (other: string) => `The same computer as ${other}, saved twice on this phone.`,
   undo: 'Undo',
