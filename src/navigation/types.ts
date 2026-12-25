@@ -241,6 +241,8 @@ export type RootStackParamList = {
   CrashReport: { id: string };
   /** Add Project step 1: pick a source on an already-chosen machine. */
   AddProjectSource: { machineId: string };
+  /** Add Project › Ask an agent: say which project it should get. */
+  AddProjectAsk: { machineId: string };
   /** Add Project local branch: type or browse a folder, then register it. */
   AddProjectLocal: { machineId: string; initialPath?: string };
   /** Add Project clone branch: enter a URL or a provider repository path. */

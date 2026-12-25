@@ -329,6 +329,39 @@ export function ProjectPathInput({
   );
 }
 
+/** A few lines in the user's own words. */
+export function ProjectWordsInput({
+  disabled,
+  onChangeText,
+  placeholder,
+  testID,
+  value,
+}: {
+  disabled?: boolean;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  testID?: string;
+  value: string;
+}): ReactElement {
+  const appearance = useAppearance();
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
+  return (
+    <TextInput
+      keyboardAppearance={appearance.light ? 'light' : 'dark'}
+      style={styles.wordsInput}
+      testID={testID}
+      value={value}
+      onChangeText={onChangeText}
+      editable={disabled !== true}
+      placeholder={placeholder}
+      placeholderTextColor={appearance.muted}
+      multiline
+      autoFocus
+      textAlignVertical="top"
+    />
+  );
+}
+
 /** Inline rose-tinted failure banner — mobile never uses toasts (spec §5.2). */
 /** `action`: a button under the message (Run in terminal beside a failed clone that names a command). */
 export function ErrorBanner({ action, message }: { action?: ReactNode; message: string }): ReactElement {
@@ -593,6 +626,17 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     height: 48,
     fontSize: 14,
     fontFamily: MONOSPACE,
+  },
+  wordsInput: {
+    backgroundColor: appearance.input,
+    borderRadius: GhostexRadii.input,
+    borderWidth: GhostexStrokeWidth,
+    borderColor: appearance.border,
+    color: appearance.foreground,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    minHeight: 112,
+    fontSize: 16,
   },
   errorBanner: {
     borderRadius: GhostexRadii.card,
