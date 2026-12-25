@@ -59,6 +59,8 @@ export type InboxItem = {
   snooze: Record<string, unknown>[];
   /** Takes it out of the Inbox without an answer. */
   dismiss: { label: string; command: unknown } | null;
+  /** The rows folded into it, by id; none from an older Ghostex. */
+  copyIds: string[];
   /** Closes a question that was answered in the chat in the reader's own words. */
   markAnswered: unknown;
   /** Its menu's rows, in order (`menu.ts`); null from a Ghostex that lists none yet. */
@@ -197,6 +199,7 @@ function itemOf(row: Fields): InboxItem {
     })),
     snooze: list(row.snooze),
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
+    copyIds: Array.isArray(row.copyIds) ? row.copyIds.map(text) : [],
     markAnswered: row.markAnswered ?? null,
     menu: Array.isArray(row.menu)
       ? list(row.menu).map((entry) => ({

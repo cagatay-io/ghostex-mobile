@@ -3,7 +3,8 @@
  * computer says when its Inbox changed on the live channel the notifications already keep open
  * (`notifications/feedStream.ts`), and it is read again then and whenever that channel opens, so nothing here polls.
  *
- * An answer waits out its Undo on the computer, not here, so leaving the app never loses it.
+ * An answer waits out its Undo on the computer, not here, so leaving the app never loses it;
+ * Dismiss all is the exception (`dismissAll.ts`).
  */
 
 import { useMemo } from 'react';
@@ -36,7 +37,7 @@ const READ_TIMEOUT_MS = 15_000;
 /** How long an answer whose computer cannot be reached is tried again before its item is back. */
 const TRY_FOR_MS = 60_000;
 /** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
-const ALREADY_ANSWERED = 'This is already answered.';
+export const ALREADY_ANSWERED = 'This is already answered.';
 /** How long an answer can be taken back, as in Catch up (gx-chat-core `inbox_catch_up`) and on the desktop. */
 export const UNDO_MS = 5_000;
 
@@ -146,7 +147,7 @@ async function change(machineId: string, params: unknown): Promise<Outcome> {
 }
 
 /** The change, tried again for a while when its computer could not be reached and as long as it is `wanted`. */
-async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
+export async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
   const until = Date.now() + TRY_FOR_MS;
   for (let tries = 1; ; tries += 1) {
     const answer = await change(machineId, params);
@@ -188,7 +189,7 @@ function without<T>(record: Readonly<Record<string, T>>, key: string): Record<st
   return others;
 }
 
-function leaves(key: string, gone: Gone): void {
+export function leaves(key: string, gone: Gone): void {
   useInboxStore.setState((state) => ({
     gone: { ...state.gone, [key]: gone },
     notSent: without(state.notSent, key),
@@ -196,13 +197,13 @@ function leaves(key: string, gone: Gone): void {
   }));
 }
 
-function comesBack(key: string): void {
+export function comesBack(key: string): void {
   if (useInboxStore.getState().gone[key] === undefined) return;
   useInboxStore.setState((state) => ({ gone: without(state.gone, key) }));
 }
 
 /** Its computer took it; `heldFor` is how long it waits there for an Undo. */
-function wasTaken(key: string, heldFor = 0): void {
+export function wasTaken(key: string, heldFor = 0): void {
   const gone = useInboxStore.getState().gone[key];
   if (gone === undefined) return;
   const taken = takenAt(gone, calls, Date.now(), heldFor);
