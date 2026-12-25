@@ -2,7 +2,7 @@
  * Ask an agent in Add Project: a chat on the picked computer that gets the project the user describes
  * (`/api/startProjectChat`, server/src/project_chat/ in the Ghostex repository, where the user's decision lives).
  *
- * The chat moves into the project by itself when its turn ends. To another computer only a desktop app can take it.
+ * The chat moves into the project by itself when its turn ends, and stays on its computer.
  */
 import { useEffect, useState } from 'react';
 
@@ -54,14 +54,18 @@ function computersBeside(machineId: string): { name: string; connected: boolean 
     });
 }
 
-/** Starts the chat and answers which one it is. Throws with the reason in the user's words. */
+/**
+ * Starts the chat and answers which one it is. Throws with the reason in the user's words. Asked again with the same
+ * `requestId` because no answer came, it answers the chat the first try started.
+ */
 export async function startProjectChat(
   machine: MachineConnectionTarget,
   text: string,
+  requestId: string,
 ): Promise<{ projectId: string; sessionId: string }> {
   const sent = await chatMachineLink(machine).request(
     'startProjectChat',
-    { text, computers: computersBeside(machine.id) },
+    { text, requestId, computers: computersBeside(machine.id) },
     START_TIMEOUT_MS,
   );
   if (sent.kind !== 'answered') throw new Error(AddProjectCopy.askNoAnswer);

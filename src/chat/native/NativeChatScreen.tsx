@@ -79,7 +79,7 @@ import { ChatPlacementProvider, type ChatPlacement } from './chatPlacement';
 import { PillMenuSheet } from './cards/ChatPills';
 import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
 import { readExportedPage, shareExportedPage } from './cards/pageExport';
-import { openNamedSession, usePageLinks } from './cards/pageLinks';
+import { openNamedSession, showNamedProject, usePageLinks } from './cards/pageLinks';
 import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
 import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
@@ -1517,6 +1517,9 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
+            } else if (request.action === 'openProject') {
+              if (showNamedProject(request.params)) navigation.navigate('Sessions');
+              else show("It's on a computer this phone isn't connected to.", false, "Couldn't open that project");
             } else if (request.action === 'openCoordinatorThread') {
               // A worker on another computer (`serverId`) cannot be opened from here: say where it runs
               // (cards/remoteWorker.ts). The sheet's row says so before asking; this covers any other way in.

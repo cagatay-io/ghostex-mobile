@@ -12,6 +12,7 @@ import {
   SectionTitle,
 } from '../addProject/primitives';
 import { useWasmMaskedText } from '../broadcast/wasmMask';
+import { randomUuid } from '../chat/rust/host-records';
 import { AddProjectCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -26,6 +27,7 @@ export default function AddProjectAskScreen({ navigation, route }: Props): React
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const startingRef = useRef(false);
+  const request = useRef({ text: '', id: '' });
   // A computer without a name is labelled `user@host`.
   const goesOn = useWasmMaskedText(
     machine === null ? '' : AddProjectCopy.machineLine(machineDisplayLabel(machine)),
@@ -46,7 +48,8 @@ export default function AddProjectAskScreen({ navigation, route }: Props): React
     setStarting(true);
     setError(null);
     try {
-      const chat = await startProjectChat(machine, text);
+      if (request.current.text !== text) request.current = { text, id: randomUuid() };
+      const chat = await startProjectChat(machine, text, request.current.id);
       const title = AddProjectCopy.askRowTitle;
       const sessionKey = useTerminalStore.getState().openChatTab(machine, { ...chat, title });
       navigation.replace('Terminal', { sessionKey, machineId, title });

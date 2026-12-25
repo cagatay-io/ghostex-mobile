@@ -11,8 +11,15 @@ import { openChatLink } from '../../../links/chatLink';
 import { machineTargetFor } from '../../../screens/terminal-screen/session-lookups';
 import { classifyMachineLink, visualPageAddress, type ComputerAddress } from '../../../webPreview/machineLinks';
 import { useOpenMachineLink } from '../../../webPreview/useOpenMachineLink';
+import { useInventoryStore } from '../../../inventory/store';
+import { machineIdOfServer } from '../../../machines/computerIcons';
+import { useMachinesStore } from '../../../machines/store';
+import { chatMachineLink } from '../../rust/machine-link';
 import { machineIdOfGlobalRef } from '../../rust/sessionDirectory';
 import { openForkBranch } from '../sessionShell';
+
+const RESTORE_TIMEOUT_MS = 15_000;
+
 /**
  * Opens a session as its tab: the one an agent message card or a mention names, or a page's thread link. One on
  * another computer (`serverId`) opens on that computer when the phone polls it too.
@@ -36,6 +43,24 @@ export function openNamedSession(
   void openForkBranch(target, params).catch(() =>
     show('Open it from your chat list.', true, "Couldn't open that chat"),
   );
+}
+
+/**
+ * A project the chat links (`openProject`): the sessions list of the computer it is on, opened again first when it is
+ * closed there. False when this phone doesn't have that computer.
+ */
+export function showNamedProject(params: unknown): boolean {
+  const { serverId, projectId } = (params ?? {}) as { serverId?: unknown; projectId?: unknown };
+  const machineId = typeof serverId === 'string' ? machineIdOfServer(serverId) : '';
+  const { machines, selectMachine } = useMachinesStore.getState();
+  const machine = machines.find((candidate) => candidate.id === machineId);
+  if (machine === undefined) return false;
+  void chatMachineLink(machine)
+    .request('restoreRecentProject', { projectId }, RESTORE_TIMEOUT_MS)
+    .then(() => useInventoryStore.getState().refreshMachineFresh(machine))
+    .catch(() => undefined);
+  selectMachine(machineId);
+  return true;
 }
 
 /**
