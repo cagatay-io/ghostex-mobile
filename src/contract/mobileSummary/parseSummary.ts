@@ -157,8 +157,9 @@ function parseProjectIcon(entry: Record<string, unknown>): GhostexProjectIcon {
     ),
     discoveredIconDataUrl: trimmedValue(entry, 'discoveredIconDataUrl'),
     discoveredIconRef: trimmedValue(entry, 'discoveredIconRef'),
+    letter: kind === 'letter',
     glyph: kind === 'tabler' && icon !== null ? trimmedValue(icon, 'icon') : '',
-    glyphColor: kind === 'tabler' && icon !== null ? normalizedHexColor(trimmedValue(icon, 'color')) : '',
+    glyphColor: (kind === 'tabler' || kind === 'letter') && icon !== null ? normalizedHexColor(trimmedValue(icon, 'color')) : '',
     isWorktree:
       isObject(worktree) || (typeof worktree === 'string' && worktree.trim().length > 0 && worktree.trim() !== 'null'),
   };

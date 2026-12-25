@@ -35,6 +35,7 @@ import { GhostexPalette, GhostexUiScale, mixHexColors, SidebarPalette } from '..
 import { isLightBackground, readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { measureInWindow as measurePress } from '../common/measureInWindow';
+import { ProjectTile } from './ProjectTile';
 import StatusDotStack from './StatusDotStack';
 import { useSettingsStore } from '../../settings/store';
 import type { MenuAnchor } from './ContextMenu';
@@ -294,8 +295,8 @@ const branchStyles = StyleSheet.create({
 
 // ---------------------------------------------------------------------------
 // Project identity icon, mirroring SidebarV2ProjectIcon's resolution chain:
-// a user-attached image, then the icon the project's own repository ships,
-// then a typed Tabler glyph, then the folder / worktree fallback.
+// the letter, icon or picture chosen for it, then the icon the project's own
+// repository ships, then the first letter of its name.
 // ---------------------------------------------------------------------------
 
 /**
@@ -314,45 +315,14 @@ function svgXmlFromDataUrl(uri: string): string | null {
   }
 }
 
-/** Default glyph tint: the same muted header color the desktop glyph uses (text 72%, muted 28%). */
-const PROJECT_GLYPH_COLOR = {
-  dark: mixHexColors(SidebarPalette.FOREGROUND, SidebarPalette.MUTED, 72),
-  light: mixHexColors(LIGHT_INK.text, LIGHT_INK.muted, 72),
-};
-
-/**
- * The first letter of a name on a muted square, in the project icon's slot (desktop project_header.rs `letter_tile`: muted at 12%, the muted letter, 10px semibold, 3px corners).
- */
+/** The first letter of a name on glass, in the project icon's slot. */
 export function LetterTile({ title, size = ds(16) }: { title: string; size?: number }) {
-  const letter = title.trim().charAt(0).toUpperCase() || '?';
-  const styles = letterStyles(useSidebarInk());
-  return (
-    <View style={[styles.tile, { width: size, height: size }]}>
-      <Text style={styles.letter}>{letter}</Text>
-    </View>
-  );
+  return <ProjectTile title={title} size={size} light={useSidebarInk().light} />;
 }
 
-const letterStyles = inkStyleSheets((ink) =>
-  StyleSheet.create({
-    tile: {
-      borderRadius: ds(3),
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: ink.light ? 'rgba(107,114,128,0.12)' : 'rgba(124,130,140,0.12)',
-    },
-    letter: {
-      color: ink.muted,
-      fontSize: ds(10),
-      lineHeight: ds(16),
-      fontWeight: '600',
-    },
-  }),
-);
-
 /**
- * A project's icon: its image, the icon its repository ships, a typed glyph, else the first letter of
- * its name (desktop CDXC:Icons 2026-09-24, which replaced the folder for a project with no icon).
+ * A project's icon: the letter, icon or picture chosen for it, the icon its repository ships, else the first letter of
+ * its name.
  */
 export function ProjectIcon({
   icon,
@@ -364,12 +334,11 @@ export function ProjectIcon({
   size?: number;
 }) {
   const imageUri = useProjectPictureUri(icon);
-  const ink = useSidebarInk();
-  const Glyph = icon.glyph.length > 0 ? COMMAND_ICONS[icon.glyph] : undefined;
-  const color = icon.glyphColor.length > 0 ? icon.glyphColor : PROJECT_GLYPH_COLOR[ink.light ? 'light' : 'dark'];
-  const fallback =
-    Glyph === undefined ? <LetterTile title={title} size={size} /> : <Glyph size={size} color={color} strokeWidth={1.8} />;
-  return <ProjectPicture uri={imageUri} size={size} fallback={fallback} />;
+  const chosen = icon.letter || COMMAND_ICONS[icon.glyph] !== undefined;
+  const tile = (
+    <ProjectTile title={title} glyph={icon.glyph} color={icon.glyphColor} size={size} light={useSidebarInk().light} />
+  );
+  return chosen ? tile : <ProjectPicture uri={imageUri} size={size} fallback={tile} />;
 }
 
 /** The picture of a project's icon, attached or found in its repository; "" when it has none (yet). */

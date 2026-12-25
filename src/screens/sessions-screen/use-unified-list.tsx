@@ -240,9 +240,12 @@ export function sessionItemOf(machineId: string, session: GhostexSession, summar
   };
 }
 
-function hasImage(icon: GhostexProjectIcon | undefined): icon is GhostexProjectIcon {
-  return icon !== undefined && (icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0 || icon.discoveredIconRef.length > 0);
+/** Whether it is more than the first letter of the name: a picture, or a letter or icon chosen for it. */
+function hasIcon(icon: GhostexProjectIcon | undefined): icon is GhostexProjectIcon {
+  return icon !== undefined && (isChosen(icon) || icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0 || icon.discoveredIconRef.length > 0);
 }
+
+const isChosen = (icon: GhostexProjectIcon): boolean => icon.letter || icon.glyph.length > 0;
 
 /** Counts working time each second, otherwise ages each half minute, only while the Unified list is in front. */
 function useListClock(running: boolean, ticking: boolean): number {
@@ -546,8 +549,8 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       const icon = inventoriesByMachineId[row.machine]?.summary?.projects.find(
         (project) => project.projectId === row.session.projectId,
       )?.icon;
-      if (!hasImage(icon)) continue;
-      if (icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0) icons.set(row.repo.key, icon);
+      if (!hasIcon(icon)) continue;
+      if (isChosen(icon) || icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0) icons.set(row.repo.key, icon);
       else if (!byRefOnly.has(row.repo.key)) byRefOnly.set(row.repo.key, icon);
     }
     for (const [key, icon] of byRefOnly) if (!icons.has(key)) icons.set(key, icon);

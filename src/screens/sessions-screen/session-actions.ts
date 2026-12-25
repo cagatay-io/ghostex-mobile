@@ -61,9 +61,6 @@ export type GroupContext = { machine: MachineRecord; item: GroupHeaderItem };
 export type ParkedContext = { machine: MachineRecord; item: SessionKindLabelItem };
 export type MachineContext = { machine: MachineRecord };
 
-/** Project names a computer could not save, by `<computer>:<project>`: the next Rename opens with the one typed. */
-export const refusedProjectNames = new Map<string, string>();
-
 export type Overlay =
   | { kind: 'none' }
   /** `menuPath`: the labels of the submenus opened so far, root first. */
@@ -105,7 +102,6 @@ export type Overlay =
   | { kind: 'newSessionProject'; currentMachineId: string }
   | { kind: 'newCoordinator'; ctx: ProjectContext }
   | { kind: 'actionsMenu'; ctx: ProjectContext }
-  | { kind: 'projectRename'; ctx: ProjectContext; error: string | null }
   | { kind: 'collectionMenu'; ctx: CollectionContext; view: 'root' | 'colors' }
   | { kind: 'collectionRename'; ctx: CollectionContext; error: string | null }
   | { kind: 'groupMenu'; ctx: GroupContext }

@@ -23,7 +23,6 @@ import type { QuickActionEntry } from '../../actions/quickActions';
 import {
   answerWorkCleanupCommand,
   renameCommandCommand,
-  renameProjectCommand,
   restoreRecentProjectCommand,
   sessionNoteSaveCommand,
 } from '../../commands/ghostexCli';
@@ -37,7 +36,6 @@ import {
   ActionCopy,
   NewSessionCopy,
   ProgressCopy,
-  ProjectRenameCopy,
   RenameCopy,
   SessionCopy,
   StartingChatCopy,
@@ -72,7 +70,6 @@ import {
   NONE,
   sessionTitle,
   type BulkSessionAction,
-  refusedProjectNames,
   type Overlay,
   type ProjectContext,
   type SessionContext,
@@ -728,47 +725,6 @@ export function useSessionsScreenActions({
     [setTransientStatus],
   );
 
-  /**
-   * Rename Project: the project's name in Ghostex, on the computer it is on (`ghostex rename-project`), as the
-   * desktop's Rename Project saves it. The new name shows on the tap; when it could not be saved the old one is back and
-   * the next Rename opens with the name that was typed. The list is read again after an error too, for the reason `closeProject` gives.
-   */
-  const submitProjectRename = useCallback(
-    async (ctx: ProjectContext, value: string): Promise<void> => {
-      const name = value.trim();
-      if (name.length === 0) {
-        setOverlay({ kind: 'projectRename', ctx, error: ProjectRenameCopy.emptyNameError });
-        return;
-      }
-      setOverlay(NONE);
-      if (name === ctx.header.title) return;
-      const inventory = useInventoryStore.getState();
-      const { projectId } = ctx.header;
-      const mutationIds = inventory
-        .beginOptimisticMutations(ctx.machine.id, [{ kind: 'projectRename', projectId, name }])
-        .filter((id) => id !== null);
-      const refusedKey = `${ctx.machine.id}:${projectId}`;
-      refusedProjectNames.delete(refusedKey);
-      try {
-        await runGhostexCli(ctx.machine, renameProjectCommand(projectId, name));
-        inventory.commitOptimisticMutations(ctx.machine.id, mutationIds);
-      } catch (error) {
-        inventory.rollbackOptimisticMutations(ctx.machine.id, mutationIds);
-        refusedProjectNames.set(refusedKey, name);
-        const reason = error instanceof Error ? error.message : String(error);
-        // A Ghostex from before the command answers that it does not know it.
-        const raw = error instanceof GhostexCliFailure ? error.raw : reason;
-        const tooOld = /Unknown command: rename-project/u.test(raw);
-        setTransientStatus(tooOld ? ProjectRenameCopy.tooOld : reason, {
-          error: true,
-          title: ProjectRenameCopy.failed,
-        });
-      }
-      await useInventoryStore.getState().refreshMachineFresh(ctx.machine);
-    },
-    [setTransientStatus],
-  );
-
   const sessionsForProject = useCallback((target: MachineRecord, header: ProjectHeaderItem): GhostexSession[] => {
     const summary = useInventoryStore.getState().inventoriesByMachineId[target.id]?.summary;
     if (summary === null || summary === undefined) return [];
@@ -789,7 +745,6 @@ export function useSessionsScreenActions({
     runQuickAction,
     restoreRecentProject,
     closeProject,
-    submitProjectRename,
     sessionsForProject,
   };
 }

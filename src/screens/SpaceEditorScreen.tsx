@@ -9,7 +9,7 @@
  */
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,15 +17,14 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { COMMAND_ICONS } from '../assets/tablerIcons.generated';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { Glyph } from '../chat/native/cards/icons';
 import ConfirmDialog from '../components/common/ConfirmDialog';
+import { ColorDots, IconGrid } from '../components/common/LookPickers';
 import { ProjectIcon, useSidebarInk } from '../components/sessions/rows';
 import { spaceIconColor } from '../components/sessions/SpaceTabs';
 import { SpaceEditorCopy } from '../copy/spaceEditor';
@@ -34,10 +33,9 @@ import { machineName, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { spaceChoices, type SpaceChoice } from '../spaces/spaceChoices';
 import { createSpace, deleteSpace, editSpace } from '../spaces/spacesClient';
-import { DEFAULT_SPACE_ICON, SPACE_COLORS, SPACE_COLOR_TILE_ICON } from '../spaces/spaceDocument';
+import { DEFAULT_SPACE_ICON, SPACE_COLORS } from '../spaces/spaceDocument';
 import { SPACE_ICONS } from '../spaces/spaceIcons';
 import { useSpacesStore } from '../spaces/store';
-import { GhostexStrokeWidth } from '../theme/palette';
 import {
   Caption,
   NoticeCard,
@@ -50,24 +48,13 @@ import { machineTargetFor } from './terminal-screen/session-lookups';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SpaceEditor'>;
 
-/** The icon grid's cells, sized so whole columns fill the group. */
-const CELL_MIN = 44;
-/** The page's and the group's side margins, both sides. */
-const SIDES = 56;
-const FEW_ROWS = 2;
-
 const choiceId = (choice: SpaceChoice): string => `${choice.key.kind}:${choice.key.id}`;
-const sameColor = (a: string, b: string): boolean => {
-  const plain = (color: string): string => (color.toLowerCase() === '#808080' ? '#4f5663' : color.toLowerCase());
-  return plain(a) === plain(b);
-};
 
 export default function SpaceEditorScreen({ navigation, route }: Props) {
   const { machineId, listMachineId, spaceId, workspaceId } = route.params;
   const appearance = useAppearanceHeader();
   const styles = useSettingsStyles();
   const ink = useSidebarInk();
-  const { width } = useWindowDimensions();
   const machines = useMachinesStore((state) => state.machines);
   const machine = machines.find((entry) => entry.id === machineId);
   const summary = useInventoryStore((state) => state.inventoriesByMachineId[machineId]?.summary ?? null);
@@ -93,7 +80,6 @@ export default function SpaceEditorScreen({ navigation, route }: Props) {
   const [color, setColor] = useState<string>(opened.color);
   const [pickedIcon, setPickedIcon] = useState<string | null>(null);
   const [members, setMembers] = useState<ReadonlySet<string>>(opened.members);
-  const [allIcons, setAllIcons] = useState(false);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
   const [error, setError] = useState<{ title: string; detail: string } | null>(null);
   const [deleteAsked, setDeleteAsked] = useState(false);
@@ -221,15 +207,6 @@ export default function SpaceEditorScreen({ navigation, route }: Props) {
     error?.detail ?? '',
   ]);
 
-  const drawnColor = spaceIconColor(color, ink);
-  const columns = Math.max(5, Math.floor((Math.min(width, 640) - SIDES) / CELL_MIN));
-  const icons = useMemo(() => {
-    if (allIcons) return SPACE_ICONS;
-    const few = SPACE_ICONS.slice(0, columns * FEW_ROWS);
-    const shown = SPACE_ICONS.find(([id]) => id === shownIcon);
-    return shown === undefined || few.includes(shown) ? few : [...few.slice(0, -1), shown];
-  }, [allIcons, columns, shownIcon]);
-
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <SettingsPageScrollView
@@ -262,25 +239,7 @@ export default function SpaceEditorScreen({ navigation, route }: Props) {
           </View>
           <View style={[styles.labelledControl, styles.groupedLine]}>
             <Text style={styles.labelText}>{SpaceEditorCopy.color}</Text>
-            <View style={local.colors}>
-              {SPACE_COLORS.map(([value, label]) => {
-                const on = sameColor(value, color);
-                return (
-                  <Pressable
-                    key={value}
-                    accessibilityRole="radio"
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setColor(value)}
-                    style={[local.colorCell, { width: `${100 / 6}%` }]}
-                  >
-                    <View style={[local.colorRing, on && { borderColor: appearance.foreground }]}>
-                      <View style={[local.colorDot, { backgroundColor: spaceIconColor(value, ink) }]} />
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <ColorDots color={color} onPick={setColor} appearance={appearance} />
           </View>
           <View style={[styles.labelledControl, styles.groupedLine]}>
             <Text style={styles.labelText}>{SpaceEditorCopy.icon}</Text>
@@ -289,48 +248,13 @@ export default function SpaceEditorScreen({ navigation, route }: Props) {
                 {opened.look === 'logo' ? SpaceEditorCopy.keepsLogo : SpaceEditorCopy.followsProject}
               </Text>
             ) : null}
-            <View style={local.icons}>
-              {icons.map(([id, label]) => {
-                const on = id === shownIcon;
-                const Icon = COMMAND_ICONS[id] ?? COMMAND_ICONS.stack;
-                return (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="radio"
-                    accessibilityLabel={label}
-                    accessibilityState={{ selected: on }}
-                    onPress={() => setPickedIcon(id === opened.icon && opened.look === 'icon' ? null : id)}
-                    style={[local.iconCell, { width: `${100 / columns}%` }]}
-                  >
-                    {({ pressed }) => (
-                      <View
-                        style={[
-                          local.iconTile,
-                          (on || pressed) && { backgroundColor: appearance.neutralFill },
-                          on && { borderColor: appearance.border },
-                        ]}
-                      >
-                        {id === SPACE_COLOR_TILE_ICON ? (
-                          <View style={[local.colorTile, { backgroundColor: drawnColor }]} />
-                        ) : (
-                          <Icon size={22} color={drawnColor} />
-                        )}
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={() => setAllIcons(!allIcons)}
-              style={({ pressed }) => [local.more, pressed && local.dimmed]}
-            >
-              <Text style={[local.moreLabel, { color: appearance.accent }]}>
-                {allIcons ? SpaceEditorCopy.fewerIcons : SpaceEditorCopy.allIcons}
-              </Text>
-            </Pressable>
+            <IconGrid
+              all={SPACE_ICONS}
+              picked={shownIcon}
+              onPick={(id) => setPickedIcon(id === opened.icon && opened.look === 'icon' ? null : id)}
+              color={spaceIconColor(color, ink)}
+              appearance={appearance}
+            />
           </View>
         </SettingsGroup>
 
@@ -454,25 +378,6 @@ const local = StyleSheet.create({
     paddingVertical: 5,
   },
   saveLabel: { fontSize: 13, fontWeight: '600' },
-  colors: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 2 },
-  colorCell: { height: 44, alignItems: 'center', justifyContent: 'center' },
-  colorRing: { padding: 3, borderRadius: 17, borderWidth: 2, borderColor: 'transparent' },
-  colorDot: { width: 24, height: 24, borderRadius: 12 },
-  icons: { flexDirection: 'row', flexWrap: 'wrap' },
-  iconCell: { height: CELL_MIN, alignItems: 'center', justifyContent: 'center' },
-  iconTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 9,
-    borderWidth: GhostexStrokeWidth,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  colorTile: { width: 20, height: 20, borderRadius: 5 },
-  more: { alignSelf: 'flex-start', paddingVertical: 6 },
-  moreLabel: { fontSize: 13.5, fontWeight: '500' },
-  dimmed: { opacity: 0.6 },
   project: {
     flexDirection: 'row',
     alignItems: 'center',
