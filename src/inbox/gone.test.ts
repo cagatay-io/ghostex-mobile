@@ -92,6 +92,11 @@ describe('a list that still has it', () => {
     // While it is being sent it offers nothing.
     expect(staysGone(taken, { offer: 'none', busy: true }, { call: 6, at: 1001 })).toBe(true);
   });
+  test('never brings back a page that was answered, however long its computer lists it', () => {
+    const answered = takenAt({ ...gone(null), final: true }, 5, 1000);
+    expect(staysGone(answered, still, { call: 9, at: 1e9 })).toBe(true);
+    expect(staysGone(answered, undefined, { call: 9, at: 1e9 })).toBe(false);
+  });
   test('waits out an Undo first', () => {
     expect(staysGone(takenAt(gone('o'), 5, 1000, 5000), still, { call: 7, at: 1000 + SETTLES_MS })).toBe(true);
   });

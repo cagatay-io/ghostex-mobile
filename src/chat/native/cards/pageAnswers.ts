@@ -171,13 +171,19 @@ function notifyPageSubmit(
 }
 
 /** The page's item leaves the Inbox, and Catch up goes on, on the tap; or both have it back. */
-function noteInbox(machineId: string, pageId: string, state: PageSend['state'], line: string | null = null): void {
+function noteInbox(
+  machineId: string,
+  pageId: string,
+  state: PageSend['state'],
+  change: boolean,
+  line: string | null = null,
+): void {
   pageSent({ machineId, pageId, state });
-  notePage(machineId, pageId, state, line);
+  notePage(machineId, pageId, state, !change, line);
 }
 
 function notifyPending(entry: PendingAnswers): void {
-  noteInbox(entry.machine.id, entry.pageId, 'onItsWay');
+  noteInbox(entry.machine.id, entry.pageId, 'onItsWay', entry.change !== undefined);
   notifyPageSubmit(entry.machine.id, pendingAction(entry));
 }
 
@@ -202,7 +208,7 @@ const anotherChangeWaits = ({ machine, pageId, change }: PendingAnswers): boolea
 function notifySettled(entry: PendingAnswers): void {
   if (anotherChangeWaits(entry)) return;
   const { machine, pageId, body, change } = entry;
-  noteInbox(machine.id, pageId, 'taken');
+  noteInbox(machine.id, pageId, 'taken', change !== undefined);
   if (change) notifyPageSubmit(machine.id, { type: 'pageChangeSettled', pageId });
   else notifyPageSubmit(machine.id, { type: 'pageSubmitSettled', pageId, seenOnly: isSeenOnlyBody(body) });
 }
@@ -211,7 +217,7 @@ function notifySettled(entry: PendingAnswers): void {
 function notifyFailed(entry: PendingAnswers, line: string | null = null): void {
   if (anotherChangeWaits(entry)) return;
   const { machine, pageId, change } = entry;
-  noteInbox(machine.id, pageId, 'notSent', line);
+  noteInbox(machine.id, pageId, 'notSent', change !== undefined, line);
   notifyPageSubmit(machine.id, { type: change ? 'pageChangeFailed' : 'pageSubmitFailed', pageId, error: '' });
 }
 
@@ -456,7 +462,7 @@ export function queuePageAnswers(
  * for its files (`PageChangeBox.tsx`), or (`asked` false) take that back.
  */
 export function notePageChange(machine: MachineConnectionTarget, pageId: string, title: string, asked: boolean): void {
-  noteInbox(machine.id, pageId, asked ? 'onItsWay' : 'notSent');
+  noteInbox(machine.id, pageId, asked ? 'onItsWay' : 'notSent', true);
   notifyPageSubmit(
     machine.id,
     asked

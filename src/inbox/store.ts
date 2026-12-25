@@ -214,18 +214,23 @@ function wasTaken(key: string, heldFor = 0): void {
 function settle(key: string, gone: Gone): void {
   const { gone: now, projects } = useInboxStore.getState();
   if (now[key] !== gone) return;
+  if (gone.final === true) {
+    // A list that still has it does not bring it back, and its chat may have a card again.
+    useInboxStore.setState((state) => ({ gone: { ...state.gone, [key]: { ...gone, sessionId: '' } } }));
+  }
   if (rowsByKey(projects[gone.machineId] ?? []).has(key)) void refreshInbox(gone.machineId, true);
   else comesBack(key);
 }
 
 /**
  * A Live page's answers, or its reader's request for a change (`chat/native/cards/pageAnswers.ts`): on their way, taken,
- * or not sent. `line` says on the item what was not sent, unless the reader took it back.
+ * or not sent. `final` for answers, which a page takes once. `line` says on the item what was not sent, unless the reader took it back.
  */
 export function notePage(
   machineId: string,
   pageId: string,
   sent: 'onItsWay' | 'taken' | 'notSent',
+  final: boolean,
   line: string | null = null,
 ): void {
   const key = pageKey(pageId);
@@ -234,15 +239,16 @@ export function notePage(
     // A later try of what is gone already.
     if (gone[key]?.taken === null) return;
     const sessionId = rowsByKey(projects[machineId] ?? []).get(key)?.sessionId ?? '';
-    leaves(key, { machineId, sessionId, asked: null, taken: null, inChat: false });
+    leaves(key, { machineId, sessionId, asked: null, taken: null, final, inChat: false });
     return;
   }
   if (sent === 'taken') {
     wasTaken(key);
   } else {
     comesBack(key);
+    const about = (projects[machineId] ?? []).flatMap(itemsOf).filter((item) => item.page?.id === pageId);
+    for (const item of about) comesBack(inboxItemKey(machineId, item));
     if (line !== null) {
-      const about = (projects[machineId] ?? []).flatMap(itemsOf).filter((item) => item.page?.id === pageId);
       const failed = Object.fromEntries(about.map((item) => [inboxItemKey(machineId, item), { line }]));
       useInboxStore.setState((state) => ({ notSent: { ...state.notSent, ...failed } }));
     }
@@ -261,6 +267,8 @@ export function noteInChat(machineId: string, sessionId: string, id: string, ope
   }
   const row = rowsByKey(projects[machineId] ?? []).get(key);
   if (row === undefined || gone[key] !== undefined) return;
+  // A page's own sending says what becomes of it (`notePage`).
+  if ('page' in row && row.page !== null && gone[pageKey(row.page.id)] !== undefined) return;
   const asked = { offer: row.offer, refused: 'refused' in row ? row.refused : '' };
   leaves(key, { machineId, sessionId, asked, taken: null, inChat: true });
   wasTaken(key);

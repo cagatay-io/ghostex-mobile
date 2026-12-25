@@ -11,12 +11,14 @@
 /** An item, or a Live page whatever item it is about. */
 export type Gone = {
   readonly machineId: string;
-  /** Its chat, which has no card of its own meanwhile (`screens/triage/model.ts`). */
+  /** Its chat, which has no card of its own meanwhile (`screens/triage/model.ts`); empty once that is over. */
   readonly sessionId: string;
   /** What it asked, and the refusal it already showed; null when that is not known (a page, a chat). */
   readonly asked: { readonly offer: string; readonly refused: string } | null;
   /** Null while it is on its way. */
   readonly taken: { readonly call: number; readonly until: number } | null;
+  /** A Live page that was answered or marked seen, which gxserver takes only once: no list brings it back. */
+  readonly final?: boolean;
   /** Answered in its chat, which shows it again when that did not go through. */
   readonly inChat: boolean;
 };
@@ -37,12 +39,12 @@ export function takenAt(gone: Gone, call: number, now: number, heldFor = 0): Gon
 }
 
 /** Whether the item stays hidden after this list, which has it as `row` or not at all. */
-export function staysGone({ taken, asked }: Gone, row: Row | undefined, read: Read): boolean {
+export function staysGone({ taken, asked, final }: Gone, row: Row | undefined, read: Read): boolean {
   if (taken === null || read.call <= taken.call) return true;
   if (row !== undefined && asked !== null && row.busy !== true) {
     const refused = row.refused ?? '';
     // It asks something else now, or its computer says why the answer did not go through.
     if (row.offer !== asked.offer || (refused.length > 0 && refused !== asked.refused)) return false;
   }
-  return read.at < taken.until;
+  return read.at < taken.until || (final === true && row !== undefined);
 }
