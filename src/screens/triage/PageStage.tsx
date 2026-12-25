@@ -1,5 +1,5 @@
 /**
- * Draws the card's Live page (`pageStage.ts`) over the screens, in their own window, so the card and the page move as
+ * Draws the card's Live page (`stagedPage.ts`) over the screens, in their own window, so the card and the page move as
  * one: the card's frame grows into the screen with the page in it, laid out once at its full size and only moved, clipped
  * and faded on the way. The card's title travels to the page's bar. Everything follows `way` on the UI thread, on the
  * spring the desktop's Inbox opens an item with, so a turn on the way goes on from what is on screen.
@@ -33,7 +33,7 @@ import {
 } from '../../components/common/HorizontalSwipe';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 import { RADIUS } from '../sessions-screen/BottomBar';
-import { dropPage, pageStarts, usePageStage, type StagedPage } from './pageStage';
+import { dropPage, pageStarts, usePageStage, type StagedPage } from './stagedPage';
 import type * as WaitingPageModule from './WaitingPage';
 
 /** The desktop's panels: one swing in 0.36 s, damped to 0.94. */

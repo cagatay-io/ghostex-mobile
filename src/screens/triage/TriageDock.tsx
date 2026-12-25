@@ -66,7 +66,7 @@ import InboxItemCard from './InboxItemCard';
 import TriageCard from './TriageCard';
 import { useTriageChats, type TriageChat } from './useTriageData';
 import { useWaitingCard } from './waitingCard';
-import { dropPage, holdPage, openPage, usePageStage, type StageCard, type StagedPage } from './pageStage';
+import { dropPage, holdPage, openPage, usePageStage, type StageCard, type StagedPage } from './stagedPage';
 
 /** How often the cards' "waiting 5m" moves on while the triage is shown. */
 const CLOCK_TICK_MS = 30_000;

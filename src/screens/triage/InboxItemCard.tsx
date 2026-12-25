@@ -29,7 +29,7 @@ import { SidebarPalette } from '../../theme/palette';
 import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { ANSWER_ARM_MS, CardBody, CardButton, type CardShellProps } from './TriageCard';
 import type { TriageTarget } from './useTriageData';
-import { withTitle, type StageTitle } from './pageStage';
+import { withTitle, type StageTitle } from './stagedPage';
 import type { OpenedPage } from './WaitingPage';
 import { attachSessionKey } from '../../terminal/sessions';
 import { useMachinesStore } from '../../machines/store';

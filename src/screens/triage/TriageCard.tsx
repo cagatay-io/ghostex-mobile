@@ -48,7 +48,7 @@ import { sessionTitle } from '../sessions-screen/session-actions';
 import { sessionHasChatView } from '../terminal-screen/session-lookups';
 import { statusBadge } from '../wall/badge';
 import type { TriageEntry } from './model';
-import { withTitle, type StageTitle } from './pageStage';
+import { withTitle, type StageTitle } from './stagedPage';
 import type { TriageChat } from './useTriageData';
 
 /** How long a request stands on a card before a tap counts, as for the approval rows of the chat's Inbox. */
