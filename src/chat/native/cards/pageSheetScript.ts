@@ -239,6 +239,8 @@ export type PageMessage =
   | { type: 'liveVideo'; action: 'browser' | 'player'; url: string; id: number }
   /** The reader tapped picture `index` of `images` (image values the chat's viewer reads). */
   | { type: 'images'; images: ChatImage[]; index: number }
+  /** The page as it stands was painted ({@link PAINTED_SCRIPT}). */
+  | { type: 'painted' }
   /** The page asked to close (`window.close()`). */
   | { type: 'close' }
   /** The page handed over its answers (`__ghostexHostSubmit`): `body` is what it would post to `/answers`. */
@@ -454,8 +456,29 @@ export function readPageMessage(payload: string): PageMessage | null {
       switchable: message.switchable === true,
     };
   }
+  if (message.type === 'painted') return { type: 'painted' };
   return message.type === 'close' ? { type: 'close' } : null;
 }
+
+/**
+ * Answers once the page as it stands is painted. A load ends before that, and each changed frame is drawn only after the
+ * one before it was painted whole, hence the speck that changes a few times.
+ */
+export const PAINTED_SCRIPT = `(() => {
+  const speck = document.createElement('i');
+  speck.setAttribute('aria-hidden', 'true');
+  speck.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none';
+  document.documentElement.appendChild(speck);
+  let frames = 0;
+  const next = () => {
+    speck.style.background = frames % 2 ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.02)';
+    if (++frames === 4) speck.remove();
+    if (frames < 7) return requestAnimationFrame(next);
+    try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
+  };
+  requestAnimationFrame(next);
+})();
+true;`;
 
 /** The page's id when `path` is a page gxserver serves (`/visual/<32 hex>`). */
 export function pageIdOfPath(path: string): string | null {
