@@ -36,6 +36,10 @@ export type ApprovalRequest = {
   status: 'pending' | 'approved' | 'denied' | 'expired' | 'consumed' | string;
   decidedAtMs?: number;
   decidedBy?: string;
+  /** Other ways to say yes, beside plain Approve (not part of the signed payload). */
+  choices?: { id: string; label: string }[];
+  /** What Approve reads as where there are others. */
+  approveLabel?: string;
 };
 
 export const APPROVAL_SIGNING_DOMAIN = 'ghostex-approval-v1';
