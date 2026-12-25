@@ -4,8 +4,9 @@
  *
  * CDXC:Projects 2026-12-25 WHY:
  * The question used to be a dialog window of its own, opened as this sheet's window closed. iOS cannot present a window
- * while another is still closing, so it never showed: the pick did nothing and the list took no more presses. The sheet
- * now stays open while the computer is asked, and `showAlert` draws the question inside it (dialog/AlertHost.tsx).
+ * while another is still closing, so it never showed: the pick did nothing and the list took no more presses. A window's
+ * end can also be reported late, so "Stop and move" went out only at the next touch. The sheet now stays open until no
+ * more questions can come, and `showAlert` draws them inside it (dialog/AlertHost.tsx).
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -27,41 +28,49 @@ export function MoveToProjectSheet({
   onClose: () => void;
   onNotMoved: (error: unknown) => void;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
   // The opening a question was read for: one closed meanwhile asks nothing.
   const opening = useRef(0);
   useEffect(() => {
     opening.current += 1;
-    setAsking(false);
+    setBusy(false);
   }, [ctx]);
 
   const pick = async (from: SessionContext, projectId: string, project: string): Promise<void> => {
     const asked = opening.current;
+    const open = (): boolean => opening.current === asked;
     const chat = { projectId: from.item.session.projectId, sessionId: from.item.session.sessionId };
-    const ask = (question: MoveQuestion): void =>
+    const close = (): void => {
+      if (open()) onClose();
+    };
+    const fail = (error: unknown): void => {
+      close();
+      onNotMoved(error);
+    };
+    const ask = (question: MoveQuestion): void => {
+      setBusy(false);
       showAlert(question.title, question.body, [
         { text: 'Cancel', style: 'cancel' },
         { text: question.go, onPress: () => go(question) },
       ]);
+    };
     const go = (question: MoveQuestion): void => {
-      onClose();
-      moveChat(from.machine, chat, projectMoveRequest(from.machine, projectId, question)).catch((error: unknown) => {
+      // Stopping the agent can take a while, and nothing is left to ask.
+      if (question.stopsWork) close();
+      else if (open()) setBusy(true);
+      moveChat(from.machine, chat, projectMoveRequest(from.machine, projectId, question), close).catch((error: unknown) => {
         // It started working after the question, or its computer's Ghostex is too old to have said so in it.
-        if (error instanceof ChatMoveStopped && error.code === 'agentWorking' && !question.stopsWork) {
-          ask(workingQuestion(error.message));
-        } else onNotMoved(error);
+        const works = error instanceof ChatMoveStopped && error.code === 'agentWorking';
+        if (works && !question.stopsWork && open()) ask(workingQuestion(error.message));
+        else fail(error);
       });
     };
-    setAsking(true);
+    setBusy(true);
     try {
       const question = await readMoveQuestion(from.machine, chat, projectId, project);
-      if (opening.current === asked) ask(question);
+      if (open()) ask(question);
     } catch (error) {
-      if (opening.current !== asked) return;
-      onClose();
-      onNotMoved(error);
-    } finally {
-      if (opening.current === asked) setAsking(false);
+      if (open()) fail(error);
     }
   };
 
@@ -70,11 +79,11 @@ export function MoveToProjectSheet({
       visible={ctx !== null}
       title="Move to Project"
       choices={ctx !== null ? moveToProjectChoicesNow(ctx.machine.id) : []}
-      accessory={asking ? <ActivityIndicator size="small" accessibilityLabel="Asking the computer" /> : undefined}
+      accessory={busy ? <ActivityIndicator size="small" accessibilityLabel="Working" /> : undefined}
       onClose={onClose}
       onPick={(choice) => {
         const target = choice.machines[0];
-        if (ctx !== null && target !== undefined && !asking) void pick(ctx, target.projectId, choice.label);
+        if (ctx !== null && target !== undefined && !busy) void pick(ctx, target.projectId, choice.label);
       }}
     />
   );

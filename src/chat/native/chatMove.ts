@@ -343,9 +343,17 @@ function tabOnScreen(sessionKey: string, opening: Promise<void>): Promise<void> 
   });
 }
 
-/** Moves the chat and opens it where it is now. Throws {@link ChatMoveStopped} when it did not go. */
-export async function moveChat(from: MachineConnectionTarget, chat: Place, request: ChatMoveRequest): Promise<void> {
+/**
+ * Moves the chat and opens it where it is now, after `onMoved`. Throws {@link ChatMoveStopped} when it did not go.
+ */
+export async function moveChat(
+  from: MachineConnectionTarget,
+  chat: Place,
+  request: ChatMoveRequest,
+  onMoved?: () => void,
+): Promise<void> {
   const { place, answer } = await carry(from, chat, request);
+  onMoved?.();
   await openMoved(from, chat, machineTargetFor(request.machineId) ?? from, place);
   offerUndo(from, chat, place, answer);
 }
