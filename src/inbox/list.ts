@@ -8,6 +8,7 @@
  * copies change together.
  */
 
+import { coreText } from '../i18n/coreText';
 export type InboxAnswer = {
   label: string;
   description?: string;
@@ -165,11 +166,11 @@ function itemOf(row: Fields): InboxItem {
     sessionId: text(row.sessionId),
     kind: text(row.kind),
     finished: row.finished === true,
-    title: text(row.title),
+    title: row.kind === 'savedAnswer' ? coreText(text(row.title)) : text(row.title),
     chat: text(row.chat),
     from: text(row.from),
     at: typeof row.at === 'number' ? row.at : null,
-    detail: text(row.detail),
+    detail: row.kind === 'savedAnswer' ? coreText(text(row.detail)) : text(row.detail),
     allows:
       typeof row.allows === 'object' && row.allows !== null
         ? { code: text(allows.code), path: text(allows.path), more: text(allows.more), why: text(allows.why) }
@@ -193,7 +194,7 @@ function itemOf(row: Fields): InboxItem {
     menu: Array.isArray(row.menu)
       ? list(row.menu).map((entry) => ({
           action: entry.heading === true ? null : text(entry.action),
-          label: text(entry.label),
+          label: row.kind === 'savedAnswer' ? coreText(text(entry.label)) : text(entry.label),
         }))
       : null,
     reference: text(row.reference),
@@ -250,6 +251,9 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 }
 
 export type InboxEntry = { project: InboxProject; item: InboxItem };
+
+// Saved answers stay visible for copying, but no chat is waiting for them.
+export const needsReply = (item: InboxItem): boolean => item.kind !== 'savedAnswer';
 
 /** Everything open in a project, in the order the list shows it. */
 export const itemsOf = (project: InboxProject): InboxItem[] => [
@@ -333,7 +337,7 @@ export function joinedInbox(
     projects,
     shown,
     count: sum((project) => project.unread),
-    pings: sum((project) => project.pings.length),
+    pings: sum((project) => project.pings.filter(needsReply).length),
     review: sum((project) => project.review.length),
     finished: sum((project) => project.finished.length),
     offline,
