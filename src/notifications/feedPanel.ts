@@ -114,7 +114,7 @@ export function feedRowMeta(row: FeedRow): string {
   return row.subtitle.length === 0 ? label : `${row.subtitle} · ${label}`;
 }
 
-/** The card's title: the session's title, "Session" without one. */
+/** The card's title: the chat title, "Chat" without one. */
 export function feedRowTitle(row: FeedRow): string {
   return row.title.length === 0 ? NotificationsCopy.untitledSession : row.title;
 }

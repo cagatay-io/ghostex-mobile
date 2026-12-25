@@ -52,7 +52,7 @@ function change(change: (run: InboxRun) => void): void {
 /** Catch up: the start, or the item itself when there is only one. False with nothing to go through. */
 export function startInboxRun(): boolean {
   const list = currentInbox();
-  if (list.shown.length === 0) {
+  if (list.pings + list.review + list.finished === 0) {
     showToast(InboxCopy.caughtUp);
     return false;
   }

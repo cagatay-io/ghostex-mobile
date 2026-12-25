@@ -7,6 +7,12 @@ import { t } from './index';
 
 /** The listed sentences with something filled in. */
 const PLACES = [
+  'The agent’s input box has been hidden for {minutes} minutes. Clear what’s in the way in Terminal view so Ghostex can send this.',
+  'The agent has been stopped for {minutes} minutes. Use Full Reload or Sleep and Wake to send this.',
+  'A message has waited {minutes} minutes for the agent to restart. Use Full Reload or Sleep and Wake.',
+  'A message has waited {minutes} minutes for the agent’s input box. Clear what’s in the way in Terminal view.',
+  'Sends when {computer} is back.',
+  'Sending to {computer}…',
   '{computer} was offline for a day.',
   '{count} messages are already waiting. Wait for some to go out, or remove one.',
 ];

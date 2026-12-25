@@ -6,6 +6,7 @@
  * cards area's (`../cards/QuestionExchangeCards.tsx`). Which card a row is comes from the core; this file only lays it out.
  */
 
+import { coreText } from '../../../i18n/coreText';
 import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
@@ -766,7 +767,7 @@ export function StartupDelivery({
     const sending = reason.startsWith('Sending');
     return (
       <View style={[styles.delivery, !end && styles.deliveryStart]} accessibilityRole="text">
-        <Text style={[styles.small, { color: theme.muted }]}>{reason}</Text>
+        <Text style={[styles.small, { color: theme.muted }]}>{coreText(reason)}</Text>
         {sending ? null : (
           <Pressable
             accessibilityRole="button"
@@ -803,7 +804,7 @@ export function StartupDelivery({
         : 'Waiting for agent…';
   return (
     <View style={[styles.delivery, !end && styles.deliveryStart]} accessibilityRole="text">
-      <Text style={[styles.small, { color: theme.muted }]}>{status}</Text>
+      <Text style={[styles.small, { color: theme.muted }]}>{coreText(status)}</Text>
       {failed ? (
         <>
           {onCard ? null : (

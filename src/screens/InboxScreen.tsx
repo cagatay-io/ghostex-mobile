@@ -7,6 +7,7 @@
  * menu shows what it would allow above Allow and Deny.
  */
 
+import { coreText } from '../i18n/coreText';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -37,6 +38,7 @@ import { inboxMenu, menuAnswer } from '../inbox/menu';
 import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
   inboxItemKey,
+  needsReply,
   urgentIn,
   type InboxEntry,
   type InboxItem,
@@ -104,7 +106,7 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     if (pings.length + project.review.length + project.finished.length === 0) continue;
     if (entries.length > 0) entries.push({ type: 'line', key: `line:${project.key}` });
     const folded = flipped.has(project.key);
-    entries.push({ type: 'project', key: project.key, project, pings: pings.length, folded });
+    entries.push({ type: 'project', key: project.key, project, pings: pings.filter(needsReply).length, folded });
     if (folded) continue;
     rows(project, pings);
     // Never folded away with the finished work.
@@ -284,6 +286,7 @@ export default function InboxScreen({ navigation }: Props) {
             item.title,
             item.from,
             item.detail,
+            item.copies,
             item.refused,
             item.allows?.code ?? '',
             item.allows?.path ?? '',
@@ -499,13 +502,24 @@ export default function InboxScreen({ navigation }: Props) {
                   {item.review.pill}
                 </Text>
               ) : null}
+              {item.kind === 'savedAnswer' ? (
+                <Text numberOfLines={3} style={[styles.small, { color: muted }]}>
+                  {masked(item.detail)}{'\n'}{masked(item.copies)}
+                </Text>
+              ) : null}
               {item.refused.length > 0 ? (
                 <Text numberOfLines={2} style={[styles.small, { color: danger }]}>
                   {masked(item.refused)}
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            {item.kind === 'savedAnswer' ? (
+              <Pressable accessibilityRole="button" hitSlop={6} onPress={() => void Clipboard.setStringAsync(item.copies)}>
+                <Text style={[styles.age, { color: appearance.foreground }]}>{coreText('Copy answer')}</Text>
+              </Pressable>
+            ) : (
+              <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            )}
           </HeldRow>
         );
       }
@@ -550,7 +564,7 @@ export default function InboxScreen({ navigation }: Props) {
       }
       case 'muted': {
         const { project } = entry;
-        const waits = InboxCopy.notCounted(project.pings.length, project.finished.length, project.review.length);
+        const waits = InboxCopy.notCounted(project.pings.filter(needsReply).length, project.finished.length, project.review.length);
         return (
           <View style={styles.foot}>
             <View style={styles.itemText}>
@@ -583,7 +597,7 @@ export default function InboxScreen({ navigation }: Props) {
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: appearance.foreground }]}>
           {InboxCopy.title}
         </Text>
-        {inbox.shown.length > 0 ? (
+        {inbox.pings + inbox.review + inbox.finished > 0 ? (
           <SmallButton
             label={InboxCopy.catchUp}
             appearance={appearance}
