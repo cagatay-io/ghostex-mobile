@@ -334,11 +334,15 @@ export function ProjectIcon({
   size?: number;
 }) {
   const imageUri = useProjectPictureUri(icon);
-  const chosen = icon.letter || COMMAND_ICONS[icon.glyph] !== undefined;
   const tile = (
     <ProjectTile title={icon.letterOf ?? title} glyph={icon.glyph} color={icon.glyphColor} size={size} light={useSidebarInk().light} />
   );
-  return chosen ? tile : <ProjectPicture uri={imageUri} size={size} fallback={tile} />;
+  return hasChosenTile(icon) ? tile : <ProjectPicture uri={imageUri} size={size} fallback={tile} />;
+}
+
+/** Whether a letter or an icon was chosen for the project, which is drawn in place of any picture. */
+export function hasChosenTile(icon: GhostexProjectIcon): boolean {
+  return icon.letter || COMMAND_ICONS[icon.glyph] !== undefined;
 }
 
 /** The picture of a project's icon, attached or found in its repository; "" when it has none (yet). */
