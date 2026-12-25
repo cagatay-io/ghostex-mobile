@@ -1168,7 +1168,8 @@ export function useSessionsScreenMenus({
         setOverlay({ kind: 'actionsMenu', ctx });
         return;
       case 'renameProject':
-        setOverlay({ kind: 'projectRename', ctx, error: null });
+        setOverlay(NONE);
+        navigation.navigate('ProjectEditor', { machineId: ctx.machine.id, projectId: header.projectId });
         return;
       case 'files':
         setOverlay(NONE);

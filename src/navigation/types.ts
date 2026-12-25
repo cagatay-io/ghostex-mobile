@@ -127,6 +127,8 @@ export type RootStackParamList = {
   Beads: { machineId: string; projectId: string; projectName: string; projectPath: string };
   /** One bead of that project, full screen; back returns to the list where it was. */
   Bead: { machineId: string; projectId: string; projectPath: string; beadId: string };
+  /** A project's name and icon (Edit Project). */
+  ProjectEditor: { machineId: string; projectId: string };
   /** Makes a Space (`spaceId` null) or changes one, on the computer that has it. */
   SpaceEditor: {
     /** The computer whose Spaces and projects the form shows and saves. */
