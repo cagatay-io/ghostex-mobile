@@ -403,7 +403,7 @@ const createStyles = (appearance: Appearance) =>
       gap: 8,
       paddingHorizontal: 10,
       borderRadius: 8,
-      backgroundColor: appearance.card,
+      backgroundColor: appearance.panel,
     },
     input: { flex: 1, minWidth: 0, paddingVertical: 0, color: appearance.foreground, fontSize: 15 },
     list: { flexGrow: 0 },

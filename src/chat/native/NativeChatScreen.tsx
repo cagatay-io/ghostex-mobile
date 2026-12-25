@@ -1039,6 +1039,7 @@ export default function NativeChatScreen({
                     onUndoToast={showUndo}
                     typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
                     errorShown={errorBannerShown}
+                    artFrame={column}
                     {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
                     gapBelow={
                       document === null
@@ -1320,7 +1321,7 @@ function useChatViewRequests(
 ): {
   toast: Toast;
   show: (message: string, error: boolean, title?: string) => void;
-  showUndo: (message: string, durationMs: number, undo: () => void) => void;
+  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string) => void;
 } {
   const machineId = machine.id;
   const openMachineLink = useOpenMachineLink();
@@ -1342,10 +1343,16 @@ function useChatViewRequests(
       ...(kind !== undefined ? { kind } : {}),
     });
   }, []);
-  // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo.
-  const showUndo = useCallback((message: string, durationMs: number, undo: () => void) => {
+  // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo, and what stayed (`detail`).
+  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '') => {
     counter.current += 1;
-    setToast({ id: counter.current, message, error: false, durationMs, action: { label: 'Undo', onPress: undo } });
+    setToast({
+      id: counter.current,
+      ...(detail.length > 0 ? { title: message, message: detail } : { message }),
+      error: false,
+      durationMs,
+      action: { label: 'Undo', onPress: undo },
+    });
   }, []);
   useEffect(
     () =>

@@ -1,5 +1,5 @@
 /**
- * The card every notice is drawn on, and how it moves: the Inbox card's glass, border and round corners over the screen's
+ * The card every notice is drawn on, and how it moves: the Inbox card's see-through colour and round corners over the screen's
  * artwork, coming up as it fades in. It follows a finger sideways or down and leaves that way; let go early, it comes back.
  * With Reduce Motion on it comes and goes at once.
  */
@@ -7,9 +7,10 @@
 import { createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
-import { FloatingGlass, RADIUS } from '../../screens/sessions-screen/BottomBar';
+import { FloatingGlass } from '../../screens/sessions-screen/BottomBar';
 import { useAppearance } from '../../theme/useAppearance';
-import { colorOver } from '../../theme/palette';
+import { useScreenGlassFills } from '../../chat/native/transcript/glassFills';
+import { GhostexUiScale } from '../../theme/palette';
 import { useReduceMotion } from './reduceMotion';
 import { toastShadow } from './toastLook';
 
@@ -42,6 +43,7 @@ export type ToastSurfaceProps = {
 
 export function ToastSurface({ children, comesIn = true, leaving, onGone, onHeld, testID }: ToastSurfaceProps) {
   const appearance = useAppearance();
+  const solid = useScreenGlassFills(appearance.light).solid.userBubble;
   const reduceMotion = useReduceMotion();
   // Read as it comes or goes, so switching the setting moves nothing.
   const reducesMotion = useEffectEvent(() => reduceMotion);
@@ -126,7 +128,7 @@ export function ToastSurface({ children, comesIn = true, leaving, onGone, onHeld
       style={[
         styles.card,
         toastShadow(appearance.light),
-        { backgroundColor: appearance.card, borderColor: colorOver(appearance.border, appearance.card) },
+        { backgroundColor: solid },
         { opacity: presence, transform: [{ translateX: dragX }, { translateY: Animated.add(dragY, rise) }] },
       ]}
     >
@@ -150,6 +152,6 @@ export function ToastSurface({ children, comesIn = true, leaving, onGone, onHeld
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: RADIUS, borderWidth: 1 },
-  clip: { borderRadius: RADIUS - 1, overflow: 'hidden' },
+  card: { borderRadius: GhostexUiScale.chat },
+  clip: { borderRadius: GhostexUiScale.chat, overflow: 'hidden' },
 });

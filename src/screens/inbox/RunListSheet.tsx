@@ -153,7 +153,7 @@ function List({
             onPress={() => onOpen(all)}
             style={(press) => [
               styles.row,
-              (press.pressed || sameStep(run.current, all)) && { backgroundColor: pressed },
+              (press.pressed || finished.some(({ key: own }) => sameStep(run.current, { item: own })) || sameStep(run.current, all)) && { backgroundColor: pressed },
             ]}
           >
             <Glyph

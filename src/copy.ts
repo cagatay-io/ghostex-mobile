@@ -431,6 +431,7 @@ export const TriageCopy = localized({
   readingQuestion: 'Loading…',
   /** The Finished cards' own words for a Live page's button. */
   openPage: 'Open Live page',
+  openingPage: 'Opening…',
   openChat: 'Open Chat',
   needsReply: 'Needs your reply',
   hint: {
@@ -975,16 +976,6 @@ export const RenameCopy = localized({
   body: 'This updates the session title in Ghostex on the connected computer.',
   inputHint: 'Session title',
   emptyTitleError: 'Enter a session title.',
-} as const);
-
-/** Rename Project's name box, the one a session's Rename uses. */
-export const ProjectRenameCopy = localized({
-  title: 'Rename project',
-  body: 'This changes the name in Ghostex. The folder on the computer keeps its name.',
-  inputHint: 'Project name',
-  emptyNameError: 'Enter a project name.',
-  failed: 'Could not rename the project',
-  tooOld: 'The Ghostex on that computer is too old to rename projects. Update it, then try again.',
 } as const);
 
 /**
@@ -2344,6 +2335,22 @@ export const InboxCopy = localized({
   projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),
   mutedMark: 'Muted',
   mute: 'Mute Project',
+  /** In a project's menu for its own pings, and under the projects for those of every one shown. */
+  dismissAll: 'Dismiss All Pings',
+  pingsDismissed: (dismissed: number, permissions: number, secrets: number, others: number) => {
+    const wait = [
+      permissions > 0 ? plural(permissions, 'permission', 'permissions') : '',
+      secrets > 0 ? plural(secrets, 'secret', 'secrets') : '',
+    ].filter((part) => part.length > 0);
+    const words = [plural(dismissed, 'ping dismissed', 'pings dismissed')];
+    if (wait.length > 0) {
+      words.push(`${wait.join(' and ')} still ${permissions + secrets === 1 ? 'waits' : 'wait'} for your answer.`);
+    }
+    if (others > 0) words.push(`${others} can't be dismissed.`);
+    return words.length > 1 ? `${words[0]}. ${words.slice(1).join(' ')}` : words[0];
+  },
+  pingsNotDismissed: (count: number) =>
+    count === 1 ? '1 ping was not dismissed' : `${count} pings were not dismissed`,
   muteNote: 'Stays out of the Inbox and its count.',
   unmute: 'Unmute',
   /** Beside a muted project. */
@@ -2922,6 +2929,10 @@ export const LinkComputersCopy = localized({
   oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
   finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
+  doneAsked: (name: string, on: string) =>
+    t('Connected both ways. To let all your computers use {name}, press Approve in Ghostex on {on}.')
+      .replace('{name}', () => name)
+      .replace('{on}', () => on),
   isItself: (other: string, computer: string) => `${other} is ${computer} itself, saved twice on this phone.`,
   isDouble: (other: string) => `The same computer as ${other}, saved twice on this phone.`,
   undo: 'Undo',

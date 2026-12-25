@@ -25,7 +25,7 @@ import { SwitchRow } from '../components/common/SwitchRow';
 import { AgentReadsCopy } from '../copy';
 import { pairingDeviceName } from '../machines/pairing';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
-import { GhostexRadii } from '../theme/palette';
+import { GhostexUiScale, GhostexRadii } from '../theme/palette';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { usageProviderIconColor, usageProviderIconId } from '../usage/usageMeters';
 
@@ -225,7 +225,7 @@ const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     section: { gap: 8 },
     heading: { color: appearance.muted, fontSize: 12, fontWeight: '600', paddingLeft: 4 },
-    card: { gap: 10, padding: 12, borderRadius: GhostexRadii.section, backgroundColor: appearance.card },
+    card: { gap: 10, padding: 12, borderRadius: GhostexUiScale.chat, backgroundColor: appearance.panel },
     switchRow: { flexDirection: 'row', alignItems: 'center' },
     pressed: { backgroundColor: appearance.cardActive },
     titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },

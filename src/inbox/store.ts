@@ -3,7 +3,8 @@
  * computer says when its Inbox changed on the live channel the notifications already keep open
  * (`notifications/feedStream.ts`), and it is read again then and whenever that channel opens, so nothing here polls.
  *
- * An answer waits out its Undo on the computer, not here, so leaving the app never loses it.
+ * An answer waits out its Undo on the computer, not here, so leaving the app never loses it;
+ * Dismiss all is the exception (`dismissAll.ts`).
  */
 
 import { useMemo } from 'react';
@@ -17,6 +18,7 @@ import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useAttentionFeedStore } from '../notifications/feedStore';
+import { giveOwnerAnswer, ownerAnswer } from './approvals';
 import { onInboxChanged } from './inboxChanges';
 import { SETTLES_MS, staysGone, takenAt, type Gone, type Read } from './gone';
 import {
@@ -37,7 +39,7 @@ const READ_TIMEOUT_MS = 15_000;
 /** How long an answer whose computer cannot be reached is tried again before its item is back. */
 const TRY_FOR_MS = 60_000;
 /** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
-const ALREADY_ANSWERED = 'This is already answered.';
+export const ALREADY_ANSWERED = 'This is already answered.';
 /** How long an answer can be taken back: the computer holds it as long as the notice with Undo shows. */
 export const UNDO_MS = NOTICE_WITH_BUTTON_MS;
 
@@ -147,7 +149,7 @@ async function change(machineId: string, params: unknown): Promise<Outcome> {
 }
 
 /** The change, tried again for a while when its computer could not be reached and as long as it is `wanted`. */
-async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
+export async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
   const until = Date.now() + TRY_FOR_MS;
   for (let tries = 1; ; tries += 1) {
     const answer = await change(machineId, params);
@@ -189,7 +191,7 @@ function without<T>(record: Readonly<Record<string, T>>, key: string): Record<st
   return others;
 }
 
-function leaves(key: string, gone: Gone): void {
+export function leaves(key: string, gone: Gone): void {
   useInboxStore.setState((state) => ({
     gone: { ...state.gone, [key]: gone },
     notSent: without(state.notSent, key),
@@ -197,13 +199,13 @@ function leaves(key: string, gone: Gone): void {
   }));
 }
 
-function comesBack(key: string): void {
+export function comesBack(key: string): void {
   if (useInboxStore.getState().gone[key] === undefined) return;
   useInboxStore.setState((state) => ({ gone: without(state.gone, key) }));
 }
 
 /** Its computer took it; `heldFor` is how long it waits there for an Undo. */
-function wasTaken(key: string, heldFor = 0): void {
+export function wasTaken(key: string, heldFor = 0): void {
   const gone = useInboxStore.getState().gone[key];
   if (gone === undefined) return;
   const taken = takenAt(gone, calls, Date.now(), heldFor);
@@ -298,6 +300,23 @@ const takenBack = new Set<string>();
 const keyOf = (machineId: string, item: InboxItem | InboxSnoozed): string =>
   'unsnooze' in item ? snoozedKey(machineId, item) : inboxItemKey(machineId, item);
 
+/** An answer only the owner's own devices may give goes to the request itself, once and without an Undo. */
+async function sendOwnerAnswer(
+  machineId: string,
+  item: InboxItem | InboxSnoozed,
+  answer: NonNullable<ReturnType<typeof ownerAnswer>>,
+): Promise<Outcome> {
+  const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
+  const request = 'approval' in item ? item.approval : null;
+  if (machine === undefined || request === null) return { ok: false, code: 'unreachable', message: InboxCopy.unreachable };
+  try {
+    await giveOwnerAnswer(machine, request, answer);
+    return { ok: true, result: null };
+  } catch (failure) {
+    return { ok: false, code: '', message: failure instanceof Error ? failure.message : String(failure) };
+  }
+}
+
 /** What an answer that did not go through is called on its item, and the reply that goes back in its box. */
 export type InboxWords = { label: string; reply?: string };
 
@@ -318,14 +337,20 @@ export async function sendInboxAnswer(
   // The line of an earlier try is this phone's own.
   const refused = 'refused' in item && useInboxStore.getState().notSent[key] === undefined ? item.refused : '';
   leaves(key, { machineId, sessionId, asked: { offer, refused }, taken: null, inChat: false });
-  const answer = await keepChanging(
-    machineId,
-    { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
-    () => !takenBack.has(answerId),
-  );
+  const own = ownerAnswer(command);
+  const answer =
+    own === null
+      ? await keepChanging(
+          machineId,
+          { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
+          () => !takenBack.has(answerId),
+        )
+      : await sendOwnerAnswer(machineId, item, own);
   if (takenBack.delete(answerId)) return true;
   if (answer.ok) {
     wasTaken(key, waitMs);
+    // Its reply holds no list, as an Inbox change's does.
+    if (own !== null) void refreshInbox(machineId, true);
     return true;
   }
   const why = answer.code === 'unreachable' ? InboxCopy.notReached : answer.message || InboxCopy.notReached;
@@ -360,15 +385,16 @@ export async function takeBackInboxAnswer(
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
 }
 
-/** Runs an item's own command, called `label`; with `undo` words the answer can be taken back for a moment. */
+/** Runs an item's own command, called `label`; with `undoWords` the answer can be taken back for a moment. */
 export async function answerInboxItem(
   project: InboxProject,
   item: InboxItem | InboxSnoozed,
   command: unknown,
   label: string,
-  undo: string | null,
+  undoWords: string | null,
 ): Promise<void> {
   const { machineId } = project;
+  const undo = ownerAnswer(command) === null ? undoWords : null;
   if (useInboxStore.getState().gone[keyOf(machineId, item)] !== undefined) return;
   const answerId = randomUuid();
   const toast = undo === null

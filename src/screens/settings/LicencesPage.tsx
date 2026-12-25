@@ -117,7 +117,7 @@ export default function LicencesPage() {
   const header = (
     <View style={styles.header}>
       <Text style={[styles.intro, { color: appearance.muted }]}>{state.notices.intro}</Text>
-      <View style={[styles.search, { backgroundColor: appearance.input, borderColor: appearance.border }]}>
+      <View style={[styles.search, { backgroundColor: appearance.field, borderColor: appearance.border }]}>
         <SearchGlyph size={16} color={appearance.mutedGlyph} />
         <TextInput
           keyboardAppearance={appearance.light ? 'light' : 'dark'}

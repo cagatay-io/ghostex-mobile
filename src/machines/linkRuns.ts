@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 
+import { askToBringIn, type BringIn } from './bringIn';
 import {
   identifyComputer,
   linkComputers,
@@ -27,6 +28,8 @@ export type LinkRun = {
   direction: LinkDirection;
   /** What this run finished, by the ids of the computers. */
   made: LinkMade[];
+  /** What was asked for after it, so all the person's computers can use the new one. */
+  asked?: BringIn | null;
   state:
     | { kind: 'running'; progress: LinkProgress | null }
     | { kind: 'done' }
@@ -92,7 +95,15 @@ export function startLink(first: LinkComputer, second: LinkComputer, direction: 
       },
     },
   )
-    .then(() => setRun(key, (now) => ({ ...now, state: { kind: 'done' } })))
+    .then(() => {
+      setRun(key, (now) => ({ ...now, state: { kind: 'done' } }));
+      // The two are connected either way, and Your computers lists what is left to connect.
+      if (direction !== 'one') {
+        askToBringIn(first, second)
+          .then((asked) => setRun(key, (now) => ({ ...now, asked })))
+          .catch(() => undefined);
+      }
+    })
     .catch((error: unknown) =>
       setRun(key, (now) => ({
         ...now,

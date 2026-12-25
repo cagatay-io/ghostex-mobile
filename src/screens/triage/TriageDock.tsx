@@ -22,12 +22,13 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   runOnJS,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withSpring,
@@ -53,9 +54,11 @@ import '../../inbox/chatAnswers';
 import { useInbox, useInboxStore } from '../../inbox/store';
 import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../../machines/store';
 import { attachSessionKey } from '../../terminal/sessions';
-import { colorOver } from '../../theme/palette';
+import { useScreenGlassFills } from '../../chat/native/transcript/glassFills';
+import { GhostexUiScale } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
-import { FloatingGlass, RADIUS, SIDE_GAP, useAboveBottomBar, useFloatingFrame } from '../sessions-screen/BottomBar';
+import { useAppearanceIsLight } from '../../theme/useAppearance';
+import { FloatingGlass, SIDE_GAP, useAboveBottomBar, useFloatingFrame } from '../sessions-screen/BottomBar';
 import { sessionTitle } from '../sessions-screen/session-actions';
 import { sessionHasChatView } from '../terminal-screen/session-lookups';
 import { cardAfter, isFolded, isPassed, openDeck, settleDeck, swipeBack, swipeOn, type DeckCard } from './deck';
@@ -65,7 +68,15 @@ import InboxItemCard from './InboxItemCard';
 import TriageCard from './TriageCard';
 import { useTriageChats, type TriageChat } from './useTriageData';
 import { useWaitingCard } from './waitingCard';
-import type * as WaitingPageModule from './WaitingPage';
+import {
+  dropPage,
+  holdPage,
+  openPage,
+  SAYS_OPENING_MS,
+  type StageCard,
+  type StagedPage,
+  usePageStage,
+} from './stagedPage';
 
 /** How often the cards' "waiting 5m" moves on while the triage is shown. */
 const CLOCK_TICK_MS = 30_000;
@@ -75,14 +86,20 @@ const STACK_INSET = 12;
 const STACK_SHOWN = 2;
 /** The most of the screen's height a card takes; a longer one scrolls. */
 const MAX_HEIGHT_SHARE = 0.6;
-/** The height of the line and of a card before they were measured, and the 1 pt border around both. */
+/** The corners of your sent messages, whose look the cards take. */
+const RADIUS = GhostexUiScale.chat;
+/** How strong the fill of each card behind is: the farther back, the fainter. */
+const BEHIND_STRENGTH = [0.62, 0.34];
+/** The height of the line and of a card before they were measured, and the border around both: none. */
 const LINE_HEIGHT = 48;
-const BORDERS = 2;
+const BORDERS = 0;
 /** How far a slow drag folds or opens the stack, and how far sideways one changes the card, as a share of its width. */
 const TUCK_DISTANCE = 40;
 const STEP_SHARE = 0.3;
 const SLIDE_MS = 180;
 const EASE = Easing.out(Easing.cubic);
+/** How long a card stands in front before its Live page is loaded. */
+const HOLD_AFTER_MS = 400;
 const SETTLE = { damping: 24, stiffness: 280, mass: 0.8 };
 
 export type TriageDockProps = {
@@ -222,11 +239,10 @@ export default function TriageDock({
     const { openDeepLink } = require('../../app/deepLinks') as typeof DeepLinksModule;
     openDeepLink(sessionDeepLink({ machineId: machine.id, sessionId: session.sessionId, view: 'question' }));
   }, []);
-  /** The Live page open over the screen; it stays while its card goes, as a page only waiting to be seen does at once. */
-  const [openPage, setOpenPage] = useState<Pick<WaitingPageModule.WaitingPageProps, 'target' | 'page'> | null>(null);
-  const pageSheet = openPage === null ? null : <OpenPage {...openPage} onClose={() => setOpenPage(null)} />;
 
   const bottom = useAboveBottomBar();
+  // Under the glass, and all there is without an artwork.
+  const solid = useScreenGlassFills(useAppearanceIsLight()).solid.userBubble;
   const windowSize = useWindowDimensions();
   const foot = useRef<ViewInstance>(null);
   const [left, setLeft] = useState(SIDE_GAP);
@@ -235,6 +251,37 @@ export default function TriageDock({
   const count = order.length;
   const toCome = cardsShown.filter((card) => card.key !== shownKey && !isPassed(deck, card)).length;
   const behind = Math.min(toCome, STACK_SHOWN);
+
+  const front = folded ? undefined : cardsShown[index];
+  const frontKey = front === undefined ? null : stageKey(front);
+  const opening = useOpening();
+  const stageBusy = usePageStage(({ staged }) => staged !== null && staged.phase !== 'held');
+  const active = useAppActive();
+  const heldPage = front?.kind === 'item' && front.item.page?.url !== undefined ? front.item.page : null;
+  const holds = useRef<(() => void) | null>(null);
+  // The front card's page loads out of sight once the card has settled, so it is there when it is asked for.
+  useEffect(() => {
+    usePageStage.setState({ front: frontKey });
+    const { staged } = usePageStage.getState();
+    if (staged !== null && staged.key !== frontKey) dropPage();
+  }, [frontKey]);
+  const pageHeld = heldPage !== null && active && !stageBusy;
+  useEffect(() => {
+    if (!pageHeld) return undefined;
+    const timer = setTimeout(() => holds.current?.(), HOLD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [frontKey, pageHeld]);
+  useEffect(() => {
+    if (!active && usePageStage.getState().staged?.phase === 'held') dropPage();
+  }, [active]);
+  useEffect(
+    () => () => {
+      usePageStage.setState({ front: null });
+      // The last card goes as its page closes: that ends its way back first.
+      if (!usePageStage.getState().leaving) dropPage(true);
+    },
+    [],
+  );
 
   const reduceMotion = useReducedMotion();
   const dragX = useSharedValue(0);
@@ -257,6 +304,33 @@ export default function TriageDock({
   const [cardHeight, setCardHeight] = useState(0);
   const [lineHeight, setLineHeight] = useState(LINE_HEIGHT + BORDERS);
   const tall = useSharedValue(0);
+  // Where the card stands in the window, for the page that grows out of it.
+  const cardX = useSharedValue(0);
+  const cardWidthNow = useSharedValue(0);
+  const cardFoot = useSharedValue(0);
+  const cardHeightNow = useDerivedValue(() => tall.value + (lineHeight - tall.value) * fold.value);
+  const stageCard = useMemo<StageCard>(
+    () => ({ x: cardX, width: cardWidthNow, foot: cardFoot, height: cardHeightNow }),
+    [cardFoot, cardHeightNow, cardWidthNow, cardX],
+  );
+  useEffect(() => {
+    foot.current?.measureInWindow((x, y) => {
+      cardX.value = x + place.left;
+      cardWidthNow.value = place.width;
+      cardFoot.value = y;
+    });
+  }, [bottom, cardFoot, cardWidthNow, cardX, place.left, place.width, windowSize.height, windowSize.width]);
+  holds.current = () => {
+    if (front?.kind !== 'item' || heldPage === null) return;
+    const machine = useMachinesStore.getState().machines.find((entry) => entry.id === front.project.machineId);
+    if (machine === undefined) return;
+    const { sessionId } = front.item;
+    const target = { key: attachSessionKey(machine.id, sessionId), machine, projectId: front.project.projectId, sessionId };
+    holdPage({ key: stageKey(front), target, page: heldPage, card: stageCard });
+  };
+  const stage = (page: Pick<StagedPage, 'target' | 'page' | 'title' | 'onOpened'>): void => {
+    if (frontKey !== null) openPage({ ...page, key: frontKey, card: stageCard });
+  };
 
   /** Brings the next card (1), swiping past the one in front, or the one before (-1), sliding in from its side. */
   const step = useCallback(
@@ -464,7 +538,7 @@ export default function TriageDock({
     onAtTop,
     onHeadHeight,
   };
-  const surface = { backgroundColor: appearance.card, borderColor: colorOver(appearance.border, appearance.card) };
+  const surface = { backgroundColor: solid };
 
   const card = (): ReactNode => (
     <View pointerEvents="box-none" testID="waiting-for-you" style={[styles.dock, { bottom }]}>
@@ -479,6 +553,7 @@ export default function TriageDock({
             style={[
               styles.behind,
               surface,
+              { borderColor: appearance.border },
               { top: layer * STACK_STEP, left: edge, width: place.width - 2 * depth * STACK_INSET },
               behindFade,
             ]}
@@ -486,6 +561,8 @@ export default function TriageDock({
             <FloatingGlass
               frame={frame === null ? null : { ...frame, x: frame.x + edge, y: cardTop - depth * STACK_STEP }}
               slide={behindSlide}
+              strength={BEHIND_STRENGTH[depth - 1] ?? 1}
+              border={1}
             />
           </Animated.View>
         );
@@ -515,7 +592,8 @@ export default function TriageDock({
                   item={inFront.item}
                   nowMs={nowMs}
                   front={!folded}
-                  onOpenPage={(target, page) => setOpenPage({ target, page })}
+                  opening={opening === frontKey}
+                  onOpenPage={(target, page, title, onOpened) => stage({ target, page, title, onOpened })}
                   {...shell}
                 />
               ) : null}
@@ -536,11 +614,16 @@ export default function TriageDock({
                       onOpen={() => onOpen(machine, session)}
                       onAnswered={(title) => sentTo(key, signature, session, title)}
                       onOpenQuestion={() => openQuestion(machine, session)}
-                      onOpenPage={(page) => {
-                        // Once its answers are out the card goes, before the computer's list follows.
-                        setAnswered((current) => ({ ...current, [key]: signature }));
+                      opening={stands && opening === frontKey}
+                      onOpenPage={(page, title) => {
                         const { projectId, sessionId } = session;
-                        setOpenPage({ target: { key, machine, projectId, sessionId }, page: { id: page } });
+                        stage({
+                          target: { key, machine, projectId, sessionId },
+                          page: { id: page },
+                          title,
+                          // Once its answers are out the card goes, before the computer's list follows.
+                          onOpened: () => setAnswered((current) => ({ ...current, [key]: signature })),
+                        });
                       }}
                       {...shell}
                     />
@@ -578,7 +661,6 @@ export default function TriageDock({
       </GestureDetector>
     </View>
   );
-  // The page keeps its place beside the card, so it stays as it is when the last card goes.
   return (
     <>
       <View
@@ -593,30 +675,53 @@ export default function TriageDock({
         }}
       />
       {gone ? null : card()}
-      {pageSheet}
     </>
   );
 }
 
-/** The page's sheet, with its WebView, loads on the first page opened here: the Sessions screen starts without it. */
-function OpenPage(props: WaitingPageModule.WaitingPageProps) {
-  const { default: WaitingPage } = require('./WaitingPage') as typeof WaitingPageModule;
-  return <WaitingPage {...props} />;
+/** A page that takes a moment says so on its card's button; one that is ready opens without a word. */
+function useOpening(): string | null {
+  const wanted = usePageStage(({ staged, leaving }) =>
+    staged?.phase === 'wanted' || (staged?.phase === 'open' && !leaving) ? staged.key : null,
+  );
+  const [said, setSaid] = useState<string | null>(null);
+  useEffect(() => {
+    if (wanted === null) return undefined;
+    const timer = setTimeout(() => {
+      if (usePageStage.getState().staged?.phase === 'wanted') setSaid(wanted);
+    }, SAYS_OPENING_MS);
+    return () => {
+      clearTimeout(timer);
+      setSaid(null);
+    };
+  }, [wanted]);
+  return said;
 }
+
+function useAppActive(): boolean {
+  const [active, setActive] = useState(() => AppState.currentState === 'active');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  return active;
+}
+
+/** What the page of a card is kept under: the card and what that asks, so a page published anew is loaded anew. */
+const stageKey = ({ key, asks }: DeckCard): string => `${key}\t${asks}`;
 
 const styles = StyleSheet.create({
   dock: { position: 'absolute', left: SIDE_GAP, right: SIDE_GAP },
   behind: { position: 'absolute', height: 2 * RADIUS, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
   card: {
     borderRadius: RADIUS,
-    borderWidth: 1,
     shadowColor: '#000000',
     shadowOpacity: 0.3,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
-  clip: { flex: 1, borderRadius: RADIUS - 1, overflow: 'hidden' },
+  clip: { flex: 1, borderRadius: RADIUS, overflow: 'hidden' },
   layer: { position: 'absolute', top: 0, left: 0, right: 0 },
   hidden: { display: 'none' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: LINE_HEIGHT, paddingHorizontal: 14 },

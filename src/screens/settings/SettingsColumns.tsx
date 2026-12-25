@@ -341,7 +341,7 @@ export function SettingsColumnsFrame({
   // One tree in both layouts, so turning the phone keeps the page's state (a draft, its scroll, focus):
   // two columns add the list before the page and a title row over it, never a new parent.
   return (
-    <View style={split ? [styles.columns, { backgroundColor: appearance.background }] : styles.page}>
+    <View style={split ? [styles.columns, { backgroundColor: appearance.page }] : styles.page}>
       {columns === null || covered ? null : (
         <View style={[styles.list, { borderRightColor: appearance.border }]}>
           <ContentTitleRow

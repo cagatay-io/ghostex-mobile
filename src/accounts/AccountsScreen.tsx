@@ -31,7 +31,7 @@ import { readComputerIcon, useComputerIconsStore } from '../machines/computerIco
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { machineTargetFor } from '../screens/terminal-screen/session-lookups';
-import { GhostexRadii } from '../theme/palette';
+import { GhostexUiScale, GhostexRadii } from '../theme/palette';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
 import { metersChanged, onMeterChange } from '../usage/meterChanges';
 import { usageProviderIconColor, usageProviderIconId, usageProviderLabel } from '../usage/usageMeters';
@@ -470,7 +470,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
   const sorted = [...machines].sort((a, b) => rank(a.id) - rank(b.id));
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: appearance.background }} edges={['bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: appearance.page }} edges={['bottom']}>
       <AccountsBody
         key={machineId}
         onPreference={async (account, choice) => {
@@ -1510,15 +1510,15 @@ const createStyles = (appearance: Appearance) =>
     hidden: { display: 'none' },
     toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     choice: { flex: 1 },
-    scroll: { flex: 1, backgroundColor: appearance.background },
+    scroll: { flex: 1, backgroundColor: appearance.page },
     content: { padding: 12, gap: 12, paddingBottom: 28 },
     computer: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
       padding: 12,
-      borderRadius: GhostexRadii.section,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
     },
     computerText: { flex: 1, gap: 2 },
     computerTitle: { color: appearance.foreground, fontSize: 15, fontWeight: '600' },
@@ -1526,12 +1526,12 @@ const createStyles = (appearance: Appearance) =>
     pressed: { backgroundColor: appearance.cardActive },
     dim: { opacity: 0.45 },
     pending: { alignItems: 'center', gap: 8, paddingVertical: 16 },
-    card: { gap: 10, padding: 12, borderRadius: GhostexRadii.section, backgroundColor: appearance.card },
+    card: { gap: 10, padding: 12, borderRadius: GhostexUiScale.chat, backgroundColor: appearance.panel },
     strong: { color: appearance.foreground, fontSize: 14, fontWeight: '600' },
     body: { color: appearance.foreground, fontSize: 13, lineHeight: 18 },
     paragraph: { color: appearance.muted, fontSize: 13, lineHeight: 18 },
     endsSoon: { color: appearance.foreground },
-    account: { gap: 10, padding: 12, borderRadius: GhostexRadii.section, backgroundColor: appearance.card },
+    account: { gap: 10, padding: 12, borderRadius: GhostexUiScale.chat, backgroundColor: appearance.panel },
     sectionHeading: { color: appearance.muted, fontSize: 12, fontWeight: '600', paddingLeft: 4, marginTop: 4 },
     nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
     icon: { width: 16, height: 16 },
@@ -1580,7 +1580,7 @@ const createStyles = (appearance: Appearance) =>
       minHeight: 36,
       paddingHorizontal: 10,
       borderRadius: GhostexRadii.input,
-      backgroundColor: appearance.input,
+      backgroundColor: appearance.field,
       color: appearance.foreground,
       fontSize: 14,
     },

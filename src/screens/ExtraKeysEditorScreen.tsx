@@ -25,7 +25,7 @@ import {
   type ExtraKeyStored,
   type ExtraKeysLayout,
 } from '../settings/extraKeys';
-import {
+import { GhostexUiScale,
   destructiveButtonFills,
   GhostexPalette,
   GhostexRadii,
@@ -451,7 +451,7 @@ function createStyles(appearance: Appearance) {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     list: {
       padding: 12,
@@ -474,10 +474,10 @@ function createStyles(appearance: Appearance) {
       flexWrap: 'wrap',
       gap: 6,
       padding: 10,
-      borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     chip: {
       minWidth: 52,
@@ -590,7 +590,7 @@ function createStyles(appearance: Appearance) {
     modalCard: {
       width: '100%',
       maxHeight: '80%',
-      borderRadius: 14,
+      borderRadius: GhostexUiScale.chat,
       padding: 16,
       gap: 8,
       backgroundColor: appearance.card,

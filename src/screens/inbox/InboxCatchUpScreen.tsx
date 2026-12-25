@@ -27,6 +27,7 @@ import type { InboxRun, InboxRunEntry, InboxRunStep, InboxStepId } from '../../i
 import {
   answerInInboxRun,
   changeInboxRun,
+  endInboxRunAtList,
   inboxRun,
   putOffInboxItem,
   skipInboxProject,
@@ -107,6 +108,14 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
 
   const step = run.step();
   const on = JSON.stringify(run.current);
+  const backToList = run.fromList && run.phase === 'end';
+  useEffect(() => {
+    if (!backToList) return;
+    endInboxRunAtList(masked);
+    onLeave();
+    // Once, as it ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backToList]);
   /** When this item came up: a tap meant for the one before it does nothing. */
   const since = useRef({ on: '', at: 0 });
   if (since.current.on !== on) since.current = { on, at: Date.now() };
@@ -154,7 +163,7 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
         onLeave={() => move(onLeave, true)}
         onList={() => setListOpen(true)}
       />
-      {step === null || entry === undefined ? (
+      {backToList ? null : step === null || entry === undefined ? (
         <>
           <End run={run} onLeave={onLeave} />
           <RunUndo run={run} masked={masked} />
