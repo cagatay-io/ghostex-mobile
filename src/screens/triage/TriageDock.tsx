@@ -54,9 +54,11 @@ import '../../inbox/chatAnswers';
 import { useInbox, useInboxStore } from '../../inbox/store';
 import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../../machines/store';
 import { attachSessionKey } from '../../terminal/sessions';
-import { colorOver } from '../../theme/palette';
+import { useScreenGlassFills } from '../../chat/native/transcript/glassFills';
+import { GhostexUiScale } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
-import { FloatingGlass, RADIUS, SIDE_GAP, useAboveBottomBar, useFloatingFrame } from '../sessions-screen/BottomBar';
+import { useAppearanceIsLight } from '../../theme/useAppearance';
+import { FloatingGlass, SIDE_GAP, useAboveBottomBar, useFloatingFrame } from '../sessions-screen/BottomBar';
 import { sessionTitle } from '../sessions-screen/session-actions';
 import { sessionHasChatView } from '../terminal-screen/session-lookups';
 import { cardAfter, isFolded, isPassed, openDeck, settleDeck, swipeBack, swipeOn, type DeckCard } from './deck';
@@ -84,9 +86,13 @@ const STACK_INSET = 12;
 const STACK_SHOWN = 2;
 /** The most of the screen's height a card takes; a longer one scrolls. */
 const MAX_HEIGHT_SHARE = 0.6;
-/** The height of the line and of a card before they were measured, and the 1 pt border around both. */
+/** The corners of your sent messages, whose look the cards take. */
+const RADIUS = GhostexUiScale.chat;
+/** How strong the fill of each card behind is: the farther back, the fainter. */
+const BEHIND_STRENGTH = [0.62, 0.34];
+/** The height of the line and of a card before they were measured, and the border around both: none. */
 const LINE_HEIGHT = 48;
-const BORDERS = 2;
+const BORDERS = 0;
 /** How far a slow drag folds or opens the stack, and how far sideways one changes the card, as a share of its width. */
 const TUCK_DISTANCE = 40;
 const STEP_SHARE = 0.3;
@@ -235,6 +241,8 @@ export default function TriageDock({
   }, []);
 
   const bottom = useAboveBottomBar();
+  // Under the glass, and all there is without an artwork.
+  const solid = useScreenGlassFills(useAppearanceIsLight()).solid.userBubble;
   const windowSize = useWindowDimensions();
   const foot = useRef<ViewInstance>(null);
   const [left, setLeft] = useState(SIDE_GAP);
@@ -530,7 +538,7 @@ export default function TriageDock({
     onAtTop,
     onHeadHeight,
   };
-  const surface = { backgroundColor: appearance.card, borderColor: colorOver(appearance.border, appearance.card) };
+  const surface = { backgroundColor: solid };
 
   const card = (): ReactNode => (
     <View pointerEvents="box-none" testID="waiting-for-you" style={[styles.dock, { bottom }]}>
@@ -545,6 +553,7 @@ export default function TriageDock({
             style={[
               styles.behind,
               surface,
+              { borderColor: appearance.border },
               { top: layer * STACK_STEP, left: edge, width: place.width - 2 * depth * STACK_INSET },
               behindFade,
             ]}
@@ -552,6 +561,8 @@ export default function TriageDock({
             <FloatingGlass
               frame={frame === null ? null : { ...frame, x: frame.x + edge, y: cardTop - depth * STACK_STEP }}
               slide={behindSlide}
+              strength={BEHIND_STRENGTH[depth - 1] ?? 1}
+              border={1}
             />
           </Animated.View>
         );
@@ -704,14 +715,13 @@ const styles = StyleSheet.create({
   behind: { position: 'absolute', height: 2 * RADIUS, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
   card: {
     borderRadius: RADIUS,
-    borderWidth: 1,
     shadowColor: '#000000',
     shadowOpacity: 0.3,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
-  clip: { flex: 1, borderRadius: RADIUS - 1, overflow: 'hidden' },
+  clip: { flex: 1, borderRadius: RADIUS, overflow: 'hidden' },
   layer: { position: 'absolute', top: 0, left: 0, right: 0 },
   hidden: { display: 'none' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: LINE_HEIGHT, paddingHorizontal: 14 },

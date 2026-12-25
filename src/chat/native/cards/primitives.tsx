@@ -12,6 +12,7 @@ import { Glyph, type GlyphName } from './icons';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { FoldChevron } from '../transcript/foldChevron';
 import { useChatShown } from '../chatShown';
+import { GhostexUiScale } from '../../../theme/palette';
 
 export const CARD_TEXT_SIZE = 14;
 export const CARD_LINE_HEIGHT = 20;
@@ -37,7 +38,7 @@ export function StatusCard({
   const actionItems = (actions ?? []).filter((item) => item !== null && item !== undefined && item !== false);
   const hasActions = actionItems.length > 0;
   return (
-    <View style={[styles.card, { backgroundColor: hasActions ? P.cardFooter : P.cardPanel }, style]}>
+    <View style={[styles.card, { backgroundColor: P.panel }, style]}>
       <View style={[styles.panel, hasActions && styles.panelWithFooter]}>
         {header}
         {bodyItems.length > 0 ? <View style={styles.body}>{bodyItems}</View> : null}
@@ -326,15 +327,12 @@ export function useLoop(periodMs: number, easing: (value: number) => number, run
 const useStyles = themedStyles((P) => ({
   card: {
     width: '100%',
-    borderWidth: 1,
-    borderColor: P.inputBorder,
-    borderRadius: 12,
+    borderRadius: GhostexUiScale.chat,
     overflow: 'hidden',
   },
   panel: {
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: P.cardPanel,
   },
   panelWithFooter: {
     borderTopLeftRadius: 11,

@@ -358,7 +358,7 @@ function SinglePageAnswersCard({
       <View
         style={[
           styles.lined,
-          { borderColor: theme.inputBorder, backgroundColor: theme.cardPanel },
+          { borderColor: theme.inputBorder, backgroundColor: theme.panel },
           outside ? { borderLeftWidth: 2.5, borderLeftColor: outsideBorder } : null,
         ]}
       >

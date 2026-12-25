@@ -34,7 +34,7 @@ import {
 } from '../../components/common/HorizontalSwipe';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 import { dictationSupported } from '../../voice/dictation';
-import { RADIUS } from '../sessions-screen/BottomBar';
+import { GhostexUiScale } from '../../theme/palette';
 import { dropPage, keepPage, pageStarts, reloadHeld, usePageStage, type StagedPage } from './stagedPage';
 import type * as WaitingPageModule from './WaitingPage';
 
@@ -214,7 +214,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
       top,
       width: interpolate(at, [0, 1], [card.width.value, width]),
       height: interpolate(at, [0, 1], [card.foot.value, height]) - top,
-      borderRadius: RADIUS * (1 - at),
+      borderRadius: GhostexUiScale.chat * (1 - at),
       opacity: interpolate(at, OVER_CARD, [0, 1], 'clamp') * fade.value,
     };
   });

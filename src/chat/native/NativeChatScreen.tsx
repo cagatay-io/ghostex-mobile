@@ -1039,6 +1039,7 @@ export default function NativeChatScreen({
                     onUndoToast={showUndo}
                     typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
                     errorShown={errorBannerShown}
+                    artFrame={column}
                     {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
                     gapBelow={
                       document === null

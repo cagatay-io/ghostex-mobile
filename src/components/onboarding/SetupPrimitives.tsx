@@ -22,7 +22,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexUiScale, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 
 export const SETUP_MONOSPACE = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -203,14 +203,14 @@ export function SetupRow({
 
 const createRowStyles = (appearance: Appearance) => StyleSheet.create({
   group: {
-    backgroundColor: appearance.card,
+    backgroundColor: appearance.panel,
     borderWidth: GhostexStrokeWidth,
-    borderColor: appearance.border,
-    borderRadius: GhostexRadii.section,
+    borderColor: 'transparent',
+    borderRadius: GhostexUiScale.chat,
     overflow: 'hidden',
   },
   groupPanel: {
-    backgroundColor: appearance.input,
+    backgroundColor: appearance.field,
   },
   row: {
     minHeight: 44,
@@ -292,7 +292,7 @@ const createCalloutStyles = (appearance: Appearance) => StyleSheet.create({
     borderRadius: GhostexRadii.section,
     borderWidth: GhostexStrokeWidth,
     borderColor: appearance.border,
-    backgroundColor: appearance.input,
+    backgroundColor: appearance.field,
   },
   icon: {
     marginTop: 1,

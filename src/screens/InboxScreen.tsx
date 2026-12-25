@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
@@ -60,7 +61,7 @@ import {
 } from '../inbox/runStore';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } from '../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, GhostexUiScale, SidebarPalette, colorWithOpacity } from '../theme/palette';
 import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
@@ -307,6 +308,8 @@ export default function InboxScreen({ navigation }: Props) {
     [appearance],
   );
   const green = answeredColor(appearance.light);
+  const screenFills = useScreenGlassFills(appearance.light);
+  const panelFill = (overArt ? screenFills.glass : screenFills.solid).userBubble;
   const pressedFill = colorWithOpacity(appearance.foreground, 7);
 
   /** The menu, from the list as it is now: a row that left closes it, a changed one shows what it offers now. */
@@ -423,7 +426,7 @@ export default function InboxScreen({ navigation }: Props) {
   const renderEntry = ({ item: entry }: { item: Entry }) => {
     switch (entry.type) {
       case 'line':
-        return <View style={[styles.line, { backgroundColor: appearance.border }]} />;
+        return <View style={styles.line} />;
       case 'urgent': {
         const Chevron = entry.folded ? ChevronRightGlyph : ChevronDownGlyph;
         return (
@@ -653,7 +656,22 @@ export default function InboxScreen({ navigation }: Props) {
           <FlatList
             data={entries}
             keyExtractor={(entry) => `${entry.type}:${entry.key}`}
-            renderItem={renderEntry}
+            renderItem={(row) => {
+              const drawn = renderEntry(row);
+              if (row.item.type === 'line') return drawn;
+              const { index } = row;
+              return (
+                <View
+                  style={[
+                    { backgroundColor: panelFill },
+                    entries[index - 1]?.type === 'line' || index === 0 ? styles.panelTop : null,
+                    entries[index + 1]?.type === 'line' || index === entries.length - 1 ? styles.panelBottom : null,
+                  ]}
+                >
+                  {drawn}
+                </View>
+              );
+            }}
             initialNumToRender={24}
             ListHeaderComponent={top}
             style={[styles.container, edges.scroll]}
@@ -696,7 +714,14 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 8, paddingRight: 4 },
   title: { flex: 1, fontSize: 22, fontWeight: '700' },
   offline: { fontSize: 13, lineHeight: 18, paddingHorizontal: 8, paddingBottom: 10 },
-  line: { height: StyleSheet.hairlineWidth, marginHorizontal: 8, marginVertical: 6 },
+  // Each project, Urgent and the foot stand on a panel of their own, with the look of a sent message (`glassFills.ts`).
+  line: { height: 10 },
+  panelTop: { paddingTop: 4, borderTopLeftRadius: GhostexUiScale.chat, borderTopRightRadius: GhostexUiScale.chat },
+  panelBottom: {
+    paddingBottom: 6,
+    borderBottomLeftRadius: GhostexUiScale.chat,
+    borderBottomRightRadius: GhostexUiScale.chat,
+  },
   project: {
     flexDirection: 'row',
     alignItems: 'center',
