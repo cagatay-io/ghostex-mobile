@@ -3939,5 +3939,19 @@
  "Waiting for Start": "Başlat bekleniyor",
  "Waiting for agent…": "Ajan bekleniyor…",
  "Waiting for an account": "Hesap bekleniyor",
- "You stopped this chat at its usage limit. Write to the chat again to send this.": "Kullanım sınırında sohbeti durdurdunuz. Göndermek için sohbete tekrar yazın."
+ "You stopped this chat at its usage limit. Write to the chat again to send this.": "Kullanım sınırında sohbeti durdurdunuz. Göndermek için sohbete tekrar yazın.",
+ "Choose picture": "Resim seç",
+ "Edit Project": "Projeyi düzenle",
+ "Found: {file}": "Bulundu: {file}",
+ "Letter": "Harf",
+ "Look again": "Yeniden ara",
+ "Looking for a logo in the project's folder…": "Proje klasöründe logo aranıyor…",
+ "No logo found, so it shows its first letter.": "Logo bulunamadı, bu yüzden ilk harfi gösteriliyor.",
+ "Replace picture": "Resmi değiştir",
+ "Shows the logo in the project's folder, or else its first letter.": "Proje klasöründeki logoyu, yoksa ilk harfini gösterir.",
+ "This kind of folder has its own icon.": "Bu tür klasörün kendi simgesi var.",
+ "Choose a picture first.": "Önce bir resim seçin.",
+ "Could not save the project": "Proje kaydedilemedi",
+ "That picture couldn't be used. Try another one.": "Bu resim kullanılamadı. Başka birini deneyin.",
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "O bilgisayardaki Ghostex bunun için çok eski. Güncelleyip yeniden deneyin."
 }

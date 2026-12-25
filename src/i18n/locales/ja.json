@@ -3939,5 +3939,19 @@
  "Waiting for Start": "開始待ち",
  "Waiting for agent…": "エージェント待ち…",
  "Waiting for an account": "アカウント待ち",
- "You stopped this chat at its usage limit. Write to the chat again to send this.": "使用上限でチャットを停止しました。再度書き込むと送信します。"
+ "You stopped this chat at its usage limit. Write to the chat again to send this.": "使用上限でチャットを停止しました。再度書き込むと送信します。",
+ "Choose picture": "画像を選択",
+ "Edit Project": "プロジェクトを編集",
+ "Found: {file}": "見つかりました: {file}",
+ "Letter": "文字",
+ "Look again": "もう一度探す",
+ "Looking for a logo in the project's folder…": "プロジェクトのフォルダでロゴを探しています…",
+ "No logo found, so it shows its first letter.": "ロゴが見つからないため、最初の文字を表示します。",
+ "Replace picture": "画像を置き換え",
+ "Shows the logo in the project's folder, or else its first letter.": "プロジェクトのフォルダにあるロゴを表示し、なければ最初の文字を表示します。",
+ "This kind of folder has its own icon.": "この種類のフォルダには専用のアイコンがあります。",
+ "Choose a picture first.": "先に画像を選択してください。",
+ "Could not save the project": "プロジェクトを保存できませんでした",
+ "That picture couldn't be used. Try another one.": "その画像は使用できませんでした。別の画像をお試しください。",
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "そのコンピュータのGhostexは古すぎて対応していません。更新してからもう一度お試しください。"
 }

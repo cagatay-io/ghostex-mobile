@@ -3939,5 +3939,19 @@
  "Waiting for Start": "Ждём запуска",
  "Waiting for agent…": "Ждём агента…",
  "Waiting for an account": "Ждём аккаунт",
- "You stopped this chat at its usage limit. Write to the chat again to send this.": "Вы остановили чат при достижении лимита. Напишите в чат ещё раз для отправки."
+ "You stopped this chat at its usage limit. Write to the chat again to send this.": "Вы остановили чат при достижении лимита. Напишите в чат ещё раз для отправки.",
+ "Choose picture": "Выбрать картинку",
+ "Edit Project": "Изменить проект",
+ "Found: {file}": "Найдено: {file}",
+ "Letter": "Буква",
+ "Look again": "Искать снова",
+ "Looking for a logo in the project's folder…": "Поиск логотипа в папке проекта…",
+ "No logo found, so it shows its first letter.": "Логотип не найден, поэтому показана первая буква.",
+ "Replace picture": "Заменить картинку",
+ "Shows the logo in the project's folder, or else its first letter.": "Показывает логотип из папки проекта, а если его нет, первую букву.",
+ "This kind of folder has its own icon.": "У папок этого вида свой значок.",
+ "Choose a picture first.": "Сначала выберите картинку.",
+ "Could not save the project": "Не удалось сохранить проект",
+ "That picture couldn't be used. Try another one.": "Эту картинку нельзя использовать. Попробуйте другую.",
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "Ghostex на том компьютере слишком старый для этого. Обновите его и попробуйте снова."
 }

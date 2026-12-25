@@ -3938,5 +3938,19 @@
  "Waiting for Start": "Aguarda Iniciar",
  "Waiting for agent…": "Aguardando agente…",
  "Waiting for an account": "Aguardando conta",
- "You stopped this chat at its usage limit. Write to the chat again to send this.": "Você parou o chat no limite de uso. Escreva de novo para enviar esta mensagem."
+ "You stopped this chat at its usage limit. Write to the chat again to send this.": "Você parou o chat no limite de uso. Escreva de novo para enviar esta mensagem.",
+ "Choose picture": "Escolher imagem",
+ "Edit Project": "Editar projeto",
+ "Found: {file}": "Encontrado: {file}",
+ "Letter": "Letra",
+ "Look again": "Procurar de novo",
+ "Looking for a logo in the project's folder…": "Procurando um logo na pasta do projeto…",
+ "No logo found, so it shows its first letter.": "Nenhum logo encontrado, então mostra a primeira letra.",
+ "Replace picture": "Substituir imagem",
+ "Shows the logo in the project's folder, or else its first letter.": "Mostra o logo da pasta do projeto ou, se não houver, a primeira letra.",
+ "This kind of folder has its own icon.": "Este tipo de pasta tem o próprio ícone.",
+ "Choose a picture first.": "Escolha uma imagem primeiro.",
+ "Could not save the project": "Não foi possível salvar o projeto",
+ "That picture couldn't be used. Try another one.": "Não foi possível usar essa imagem. Tente outra.",
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "O Ghostex desse computador é antigo demais para isso. Atualize-o e tente de novo."
 }
