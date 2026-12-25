@@ -15,14 +15,15 @@
  * (with the keyboard up, above it: the keyboard-avoiding layer).
  */
 
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFoldSheetMaxHeight } from '../../../components/common/foldAvoidance';
 import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';
 import KeyboardAvoidingContainer from '../../../components/common/keyboard/KeyboardAvoidingContainer';
 import { AlertOutlet, closeOrCancelAlert } from '../../../components/common/dialog/AlertHost';
+import { HoldOuterSheet, NestedSheetsContext, useNestedSheets } from '../../../components/common/nestedSheets';
 import { useGrabberDrag } from '../../../components/common/useGrabberDrag';
 import { useSheetPresence } from '../../../components/common/useSheetPresence';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
@@ -60,42 +61,6 @@ export type SheetProps = {
   onDismissed?: () => void;
 };
 
-/** What a sheet offers the sheets inside it: each holds it by a token while its own Modal host is rendered. */
-type NestedSheets = { hold: (token: string) => void; release: (token: string) => void };
-
-const NO_SHEETS: ReadonlySet<string> = new Set();
-
-/**
- * iOS: a sheet keeps its Modal presented until the sheets opened inside it have gone.
- *
- * CDXC:SessionChat 2026-12-02 WHY: a sheet opened inside another sheet (an Inbox item's Choices sheet
- * or More actions menu in its Details sheet) presents its own Modal over the outer one, and one tap
- * can close both: an answer or a menu command closes the inner sheet and the Details sheet in the same
- * update. Both Modals then got `visible` false together, and an empty, invisible view controller stayed
- * presented, taking every later tap. A plain UIKit reproduction shows the order behind it: dismissing
- * the outer view controller while it still presents the inner one leaves the outer one presented, and
- * dismissing the inner one first, or the outer one after the inner one has gone, leaves nothing. So on
- * iOS a sheet keeps its Modal `visible` while a sheet inside it holds it. The inner sheet holds it from
- * `HoldOuterSheet`, a child of its own Modal: React Native renders a Modal's children only while it
- * renders the Modal's native host. After `visible` goes false it usually keeps the host until the host
- * reports `onDismiss`. It removes the host without waiting when the Modal leaves the tree, when an earlier
- * `onDismiss` arrived while the Modal was shown again, or in development under `StrictMode` for a Modal
- * mounted already visible; then the hold ends when React removes the host, possibly while UIKit is still
- * taking the inner view controller down. Android keeps today's behaviour: each Modal there is a dialog of
- * its own, and its `onDismiss` never fires.
- */
-const NestedSheetsContext = createContext<NestedSheets | null>(null);
-
-/** iOS: holds the sheet around this one for as long as React Native renders this sheet's Modal host. */
-function HoldOuterSheet({ outer }: { outer: NestedSheets }) {
-  const token = useId();
-  useEffect(() => {
-    outer.hold(token);
-    return () => outer.release(token);
-  }, [outer, token]);
-  return null;
-}
-
 export function Sheet(props: SheetProps) {
   const { visible, onClose, onDismissed, nested: nestedSheets } = props;
   const styles = useStyles();
@@ -106,25 +71,10 @@ export function Sheet(props: SheetProps) {
   const foldMaxHeight = useFoldSheetMaxHeight({ avoidsKeyboard: true });
   // The Modal outlives `visible` until the panel has slid away (`useSheetPresence`).
   const { mounted, progress, translateY, onPanelLayout } = useSheetPresence(visible);
-  // iOS: the sheets inside this one whose Modal host is still rendered; this Modal stays presented until they are gone.
-  const [held, setHeld] = useState(NO_SHEETS);
-  const nested = useMemo<NestedSheets>(
-    () => ({
-      hold: (token) => setHeld((tokens) => (tokens.has(token) ? tokens : new Set(tokens).add(token))),
-      release: (token) =>
-        setHeld((tokens) => {
-          if (!tokens.has(token)) return tokens;
-          const rest = new Set(tokens);
-          rest.delete(token);
-          return rest;
-        }),
-    }),
-    [],
-  );
-  const modalVisible = Platform.OS === 'ios' ? mounted || held.size > 0 : mounted;
+  // iOS: this Modal stays presented until the sheets inside it are gone.
+  const nested = useNestedSheets();
+  const modalVisible = mounted || nested.held;
   useHoldAutoReload(modalVisible, 'sheet');
-  // iOS: the sheet this one sits in; `HoldOuterSheet` holds it while this sheet's Modal host is rendered.
-  const outer = useContext(NestedSheetsContext);
   // What the panel shows: the live props, then the last ones while it slides away.
   const lastProps = useRef(props);
   if (visible) lastProps.current = props;
@@ -139,7 +89,7 @@ export function Sheet(props: SheetProps) {
       {...(onDismissed !== undefined ? { onDismiss: onDismissed } : {})}
       statusBarTranslucent
     >
-      {Platform.OS === 'ios' && outer !== null ? <HoldOuterSheet outer={outer} /> : null}
+      <HoldOuterSheet />
       <KeyboardAvoidingContainer safeAreaTop style={styles.fill} pointerEvents={visible ? 'auto' : 'none'}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -161,7 +111,7 @@ export function Sheet(props: SheetProps) {
             },
           ]}
         >
-          <NestedSheetsContext.Provider value={nested}>
+          <NestedSheetsContext.Provider value={nested.sheets}>
             {backdrop !== undefined ? (
               <View pointerEvents="none" style={styles.behind}>
                 {backdrop}

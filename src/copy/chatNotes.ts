@@ -1,7 +1,8 @@
 /**
- * The words of the chat's notes and cards about an agent on another model, or a reply a safety check stopped. The chat
- * core and gxserver send them finished, in English (packages/gx-chat-core/src/transcript/model_change.rs and
- * api_errors.rs, server/src/acp/driver_codex_notices.rs); the desktop's list is packages/i18n/src/sent.rs.
+ * The words of the chat's notes and cards about an agent on another model, a reply a safety check stopped, or a
+ * failed call Ghostex tried again. The chat
+ * core and gxserver send them finished, in English (packages/gx-chat-core/src/transcript/model_change.rs,
+ * api_errors.rs and api_error_tries.rs, server/src/acp/driver_codex_notices.rs); the desktop's list is packages/i18n/src/sent.rs.
  */
 import { sentWords } from './sentWords';
 
@@ -35,6 +36,19 @@ export const CHAT_NOTE_SENTENCES = [
   'Codex used another model',
   'This reply came from {model}, because a safety check flagged your message.',
   'This reply came from {model}.',
+  // The tries of a failed call as one line (gx-chat-core's transcript/api_error_tries.rs).
+  '{agent} was busy. Ghostex tried again once.',
+  '{agent} was busy. Ghostex tried again {count} times.',
+  "{agent} couldn't be reached. Ghostex tried again once.",
+  "{agent} couldn't be reached. Ghostex tried again {count} times.",
+  'The connection to {agent} dropped. Ghostex tried again once.',
+  'The connection to {agent} dropped. Ghostex tried again {count} times.',
+  "{agent}'s reply stopped arriving. Ghostex tried again once.",
+  "{agent}'s reply stopped arriving. Ghostex tried again {count} times.",
+  "{agent}'s service had a problem. Ghostex tried again once.",
+  "{agent}'s service had a problem. Ghostex tried again {count} times.",
+  "{agent} couldn't answer. Ghostex tried again once.",
+  "{agent} couldn't answer. Ghostex tried again {count} times.",
 ];
 
 export function chatNoteWords(text: string): string {

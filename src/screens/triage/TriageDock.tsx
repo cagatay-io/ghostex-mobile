@@ -49,6 +49,7 @@ import { elapsedLabel } from '../../components/sessions/sessionStatus';
 import { hasQuestion, type GhostexSession } from '../../contract/mobileSummary';
 import { InboxCopy, TriageCopy } from '../../copy';
 import { inboxInOrder, inboxItemKey, type InboxItem, type InboxProject } from '../../inbox/list';
+import '../../inbox/chatAnswers';
 import { useInbox, useInboxStore } from '../../inbox/store';
 import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../../machines/store';
 import { attachSessionKey } from '../../terminal/sessions';

@@ -356,7 +356,7 @@ export default function InboxScreen({ navigation }: Props) {
             answer.label,
             () => {
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-              void answerInboxItem(project, item, answer.command, answer.opensChat === true ? null : words);
+              void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
@@ -373,7 +373,7 @@ export default function InboxScreen({ navigation }: Props) {
       const answer = menuAnswer(action, item);
       if (answer !== null) {
         const words = `${answer.label}: ${masked(item.title)}`;
-        return () => void answerInboxItem(project, item, answer.command(item), words);
+        return () => void answerInboxItem(project, item, answer.command(item), answer.label, words);
       }
       switch (action) {
         case 'reply':
@@ -556,7 +556,7 @@ export default function InboxScreen({ navigation }: Props) {
               <SmallButton
                 label={InboxCopy.bringBack}
                 appearance={appearance}
-                onPress={() => void answerInboxItem(project, item, item.unsnooze, null)}
+                onPress={() => void answerInboxItem(project, item, item.unsnooze, InboxCopy.bringBack, null)}
               />
             ) : null}
           </View>
@@ -672,7 +672,7 @@ export default function InboxScreen({ navigation }: Props) {
           setSnoozing(null);
           if (snoozing === null) return;
           const words = `${InboxCopy.snoozedMark}: ${masked(snoozing.item.title)}`;
-          void answerInboxItem(snoozing.project, snoozing.item, command, words);
+          void answerInboxItem(snoozing.project, snoozing.item, command, InboxCopy.snooze, words);
         }}
       />
     </SafeAreaView>

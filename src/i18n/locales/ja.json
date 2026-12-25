@@ -3995,5 +3995,17 @@
  "Choose a picture first.": "先に画像を選択してください。",
  "Could not save the project": "プロジェクトを保存できませんでした",
  "That picture couldn't be used. Try another one.": "その画像は使用できませんでした。別の画像をお試しください。",
- "The Ghostex on that computer is too old for this. Update it, then try again.": "そのコンピュータのGhostexは古すぎて対応していません。更新してからもう一度お試しください。"
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "そのコンピュータのGhostexは古すぎて対応していません。更新してからもう一度お試しください。",
+ "{agent} was busy. Ghostex tried again once.": "{agent} は混み合っていました。Ghostex が 1 回再試行しました。",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} は混み合っていました。Ghostex が {count} 回再試行しました。",
+ "{agent} couldn't be reached. Ghostex tried again once.": "{agent} に接続できませんでした。Ghostex が 1 回再試行しました。",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "{agent} に接続できませんでした。Ghostex が {count} 回再試行しました。",
+ "The connection to {agent} dropped. Ghostex tried again once.": "{agent} との接続が切れました。Ghostex が 1 回再試行しました。",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "{agent} との接続が切れました。Ghostex が {count} 回再試行しました。",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "{agent} の返信が途中で止まりました。Ghostex が 1 回再試行しました。",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "{agent} の返信が途中で止まりました。Ghostex が {count} 回再試行しました。",
+ "{agent}'s service had a problem. Ghostex tried again once.": "{agent} のサービスに問題がありました。Ghostex が 1 回再試行しました。",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} のサービスに問題がありました。Ghostex が {count} 回再試行しました。",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} は応答できませんでした。Ghostex が 1 回再試行しました。",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} は応答できませんでした。Ghostex が {count} 回再試行しました。"
 }

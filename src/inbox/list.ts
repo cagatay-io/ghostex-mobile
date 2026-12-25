@@ -9,6 +9,8 @@
  */
 
 import { coreText } from '../i18n/coreText';
+import type { Gone } from './gone';
+
 export type InboxAnswer = {
   label: string;
   description?: string;
@@ -72,6 +74,8 @@ export type InboxItem = {
   offer: string;
   /** Why the last answer did not go through. */
   refused: string;
+  /** The reply that did not go through, for its box. */
+  unsent?: string;
 };
 
 /** A row of an item's menu, or with no action a heading over the ones after it. */
@@ -118,6 +122,8 @@ export type InboxList = {
   offline: string[];
   /** The computers whose Inbox is in it. */
   machines: string[];
+  /** The chats with something just answered (`machine:session`). */
+  answered: ReadonlySet<string>;
   /** Whether any computer has answered yet. */
   loaded: boolean;
 };
@@ -131,6 +137,7 @@ export const EMPTY_INBOX: InboxList = {
   finished: 0,
   offline: [],
   machines: [],
+  answered: new Set(),
   loaded: false,
 };
 
@@ -252,6 +259,13 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
   return `${machineId}:${item.sessionId}:${item.id}`;
 }
 
+/** The same item put off: snoozing it takes only its open row away. */
+export const snoozedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
+  `snoozed:${inboxItemKey(machineId, item)}`;
+
+/** Every item about this Live page. */
+export const pageKey = (pageId: string): string => `page:${pageId}`;
+
 export type InboxEntry = { project: InboxProject; item: InboxItem };
 
 // Saved answers stay visible for copying, but no chat is waiting for them.
@@ -306,22 +320,23 @@ export type MachineInbox = {
   order: readonly string[] | undefined;
 };
 
-/**
- * Joins every computer's list, each in its own project order. An offline computer's rows leave until it is back.
- * `leaving` are the items a tap just answered (`inboxItemKey`), `asked` whether a Live page was just asked to be changed.
- */
-export function joinedInbox(
-  machines: readonly MachineInbox[],
-  leaving: ReadonlySet<string>,
-  asked: (machineId: string, pageId: string) => boolean,
-): InboxList {
+/** What was just answered on this phone (`gone.ts`), and what of that did not go through. */
+export type Answered = {
+  /** By `inboxItemKey`, `snoozedKey` or `pageKey`. */
+  gone: Readonly<Record<string, Gone>>;
+  /** By `inboxItemKey`. */
+  notSent: Readonly<Record<string, { line: string; unsent?: string }>>;
+};
+
+/** Joins every computer's list, each in its own project order. An offline computer's rows leave until it is back. */
+export function joinedInbox(machines: readonly MachineInbox[], answered: Answered): InboxList {
   const projects: InboxProject[] = [];
   const offline: string[] = [];
   const listing: string[] = [];
   for (const machine of machines) {
     const { order } = machine;
     if (machine.projects === undefined || order === undefined) continue;
-    const listed = machine.projects.map((project) => withoutLeaving(project, leaving, asked));
+    const listed = machine.projects.map((project) => withoutAnswered(project, answered));
     if (!machine.online) {
       if (listed.some((project) => !project.muted && !project.leftOut && open(project))) offline.push(machine.name);
       continue;
@@ -344,31 +359,35 @@ export function joinedInbox(
     finished: sum((project) => project.finished.length),
     offline,
     machines: listing,
+    answered: new Set(Object.values(answered.gone).map(({ machineId, sessionId }) => `${machineId}:${sessionId}`)),
     loaded: listing.length > 0,
   };
 }
 
-function withoutLeaving(
-  project: InboxProject,
-  leaving: ReadonlySet<string>,
-  asked: (machineId: string, pageId: string) => boolean,
-): InboxProject {
-  const stays = (row: { sessionId: string; id: string }): boolean => !leaving.has(inboxItemKey(project.machineId, row));
-  const listed = (row: InboxItem): boolean =>
-    stays(row) && !(row.page !== null && asked(project.machineId, row.page.id));
-  const pings = project.pings.filter(listed);
-  const review = project.review.filter(listed);
-  const finished = project.finished.filter(listed);
-  const kept = pings.length + review.length + finished.length;
-  if (leaving.size === 0 && kept === project.pings.length + project.review.length + project.finished.length) {
+function withoutAnswered(project: InboxProject, { gone, notSent }: Answered): InboxProject {
+  const { machineId } = project;
+  const open = (rows: InboxItem[]): InboxItem[] => {
+    const left = rows.flatMap((row) => {
+      const key = inboxItemKey(machineId, row);
+      if (gone[key] !== undefined || (row.page !== null && gone[pageKey(row.page.id)] !== undefined)) return [];
+      const failed = notSent[key];
+      // Its computer's own words come first.
+      return [failed === undefined || row.refused.length > 0 ? row : { ...row, refused: failed.line, unsent: failed.unsent }];
+    });
+    return left.length === rows.length && left.every((row, index) => row === rows[index]) ? rows : left;
+  };
+  const pings = open(project.pings);
+  const review = open(project.review);
+  const finished = open(project.finished);
+  const snoozed = project.snoozed.filter((row) => gone[snoozedKey(machineId, row)] === undefined);
+  if (
+    pings === project.pings &&
+    review === project.review &&
+    finished === project.finished &&
+    snoozed.length === project.snoozed.length
+  ) {
     return project;
   }
-  return {
-    ...project,
-    unread: Math.max(0, project.unread - (project.pings.length - pings.length)),
-    pings,
-    review,
-    finished,
-    snoozed: project.snoozed.filter(stays),
-  };
+  const unread = Math.max(0, project.unread - (project.pings.length - pings.length));
+  return { ...project, unread, pings, review, finished, snoozed };
 }
