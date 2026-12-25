@@ -8,6 +8,17 @@ import { sentWords } from './sentWords';
 /** Listed so the translations are looked up and collected (scripts/extract-i18n-strings.mjs). */
 export const CHAT_NOTE_SENTENCES = [
   'Claude switched to {model}',
+  'Model changed from {from} to {model}',
+  'Model changed from {from} to {model} with {effort} effort',
+  'Model changed to {model}',
+  'Go back to {model}',
+  'The coordinator will work less well. Use at least Sonnet or Terra at High effort; Opus or Sol does best.',
+  "A safety check stopped {model}'s reply.",
+  'A safety check stopped the reply.',
+  "A cybersecurity safety check stopped {model}'s reply.",
+  'A cybersecurity safety check stopped the reply.',
+  "A biology safety check stopped {model}'s reply.",
+  'A biology safety check stopped the reply.',
   "Your organization doesn't allow {model}.",
   "Your organization doesn't allow the model you picked.",
   "A safety check stopped {model}'s reply. Pick {same} in the chat box to go back.",

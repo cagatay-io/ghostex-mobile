@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Image, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Image, Platform, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -91,26 +92,31 @@ export function useFloatingFrame(bottom: number) {
   return { frame, onLayout };
 }
 
-/** The blurred artwork and its tint behind a floating piece's content; nothing without an artwork. Its parent clips it. */
-export function FloatingGlass({ frame }: { frame: FloatingFrame | null }) {
+/**
+ * The blurred artwork and its tint behind a floating piece's content; nothing without an artwork. Its parent clips it.
+ * `slide` moves the artwork against the piece's own movement, so it stays where the screen's is.
+ */
+export function FloatingGlass({ frame, slide }: { frame: FloatingFrame | null; slide?: AnimatedStyle<ViewStyle> }) {
   const glass = useBarGlass(useAppearance());
   if (glass === null || frame === null) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Image
-        source={glass.source}
-        resizeMode="cover"
-        blurRadius={ART_BLUR}
-        fadeDuration={0}
-        style={{
-          position: 'absolute',
-          // The clip sits inside the piece's 1 pt border.
-          left: -frame.x - 1,
-          top: -frame.y - 1,
-          width: frame.screenWidth,
-          height: frame.screenHeight,
-        }}
-      />
+      <Animated.View style={[StyleSheet.absoluteFill, slide]}>
+        <Image
+          source={glass.source}
+          resizeMode="cover"
+          blurRadius={ART_BLUR}
+          fadeDuration={0}
+          style={{
+            position: 'absolute',
+            // The clip sits inside the piece's 1 pt border.
+            left: -frame.x - 1,
+            top: -frame.y - 1,
+            width: frame.screenWidth,
+            height: frame.screenHeight,
+          }}
+        />
+      </Animated.View>
       <View style={[StyleSheet.absoluteFill, { backgroundColor: glass.tint }]} />
     </View>
   );

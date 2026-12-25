@@ -342,9 +342,9 @@ export function StatusesSection({
 
 /**
  * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark, its title and when it came, and
- * under them why it is here and its one button, Open and then Approve once opened. A tap on the row opens it: a page
- * as a page, the rest as its card in the dock's sheet, which says what to check. A long press has its actions
- * (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
+ * under them "Not merged" on work that isn't and its one button, Open and then Approve once opened. A tap on the row
+ * opens it: a page as a page, the rest as its card in the dock's sheet, which says what to check. A long press has
+ * its actions (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
  *
  * CDXC:Coordinators 2026-12-24 SEE-ALSO: the user's decisions live in the main repo's
  * packages/gx-chat-core/src/extras/inbox_review.rs.
@@ -393,11 +393,13 @@ function ReviewRow({
           {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
         </View>
         <View style={[styles.rowMeta, styles.footer, styles.reviewFooter]}>
-          <View style={styles.reviewPill}>
-            <Text style={styles.reviewPillText} numberOfLines={1}>
-              {pill}
-            </Text>
-          </View>
+          {pill.length > 0 ? (
+            <View style={styles.reviewPill}>
+              <Text style={styles.reviewPillText} numberOfLines={1}>
+                {pill}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </Pressable>
       {button !== null ? (

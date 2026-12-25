@@ -2398,6 +2398,8 @@ export const InboxCopy = localized({
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
   dismissed: 'Dismissed',
+  /** The ✕ of the card above the bottom bar. */
+  dismissLabel: (title: string) => `Dismiss ${title}`,
   markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',
@@ -2463,8 +2465,8 @@ export const NotificationsCopy = localized({
       count > 1 ? `${count} questions are waiting for your answers` : 'A question is waiting for your answer',
     waiting: 'Waiting for your input',
   },
-  /** A row's title when the session has none (the desktop bell's "Session"). */
-  untitledSession: 'Session',
+  /** A row's title when the session has none (the desktop bell's "Chat"). */
+  untitledSession: 'Chat',
   /** The Notifications list in the desktop panel's words (`titlebar_notifications_panel.rs`). */
   feed: {
     deviceId: 'Device ID',
@@ -2881,16 +2883,31 @@ export const LinkComputersCopy = localized({
   empty: 'No other computer yet',
   emptyDetail: (name: string) => `Add another computer to this phone to connect ${name} to it.`,
   addComputer: 'Add a computer',
-  idle: (computer: string, other: string) => `Let ${computer} and ${other} open each other's chats and terminals.`,
-  connect: 'Connect',
   confirmTitle: (first: string, second: string) => `Connect ${first} and ${second}?`,
   confirmBody: (first: string, second: string) =>
     `Each will be able to open the other's chats and terminals. You may be asked to approve on this phone. Remove either one any time in Settings > Devices on ${first} or ${second}.`,
   confirmLabel: 'Connect both ways',
+  connectOneWay: 'Connect one way',
+  returnOnlyLabel: 'Add return only',
+  starting: 'Starting…',
   asking: (added: string, to: string) => `Asking ${to} to add ${added}…`,
-  approving: (added: string, to: string) => `Approving ${to} on ${added}…`,
-  adding: (added: string, to: string) => `${to} is adding ${added}…`,
+  approving: (_added: string, to: string) =>
+    `Letting ${to} in from this phone. If it asks for your fingerprint, confirm it here.`,
+  waitingThere: (added: string) => `Waiting for your approval on ${added}. Open Ghostex there and press Approve.`,
+  adding: (added: string, to: string) => `Approved. ${to} is adding ${added}…`,
+  reaching: (added: string) => `Reconnecting this phone to ${added}…`,
+  stop: 'Stop',
+  tryAgain: 'Try again',
+  busyElsewhere: (first: string, second: string) => `You can connect this one once ${first} and ${second} are finished.`,
+  oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
+  finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
+  isItself: (other: string, computer: string) => `${other} is ${computer} itself, saved twice on this phone.`,
+  isDouble: (other: string) => `The same computer as ${other}, saved twice on this phone.`,
+  undo: 'Undo',
+  undoTitle: (opener: string, opened: string) => `Stop ${opener} opening ${opened}?`,
+  undoBody: (opener: string, opened: string) => `${opened} will no longer let ${opener} in.`,
+  undone: (off: string, on: string) => `${off} no longer lets ${on} in. Remove ${off} from Settings > Devices on ${on} too.`,
 });
 
 /** Automations screen (GitHub #708): viewing, pausing/resuming and running scheduled automations. */

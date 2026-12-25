@@ -127,6 +127,8 @@ export class InboxRun {
     const listed = new Set<string>();
     let last = -1;
     for (const project of list.shown) {
+      const items = itemsOf(project).filter((item) => item.kind !== 'savedAnswer');
+      if (items.length === 0) continue;
       const { key, machineId, projectId, name } = project;
       let at = this.projects.findIndex((own) => own.key === key);
       if (at < 0) {
@@ -136,7 +138,7 @@ export class InboxRun {
         this.projects[at] = { key, machineId, projectId, name };
       }
       last = at;
-      for (const item of itemsOf(project)) {
+      for (const item of items) {
         const id = inboxItemKey(machineId, item);
         listed.add(id);
         const entry = this.entries.find((own) => own.key === id);

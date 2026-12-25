@@ -1,12 +1,14 @@
 /**
  * One Inbox item on the card above the Sessions screen's bottom bar (`TriageDock.tsx`): its project and chat, what it
  * says and the answers its computer offers for it, which wait out their Undo there (`inbox/store.ts`). Its head opens
- * the item in its chat.
+ * the item in its chat; its ✕ dismisses it on every device.
  *
  * A tap answers the item that stood on the card when the finger came down (`AnswerButton`), and only once it has stood
  * in front for a moment (`ANSWER_ARM_MS`), so a card that slides in under the finger takes none.
  */
 
+import * as Clipboard from 'expo-clipboard';
+import { coreText } from '../../i18n/coreText';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -19,6 +21,7 @@ import { useSidebarInk } from '../../components/sessions/rows';
 import { InboxCopy, TriageCopy } from '../../copy';
 import type { InboxAnswer, InboxItem, InboxProject } from '../../inbox/list';
 import { inboxMark } from '../../inbox/mark';
+import { menuAnswer } from '../../inbox/menu';
 import { openInboxChat, openInboxItem } from '../../inbox/open';
 import { answerInboxItem } from '../../inbox/store';
 import { machineNameById } from '../../machines/store';
@@ -38,6 +41,7 @@ export default function InboxItemCard({
   project,
   item,
   nowMs,
+  front,
   onOpenPage,
   appearance,
   heading,
@@ -45,6 +49,7 @@ export default function InboxItemCard({
   onAction,
   maxHeight,
   onScrolls,
+  onAtTop,
   onHeadHeight,
 }: CardShellProps & {
   project: InboxProject;
@@ -64,6 +69,7 @@ export default function InboxItemCard({
         item.chat,
         item.title,
         item.detail,
+        item.copies,
         item.refused,
         item.review?.what ?? '',
         ...Object.values(item.allows ?? {}),
@@ -76,9 +82,9 @@ export default function InboxItemCard({
   /** What the card asks and since when, read when a tap happens. */
   const stands = useRef({ offer: '', since: 0 });
   useLayoutEffect(() => {
-    // No visible jump: it only notes when this frame's item came to the front.
-    if (stands.current.offer !== offer) stands.current = { offer, since: Date.now() };
-  }, [offer]);
+    // No visible jump: it only notes when this frame's item came to the front. Folded away it takes no tap.
+    stands.current = { offer: front ? offer : '', since: Date.now() };
+  }, [front, offer]);
   const takes = (): boolean => stands.current.offer === offer && Date.now() - stands.current.since >= ANSWER_ARM_MS;
 
   const mark = inboxMark(item, ink.light);
@@ -103,6 +109,12 @@ export default function InboxItemCard({
           ? []
           : [{ label: InboxCopy.read, tone: 'primary', command: item.read }]
         : (item.answers ?? []);
+  // An approval has no dismissal: it is answered, or it waits.
+  const dismissal = item.kind === 'approval' || item.busy ? null : dismissalOf(item);
+  const dismiss = (): void => {
+    if (dismissal === null || !takes()) return;
+    void answerInboxItem(project, item, dismissal.command(item), `${dismissal.label}: ${title}`);
+  };
   const openPage = (): void => {
     const machine = useMachinesStore.getState().machines.find((entry) => entry.id === project.machineId);
     if (machine === undefined || item.page === null) return;
@@ -120,19 +132,23 @@ export default function InboxItemCard({
   // Side by side the one that goes ahead stands at the right, as on a session's card.
   const placed = row && answers[0]?.tone === 'primary' ? [...answers].reverse() : answers;
   const allows = item.allows;
+  const saved = item.kind === 'savedAnswer';
 
   return (
     <CardBody
       label={title}
       maxHeight={maxHeight}
       onScrolls={onScrolls}
+      onAtTop={onAtTop}
+      front={front}
       onHeadHeight={onHeadHeight}
       head={
         <>
           {heading}
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={TriageCopy.open(title, age.length > 0 ? age : null)}
+            disabled={saved}
+            accessibilityRole={saved ? 'text' : 'button'}
+            accessibilityLabel={saved ? title : TriageCopy.open(title, age.length > 0 ? age : null)}
             accessibilityActions={actions}
             onAccessibilityAction={(event) => onAction(event.nativeEvent.actionName)}
             testID="inbox-card-open"
@@ -144,7 +160,7 @@ export default function InboxItemCard({
               {place.length > 0 ? `  ${place}` : ''}
             </Text>
             <Text style={[styles.age, { color: ink.time }]}>{age}</Text>
-            <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />
+            {saved ? null : <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />}
           </Pressable>
         </>
       }
@@ -154,13 +170,26 @@ export default function InboxItemCard({
           <Glyph name={mark.name} size={18} color={mark.color} />
         </View>
         <Text style={[styles.titleText, { color: appearance.foreground }]}>{title}</Text>
+        {dismissal !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={InboxCopy.dismissLabel(title)}
+            testID="inbox-card-dismiss"
+            hitSlop={{ top: 6, bottom: 12, left: 8, right: 14 }}
+            onPress={dismiss}
+            style={({ pressed }) => [styles.dismiss, pressed ? { backgroundColor: appearance.cardActive } : null]}
+          >
+            <Glyph name="x" size={18} color={appearance.muted} />
+          </Pressable>
+        ) : null}
       </View>
+      {saved ? <Text style={[styles.detail, { color: appearance.foreground }]}>{masked(item.copies)}</Text> : null}
       {item.detail.length > 0 ? (
         <Text numberOfLines={4} style={[styles.detail, { color: appearance.muted }]}>
           {masked(item.detail)}
         </Text>
       ) : null}
-      {review !== null ? (
+      {review !== null && (review.what.length > 0 || review.pill.length > 0) ? (
         <Text style={[styles.detail, { color: appearance.foreground }]}>
           {review.what.length > 0 ? `${InboxCopy.whatToCheck}: ${masked(review.what)}` : review.pill}
         </Text>
@@ -212,12 +241,27 @@ export default function InboxItemCard({
             onPress={() => answer(entry)}
           />
         ))}
-        {answers.length === 0 && item.page === null ? (
+        {saved ? (
+          <CardButton
+            label={coreText('Copy answer')}
+            appearance={appearance}
+            onPress={() => void Clipboard.setStringAsync(item.copies)}
+          />
+        ) : answers.length === 0 && item.page === null ? (
           <CardButton label={InboxCopy.openChat} appearance={appearance} onPress={() => openInboxItem(project, item)} />
         ) : null}
       </View>
     </CardBody>
   );
+}
+
+/**
+ * What the ✕ does: the item leaves the Inbox on every device without an answer, as its menu's Dismiss does (`inbox/menu.ts`).
+ * Finished work has its Seen button for that.
+ */
+function dismissalOf(item: InboxItem): ReturnType<typeof menuAnswer> {
+  if (item.review !== null) return item.read === null ? null : menuAnswer('seen', item);
+  return item.finished || item.dismiss === null ? null : menuAnswer('dismiss', item);
 }
 
 const styles = StyleSheet.create({
@@ -228,6 +272,15 @@ const styles = StyleSheet.create({
   title: { flexDirection: 'row', gap: 9 },
   mark: { height: 20, justifyContent: 'center' },
   titleText: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  dismiss: {
+    width: 32,
+    height: 32,
+    marginVertical: -6,
+    marginRight: -7,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   detail: { fontSize: 13, lineHeight: 18 },
   row: { flexDirection: 'row', gap: 8 },
   column: { gap: 6 },
