@@ -340,13 +340,17 @@ export default function InboxScreen({ navigation }: Props) {
         ...projects,
         { kind: 'separator', key: 'dismiss-all-line' },
         row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings(inbox.shown)),
+        { kind: 'note', key: 'dismiss-all-note', label: InboxCopy.dismissAllNote },
       ];
     }
     if (menu.kind === 'project') {
       const project = inbox.shown.find((shown) => shown.key === menu.project.key);
       return [
         ...(project !== undefined && canDismissAll([project])
-          ? [row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings([project]))]
+          ? [
+              row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings([project])),
+              { kind: 'note' as const, key: 'dismiss-all-note', label: InboxCopy.dismissAllNote },
+            ]
           : []),
         row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
         { kind: 'note', key: 'mute-note', label: InboxCopy.muteNote },
