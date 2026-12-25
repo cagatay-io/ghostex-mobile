@@ -219,9 +219,9 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
 
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: appearance.background },
+    container: { flex: 1, backgroundColor: appearance.page },
     content: { padding: 16, gap: 12 },
-    card: { borderRadius: 12, padding: 14, gap: 6, backgroundColor: appearance.card },
+    card: { borderRadius: 18, padding: 14, gap: 6, backgroundColor: appearance.panel },
     summary: { fontSize: 16, fontWeight: '600', color: appearance.foreground },
     meta: { fontSize: 13, color: appearance.muted },
     pinRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginVertical: 6 },

@@ -374,7 +374,7 @@ function PageCardBody({
         <Pressable
           style={({ pressed }) => [
             styles.bar,
-            { backgroundColor: theme.cardPanel, borderBottomColor: theme.border },
+            { backgroundColor: theme.panel, borderBottomColor: theme.border },
             pressed ? singleLinePressed(theme) : null,
           ]}
           onPress={(event) => {
@@ -388,7 +388,7 @@ function PageCardBody({
           {barContent}
         </Pressable>
       ) : (
-        <View style={[styles.bar, { backgroundColor: theme.cardPanel, borderBottomColor: theme.border }]}>
+        <View style={[styles.bar, { backgroundColor: theme.panel, borderBottomColor: theme.border }]}>
           {barContent}
         </View>
       )}

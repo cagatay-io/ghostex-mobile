@@ -13,7 +13,7 @@ import {
   type AgentHotkey,
   type ConfigurableAgentId,
 } from '../settings/agentHotkeys';
-import { destructiveButtonFills, GhostexRadii, GhostexStrokeWidth, mixHexColors } from '../theme/palette';
+import { GhostexUiScale, destructiveButtonFills, GhostexRadii, GhostexStrokeWidth, mixHexColors } from '../theme/palette';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import type { Appearance } from '../theme/useAppearance';
 import Chevron from '../components/common/Chevron';
@@ -304,7 +304,7 @@ function createStyles(appearance: Appearance) {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     list: {
       padding: 12,
@@ -336,10 +336,10 @@ function createStyles(appearance: Appearance) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     dropdownLabel: {
       color: appearance.foreground,
@@ -354,10 +354,10 @@ function createStyles(appearance: Appearance) {
       minHeight: 54,
       flexDirection: 'row',
       alignItems: 'center',
-      borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
       overflow: 'hidden',
     },
     hotkeyMain: {
@@ -410,10 +410,10 @@ function createStyles(appearance: Appearance) {
       minHeight: 52,
       paddingHorizontal: 12,
       justifyContent: 'center',
-      borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     emptyText: {
       color: appearance.muted,
@@ -423,7 +423,7 @@ function createStyles(appearance: Appearance) {
       minHeight: 44,
       paddingHorizontal: 12,
       borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.input,
+      backgroundColor: appearance.field,
       borderWidth: GhostexStrokeWidth,
       borderColor: appearance.border,
       color: appearance.foreground,
@@ -498,7 +498,7 @@ function createStyles(appearance: Appearance) {
       width: '100%',
       maxWidth: 420,
       flexGrow: 0,
-      borderRadius: GhostexRadii.card,
+      borderRadius: GhostexUiScale.chat,
       backgroundColor: appearance.card,
       borderWidth: GhostexStrokeWidth,
       borderColor: appearance.border,

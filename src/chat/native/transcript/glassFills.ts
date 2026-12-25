@@ -16,7 +16,8 @@ export type ChatGlassFills = {
  * (the same colour over the plain chat background).
  *
  * The Inbox takes `userBubble` everywhere: its card over the Sessions list (`TriageDock.tsx`), its bar and list over the
- * chat box (`WorkCards.tsx`), the Inbox page and Catch up. Nothing of it picks a colour of its own.
+ * chat box (`WorkCards.tsx`), the Inbox page and Catch up. The strength per appearance and the rest of the app's cards are in
+ * `theme/panelGlass.ts`. Nothing of it picks a colour of its own.
  *
  * CDXC:Theming 2026-12-26 DECISION: User, of the phone's Inbox: "I need the background of it to look like the background
  * of the messages that I sent, and it has to have transparency on the header and on the actual area for the inbox. Also,
@@ -28,7 +29,7 @@ export type ChatGlassFills = {
 export function chatGlassFills(theme: TranscriptTheme, art: boolean): ChatGlassFills {
   return art
     ? { userBubble: theme.userBubbleGlass, composerBackground: theme.composerGlass }
-    : { userBubble: theme.userBubble, composerBackground: theme.composerBackground };
+    : { userBubble: theme.userBubble, composerBackground: theme.composerSolid };
 }
 
 export function useChatGlassFills(theme: TranscriptTheme): ChatGlassFills {

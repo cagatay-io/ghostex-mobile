@@ -341,7 +341,7 @@ export function TextBox({
 }) {
   const appearance = useAppearance();
   return (
-    <View style={[local.box, { borderColor: appearance.border, backgroundColor: appearance.input }]}>
+    <View style={[local.box, { borderColor: appearance.border, backgroundColor: appearance.field }]}>
       {label ? <Text style={[local.boxLabel, { color: appearance.muted }]}>{label}</Text> : null}
       {markdown ? (
         <MarkdownBox text={text} maxHeight={maxHeight} />
