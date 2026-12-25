@@ -47,6 +47,18 @@ export type GhostexProjectIcon = {
   isWorktree: boolean;
 };
 
+/** No icon: every field at its empty value, for a list saved by an app version that did not have them all. */
+export const NO_PROJECT_ICON: GhostexProjectIcon = {
+  imageDataUrl: '',
+  chosenIconRef: '',
+  discoveredIconDataUrl: '',
+  discoveredIconRef: '',
+  letter: false,
+  glyph: '',
+  glyphColor: '',
+  isWorktree: false,
+};
+
 /** Whether the user chose it in Edit Project: a letter, an icon or a picture. */
 export function isChosenIcon(icon: GhostexProjectIcon): boolean {
   return icon.letter || icon.glyph.length > 0 || icon.imageDataUrl.length > 0 || icon.chosenIconRef.length > 0;

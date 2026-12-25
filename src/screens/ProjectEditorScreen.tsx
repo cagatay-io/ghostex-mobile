@@ -18,7 +18,7 @@ import SegmentedStrip from '../components/common/SegmentedStrip';
 import { ProjectTile } from '../components/sessions/ProjectTile';
 import { ProjectPicture, useProjectPictureUri, useSidebarInk } from '../components/sessions/rows';
 import { spaceIconColor } from '../components/sessions/SpaceTabs';
-import { isChosenIcon, type GhostexProjectIcon } from '../contract/mobileSummary';
+import { isChosenIcon, NO_PROJECT_ICON, type GhostexProjectIcon } from '../contract/mobileSummary';
 import { ProjectEditorCopy } from '../copy/projectEditor';
 import { chosenIconUri, useChosenIconUri } from '../inventory/projectIcons';
 import { useInventoryStore } from '../inventory/store';
@@ -43,17 +43,6 @@ const PICTURE_MAX_CHARS = 48_000;
 
 const KINDS: readonly Kind[] = ['automatic', 'letter', 'icon', 'picture'];
 
-const NO_ICON: GhostexProjectIcon = {
-  imageDataUrl: '',
-  chosenIconRef: '',
-  discoveredIconDataUrl: '',
-  discoveredIconRef: '',
-  letter: false,
-  glyph: '',
-  glyphColor: '',
-  isWorktree: false,
-};
-
 function choiceOf(icon: GhostexProjectIcon): ProjectIconChoice {
   if (icon.letter) return { kind: 'letter', color: icon.glyphColor };
   if (icon.glyph.length > 0) return { kind: 'tabler', icon: icon.glyph, color: icon.glyphColor };
@@ -76,7 +65,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
   );
   // The list may refresh while the page is open; the page keeps what it opened on.
   const [opened] = useState(() => {
-    const icon = project?.icon ?? NO_ICON;
+    const icon = project?.icon ?? NO_PROJECT_ICON;
     const stored = { name: project?.name ?? '', choice: choiceOf(icon), icon };
     const refused = takeRefusedEdit(machineId, projectId);
     return { ...stored, shownName: refused?.name ?? stored.name, shown: refused?.icon ?? stored.choice };

@@ -88,8 +88,8 @@ function showChosenIconsOnWorktrees(projects: GhostexProject[]): void {
   for (const project of projects) {
     const parent = byId.get(project.worktreeParentProjectId);
     if (parent === undefined || !isChosenIcon(parent.icon)) continue;
-    const { imageDataUrl, letter, glyph, glyphColor } = parent.icon;
-    project.icon = { ...project.icon, imageDataUrl, letter, letterOf: parent.name, glyph, glyphColor };
+    const { imageDataUrl, chosenIconRef, letter, glyph, glyphColor } = parent.icon;
+    project.icon = { ...project.icon, imageDataUrl, chosenIconRef, letter, letterOf: parent.name, glyph, glyphColor };
   }
 }
 
