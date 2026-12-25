@@ -189,7 +189,7 @@ export default function InboxItemCard({
           {masked(item.detail)}
         </Text>
       ) : null}
-      {review !== null ? (
+      {review !== null && (review.what.length > 0 || review.pill.length > 0) ? (
         <Text style={[styles.detail, { color: appearance.foreground }]}>
           {review.what.length > 0 ? `${InboxCopy.whatToCheck}: ${masked(review.what)}` : review.pill}
         </Text>

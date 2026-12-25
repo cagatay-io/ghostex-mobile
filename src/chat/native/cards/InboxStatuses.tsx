@@ -341,8 +341,8 @@ export function StatusesSection({
 }
 
 /**
- * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark, its title and when it came, and
- * under them why it is here and its one button, Open and then Approve once opened. A tap on the row opens it: a page
+ * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark and its title, and under
+ * them "Not merged" on work that isn't, when it came and its one button, Open and then Approve once opened. A tap on the row opens it: a page
  * as a page, the rest as its card in the dock's sheet, which says what to check. A long press has its actions
  * (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
  *
@@ -390,14 +390,16 @@ function ReviewRow({
           <View style={inboxRow.title}>
             <Text style={[styles.rowTitle, opened && { color: P.cardMuted }]}>{title}</Text>
           </View>
-          {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
         </View>
         <View style={[styles.rowMeta, styles.footer, styles.reviewFooter]}>
-          <View style={styles.reviewPill}>
-            <Text style={styles.reviewPillText} numberOfLines={1}>
-              {pill}
-            </Text>
-          </View>
+          {pill.length > 0 ? (
+            <View style={styles.reviewPill}>
+              <Text style={styles.reviewPillText} numberOfLines={1}>
+                {pill}
+              </Text>
+            </View>
+          ) : null}
+          {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
         </View>
       </Pressable>
       {button !== null ? (
