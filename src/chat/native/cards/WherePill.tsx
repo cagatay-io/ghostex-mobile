@@ -408,7 +408,7 @@ export function WhereSheet({
     >
       <ProjectPickerSheet
         visible={open && list === 'project'}
-        title="Move to project"
+        title="Move to Project"
         choices={projects}
         computer={chat?.machineId ?? null}
         onClose={() => setList(null)}
@@ -421,7 +421,7 @@ export function WhereSheet({
       />
       <MachinePickerSheet
         visible={open && list === 'computer'}
-        title="Move to computer"
+        title="Move to Computer"
         machines={computers?.machines ?? []}
         currentMachineId={chat?.machineId ?? null}
         onClose={() => setList(null)}

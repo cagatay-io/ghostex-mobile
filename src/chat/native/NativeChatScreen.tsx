@@ -1598,6 +1598,7 @@ function useChatViewRequests(
                   do: 'moveStopped',
                   code: error instanceof ChatMoveStopped ? error.code : '',
                   message: error instanceof Error ? error.message : '',
+                  question: error instanceof ChatMoveStopped ? error.question : null,
                 } as unknown as UserAction),
               );
             }

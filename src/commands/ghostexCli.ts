@@ -154,7 +154,7 @@ export function renameProjectCommand(projectId: string, name: string): string {
 }
 
 /**
- * Move to project: `ghostex move-session-to-project --session-id <id> --project-id <id> --to <project id> --json`,
+ * Move to Project: `ghostex move-session-to-project --session-id <id> --project-id <id> --to <project id> --json`,
  * for a chat in No project (screens/sessions-screen/move-to-project.ts). Answers `{ok, session}`, the chat where it is
  * now.
  */
