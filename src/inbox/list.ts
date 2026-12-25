@@ -252,6 +252,9 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 
 export type InboxEntry = { project: InboxProject; item: InboxItem };
 
+// Saved answers stay visible for copying, but no chat is waiting for them.
+export const needsReply = (item: InboxItem): boolean => item.kind !== 'savedAnswer';
+
 /** Everything open in a project, in the order the list shows it. */
 export const itemsOf = (project: InboxProject): InboxItem[] => [
   ...project.pings,
@@ -334,7 +337,7 @@ export function joinedInbox(
     projects,
     shown,
     count: sum((project) => project.unread),
-    pings: sum((project) => project.pings.length),
+    pings: sum((project) => project.pings.filter(needsReply).length),
     review: sum((project) => project.review.length),
     finished: sum((project) => project.finished.length),
     offline,
