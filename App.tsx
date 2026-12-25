@@ -495,6 +495,11 @@ export default function App() {
                     options={{ title: '' }}
                   />
                   <Stack.Screen
+                    name="SpaceEditor"
+                    getComponent={() => require('./src/screens/SpaceEditorScreen').default}
+                    options={{ title: '' }}
+                  />
+                  <Stack.Screen
                     name="Automations"
                     component={AutomationsScreen}
                     options={{ title: AutomationsCopy.title }}
