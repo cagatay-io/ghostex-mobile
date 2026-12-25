@@ -231,6 +231,8 @@ export type RootStackParamList = {
   ImportChats: { machineId: string };
   /** Connect to another computer: the computer page's last More row, a Connect for each other computer on this phone. */
   LinkComputers: { machineId: string };
+  /** Your mesh, as that computer knows it: its computers and a change to ask for (src/screens/MeshScreen.tsx). */
+  Mesh: { machineId: string };
   ExtraKeysEditor: undefined;
   AgentHotkeysEditor: undefined;
   /** Settings > Keyboard > Pad keys: what the Befehlspad's nine positions do. */

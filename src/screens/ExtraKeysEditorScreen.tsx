@@ -8,10 +8,11 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppSwitch } from '../components/common/AppSwitch';
 import {
   EXTRA_KEYS_MAX_PER_ROW,
   EXTRA_KEY_LABEL_MAX_LENGTH,
@@ -403,18 +404,9 @@ export default function ExtraKeysEditorScreen() {
                         {(['ctrl', 'alt', 'shift'] as const).map((modifier) => (
                           <View key={modifier} style={styles.modifierRow}>
                             <Text style={styles.modalRowLabel}>{modifier.toUpperCase()}</Text>
-                            <Switch
+                            <AppSwitch
                               value={customDraft[modifier]}
                               onValueChange={(value) => setCustomDraft({ ...customDraft, [modifier]: value })}
-                              trackColor={{ false: appearance.control, true: appearance.accent }}
-                              thumbColor={
-                                customDraft[modifier]
-                                  ? appearance.light
-                                    ? '#ffffff'
-                                    : appearance.foreground
-                                  : appearance.controlThumb
-                              }
-                              ios_backgroundColor={appearance.control}
                             />
                           </View>
                         ))}
