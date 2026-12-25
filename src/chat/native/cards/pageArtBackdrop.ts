@@ -233,6 +233,14 @@ function onRoot(body: string): string {
   );
 }
 
+/**
+ * CDXC:SessionChat 2026-12-26 WHY: A web view shows a page's base colour until its drawing is ready, which on a busy phone was a grey page for up to two seconds after it had said it was painted. With the artwork on, the page has no base colour, so the same artwork of the sheet behind it shows through instead.
+ */
+const CLEAR_BASE =
+  `try{if(!window.__gxClearBase){var cb=window.__gxClearBase=new CSSStyleSheet();` +
+  `cb.replaceSync("html[data-gx-glass]:has(meta[name=ghostex-page i][content~=v2 i]){background-color:transparent!important}");` +
+  `document.adoptedStyleSheets=Array.from(document.adoptedStyleSheets).concat(cb);}}catch(_){}`;
+
 /** Keeps `data-gx-theme` synced with the app unless the reader or page chose one (`data-gx-theme-from`). */
 function syncThemeSnippet(theme: 'light' | 'dark'): string {
   const t = JSON.stringify(theme);
@@ -277,6 +285,7 @@ function buildPageGlassScript(payload: PageGlassPayload, appliedKey: string): st
     return onRoot(
       `if(window.__gxGlassApplied===${keyJson})return;window.__gxGlassApplied=${keyJson};` +
         `window.__gxGlassSeq=(window.__gxGlassSeq||0)+1;` +
+        CLEAR_BASE +
         `var s=d.style;` +
         `d.setAttribute("data-gx-glass","");` +
         `s.setProperty("--gx-glass-picture",${pictureCss});` +
@@ -293,6 +302,7 @@ function buildPageGlassScript(payload: PageGlassPayload, appliedKey: string): st
     `if(window.__gxGlassApplied===${keyJson})return;window.__gxGlassApplied=${keyJson};` +
       `var seq=(window.__gxGlassSeq||0)+1;window.__gxGlassSeq=seq;` +
       syncThemeSnippet(payload.theme) +
+      CLEAR_BASE +
       `try{var img=new Image();img.onload=function(){` +
       `if(window.__gxGlassSeq!==seq)return;` +
       `try{` +
