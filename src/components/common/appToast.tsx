@@ -31,6 +31,7 @@ const OVER_BARS = 96;
 /** As wide as the Inbox card gets on a wide screen (`TRIAGE_CARD_MAX_WIDTH`). */
 const MAX_WIDTH = 520;
 const FOLLOW_MS = 180;
+const NONE: ReturnType<typeof toastStack> = [];
 
 /**
  * Notices stand on this while `active`: `bottom` above the lower edge of the view it is in, and between that view's sides.
@@ -51,19 +52,17 @@ export function ToastPlace({ active, bottom = 0 }: { active: boolean; bottom?: n
     return () => setToastStrip(key, null);
   }, [active, key, measure]);
   return (
-    <View
-      ref={line}
-      collapsable={false}
-      pointerEvents="none"
-      onLayout={measure}
-      style={[styles.line, { bottom }]}
-    />
+    <View ref={line} collapsable={false} pointerEvents="none" onLayout={measure} style={[styles.line, { bottom }]} />
   );
 }
 
-/** Draws the notices over the view it is in; `inSheet` over a Modal, whose own foot is not the screen's behind it. */
-export function ToastStack({ inSheet = false }: { inSheet?: boolean }) {
-  const shown = useSyncExternalStore(subscribeToasts, toastStack);
+/**
+ * Draws the notices over the view it is in; `inSheet` over a Modal, whose own foot is not the screen's behind it. The
+ * root's stays while a sheet draws them (`elsewhere`), for the switch request, which only it shows.
+ */
+export function ToastStack({ inSheet = false, elsewhere = false }: { inSheet?: boolean; elsewhere?: boolean }) {
+  const stack = useSyncExternalStore(subscribeToasts, toastStack);
+  const shown = elsewhere ? NONE : stack;
   const strip = useSyncExternalStore(subscribeToasts, toastStrip);
   const insets = useSafeAreaInsets();
   const keyboardTop = useKeyboardTop();
@@ -104,7 +103,8 @@ export function ToastStack({ inSheet = false }: { inSheet?: boolean }) {
       ref={area}
       collapsable={false}
       pointerEvents="box-none"
-      style={[StyleSheet.absoluteFill, styles.area]}
+      // In a sheet it stays under a question asked there (`AlertOutlet`), which comes after it.
+      style={[StyleSheet.absoluteFill, inSheet ? null : styles.area]}
       onLayout={() =>
         area.current?.measureInWindow((x, y, w, h) =>
           setScreen((was) =>
@@ -141,7 +141,7 @@ export function ToastStack({ inSheet = false }: { inSheet?: boolean }) {
 /** The notices over the app's screens. Mount once, at the app's root; an open sheet draws them itself. */
 export function ToastHost() {
   const target = useOutletTarget();
-  return target === ROOT || target === WAIT ? <ToastStack /> : null;
+  return <ToastStack elsewhere={target !== ROOT && target !== WAIT} />;
 }
 
 const styles = StyleSheet.create({

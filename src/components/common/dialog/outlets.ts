@@ -24,7 +24,9 @@ function updateOutlets(next: typeof outlets): void {
 export function setOutlet(key: string, active: boolean): void {
   const index = outlets.findIndex((outlet) => outlet.key === key);
   updateOutlets(
-    index < 0 ? [...outlets, { key, active }] : outlets.map((outlet) => (outlet.key === key ? { key, active } : outlet)),
+    index < 0
+      ? [...outlets, { key, active }]
+      : outlets.map((outlet) => (outlet.key === key ? { key, active } : outlet)),
   );
 }
 

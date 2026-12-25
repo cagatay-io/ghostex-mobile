@@ -17,7 +17,7 @@
  * the computer's screen from then on without a toast. The phone is an owner device, so gxserver
  * takes this setting from it; agents can't set it.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { navigationRef, openDeepLink, tapOpens } from '../../app/deepLinks';
@@ -43,28 +43,24 @@ export default function SwitchRequestToast() {
 
   useEffect(() => {
     if (active === null) return undefined;
-    progress.setValue(1);
+    // What is left of its time, when it is drawn anew.
+    const left = Math.max(0, active.receivedAt + SWITCH_REQUEST_DURATION_MS - Date.now());
+    progress.setValue(left / SWITCH_REQUEST_DURATION_MS);
     const anim = Animated.timing(progress, {
       toValue: 0,
-      duration: SWITCH_REQUEST_DURATION_MS,
+      duration: left,
       useNativeDriver: false,
     });
     anim.start();
     return () => anim.stop();
   }, [active, progress]);
 
-  const activeRequestId = active?.request.id;
-  const activeExternalBrowser = active?.request.externalBrowser === true;
-  const [externalBrowser, setExternalBrowser] = useState(activeExternalBrowser);
-  useEffect(() => {
-    setExternalBrowser(activeExternalBrowser);
-  }, [activeRequestId, activeExternalBrowser]);
-
   const shownTitle = useWasmMaskedText(active?.request.title ?? '');
   const maskedRequestSubtitle = useWasmMaskedText(active?.request.subtitle ?? '');
   if (active === null) return null;
 
   const { machineId, request } = active;
+  const externalBrowser = request.externalBrowser === true;
   const record = machines.find((machine) => machine.id === machineId);
   const computer = record !== undefined ? machineDisplayLabel(record) : undefined;
   const shownSubtitle =
@@ -98,7 +94,7 @@ export default function SwitchRequestToast() {
 
   const toggleExternalBrowser = () => {
     const next = !externalBrowser;
-    setExternalBrowser(next);
+    useSwitchRequestStore.setState({ active: { ...active, request: { ...request, externalBrowser: next } } });
     if (record === undefined) return;
     const link = chatMachineLink(record);
     void link
@@ -147,7 +143,12 @@ export default function SwitchRequestToast() {
   });
 
   return (
-    <ToastSurface key={request.id} leaving={false} onGone={() => dismissSwitchRequest(request.id)} testID="switch-request-toast">
+    <ToastSurface
+      key={request.id}
+      leaving={false}
+      onGone={() => dismissSwitchRequest(request.id)}
+      testID="switch-request-toast"
+    >
       <View style={styles.card} accessibilityRole="alert">
         <View style={styles.row}>
           <View style={styles.textColumn}>

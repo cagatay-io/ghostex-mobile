@@ -180,7 +180,9 @@ function AlertSheet({ request, leaving, inline }: { request: AlertRequest; leavi
         {cancel !== undefined ? (
           <DialogButton
             label={cancel.text !== undefined ? buttonText(cancel.text) : 'Cancel'}
-            kind="neutral" onPress={() => answerAlert(request.id, cancel)} />
+            kind="neutral"
+            onPress={() => answerAlert(request.id, cancel)}
+          />
         ) : null}
       </DialogButtons>
     </DialogSheet>

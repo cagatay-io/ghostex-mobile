@@ -2347,7 +2347,7 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} />
+        <NoticeToast notice={notice} active={isFocused} />
       </SpaceSwipe>
       {triageDock}
       <ToastPlace active={isFocused} bottom={aboveBottomBar + triageHeight} />

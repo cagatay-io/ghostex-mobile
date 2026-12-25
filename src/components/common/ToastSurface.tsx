@@ -5,14 +5,7 @@
  */
 
 import { createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  PanResponder,
-  StyleSheet,
-  View,
-  type AccessibilityActionEvent,
-  type AccessibilityActionInfo,
-} from 'react-native';
+import { Animated, PanResponder, StyleSheet, View } from 'react-native';
 
 import { FloatingGlass, RADIUS } from '../../screens/sessions-screen/BottomBar';
 import { useAppearance } from '../../theme/useAppearance';
@@ -25,7 +18,7 @@ export type ToastColumn = { x: number; y: number; screenWidth: number; screenHei
 export const ToastColumnContext = createContext<ToastColumn | null>(null);
 
 /** How far a finger moves before the card follows it, how far it takes the card away, and the flick (pt per ms) that does. */
-const DRAG_SLOP = 6;
+const DRAG_SLOP = 10;
 const AWAY_DISTANCE = 64;
 const DOWN_DISTANCE = 28;
 const FLICK = 0.45;
@@ -33,8 +26,6 @@ const COMES_MS = 180;
 const LEAVES_MS = 160;
 /** How far below its place it starts and ends. */
 const RISE = 10;
-
-const DISMISS: AccessibilityActionInfo[] = [{ name: 'dismiss', label: 'Dismiss' }];
 
 export type ToastSurfaceProps = {
   children: ReactNode;
@@ -128,10 +119,6 @@ export function ToastSurface({ children, comesIn = true, leaving, onGone, onHeld
     <Animated.View
       {...drag}
       testID={testID}
-      accessibilityActions={DISMISS}
-      onAccessibilityAction={(event: AccessibilityActionEvent) => {
-        if (event.nativeEvent.actionName === 'dismiss') onGone();
-      }}
       onLayout={(event) => {
         const { x, y } = event.nativeEvent.layout;
         setPlace((was) => (was?.x === x && was.y === y ? was : { x, y }));

@@ -4,10 +4,10 @@
  * chat's toast above its Inbox bar or chat box (CDXC:AppModal 2026-12-22 in apps/desktop/src/app/window/toast/placement.rs).
  */
 
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { ToastPlace } from '../../components/common/appToast';
-import { showToast, type Notice } from '../../components/common/toastStore';
+import { noticeShownMs, showToast, type Notice } from '../../components/common/toastStore';
 import type { ToastKind } from '../../components/common/toastLook';
 
 /** One toast; a new `id` shows it again even with the same words. */
@@ -18,13 +18,17 @@ export function toastKindOfLevel(level: string | undefined): ToastKind | undefin
   return level === 'info' || level === 'success' || level === 'warning' || level === 'error' ? level : undefined;
 }
 
-/** `active` while the chat is the one in view: one loaded ahead or parked says nothing. */
+/** `active` while the chat is the one in view: a notice that comes while it is not shows for what is left of its time. */
 export function ChatToast({ toast, active }: { toast: Toast; active: boolean }) {
-  const inView = useEffectEvent(() => active);
+  const waits = useRef<{ toast: Toast; since: number; shown: boolean }>({ toast: null, since: 0, shown: false });
   useEffect(() => {
-    if (toast === null || !inView()) return;
+    if (toast === null) return;
+    if (waits.current.toast !== toast) waits.current = { toast, since: Date.now(), shown: false };
+    if (!active || waits.current.shown) return;
+    waits.current.shown = true;
     const { id: _, message, ...options } = toast;
-    showToast(message, options);
-  }, [toast]);
+    const left = (noticeShownMs(toast) ?? Infinity) - (Date.now() - waits.current.since);
+    if (left > 0) showToast(message, { ...options, ...(left === Infinity ? {} : { durationMs: left }) });
+  }, [toast, active]);
   return <ToastPlace active={active} bottom={4} />;
 }

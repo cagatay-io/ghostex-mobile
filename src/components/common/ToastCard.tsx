@@ -1,7 +1,7 @@
 /**
  * One notice on the shared card (`ToastSurface.tsx`): its kind's dot, at most two lines of words, and its action as the
- * word alone behind a thin divider (CDXC:AppModal 2026-12-22 in `toastLook.ts`). A swipe closes it, so no ✕ takes room from the words. Words that need more
- * end in "…" after a whole word, and a tap on them shows the rest. The action keeps its whole word at every text size:
+ * word alone behind a thin divider (CDXC:AppModal 2026-12-22 in `toastLook.ts`). A swipe closes it, so no ✕ takes room
+ * from the words. Words that need more end in "…" after a whole word, and a tap on them shows the rest. The action keeps its whole word at every text size:
  * where it would leave the words too little room, it stands below them.
  */
 
@@ -32,6 +32,8 @@ const ACTION_SHARE = 0.36;
 const ACTION_LETTER = 8;
 /** What is left of its time at least once a finger lets it go. */
 const LEAST_LEFT_MS = 1500;
+
+const DISMISS = [{ name: 'dismiss', label: 'Dismiss' }];
 
 export function ToastCard({ shown, width }: { shown: ShownNotice; width: number }) {
   const { notice, leaving } = shown;
@@ -118,41 +120,49 @@ export function ToastCard({ shown, width }: { shown: ShownNotice; width: number 
           accessible
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          disabled={!isCut && !expanded}
-          onPress={() => {
-            setExpanded((now) => !now);
-            stayAtLeast(NOTICE_WITH_BUTTON_MS);
+          // A screen reader cannot swipe the card away.
+          accessibilityActions={DISMISS}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === 'dismiss') clearToast(id);
           }}
+          onPress={
+            isCut || expanded
+              ? () => {
+                  setExpanded((now) => !now);
+                  stayAtLeast(NOTICE_WITH_BUTTON_MS);
+                }
+              : undefined
+          }
           style={[styles.words, action !== undefined && !below ? styles.wordsBesideAction : null]}
         >
           <View style={styles.line}>
-          <View
-            style={[
-              styles.dot,
-              {
-                marginTop: (19 * fontScale - TOAST_DOT_SIZE) / 2,
-                backgroundColor: toastDotColor(notice.kind ?? (notice.error ? 'error' : 'success'), appearance.light),
-              },
-            ]}
-          />
-          <View style={styles.copy}>
-            {notice.title === undefined ? null : (
-              <ToastWords
-                text={title}
-                size={TITLE_SIZE * fontScale}
-                style={styles.title}
-                lines={expanded ? null : 1}
-                onCut={(is) => setCut((was) => (was.title === is ? was : { ...was, title: is }))}
-              />
-            )}
-            <ToastWords
-              text={message}
-              size={(notice.title === undefined ? TITLE_SIZE : DETAIL_SIZE) * fontScale}
-              style={notice.title === undefined ? styles.title : styles.detail}
-              lines={expanded ? null : notice.title === undefined ? 2 : 1}
-              onCut={(is) => setCut((was) => (was.message === is ? was : { ...was, message: is }))}
+            <View
+              style={[
+                styles.dot,
+                {
+                  marginTop: (19 * fontScale - TOAST_DOT_SIZE) / 2,
+                  backgroundColor: toastDotColor(notice.kind ?? (notice.error ? 'error' : 'success'), appearance.light),
+                },
+              ]}
             />
-          </View>
+            <View style={styles.copy}>
+              {notice.title === undefined ? null : (
+                <ToastWords
+                  text={title}
+                  size={TITLE_SIZE * fontScale}
+                  style={styles.title}
+                  lines={expanded ? null : 1}
+                  onCut={(is) => setCut((was) => (was.title === is ? was : { ...was, title: is }))}
+                />
+              )}
+              <ToastWords
+                text={message}
+                size={(notice.title === undefined ? TITLE_SIZE : DETAIL_SIZE) * fontScale}
+                style={notice.title === undefined ? styles.title : styles.detail}
+                lines={expanded ? null : notice.title === undefined ? 2 : 1}
+                onCut={(is) => setCut((was) => (was.message === is ? was : { ...was, message: is }))}
+              />
+            </View>
           </View>
         </Pressable>
         {buttons}
@@ -233,7 +243,14 @@ const createStyles = (appearance: Appearance) => {
     buttons: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, paddingRight: 8 },
     buttonsBelow: { justifyContent: 'flex-end', marginTop: -6, paddingBottom: 6 },
     divider: { width: StyleSheet.hairlineWidth * 2, height: 24, marginRight: 4, backgroundColor: colors.divider },
-    action: { minHeight: 44, minWidth: 48, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+    action: {
+      minHeight: 44,
+      minWidth: 48,
+      paddingHorizontal: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 14,
+    },
     actionText: { color: colors.title, fontSize: 14, fontWeight: '600' },
     pressed: { backgroundColor: colors.pressed },
   });
