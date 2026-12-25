@@ -2398,6 +2398,8 @@ export const InboxCopy = localized({
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
   dismissed: 'Dismissed',
+  /** The ✕ of the card above the bottom bar. */
+  dismissLabel: (title: string) => `Dismiss ${title}`,
   markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',
