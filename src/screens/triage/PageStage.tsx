@@ -242,7 +242,8 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   });
   const line = from?.line ?? 0;
   const cardTitle = useAnimatedStyle(() => {
-    const at = Math.min(1, Math.max(0, way.value));
+    // It lies on the card's own by the time that shows through again.
+    const at = interpolate(way.value, [OVER_CARD[1], 1], [0, 1], 'clamp');
     const size = interpolate(at, [0, 1], [1, scale]);
     return {
       // Once another card stands there the page goes back without it.
