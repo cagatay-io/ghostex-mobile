@@ -25,6 +25,8 @@ export type MeshComputer = {
   online: boolean;
   /** It turned its own Agent access off, so only it can turn it on. */
   offByItself: boolean;
+  /** The main computer. Never said by a computer whose Ghostex is older than this. */
+  main: boolean;
 };
 
 export type MeshRequest = {
@@ -101,6 +103,7 @@ export function readMeshView(result: unknown): MeshView | null {
         on: computer.on === true,
         online: computer.online === true,
         offByItself: computer.offByItself === true,
+        main: computer.main === true,
       })),
     canAdd: records(result.canAdd)
       .filter((computer) => text(computer.serverId) !== '')

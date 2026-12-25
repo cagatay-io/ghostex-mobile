@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AutomationsCopy } from '../copy';
-import { GhostexRadii, GhostexStrokeWidth } from '../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, GhostexUiScale } from '../theme/palette';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import type { Appearance } from '../theme/useAppearance';
 import { formatFullTimestamp, type AutomationReminder } from './model';
@@ -82,10 +82,10 @@ function createStyles(appearance: Appearance) {
       gap: 12,
       paddingHorizontal: 12,
       paddingVertical: 11,
-      borderRadius: GhostexRadii.section,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     main: { flex: 1, minWidth: 0, gap: 4 },
     message: { color: appearance.foreground, fontSize: 14, lineHeight: 19 },

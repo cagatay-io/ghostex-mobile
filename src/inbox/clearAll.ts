@@ -6,6 +6,7 @@
  */
 
 import { showToast } from '../components/common/appToast';
+import type { GlyphName } from '../chat/native/cards/icons';
 import { InboxCopy } from '../copy';
 import { canDismissAll, dismissAllPings } from './dismissAll';
 import type { InboxEntry, InboxItem, InboxProject } from './list';
@@ -77,7 +78,7 @@ async function readAllPings(projects: readonly InboxProject[]): Promise<void> {
   if (read > 0) showToast(InboxCopy.pingsRead(read));
 }
 
-export type SectionAction = { key: string; label: string; run: () => void };
+export type SectionAction = { key: string; label: string; icon: GlyphName; run: () => void };
 
 /** The rows of the ⋯ of `projects`: what there is something for, in the order the list shows it. */
 export function sectionActions(projects: readonly InboxProject[]): SectionAction[] {
@@ -85,30 +86,35 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
     {
       key: 'read-pings',
       label: InboxCopy.readAllPings,
+      icon: 'mail-opened',
       shown: projects.some(({ marksPingsRead, unread }) => marksPingsRead && unread > 0),
       run: () => void readAllPings(projects),
     },
     {
       key: 'dismiss-all',
       label: InboxCopy.dismissAll,
+      icon: 'x',
       shown: canDismissAll(projects),
       run: () => dismissAllPings(projects),
     },
     {
       key: 'approve-all',
       label: InboxCopy.approveAll,
+      icon: 'checks',
       shown: approvable(projects).length > 0,
       run: () => approveAll(projects),
     },
     {
       key: 'clear-finished',
       label: InboxCopy.clearFinished,
+      icon: 'circle-check',
       shown: canClearFinished(projects),
       run: () => clearFinished(projects),
     },
     {
       key: 'remove-answers',
       label: InboxCopy.removeAnswers,
+      icon: 'trash',
       shown: removable(projects).length > 0,
       run: () => removeAnswers(removable(projects)),
     },

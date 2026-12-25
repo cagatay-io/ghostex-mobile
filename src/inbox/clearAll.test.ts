@@ -36,6 +36,7 @@ mock.module('../components/common/appToast', () => ({
     return toasts.length;
   },
 }));
+mock.module('./approvals', () => ({ ownerAnswer: () => null, giveOwnerAnswer: async () => {} }));
 mock.module('../chat/rust/host-records', () => ({ randomUuid: () => `${Math.random()}` }));
 mock.module('../chat/rust/machine-link', () => ({
   chatMachineLink: () => ({

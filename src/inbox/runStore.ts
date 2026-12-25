@@ -6,8 +6,9 @@
 import { create } from 'zustand';
 
 import { randomUuid } from '../chat/rust/host-records';
-import { showToast } from '../components/common/appToast';
+import { clearToast, showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
+import { ownerAnswer } from './approvals';
 import { inboxItemKey, type InboxItem } from './list';
 import { onPageSent } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxRunEntry, type InboxRunKind, type InboxStepId } from './run';
@@ -79,18 +80,40 @@ export function takeInboxWrite(on: InboxStepId | null): InboxWrite | null {
 /** A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. */
 export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): void {
   write = writing === null ? null : { on: id, with: writing };
-  if (inboxRun() === null) {
+  const fromList = inboxRun() === null;
+  if (fromList) {
     const list = currentInbox();
     const finished = list.shown.some(({ machineId, finished }) =>
       finished.some((item) => inboxItemKey(machineId, item) === id.item),
     );
     hold(InboxRun.over(list, finished ? 'finished' : 'main'));
   }
-  change((run) => run.open(id));
+  change((run) => {
+    run.fromList ||= fromList;
+    run.open(id);
+  });
 }
 
 export function stopInboxRun(): void {
   hold(null);
+}
+
+/** Nothing is left below the row it was opened from: the Inbox is back, with the last answer's Undo in a notice. */
+export function endInboxRunAtList(masked: (text: string) => string): void {
+  const undo = inboxRun()?.undoable ?? null;
+  const last = sent;
+  stopInboxRun();
+  if (undo === null || last === null || last.name !== undo.sent) return;
+  const toast = showToast(masked(undo.words), {
+    durationMs: UNDO_MS,
+    action: {
+      label: InboxCopy.undo,
+      onPress: () => {
+        clearToast(toast);
+        for (const { machineId, item, answerId } of last.answers) void takeBackInboxAnswer(machineId, item, answerId);
+      },
+    },
+  });
 }
 
 export function changeInboxRun(run: (run: InboxRun) => void): void {
@@ -131,11 +154,11 @@ export function answerInInboxRun(
   label: string,
   commandOf: (item: InboxItem) => unknown,
   /** An answer that goes on in its chat, which opens now: there is no Undo to wait out. */
-  atOnce = false,
+  inChat = false,
 ): void {
   const run = inboxRun();
   if (run === null || !sameStep(run.current, on)) return;
-  answerEach(run, run.taken(), commandOf, label, atOnce, (next, name) => next.take(mark, label, name));
+  answerEach(run, run.taken(), commandOf, label, inChat, (next, name) => next.take(mark, label, name));
 }
 
 /** Clear all of the Catch up through what is finished: all of it is seen, behind one Undo. */
@@ -151,7 +174,7 @@ function answerEach(
   entries: readonly InboxRunEntry[],
   commandOf: (item: InboxItem) => unknown,
   label: string,
-  atOnce: boolean,
+  inChat: boolean,
   take: (next: InboxRun, name: string) => void,
 ): void {
   const taken = entries.flatMap((entry) => {
@@ -162,6 +185,7 @@ function answerEach(
       : [{ project, item: entry.item, command, answerId: randomUuid() }];
   });
   if (taken.length === 0) return;
+  const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
   const answers = taken.map(({ project, item, answerId }) => ({ machineId: project.machineId, item, answerId }));
   sent = atOnce ? null : { name, answers };

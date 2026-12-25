@@ -17,7 +17,7 @@ import { Markdown } from '../transcript/markdown/Markdown';
 import { Sheet } from './Sheet';
 import { useDispatchWithAnswerCancel } from '../transcript/context';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { colorWithOpacity } from '../../../theme/palette';
+import { GhostexUiScale, colorWithOpacity } from '../../../theme/palette';
 
 const ROW_HEIGHT = 34;
 const ROW_GAP = 4;
@@ -390,14 +390,14 @@ const useStyles = themedStyles((P) => ({
     alignItems: 'center',
     gap: 4,
     height: ROW_HEIGHT,
-    borderRadius: 8,
+    borderRadius: GhostexUiScale.chat,
     borderWidth: 1,
-    borderColor: P.border,
+    borderColor: 'transparent',
     paddingRight: 2,
-    backgroundColor: P.composerBackground,
+    backgroundColor: P.panel,
   },
   rowFailed: {},
-  rowPaused: { opacity: 0.55, borderStyle: 'dashed' },
+  rowPaused: { opacity: 0.55, borderStyle: 'dashed', borderColor: P.border },
   rowDragging: { backgroundColor: P.cardPanel, opacity: 0.9 },
   grip: { width: 26, height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center' },
   gripInert: { opacity: 0.35 },

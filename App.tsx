@@ -154,7 +154,11 @@ import {
 import { MeshCopy } from './src/copy/mesh';
 import { MachinesCopy, SshAccessCopy, TailscaleFormCopy, SshDetailsFormCopy } from './src/copy/machines';
 import { isSettingsRoute } from './src/screens/settings/columnRules';
+import { ArtPage } from './src/theme/ArtPage';
+import { ART_HEADER, isArtPage } from './src/theme/artPages';
+import { useHasScreenArtBackdrop } from './src/theme/ScreenArtBackdrop';
 import { useAppearance } from './src/theme/useAppearance';
+import PageStage, { usePageCovers } from './src/screens/triage/PageStage';
 import { useTerminalColours } from './src/theme/useTerminalColours';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -195,15 +199,27 @@ function DuoStackNavigator({
   const duoOptions = useStackHeaderOptions();
   const twoColumns = useTwoColumns();
   const broadcastMode = useBroadcastMode();
+  const art = useHasScreenArtBackdrop();
   const options = useMemo(() => {
     const merged = { ...screenOptions, ...(broadcastMode ? BROADCAST_HEADER : null), ...duoOptions };
     return ({ route }: { route: { name: string } }): NativeStackNavigationOptions =>
-      twoColumns && isSettingsRoute(route.name) ? { ...merged, animation: 'none' } : merged;
-  }, [screenOptions, duoOptions, twoColumns, broadcastMode]);
-  return <Stack.Navigator screenOptions={options}>{children}</Stack.Navigator>;
+{
+      const page = art && isArtPage(route.name) ? { ...merged, ...ART_HEADER } : merged;
+      return twoColumns && isSettingsRoute(route.name) ? { ...page, animation: 'none' } : page;
+    };
+  }, [screenOptions, duoOptions, twoColumns, broadcastMode, art]);
+  return (
+    <Stack.Navigator
+      screenOptions={options}
+      screenLayout={({ route, children: page }) => <ArtPage route={route.name}>{page}</ArtPage>}
+    >
+      {children}
+    </Stack.Navigator>
+  );
 }
 
 export default function App() {
+  const pageCovers = usePageCovers();
   const appearance = useAppearance();
   const terminalSurface = useTerminalColours().chrome;
   const navigationTheme = useMemo<Theme>(() => {
@@ -381,6 +397,11 @@ export default function App() {
             }}
           >
             <StatusBar style={appearance.light ? 'dark' : 'light'} />
+            <View
+              style={styles.root}
+              accessibilityElementsHidden={pageCovers}
+              importantForAccessibility={pageCovers ? 'no-hide-descendants' : 'auto'}
+            >
             <DuoStackNavigator
               screenOptions={{
                 headerStyle: { backgroundColor: appearance.background },
@@ -497,6 +518,11 @@ export default function App() {
                     options={{ title: '' }}
                   />
                   <Stack.Screen
+                    name="ProjectEditor"
+                    getComponent={() => require('./src/screens/ProjectEditorScreen').default}
+                    options={{ title: '' }}
+                  />
+                  <Stack.Screen
                     name="SpaceEditor"
                     getComponent={() => require('./src/screens/SpaceEditorScreen').default}
                     options={{ title: '' }}
@@ -595,6 +621,9 @@ export default function App() {
                 </>
               ) : null}
             </DuoStackNavigator>
+            </View>
+            {/* The waiting card's Live page, over the screens (src/screens/triage/PageStage.tsx). */}
+            <PageStage />
           </NavigationContainer>
           {/* Under the screens, not over them: the once-per-crash offer to send its report. */}
           <CrashReportPrompt />

@@ -49,7 +49,11 @@ import { useInventoryStore } from '../../../inventory/store';
 import { useChatAutoList } from '../../../settingsSync/chatAutoList';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { useChatEnterSends } from '../../../settingsSync/chatEnterSends';
-import { sessionMenuLayoutNow } from '../../../session-menu/layout';
+import { entryLabel, sessionMenuLayoutNow } from '../../../session-menu/layout';
+import {
+  prefetchCoordinatorDetails,
+  prefetchCoordinatorPlaybook,
+} from '../../../coordinators/coordinatorCache';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
 import {
@@ -132,6 +136,7 @@ import { KeyboardLiftedView } from './KeyboardLiftedView';
 import { useChatPlacement } from '../chatPlacement';
 import { useVoiceStore, voiceActive } from '../../../voice/conversation';
 import { showAlert } from '../../../components/common/dialog/alert';
+import { GhostexUiScale } from '../../../theme/palette';
 
 /** The words after "Coordinator" on the new chat's one line (the desktop's `DRAFT_COORDINATOR_LINE`). */
 const DRAFT_COORDINATOR_LINE = '· you talk to it, it hands the work to threads';
@@ -694,7 +699,12 @@ export function NativeComposer({
    */
   const voiceInMic = !compact && voiceAgent && dictation.available;
   const voiceShown = !compact && !pageBox && (voiceLit || (voiceAgent && !dictation.available));
-  const terminalFixed = !compact && available('terminal') && !(document !== null && rowFolded(document, 'terminal'));
+  // Never on a Native chat (CDXC:SessionChat 2026-12-26 DECISION in menus.ts).
+  const terminalFixed =
+    !compact &&
+    available('terminal') &&
+    document?.nonCliMode !== true &&
+    !(document !== null && rowFolded(document, 'terminal'));
   const [footerWidth, setFooterWidth] = useState(0);
   const [optionsWidth, setOptionsWidth] = useState(0);
   // More actions, Terminal View, the headset and Dictate never fold, so their width is fixed with Send's.
@@ -842,8 +852,7 @@ export function NativeComposer({
           field.current?.focus();
           return;
         case 'terminalView':
-          // On a Native chat the Terminal View button really switches, after the chat screen's sheet asks.
-          host(document?.nonCliMode === true ? 'switchToTerminalBased' : 'terminalView', { source: 'button' });
+          host('terminalView', { source: 'button' });
           return;
         case 'stashPrompt':
           if (model !== null && model.text.trim().length > 0) {
@@ -1121,6 +1130,13 @@ export function NativeComposer({
     const machineId = chat.machine?.id ?? null;
     const summary = machineId === null ? null : useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary;
     const session = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
+    if (chat.machine !== null && session !== null && (session.isCoordinator || session.isChief)) {
+      prefetchCoordinatorDetails(chat.machine, {
+        projectId: session.projectId,
+        sessionId: session.sessionId,
+        globalRef: session.globalRef,
+      });
+    }
     const places =
       machineId !== null && session !== null && serves('sessionMenu')
         ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, session), layout)
@@ -1387,7 +1403,7 @@ export function NativeComposer({
       : room -
         (frame.cardTop +
           (compact ? 0 : stripHeight) +
-          CARD_BORDER +
+          CARD_BORDER * 2 +
           (frame.content - frame.field) +
           (statusLineShown ? statusLineHeight : 0) +
           bottom);
@@ -1534,7 +1550,7 @@ export function NativeComposer({
   const stripNode = renderStrip !== undefined ? renderStrip(draftToggles, controlPanel) : strip;
 
   return (
-    <KeyboardLiftedView style={styles.root} padBelow={false}>
+    <KeyboardLiftedView style={styles.root} padBelow={false} floating>
       {(bottom) => (
         <>
           {/* A draft saved elsewhere is offered by the Saved draft pill in the box's pill strip (`cards/SavedDraftPill.tsx`). */}
@@ -1717,18 +1733,17 @@ export function NativeComposer({
           ) : null}
           {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
-            CDXC:SessionChat 2026-11-28 DECISION:
-            User: "For the mobile app let's make the chat box fill the bottom width and not rounded." The box is a
-            square dock across the chat's whole width, flush on the bottom edge (or on the keyboard), with a hairline
-            along its top in the box's border colour (the ring's colour while it has the caret). Its background runs
-            under the status line and the space below it (the home indicator's or gesture bar's inset, which
-            KeyboardLiftedView hands over as `bottom`), so nothing floats. What the box holds is unchanged.
+            CDXC:SessionChat 2026-12-26 DECISION:
+            User: "Can we please make the chat box not full width? I know I changed this recently, but it feels not right. It
+            needs to match the inboxes' width, basically, and the roundness and all of that." The box floats as wide as the
+            Inbox above it (`dockColumn` in WorkCards.tsx), with its corners, its fill and no border (the ring's colour while
+            it has the caret); the status line stays inside it. Supersedes the square full-width dock of 2026-11-28.
           */}
           <View
             style={[
               styles.dock,
               focused ? styles.dockFocused : null,
-              { paddingBottom: bottom, backgroundColor: glassFills.composerBackground },
+              { marginBottom: bottom, backgroundColor: glassFills.composerBackground },
             ]}
             onLayout={(event: LayoutChangeEvent) => measureCardTop(event.nativeEvent.layout.y)}
           >
@@ -1954,6 +1969,27 @@ export function NativeComposer({
             onClose={closeMenu}
             onCommand={runCommand}
             onDismissed={onMenuDismissed}
+            onOpenSubmenu={(submenuTitle) => {
+              if (
+                chat.machine === null ||
+                submenuTitle !== entryLabel(sessionMenuLayoutNow(), 'coordinator')
+              ) {
+                return;
+              }
+              const summary = useInventoryStore.getState().inventoriesByMachineId[chat.machine.id]?.summary;
+              const currentSession = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
+              if (currentSession === null || !currentSession.isCoordinator) return;
+              prefetchCoordinatorPlaybook(chat.machine, currentSession.projectId);
+              prefetchCoordinatorDetails(
+                chat.machine,
+                {
+                  projectId: currentSession.projectId,
+                  sessionId: currentSession.sessionId,
+                  globalRef: currentSession.globalRef,
+                },
+                { includeStandingRules: true },
+              );
+            }}
             search={menu?.kind === 'rows' ? (menu.search ?? null) : null}
             {...(menu?.kind === 'rows' && menu.pasteImage === true
               ? { header: <PasteImageRow onImage={attachPastedImage} /> }
@@ -2046,17 +2082,15 @@ function ToolbarButton({
 const useStyles = themedStyles((P) => ({
   root: { gap: 8, paddingHorizontal: 10, paddingTop: 6, backgroundColor: 'transparent' },
   error: { color: P.error, fontSize: 13, paddingHorizontal: 8 },
-  /*
-   * The box, square and as wide as the chat: it reaches past the root's side padding (which the cards above it
-   * keep), and its background runs under the status line and the bottom inset (`paddingBottom`, set inline).
-   */
+  /** The box: the Inbox's width (12 from each side, the root's 10 and 2) and corners. */
   dock: {
-    marginHorizontal: -10,
-    borderTopWidth: CARD_BORDER,
-    borderTopColor: P.composerBorder,
-    backgroundColor: P.composerBackground,
+    marginHorizontal: 2,
+    borderWidth: CARD_BORDER,
+    borderColor: 'transparent',
+    borderRadius: GhostexUiScale.chat,
+    overflow: 'hidden',
   },
-  dockFocused: { borderTopColor: P.ring },
+  dockFocused: { borderColor: P.ring },
   card: { overflow: 'hidden' },
   statusLine: { paddingHorizontal: 10, paddingBottom: 4 },
   /** The box's content under the strip. */

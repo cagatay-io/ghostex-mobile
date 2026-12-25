@@ -1,6 +1,6 @@
 /**
  * The Inbox of every project (`inbox/list.ts`): what waits for the user in every chat on every computer, grouped by
- * project, with what an agent has stopped for on top (Urgent) and the suggestions under it, the finished work folded
+ * project, with what an agent has stopped for on top (Urgent) and the suggestions at the end, the finished work folded
  * under a project's pings and what is snoozed or muted at the end. Drawn as the desktop's Inbox page (`apps/desktop/src/app/native_inbox/` in the
  * main repo; the user's decisions are there), with touch in place of its buttons: a tap opens the item and Catch up
  * goes on from it (`inbox/`), a long press on an item or a project opens what else can be done with it. An approval's
@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
@@ -34,6 +35,7 @@ import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBa
 import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../components/sessions/ContextMenu';
 import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../components/sessions/icons';
 import { InboxCopy } from '../copy';
+import { BellOffGlyph } from '../notifications/icons';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer } from '../inbox/menu';
 import { openInboxChat, openInboxItem } from '../inbox/open';
@@ -72,7 +74,7 @@ import {
 } from '../inbox/runStore';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } from '../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, GhostexUiScale, SidebarPalette, colorWithOpacity } from '../theme/palette';
 import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
@@ -114,13 +116,6 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     entries.push({ type: 'urgent', key: 'urgent', count: urgent.length, folded });
     if (!folded) for (const { project, item } of urgent) rows(project, [item], true);
   }
-  const suggestions = suggestionsIn(inbox);
-  if (suggestions.length > 0) {
-    if (entries.length > 0) entries.push({ type: 'line', key: 'line:suggestions' });
-    const folded = flipped.has('suggestions');
-    entries.push({ type: 'suggestions', key: 'suggestions', count: suggestions.length, folded });
-    if (!folded) for (const { project, item } of suggestions) rows(project, [item], true);
-  }
   for (const project of inbox.shown) {
     // What is urgent stands in the group on top.
     const pings = urgent.length > 0 ? project.pings.filter((item) => !item.urgent) : project.pings;
@@ -138,6 +133,13 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     const label = InboxCopy.finished(project.finished.length);
     entries.push({ type: 'fold', key, label, icon: 'circle-check', finished: project, open });
     if (open) rows(project, project.finished);
+  }
+  const suggestions = suggestionsIn(inbox);
+  if (suggestions.length > 0) {
+    if (entries.length > 0) entries.push({ type: 'line', key: 'line:suggestions' });
+    const folded = flipped.has('suggestions');
+    entries.push({ type: 'suggestions', key: 'suggestions', count: suggestions.length, folded });
+    if (!folded) for (const { project, item } of suggestions) rows(project, [item], true);
   }
   const snoozed = inbox.projects
     .filter((project) => !project.muted && !project.leftOut)
@@ -363,23 +365,29 @@ export default function InboxScreen({ navigation }: Props) {
     [appearance],
   );
   const green = answeredColor(appearance.light);
+  const screenFills = useScreenGlassFills(appearance.light);
+  const panelFill = (overArt ? screenFills.glass : screenFills.solid).userBubble;
   const pressedFill = colorWithOpacity(appearance.foreground, 7);
 
   /** The menu, from the list as it is now: a row that left closes it, a changed one shows what it offers now. */
   const menuItems = useMemo((): ContextMenuItem[] => {
     if (menu === null) return [];
-    const row = (key: string, label: string, run: () => void, more: { suffix?: string } = {}): ContextMenuItem => ({
-      kind: 'item',
-      key,
-      label,
-      ...more,
-      onPress: () => {
+    const row = (
+      key: string,
+      label: string,
+      run: () => void,
+      icon: GlyphName | null = null,
+      more: { suffix?: string } = {},
+    ): ContextMenuItem => {
+      const onPress = (): void => {
         setMenu(null);
         run();
-      },
-    });
+      };
+      const item = { kind: 'item', key, label, ...more, onPress } as const;
+      return icon === null ? item : { ...item, icon: <Glyph name={icon} size={14} color={muted} /> };
+    };
     const doing = (actions: readonly SectionAction[]): ContextMenuItem[] =>
-      actions.map(({ key, label, run }) => row(key, label, run));
+      actions.map(({ key, label, icon, run }) => row(key, label, run, icon));
     if (menu.kind === 'all') return doing(sectionActions(inbox.shown));
     if (menu.kind === 'projects') {
       return inbox.projects.map((project): ContextMenuItem => ({
@@ -401,8 +409,10 @@ export default function InboxScreen({ navigation }: Props) {
       return [
         ...doing(actions),
         ...(actions.length > 0 ? [{ kind: 'separator', key: 'mute-line' } as const] : []),
-        row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
-        { kind: 'note', key: 'mute-note', label: InboxCopy.muteNote },
+        {
+          ...row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
+          icon: <BellOffGlyph size={14} color={muted} />,
+        } as ContextMenuItem,
       ];
     }
     const { project, item } = menu;
@@ -426,6 +436,7 @@ export default function InboxScreen({ navigation }: Props) {
               void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
+            null,
             answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
           ),
         );
@@ -467,7 +478,7 @@ export default function InboxScreen({ navigation }: Props) {
     }
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
-  }, [flipped, menu, inbox, masked, navigation, severalComputers]);
+  }, [flipped, menu, inbox, masked, muted, navigation, severalComputers]);
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -482,7 +493,7 @@ export default function InboxScreen({ navigation }: Props) {
   const renderEntry = ({ item: entry }: { item: Entry }) => {
     switch (entry.type) {
       case 'line':
-        return <View style={[styles.line, { backgroundColor: appearance.border }]} />;
+        return <View style={styles.line} />;
       case 'urgent':
       case 'suggestions': {
         const urgent = entry.type === 'urgent';
@@ -615,18 +626,23 @@ export default function InboxScreen({ navigation }: Props) {
             </View>
             {item.kind === 'savedAnswer' ? (
               <View style={styles.savedButtons}>
-                <SmallButton
+                <IconButton
                   label={coreText('Copy answer')}
                   appearance={appearance}
+                  testID="inbox-copy-answer"
                   onPress={() => void Clipboard.setStringAsync(item.copies)}
-                />
+                >
+                  <Glyph name="copy" size={17} color={muted} />
+                </IconButton>
                 {item.removable ? (
-                  <SmallButton
+                  <IconButton
                     label={InboxCopy.removeAnswer}
                     appearance={appearance}
                     testID="inbox-remove-answer"
                     onPress={() => removeAnswers([{ project, item }])}
-                  />
+                  >
+                    <Glyph name="trash" size={17} color={muted} />
+                  </IconButton>
                 ) : null}
               </View>
             ) : (
@@ -729,6 +745,16 @@ export default function InboxScreen({ navigation }: Props) {
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: appearance.foreground }]}>
           {InboxCopy.title}
         </Text>
+        {sectionActions(inbox.shown).length > 0 ? (
+          <IconButton
+            label={InboxCopy.allActions}
+            appearance={appearance}
+            testID="inbox-more"
+            onPress={(frame) => setMenu({ kind: 'all', frame })}
+          >
+            <DotsGlyph size={18} color={appearance.foreground} />
+          </IconButton>
+        ) : null}
         {mainCount(inbox) > 0 ? (
           <SmallButton
             label={InboxCopy.catchUp}
@@ -750,16 +776,6 @@ export default function InboxScreen({ navigation }: Props) {
               <FilterGlyph size={14} color={appearance.foreground} />
             </SmallButton>
           </View>
-        ) : null}
-        {sectionActions(inbox.shown).length > 0 ? (
-          <IconButton
-            label={InboxCopy.allActions}
-            appearance={appearance}
-            testID="inbox-more"
-            onPress={(frame) => setMenu({ kind: 'all', frame })}
-          >
-            <DotsGlyph size={18} color={appearance.foreground} />
-          </IconButton>
         ) : null}
       </View>
       {mainCount(inbox) === 0 && inbox.finished > 0 ? (
@@ -798,7 +814,22 @@ export default function InboxScreen({ navigation }: Props) {
           <FlatList
             data={entries}
             keyExtractor={(entry) => `${entry.type}:${entry.key}`}
-            renderItem={renderEntry}
+            renderItem={(row) => {
+              const drawn = renderEntry(row);
+              if (row.item.type === 'line') return drawn;
+              const { index } = row;
+              return (
+                <View
+                  style={[
+                    { backgroundColor: panelFill },
+                    entries[index - 1]?.type === 'line' || index === 0 ? styles.panelTop : null,
+                    entries[index + 1]?.type === 'line' || index === entries.length - 1 ? styles.panelBottom : null,
+                  ]}
+                >
+                  {drawn}
+                </View>
+              );
+            }}
             initialNumToRender={24}
             ListHeaderComponent={top}
             style={[styles.container, edges.scroll]}
@@ -841,7 +872,14 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 8, paddingRight: 4 },
   title: { flex: 1, fontSize: 22, fontWeight: '700' },
   offline: { fontSize: 13, lineHeight: 18, paddingHorizontal: 8, paddingBottom: 10 },
-  line: { height: StyleSheet.hairlineWidth, marginHorizontal: 8, marginVertical: 6 },
+  // Each project, Urgent and the foot stand on a panel of their own, with the look of a sent message (`glassFills.ts`).
+  line: { height: 10 },
+  panelTop: { paddingTop: 4, borderTopLeftRadius: GhostexUiScale.chat, borderTopRightRadius: GhostexUiScale.chat },
+  panelBottom: {
+    paddingBottom: 6,
+    borderBottomLeftRadius: GhostexUiScale.chat,
+    borderBottomRightRadius: GhostexUiScale.chat,
+  },
   project: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -856,7 +894,7 @@ const styles = StyleSheet.create({
   /** A button with words ends where the rows' ages do. */
   wordsAtEnd: { marginRight: 8 },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  savedButtons: { alignItems: 'stretch', gap: 10 },
+  savedButtons: { flexDirection: 'row', marginRight: -8 },
   onlyFinished: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -9,6 +9,7 @@
  */
 
 import { coreText } from '../i18n/coreText';
+import type { ApprovalRequest } from '../security/approvalPayload';
 import type { Gone } from './gone';
 
 export type InboxAnswer = {
@@ -66,6 +67,8 @@ export type InboxItem = {
   busy: boolean;
   /** Null when it can only be answered in its chat. */
   answers: InboxAnswer[] | null;
+  /** The request its answers go to (`approvals.ts`), for one only the owner's own devices may answer. */
+  approval: ApprovalRequest | null;
   /** An agent has stopped until this is answered. */
   urgent: boolean;
   /** A ping not marked read. */
@@ -187,10 +190,12 @@ function itemOf(row: Fields): InboxItem {
   const allows = fields(row.allows);
   const review = fields(row.review);
   const approve = fields(review.approve).command;
+  const offered = Array.isArray(row.ownerAnswers) ? row.ownerAnswers : row.answers;
+  const approval = fields(row.approvalRequest);
   const answers =
     // Several answers at once are picked in the chat.
-    row.multiple !== true && Array.isArray(row.answers) && row.answers.length > 0
-      ? list(row.answers).map((answer) => ({
+    row.multiple !== true && Array.isArray(offered) && offered.length > 0
+      ? list(offered).map((answer) => ({
           label: text(answer.label),
           description: text(answer.description),
           recommended: answer.recommended === true,
@@ -222,6 +227,7 @@ function itemOf(row: Fields): InboxItem {
       text(page.pageId).length > 0 && text(page.url).length > 0 ? { id: text(page.pageId), url: text(page.url) } : null,
     busy: row.busy === true,
     answers,
+    approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
     unread: row.unread === true,
     removable: row.removable === true,
@@ -365,17 +371,17 @@ export function urgentIn(inbox: InboxList): InboxEntry[] {
     .sort((left, right) => secretsFirst(left.item, right.item));
 }
 
-/** What the agents of the projects shown suggest, for the group under Urgent. */
+/** What the agents of the projects shown suggest, for the group under the projects. */
 export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
   inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
 
 /**
  * What the card above the Sessions screen's bottom bar goes through, in the main Catch up's order (`run.ts`): what an
- * agent has stopped for, the suggestions, then project by project its pings before what waits for a review, each
- * chat's own together. What is finished is not in it: it has a Catch up of its own.
+ * agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
+ * and the suggestions last. What is finished is not in it: it has a Catch up of its own.
  */
 export function inboxInOrder(inbox: InboxList): InboxEntry[] {
-  const first = [...urgentIn(inbox), ...suggestionsIn(inbox)];
+  const first = urgentIn(inbox);
   const led = new Set(first.map(({ item }) => item));
   const rest = inbox.shown.flatMap((project) => {
     const byChat = (items: readonly InboxItem[]): InboxEntry[] => {
@@ -390,7 +396,7 @@ export function inboxInOrder(inbox: InboxList): InboxEntry[] {
     };
     return [...byChat(project.pings), ...byChat(project.review)];
   });
-  return [...first, ...rest].filter(({ item }) => item.sessionId.length > 0);
+  return [...first, ...rest, ...suggestionsIn(inbox)].filter(({ item }) => item.sessionId.length > 0);
 }
 
 const open = (project: InboxProject): boolean =>

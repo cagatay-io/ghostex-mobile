@@ -21,6 +21,7 @@ import { Glyph, type GlyphName } from './icons';
 import { menuRows, type MenuRow, type MenuSearch } from './MenuSheet';
 import { NARROW_WIDTH, trayLayout, type PartSize } from './trayLayout';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { GhostexUiScale } from '../../../theme/palette';
 
 const STAR = '#f5b301';
 /** A part's inset at each side, its icon and the gap after it, the › between parts, the least a cut part keeps of its words. */
@@ -369,17 +370,12 @@ const useStyles = themedStyles((P) => ({
    */
   tray: {
     gap: 2,
-    marginHorizontal: 22,
-    marginBottom: -8,
+    marginHorizontal: 2,
     paddingHorizontal: 8,
     paddingTop: 5,
     paddingBottom: 6,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: P.composerBorder,
-    backgroundColor: P.composerBackground,
+    borderRadius: GhostexUiScale.chat,
+    backgroundColor: P.panel,
   },
   content: { alignSelf: 'stretch' },
   busy: { opacity: 0.6 },

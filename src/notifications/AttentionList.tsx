@@ -449,7 +449,7 @@ const Row = memo(function Row({
               backgroundColor: colorWithOpacity(accent, ROW_WASH_OPACITY),
               borderColor: colorWithOpacity(accent, 30),
             }
-          : [styles.rowRead, { backgroundColor: appearance.card, borderColor: appearance.border }],
+          : [styles.rowRead, { backgroundColor: appearance.panel, borderColor: 'transparent' }],
         (pressed || held) && { backgroundColor: appearance.cardActive, opacity: 1 },
       ]}
     >
