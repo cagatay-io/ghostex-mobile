@@ -462,13 +462,23 @@ export function readPageMessage(payload: string): PageMessage | null {
 
 /**
  * For a page loaded before it was asked for: it takes what was filled in on another device meanwhile, and answers once
- * it painted a whole frame.
+ * it stands painted. A web view paints only what is on screen, so a page that was out of sight has nothing yet; each
+ * changed frame is drawn only after the one before it was painted whole, hence the speck that changes a few times.
  */
 export const PAINTED_SCRIPT = `(() => {
   try { if (window.ghostex && typeof ghostex.__refresh === 'function') ghostex.__refresh(); } catch (_) {}
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  const speck = document.createElement('i');
+  speck.setAttribute('aria-hidden', 'true');
+  speck.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none';
+  document.documentElement.appendChild(speck);
+  let frames = 0;
+  const next = () => {
+    speck.style.background = frames % 2 ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.02)';
+    if (++frames === 4) speck.remove();
+    if (frames < 7) return requestAnimationFrame(next);
     try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
-  }));
+  };
+  requestAnimationFrame(next);
 })();
 true;`;
 

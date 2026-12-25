@@ -119,7 +119,7 @@ type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | 
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
 /** The longest an opening page is waited for to say that it was painted. */
-const PAINTED_WAIT_MS = 250;
+const PAINTED_WAIT_MS = 2500;
 /** Right padding of the sheet's top bar (`styles.bar.paddingRight`). */
 const SHEET_BAR_PADDING_RIGHT = 8;
 /** Touch target width of the sheet's Close button (`styles.close.width`). */
@@ -255,6 +255,8 @@ export type PageStagePlace = {
   onPainted: () => void;
   /** Starts the way back; `onClose` says that the page may go once that ended. */
   leave: () => void;
+  /** It closed itself, as it does once its answers are sent: it is not kept for another look. */
+  onSpent: () => void;
   /** The page's own way to close, for a drag. */
   close: RefObject<(() => void) | null>;
   /** The backdrop's, the bar and page's, and the bar title's place on the way. */
@@ -630,6 +632,7 @@ export function PageSheet({
   }, [armed]);
 
   const leave = stage?.leave;
+  const onSpent = stage?.onSpent;
   /** Closes once the page handed over what it has not saved yet, which is then sent on its own. */
   const close = useCallback(() => {
     setPictures(null);
@@ -899,7 +902,10 @@ export function PageSheet({
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
       else if (message.type === 'painted') painted.current?.();
       else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
-      else close();
+      else {
+        onSpent?.();
+        close();
+      }
     },
     [askDictation, changeBoxAsked, close, handOff, heldLinkMenu, receiveBlurredArt],
   );
@@ -1165,7 +1171,7 @@ export function PageSheet({
           <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
         </Pressable>
       </Animated.View>
-      {stage === undefined ? pageArea : <Animated.View style={[styles.page, stage.comes]}>{pageArea}</Animated.View>}
+      {stage === undefined ? pageArea : <Animated.View needsOffscreenAlphaCompositing style={[styles.page, stage.comes]}>{pageArea}</Animated.View>}
       {changeBoxUnder}
     </KeyboardAvoidingContainer>
   );

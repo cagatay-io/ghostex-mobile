@@ -24,6 +24,7 @@ export type StageTitle = {
   x: number;
   y: number;
   width: number;
+  lines: number;
   style: { color: string; fontSize: number; lineHeight: number; fontWeight?: TextStyle['fontWeight'] };
 };
 
@@ -35,7 +36,9 @@ export function withTitle(
   then: (title: StageTitle | null) => void,
 ): void {
   if (view === null) then(null);
-  else view.measureInWindow((x, y, width) => then(width > 0 ? { text, x, y, width, style } : null));
+  else view.measureInWindow((x, y, width, height) =>
+    then(width > 0 ? { text, x, y, width, lines: Math.round(height / style.lineHeight), style } : null),
+  );
 }
 
 export type StagedPage = {
@@ -81,6 +84,12 @@ export function openPage(page: Omit<StagedPage, 'phase'>): void {
 export function pageStarts(): void {
   const { staged } = usePageStage.getState();
   if (staged?.phase === 'wanted') put({ ...staged, phase: 'open' });
+}
+
+/** Back in its card, the page stays loaded there for another look. */
+export function keepPage(): void {
+  const { staged } = usePageStage.getState();
+  if (staged !== null) put({ ...staged, phase: 'held', title: null });
 }
 
 /** Lets go of a page that is not on screen yet, or with `any` of whichever there is. */

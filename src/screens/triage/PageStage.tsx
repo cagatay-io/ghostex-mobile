@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, GestureStateManager, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   interpolate,
@@ -33,20 +33,26 @@ import {
 } from '../../components/common/HorizontalSwipe';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 import { RADIUS } from '../sessions-screen/BottomBar';
-import { dropPage, pageStarts, usePageStage, type StagedPage } from './stagedPage';
+import { dropPage, keepPage, pageStarts, usePageStage, type StagedPage } from './stagedPage';
 import type * as WaitingPageModule from './WaitingPage';
 
 /** The desktop's panels: one swing in 0.36 s, damped to 0.94. */
 const SWING = (2 * Math.PI) / 0.36;
 const SPRING = { mass: 1, stiffness: SWING * SWING, damping: 2 * 0.94 * SWING, reduceMotion: ReduceMotion.Never };
 /** The parts of the way over which the frame comes in over the card, the page in the frame, and the card's title goes. */
-const OVER_CARD = [0, 0.18];
+const OVER_CARD = [0, 0.08];
 const PAGE_COMES = [0.3, 0.65];
-const TITLE_GOES = [0.65, 0.9];
+/** Its letters are not as heavy as the bar's, so the two are swapped only once they lie on each other. */
+const TITLE_GOES = [0.96, 0.98];
+/** One of several lines has no place in the bar: it goes on the way. */
+const LONG_TITLE_GOES = [0.35, 0.6];
 /** Reduce motion: the page fades in where it is. */
 const FADE = { duration: 160, reduceMotion: ReduceMotion.Never };
-/** A drag from the left edge, or down from the page's bar, takes the page back to its card; this far, it goes. */
-const EDGE = 24;
+/**
+ * A drag from the left edge, or down from the page's bar, takes the page back to its card; this far, it goes. Android
+ * keeps the very edge for its own back gesture, so there it starts beside that.
+ */
+const EDGE = Platform.OS === 'android' ? 56 : 24;
 const GOES_FROM = 0.3;
 /** Out of sight, but drawn, so the page is painted by the time it moves. */
 const UNSEEN = 0.01;
@@ -92,7 +98,10 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   useEffect(() => {
     homes.value = home;
   }, [home, homes]);
-  const left = useRef({ motion: false, page: false });
+  const left = useRef({ leaves: false, motion: false, page: false });
+  /** Closed by the reader, not by its answers: it can be opened again as it is. */
+  const stays = useRef(false);
+  const spent = useRef(false);
 
   const opened = useCallback((): void => {
     latest.current.onOpened();
@@ -103,13 +112,24 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
       left.current[part] = true;
       if (!left.current.motion || !left.current.page) return;
       opened();
-      dropPage(true);
+      if (!stays.current || spent.current || usePageStage.getState().front !== latest.current.key) {
+        dropPage(true);
+        return;
+      }
+      left.current = { leaves: false, motion: false, page: false };
+      stays.current = false;
+      stands.value = HELD;
+      way.value = 0;
+      fade.value = 1;
+      leaving.value = false;
+      keepPage();
     },
-    [opened],
+    [fade, leaving, opened, stands, way],
   );
   const motionEnded = useCallback(() => gone('motion'), [gone]);
   const leave = useCallback((): void => {
-    if (leaving.value) return;
+    if (left.current.leaves) return;
+    left.current.leaves = true;
     leaving.value = true;
     const ended = (finished?: boolean): void => {
       'worklet';
@@ -127,6 +147,15 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
     leave();
     gone('page');
   }, [gone, leave]);
+
+  /** The page's X, Back and a drag start the way back here; answers that were handed over only end in `onClose`. */
+  const leaves = useCallback((): void => {
+    if (!left.current.leaves) stays.current = true;
+    leave();
+  }, [leave]);
+  const onSpent = useCallback(() => {
+    spent.current = true;
+  }, []);
 
   const onReady = useCallback(() => setReady(true), []);
   const starts = useCallback((): void => {
@@ -194,9 +223,11 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title]);
   const travels = title !== null;
+  const goes = title !== null && title.lines > 1 ? LONG_TITLE_GOES : TITLE_GOES;
   const barTitle = useAnimatedStyle(() => {
     const rest = travels ? 1 - Math.min(1, Math.max(0, way.value)) : 0;
     return {
+      opacity: travels && homes.value ? interpolate(way.value, goes, [0, 1], 'clamp') : 1,
       transform: [
         { translateX: (startX.value - barX) * rest },
         { translateY: (startY.value - barMiddle) * rest },
@@ -209,7 +240,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
     const size = interpolate(at, [0, 1], [1, scale]);
     return {
       // Once another card stands there the page goes back without it.
-      opacity: !homes.value ? 0 : interpolate(at, TITLE_GOES, [1, 0], 'clamp'),
+      opacity: !homes.value ? 0 : interpolate(at, goes, [1, 0], 'clamp'),
       transform: [
         { translateX: interpolate(at, [0, 1], [startX.value, barX]) },
         { translateY: interpolate(at, [0, 1], [startY.value, barMiddle]) - (line * size) / 2 },
@@ -276,8 +307,8 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   });
 
   const place = useMemo<PageStagePlace>(
-    () => ({ held: phase === 'held', shown: phase === 'open', onReady, paints, onPainted: starts, leave, close, art, comes, title: barTitle }),
-    [phase, onReady, paints, starts, leave, art, comes, barTitle],
+    () => ({ held: phase === 'held', shown: phase === 'open', onReady, paints, onPainted: starts, leave: leaves, onSpent, close, art, comes, title: barTitle }),
+    [phase, onReady, paints, starts, leaves, onSpent, art, comes, barTitle],
   );
   const { default: WaitingPage } = require('./WaitingPage') as typeof WaitingPageModule;
   return (
@@ -289,7 +320,8 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
       style={StyleSheet.absoluteFill}
     >
       <GestureDetector gesture={drag}>
-        <Animated.View style={[styles.clip, clip]}>
+        {/* Android's web view takes a parent's opacity only when that fades as one layer. */}
+        <Animated.View needsOffscreenAlphaCompositing style={[styles.clip, clip]}>
           <View style={{ position: 'absolute', width, height }}>
             <WaitingPage target={staged.target} page={staged.page} stage={place} onClose={onClose} />
             {title !== null ? (
