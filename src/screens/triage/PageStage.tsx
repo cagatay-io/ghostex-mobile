@@ -40,7 +40,7 @@ import type * as WaitingPageModule from './WaitingPage';
 const SWING = (2 * Math.PI) / 0.36;
 const SPRING = { mass: 1, stiffness: SWING * SWING, damping: 2 * 0.94 * SWING, reduceMotion: ReduceMotion.Never };
 /** The parts of the way over which the frame comes in over the card, the page in the frame, and the card's title goes. */
-const OVER_CARD = [0, 0.03];
+const OVER_CARD = [0, 0.012];
 const PAGE_COMES = [0.3, 0.65];
 /** Its letters are not as heavy as the bar's, so the two are swapped only once they lie on each other. */
 const TITLE_GOES = [0.96, 0.98];

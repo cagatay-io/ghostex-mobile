@@ -66,7 +66,15 @@ import InboxItemCard from './InboxItemCard';
 import TriageCard from './TriageCard';
 import { useTriageChats, type TriageChat } from './useTriageData';
 import { useWaitingCard } from './waitingCard';
-import { dropPage, holdPage, openPage, usePageStage, type StageCard, type StagedPage } from './stagedPage';
+import {
+  dropPage,
+  holdPage,
+  openPage,
+  SAYS_OPENING_MS,
+  type StageCard,
+  type StagedPage,
+  usePageStage,
+} from './stagedPage';
 
 /** How often the cards' "waiting 5m" moves on while the triage is shown. */
 const CLOCK_TICK_MS = 30_000;
@@ -84,9 +92,8 @@ const TUCK_DISTANCE = 40;
 const STEP_SHARE = 0.3;
 const SLIDE_MS = 180;
 const EASE = Easing.out(Easing.cubic);
-/** How long a card stands in front before its Live page is loaded, and how long one may take before the button says so. */
+/** How long a card stands in front before its Live page is loaded. */
 const HOLD_AFTER_MS = 400;
-const OPENING_SAID_MS = 250;
 const SETTLE = { damping: 24, stiffness: 280, mass: 0.8 };
 
 export type TriageDockProps = {
@@ -667,7 +674,7 @@ function useOpening(): string | null {
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
     if (wanted === null) return undefined;
-    const timer = setTimeout(() => setSaid(wanted), OPENING_SAID_MS);
+    const timer = setTimeout(() => setSaid(wanted), SAYS_OPENING_MS);
     return () => {
       clearTimeout(timer);
       setSaid(null);

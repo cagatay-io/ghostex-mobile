@@ -72,14 +72,21 @@ export function holdPage(page: Pick<StagedPage, 'key' | 'target' | 'page' | 'car
   put({ ...page, phase: 'held', title: null, onOpened: () => undefined });
 }
 
+/** How long a page may take before its button says so. */
+export const SAYS_OPENING_MS = 250;
+const DOUBLE_TAP_MS = 150;
+let wantedAt = 0;
+
 export function openPage(page: Omit<StagedPage, 'phase'>): void {
   const { staged } = usePageStage.getState();
   if (staged?.phase === 'open') return;
-  // Pressed again before it was there: it stays with its card after all.
   if (staged?.phase === 'wanted' && staged.key === page.key) {
+    // A double tap opens it; once the button says it is opening, another press leaves it with its card after all.
+    if (Date.now() - wantedAt < SAYS_OPENING_MS + DOUBLE_TAP_MS) return;
     put({ ...staged, phase: 'held', title: null });
     return;
   }
+  wantedAt = Date.now();
   // The one held for this card goes on; its target and page stay the ones it was loaded with.
   put(
     staged?.key === page.key
