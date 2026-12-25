@@ -3981,5 +3981,17 @@
  "Your mesh just changed. Check it and ask again.": "メッシュがたった今変更されました。確認して、もう一度リクエストしてください。",
  "{count} computers": "{count}台のコンピューター",
  "{name} is in your mesh now.": "{name}がメッシュに追加されました。",
- "{name} is no longer in your mesh.": "{name}はメッシュから削除されました。"
+ "{name} is no longer in your mesh.": "{name}はメッシュから削除されました。",
+ "{agent} was busy. Ghostex tried again once.": "{agent} は混み合っていました。Ghostex が 1 回再試行しました。",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} は混み合っていました。Ghostex が {count} 回再試行しました。",
+ "{agent} couldn't be reached. Ghostex tried again once.": "{agent} に接続できませんでした。Ghostex が 1 回再試行しました。",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "{agent} に接続できませんでした。Ghostex が {count} 回再試行しました。",
+ "The connection to {agent} dropped. Ghostex tried again once.": "{agent} との接続が切れました。Ghostex が 1 回再試行しました。",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "{agent} との接続が切れました。Ghostex が {count} 回再試行しました。",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "{agent} の返信が途中で止まりました。Ghostex が 1 回再試行しました。",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "{agent} の返信が途中で止まりました。Ghostex が {count} 回再試行しました。",
+ "{agent}'s service had a problem. Ghostex tried again once.": "{agent} のサービスに問題がありました。Ghostex が 1 回再試行しました。",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} のサービスに問題がありました。Ghostex が {count} 回再試行しました。",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} は応答できませんでした。Ghostex が 1 回再試行しました。",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} は応答できませんでした。Ghostex が {count} 回再試行しました。"
 }
