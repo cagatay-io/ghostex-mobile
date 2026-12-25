@@ -3981,5 +3981,17 @@
  "Your mesh just changed. Check it and ask again.": "Twój mesh właśnie się zmienił. Sprawdź go i poproś ponownie.",
  "{count} computers": "Komputery: {count}",
  "{name} is in your mesh now.": "{name} jest teraz w Twoim meshu.",
- "{name} is no longer in your mesh.": "{name} nie jest już w Twoim meshu."
+ "{name} is no longer in your mesh.": "{name} nie jest już w Twoim meshu.",
+ "{agent} was busy. Ghostex tried again once.": "Usługa {agent} była przeciążona. Ghostex spróbował ponownie raz.",
+ "{agent} was busy. Ghostex tried again {count} times.": "Usługa {agent} była przeciążona. Ghostex spróbował ponownie {count} razy.",
+ "{agent} couldn't be reached. Ghostex tried again once.": "Nie udało się połączyć z {agent}. Ghostex spróbował ponownie raz.",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "Nie udało się połączyć z {agent}. Ghostex spróbował ponownie {count} razy.",
+ "The connection to {agent} dropped. Ghostex tried again once.": "Połączenie z {agent} zostało przerwane. Ghostex spróbował ponownie raz.",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "Połączenie z {agent} zostało przerwane. Ghostex spróbował ponownie {count} razy.",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "Odpowiedź {agent} przestała napływać. Ghostex spróbował ponownie raz.",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "Odpowiedź {agent} przestała napływać. Ghostex spróbował ponownie {count} razy.",
+ "{agent}'s service had a problem. Ghostex tried again once.": "Usługa {agent} miała problem. Ghostex spróbował ponownie raz.",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "Usługa {agent} miała problem. Ghostex spróbował ponownie {count} razy.",
+ "{agent} couldn't answer. Ghostex tried again once.": "Nie udało się uzyskać odpowiedzi od {agent}. Ghostex spróbował ponownie raz.",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "Nie udało się uzyskać odpowiedzi od {agent}. Ghostex spróbował ponownie {count} razy."
 }

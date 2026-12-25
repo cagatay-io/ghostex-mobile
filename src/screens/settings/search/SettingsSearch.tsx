@@ -16,13 +16,8 @@ import { create } from 'zustand';
 import Chevron from '../../../components/common/Chevron';
 import { SearchGlyph, XGlyph } from '../../../components/sessions/icons';
 import { SettingsSearchCopy } from '../../../copy';
-import { useInventoryStore } from '../../../inventory/store';
-import { useMachinesStore } from '../../../machines/store';
 import type { RootStackParamList } from '../../../navigation/types';
-import { overallPreset } from '../../../settings/experience';
 import { useSettingsComputer } from '../../../settings/settingsComputer';
-import { useSettingsStore } from '../../../settings/store';
-import { useSidebarOrganization } from '../../../settingsSync/sidebarOrganization';
 import { GhostexRadii, GhostexStrokeWidth } from '../../../theme/palette';
 import { useAppearance } from '../../../theme/useAppearance';
 import { settingsPageSide, type SettingsPageId, type SettingsSide } from '../pages';
@@ -30,8 +25,9 @@ import { Caption, SectionHeader, SettingsGroup, useRowStyle, useSettingsStyles }
 import { ComputerOnlyResults } from './ComputerOnlyResults';
 import { searchComputerOnlySettings } from './computerOnlySettings';
 import { searchTrim } from './fuzzyMatch';
-import { searchSettings, type SettingsSearchResult } from './settingsSearchIndex';
+import type { SettingsSearchResult } from './settingsSearchIndex';
 import type { SettingsSearchFocus } from './settingsSearchFocus';
+import { useSettingsResults } from './useSettingsResults';
 
 const useSettingsSearchStore = create<{ query: string; setQuery: (query: string) => void }>((set) => ({
   query: '',
@@ -129,19 +125,7 @@ export function SettingsSearchResults({
 }) {
   const styles = useSettingsStyles();
   const query = useSettingsSearchStore((state) => state.query);
-  // The sidebar chosen in Sessions, read as that page reads it: a Unified-only row leads elsewhere without it.
-  const selectedSummary = useInventoryStore((state) => {
-    const machineId = useMachinesStore.getState().selectedMachineId;
-    return machineId === null ? null : (state.inventoriesByMachineId[machineId]?.serverSummary ?? null);
-  });
-  const sidebarView = useSidebarOrganization(selectedSummary).sidebarView;
-  const advanced = useSettingsStore((store) => overallPreset(store.settings) === 'advanced');
-  const terminalView = useSettingsStore((store) => store.settings.preferredAgentInterface === 'terminal');
-  const results = useMemo(
-    () => searchSettings(query, pages, sidebarView, advanced, terminalView),
-    [query, pages, sidebarView, advanced, terminalView],
-  );
-
+  const results = useSettingsResults(query, pages);
   const computerOnly = useMemo(() => searchComputerOnlySettings(query), [query]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { machine } = useSettingsComputer();

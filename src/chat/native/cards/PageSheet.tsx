@@ -630,7 +630,8 @@ export function PageSheet({
       };
       if (change === null) queuePageAnswers(machineRef.current, page, pageId, body, shown, kept);
       else queuePageChange(machineRef.current, page, pageId, body, shown, change, kept);
-      onClose();
+      // The Inbox card behind the sheet has gone on to the next item by the time the sheet moves.
+      requestAnimationFrame(onClose);
     },
     [onClose, page, pageId, title],
   );
