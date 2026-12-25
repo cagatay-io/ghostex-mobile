@@ -975,7 +975,7 @@ export default function NativeChatScreen({
                     {document === null ? null : <LoneScrollBottom />}
                   </TabSwipeView>
                   {/* The chat's toast, just above its controls (ChatToast.tsx). */}
-                  <ChatToast toast={toast} />
+                  <ChatToast toast={toast} active={visible && !parked && screenFocused} />
                 </View>
                 {/* Error and connection banners sit above the Inbox dock and collapse it to its header
                   row while shown (`NativeChatErrorCards`, `ConnectionLostNotice`). The offline computer

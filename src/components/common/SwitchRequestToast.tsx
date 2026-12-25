@@ -1,5 +1,5 @@
 /**
- * Clickable switch-request toast (`Q4705`-`Q4711`) floating above the bottom safe area.
+ * Clickable switch-request toast (`Q4705`-`Q4711`), on the shared toast card above the short notices (`appToast.tsx`).
  *
  * Latest request wins in place, auto-dismisses after 8 seconds with a hairline countdown bar,
  * and shows an External browser switch for browser-open requests. JS-only so it ships over the
@@ -17,10 +17,8 @@
  * the computer's screen from then on without a toast. The phone is an owner device, so gxserver
  * takes this setting from it; agents can't set it.
  */
-import { BlurView } from 'expo-blur';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { navigationRef, openDeepLink, tapOpens } from '../../app/deepLinks';
 import { Masked } from '../../broadcast/Masked';
@@ -34,15 +32,13 @@ import {
   useSwitchRequestStore,
 } from '../../notifications/switchRequestStore';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
-import { useReduceTransparency } from './reduceTransparency';
+import { ToastSurface } from './ToastSurface';
 
 export default function SwitchRequestToast() {
   const active = useSwitchRequestStore((state) => state.active);
   const machines = useMachinesStore((state) => state.machines);
-  const insets = useSafeAreaInsets();
   const appearance = useAppearance();
-  const opaque = useReduceTransparency();
-  const styles = useMemo(() => createStyles(appearance, opaque), [appearance, opaque]);
+  const styles = useMemo(() => createStyles(appearance), [appearance]);
   const progress = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -151,19 +147,11 @@ export default function SwitchRequestToast() {
   });
 
   return (
-    <View pointerEvents="box-none" style={[styles.layer, { bottom: insets.bottom + 14 }]}>
-      <View style={styles.card} accessibilityRole="alert" testID="switch-request-toast">
-        {opaque ? null : (
-          <BlurView
-            tint={appearance.light ? 'light' : 'dark'}
-            intensity={65}
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, styles.frost]}
-          />
-        )}
+    <ToastSurface key={request.id} leaving={false} onGone={() => dismissSwitchRequest(request.id)} testID="switch-request-toast">
+      <View style={styles.card} accessibilityRole="alert">
         <View style={styles.row}>
           <View style={styles.textColumn}>
-            <Text style={styles.title} numberOfLines={2}>
+            <Text style={styles.title} numberOfLines={shownSubtitle === undefined ? 2 : 1}>
               {shownTitle}
             </Text>
             {shownSubtitle !== undefined ? (
@@ -227,43 +215,14 @@ export default function SwitchRequestToast() {
           <Animated.View style={[styles.progressFill, { width: progressWidth }]} />
         </View>
       </View>
-    </View>
+    </ToastSurface>
   );
 }
 
-function createStyles(appearance: Appearance, opaque: boolean) {
+function createStyles(appearance: Appearance) {
   const light = appearance.light;
   return StyleSheet.create({
-    layer: {
-      position: 'absolute',
-      left: 14,
-      right: 14,
-      alignItems: 'center',
-      zIndex: 1001,
-      elevation: 14,
-    },
-    card: {
-      width: '100%',
-      maxWidth: 400,
-      borderRadius: 12,
-      paddingHorizontal: 13,
-      paddingTop: 11,
-      paddingBottom: 12,
-      gap: 8,
-      overflow: 'hidden',
-      backgroundColor: opaque
-        ? appearance.card
-        : light
-          ? 'rgba(255,255,255,0.82)'
-          : 'rgba(32,33,36,0.78)',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.14)',
-      shadowColor: '#000',
-      shadowOpacity: 0.2,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-    },
-    frost: { borderRadius: 12 },
+    card: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, gap: 8 },
     row: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -299,6 +258,7 @@ function createStyles(appearance: Appearance, opaque: boolean) {
     },
     buttons: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       justifyContent: 'flex-end',
       alignItems: 'center',
       gap: 8,
