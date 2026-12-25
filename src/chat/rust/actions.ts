@@ -69,7 +69,6 @@ export type ActionFields = {
   toggleBoost: { id: string; text?: string };
   setBoostTab: { tab: string };
   refreshBoosts: {};
-  dismissBoostHint: {};
   /** The suggested next message (gx-chat-core `composer/next_message.rs`): accept puts it in the chat box with the
    * caret after it; dismiss hides this guess until the agent makes another. Phone: `cards/SuggestedPromptPill.tsx`. */
   acceptNextMessage: {};
