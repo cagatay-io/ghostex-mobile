@@ -233,19 +233,19 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
                 {button(ProjectEditorCopy.lookAgain, () => void look(), logo.found.kind === 'looking')}
               </>
             ) : null}
+            {colored ? (
+              <ColorDots
+                color={color || GRAY}
+                onPick={(next) => setColor(next === GRAY ? '' : next)}
+                appearance={appearance}
+              />
+            ) : null}
             {kind === 'icon' ? (
               <IconGrid
                 all={PROJECT_ICONS}
                 picked={glyph}
                 onPick={setGlyph}
                 color={spaceIconColor(color || GRAY, ink)}
-                appearance={appearance}
-              />
-            ) : null}
-            {colored ? (
-              <ColorDots
-                color={color || GRAY}
-                onPick={(next) => setColor(next === GRAY ? '' : next)}
                 appearance={appearance}
               />
             ) : null}
