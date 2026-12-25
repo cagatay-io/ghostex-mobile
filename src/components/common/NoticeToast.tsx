@@ -4,7 +4,7 @@
  * `lasting` notice (a file being fetched for Share…) stays until the next notice replaces it or `null` clears it.
  * With the system's Reduce Motion on (followed live) a notice appears and leaves at once, without a fade.
  * A notice with an `action` (Copy link on a ready share link, Retry on a failed one) takes touches: its button and a
- * close button, which `onDismiss` answers; every other notice lets touches through.
+ * close button, which `onDismiss` answers; every other notice lets touches through. It also stays longer.
  * It is the shared toast card (`toastLook.ts`, CDXC:AppModal 2026-12-22): a neutral card with its kind's dot, and the
  * action as the word alone behind a thin divider.
  */
@@ -25,7 +25,7 @@ export type Notice = {
   /** Its dot's colour; without one an error is red and anything else green. */
   kind?: ToastKind;
   lasting?: boolean;
-  /** Reading time before the shared fade-out; omitted keeps the file screens' duration. */
+  /** Reading time before the shared fade-out; omitted keeps the file screens' duration, or a button's. */
   durationMs?: number;
   /** An accessible alert, with an explicit iOS announcement where live regions do not apply. */
   announce?: boolean;
@@ -35,16 +35,22 @@ export type Notice = {
 
 /** How long a notice stays before it fades out. */
 const NOTICE_SHOWN_MS = 3200;
+/** The same for a notice with a button, as on the desktop (`GPUI_APP_TOAST_DEFAULT_DURATION_MS`): time to read it and press. */
+export const NOTICE_WITH_BUTTON_MS = 8000;
 
 export default function NoticeToast({
   notice,
   bottom,
   onDismiss,
+  onHidden,
 }: {
   notice: Notice | null;
-  bottom: number;
-  /** The close button of a notice with an `action`. */
+  /** Its distance from the bottom of the screen; left out, it is laid out where it stands (the app's stack of notices). */
+  bottom?: number;
+  /** The close button of a notice with an `action`, and what follows a press of the action itself. */
   onDismiss?: () => void;
+  /** It has faded out, by its time or because it was cleared. */
+  onHidden?: () => void;
 }) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
@@ -53,17 +59,21 @@ export default function NoticeToast({
   const reduceMotion = useReduceMotion();
   // Read when a notice comes or goes, so switching the setting does not show the current notice again.
   const reducesMotion = useEffectEvent(() => reduceMotion);
+  const hidden = useEffectEvent(() => {
+    setShown(null);
+    onHidden?.();
+  });
   useEffect(() => {
     // Only a fade that ran to its end hides the toast: one stopped by the next notice leaves that notice shown.
     const hide = () => {
       if (reducesMotion()) {
         opacity.stopAnimation();
         opacity.setValue(0);
-        setShown(null);
+        hidden();
         return;
       }
       Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(({ finished }) => {
-        if (finished) setShown(null);
+        if (finished) hidden();
       });
     };
     if (notice === null) {
@@ -87,7 +97,8 @@ export default function NoticeToast({
     }
     if (notice.lasting === true) return undefined;
     // The notice's reading time, then it leaves.
-    const timer = setTimeout(hide, notice.durationMs ?? NOTICE_SHOWN_MS);
+    const usual = notice.action === undefined ? NOTICE_SHOWN_MS : NOTICE_WITH_BUTTON_MS;
+    const timer = setTimeout(hide, notice.durationMs ?? usual);
     return () => clearTimeout(timer);
   }, [notice, opacity]);
   // A notice can quote agent text (a tapped answer, a session's title), so it is read as Markdown.
@@ -99,7 +110,7 @@ export default function NoticeToast({
   return (
     // The row moves with the keyboard and the view in it fades: when both were one view, the keyboard's layout animation
     // (keyboardMotion.ts) put the opacity back to 0 as it moved, and the notice stayed invisible.
-    <View pointerEvents="box-none" style={[styles.toastRow, { bottom }]}>
+    <View pointerEvents="box-none" style={bottom === undefined ? null : [styles.toastRow, { bottom }]}>
       <Animated.View
         pointerEvents={action === undefined ? 'none' : 'box-none'}
         style={[styles.fade, { opacity }]}
@@ -127,7 +138,10 @@ export default function NoticeToast({
               <View style={styles.actionCell}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={action.onPress}
+                  onPress={() => {
+                    action.onPress();
+                    onDismiss?.();
+                  }}
                   hitSlop={6}
                   style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
                 >
@@ -151,8 +165,10 @@ const createStyles = (appearance: Appearance) => {
   const colors = toastCardColors(appearance.light);
   return StyleSheet.create({
     toastRow: { position: 'absolute', left: 16, right: 16 },
-    fade: { alignItems: 'center' },
+    // A row, so a long notice shrinks to the screen instead of reaching `maxWidth`.
+    fade: { flexDirection: 'row', justifyContent: 'center' },
     toast: {
+      flexShrink: 1,
       maxWidth: 420,
       borderWidth: 1,
       borderColor: colors.border,

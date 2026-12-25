@@ -8,15 +8,29 @@
  */
 
 import { useRef, useSyncExternalStore } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import NoticeToast, { type Notice } from './NoticeToast';
 import { useKeyboardTop } from './keyboard/keyboardFrame';
 
-let notice: Notice | null = null;
+/** A notice on screen, or on its way out (`notice` null) until it has faded. */
+type Shown = { id: number; notice: Notice | null };
+
+/**
+ * The notices on screen, oldest first.
+ *
+ * CDXC:PhoneDialogs 2026-12-25 DECISION:
+ * User, asked about notices that left before their button could be pressed, "Do it": a notice with a button stays long enough to read and press it (about 8 seconds, or until it is used or closed), and a new notice never takes it away unseen. A new notice stands above the ones whose button is still unused, which keep their place under the finger; one without a button is still replaced by the next.
+ */
+let stack: readonly Shown[] = [];
 let nextId = 1;
 const listeners = new Set<() => void>();
+
+function setStack(next: readonly Shown[]): void {
+  stack = next;
+  for (const listener of listeners) listener();
+}
 
 export function showToast(
   message: string,
@@ -31,23 +45,26 @@ export function showToast(
 ): number {
   if (message.length === 0) return 0;
   const id = nextId++;
-  notice = { id, title, message, error, kind, announce: true, action, lasting, durationMs };
-  for (const listener of listeners) listener();
+  const notice: Notice = { id, title, message, error, kind, announce: true, action, lasting, durationMs };
+  setStack([...stack.filter((shown) => shown.notice?.action !== undefined), { id, notice }]);
   return id;
 }
 
-/** Puts `message` in the notice `showToast` returned `id` for, if it is still the one shown, without announcing it again. */
+/** Puts `message` in the notice `showToast` returned `id` for, if it still shows, without announcing it again. */
 export function replaceToastMessage(id: number, message: string): void {
-  if (notice === null || notice.id !== id || message.length === 0) return;
-  notice = { ...notice, message, announce: false };
-  for (const listener of listeners) listener();
+  if (message.length === 0) return;
+  setStack(
+    stack.map(({ id: shownId, notice }) => ({
+      id: shownId,
+      notice: shownId === id && notice !== null ? { ...notice, message, announce: false } : notice,
+    })),
+  );
 }
 
-/** Takes the notice `showToast` returned `id` for away, if it is still the one shown. */
+/** Takes the notice `showToast` returned `id` for away, if it still shows. */
 export function clearToast(id: number): void {
-  if (notice === null || notice.id !== id) return;
-  notice = null;
-  for (const listener of listeners) listener();
+  if (!stack.some((shown) => shown.id === id && shown.notice !== null)) return;
+  setStack(stack.map((shown) => (shown.id === id ? { id, notice: null } : shown)));
 }
 
 /** The room something floating above a screen's bottom bar takes (the Inbox card), which the notice stands above. */
@@ -66,17 +83,35 @@ function subscribe(listener: () => void): () => void {
 
 /** Clear of the bottom bars and the home indicator, or just above the keyboard while it is up. */
 export function ToastHost() {
-  const shown = useSyncExternalStore(subscribe, () => notice);
+  const shown = useSyncExternalStore(subscribe, () => stack);
   const lifted = useSyncExternalStore(subscribe, () => lift);
-  // It holds still while it shows, only giving way to something taller: a card that shrinks under it would move its
+  // The lowest holds still while it shows, only giving way to something taller: a card that shrinks under it would move its
   // button from under the finger.
   const held = useRef({ id: 0, lift: 0 });
-  if (shown === null || shown.id !== held.current.id || lifted === 0 || lifted > held.current.lift) {
-    held.current = { id: shown?.id ?? 0, lift: lifted };
+  const lowest = shown[0]?.id ?? 0;
+  if (lowest === 0 || lowest !== held.current.id || lifted === 0 || lifted > held.current.lift) {
+    held.current = { id: lowest, lift: lifted };
   }
   const insets = useSafeAreaInsets();
   const windowHeight = useWindowDimensions().height;
   const keyboardTop = useKeyboardTop();
   const bottom = keyboardTop !== null ? windowHeight - keyboardTop + 16 : insets.bottom + 96 + held.current.lift;
-  return <NoticeToast notice={shown} bottom={bottom} onDismiss={() => shown !== null && clearToast(shown.id)} />;
+  if (shown.length === 0) return null;
+  return (
+    <View pointerEvents="box-none" style={[styles.stack, { bottom }]}>
+      {shown.map(({ id, notice }) => (
+        <NoticeToast
+          key={id}
+          notice={notice}
+          onDismiss={() => clearToast(id)}
+          onHidden={() => setStack(stack.filter((other) => other.id !== id))}
+        />
+      ))}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  // Reversed: the oldest is the lowest, and a new one comes above it.
+  stack: { position: 'absolute', left: 16, right: 16, flexDirection: 'column-reverse', gap: 8 },
+});

@@ -6,10 +6,11 @@
  * its kind's dot, and an action as the word alone behind a thin divider.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
+import { NOTICE_WITH_BUTTON_MS } from '../../components/common/NoticeToast';
 import {
   TOAST_DOT_SIZE,
   toastCardColors,
@@ -20,9 +21,9 @@ import {
 import { useTranscriptTheme } from './transcript/theme';
 
 /** One toast; a new `id` shows it again even with the same words. One with an `action` (the
- * Inbox's Undo) shows its button at its end and stays `durationMs`. `kind` colours its dot; without one an error
- * is red and anything else green. */
-export type Toast = {
+ * Inbox's Undo) shows its button and a close button at its end and stays `durationMs`, else long enough to press it.
+ * `kind` colours its dot; without one an error is red and anything else green. */
+type ChatNotice = {
   id: number;
   title?: string;
   message: string;
@@ -30,39 +31,62 @@ export type Toast = {
   kind?: ToastKind;
   action?: { label: string; onPress: () => void };
   durationMs?: number;
-} | null;
+};
+export type Toast = ChatNotice | null;
+
+/** How long a toast without a button stays. */
+const SHOWN_MS = 2600;
 
 /** The dot's kind for a chat toast request's `level`. */
 export function toastKindOfLevel(level: string | undefined): ToastKind | undefined {
   return level === 'info' || level === 'success' || level === 'warning' || level === 'error' ? level : undefined;
 }
 
-/** A short-lived toast just above the chat's controls. */
+/**
+ * The chat's toasts just above its controls: a new one stands above those whose button is still unused, and one without
+ * a button is replaced by the next (CDXC:PhoneDialogs 2026-12-25 in src/components/common/appToast.tsx).
+ */
 export function ChatToast({ toast }: { toast: Toast }) {
+  const [stack, setStack] = useState<readonly ChatNotice[]>([]);
+  useEffect(() => {
+    if (toast !== null) setStack((now) => [...now.filter((shown) => shown.action !== undefined), toast]);
+  }, [toast]);
+  if (stack.length === 0) return null;
+  return (
+    <View pointerEvents="box-none" style={styles.stack}>
+      {stack.map((shown) => (
+        <ToastCard
+          key={shown.id}
+          shown={shown}
+          onGone={() => setStack((now) => now.filter((other) => other.id !== shown.id))}
+        />
+      ))}
+    </View>
+  );
+}
+
+function ToastCard({ shown, onGone }: { shown: ChatNotice; onGone: () => void }) {
   const theme = useTranscriptTheme();
   const opacity = useRef(new Animated.Value(0)).current;
-  const [shown, setShown] = useState<Toast>(null);
+  const gone = useEffectEvent(onGone);
+  const shownMs = shown.durationMs ?? (shown.action === undefined ? SHOWN_MS : NOTICE_WITH_BUTTON_MS);
   useEffect(() => {
-    if (toast === null) return undefined;
-    setShown(toast);
-    opacity.setValue(0);
     Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true }).start();
     const timer = setTimeout(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => setShown(null));
-    }, toast.durationMs ?? 2600);
+      Animated.timing(opacity, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => gone());
+    }, shownMs);
     return () => clearTimeout(timer);
-  }, [opacity, toast]);
+  }, [opacity, shownMs]);
   // A notice can quote agent text (a tapped answer, a session's title), so it is read as Markdown.
-  const shownTitle = useWasmMaskedText(shown?.title ?? '', { chat: true });
-  const shownMessage = useWasmMaskedText(shown?.message ?? '', { chat: true });
-  if (shown === null) return null;
+  const shownTitle = useWasmMaskedText(shown.title ?? '', { chat: true });
+  const shownMessage = useWasmMaskedText(shown.message, { chat: true });
   const action = shown.action;
   const colors = toastCardColors(theme.light);
   const kind: ToastKind = shown.kind ?? (shown.error ? 'error' : 'success');
   return (
     <Animated.View
       pointerEvents={action === undefined ? 'none' : 'box-none'}
-      style={[styles.toastRow, { opacity }]}
+      style={[styles.row, { opacity }]}
       accessibilityLiveRegion="polite"
     >
       <View
@@ -96,7 +120,7 @@ export function ChatToast({ toast }: { toast: Toast }) {
               hitSlop={8}
               onPress={() => {
                 action.onPress();
-                setShown(null);
+                onGone();
               }}
               style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.pressed }]}
             >
@@ -104,14 +128,22 @@ export function ChatToast({ toast }: { toast: Toast }) {
             </Pressable>
           </View>
         ) : null}
+        {action !== undefined ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onGone} hitSlop={10}>
+            <Text style={[styles.actionText, { color: colors.detail }]}>✕</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  toastRow: { position: 'absolute', bottom: 8, left: 16, right: 16, alignItems: 'center' },
+  // Reversed: the oldest is the lowest, and a new one comes above it.
+  stack: { position: 'absolute', bottom: 8, left: 16, right: 16, flexDirection: 'column-reverse', gap: 8 },
+  row: { flexDirection: 'row', justifyContent: 'center' },
   toast: {
+    flexShrink: 1,
     maxWidth: 420,
     borderWidth: 1,
     borderRadius: 10,
