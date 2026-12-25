@@ -396,6 +396,7 @@ export type ActionFields = {
   setAutomaticCompaction: { id: string; setting: string; on: boolean };
   selectForkBranch: { [field: string]: unknown };
   bringBackFork: {};
+  goBackToModel: { id: string };
 
   // ---- context ------------------------------------------------------------------------------
   contextEdit: { id?: string };
