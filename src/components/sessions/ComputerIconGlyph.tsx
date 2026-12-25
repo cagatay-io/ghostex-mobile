@@ -14,9 +14,7 @@ import { COMPUTER_ICON_DRAWINGS } from './computerIconPaths';
 import type { GlyphProps } from './icons';
 
 /** The smallest it is drawn: the logo still shows around two letters. */
-const MIN_SIZE = 13;
-/** How strong the logo stays under the letters. */
-const LETTERED_OPACITY = 0.4;
+const MIN_SIZE = 14;
 
 function Drawing({ drawing, size, color }: GlyphProps & { drawing: string }) {
   const art = COMPUTER_ICON_DRAWINGS[drawing] ?? COMPUTER_ICON_DRAWINGS.desktop;
@@ -54,7 +52,6 @@ export function ComputerIconGlyph({ look, size, color }: GlyphProps & { look: Co
           letters={look.letters}
           color={color}
           size={logoSize}
-          logoOpacity={LETTERED_OPACITY}
         />
       )}
     </View>

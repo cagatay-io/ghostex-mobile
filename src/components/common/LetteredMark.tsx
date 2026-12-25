@@ -5,7 +5,7 @@
  * CDXC:RemoteMachines 2026-12-24 SEE-ALSO: the user's decision ("exactly same look as that but for machine icons this
  * time") in packages/gx-core/src/computer_letters.rs, and the desktop's one drawing,
  * apps/desktop/src/app/window/native_modal_kit/lettered_mark.rs: the logo at 19 points and 30% under 11 point letters.
- * A computer's logo is smaller and stronger (ComputerIconGlyph.tsx).
+ * A computer's logo is as large as the other icons of its place (ComputerIconGlyph.tsx).
  */
 
 import type { ReactNode } from 'react';
@@ -21,19 +21,16 @@ export function LetteredMark({
   letters,
   color,
   size = LETTERED_LOGO_SIZE,
-  logoOpacity = 0.3,
 }: {
   /** The logo, `size` points wide. */
   logo: ReactNode;
   letters: string;
   color: string;
   size?: number;
-  /** How strong the logo stays under the letters. */
-  logoOpacity?: number;
 }) {
   return (
     <View style={[styles.mark, { width: size, height: size }]}>
-      <View style={[styles.logo, { opacity: logoOpacity }]}>{logo}</View>
+      <View style={styles.logo}>{logo}</View>
       {/* The icon doesn't grow with the system's text size, so its letters don't either. */}
       <Text allowFontScaling={false} numberOfLines={1} style={[styles.letters, { color }]}>
         {letters}
@@ -44,7 +41,7 @@ export function LetteredMark({
 
 const styles = StyleSheet.create({
   mark: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  logo: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  logo: { ...StyleSheet.absoluteFill, opacity: 0.3, alignItems: 'center', justifyContent: 'center' },
   // Wider than the logo may be: an emoji or a "W" is never cut to dots.
   letters: {
     minWidth: 28,
