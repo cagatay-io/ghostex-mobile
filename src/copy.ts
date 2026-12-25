@@ -2408,6 +2408,13 @@ export const InboxCopy = localized({
   undo: 'Undo',
   tooLate: 'Too late to undo',
   answerNotSent: 'Your answer was not sent',
+  /** Why an answer was not sent, once its item is back with it. */
+  notReached: 'The computer couldn’t be reached.',
+  /** On an item that is back because its answer did not go through: the answer, and why. */
+  notSent: (answer: string, why: string) => `Not sent: “${answer}”. ${why}`,
+  /** On an item whose Live page is back with what was typed on it. */
+  pageNotSent: (why: string) => `Your answers were not sent, and are kept on the page. ${why}`,
+  changeNotSent: (why: string) => `Your request for a change was not sent, and is kept on the page. ${why}`,
   choiceNotSaved: 'Your choice was not saved',
   unreachable: 'This computer can’t be reached now.',
   offline: (computers: readonly string[]) =>
