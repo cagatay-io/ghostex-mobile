@@ -51,6 +51,7 @@ import { forgetEasyConnectRoute, hasEasyConnectRoute, saveEasyConnectRoute } fro
 import { DEVICE_KEY_ALGORITHM, deviceKeyPublic, deviceKeySign, hasDeviceKey } from './deviceKey';
 import { pairingDeviceName } from './pairing';
 import { matchPin, matchWords, pairingStatusPayload, samePin, sameWords } from './pairingWords';
+import { notePhonePaired } from './phonePaired';
 import { machineDisplayLabel, useMachinesStore } from './store';
 
 /** What `ghostex server endpoint` lists when the computer takes `/api/pairOverSsh`. */
@@ -422,6 +423,8 @@ export async function startSshPairing(
         if (easyConnect) await saveSecondRoute(machine.id, status.easyConnectAddresses);
         // The next request shakes hands again, now with this phone's own token.
         link.forgetEndpoint();
+        // Without a click there was no card that said what else this phone may use.
+        if (!autoApproved) notePhonePaired(machine.id);
         setHidden(machine.id, false);
         if (autoApproved) {
           forget(machine.id);

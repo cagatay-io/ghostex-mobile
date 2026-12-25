@@ -61,6 +61,41 @@ export const MeshCopy = localized({
   changedDetail: (name: string) => named(t('Nothing was changed for {name}. Check the list and ask again.'), name),
 } as const);
 
+/** This phone on all of the person's computers (src/machines/groupComputers.ts). */
+export const PhoneOnAllCopy = localized({
+  offerTitle: 'Use all your computers from this phone?',
+  offerBody: (name: string) =>
+    named(
+      t('This phone only uses {name}. Approve it once there, and it can use your other computers too, also ones you add later.'),
+      name,
+    ),
+  offerYes: 'Use them all',
+  offerNo: 'Not now',
+  waitTitle: (name: string) => named(t('Approve this phone on {name}'), name),
+  waitBody: (name: string) =>
+    named(t('Ghostex on {name} asks if this phone can use all your computers. If it shows this PIN, choose Approve there.'), name),
+  hide: 'Hide',
+  section: 'This phone',
+  all: 'Use all your computers',
+  onlyThis: (name: string) => named(t('This phone only uses {name}'), name),
+  isIn: 'On, also for computers you add later',
+  wasOut: 'This phone was taken out',
+  ask: 'Use all',
+  waits: (name: string, pin: string) =>
+    named(t('Waits for your approval in Ghostex on {name}. PIN: {pin}').replace('{pin}', () => pin), name),
+  waitsHere: (name: string) => named(t('Waits for your approval in Ghostex on {name}'), name),
+  approved: 'This phone can use all your computers.',
+  unchanged: "This phone can't use your other computers yet.",
+  soon: 'Is added when it is online',
+  needsClick: 'Let this phone in there: Settings › Devices',
+  pick: 'Only Easy Connect reaches it from here',
+  useEasyConnect: 'Use Easy Connect',
+  noSsh: "SSH is off there, so a phone can't use it",
+  noWay: 'Turn on Tailscale or Easy Connect there',
+  takenOff: 'You removed it from this phone',
+  addAgain: 'Add again',
+} as const);
+
 /**
  * What the computer answers when it doesn't take a change, word for word (gxserver's
  * `connected_computers/mesh/requests.rs`), and what the phone shows for it. Anything else is not shown.
