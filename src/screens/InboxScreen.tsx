@@ -497,7 +497,7 @@ export default function InboxScreen({ navigation }: Props) {
                   {masked(project.name)}
                 </Text>
               ) : null}
-              {item.review !== null ? (
+              {item.review !== null && item.review.pill.length > 0 ? (
                 <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
                   {item.review.pill}
                 </Text>
