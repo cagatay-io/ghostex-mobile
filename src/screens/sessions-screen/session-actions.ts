@@ -103,7 +103,7 @@ export type Overlay =
   | { kind: 'parkedMenu'; ctx: ParkedContext }
   | { kind: 'machineMenu'; ctx: MachineContext }
   | { kind: 'machinePicker'; purpose: 'select' | 'addProject' }
-  /** Header hamburger: Search Prompts, Settings, Logout; at its button on the iPhone Duo (`anchor`). */
+  /** Header hamburger: Search Prompts, Settings, More; at its button on the iPhone Duo (`anchor`). */
   | { kind: 'appMenu'; anchor?: MenuAnchor }
   /** The ☰ menu's More: Automations, Import from computer, Links, Send Bug / Feedback, Logs. */
   | { kind: 'appMenuMore'; anchor?: MenuAnchor }

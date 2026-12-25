@@ -12,17 +12,17 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { MASK_SHORT_DOTS } from '../../broadcast/mask';
 import { maskScreenTextAsync, useWasmMaskedTexts } from '../../broadcast/wasmMask';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
 import { EditMachineCopy } from '../../copy/machines';
 import { chatMachineLink } from '../../chat/rust/machine-link';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
-import { useAppearance } from '../../theme/useAppearance';
 import { useFormStyles } from './styles';
 import { showAlert } from '../../components/common/dialog/alert';
 import { useConfirmInPlace } from '../../components/common/confirmInPlace';
@@ -100,7 +100,6 @@ export function serverLinkLine(
 export default function ServerLinksSection({ machine, reachable }: { machine: MachineRecord; reachable: boolean }) {
   const formStyles = useFormStyles();
   const broadcastMode = useBroadcastMode();
-  const appearance = useAppearance();
   const copy = EditMachineCopy.serverLinks;
   const [rows, setRows] = useState<ServerLinkRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -202,13 +201,7 @@ export default function ServerLinksSection({ machine, reachable }: { machine: Ma
                   style={formStyles.row}
                 >
                   <Text style={[formStyles.rowLabel, formStyles.rowMain]}>{copy.access}</Text>
-                  <Switch
-                    value={row.agentAccess}
-                    onValueChange={toggle}
-                    disabled={busy !== null}
-                    trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                    thumbColor={appearance.foreground}
-                  />
+                  <AppSwitch value={row.agentAccess} onValueChange={toggle} disabled={busy !== null} />
                 </SwitchRow>
               )}
               {(!settled || expanded) && (

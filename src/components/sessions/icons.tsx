@@ -35,22 +35,6 @@ export function ArrowGlyph({ size, color, direction }: GlyphProps & { direction:
   );
 }
 
-/** Door-and-arrow glyph for the Android-only explicit app exit action. */
-export function ExitGlyph({ size, color }: GlyphProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M 10 4 h 8 a 1 1 0 0 1 1 1 v 14 a 1 1 0 0 1 -1 1 h -8 v -2 h 7 V 6 h -7 Z" fill={color} />
-      <Path
-        d="M 5 12 h 9 M 9.5 7.5 L 5 12 l 4.5 4.5"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
 /** Clock glyph (desktop IconClock) for Delayed Send / Close After Done. */
 export function ClockGlyph({ size, color }: GlyphProps) {
   return (

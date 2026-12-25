@@ -26,7 +26,7 @@ import { chatMachineLink } from '../chat/rust/machine-link';
 import type { RpcAnswer } from '../chat/rust/transport';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { NoAnswer, NotConfirmedHere } from '../machines/linkRun';
-import { approvalSigningPayload, type ApprovalRequest } from './approvalPayload';
+import { approvalSigningPayload, MESH_CHANGE, type ApprovalRequest } from './approvalPayload';
 import { APPROVER_KEY_ALGORITHM, approverKeyPublic, approverKeySign } from './approverKey';
 
 const RPC_TIMEOUT_MS = 15_000;
@@ -132,7 +132,7 @@ export async function listApprovals(machine: MachineConnectionTarget): Promise<A
   const error = failed(answer);
   if (error !== null) throw error;
   const requests = (answer.result as { requests?: ApprovalRequest[] } | null)?.requests;
-  return Array.isArray(requests) ? requests : [];
+  return Array.isArray(requests) ? requests.filter((request) => request.action !== MESH_CHANGE) : [];
 }
 
 export async function denyRequest(machine: MachineConnectionTarget, id: string): Promise<void> {

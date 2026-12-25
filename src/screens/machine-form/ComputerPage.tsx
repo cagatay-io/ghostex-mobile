@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { maskHost } from '../../broadcast/mask';
 import { Masked } from '../../broadcast/Masked';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { useScrollToBarEdges } from '../../components/common/verticalBar/VerticalBarArea';
 import { ChevronRightGlyph } from '../../components/onboarding/SetupIcons';
@@ -22,6 +23,7 @@ import { SetupButton, StatusDot } from '../../components/onboarding/SetupPrimiti
 import { ApprovalsCopy, RemoteScreenCopy, SshPairingCopy } from '../../copy';
 import { ComputerPageRowsCopy } from '../../copy/computerPage';
 import { ComputerPageCopy, EditMachineCopy } from '../../copy/machines';
+import { MeshCopy } from '../../copy/mesh';
 import DemoMachineForm from '../../demo/DemoMachineForm';
 import { isDemoMachine } from '../../demo/identity';
 import { useInventoryStore } from '../../inventory/store';
@@ -73,6 +75,7 @@ import {
   setRequirePresence,
   usePlainApprovals,
 } from '../../security/approvals';
+import { readMesh, type MeshView } from '../../security/meshRequests';
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
 import { useAppearance } from '../../theme/useAppearance';
 import { machineCardStatus, machineCardTitle } from '../machines-screen/machineCardModel';
@@ -206,6 +209,7 @@ function ComputerPageBody({
   const [neverStop, setNeverStopShown] = useState<boolean | null>(null);
   const [neverStopError, setNeverStopError] = useState<string | null>(null);
   const [neverStopConfirm, setNeverStopConfirm] = useState(false);
+  const [mesh, setMesh] = useState<MeshView | null>(null);
   const name = machineCardTitle(machine);
   const linkable = useMachinesStore((state) => linkableComputers(state.machines, machine).length);
 
@@ -277,6 +281,20 @@ function ComputerPageBody({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reachable, machine.id]);
+  // Its mesh, read each time the page shows. A computer in none, or whose Ghostex has no such page, has no row.
+  useEffect(() => {
+    if (!reachable || !isFocused) return;
+    let live = true;
+    readMesh(machine)
+      .then((view) => {
+        if (live) setMesh(view);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reachable, isFocused, machine.id]);
   const changeNeverStop = (on: boolean) => {
     setNeverStopError(null);
     // Turning it on asks first (the dialog below); turning it off never does.
@@ -397,6 +415,17 @@ function ComputerPageBody({
       detail: easyConnect ? copy.rows.advancedEasyConnect : copy.rows.advancedTailscale,
       onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'advanced' }),
     },
+    ...(mesh !== null && mesh.meshVersion !== null
+      ? [
+          {
+            key: 'mesh',
+            label: MeshCopy.title,
+            detail:
+              mesh.request?.status === 'waiting' ? MeshCopy.rowWaiting : MeshCopy.rowComputers(mesh.computers.length),
+            onPress: () => navigation.navigate('Mesh', { machineId: machine.id }),
+          },
+        ]
+      : []),
     // CDXC:RemotePairing 2026-12-01 in LinkComputersSection.tsx: the list is a page of its own, this row last.
     ...(linkable > 0
       ? [
@@ -563,12 +592,7 @@ function ComputerPageBody({
                     )}
                   </Text>
                 </View>
-                <Switch
-                  value={requirePresence}
-                  onValueChange={changeRequirePresence}
-                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                  thumbColor={appearance.foreground}
-                />
+                <AppSwitch value={requirePresence} onValueChange={changeRequirePresence} />
               </SwitchRow>
             ) : null}
           </View>
@@ -592,12 +616,7 @@ function ComputerPageBody({
                     {neverStopError !== null ? <Masked text={neverStopError} /> : copy.neverStop.detail}
                   </Text>
                 </View>
-                <Switch
-                  value={neverStop}
-                  onValueChange={changeNeverStop}
-                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                  thumbColor={appearance.foreground}
-                />
+                <AppSwitch value={neverStop} onValueChange={changeNeverStop} />
               </SwitchRow>
             </View>
           </>
