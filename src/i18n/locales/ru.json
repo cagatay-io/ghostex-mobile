@@ -3981,5 +3981,17 @@
  "Your mesh just changed. Check it and ask again.": "Ваша mesh-сеть только что изменилась. Проверьте её и отправьте запрос ещё раз.",
  "{count} computers": "Компьютеров: {count}",
  "{name} is in your mesh now.": "{name} теперь в вашей mesh-сети.",
- "{name} is no longer in your mesh.": "{name} больше не в вашей mesh-сети."
+ "{name} is no longer in your mesh.": "{name} больше не в вашей mesh-сети.",
+ "{agent} was busy. Ghostex tried again once.": "Сервис {agent} был перегружен. Ghostex повторил попытку один раз.",
+ "{agent} was busy. Ghostex tried again {count} times.": "Сервис {agent} был перегружен. Повторных попыток Ghostex: {count}.",
+ "{agent} couldn't be reached. Ghostex tried again once.": "Не удалось связаться с {agent}. Ghostex повторил попытку один раз.",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "Не удалось связаться с {agent}. Повторных попыток Ghostex: {count}.",
+ "The connection to {agent} dropped. Ghostex tried again once.": "Соединение с {agent} прервалось. Ghostex повторил попытку один раз.",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "Соединение с {agent} прервалось. Повторных попыток Ghostex: {count}.",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "Ответ {agent} перестал приходить. Ghostex повторил попытку один раз.",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "Ответ {agent} перестал приходить. Повторных попыток Ghostex: {count}.",
+ "{agent}'s service had a problem. Ghostex tried again once.": "В сервисе {agent} произошёл сбой. Ghostex повторил попытку один раз.",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "В сервисе {agent} произошёл сбой. Повторных попыток Ghostex: {count}.",
+ "{agent} couldn't answer. Ghostex tried again once.": "Не удалось получить ответ от {agent}. Ghostex повторил попытку один раз.",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "Не удалось получить ответ от {agent}. Повторных попыток Ghostex: {count}."
 }

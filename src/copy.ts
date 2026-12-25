@@ -461,8 +461,6 @@ export const ContextMenuCopy = localized({
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
 export const SessionSearchCopy = localized({
   buttonLabel: 'Search sessions',
-  placeholder: 'Search sessions, messages and files...',
-  filesHeading: 'Files',
   close: 'Close search',
   clear: 'Clear search',
   nothingFound: (words: string) => t('Nothing has the words “{words}”').replace('{words}', () => words),
@@ -472,7 +470,6 @@ export const SessionSearchCopy = localized({
   noClosedTitle: 'No closed sessions yet',
   closedFailedTitle: "Closed sessions didn't load",
   unknownDay: 'Unknown day',
-  closedLabel: 'closed',
   loadingClosed: 'Loading closed sessions...',
   closedUnavailable: (computers: string) => `Closed sessions could not be loaded from ${computers}.`,
   restoring: 'Restoring...',
