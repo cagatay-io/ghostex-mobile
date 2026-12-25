@@ -387,7 +387,10 @@ export default function InboxScreen({ navigation }: Props) {
       return icon === null ? item : { ...item, icon: <Glyph name={icon} size={14} color={muted} /> };
     };
     const doing = (actions: readonly SectionAction[]): ContextMenuItem[] =>
-      actions.map(({ key, label, icon, run }) => row(key, label, run, icon));
+      actions.flatMap(({ key, label, icon, note, run }) => [
+        row(key, label, run, icon),
+        { kind: 'note', key: `${key}-note`, label: note },
+      ]);
     if (menu.kind === 'all') return doing(sectionActions(inbox.shown));
     if (menu.kind === 'projects') {
       return inbox.projects.map((project): ContextMenuItem => ({

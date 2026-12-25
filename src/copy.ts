@@ -2346,6 +2346,11 @@ export const InboxCopy = localized({
   clearAll: 'Clear all',
   clearFinished: 'Clear All Finished',
   readAllPings: 'Mark All Pings as Read',
+  readAllPingsNote: 'They stay here, but no longer count as new. Answer them later.',
+  approveAllNote: 'Tells the agents to go ahead and merge what still waits. You can undo it.',
+  clearFinishedNote: "They leave this list, but stay in the chat's Recent for a day. You can undo it.",
+  removeAnswersNote:
+    'They leave your Inbox for good. Their chats are deleted, so no agent waits for them. You can undo it.',
   approveAll: 'Approve All in Review',
   readAllSuggestions: 'Mark all as read',
   removeAnswers: 'Remove All Answers Not Sent',
@@ -2370,6 +2375,8 @@ export const InboxCopy = localized({
   mute: 'Mute Project',
   /** In a project's menu for its own pings, and under the projects for those of every one shown. */
   dismissAll: 'Dismiss All Pings',
+  /** This note and the ones above are the desktop's hover words (gx-chat-core `inbox_hints`). */
+  dismissAllNote: 'They go away without an answer, except permissions and secrets. You can undo it.',
   pingsDismissed: (dismissed: number, permissions: number, secrets: number, others: number) => {
     const wait = [
       permissions > 0 ? plural(permissions, 'permission', 'permissions') : '',

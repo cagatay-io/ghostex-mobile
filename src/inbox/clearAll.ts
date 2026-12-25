@@ -78,7 +78,8 @@ async function readAllPings(projects: readonly InboxProject[]): Promise<void> {
   if (read > 0) showToast(InboxCopy.pingsRead(read));
 }
 
-export type SectionAction = { key: string; label: string; icon: GlyphName; run: () => void };
+/** `note` says what it does, as hovering does on the computer. */
+export type SectionAction = { key: string; label: string; note: string; icon: GlyphName; run: () => void };
 
 /** The rows of the ⋯ of `projects`: what there is something for, in the order the list shows it. */
 export function sectionActions(projects: readonly InboxProject[]): SectionAction[] {
@@ -86,6 +87,7 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
     {
       key: 'read-pings',
       label: InboxCopy.readAllPings,
+      note: InboxCopy.readAllPingsNote,
       icon: 'mail-opened',
       shown: projects.some(({ marksPingsRead, unread }) => marksPingsRead && unread > 0),
       run: () => void readAllPings(projects),
@@ -93,6 +95,7 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
     {
       key: 'dismiss-all',
       label: InboxCopy.dismissAll,
+      note: InboxCopy.dismissAllNote,
       icon: 'x',
       shown: canDismissAll(projects),
       run: () => dismissAllPings(projects),
@@ -100,6 +103,7 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
     {
       key: 'approve-all',
       label: InboxCopy.approveAll,
+      note: InboxCopy.approveAllNote,
       icon: 'checks',
       shown: approvable(projects).length > 0,
       run: () => approveAll(projects),
@@ -107,6 +111,7 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
     {
       key: 'clear-finished',
       label: InboxCopy.clearFinished,
+      note: InboxCopy.clearFinishedNote,
       icon: 'circle-check',
       shown: canClearFinished(projects),
       run: () => clearFinished(projects),
@@ -114,6 +119,7 @@ export function sectionActions(projects: readonly InboxProject[]): SectionAction
     {
       key: 'remove-answers',
       label: InboxCopy.removeAnswers,
+      note: InboxCopy.removeAnswersNote,
       icon: 'trash',
       shown: removable(projects).length > 0,
       run: () => removeAnswers(removable(projects)),

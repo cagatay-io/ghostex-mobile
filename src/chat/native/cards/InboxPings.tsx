@@ -65,10 +65,10 @@ export function PingsHeader({
     .filter((choice): choice is JsonRecord => choice !== null);
   if (choices.length) rows.push({ label: str(snoozeAll, 'label') || 'Snooze all', icon: 'moon', snooze: choices });
   if (markAllCommand) {
-    rows.push({ label: str(markAll, 'label') || MARK_ALL_READ_LABEL, icon: 'checks', command: markAllCommand });
+    rows.push({ label: str(markAll, 'label') || MARK_ALL_READ_LABEL, icon: 'checks', command: markAllCommand, hint: str(markAll, 'hint') });
   }
   if (dismissAllCommand) {
-    rows.push({ label: str(dismissAll, 'label'), icon: 'x', command: dismissAllCommand });
+    rows.push({ label: str(dismissAll, 'label'), icon: 'x', command: dismissAllCommand, hint: str(dismissAll, 'hint') });
   }
   return (
     <>
