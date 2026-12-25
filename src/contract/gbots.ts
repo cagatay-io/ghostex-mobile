@@ -10,8 +10,8 @@
  * GBots leave Ghostex AI for a place of their own. On the phone, "we have machines and voice agent in the bottom bar so
  * would be 6 this way which is too much. just shift the settings button to be bottom of the menu that appears when i
  * click on top right button of the sessions list / gbots list": no new bottom-bar button; the Sessions screen's menu
- * has GBots (and, in the GBots list, Sessions to go back), Settings at the bottom of it in both, and nothing of this
- * shows while GBots are off. Rows are friendly like a chat app ("show next run in tooltip and other details like
+ * has GBots (and, in the GBots list, Sessions to go back), Settings near the bottom of it in both (above More since
+ * 2026-12-25), and nothing of this shows while GBots are off. Rows are friendly like a chat app ("show next run in tooltip and other details like
  * that": on the phone the next run heads the long-press menu); faces are a ghost in the bot's colour, an emoji or a
  * picture; "1 main conversation basically which can be cleared if i want but i still want other sub sessions with
  * him": a row opens the bot's main chat (`gbotsChat.main`, the oldest chat from an older computer), Clear Chat starts it
