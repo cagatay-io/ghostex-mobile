@@ -93,7 +93,7 @@ export type ActionFields = {
   /** `sessionId` names one of this chat's side chats; without it, this chat itself. */
   bringBackSideChat: { sessionId?: string };
   deleteSideChat: { sessionId?: string };
-  /** Save (`secret`) or Decline (`decline: true`) of a secret request card; the value is never kept. */
+  /** Save (`secret`), Decline (`decline: true`) or a reply (`text`) of a secret request card; the value is never kept. */
   answerSecretRequest: {
     requestId: string;
     open?: boolean;
@@ -101,6 +101,7 @@ export type ActionFields = {
     secret?: string;
     decline?: boolean;
     dismiss?: boolean;
+    text?: string;
   };
   /** Finish sign-in under a sign-in card's code box (core `questions/sign_in.rs`); the code is never kept. */
   signInCode: { agentId: string; signInId: string; code: string };
