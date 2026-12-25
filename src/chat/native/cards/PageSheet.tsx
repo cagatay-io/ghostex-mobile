@@ -86,6 +86,7 @@ import {
   PAGE_SCRIPT,
   PAINTED_SCRIPT,
   PENDING_DRAFT_SCRIPT,
+  PUT_AWAY_SCRIPT,
   RELOAD_SCRIPT,
   changeBoxScript,
   pageIdOfPath,
@@ -637,6 +638,7 @@ export function PageSheet({
   const close = useCallback(() => {
     setPictures(null);
     const target = machineRef.current;
+    if (leave !== undefined) webviewRef.current?.injectJavaScript(PUT_AWAY_SCRIPT);
     leave?.();
     void keepPendingDraft().then(() => {
       onClose();
