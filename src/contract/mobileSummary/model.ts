@@ -12,12 +12,15 @@ import type { GitHostProvider } from '../gitProvider';
 
 /**
  * The project identity a row renders, mirroring SidebarV2ProjectIcon's
- * resolution chain: a user-attached image, then the icon the project's own
- * repository ships (discovered server-side), then a typed Tabler glyph, then a
- * folder/worktree fallback.
+ * resolution chain: the letter, icon or image
+ * the user chose, then the icon the project's own repository ships (discovered
+ * server-side), then the first letter of its name.
  */
 export type GhostexProjectIcon = {
-  /** Hand-attached image; wins over everything else. */
+  /**
+   * The chosen image. The computer also sends its own drawing of a chosen letter or icon here, for the phones from
+   * before Edit Project; `letter` and `glyph` come first.
+   */
   imageDataUrl: string;
   /** The repository's own favicon/app icon, discovered by gxserver. */
   discoveredIconDataUrl: string;
@@ -27,13 +30,22 @@ export type GhostexProjectIcon = {
    * picture itself, or the project has none.
    */
   discoveredIconRef: string;
-  /** SIDEBAR_COMMAND_ICON_IDS glyph name, or "" when none is set. */
+  /** The first letter of the name was chosen for it (Edit Project), whatever pictures it has. */
+  letter: boolean;
+  /** Whose first letter that is when it is not the row's own name: a worktree shows its project's. */
+  letterOf?: string;
+  /** The icon chosen for it, a SIDEBAR_COMMAND_ICON_IDS name, or "" when none is; it too wins over the pictures. */
   glyph: string;
-  /** "#rrggbb" tint for the glyph, or "" for the default foreground. */
+  /** "#rrggbb" of the letter or glyph, or "" for the letter's own colour. */
   glyphColor: string;
   /** True when the project is a git worktree (changes the fallback glyph). */
   isWorktree: boolean;
 };
+
+/** Whether the user chose it in Edit Project: a letter, an icon or a picture. */
+export function isChosenIcon(icon: GhostexProjectIcon): boolean {
+  return icon.letter || icon.glyph.length > 0 || icon.imageDataUrl.length > 0;
+}
 
 export type GhostexProject = {
   projectId: string;
