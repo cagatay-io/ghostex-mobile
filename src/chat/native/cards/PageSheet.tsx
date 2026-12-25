@@ -340,7 +340,7 @@ export function PageSheet({
   const [canAskForChanges, setCanAskForChanges] = useState(false);
   const [canWithdraw, setCanWithdraw] = useState(false);
   const [sourceCheckEpoch, setSourceCheckEpoch] = useState(0);
-  /** The page's theme while the reader may switch it (the ⋯ menu's Dark and Light), as the page says. */
+  /** The page's theme while the reader may switch it (the ⋯ menu's theme row), as the page says. */
   const [pageTheme, setPageTheme] = useState<'dark' | 'light' | null>(null);
   useEffect(() => setPageTheme(null), [pageId]);
   /** The page's "Ask for changes" box, under it (`PageChangeBox.tsx`). */

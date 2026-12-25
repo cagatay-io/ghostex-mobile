@@ -3,13 +3,17 @@
  * packages/gx-chat-core/src/extras/chat_move.rs, where the user's decision lives), and the lists the where pill's
  * sheet offers for it.
  *
- * On the chat's own computer gxserver does it in one call. To another one this phone carries it, because only it is
+ * On the chat's own computer gxserver does it in one call, after answering what to ask first
+ * (`/api/checkProjectMove`), and can take it back. To another one this phone carries it, because only it is
  * connected to both: packed where it is, unpacked where it goes, and closed where it was once it is there
  * (server/src/joined_chat/computer.rs). Anything that fails before the chat is there gives it back.
  * SEE-ALSO: apps/desktop/src/app/gx_store/chat_move.rs (the desktop's).
  */
 
 import type { UnifiedChoiceMachine, UnifiedProjectChoice } from '../../contract/unified/choices';
+import { moveSessionToProjectCommand } from '../../commands/ghostexCli';
+import { showToast } from '../../components/common/appToast';
+import { runGhostexCli } from '../../components/sessions/cli';
 import { branchDifferenceLine } from '../../contract/handoff/handoff';
 import { homeProjectIdIn, noProjectIdIn } from '../../contract/chief';
 import { useInventoryStore } from '../../inventory/store';
@@ -25,6 +29,8 @@ import { openSessionTab, projectBranch } from './sessionShell';
 
 /** Stopping the agent, reading a long chat and carrying its files take a while. */
 const STEP_TIMEOUT_MS = 180_000;
+/** How long the notice with Undo stays, as on the desktop. */
+const UNDO_SHOWN_MS = 5_000;
 
 /** The projects a started chat can go to, without No project and home (a chat there leaves, none arrives). */
 export function chatMoveProjects(machineId: string): UnifiedProjectChoice[] {
@@ -70,10 +76,14 @@ export function chatMoveComputers(machineId: string, projectId: string): ChatMov
 export type ChatMoveRequest = {
   machineId: string;
   projectId: string;
+  /** The project's name. */
+  project: string;
   computer: string;
   fromComputer: string;
   stopWorking: boolean;
   branchesSeen: boolean;
+  /** Answer with the question (`askFirst`) instead of moving. */
+  askFirst: boolean;
 };
 
 export function chatMoveRequest(params: unknown): ChatMoveRequest | null {
@@ -83,34 +93,87 @@ export function chatMoveRequest(params: unknown): ChatMoveRequest | null {
   return {
     machineId: text('machineId'),
     projectId: text('projectId'),
+    project: text('project'),
     computer: text('computer'),
     fromComputer: text('fromComputer'),
     stopWorking: fields.stopWorking === true,
     branchesSeen: fields.branchesSeen === true,
+    askFirst: fields.askFirst === true,
   };
 }
+
+/** What a move to another project asks before it goes (gx-chat-core `MoveQuestion`). */
+export type MoveQuestion = { title: string; body: string; go: string; stopsWork: boolean };
 
 /** Why the chat did not go: gxserver's code and its sentence, for the core's `moveStopped`. */
 export class ChatMoveStopped extends Error {
   constructor(
     readonly code: string,
     message: string,
+    readonly question: MoveQuestion | null = null,
   ) {
     super(message);
   }
 }
 
-/** A gxserver from before chats moved knows none of the endpoints. */
-function stopped(error: ChatRpcError, computer: string): ChatMoveStopped {
-  const unknown =
+/** A gxserver from before the endpoint. */
+function isUnknownEndpoint(error: ChatRpcError): boolean {
+  return (
     ['notFound', 'unknownEndpoint', 'unsupportedClient', 'unsupportedOperation'].includes(error.code ?? '') &&
-    /\/api\/|unknown/iu.test(error.message);
-  return unknown
+    /\/api\/|unknown/iu.test(error.message)
+  );
+}
+
+function stopped(error: ChatRpcError, computer: string): ChatMoveStopped {
+  return isUnknownEndpoint(error)
     ? new ChatMoveStopped('', `Update Ghostex on ${computer} first.`)
     : new ChatMoveStopped(error.code ?? '', error.message);
 }
 
 type Place = { projectId: string; sessionId: string };
+
+/** What to ask before the chat goes to a project on its computer. An older computer gets the plain question. */
+export async function readMoveQuestion(
+  from: MachineConnectionTarget,
+  chat: Place,
+  targetProjectId: string,
+  targetName: string,
+): Promise<MoveQuestion> {
+  const answer = await sessionChatRpc(from, 'checkProjectMove', { ...chat, targetProjectId });
+  if (answer.error !== null && !isUnknownEndpoint(answer.error)) throw stopped(answer.error, '');
+  const question = (answer.error === null ? (answer.result as { question?: MoveQuestion } | null) : null)?.question;
+  return (
+    question ?? {
+      title: `Move this chat to ${targetName}?`,
+      body: 'The agent works there from now on. Its files stay where they are.',
+      go: 'Move',
+      stopsWork: false,
+    }
+  );
+}
+
+/** "Moved to shop-website" with Undo, from a computer that can take the chat back. */
+function offerUndo(from: MachineConnectionTarget, chat: Place, moved: Place, result: unknown): void {
+  const answer = (typeof result === 'object' && result !== null ? result : {}) as Record<string, unknown>;
+  if (answer.canUndo !== true || typeof answer.projectName !== 'string') return;
+  const undo = async (): Promise<void> => {
+    const back = await sessionChatRpc(
+      from,
+      'moveSessionToProject',
+      { ...moved, targetProjectId: chat.projectId, stopWorking: false, undo: true },
+      STEP_TIMEOUT_MS,
+    );
+    if (back.error !== null) {
+      showToast(back.error.message, { title: "Couldn't move the chat", error: true });
+      return;
+    }
+    await openMoved(from, moved, from, placeOf(back.result, chat));
+  };
+  showToast(`Moved to ${answer.projectName}`, {
+    action: { label: 'Undo', onPress: () => void undo() },
+    durationMs: UNDO_SHOWN_MS,
+  });
+}
 
 function placeOf(result: unknown, fallback: Place): Place {
   const answer = (typeof result === 'object' && result !== null ? result : {}) as Record<string, unknown>;
@@ -153,18 +216,30 @@ async function waitsForItsPerson(from: MachineConnectionTarget, chat: Place): Pr
   );
 }
 
-async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMoveRequest): Promise<Place> {
+/** Where the chat is now, and gxserver's answer when it moved on its own computer. */
+type Moved = { place: Place; answer: unknown };
+
+async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMoveRequest): Promise<Moved> {
   const to = machineTargetFor(request.machineId);
   if (to === null) throw new ChatMoveStopped('', "That computer isn't connected.");
   if (to.id === from.id) {
+    if (request.askFirst) {
+      throw new ChatMoveStopped('askFirst', '', await readMoveQuestion(from, chat, request.projectId, request.project));
+    }
+    const fallback = { projectId: request.projectId, sessionId: chat.sessionId };
     const answer = await sessionChatRpc(
       from,
       'moveSessionToProject',
       { ...chat, targetProjectId: request.projectId, stopWorking: request.stopWorking },
       STEP_TIMEOUT_MS,
     );
+    if (answer.error !== null && isUnknownEndpoint(answer.error)) {
+      // Its `ghostex session-chat-rpc` doesn't pass this on yet, but its own command moves a chat out of No project.
+      const command = moveSessionToProjectCommand(chat.sessionId, chat.projectId, request.projectId);
+      return { place: placeOf((await runGhostexCli(from, command)).json, fallback), answer: null };
+    }
     if (answer.error !== null) throw stopped(answer.error, request.fromComputer);
-    return placeOf(answer.result, { projectId: request.projectId, sessionId: chat.sessionId });
+    return { place: placeOf(answer.result, fallback), answer: answer.result };
   }
   // A whole chat is too long for a command line, which is what a request without the chat link is.
   for (const [machine, name] of [[from, request.fromComputer], [to, request.computer]] as const) {
@@ -231,7 +306,7 @@ async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMo
     );
     if (finished.error === null) break;
   }
-  return { projectId: moved.projectId, sessionId: moved.sessionId };
+  return { place: { projectId: moved.projectId, sessionId: moved.sessionId }, answer: null };
 }
 
 /** Resolves once the tab is the one on screen, or `opening` is over. */
@@ -251,8 +326,17 @@ function tabOnScreen(sessionKey: string, opening: Promise<void>): Promise<void> 
 
 /** Moves the chat and opens it where it is now. Throws {@link ChatMoveStopped} when it did not go. */
 export async function moveChat(from: MachineConnectionTarget, chat: Place, request: ChatMoveRequest): Promise<void> {
-  const moved = await carry(from, chat, request);
-  const to = machineTargetFor(request.machineId) ?? from;
+  const { place, answer } = await carry(from, chat, request);
+  await openMoved(from, chat, machineTargetFor(request.machineId) ?? from, place);
+  offerUndo(from, chat, place, answer);
+}
+
+async function openMoved(
+  from: MachineConnectionTarget,
+  chat: Place,
+  to: MachineConnectionTarget,
+  moved: Place,
+): Promise<void> {
   // The chat is there now, whatever its tab's terminal does: a failed connection shows on that tab.
   const opening = openSessionTab(to, moved.sessionId, moved.projectId).catch(() => undefined);
   if (to.id !== from.id || moved.sessionId !== chat.sessionId) {
