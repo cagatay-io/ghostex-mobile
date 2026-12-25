@@ -79,10 +79,12 @@ import { queuePageAnswers, queuePageChange, type PageSentFrom, type PageTyped } 
 import { PageChangeBox, answersOf, pageChangePlace, type PageChangeAnswers, type PageChangePlace } from './PageChangeBox';
 import { forgetUnsavedDraft, keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
 import { PAGE_DICTATION_SCRIPT, usePageDictation } from './pageDictation';
+import { SHEET_BAR_MIN_HEIGHT, SHEET_BAR_PADDING_LEFT, SHEET_TITLE_SIZE } from './pageSheetSize';
 import { PageArtBackdropView } from './PageArtBackdropView';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
 import {
   PAGE_SCRIPT,
+  PAINTED_SCRIPT,
   PENDING_DRAFT_SCRIPT,
   RELOAD_SCRIPT,
   changeBoxScript,
@@ -116,8 +118,8 @@ const PENDING_DRAFT_TIMEOUT_MS = 800;
 type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | null };
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
-/** Minimum height of the sheet's top bar (`styles.bar.minHeight`), used before its first `onLayout`. */
-const SHEET_BAR_MIN_HEIGHT = 48;
+/** The longest an opening page is waited for to say that it was painted. */
+const PAINTED_WAIT_MS = 250;
 /** Right padding of the sheet's top bar (`styles.bar.paddingRight`). */
 const SHEET_BAR_PADDING_RIGHT = 8;
 /** Touch target width of the sheet's Close button (`styles.close.width`). */
@@ -235,6 +237,32 @@ export type PagePlace = {
   leaving: RefObject<(() => Promise<void>) | null>;
 };
 
+type MovingStyle = ComponentProps<typeof Animated.View>['style'];
+
+/**
+ * The page over the screens in their own window, growing out of a card and going back into it
+ * (`screens/triage/PageStage.tsx`), instead of in a window of its own.
+ */
+export type PageStagePlace = {
+  /** Loaded out of sight: nothing that belongs to a page being read runs yet. */
+  held: boolean;
+  /** On screen, from its first move. */
+  shown: boolean;
+  /** The page is laid out, or could not be opened. */
+  onReady: () => void;
+  /** Set once the page is about to move: `onPainted` answers when it stands painted. */
+  paints: boolean;
+  onPainted: () => void;
+  /** Starts the way back; `onClose` says that the page may go once that ended. */
+  leave: () => void;
+  /** The page's own way to close, for a drag. */
+  close: RefObject<(() => void) | null>;
+  /** The backdrop's, the bar and page's, and the bar title's place on the way. */
+  art: MovingStyle;
+  comes: MovingStyle;
+  title: MovingStyle;
+};
+
 export type PageSheetProps = {
   chat: RustChat;
   machine: MachineConnectionTarget;
@@ -260,6 +288,7 @@ export type PageSheetProps = {
   /** Draws the page in its parent's room instead of over the whole screen. */
   inside?: PagePlace;
   inline?: InlinePage;
+  stage?: PageStagePlace;
 };
 
 /**
@@ -288,11 +317,13 @@ export function PageSheet({
   starredPages,
   inside,
   inline,
+  stage,
   onClose,
   onHide,
   onOpenLink,
 }: PageSheetProps) {
-  useHoldAutoReload(page !== null, 'live-page');
+  const held = stage?.held === true;
+  useHoldAutoReload(page !== null && !held, 'live-page');
   const styles = useStyles();
   const P = useTranscriptTheme();
   const safe = useModalSafeArea();
@@ -377,7 +408,7 @@ export function PageSheet({
     return () => clearTimeout(timer);
   }, [pageLoaded, artBackdrop.active, artBackdrop.blurred, blurWaitExpired]);
   const loading = !pageLoaded || (artBackdrop.active && artBackdrop.blurred === null && !blurWaitExpired);
-  const onReady = inside?.onReady;
+  const onReady = inside?.onReady ?? stage?.onReady;
   useEffect(() => {
     if (!loading || failure !== null) onReady?.();
   }, [loading, failure, onReady]);
@@ -387,7 +418,7 @@ export function PageSheet({
     webviewRef.current?.injectJavaScript(artBackdrop.glassScript);
   }, [uri, artBackdrop.glassKey, artBackdrop.glassScript]);
   // The page's text boxes dictate only while the reader sees the page (`pageDictation.ts`).
-  const dictation = usePageDictation(machine, webviewRef, page !== null && uri !== null && appActive && pictures === null);
+  const dictation = usePageDictation(machine, webviewRef, page !== null && uri !== null && appActive && pictures === null && !held);
   const askDictation = dictation.asked;
   const beforeContentScript = useMemo(
     () =>
@@ -471,7 +502,7 @@ export function PageSheet({
 
   // Asks the page's gxserver whether the file it was published from changed, only while the app is active.
   useEffect(() => {
-    if (page === null || pageId === null || !appActive) return undefined;
+    if (page === null || pageId === null || !appActive || held) return undefined;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let unchangedChecks = 0;
@@ -522,7 +553,7 @@ export function PageSheet({
       live = false;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [page, pageId, appActive, sourceCheckEpoch]);
+  }, [page, pageId, appActive, held, sourceCheckEpoch]);
 
   /**
    * Keeps what the page typed but has not saved on its computer yet (pageDrafts.ts), asking the page
@@ -598,15 +629,25 @@ export function PageSheet({
     return () => clearTimeout(timer);
   }, [armed]);
 
+  const leave = stage?.leave;
   /** Closes once the page handed over what it has not saved yet, which is then sent on its own. */
   const close = useCallback(() => {
     setPictures(null);
     const target = machineRef.current;
+    leave?.();
     void keepPendingDraft().then(() => {
       onClose();
       if (pageId !== null) void sendUnsavedDraft(target.id, pageId);
     });
-  }, [keepPendingDraft, onClose, pageId]);
+  }, [keepPendingDraft, leave, onClose, pageId]);
+  const closeRef = stage?.close;
+  useEffect(() => {
+    if (closeRef === undefined) return undefined;
+    closeRef.current = close;
+    return () => {
+      if (closeRef.current === close) closeRef.current = null;
+    };
+  }, [close, closeRef]);
 
   /**
    * The page's Send or Archive, or its request for a change: it goes to the phone's queue
@@ -714,6 +755,36 @@ export function PageSheet({
     else if (armed) close();
     else setArmed(true);
   }, [armed, changeBox, close, closeChangeBox]);
+
+  // In the screens' own window Android's back is the app's, not a Modal's.
+  const backNow = useRef(backPressed);
+  backNow.current = backPressed;
+  const shown = stage?.shown === true;
+  useEffect(() => {
+    if (!shown) return undefined;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeOrCancelAlert(() => backNow.current())();
+      return true;
+    });
+    return () => back.remove();
+  }, [shown]);
+
+  const paints = stage?.paints === true;
+  const onPainted = stage?.onPainted;
+  const painted = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!paints || onPainted === undefined) return undefined;
+    const timer = setTimeout(onPainted, PAINTED_WAIT_MS);
+    painted.current = () => {
+      clearTimeout(timer);
+      onPainted();
+    };
+    webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
+    return () => {
+      clearTimeout(timer);
+      painted.current = null;
+    };
+  }, [paints, onPainted]);
 
   /** Publishes the file again under the same address, then reloads where the reader was. */
   const refresh = useCallback(async () => {
@@ -826,6 +897,7 @@ export function PageSheet({
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
+      else if (message.type === 'painted') painted.current?.();
       else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
       else close();
     },
@@ -1037,6 +1109,81 @@ export function PageSheet({
       </KeyboardAvoidingContainer>
     );
   }
+  const sheet = (
+    <KeyboardAvoidingContainer
+      // The chat box under the page keeps the bottom inset, and on iPhone the keyboard's lift, itself.
+      enabled={changeBox !== null && Platform.OS === 'android'}
+      style={[styles.sheet, safe.page, changeBox !== null && { paddingBottom: 0 }]}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setMeasuredSheetSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
+      }}
+    >
+      {stage === undefined ? (
+        <PageArtBackdropView art={artBackdrop} />
+      ) : (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, stage.art]}>
+          <PageArtBackdropView art={artBackdrop} />
+        </Animated.View>
+      )}
+      <Animated.View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }, stage?.comes]}>
+        <View style={styles.heading}>
+          {title.length > 0 ? (
+            <Animated.View style={stage?.title}>
+              <Text numberOfLines={1} style={styles.title}>
+                {/* The page's own title, read from the WebView, not from the masked chat document. */}
+                <Masked text={title} />
+              </Text>
+            </Animated.View>
+          ) : null}
+          {armed ? (
+            <Text numberOfLines={1} style={styles.detail}>
+              Press back again to close
+            </Text>
+          ) : null}
+        </View>
+        {tools}
+        {onHide !== undefined ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hide page"
+            accessibilityHint="Keeps the page as a pill above the chat box"
+            onPress={hide}
+            hitSlop={6}
+            style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
+          >
+            <Glyph name="window-minimize" size={18} color={P.primary} />
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close page"
+          onPress={close}
+          hitSlop={6}
+          style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
+        >
+          <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
+        </Pressable>
+      </Animated.View>
+      {stage === undefined ? pageArea : <Animated.View style={[styles.page, stage.comes]}>{pageArea}</Animated.View>}
+      {changeBoxUnder}
+    </KeyboardAvoidingContainer>
+  );
+  const over = (
+    <>
+      <ImageViewerModal chat={chat} viewer={pictures} onChange={setPictures} />
+      {shareSheet}
+      {heldLinkMenu.menu}
+    </>
+  );
+  if (stage !== undefined) {
+    return (
+      <>
+        {sheet}
+        {over}
+      </>
+    );
+  }
   return (
     <Modal
       visible
@@ -1046,60 +1193,9 @@ export function PageSheet({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <KeyboardAvoidingContainer
-        // The chat box under the page keeps the bottom inset, and on iPhone the keyboard's lift, itself.
-        enabled={changeBox !== null && Platform.OS === 'android'}
-        style={[styles.sheet, safe.page, changeBox !== null && { paddingBottom: 0 }]}
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setMeasuredSheetSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
-        }}
-      >
-        <PageArtBackdropView art={artBackdrop} />
-        <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
-          <View style={styles.heading}>
-            {title.length > 0 ? (
-              <Text numberOfLines={1} style={styles.title}>
-                {/* The page's own title, read from the WebView, not from the masked chat document. */}
-                <Masked text={title} />
-              </Text>
-            ) : null}
-            {armed ? (
-              <Text numberOfLines={1} style={styles.detail}>
-                Press back again to close
-              </Text>
-            ) : null}
-          </View>
-          {tools}
-          {onHide !== undefined ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Hide page"
-              accessibilityHint="Keeps the page as a pill above the chat box"
-              onPress={hide}
-              hitSlop={6}
-              style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
-            >
-              <Glyph name="window-minimize" size={18} color={P.primary} />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close page"
-            onPress={close}
-            hitSlop={6}
-            style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
-          >
-            <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
-          </Pressable>
-        </View>
-        {pageArea}
-        {changeBoxUnder}
-      </KeyboardAvoidingContainer>
+      {sheet}
       {/* Inside the sheet's modal so it opens over the page, which stays open underneath. */}
-      <ImageViewerModal chat={chat} viewer={pictures} onChange={setPictures} />
-      {shareSheet}
-      {heldLinkMenu.menu}
+      {over}
       <AlertOutlet active />
     </Modal>
   );
@@ -1112,13 +1208,13 @@ const useStyles = themedStyles((P) => ({
     alignItems: 'center',
     gap: 10,
     minHeight: SHEET_BAR_MIN_HEIGHT,
-    paddingLeft: 16,
+    paddingLeft: SHEET_BAR_PADDING_LEFT,
     paddingRight: SHEET_BAR_PADDING_RIGHT,
     borderBottomWidth: 1,
     borderBottomColor: P.border,
   },
   heading: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  title: { color: P.foreground, fontSize: 14, fontWeight: '600', includeFontPadding: false },
+  title: { color: P.foreground, fontSize: SHEET_TITLE_SIZE, fontWeight: '600', includeFontPadding: false },
   detail: { color: P.foreground, fontSize: 12, includeFontPadding: false },
   refresh: {
     flexDirection: 'row',

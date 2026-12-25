@@ -239,6 +239,8 @@ export type PageMessage =
   | { type: 'liveVideo'; action: 'browser' | 'player'; url: string; id: number }
   /** The reader tapped picture `index` of `images` (image values the chat's viewer reads). */
   | { type: 'images'; images: ChatImage[]; index: number }
+  /** The page as it stands was painted ({@link PAINTED_SCRIPT}). */
+  | { type: 'painted' }
   /** The page asked to close (`window.close()`). */
   | { type: 'close' }
   /** The page handed over its answers (`__ghostexHostSubmit`): `body` is what it would post to `/answers`. */
@@ -454,8 +456,21 @@ export function readPageMessage(payload: string): PageMessage | null {
       switchable: message.switchable === true,
     };
   }
+  if (message.type === 'painted') return { type: 'painted' };
   return message.type === 'close' ? { type: 'close' } : null;
 }
+
+/**
+ * For a page loaded before it was asked for: it takes what was filled in on another device meanwhile, and answers once
+ * it painted a whole frame.
+ */
+export const PAINTED_SCRIPT = `(() => {
+  try { if (window.ghostex && typeof ghostex.__refresh === 'function') ghostex.__refresh(); } catch (_) {}
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
+  }));
+})();
+true;`;
 
 /** The page's id when `path` is a page gxserver serves (`/visual/<32 hex>`). */
 export function pageIdOfPath(path: string): string | null {

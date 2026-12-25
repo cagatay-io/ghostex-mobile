@@ -11,7 +11,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { PageSheet, type InlinePage, type PagePlace } from '../../chat/native/cards';
+import { PageSheet, type InlinePage, type PagePlace, type PageStagePlace } from '../../chat/native/cards';
 import { readExportedPage, shareExportedPage } from '../../chat/native/cards/pageExport';
 import { usePageLinks } from '../../chat/native/cards/pageLinks';
 import { toastKindOfLevel } from '../../chat/native/ChatToast';
@@ -35,16 +35,21 @@ export type WaitingPageProps = {
   /** Shows it in a card of its opener's screen: Catch up through the Inbox (`screens/inbox/`). */
   inside?: PagePlace;
   inline?: InlinePage;
+  /** Shows it over the screens, out of the waiting card: held there before it is asked for (`PageStage.tsx`). */
+  stage?: PageStagePlace;
   onClose: () => void;
 };
 
-export default function WaitingPage({ target, page: { id, url }, inside, inline, onClose }: WaitingPageProps) {
-  const chat = useRustChat(target);
+export default function WaitingPage({ target, page: { id, url }, inside, inline, stage, onClose }: WaitingPageProps) {
+  // A page nobody asked for yet does not load its chat.
+  const held = stage?.held === true;
+  const chat = useRustChat(held ? null : target);
   const [page, setPage] = useState<ComputerAddress | null>(() => (url === undefined ? null : visualPageAddress(url)));
   const latest = useRef({ target, onClose, inline });
   latest.current = { target, onClose, inline };
 
   useEffect(() => {
+    if (held) return undefined;
     const { host, release } = acquireRustChatHost(latest.current.target);
     let opened = url !== undefined;
     const giveBack = host.takeViewRequests((request: ChatViewRequest) => {
@@ -83,7 +88,7 @@ export default function WaitingPage({ target, page: { id, url }, inside, inline,
       giveBack();
       release();
     };
-  }, [id, url]);
+  }, [held, id, url]);
 
   const change = useCallback((next: ComputerAddress | null): void => {
     if (next !== null) setPage(next);
@@ -100,6 +105,7 @@ export default function WaitingPage({ target, page: { id, url }, inside, inline,
       starredPages={chat.state?.document?.starredPages ?? []}
       inside={inside}
       inline={inline}
+      stage={stage}
       onClose={onClose}
       onOpenLink={openLink}
     />

@@ -10,7 +10,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { coreText } from '../../i18n/coreText';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInstance } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { ApprovalCommandBox } from '../../chat/native/cards/ApprovalText';
@@ -29,6 +29,7 @@ import { SidebarPalette } from '../../theme/palette';
 import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { ANSWER_ARM_MS, CardBody, CardButton, type CardShellProps } from './TriageCard';
 import type { TriageTarget } from './useTriageData';
+import { withTitle, type StageTitle } from './pageStage';
 import type { OpenedPage } from './WaitingPage';
 import { attachSessionKey } from '../../terminal/sessions';
 import { useMachinesStore } from '../../machines/store';
@@ -43,6 +44,7 @@ export default function InboxItemCard({
   nowMs,
   front,
   onOpenPage,
+  opening,
   appearance,
   heading,
   actions,
@@ -56,8 +58,11 @@ export default function InboxItemCard({
   item: InboxItem;
   nowMs: number;
   /** Shows the item's Live page over the screen, without its chat. */
-  onOpenPage: (target: TriageTarget, page: OpenedPage) => void;
+  onOpenPage: (target: TriageTarget, page: OpenedPage, title: StageTitle | null, opened: () => void) => void;
+  /** Its page was asked for and is not there yet. */
+  opening: boolean;
 }) {
+  const titleRef = useRef<TextInstance | null>(null);
   const ink = useSidebarInk();
   const severalComputers = useMachinesStore((state) => state.machines.length > 1);
   const computer = severalComputers ? machineNameById(project.machineId) : '';
@@ -119,12 +124,14 @@ export default function InboxItemCard({
     const machine = useMachinesStore.getState().machines.find((entry) => entry.id === project.machineId);
     if (machine === undefined || item.page === null) return;
     const { sessionId } = item;
-    onOpenPage(
-      { key: attachSessionKey(machine.id, sessionId), machine, projectId: project.projectId, sessionId },
-      item.page,
+    const target = { key: attachSessionKey(machine.id, sessionId), machine, projectId: project.projectId, sessionId };
+    const { page, read } = item;
+    withTitle(titleRef.current, title, { ...titleSize, color: appearance.foreground }, (stands) =>
+      onOpenPage(target, page, stands, () => {
+        // Opening finished work reads it, as in its chat; what waits in Review stays until Approve.
+        if (review === null && item.finished && read !== null) void answerInboxItem(project, item, read, InboxCopy.read, null);
+      }),
     );
-    // Opening finished work reads it, as in its chat; what waits in Review stays until Approve.
-    if (review === null && item.finished && item.read !== null) void answerInboxItem(project, item, item.read, InboxCopy.read, null);
   };
   const row =
     answers.length + (item.page !== null ? 1 : 0) <= SIDE_BY_SIDE &&
@@ -169,7 +176,7 @@ export default function InboxItemCard({
         <View style={styles.mark}>
           <Glyph name={mark.name} size={18} color={mark.color} />
         </View>
-        <Text style={[styles.titleText, { color: appearance.foreground }]}>{title}</Text>
+        <Text ref={titleRef} style={[styles.titleText, { color: appearance.foreground }]}>{title}</Text>
         {dismissal !== null ? (
           <Pressable
             accessibilityRole="button"
@@ -220,7 +227,7 @@ export default function InboxItemCard({
       <View accessibilityLabel={TriageCopy.answers} style={row ? styles.row : styles.column}>
         {item.page !== null ? (
           <CardButton
-            label={TriageCopy.openPage}
+            label={opening ? TriageCopy.openingPage : TriageCopy.openPage}
             appearance={appearance}
             fill={row}
             primary={answers.length === 0 || review?.opened === false}
@@ -264,6 +271,8 @@ function dismissalOf(item: InboxItem): ReturnType<typeof menuAnswer> {
   return item.finished || item.dismiss === null ? null : menuAnswer('dismiss', item);
 }
 
+const titleSize = { fontSize: 15, lineHeight: 20, fontWeight: '500' } as const;
+
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingHorizontal: 14 },
   place: { flex: 1, minWidth: 0, fontSize: 13 },
@@ -271,7 +280,7 @@ const styles = StyleSheet.create({
   age: { fontSize: 13, fontVariant: ['tabular-nums'] },
   title: { flexDirection: 'row', gap: 9 },
   mark: { height: 20, justifyContent: 'center' },
-  titleText: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  titleText: { flex: 1, ...titleSize },
   dismiss: {
     width: 32,
     height: 32,

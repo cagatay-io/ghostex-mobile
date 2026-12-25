@@ -431,6 +431,7 @@ export const TriageCopy = localized({
   readingQuestion: 'Loading…',
   /** The Finished cards' own words for a Live page's button. */
   openPage: 'Open Live page',
+  openingPage: 'Opening…',
   openChat: 'Open Chat',
   needsReply: 'Needs your reply',
   hint: {
