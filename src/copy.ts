@@ -2902,6 +2902,26 @@ export const AutomationsCopy = localized({
   tabAutomations: 'Automations',
   tabRuns: 'Runs',
   tabTriage: 'Triage',
+  tabReminders: 'Reminders',
+  emptyRemindersTitle: 'No reminders',
+  emptyRemindersBody: 'Agents set reminders for themselves; each one shows here until it fires.',
+  reminderCancel: 'Cancel',
+  reminderCancelFailed: "Couldn't cancel the reminder.",
+  reminderCancelFor: (message: string) => t('Cancel reminder: {message}').replace('{message}', () => message),
+  reminderSetBy: (chat: string) =>
+    chat.length > 0 ? t('Set by {chat}').replace('{chat}', () => chat) : t('Set by an agent'),
+  reminderStatus: (status: string, when: string) => {
+    switch (status) {
+      case 'pending':
+        return t('Fires {when}').replace('{when}', () => when);
+      case 'sent':
+        return t('Sent {when}').replace('{when}', () => when);
+      case 'cancelled':
+        return t('Cancelled {when}').replace('{when}', () => when);
+      default:
+        return t("Didn't arrive: that chat could not be reached");
+    }
+  },
   allProjects: 'All projects',
   pickComputer: 'Choose a computer',
   pickComputerSubtitle: 'Each computer runs its own scheduled automations.',
@@ -2935,8 +2955,8 @@ export const AutomationsCopy = localized({
   emptyAutomationsTitle: 'No automations yet',
   emptyAutomationsBody: (scope: string) =>
     scope === 'All projects'
-      ? 'No scheduled automations are set up on this computer yet. Create one in Ghostex on desktop.'
-      : `No scheduled automations in ${scope}. Create one in Ghostex on desktop.`,
+      ? 'An automation runs an agent on a schedule, or when something happens.'
+      : `No scheduled automations in ${scope}.`,
   emptyRunsTitle: 'No runs yet',
   emptyRunsBody: 'Runs appear here when automations run on their schedule or when you tap Run now.',
   emptyTriageTitle: 'Nothing needs triage',
@@ -2975,7 +2995,7 @@ export const AutomationsCopy = localized({
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › More › Automations',
-  settingsSearchDescription: 'See, pause, resume and run each computer’s scheduled automations, runs and triage.',
+  settingsSearchDescription: 'Create, edit, pause and run each computer’s scheduled automations, and see their runs and triage.',
 } as const);
 
 /**
