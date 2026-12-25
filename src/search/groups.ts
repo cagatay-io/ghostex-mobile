@@ -4,7 +4,7 @@
  *
  * CDXC:Sessions 2026-12-25 DECISION:
  * User: "yo i like something about t3code which is that their cmd + k searches everything. can we please implement something like this? I hate how ours is split between different things ... it even searches in messages so u can jump to thread easily". They picked one list with a heading per kind, names first and messages in a group of their own. On the phone too: Chats, In messages, Projects, Inbox and Live pages, Settings, Files, GBots and automations, Saved prompts; four chats, five messages and three of the rest, each heading saying how many more there are. For a search this replaces the 2026-11-27 choice of one list, best match first.
- * SEE-ALSO: packages/gx-core/src/quick_access/search_rows.rs in the main repo (the desktop's groups; its commands, lanes and best match are not on the phone).
+ * SEE-ALSO: packages/gx-core/src/quick_access/search_rows.rs in the main repo (the desktop's groups; its commands and best match are not on the phone).
  */
 
 import { HOME_LABEL } from '../contract/chief';
