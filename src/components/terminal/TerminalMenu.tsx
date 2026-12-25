@@ -1,7 +1,7 @@
 /**
  * The terminal screen's single header menu (⋯): the `phoneTerminal` spot of the one session menu
  * (packages/gx-core/src/sidebar_menu/layout.rs, read from the chat core by session-menu/layout.ts), filled with this
- * screen's own rows (Rename, Search Conversation, Sleep, Fork, the project's Files, Changes and Beads,
+ * screen's own rows (Rename, Find, Sleep, Fork, the project's Files, Changes and Beads,
  * Send & Attach File, New Terminal, Settings, Disconnect, Kill Session…) and with the rows it shares with the
  * long-press session menu (Coordinator, Mark Thread Done, Copy, Tag As, Link to, Postpone By, Close…), which
  * screens/sessions-screen/sidebar-menus.ts builds for the session on screen.

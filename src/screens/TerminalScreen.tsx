@@ -253,7 +253,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
   } = useHeaderMenu();
   const contentTop = useContentTop();
   const bar = useVerticalBarSpace();
-  // Each pick of the menu's Search Conversation row opens the chat screen's own
+  // Each pick of the menu's Find row opens the chat screen's own
   // search box; the screen has no search button of its own.
   const [chatSearchRequestId, setChatSearchRequestId] = useState(0);
   const [chatSessionNoteRequestId, setChatSessionNoteRequestId] = useState(0);

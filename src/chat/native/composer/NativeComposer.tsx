@@ -694,7 +694,12 @@ export function NativeComposer({
    */
   const voiceInMic = !compact && voiceAgent && dictation.available;
   const voiceShown = !compact && !pageBox && (voiceLit || (voiceAgent && !dictation.available));
-  const terminalFixed = !compact && available('terminal') && !(document !== null && rowFolded(document, 'terminal'));
+  // Never on a Native chat (CDXC:SessionChat 2026-12-26 DECISION in menus.ts).
+  const terminalFixed =
+    !compact &&
+    available('terminal') &&
+    document?.nonCliMode !== true &&
+    !(document !== null && rowFolded(document, 'terminal'));
   const [footerWidth, setFooterWidth] = useState(0);
   const [optionsWidth, setOptionsWidth] = useState(0);
   // More actions, Terminal View, the headset and Dictate never fold, so their width is fixed with Send's.
@@ -842,8 +847,7 @@ export function NativeComposer({
           field.current?.focus();
           return;
         case 'terminalView':
-          // On a Native chat the Terminal View button really switches, after the chat screen's sheet asks.
-          host(document?.nonCliMode === true ? 'switchToTerminalBased' : 'terminalView', { source: 'button' });
+          host('terminalView', { source: 'button' });
           return;
         case 'stashPrompt':
           if (model !== null && model.text.trim().length > 0) {
