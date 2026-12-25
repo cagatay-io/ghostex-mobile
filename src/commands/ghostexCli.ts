@@ -1146,6 +1146,16 @@ export function updateProjectCollectionsCommand(state: unknown): string {
   return 'ghostex update-sidebar-project-collections --state-json ' + `${shellQuote(JSON.stringify(state))} --json`;
 }
 
+/** `ghostex read-sidebar-spaces --json`: the computer's own Spaces document. */
+export function readSidebarSpacesCommand(): string {
+  return 'ghostex read-sidebar-spaces --json';
+}
+
+/** `ghostex update-sidebar-spaces --state-json <json> --json`: saves the whole Spaces document. */
+export function updateSidebarSpacesCommand(state: unknown): string {
+  return `ghostex update-sidebar-spaces --state-json ${shellQuote(JSON.stringify(state))} --json`;
+}
+
 /** Reorder: `ghostex move-project --json --project-id <id> --direction <up|down>`. */
 export function moveProjectCommand(projectId: string, direction: 'up' | 'down'): string {
   if (direction !== 'up' && direction !== 'down') {

@@ -126,6 +126,16 @@ export type RootStackParamList = {
   Beads: { machineId: string; projectId: string; projectName: string; projectPath: string };
   /** One bead of that project, full screen; back returns to the list where it was. */
   Bead: { machineId: string; projectId: string; projectPath: string; beadId: string };
+  /** Makes a Space (`spaceId` null) or changes one, on the computer that has it. */
+  SpaceEditor: {
+    /** The computer whose Spaces and projects the form shows and saves. */
+    machineId: string;
+    /** The computer the list stands on, whose shown Space a new one becomes. */
+    listMachineId: string;
+    spaceId: string | null;
+    /** The workspace of the Space; null on a computer without workspaces. */
+    workspaceId: string | null;
+  };
   /**
    * Automations (GitHub #708): scheduled automations, Runs and Triage on a connected computer,
    * optionally scoped to one project (opened from a project menu) or all projects (main menu / Settings search).

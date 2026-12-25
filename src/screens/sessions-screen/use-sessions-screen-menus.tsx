@@ -19,6 +19,7 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import type { ActionSheetItem } from '../../components/common/ActionSheet';
+import { firstSpaceTarget } from '../../spaces/spaceEditorTarget';
 import { showToast } from '../../components/common/appToast';
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { isSessionChatSupportedAgent } from '../../chat/session-chat-helpers';
@@ -1866,6 +1867,7 @@ export function useSessionsScreenMenus({
   /** The ☰ menu's More (Q669 B, see `appMenuItems`): the rows used less often. */
   const appMenuMoreItems = (target: MachineRecord | null): ContextMenuItem[] => {
     const automationsTarget = target ?? enabledMachines(useMachinesStore.getState())[0] ?? null;
+    const firstSpace = target === null ? null : firstSpaceTarget(target.id, summaryFor(target.id));
     const items: ContextMenuItem[] = [
       {
         kind: 'item',
@@ -1879,6 +1881,20 @@ export function useSessionsScreenMenus({
           navigation.navigate('Automations', { machineId: automationsTarget.id });
         },
       },
+      ...(firstSpace === null
+        ? []
+        : [
+            {
+              kind: 'item' as const,
+              key: 'new-space',
+              label: 'New Space',
+              icon: <PlusGlyph size={14} color={menuIconColor} />,
+              onPress: () => {
+                setOverlay(NONE);
+                navigation.navigate('SpaceEditor', firstSpace);
+              },
+            },
+          ]),
       {
         kind: 'item',
         key: 'media-gen',
