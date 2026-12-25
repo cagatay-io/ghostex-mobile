@@ -200,7 +200,13 @@ function replyLabel(replied: string): string {
 }
 
 /** Opens a work item's Reply sheet in `owner`'s chat, which keeps its draft for the chat (`replyDrafts.ts`). */
-export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope: ReplyDraftScope | null): void {
+export function openWorkReply(
+  reply: JsonRecord,
+  owner: ReplyOwner | null,
+  scope: ReplyDraftScope | null,
+  /** For a secret request: whether the words hold what is typed in its private field. */
+  holdsTyped?: (words: string) => boolean,
+): void {
   const name = str(reply, 'name');
   const realName = str(reply, 'realName') || name;
   const to = str(reply, 'realTo') || str(reply, 'to');
@@ -221,6 +227,8 @@ export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope
       ...(typeof reply.page === 'string' && reply.page.length > 0 ? { page: reply.page } : {}),
       ...(obj(reply.send) !== null ? { send: obj(reply.send) ?? undefined, key: str(reply, 'key') } : {}),
       ...(pill !== undefined ? { pill } : {}),
+      ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
+      ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
       scope,
       arrow: true,
     },

@@ -704,7 +704,7 @@ export function PinGlyph({ size, color }: GlyphProps) {
   );
 }
 
-/** Magnifier (desktop IconSearch, Search Conversation action). */
+/** Magnifier (desktop IconSearch, Find action). */
 export function SearchGlyph({ size, color }: GlyphProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

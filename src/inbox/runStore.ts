@@ -12,7 +12,7 @@ import { ownerAnswer } from './approvals';
 import type { InboxItem } from './list';
 import { onPageSent } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxStepId } from './run';
-import { UNDO_MS, currentInbox, onInboxListChange, refreshInbox, sendInboxAnswer, takeBackInboxAnswer } from './store';
+import { UNDO_MS, currentInbox, onInboxListChange, sendInboxAnswer, takeBackInboxAnswer } from './store';
 
 /** `run` is replaced on every change, never changed in place. */
 export const useInboxRunStore = create<{ run: InboxRun | null }>()(() => ({ run: null }));
@@ -144,7 +144,9 @@ export function answerInInboxRun(
   holdUndo();
   sending = true;
   for (const { project, item, command, answerId } of taken) {
-    void sendInboxAnswer(project, item, command, answerId, atOnce ? 0 : UNDO_MS);
+    const reply = (command as { text?: unknown }).text;
+    const words = typeof reply === 'string' ? { label, reply } : { label };
+    void sendInboxAnswer(project, item, command, words, answerId, atOnce ? 0 : UNDO_MS);
   }
   sending = false;
   follow();
@@ -168,10 +170,8 @@ export function undoInInboxRun(): void {
   );
 }
 
-onPageSent(({ machineId, pageId, state }) => {
+onPageSent(({ pageId, state }) => {
   if (inboxRun() === null) return;
   if (state === 'onItsWay') change((run) => run.pageSent(pageId));
   else if (state === 'notSent') change((run) => run.pageNotSent(pageId));
-  // The list learns of it from its chat, which gxserver looks at again only when it is asked to.
-  if (state !== 'onItsWay') void refreshInbox(machineId, true);
 });

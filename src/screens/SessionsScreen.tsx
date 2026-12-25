@@ -10,6 +10,7 @@ import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { CountBadge } from '../components/common/CountBadge';
 import { setNewChatOpener } from './sessions-screen/newChatOpener';
 import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
+import { prefetchCoordinatorDetails } from '../coordinators/coordinatorCache';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
   agentSpaceOfProject,
@@ -141,13 +142,11 @@ import { expandedGroupBackground, inkWash, sidebarInk } from '../components/sess
 import SessionSearchSheet, { type ProjectHistoryScope } from '../components/sessions/SessionSearchSheet';
 import DrawerBlockView, { type DrawerBlockActions } from './sessions-screen/DrawerBlockView';
 import { useGbots } from './sessions-screen/use-gbots';
+import { useSearchTargets } from './sessions-screen/use-search-targets';
 import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../contract/gbots';
 import GbotsList from '../components/sessions/GbotsList';
 import { GbotsMainCard, GbotsMainPill, useGbotsMain } from '../components/sessions/GbotsMainCard';
 import SessionRow from '../components/sessions/SessionRow';
-import { openComputerFile } from '../docs/openComputerFile';
-import { openProjectFile } from '../files/openProjectFile';
-import { failureMessage } from '../files/request';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
@@ -160,7 +159,6 @@ import {
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
-  DocsCopy,
   DuoChromeCopy,
   NewSessionCopy,
   PanesCopy,
@@ -1106,8 +1104,16 @@ export default function SessionsScreen({ navigation }: Props) {
     launchAgent,
     resolvePrimaryAgent,
     runCreationFlow: (target, command, message) => runCreationFlow(target, command, message),
-    openSessionMenu: (target, item) =>
-      setOverlay({ kind: 'sessionMenu', ctx: { machine: target, item }, menuPath: [] }),
+    openSessionMenu: (target, item) => {
+      if (item.session.isCoordinator || item.session.isChief) {
+        prefetchCoordinatorDetails(target, {
+          projectId: item.session.projectId,
+          sessionId: item.session.sessionId,
+          globalRef: item.session.globalRef,
+        });
+      }
+      setOverlay({ kind: 'sessionMenu', ctx: { machine: target, item }, menuPath: [] });
+    },
     openProjectMenu: (target, header) =>
       setOverlay({ kind: 'projectMenu', ctx: { machine: target, header }, menuPath: [] }),
     notify: (title, message) => setTransientStatus(message, { title }),
@@ -1465,6 +1471,20 @@ export default function SessionsScreen({ navigation }: Props) {
     setTransientStatus,
     showVoice,
   });
+  /** What a row of the search opens when it is no chat. */
+  const { openTarget: openSearchTarget, onSearchDismissed } = useSearchTargets({
+    navigation,
+    machineById,
+    shownMachineId: machine?.id ?? null,
+    selectMachine,
+    selectWorkspace,
+    setOverlay,
+    restoreRecentProject: actions.restoreRecentProject,
+    openBot: gbots.openFoundBot,
+    showNotice,
+    clearLastingNotice: () => setNotice((current) => (current?.lasting === true ? null : current)),
+    closeSearch: () => setSessionSearch(null),
+  });
   const gbotsModel = useMemo(
     () =>
       machine === null || gbotsSummary === null || !gbotsShown
@@ -1509,6 +1529,13 @@ export default function SessionsScreen({ navigation }: Props) {
       withMachine(
         machineId,
         (target) => {
+          if (item.session.isCoordinator || item.session.isChief) {
+            prefetchCoordinatorDetails(target, {
+              projectId: item.session.projectId,
+              sessionId: item.session.sessionId,
+              globalRef: item.session.globalRef,
+            });
+          }
           const sessionOptions = () =>
             setOverlay({ kind: 'sessionMenu', ctx: { machine: target, item }, menuPath: [] });
           // Chief of Staff's row starts with its own New Chat and Change Agent (CDXC:Chief 2026-11-08 in contract/chief.ts).
@@ -2426,14 +2453,14 @@ export default function SessionsScreen({ navigation }: Props) {
         visible={sessionSearch !== null}
         machines={machines}
         projectHistory={sessionSearch?.kind === 'projectHistory' ? sessionSearch.scope : null}
-        onOpen={(target, session, chatSearchQuery) => {
+        onOpen={(target, session, chatSearch) => {
           setSessionSearch(null);
           // A result can come from another computer; show that computer's list, as if the row had been tapped there.
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, session.sessionId);
-          void attach(target, session, chatSearchQuery ? { chatSearchQuery } : undefined);
+          void attach(target, session, { chatSearch });
         }}
-        onRestore={async (target, closed, chatSearchQuery) => {
+        onRestore={async (target, closed, chatSearch) => {
           // A failure here stays in the search panel, which shows it under the field.
           const restored = await restoreClosedSession(target, closed);
           await refreshMachine(target);
@@ -2444,30 +2471,13 @@ export default function SessionsScreen({ navigation }: Props) {
             target,
             restored.sessionId,
             undefined,
-            chatSearchQuery ? { chatSearchQuery, projectId: restored.projectId } : undefined,
+            chatSearch !== null ? { chatSearch, projectId: restored.projectId } : undefined,
           ).catch((error: unknown) => {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
         }}
-        onOpenFile={(file) => {
-          setSessionSearch(null);
-          if (file.entryPath === null) {
-            // In one of the project's extra folders, which Files does not list: opened as a chat link to it is.
-            openComputerFile(navigation, file.machineId, file.path, {
-              projectId: file.projectId,
-              notify: (message, error, title) =>
-                showNotice({ message, error, ...(title !== undefined ? { title } : {}) }),
-            });
-            return;
-          }
-          // Its size and its page link come from the computer first, so the tap is answered meanwhile.
-          showNotice({ message: DocsCopy.opening, error: false, lasting: true });
-          void openProjectFile(navigation, { ...file, entryPath: file.entryPath, size: null }).then(
-            () => setNotice((current) => (current?.lasting === true ? null : current)),
-            (error: unknown) =>
-              showNotice({ title: DocsCopy.openFailed, message: failureMessage(error), error: true }),
-          );
-        }}
+        onOpenTarget={openSearchTarget}
+        onDismissed={onSearchDismissed}
         onClose={() => setSessionSearch(null)}
       />
 

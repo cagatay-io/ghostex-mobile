@@ -461,8 +461,6 @@ export const ContextMenuCopy = localized({
 /** Session search (the Sessions header's search button), worded as the desktop's Sessions search. */
 export const SessionSearchCopy = localized({
   buttonLabel: 'Search sessions',
-  placeholder: 'Search sessions, messages and files...',
-  filesHeading: 'Files',
   close: 'Close search',
   clear: 'Clear search',
   nothingFound: (words: string) => t('Nothing has the words “{words}”').replace('{words}', () => words),
@@ -472,7 +470,6 @@ export const SessionSearchCopy = localized({
   noClosedTitle: 'No closed sessions yet',
   closedFailedTitle: "Closed sessions didn't load",
   unknownDay: 'Unknown day',
-  closedLabel: 'closed',
   loadingClosed: 'Loading closed sessions...',
   closedUnavailable: (computers: string) => `Closed sessions could not be loaded from ${computers}.`,
   restoring: 'Restoring...',
@@ -2068,6 +2065,18 @@ export const AccountsCopy = localized({
   antigravityOneAccount:
     "Antigravity works with one account per computer: the one signed in on that computer. Using Antigravity regularly in Ghostex is safe as per the latest Google policy (1 December 2026). Switching between several accounts on one computer isn't recommended, since it can get an account banned. To use another account, sign it in on another computer and run a coordinator's threads there.",
   reconnect: 'Reconnect',
+  signInAgain: 'Sign in again',
+  /** "Sign-in ends 21 Jan", or how many days are left in its last week; '' when the day is not known. */
+  signInEnds: (at: string, soon: boolean, nowMs: number) => {
+    const ends = Date.parse(at);
+    if (Number.isNaN(ends)) return '';
+    if (!soon) {
+      return `Sign-in ends ${new Date(ends).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+    }
+    const days = Math.floor((ends - nowMs) / 86_400_000);
+    if (days < 1) return 'Sign-in ends within a day';
+    return days === 1 ? 'Sign-in ends in 1 day' : `Sign-in ends in ${days} days`;
+  },
   turnedOff: 'Turned off',
   needsSignIn: 'Sign in needed',
   signingInOn: (computer: string) => `Signing in on ${computer}`,
@@ -2358,7 +2367,11 @@ export const InboxCopy = localized({
   /** Catch up's parts (`inbox/run.ts`). */
   part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
   /** What an item is, over its title in Catch up. */
+  /** A secret request's own buttons (`screens/inbox/SecretFoot.tsx`). */
+  decline: 'Decline',
+  savePrivately: 'Save privately',
   kinds: {
+    secret: 'Secret request',
     approval: 'Approval',
     todo: 'To-do',
     blocked: 'Blocked',
@@ -2411,6 +2424,13 @@ export const InboxCopy = localized({
   undo: 'Undo',
   tooLate: 'Too late to undo',
   answerNotSent: 'Your answer was not sent',
+  /** Why an answer was not sent, once its item is back with it. */
+  notReached: 'The computer couldn’t be reached.',
+  /** On an item that is back because its answer did not go through: the answer, and why. */
+  notSent: (answer: string, why: string) => `Not sent: “${answer}”. ${why}`,
+  /** On an item whose Live page is back with what was typed on it. */
+  pageNotSent: (why: string) => `Your answers were not sent, and are kept on the page. ${why}`,
+  changeNotSent: (why: string) => `Your request for a change was not sent, and is kept on the page. ${why}`,
   choiceNotSaved: 'Your choice was not saved',
   unreachable: 'This computer can’t be reached now.',
   offline: (computers: readonly string[]) =>

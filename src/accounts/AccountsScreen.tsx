@@ -1219,6 +1219,12 @@ function AccountRow({
       ? account.details.map((entry) => `${entry.label} ${entry.value}`).join(' · ')
       : '';
   const shownUsageError = useWasmMaskedText(account.usageError);
+  const signInLabel = account.usageOnly
+    ? AccountsCopy.signIn
+    : account.signInEndsSoon
+      ? AccountsCopy.signInAgain
+      : AccountsCopy.reconnect;
+  const signInEnds = AccountsCopy.signInEnds(account.signInEndsAt, account.signInEndsSoon, Date.now());
   return (
     <View style={styles.account}>
       <View style={styles.nameLine}>
@@ -1233,17 +1239,18 @@ function AccountRow({
         <Text style={styles.email} numberOfLines={1}>
           {subtitle}
         </Text>
-        {account.needsSignIn && (!account.usageOnly || account.signInFromPhone) && onReconnect !== null ? (
+        {(account.signInEndsSoon || (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
+        onReconnect !== null ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${displayName} ${account.usageOnly ? AccountsCopy.signIn : AccountsCopy.reconnect}`}
+            accessibilityLabel={`${displayName} ${signInLabel}`}
             disabled={busy}
             hitSlop={8}
             onPress={onReconnect}
             style={busy ? styles.dim : null}
           >
             <Text style={busy ? [styles.action, styles.muted] : styles.action}>
-              {account.usageOnly ? AccountsCopy.signIn : AccountsCopy.reconnect}
+              {signInLabel}
             </Text>
           </Pressable>
         ) : null}
@@ -1268,6 +1275,9 @@ function AccountRow({
             <Text style={styles.neutralLabel}>Manage</Text>
           </Pressable>
         </View>
+      ) : null}
+      {signInEnds.length > 0 ? (
+        <Text style={account.signInEndsSoon ? [styles.paragraph, styles.endsSoon] : styles.paragraph}>{signInEnds}</Text>
       ) : null}
       {account.disabled ? (
         <Text style={styles.paragraph}>
@@ -1520,6 +1530,7 @@ const createStyles = (appearance: Appearance) =>
     strong: { color: appearance.foreground, fontSize: 14, fontWeight: '600' },
     body: { color: appearance.foreground, fontSize: 13, lineHeight: 18 },
     paragraph: { color: appearance.muted, fontSize: 13, lineHeight: 18 },
+    endsSoon: { color: appearance.foreground },
     account: { gap: 10, padding: 12, borderRadius: GhostexRadii.section, backgroundColor: appearance.card },
     sectionHeading: { color: appearance.muted, fontSize: 12, fontWeight: '600', paddingLeft: 4, marginTop: 4 },
     nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
