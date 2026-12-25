@@ -16,6 +16,7 @@ import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useAttentionFeedStore } from '../notifications/feedStore';
+import { giveOwnerAnswer, ownerAnswer } from './approvals';
 import { onInboxChanged } from './inboxChanges';
 import {
   inboxItemKey,
@@ -192,6 +193,23 @@ export async function sendInboxAnswer(
   const key = inboxItemKey(machineId, item);
   useInboxStore.setState({ returned: null });
   setLeaving(key, true);
+  const own = ownerAnswer(command);
+  if (own !== null) {
+    const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
+    let refused: string | null = InboxCopy.unreachable;
+    try {
+      if (machine !== undefined && 'approval' in item && item.approval !== null) {
+        await giveOwnerAnswer(machine, item.approval, own);
+        refused = null;
+      }
+    } catch (failure) {
+      refused = failure instanceof Error ? failure.message : String(failure);
+    }
+    await refreshInbox(machineId, true);
+    setLeaving(key, false);
+    if (refused !== null) showToast(refused, { error: true, title: InboxCopy.answerNotSent });
+    return refused === null;
+  }
   const taken = await update(
     machineId,
     {
@@ -222,14 +240,15 @@ export async function takeBackInboxAnswer(
   await update(machineId, { op: 'undo', answerId }, InboxCopy.tooLate);
 }
 
-/** Runs an item's own command; with `undo` words the answer can be taken back for a moment. */
+/** Runs an item's own command; with `words` the answer can be taken back for a moment. */
 export async function answerInboxItem(
   project: InboxProject,
   item: InboxItem | InboxSnoozed,
   command: unknown,
-  undo: string | null,
+  words: string | null,
 ): Promise<void> {
   const { machineId } = project;
+  const undo = ownerAnswer(command) === null ? words : null;
   if (useInboxStore.getState().leaving.has(inboxItemKey(machineId, item))) return;
   const answerId = randomUuid();
   const toast =
