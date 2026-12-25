@@ -36,7 +36,6 @@ import {
   pinMutation,
   tagMutation,
 } from '../../sessions/sessionCommands';
-import type { MoveQuestion } from '../../chat/native/chatMove';
 import type { MachineRecord } from '../../machines/store';
 import type { ExportedTranscript } from '../terminal-screen/session-lookups';
 import { isRunningSession } from './sidebar-menus';
@@ -77,14 +76,6 @@ export type Overlay =
   | { kind: 'sessionLinks'; ctx: SessionContext }
   /** Move to Project's project sheet, for a chat in No project (./move-to-project.ts). */
   | { kind: 'moveToProject'; ctx: SessionContext }
-  /** What that move asks before it goes. */
-  | {
-      kind: 'confirmProjectMove';
-      machine: MachineRecord;
-      chat: { projectId: string; sessionId: string };
-      to: string;
-      question: MoveQuestion;
-    }
   /** An orchestrator's Goal & Instructions or Memory editor (./CoordinatorDetailsSheet.tsx). */
   | { kind: 'coordinatorDetails'; ctx: SessionContext; mode: 'goal' | 'memory' }
   /** An orchestrator's playbook, read-only (./CoordinatorPlaybookSheet.tsx). */
