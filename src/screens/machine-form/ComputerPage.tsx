@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { maskHost } from '../../broadcast/mask';
 import { Masked } from '../../broadcast/Masked';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { useScrollToBarEdges } from '../../components/common/verticalBar/VerticalBarArea';
 import { ChevronRightGlyph } from '../../components/onboarding/SetupIcons';
@@ -591,12 +592,7 @@ function ComputerPageBody({
                     )}
                   </Text>
                 </View>
-                <Switch
-                  value={requirePresence}
-                  onValueChange={changeRequirePresence}
-                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                  thumbColor={appearance.foreground}
-                />
+                <AppSwitch value={requirePresence} onValueChange={changeRequirePresence} />
               </SwitchRow>
             ) : null}
           </View>
@@ -620,12 +616,7 @@ function ComputerPageBody({
                     {neverStopError !== null ? <Masked text={neverStopError} /> : copy.neverStop.detail}
                   </Text>
                 </View>
-                <Switch
-                  value={neverStop}
-                  onValueChange={changeNeverStop}
-                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                  thumbColor={appearance.foreground}
-                />
+                <AppSwitch value={neverStop} onValueChange={changeNeverStop} />
               </SwitchRow>
             </View>
           </>

@@ -13,15 +13,15 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Masked } from '../../broadcast/Masked';
 import { chatMachineLink } from '../../chat/rust/machine-link';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { ComputerPageCopy } from '../../copy/machines';
 import type { MachineRecord } from '../../machines/store';
 import { settingsKnownBy } from '../../settings/computerVersion';
-import { useAppearance } from '../../theme/useAppearance';
 import { useFormStyles } from './styles';
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -53,7 +53,6 @@ async function readValues(machine: MachineRecord): Promise<Values> {
 }
 
 export default function ComputerPowerSection({ machine, reachable }: { machine: MachineRecord; reachable: boolean }) {
-  const appearance = useAppearance();
   const formStyles = useFormStyles();
   const copy = ComputerPageCopy.power;
   const [values, setValues] = useState<Values>({});
@@ -127,12 +126,7 @@ export default function ComputerPowerSection({ machine, reachable }: { machine: 
                   <Text style={formStyles.rowDetail}>{row.detail}</Text>
                 ) : null}
               </View>
-              <Switch
-                value={value}
-                onValueChange={(on) => change(key, on)}
-                trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                thumbColor={appearance.foreground}
-              />
+              <AppSwitch value={value} onValueChange={(on) => change(key, on)} />
             </SwitchRow>
           );
         })}

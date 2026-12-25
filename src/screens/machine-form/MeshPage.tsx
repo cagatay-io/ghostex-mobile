@@ -6,10 +6,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Masked } from '../../broadcast/Masked';
 import { NoticeCard } from '../../components/common/NoticeCard';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
 import { MeshCopy, meshRefusal } from '../../copy/mesh';
@@ -23,7 +24,6 @@ import {
   type MeshRequest,
   type MeshView,
 } from '../../security/meshRequests';
-import { useAppearance } from '../../theme/useAppearance';
 import { useFormStyles } from './styles';
 
 const REFRESH_MS = 3_000;
@@ -63,7 +63,6 @@ function outcome(request: MeshRequest | null): Failure | null {
 }
 
 export default function MeshPage({ machine }: { machine: MachineRecord }) {
-  const appearance = useAppearance();
   const formStyles = useFormStyles();
   const isFocused = useIsFocused();
   const [view, setView] = useState<MeshView | null>(null);
@@ -224,13 +223,7 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
         style={[formStyles.row, first ? formStyles.rowFirst : null]}
       >
         <RowText name={name} detail={state(computer)} />
-        <Switch
-          value={computer.on}
-          onValueChange={change}
-          disabled={locked}
-          trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-          thumbColor={appearance.foreground}
-        />
+        <AppSwitch value={computer.on} onValueChange={change} disabled={locked} />
       </SwitchRow>
     );
   };
