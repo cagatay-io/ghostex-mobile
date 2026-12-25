@@ -97,56 +97,61 @@ export default function NoticeToast({
   const action = shown.action;
   const kind: ToastKind = shown.kind ?? (shown.error ? 'error' : 'success');
   return (
-    <Animated.View
-      pointerEvents={action === undefined ? 'none' : 'box-none'}
-      style={[styles.toastRow, { bottom, opacity }]}
-      accessible={shown.announce === true ? true : undefined}
-      accessibilityRole={shown.announce === true ? 'alert' : undefined}
-      accessibilityLiveRegion="polite"
-    >
-      <View style={[styles.toast, toastShadow(appearance.light)]}>
-        <View style={[styles.dot, { backgroundColor: toastDotColor(kind, appearance.light) }]} />
-        <View style={styles.toastCopy}>
-          {shown.title !== undefined ? (
-            <Text style={styles.toastTitle} numberOfLines={1}>
-              {shownTitle}
-            </Text>
-          ) : null}
-          <Text
-            style={shown.title === undefined ? styles.toastTitle : styles.toastText}
-            numberOfLines={shown.title === undefined ? 2 : 3}
-          >
-            {shownMessage}
-          </Text>
-        </View>
-        {action !== undefined ? (
-          <>
-            <View style={styles.actionCell}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={action.onPress}
-                hitSlop={6}
-                style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
-              >
-                <Text style={styles.actionText}>{action.label}</Text>
-              </Pressable>
-            </View>
-            {onDismiss !== undefined ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onDismiss} hitSlop={10}>
-                <Text style={styles.closeText}>✕</Text>
-              </Pressable>
+    // The row moves with the keyboard and the view in it fades: when both were one view, the keyboard's layout animation
+    // (keyboardMotion.ts) put the opacity back to 0 as it moved, and the notice stayed invisible.
+    <View pointerEvents="box-none" style={[styles.toastRow, { bottom }]}>
+      <Animated.View
+        pointerEvents={action === undefined ? 'none' : 'box-none'}
+        style={[styles.fade, { opacity }]}
+        accessible={shown.announce === true ? true : undefined}
+        accessibilityRole={shown.announce === true ? 'alert' : undefined}
+        accessibilityLiveRegion="polite"
+      >
+        <View style={[styles.toast, toastShadow(appearance.light)]}>
+          <View style={[styles.dot, { backgroundColor: toastDotColor(kind, appearance.light) }]} />
+          <View style={styles.toastCopy}>
+            {shown.title !== undefined ? (
+              <Text style={styles.toastTitle} numberOfLines={1}>
+                {shownTitle}
+              </Text>
             ) : null}
-          </>
-        ) : null}
-      </View>
-    </Animated.View>
+            <Text
+              style={shown.title === undefined ? styles.toastTitle : styles.toastText}
+              numberOfLines={shown.title === undefined ? 2 : 3}
+            >
+              {shownMessage}
+            </Text>
+          </View>
+          {action !== undefined ? (
+            <>
+              <View style={styles.actionCell}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={action.onPress}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
+                >
+                  <Text style={styles.actionText}>{action.label}</Text>
+                </Pressable>
+              </View>
+              {onDismiss !== undefined ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onDismiss} hitSlop={10}>
+                  <Text style={styles.closeText}>✕</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : null}
+        </View>
+      </Animated.View>
+    </View>
   );
 }
 
 const createStyles = (appearance: Appearance) => {
   const colors = toastCardColors(appearance.light);
   return StyleSheet.create({
-    toastRow: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+    toastRow: { position: 'absolute', left: 16, right: 16 },
+    fade: { alignItems: 'center' },
     toast: {
       maxWidth: 420,
       borderWidth: 1,

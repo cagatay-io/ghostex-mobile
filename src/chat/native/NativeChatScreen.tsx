@@ -1594,13 +1594,16 @@ function useChatViewRequests(
               // The where pill's project or computer list (chatMove.ts). The core says why when it did not go.
               const go = chatMoveRequest(request.params);
               if (go === null) return;
-              void moveChat(machine, { projectId, sessionId }, go).catch((error: unknown) =>
-                chat.dispatch({
-                  type: 'wherePill',
-                  do: 'moveStopped',
-                  code: error instanceof ChatMoveStopped ? error.code : '',
-                  message: error instanceof Error ? error.message : '',
-                } as unknown as UserAction),
+              void moveChat(machine, { projectId, sessionId }, go).then(
+                () => chat.dispatch({ type: 'wherePill', do: 'moved' } as unknown as UserAction),
+                (error: unknown) =>
+                  chat.dispatch({
+                    type: 'wherePill',
+                    do: 'moveStopped',
+                    code: error instanceof ChatMoveStopped ? error.code : '',
+                    message: error instanceof Error ? error.message : '',
+                    question: error instanceof ChatMoveStopped ? error.question : null,
+                  } as unknown as UserAction),
               );
             }
             return;
