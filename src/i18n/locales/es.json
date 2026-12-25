@@ -3980,5 +3980,17 @@
  "Your mesh just changed. Check it and ask again.": "Tu mesh acaba de cambiar. Revísalo y vuelve a pedirlo.",
  "{count} computers": "{count} equipos",
  "{name} is in your mesh now.": "{name} ya está en tu mesh.",
- "{name} is no longer in your mesh.": "{name} ya no está en tu mesh."
+ "{name} is no longer in your mesh.": "{name} ya no está en tu mesh.",
+ "{agent} was busy. Ghostex tried again once.": "{agent} estaba ocupado. Ghostex lo volvió a intentar una vez.",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} estaba ocupado. Ghostex lo volvió a intentar {count} veces.",
+ "{agent} couldn't be reached. Ghostex tried again once.": "No se pudo conectar con {agent}. Ghostex lo volvió a intentar una vez.",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "No se pudo conectar con {agent}. Ghostex lo volvió a intentar {count} veces.",
+ "The connection to {agent} dropped. Ghostex tried again once.": "Se cortó la conexión con {agent}. Ghostex lo volvió a intentar una vez.",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "Se cortó la conexión con {agent}. Ghostex lo volvió a intentar {count} veces.",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "La respuesta de {agent} dejó de llegar. Ghostex lo volvió a intentar una vez.",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "La respuesta de {agent} dejó de llegar. Ghostex lo volvió a intentar {count} veces.",
+ "{agent}'s service had a problem. Ghostex tried again once.": "El servicio de {agent} tuvo un problema. Ghostex lo volvió a intentar una vez.",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "El servicio de {agent} tuvo un problema. Ghostex lo volvió a intentar {count} veces.",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} no pudo responder. Ghostex lo volvió a intentar una vez.",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} no pudo responder. Ghostex lo volvió a intentar {count} veces."
 }

@@ -3981,5 +3981,17 @@
  "Your mesh just changed. Check it and ask again.": "你的 mesh 网络刚刚发生了更改。请查看后重新请求。",
  "{count} computers": "{count} 台电脑",
  "{name} is in your mesh now.": "{name} 现在已在你的 mesh 网络中。",
- "{name} is no longer in your mesh.": "{name} 已不在你的 mesh 网络中。"
+ "{name} is no longer in your mesh.": "{name} 已不在你的 mesh 网络中。",
+ "{agent} was busy. Ghostex tried again once.": "{agent} 当时繁忙。Ghostex 重试了 1 次。",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} 当时繁忙。Ghostex 重试了 {count} 次。",
+ "{agent} couldn't be reached. Ghostex tried again once.": "无法连接到 {agent}。Ghostex 重试了 1 次。",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "无法连接到 {agent}。Ghostex 重试了 {count} 次。",
+ "The connection to {agent} dropped. Ghostex tried again once.": "与 {agent} 的连接中断。Ghostex 重试了 1 次。",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "与 {agent} 的连接中断。Ghostex 重试了 {count} 次。",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "{agent} 的回复中途停止。Ghostex 重试了 1 次。",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "{agent} 的回复中途停止。Ghostex 重试了 {count} 次。",
+ "{agent}'s service had a problem. Ghostex tried again once.": "{agent} 的服务出现问题。Ghostex 重试了 1 次。",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} 的服务出现问题。Ghostex 重试了 {count} 次。",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} 无法回答。Ghostex 重试了 1 次。",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} 无法回答。Ghostex 重试了 {count} 次。"
 }

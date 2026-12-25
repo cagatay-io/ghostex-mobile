@@ -3981,5 +3981,17 @@
  "Your mesh just changed. Check it and ask again.": "Mesh ağınız az önce değişti. Bakıp yeniden isteyin.",
  "{count} computers": "{count} bilgisayar",
  "{name} is in your mesh now.": "{name} artık mesh ağınızda.",
- "{name} is no longer in your mesh.": "{name} artık mesh ağınızda değil."
+ "{name} is no longer in your mesh.": "{name} artık mesh ağınızda değil.",
+ "{agent} was busy. Ghostex tried again once.": "{agent} meşguldü. Ghostex bir kez daha denedi.",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} meşguldü. Ghostex {count} kez daha denedi.",
+ "{agent} couldn't be reached. Ghostex tried again once.": "{agent} ile bağlantı kurulamadı. Ghostex bir kez daha denedi.",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "{agent} ile bağlantı kurulamadı. Ghostex {count} kez daha denedi.",
+ "The connection to {agent} dropped. Ghostex tried again once.": "{agent} bağlantısı kesildi. Ghostex bir kez daha denedi.",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "{agent} bağlantısı kesildi. Ghostex {count} kez daha denedi.",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "{agent} yanıtı yarıda kaldı. Ghostex bir kez daha denedi.",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "{agent} yanıtı yarıda kaldı. Ghostex {count} kez daha denedi.",
+ "{agent}'s service had a problem. Ghostex tried again once.": "{agent} hizmetinde bir sorun oluştu. Ghostex bir kez daha denedi.",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} hizmetinde bir sorun oluştu. Ghostex {count} kez daha denedi.",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} yanıt veremedi. Ghostex bir kez daha denedi.",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} yanıt veremedi. Ghostex {count} kez daha denedi."
 }

@@ -3978,5 +3978,17 @@
  "Your mesh just changed. Check it and ask again.": "Votre mesh vient de changer. Vérifiez-le et refaites la demande.",
  "{count} computers": "{count} ordinateurs",
  "{name} is in your mesh now.": "{name} est maintenant dans votre mesh.",
- "{name} is no longer in your mesh.": "{name} n’est plus dans votre mesh."
+ "{name} is no longer in your mesh.": "{name} n’est plus dans votre mesh.",
+ "{agent} was busy. Ghostex tried again once.": "{agent} était occupé. Ghostex a réessayé une fois.",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} était occupé. Ghostex a réessayé {count} fois.",
+ "{agent} couldn't be reached. Ghostex tried again once.": "Impossible de joindre {agent}. Ghostex a réessayé une fois.",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "Impossible de joindre {agent}. Ghostex a réessayé {count} fois.",
+ "The connection to {agent} dropped. Ghostex tried again once.": "La connexion avec {agent} a été coupée. Ghostex a réessayé une fois.",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "La connexion avec {agent} a été coupée. Ghostex a réessayé {count} fois.",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "La réponse de {agent} s'est interrompue. Ghostex a réessayé une fois.",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "La réponse de {agent} s'est interrompue. Ghostex a réessayé {count} fois.",
+ "{agent}'s service had a problem. Ghostex tried again once.": "Le service de {agent} a eu un problème. Ghostex a réessayé une fois.",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "Le service de {agent} a eu un problème. Ghostex a réessayé {count} fois.",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} n'a pas pu répondre. Ghostex a réessayé une fois.",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} n'a pas pu répondre. Ghostex a réessayé {count} fois."
 }
