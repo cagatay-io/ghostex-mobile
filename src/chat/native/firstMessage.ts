@@ -4,12 +4,89 @@
  */
 
 import { acquireRustChatHost } from '../rust/host';
-import type { RustChatTarget } from '../rust/host';
+import type { RustChatHost, RustChatTarget } from '../rust/host';
+import { useStartingChats } from './startingChats';
+
+/**
+ * The new chat whose starting screen still had the keyboard as the chat took its place, until its box takes it over.
+ *
+ * CDXC:SessionChat 2026-12-26 WHY:
+ * The starting screen's field asks for the keyboard and goes with that screen, and nothing gave the focus to the chat's
+ * own box. On Android the keyboard stayed (or only came up then) with no field behind it, so everything typed was lost
+ * until a tap on the box; on the iPhone it closed under the typing.
+ */
+let typingIn: string | null = null;
+
+const chatKey = (machineId: string, sessionId: string): string => JSON.stringify([machineId, sessionId]);
+
+/** The starting screen's field was being typed in: this chat's box goes on with the keyboard once it is there. */
+export function handOverTyping(machineId: string, sessionId: string): void {
+  typingIn = chatKey(machineId, sessionId);
+}
+
+/** Whether this chat's box takes the keyboard over; answers yes once. */
+export function takeOverTyping(machineId: string, sessionId: string): boolean {
+  if (typingIn !== chatKey(machineId, sessionId)) return false;
+  typingIn = null;
+  return true;
+}
 
 /** How long the chat may take to be ready for text. */
 const READY_WAIT_MS = 60_000;
 /** Kept open after the hand-over, so the draft or the message reaches the computer with no screen on the chat. */
 const SETTLE_MS = 20_000;
+/** How long a starting screen that is being typed in waits for its chat before it makes way anyway. */
+const TYPING_WAIT_MS = 10_000;
+/** No key for this long is a pause in the typing, longer than the one between two words. */
+const TYPING_PAUSE_MS = 1_500;
+
+/**
+ * Tells once the chat takes text and the typing in its starting screen pauses or was sent; with null when the chat was
+ * not ready in time.
+ *
+ * CDXC:SessionChat 2026-12-26 WHY:
+ * What was typed before the chat existed must be in its box before that box shows and takes the keyboard. Put in while
+ * the person types, it was lost: a field that is being typed in keeps its own text over the one it is given. And keys
+ * pressed while one screen takes the other's place reach neither field, so the change waits for a pause.
+ */
+export function whenChatTakesText(
+  target: RustChatTarget,
+  startingId: string,
+  tell: (host: RustChatHost | null) => void,
+): void {
+  const { host, release } = acquireRustChatHost(target);
+  const ready = (): boolean => host.getState()?.composer?.ready === true;
+  let typedAt = Date.now();
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  let done = false;
+  const finish = (): void => {
+    if (done) return;
+    done = true;
+    clearTimeout(late);
+    clearTimeout(pause);
+    unsubscribe();
+    unsubscribeTyping();
+    tell(ready() ? host : null);
+    setTimeout(release, SETTLE_MS);
+  };
+  const attempt = (): void => {
+    if (done || !ready()) return;
+    clearTimeout(pause);
+    const sent = useStartingChats.getState().chats[startingId]?.sending === true;
+    const left = sent ? 0 : typedAt + TYPING_PAUSE_MS - Date.now();
+    if (left > 0) pause = setTimeout(attempt, left);
+    else finish();
+  };
+  const unsubscribe = host.subscribe(attempt);
+  const unsubscribeTyping = useStartingChats.subscribe((now, before) => {
+    if (now.chats[startingId]?.text !== before.chats[startingId]?.text) typedAt = Date.now();
+    attempt();
+  });
+  const late = setTimeout(() => {
+    if (!ready()) finish();
+  }, TYPING_WAIT_MS);
+  attempt();
+}
 
 /** `onLate` is told when the chat was not ready in time, so the text can be offered again. */
 export function handOverFirstMessage(
