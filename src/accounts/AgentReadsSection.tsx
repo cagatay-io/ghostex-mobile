@@ -15,11 +15,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { Masked } from '../broadcast/Masked';
+import { AppSwitch } from '../components/common/AppSwitch';
 import { SwitchRow } from '../components/common/SwitchRow';
 import { AgentReadsCopy } from '../copy';
 import { pairingDeviceName } from '../machines/pairing';
@@ -198,18 +199,9 @@ export function AgentReadsSection({
           <Text style={styles.title}>{AgentReadsCopy.outsideChatsTitle}</Text>
           <Text style={styles.paragraph}>{AgentReadsCopy.outsideChatsLine}</Text>
         </View>
-        <Switch
+        <AppSwitch
           value={values.readChatsOutsideGhostex}
           onValueChange={(next) => change({ readChatsOutsideGhostex: next }, { readChatsOutsideGhostex: next })}
-          trackColor={{ false: appearance.control, true: appearance.accent }}
-          thumbColor={
-            values.readChatsOutsideGhostex
-              ? appearance.light
-                ? '#ffffff'
-                : appearance.foreground
-              : appearance.controlThumb
-          }
-          ios_backgroundColor={appearance.control}
         />
       </SwitchRow>
       {saveError !== null ? (

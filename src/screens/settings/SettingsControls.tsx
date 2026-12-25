@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -24,6 +23,7 @@ import { Glyph } from '../../chat/native/cards/icons';
 import ActionSheet from '../../components/common/ActionSheet';
 import { NoticeCard, type NoticeAction } from '../../components/common/NoticeCard';
 import Chevron from '../../components/common/Chevron';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow, type SwitchRowAccessibility } from '../../components/common/SwitchRow';
 import SteppedSlider from '../../components/common/SteppedSlider';
 import { FoldListFrame } from '../../components/common/foldGap';
@@ -845,7 +845,6 @@ function ToggleRowBody({
 }: Omit<ToggleRowProps, 'card'>) {
   const { button, sheet, action } = useRowHelp(label, help);
   const styles = useSettingsStyles();
-  const appearance = useAppearance();
   const row = useRowStyle();
   const { info } = useRowFrame();
   return (
@@ -861,13 +860,7 @@ function ToggleRowBody({
         {icon}
         <RowLabel label={label} help={button} dependent={dependent} detail={detail} />
         {info}
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          trackColor={{ false: appearance.control, true: appearance.accent }}
-          thumbColor={value ? (appearance.light ? '#ffffff' : appearance.foreground) : appearance.controlThumb}
-          ios_backgroundColor={appearance.control}
-        />
+        <AppSwitch value={value} onValueChange={onValueChange} />
       </SwitchRow>
       {sheet}
     </SettingsSearchAnchor>

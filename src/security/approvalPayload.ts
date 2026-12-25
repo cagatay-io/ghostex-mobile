@@ -5,6 +5,12 @@
  * `signing_payload_is_line_based_and_stable`, so the two can't drift apart.
  */
 
+/**
+ * A phone asking to change the owner's mesh: only a computer answers it, so this phone's Approvals page and cards
+ * leave it out (CDXC:RemotePairing 2026-12-25 DECISION in meshRequests.ts).
+ */
+export const MESH_CHANGE = 'meshChange';
+
 export type ApprovalRequester = {
   kind: string;
   label: string;
