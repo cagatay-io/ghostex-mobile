@@ -145,12 +145,32 @@ export function renameSessionCommand(sessionId: string, title: string, projectId
   );
 }
 
-/** Rename Project: `ghostex rename-project --project-id <id> --new-name=<name> --json` (its name in Ghostex only). */
+/** Edit Project's name: `ghostex rename-project --project-id <id> --new-name=<name> --json` (its name in Ghostex only). */
 export function renameProjectCommand(projectId: string, name: string): string {
   return (
     `ghostex rename-project --project-id ${shellQuote(requireId(projectId, 'project id'))}` +
     ` --new-name=${shellQuote(requireId(name, 'project name'))} --json`
   );
+}
+
+/** The icon chosen in Edit Project; `color` is "#rrggbb", or "" for the letter's own colour. */
+export type ProjectIconChoice =
+  | { kind: 'automatic' }
+  | { kind: 'letter'; color: string }
+  | { kind: 'tabler'; icon: string; color: string }
+  | { kind: 'image'; dataUrl: string };
+
+/**
+ * `ghostex project-icon --project-id <id> [automatic|letter|<icon>] [--color=<hex>] [--picture=<data URL>] --json`.
+ * With no choice it looks for the project's logo again and answers `{source, discoveredIconDataUrl}`.
+ */
+export function projectIconCommand(projectId: string, choice: ProjectIconChoice | null): string {
+  const project = `ghostex project-icon --project-id ${shellQuote(requireId(projectId, 'project id'))}`;
+  if (choice === null) return `${project} --json`;
+  if (choice.kind === 'image') return `${project} --picture=${shellQuote(choice.dataUrl)} --json`;
+  const icon = choice.kind === 'tabler' ? choice.icon : choice.kind;
+  const color = choice.kind === 'automatic' || choice.color.length === 0 ? '' : ` --color=${shellQuote(choice.color)}`;
+  return `${project} ${shellQuote(icon)}${color} --json`;
 }
 
 /**

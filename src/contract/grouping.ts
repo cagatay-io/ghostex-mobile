@@ -1358,6 +1358,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
             imageDataUrl: '',
             discoveredIconDataUrl: '',
             discoveredIconRef: '',
+            letter: false,
             glyph: '',
             glyphColor: '',
             isWorktree: false,
