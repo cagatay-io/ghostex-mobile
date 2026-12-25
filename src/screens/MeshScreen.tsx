@@ -1,4 +1,4 @@
-/** Your mesh: the page a computer page's Your mesh row opens (`machine-form/MeshPage.tsx`). */
+/** Your computers: the page a computer page's Your computers row opens (`machine-form/MeshPage.tsx`). */
 
 import { useEffect } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';

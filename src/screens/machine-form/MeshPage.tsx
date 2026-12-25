@@ -1,5 +1,5 @@
 /**
- * Your mesh: the computers in it with their Agent access switch, opened from the computer page's Your mesh row
+ * Your computers: the ones in the group with their Agent access switch, opened from the computer page's Your computers row
  * (`MeshScreen`). A change made here is only asked for: its row waits until the person approves it in Ghostex on a
  * computer, and can be cancelled (CDXC:RemotePairing 2026-12-25 DECISION in `security/meshRequests.ts`).
  */
@@ -186,6 +186,7 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
   const state = (computer: MeshComputer): string => {
     if (computer.offByItself) return MeshCopy.offByItself;
     const online = computer.online ? MeshCopy.online : MeshCopy.offline;
+    if (computer.main) return MeshCopy.mainComputer(online);
     return computer.here ? MeshCopy.thisComputer(online) : online;
   };
   const member = (computer: MeshComputer, index: number): ReactNode => {
@@ -259,7 +260,7 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
       </View>
       {adding !== null || others.length > 0 ? (
         <View style={{ gap: 8 }}>
-          <Text style={formStyles.sectionLabel}>{MeshCopy.notInMesh}</Text>
+          <Text style={formStyles.sectionLabel}>{MeshCopy.notIn}</Text>
           <View style={formStyles.rowsCard}>
             {adding !== null ? waitingRow(adding.serverId, true, adding) : null}
             {others.map(({ serverId, name }, index) =>
