@@ -44,6 +44,14 @@ export type SheetProps = {
    */
   subtitle?: string;
   children: ReactNode;
+  /**
+   * Sheets opened from this one whose `visible` this one's owner decides. Never put those in `children`.
+   *
+   * CDXC:SessionChat 2026-12-25 WHY: `children` freeze when the sheet starts to close, so a sheet in them that closes in
+   * the same update never hears it: it stayed up, held this one open (`HoldOuterSheet`) and took no taps that did
+   * anything (the where pill's Move to Project on the iPhone). These are drawn live.
+   */
+  nested?: ReactNode;
   /** Fraction of the screen the panel may take. */
   maxHeight?: `${number}%`;
   /** Painted behind the whole panel, under its title too (Catch up's theme picture). */
@@ -89,7 +97,7 @@ function HoldOuterSheet({ outer }: { outer: NestedSheets }) {
 }
 
 export function Sheet(props: SheetProps) {
-  const { visible, onClose, onDismissed } = props;
+  const { visible, onClose, onDismissed, nested: nestedSheets } = props;
   const styles = useStyles();
   const P = useTranscriptTheme();
   const insets = useSafeAreaInsets();
@@ -187,6 +195,7 @@ export function Sheet(props: SheetProps) {
               </Text>
             ) : null}
             {children}
+            {nestedSheets}
           </NestedSheetsContext.Provider>
         </Animated.View>
       </KeyboardAvoidingContainer>
