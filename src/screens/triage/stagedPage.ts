@@ -51,6 +51,8 @@ export type StagedPage = {
   /** `held`: loaded out of sight. `wanted`: it opens as soon as it is drawn. `open`: from its first move to its last. */
   phase: 'held' | 'wanted' | 'open';
   title: StageTitle | null;
+  /** How often it was loaded anew while held. */
+  load?: number;
   /** Once it covers the screen, or left before it did. */
   onOpened: () => void;
 };
@@ -72,6 +74,12 @@ export function holdPage(page: Pick<StagedPage, 'key' | 'target' | 'page' | 'car
   put({ ...page, phase: 'held', title: null, onOpened: () => undefined });
 }
 
+/** Loads the held page anew. */
+export function reloadHeld(): void {
+  const { staged } = usePageStage.getState();
+  if (staged?.phase === 'held') put({ ...staged, load: (staged.load ?? 0) + 1 });
+}
+
 /** How long a page may take before its button says so. */
 export const SAYS_OPENING_MS = 250;
 const DOUBLE_TAP_MS = 150;
@@ -90,7 +98,7 @@ export function openPage(page: Omit<StagedPage, 'phase'>): void {
   // The one held for this card goes on; its target and page stay the ones it was loaded with.
   put(
     staged?.key === page.key
-      ? { ...page, target: staged.target, page: staged.page, phase: 'wanted' }
+      ? { ...page, target: staged.target, page: staged.page, load: staged.load, phase: 'wanted' }
       : { ...page, phase: 'wanted' },
   );
 }

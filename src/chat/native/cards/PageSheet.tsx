@@ -120,8 +120,6 @@ const PENDING_DRAFT_TIMEOUT_MS = 800;
 type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | null };
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
-/** Cap on waiting for what the computer can do before its page loads. */
-const ROUTE_WAIT_MS = 2000;
 /** Cap on waiting for a loaded page to say it is painted. */
 const PAINTED_WAIT_MS = 6000;
 /** Right padding of the sheet's top bar (`styles.bar.paddingRight`). */
@@ -500,8 +498,6 @@ export function PageSheet({
         if (!live) return;
         // What this page typed but could not save when it last closed goes first, so it opens with it.
         if (pageId !== null) await sendUnsavedDraft(target.id, pageId);
-        // A page asks for its microphones once, as it starts: whether the computer dictates is known with its route.
-        await Promise.race([chatMachineLink(target).route(), new Promise((resolve) => setTimeout(resolve, ROUTE_WAIT_MS))]);
         if (!live) return;
         const next = sheetUri(page, localPort);
         localPortRef.current = localPort;

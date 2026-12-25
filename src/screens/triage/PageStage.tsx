@@ -26,14 +26,16 @@ import Animated, {
 
 import { SHEET_BAR_MIN_HEIGHT, SHEET_BAR_PADDING_LEFT, SHEET_TITLE_SIZE } from '../../chat/native/cards/pageSheetSize';
 import type { PageStagePlace } from '../../chat/native/cards';
+import { chatMachineLink } from '../../chat/rust/machine-link';
 import {
   SWIPE_ACTIVATE_SLOP,
   SWIPE_FLICK_MIN_DISTANCE,
   SWIPE_FLICK_VELOCITY,
 } from '../../components/common/HorizontalSwipe';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
+import { dictationSupported } from '../../voice/dictation';
 import { RADIUS } from '../sessions-screen/BottomBar';
-import { dropPage, keepPage, pageStarts, usePageStage, type StagedPage } from './stagedPage';
+import { dropPage, keepPage, pageStarts, reloadHeld, usePageStage, type StagedPage } from './stagedPage';
 import type * as WaitingPageModule from './WaitingPage';
 
 /** The desktop's panels: one swing in 0.36 s, damped to 0.94. */
@@ -75,7 +77,9 @@ export default function PageStage() {
         setSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
       }}
     >
-      {staged !== null && size !== null ? <Stage key={staged.key} staged={staged} size={size} /> : null}
+      {staged !== null && size !== null ? (
+        <Stage key={`${staged.key}\t${staged.load ?? 0}`} staged={staged} size={size} />
+      ) : null}
     </View>
   );
 }
@@ -163,6 +167,19 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   const onSpent = useCallback(() => {
     spent.current = true;
   }, []);
+
+  // A page asks for its microphones once, as it starts. Loaded this early it can be ahead of the connection's answer
+  // that the computer dictates, so it loads again with that, as long as nobody has asked for it.
+  const { machine } = staged.target;
+  const [dictates] = useState(() => dictationSupported(machine));
+  useEffect(() => {
+    if (dictates || phase !== 'held') return undefined;
+    const learns = (): void => {
+      if (dictationSupported(machine)) reloadHeld();
+    };
+    learns();
+    return chatMachineLink(machine).onRouteChange(learns);
+  }, [dictates, machine, phase]);
 
   const onReady = useCallback(() => setReady(true), []);
   const starts = useCallback((): void => {
