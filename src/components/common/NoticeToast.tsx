@@ -37,6 +37,18 @@ export type Notice = {
 const NOTICE_SHOWN_MS = 3200;
 /** The same for a notice with a button, as on the desktop (`GPUI_APP_TOAST_DEFAULT_DURATION_MS`): time to read it and press. */
 export const NOTICE_WITH_BUTTON_MS = 8000;
+/** The most notices with a button on screen: more would cover what the reader wants to press next. */
+const MOST_WITH_BUTTON = 2;
+
+/** The notices that stay when the next one comes: the newest ones whose button is still unused, oldest first. */
+export function staysUnderNext<Shown>(
+  stack: readonly Shown[],
+  hasButton: (shown: Shown) => boolean,
+  nextHasButton: boolean,
+): readonly Shown[] {
+  const unused = stack.filter(hasButton);
+  return unused.slice(Math.max(0, unused.length - MOST_WITH_BUTTON + (nextHasButton ? 1 : 0)));
+}
 
 export default function NoticeToast({
   notice,

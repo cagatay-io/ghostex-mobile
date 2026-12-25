@@ -10,7 +10,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
-import { NOTICE_WITH_BUTTON_MS } from '../../components/common/NoticeToast';
+import { NOTICE_WITH_BUTTON_MS, staysUnderNext } from '../../components/common/NoticeToast';
 import {
   TOAST_DOT_SIZE,
   toastCardColors,
@@ -43,13 +43,15 @@ export function toastKindOfLevel(level: string | undefined): ToastKind | undefin
 }
 
 /**
- * The chat's toasts just above its controls: a new one stands above those whose button is still unused, and one without
+ * The chat's toasts just above its controls: a new one stands above the newest whose button is still unused, and one without
  * a button is replaced by the next (CDXC:PhoneDialogs 2026-12-25 in src/components/common/appToast.tsx).
  */
 export function ChatToast({ toast }: { toast: Toast }) {
   const [stack, setStack] = useState<readonly ChatNotice[]>([]);
   useEffect(() => {
-    if (toast !== null) setStack((now) => [...now.filter((shown) => shown.action !== undefined), toast]);
+    if (toast === null) return;
+    const hasButton = (shown: ChatNotice): boolean => shown.action !== undefined;
+    setStack((now) => [...staysUnderNext(now, hasButton, hasButton(toast)), toast]);
   }, [toast]);
   if (stack.length === 0) return null;
   return (

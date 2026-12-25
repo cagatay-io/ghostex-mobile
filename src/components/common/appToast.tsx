@@ -11,7 +11,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import NoticeToast, { type Notice } from './NoticeToast';
+import NoticeToast, { staysUnderNext, type Notice } from './NoticeToast';
 import { useKeyboardTop } from './keyboard/keyboardFrame';
 
 /** A notice on screen, or on its way out (`notice` null) until it has faded. */
@@ -21,7 +21,7 @@ type Shown = { id: number; notice: Notice | null };
  * The notices on screen, oldest first.
  *
  * CDXC:PhoneDialogs 2026-12-25 DECISION:
- * User, asked about notices that left before their button could be pressed, "Do it": a notice with a button stays long enough to read and press it (about 8 seconds, or until it is used or closed), and a new notice never takes it away unseen. A new notice stands above the ones whose button is still unused, which keep their place under the finger; one without a button is still replaced by the next.
+ * User, asked about notices that left before their button could be pressed, "Do it": a notice with a button stays long enough to read and press it (about 8 seconds, or until it is used or closed), and a new notice never takes it away unseen. A new notice stands above the ones whose button is still unused, which keep their place under the finger; one without a button is still replaced by the next. Two with a button at most: six quick Inbox answers covered half the list, so a third takes the oldest away, whose Undo is then over.
  */
 let stack: readonly Shown[] = [];
 let nextId = 1;
@@ -46,7 +46,8 @@ export function showToast(
   if (message.length === 0) return 0;
   const id = nextId++;
   const notice: Notice = { id, title, message, error, kind, announce: true, action, lasting, durationMs };
-  setStack([...stack.filter((shown) => shown.notice?.action !== undefined), { id, notice }]);
+  const stays = staysUnderNext(stack, (shown) => shown.notice?.action !== undefined, action !== undefined);
+  setStack([...stays, { id, notice }]);
   return id;
 }
 
