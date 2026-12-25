@@ -1519,7 +1519,7 @@ function useChatViewRequests(
               openNamedSession(machine, request.params, show);
             } else if (request.action === 'openProject') {
               if (showNamedProject(request.params)) navigation.navigate('Sessions');
-              else show("It's on a computer this phone isn't connected to.", false, "Couldn't open that project");
+              else show("It's on a computer this phone isn't connected to.", true, "Couldn't open that project");
             } else if (request.action === 'openCoordinatorThread') {
               // A worker on another computer (`serverId`) cannot be opened from here: say where it runs
               // (cards/remoteWorker.ts). The sheet's row says so before asking; this covers any other way in.

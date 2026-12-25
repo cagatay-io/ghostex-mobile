@@ -11,6 +11,7 @@ import { openChatLink } from '../../../links/chatLink';
 import { machineTargetFor } from '../../../screens/terminal-screen/session-lookups';
 import { classifyMachineLink, visualPageAddress, type ComputerAddress } from '../../../webPreview/machineLinks';
 import { useOpenMachineLink } from '../../../webPreview/useOpenMachineLink';
+import { useCollapseStore } from '../../../components/sessions/collapseStore';
 import { useInventoryStore } from '../../../inventory/store';
 import { machineIdOfServer } from '../../../machines/computerIcons';
 import { useMachinesStore } from '../../../machines/store';
@@ -46,8 +47,8 @@ export function openNamedSession(
 }
 
 /**
- * A project the chat links (`openProject`): the sessions list of the computer it is on, opened again first when it is
- * closed there. False when this phone doesn't have that computer.
+ * A project the chat links (`openProject`): unfolded in the sessions list of the computer it is on, opened again first
+ * when it is closed there. False when this phone doesn't have that computer.
  */
 export function showNamedProject(params: unknown): boolean {
   const { serverId, projectId } = (params ?? {}) as { serverId?: unknown; projectId?: unknown };
@@ -59,6 +60,12 @@ export function showNamedProject(params: unknown): boolean {
     .request('restoreRecentProject', { projectId }, RESTORE_TIMEOUT_MS)
     .then(() => useInventoryStore.getState().refreshMachineFresh(machine))
     .catch(() => undefined);
+  if (typeof projectId === 'string') {
+    const { expandedProjectsByMachine, toggleProject } = useCollapseStore.getState();
+    // As `projectKeyForSession` names it (contract/grouping.ts).
+    const key = `id:${projectId}`;
+    if (!expandedProjectsByMachine[machineId]?.includes(key)) toggleProject(machineId, key);
+  }
   selectMachine(machineId);
   return true;
 }
