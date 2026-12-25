@@ -42,6 +42,7 @@ import { useAppearance } from '../../theme/useAppearance';
 import { ANSWER_ARM_MS } from '../triage/TriageCard';
 import WaitingPage from '../triage/WaitingPage';
 import { InboxProjectIcon, RunButton, useRunMask } from './parts';
+import SecretFoot from './SecretFoot';
 import RunFoot, { RunUndo, type RunAnswer } from './RunFoot';
 import RunItem, { Card, runItemKind } from './RunItem';
 import RunListSheet from './RunListSheet';
@@ -139,10 +140,11 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
   const skip = (project: string): void => move(() => skipInboxProject(project), true);
 
   const entry = step?.entries[0];
-  const showFoot = !changeBox && (!keyboardUp || reply !== null);
+  const secret = entry !== undefined && !entry.gone && entry.item.secret !== null;
+  const showFoot = !changeBox && (!keyboardUp || reply !== null || secret);
   return (
     <KeyboardAvoidingContainer
-      enabled={reply !== null}
+      enabled={reply !== null || secret}
       style={[styles.fill, safe.page, changeBox && { paddingBottom: 0 }]}
     >
       <Top
@@ -182,7 +184,17 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
             onChangeBox={setChangeBox}
           />
           </View>
-          {showFoot ? (
+          {showFoot && secret ? (
+            <SecretFoot
+              key={`foot:${on}`}
+              run={run}
+              entry={entry}
+              masked={masked}
+              reply={reply}
+              onReply={setReply}
+              onLater={() => move(() => putOffInboxItem(step.id))}
+            />
+          ) : showFoot ? (
             <RunFoot
               key={`foot:${on}`}
               run={run}

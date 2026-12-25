@@ -2371,7 +2371,11 @@ export const InboxCopy = localized({
   /** Catch up's parts (`inbox/run.ts`). */
   part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
   /** What an item is, over its title in Catch up. */
+  /** A secret request's own buttons (`screens/inbox/SecretFoot.tsx`). */
+  decline: 'Decline',
+  savePrivately: 'Save privately',
   kinds: {
+    secret: 'Secret request',
     approval: 'Approval',
     todo: 'To-do',
     blocked: 'Blocked',
