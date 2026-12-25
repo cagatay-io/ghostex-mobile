@@ -6,6 +6,7 @@
  * cards area's (`../cards/QuestionExchangeCards.tsx`). Which card a row is comes from the core; this file only lays it out.
  */
 
+import { coreText } from '../../../i18n/coreText';
 import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
@@ -562,8 +563,8 @@ export const SuppressedRow = memo(function SuppressedRow({ message }: { message:
     case 'status': {
       const compaction = obj(suppressed.compaction);
       if (compaction !== null) return <CompactionRow id={message.id} suppressed={suppressed} compaction={compaction} />;
-      // A model Claude changed by itself says why under its row too (gx-chat-core `transcript/model_change.rs`).
-      if (str(suppressed, 'note').length > 0) {
+      // A model change names both models, so its title may wrap, with the way back under it and, when Claude changed it, why (gx-chat-core `transcript/model_change.rs`).
+      if (suppressed.goBack !== undefined || str(suppressed, 'note').length > 0) {
         return (
           <CompactionRow
             id={message.id}
@@ -766,7 +767,7 @@ export function StartupDelivery({
     const sending = reason.startsWith('Sending');
     return (
       <View style={[styles.delivery, !end && styles.deliveryStart]} accessibilityRole="text">
-        <Text style={[styles.small, { color: theme.muted }]}>{reason}</Text>
+        <Text style={[styles.small, { color: theme.muted }]}>{coreText(reason)}</Text>
         {sending ? null : (
           <Pressable
             accessibilityRole="button"
@@ -803,7 +804,7 @@ export function StartupDelivery({
         : 'Waiting for agent…';
   return (
     <View style={[styles.delivery, !end && styles.deliveryStart]} accessibilityRole="text">
-      <Text style={[styles.small, { color: theme.muted }]}>{status}</Text>
+      <Text style={[styles.small, { color: theme.muted }]}>{coreText(status)}</Text>
       {failed ? (
         <>
           {onCard ? null : (
