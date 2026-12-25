@@ -21,7 +21,9 @@ type Shown = { id: number; notice: Notice | null };
  * The notices on screen, oldest first.
  *
  * CDXC:PhoneDialogs 2026-12-25 DECISION:
- * User, asked about notices that left before their button could be pressed, "Do it": a notice with a button stays long enough to read and press it (about 8 seconds, or until it is used or closed), and a new notice never takes it away unseen. A new notice stands above the ones whose button is still unused, which keep their place under the finger; one without a button is still replaced by the next. Two with a button at most: six quick Inbox answers covered half the list, so a third takes the oldest away, whose Undo is then over.
+ * User, asked about notices that left before their button could be pressed, "Do it": a notice with a button stays long enough to read and press it (about 8 seconds, or until it is used or closed), and a new notice never takes it away unseen. A new notice stands above the ones whose button is still unused, which keep their place under the finger; one without a button is still replaced by the next.
+ *
+ * CDXC:PhoneDialogs 2026-12-25 WHY: two with a button at most (`staysUnderNext`). Six quick Inbox answers put six on screen, over half the list and the rows wanted next, so a third takes the oldest away.
  */
 let stack: readonly Shown[] = [];
 let nextId = 1;
