@@ -962,7 +962,8 @@ export function PageSheet({
               if (sending !== null) webviewRef.current?.injectJavaScript(resendScript(sending));
             }}
             onNavigationStateChange={(state) => {
-              setTitle(state.title?.startsWith('http') ? '' : (state.title ?? ''));
+              // Until the page has said its title, it is the page's address (Android leaves the `http://` off).
+              setTitle(state.url.includes(state.title) ? '' : state.title);
               followLinkedPage(state.url);
             }}
             onError={(event) => {
