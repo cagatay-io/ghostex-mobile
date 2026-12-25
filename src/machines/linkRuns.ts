@@ -5,7 +5,7 @@
 
 import { create } from 'zustand';
 
-import { askToBringIn, type BringIn } from './bringIn';
+import { askToBringIn, type BringIn, type EasyTurn } from './bringIn';
 import {
   identifyComputer,
   linkComputers,
@@ -66,12 +66,12 @@ export function runningLink(runs: Readonly<Record<string, LinkRun>>): LinkRun | 
   return Object.values(runs).find((run) => run.state.kind === 'running') ?? null;
 }
 
-/** `easy` is Fall back to Easy Connect as the person left it; null when they were shown no switch. */
+/** `easy` is Fall back to Easy Connect as the person turned it; null when they left it as it was. */
 export function startLink(
   first: LinkComputer,
   second: LinkComputer,
   direction: LinkDirection,
-  easy: boolean | null = null,
+  easy: EasyTurn | null = null,
 ): void {
   if (runningLink(useLinkRuns.getState().runs) !== null) return;
   const key = linkPairKey(first.id, second.id);

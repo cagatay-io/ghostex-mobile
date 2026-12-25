@@ -3458,7 +3458,7 @@
  "When Ghostex offers to compact": "Ghostex 何时提示压缩",
  "When I close the screen": "当我关闭屏幕时",
  "When Tailscale doesn't answer": "Tailscale 没有响应时",
- "When Tailscale is off, your computers reach each other through Easy Connect: an encrypted link over the internet that only your own computers can use.": "Tailscale 关闭时，你的电脑会通过 Easy Connect 互相连接：这是一条经由互联网的加密连接，只有你自己的电脑可以使用。",
+ "When Tailscale is off, your computers reach each other through Easy Connect: an encrypted link over the internet that only your own computers can use. If your computers can't reach each other directly, a relay passes it on. It can't read it.": "Tailscale 关闭时，你的电脑会通过 Easy Connect 互相连接：这是一条经由互联网的加密连接，只有你自己的电脑可以使用。如果你的电脑无法直接互相连接，会由中继转发。中继无法读取内容。",
  "When a worker thread has been idle for a while, Ghostex compacts it before its coordinator sends it something new. This saves usage. Your own messages never wait.\n\nOnly workers as big as Compact chats above, under Defaults, are compacted.": "当工作智能体空闲了一段时间后，Ghostex 会在协调器向它发送新内容之前先压缩它。这样可以节省用量。你自己的消息从不等待。\n\n只有达到默认设置中“压缩超过此大小的聊天”大小的工作智能体才会被压缩。",
  "When a run reports findings or needs attention, it appears here for review.": "当运行报告了发现或需要关注时，会显示在这里供你查看。",
  "When a session Autopilot covers waits on its Claude account's usage limit and no other account has room, Autopilot uses one of that account's limit resets: the soonest-expiring one that clears the limit, once Anthropic confirms the account is at that limit. It waits if the limit lifts on its own within 30 minutes. Each use is in the security log and the bell. Agents can't turn it on.": "当自动驾驶所覆盖的会话在其 Claude 账户的用量限额上等待，且没有其他账户有余量时，自动驾驶会使用该账户的一次限额重置：在 Anthropic 确认该账户已达限额后，选用能解除限额且最先到期的那一次。如果限额会在 30 分钟内自行解除，则会等待。每次使用都记录在安全日志和铃铛中。智能体无法开启此项。",

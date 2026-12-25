@@ -21,7 +21,7 @@ import { NoticeCard } from '../../components/common/NoticeCard';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
 import { LinkComputersCopy } from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
-import { easyForBoth } from '../../machines/bringIn';
+import { easyForBoth, type EasyTurn } from '../../machines/bringIn';
 import { sameComputer, type LinkDirection } from '../../machines/linkComputers';
 import { linkRow } from '../../machines/linkRow';
 import {
@@ -95,7 +95,7 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
         ? { opener: undoing.second.name, opened: undoing.first.name }
         : { opener: undoing.first.name, opened: undoing.second.name };
 
-  const start = (other: MachineRecord, direction: LinkDirection, easy: boolean | null) => {
+  const start = (other: MachineRecord, direction: LinkDirection, easy: EasyTurn | null) => {
     setUndoError(null);
     startLink({ ...machine, name }, { ...other, name: machineCardTitle(other) }, direction, easy);
   };
@@ -266,7 +266,9 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
         onConfirm={() => {
           const request = asking;
           setAsking(null);
-          if (request && !running) start(request.other, request.direction, easy);
+          const turned = easyIs !== null && easyPick !== null && easyPick !== easyIs;
+          if (request && !running)
+            start(request.other, request.direction, turned ? { on: easyPick, was: easyIs } : null);
         }}
         onCancel={() => setAsking(null)}
       >
