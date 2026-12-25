@@ -36,6 +36,7 @@
  * page colour itself, so in a pane its text stands on the colour its ink is made for.
  */
 
+import { coreText } from '../i18n/coreText';
 import { PLAIN_COMPUTER } from '../machines/computerLook';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -261,7 +262,7 @@ function RowContent({
       ? row.subtitle
       : null;
   const rawTitle = feedRowTitle(row);
-  const rawBody = row.body ?? '';
+  const rawBody = notificationBody(row);
   const rawSubtitle = subtitle ?? '';
   const maskInputs = useMemo(() => [rawTitle, rawBody, rawSubtitle], [rawBody, rawSubtitle, rawTitle]);
   const maskText = useWasmMaskedTexts(maskInputs, { chat: true });
@@ -334,10 +335,16 @@ function RowContent({
 }
 
 /** What the card shows, in its order, with the read state in words (VoiceOver hears no colour). */
+function notificationBody(row: PanelRow): string {
+  const body = row.body ?? '';
+  return row.kind === 'sendFailed' || body.startsWith('A message has waited ') ? coreText(body) : body;
+}
+
 function rowLabel(row: PanelRow, now: number, maskText: (value: string) => string = (value) => value): string {
   const parts = [row.read ? null : NotificationsCopy.rowUnread, `${maskText(feedRowTitle(row))}.`];
   if (row.machineLabel !== null) parts.push(`${row.machineLabel}.`);
-  if ((row.body ?? '').length > 0) parts.push(sentence(maskText(row.body ?? '')));
+  const body = notificationBody(row);
+  if (body.length > 0) parts.push(sentence(maskText(body)));
   parts.push(sentence(maskText(feedRowMeta(row))));
   const time = feedRelativeTime(row.createdAt, now);
   if (time.length > 0) parts.push(`${time}.`);
@@ -410,7 +417,7 @@ const Row = memo(function Row({
   const accent = accentOf(row);
   const check = feedRowCanBeDone(row);
   const labelInputs = useMemo(
-    () => [feedRowTitle(row), row.body ?? '', feedRowMeta(row), row.removeDevice?.name ?? ''],
+    () => [feedRowTitle(row), notificationBody(row), feedRowMeta(row), row.removeDevice?.name ?? ''],
     [row],
   );
   const maskText = useWasmMaskedTexts(labelInputs, { chat: true });

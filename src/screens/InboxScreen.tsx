@@ -7,6 +7,7 @@
  * menu shows what it would allow above Allow and Deny.
  */
 
+import { coreText } from '../i18n/coreText';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -284,6 +285,7 @@ export default function InboxScreen({ navigation }: Props) {
             item.title,
             item.from,
             item.detail,
+            item.copies,
             item.refused,
             item.allows?.code ?? '',
             item.allows?.path ?? '',
@@ -499,13 +501,24 @@ export default function InboxScreen({ navigation }: Props) {
                   {item.review.pill}
                 </Text>
               ) : null}
+              {item.kind === 'savedAnswer' ? (
+                <Text numberOfLines={3} style={[styles.small, { color: muted }]}>
+                  {masked(item.detail)}{'\n'}{masked(item.copies)}
+                </Text>
+              ) : null}
               {item.refused.length > 0 ? (
                 <Text numberOfLines={2} style={[styles.small, { color: danger }]}>
                   {masked(item.refused)}
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            {item.kind === 'savedAnswer' ? (
+              <Pressable accessibilityRole="button" hitSlop={6} onPress={() => void Clipboard.setStringAsync(item.copies)}>
+                <Text style={[styles.age, { color: appearance.foreground }]}>{coreText('Copy answer')}</Text>
+              </Pressable>
+            ) : (
+              <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            )}
           </HeldRow>
         );
       }
