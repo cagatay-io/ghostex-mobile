@@ -69,7 +69,6 @@ import { MenuSheet, type MenuRow, type MenuSearch } from './MenuSheet';
 import { ModelMenuSheet, type ModelSheetMode } from './ModelMenuSheet';
 import { NotePanel } from './NotePanel';
 import { phonePlaceholder } from './placeholder';
-import { BoostHintChip } from '../cards/Boosts';
 import { BoxNotes } from './BoxNotes';
 import { CatchUpCard } from '../cards/CatchUpCard';
 import { CompactPromptCard } from '../cards/CompactPromptCard';
@@ -1393,12 +1392,6 @@ export function NativeComposer({
   const inputMaxHeightFor = (bottom: number): number =>
     Math.max(INPUT_MIN_HEIGHT, fillsRoom ? roomForField(bottom) : Math.min(shareOfChat, roomForField(bottom)));
 
-  const boostHint =
-    !compact &&
-    document?.boosts?.hint != null &&
-    (Boolean(document.boosts.hint.title?.trim()) || Boolean(document.boosts.hint.text?.trim()))
-      ? document.boosts.hint
-      : null;
   const draftToggles: DraftStripToggles | null =
     document?.worktreeTray != null && document.worktreeTray.status == null
       ? {
@@ -1886,7 +1879,6 @@ export function NativeComposer({
                             }}
                           />
                         </View>
-                    {boostHint !== null ? <BoostHintChip hint={boostHint} dispatch={dispatch} /> : null}
                     {expandShown ? (
                       <Pressable
                         accessibilityRole="button"

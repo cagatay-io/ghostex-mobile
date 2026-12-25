@@ -837,7 +837,7 @@ export type ChatDocument = {
    * Desktop: `where_pill.rs`; phone: `cards/WherePill.tsx`. */
   wherePill?: WherePill | null;
   /** The Boosts (gx-chat-core `extras/boosts.rs`): the strip's Boost pill and its menu, every Boost
-   * with its prompt, the open prompt editor and the one-time hint; null while the computer has none
+   * with its prompt, and the open prompt editor; null while the computer has none
    * (older, or not answered yet). Absent from an older core. Phone: `cards/Boosts.tsx`. */
   boosts?: BoostsDocument | null;
   /** The Ask-on-Enter compact-before-sending offer (`composer/compact_prompt.rs`), present when
@@ -1858,7 +1858,7 @@ export type BoostRow = {
 };
 
 /** `boosts` (gx-chat-core `extras/boosts.rs` `document`). Actions: `toggleBoost {id}`,
- * `setBoostTab {tab}`, `refreshBoosts`, `dismissBoostHint`, `saveAsBoost {text}`. */
+ * `setBoostTab {tab}`, `refreshBoosts`, `saveAsBoost {text}`. */
 export type BoostsDocument = {
   /** `hint`: what Boosts are, the sheet's line under its title (absent from an older core). */
   pill: { id: string; label: string; ariaLabel: string; hint?: string; active: boolean };
@@ -1867,8 +1867,6 @@ export type BoostsDocument = {
   /** The open tab. */
   tab: string;
   list: BoostRow[];
-  /** The one-time callout while it has not been seen, or null. */
-  hint: { title: string; text: string } | null;
 };
 
 /** A prompt Ask Ghostex AI's welcome card offers: a tap fills the chat box with `fill`. */

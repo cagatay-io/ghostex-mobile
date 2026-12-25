@@ -268,7 +268,7 @@ export type PageMessage =
   | { type: 'dictate'; action: PageDictateAction }
   /** A softened JPEG of the active theme artwork generated once in the WebView (`pageArtBackdrop.ts`). */
   | ({ type: 'blurredArt' } & BlurredArtwork)
-  /** The page's theme and whether the reader may switch it (the ⋯ menu's Dark and Light). */
+  /** The page's theme and whether the reader may switch it (the ⋯ menu's theme row). */
   | { type: 'theme'; theme: 'dark' | 'light'; switchable: boolean };
 
 /**
