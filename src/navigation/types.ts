@@ -1,3 +1,4 @@
+import type { AutomationAgentOption, AutomationDefinition, AutomationTargetProject } from '../automations/model';
 import type { AddProjectSourceId } from '../addProject/client';
 import type { ContextSession } from '../files/sessionContext';
 import type { RemoteScreenLink } from '../notifications/screenTarget';
@@ -126,6 +127,16 @@ export type RootStackParamList = {
   Beads: { machineId: string; projectId: string; projectName: string; projectPath: string };
   /** One bead of that project, full screen; back returns to the list where it was. */
   Bead: { machineId: string; projectId: string; projectPath: string; beadId: string };
+  /** Makes a Space (`spaceId` null) or changes one, on the computer that has it. */
+  SpaceEditor: {
+    /** The computer whose Spaces and projects the form shows and saves. */
+    machineId: string;
+    /** The computer the list stands on, whose shown Space a new one becomes. */
+    listMachineId: string;
+    spaceId: string | null;
+    /** The workspace of the Space; null on a computer without workspaces. */
+    workspaceId: string | null;
+  };
   /**
    * Automations (GitHub #708): scheduled automations, Runs and Triage on a connected computer,
    * optionally scoped to one project (opened from a project menu) or all projects (main menu / Settings search).
@@ -138,6 +149,18 @@ export type RootStackParamList = {
         projectPath?: string;
       }
     | undefined;
+  /**
+   * Creates an automation (`automation` null) or edits one. The Automations list hands over what it already read from
+   * the computer: its agents, the projects to pick from, and the project its own list is narrowed to.
+   */
+  AutomationEditor: {
+    machineId: string;
+    automation: AutomationDefinition | null;
+    agents: readonly AutomationAgentOption[];
+    projects: readonly AutomationTargetProject[];
+    projectId: string | null;
+    defaultAgentId: string | null;
+  };
   /** Media Gen gallery & quick generator backed by the main computer. */
   MediaGen:
     | {

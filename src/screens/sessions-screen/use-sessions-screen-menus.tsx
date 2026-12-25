@@ -19,6 +19,7 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import type { ActionSheetItem } from '../../components/common/ActionSheet';
+import { firstSpaceTarget } from '../../spaces/spaceEditorTarget';
 import { showToast } from '../../components/common/appToast';
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { isSessionChatSupportedAgent } from '../../chat/session-chat-helpers';
@@ -106,6 +107,7 @@ import { GbotGhost } from '../../components/sessions/GbotFace';
 import { noProjectIdIn } from '../../contract/chief';
 import { projectHeaderOf, type ProjectHeaderItem } from '../../contract/grouping';
 import {
+  agentIconColor,
   agentIconTint,
   displayStatus,
   EMPTY_CUSTOM_SESSION_TAGS,
@@ -1866,6 +1868,7 @@ export function useSessionsScreenMenus({
   /** The ☰ menu's More (Q669 B, see `appMenuItems`): the rows used less often. */
   const appMenuMoreItems = (target: MachineRecord | null): ContextMenuItem[] => {
     const automationsTarget = target ?? enabledMachines(useMachinesStore.getState())[0] ?? null;
+    const firstSpace = target === null ? null : firstSpaceTarget(target.id, summaryFor(target.id));
     const items: ContextMenuItem[] = [
       {
         kind: 'item',
@@ -1879,6 +1882,20 @@ export function useSessionsScreenMenus({
           navigation.navigate('Automations', { machineId: automationsTarget.id });
         },
       },
+      ...(firstSpace === null
+        ? []
+        : [
+            {
+              kind: 'item' as const,
+              key: 'new-space',
+              label: 'New Space',
+              icon: <PlusGlyph size={14} color={menuIconColor} />,
+              onPress: () => {
+                setOverlay(NONE);
+                navigation.navigate('SpaceEditor', firstSpace);
+              },
+            },
+          ]),
       {
         kind: 'item',
         key: 'media-gen',
@@ -2284,7 +2301,7 @@ export function useSessionsScreenMenus({
       kind: 'item' as const,
       key: agent.agentId,
       label: name,
-      icon: <Icon size={14} color={agentIconTint(artId)} />,
+      icon: <Icon size={14} color={agentIconColor(artId, appearance.light, appearance.foreground)} />,
       selected,
       selectedPresentation: 'emphasis' as const,
       trailingIcon: supportsChat ? <MessageCircleGlyph size={14} color={appearance.mutedGlyph} /> : undefined,
@@ -2462,7 +2479,7 @@ export function useSessionsScreenMenus({
         label: name,
         icon:
           Icon !== undefined ? (
-            <Icon size={14} color={agentIconTint(iconId)} />
+            <Icon size={14} color={agentIconColor(iconId, appearance.light, appearance.foreground)} />
           ) : (
             <WorldGlyph size={14} color={agentIconTint('browser')} />
           ),
