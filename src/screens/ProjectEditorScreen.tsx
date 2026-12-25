@@ -254,7 +254,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
                   picture.length > 0 ? ProjectEditorCopy.replacePicture : ProjectEditorCopy.choosePicture,
                   () => {
                     setError('');
-                    void pickSquarePicture().then(setShrinking);
+                    void pickSquarePicture().then(setShrinking, () => setError(ProjectEditorCopy.badPicture));
                   },
                   busy,
                 )
