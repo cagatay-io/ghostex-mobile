@@ -3993,5 +3993,17 @@
  "Choose a picture first.": "Wähle zuerst ein Bild aus.",
  "Could not save the project": "Das Projekt konnte nicht gespeichert werden",
  "That picture couldn't be used. Try another one.": "Dieses Bild konnte nicht verwendet werden. Versuche ein anderes.",
- "The Ghostex on that computer is too old for this. Update it, then try again.": "Ghostex auf diesem Computer ist dafür zu alt. Aktualisiere es und versuche es dann erneut."
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "Ghostex auf diesem Computer ist dafür zu alt. Aktualisiere es und versuche es dann erneut.",
+ "{agent} was busy. Ghostex tried again once.": "{agent} war ausgelastet. Ghostex hat es noch einmal versucht.",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} war ausgelastet. Ghostex hat es {count}-mal erneut versucht.",
+ "{agent} couldn't be reached. Ghostex tried again once.": "{agent} war nicht erreichbar. Ghostex hat es noch einmal versucht.",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "{agent} war nicht erreichbar. Ghostex hat es {count}-mal erneut versucht.",
+ "The connection to {agent} dropped. Ghostex tried again once.": "Die Verbindung zu {agent} ist abgebrochen. Ghostex hat es noch einmal versucht.",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "Die Verbindung zu {agent} ist abgebrochen. Ghostex hat es {count}-mal erneut versucht.",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "Die Antwort von {agent} blieb stecken. Ghostex hat es noch einmal versucht.",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "Die Antwort von {agent} blieb stecken. Ghostex hat es {count}-mal erneut versucht.",
+ "{agent}'s service had a problem. Ghostex tried again once.": "Der Dienst von {agent} hatte ein Problem. Ghostex hat es noch einmal versucht.",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "Der Dienst von {agent} hatte ein Problem. Ghostex hat es {count}-mal erneut versucht.",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} konnte nicht antworten. Ghostex hat es noch einmal versucht.",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} konnte nicht antworten. Ghostex hat es {count}-mal erneut versucht."
 }

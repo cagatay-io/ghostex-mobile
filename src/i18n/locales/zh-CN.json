@@ -3995,5 +3995,17 @@
  "Choose a picture first.": "请先选择一张图片。",
  "Could not save the project": "无法保存项目",
  "That picture couldn't be used. Try another one.": "无法使用这张图片。请换一张试试。",
- "The Ghostex on that computer is too old for this. Update it, then try again.": "那台计算机上的 Ghostex 版本太旧，不支持此功能。请更新后重试。"
+ "The Ghostex on that computer is too old for this. Update it, then try again.": "那台计算机上的 Ghostex 版本太旧，不支持此功能。请更新后重试。",
+ "{agent} was busy. Ghostex tried again once.": "{agent} 当时繁忙。Ghostex 重试了 1 次。",
+ "{agent} was busy. Ghostex tried again {count} times.": "{agent} 当时繁忙。Ghostex 重试了 {count} 次。",
+ "{agent} couldn't be reached. Ghostex tried again once.": "无法连接到 {agent}。Ghostex 重试了 1 次。",
+ "{agent} couldn't be reached. Ghostex tried again {count} times.": "无法连接到 {agent}。Ghostex 重试了 {count} 次。",
+ "The connection to {agent} dropped. Ghostex tried again once.": "与 {agent} 的连接中断。Ghostex 重试了 1 次。",
+ "The connection to {agent} dropped. Ghostex tried again {count} times.": "与 {agent} 的连接中断。Ghostex 重试了 {count} 次。",
+ "{agent}'s reply stopped arriving. Ghostex tried again once.": "{agent} 的回复中途停止。Ghostex 重试了 1 次。",
+ "{agent}'s reply stopped arriving. Ghostex tried again {count} times.": "{agent} 的回复中途停止。Ghostex 重试了 {count} 次。",
+ "{agent}'s service had a problem. Ghostex tried again once.": "{agent} 的服务出现问题。Ghostex 重试了 1 次。",
+ "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} 的服务出现问题。Ghostex 重试了 {count} 次。",
+ "{agent} couldn't answer. Ghostex tried again once.": "{agent} 无法回答。Ghostex 重试了 1 次。",
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} 无法回答。Ghostex 重试了 {count} 次。"
 }

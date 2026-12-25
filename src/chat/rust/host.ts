@@ -278,10 +278,12 @@ function fileName(uri: string): string {
 const UPLOAD_ATTEMPTS = 2;
 /** The wait before that second try, so a link that was waking up has come back. */
 const UPLOAD_RETRY_DELAY_MS = 1500;
-/** `closeOnceUploaded`: how often a left chat is looked at, and the longest it waits for its files and for what they left. */
+/** `closeOnceSettled`: how often a left chat is looked at, and the longest it waits for its files and for what they left. */
 const LEFT_CHECK_MS = 250;
 const LEFT_UPLOAD_MAX_MS = 15 * 60_000;
 const LEFT_SETTLE_MAX_MS = 30_000;
+/** How long after a tap in it a left chat stays for the calls that tap leads to. */
+const LEFT_ACTED_MS = 5_000;
 
 /** The error card's words when a message's picture failed to upload twice: Send uploads it again. */
 function pictureFailedMessage(reason: string | null): string {
@@ -862,8 +864,20 @@ export class RustChatHost {
     };
   }
 
+  /** When the reader last did something here (`Date.now()`). */
+  actedAt = 0;
+
+  /**
+   * CDXC:Inbox 2026-12-25 WHY: an answer tapped in the chat's Inbox right before Back was lost: the chat ended before its
+   * core had sent it, and the item stood in the Inbox again. A chat left just after a tap stays until that went out.
+   */
+  finishing(): boolean {
+    return Date.now() - this.actedAt < LEFT_ACTED_MS && !this.disposed && this.core !== null;
+  }
+
   /** One user gesture, as desktop's view sends it. */
   dispatch(action: UserAction): void {
+    this.actedAt = Date.now();
     if (action.type === 'insertDictation') this.dictate(action);
     else if (action.type === 'dictationAnchor')
       this.dictationAnchor = action.clear === true ? null : this.composer.dictationPoint();
@@ -1093,7 +1107,7 @@ export class RustChatHost {
   /** The chat box's files still on their way to the computer (`attachFiles`). */
   private uploadsUnderway = 0;
 
-  /** Whether a file of the chat box is still going up, so this chat must not end yet (`closeOnceUploaded`). */
+  /** Whether a file of the chat box is still going up, so this chat must not end yet (`closeOnceSettled`). */
   uploading(): boolean {
     return this.uploadsUnderway > 0 && !this.disposed && this.state.status !== 'failed';
   }
@@ -2227,7 +2241,7 @@ type HostEntry = {
   references: number;
   machineId: string;
   pageBox: boolean;
-  /** Every screen left it while a file was going up: `closeOnceUploaded` ends it. */
+  /** Every screen left it while a file was going up: `closeOnceSettled` ends it. */
   closing?: boolean;
 };
 
@@ -2284,7 +2298,7 @@ function hostKey(machineId: string, projectId: string, sessionId: string): strin
 /**
  * The host for a chat, created and started on first use and shared by every caller until the last
  * one releases it (a dev shadow and the future native screen can hold the same chat at once). The last
- * release disposes it a microtask later (once its uploads ended, `closeOnceUploaded`), unless it was taken
+ * release disposes it a microtask later (once its uploads and what was just tapped ended, `closeOnceSettled`), unless it was taken
  * again by then: a chat screen that moves to another place in one React commit (the terminal screen's chat into one of the iPhone Duo's panes and
  * back, `src/panes/`) releases its host and takes it again in the same effects pass, and keeps its
  * transcript, its composer and its live read rather than starting over.
@@ -2318,9 +2332,9 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
       if (held.references > 0) return;
       queueMicrotask(() => {
         if (held.references > 0 || held.closing || hosts.get(key) !== held) return;
-        if (held.host.uploading()) {
+        if (held.host.uploading() || held.host.finishing()) {
           held.closing = true;
-          void closeOnceUploaded(key, held);
+          void closeOnceSettled(key, held);
           return;
         }
         hosts.delete(key);
@@ -2336,7 +2350,7 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
  * until its uploads ended and the draft (or the message that waited for them) is on its way, and a screen that opens it
  * meanwhile gets it back as it is. The times bound a transfer or a send that never answers.
  */
-async function closeOnceUploaded(key: string, held: HostEntry): Promise<void> {
+async function closeOnceSettled(key: string, held: HostEntry): Promise<void> {
   const leftAt = Date.now();
   let endedAt: number | null = null;
   while (held.references === 0 && hosts.get(key) === held) {
@@ -2346,7 +2360,7 @@ async function closeOnceUploaded(key: string, held: HostEntry): Promise<void> {
       endedAt = null;
     } else {
       endedAt ??= now;
-      if (!held.host.settlingUpload() || now - endedAt >= LEFT_SETTLE_MAX_MS) {
+      if ((!held.host.settlingUpload() && !held.host.finishing()) || now - endedAt >= LEFT_SETTLE_MAX_MS) {
         hosts.delete(key);
         held.host.dispose();
         break;

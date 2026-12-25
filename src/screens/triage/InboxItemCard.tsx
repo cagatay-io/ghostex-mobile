@@ -94,7 +94,7 @@ export default function InboxItemCard({
   const answer = ({ label, command, opensChat }: InboxAnswer): void => {
     if (!takes()) return;
     // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-    void answerInboxItem(project, item, command, opensChat === true ? null : `${label}: ${title}`);
+    void answerInboxItem(project, item, command, label, opensChat === true ? null : `${label}: ${title}`);
     if (opensChat === true) openInboxChat(project, item);
   };
   const { review } = item;
@@ -113,7 +113,7 @@ export default function InboxItemCard({
   const dismissal = item.kind === 'approval' || item.busy ? null : dismissalOf(item);
   const dismiss = (): void => {
     if (dismissal === null || !takes()) return;
-    void answerInboxItem(project, item, dismissal.command(item), `${dismissal.label}: ${title}`);
+    void answerInboxItem(project, item, dismissal.command(item), dismissal.label, `${dismissal.label}: ${title}`);
   };
   const openPage = (): void => {
     const machine = useMachinesStore.getState().machines.find((entry) => entry.id === project.machineId);
@@ -124,7 +124,7 @@ export default function InboxItemCard({
       item.page,
     );
     // Opening finished work reads it, as in its chat; what waits in Review stays until Approve.
-    if (review === null && item.finished && item.read !== null) void answerInboxItem(project, item, item.read, null);
+    if (review === null && item.finished && item.read !== null) void answerInboxItem(project, item, item.read, InboxCopy.read, null);
   };
   const row =
     answers.length + (item.page !== null ? 1 : 0) <= SIDE_BY_SIDE &&
