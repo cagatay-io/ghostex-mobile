@@ -463,6 +463,7 @@ export function readPageMessage(payload: string): PageMessage | null {
 /**
  * Answers once the loaded page is painted. A load ends before that (Android even says so as it starts), and each changed
  * frame is drawn only after the one before it was painted whole, hence the speck that changes a few times.
+ * A web view paints only what is on screen: a page loaded out of sight has nothing drawn yet.
  */
 export const PAINTED_SCRIPT = `(() => {
   if (location.protocol === 'about:') return;
@@ -488,6 +489,19 @@ export const PAINTED_SCRIPT = `(() => {
   };
   if (document.readyState === 'complete') paint();
   else addEventListener('load', paint, { once: true });
+})();
+true;`;
+
+/** For a page loaded before it was asked for: it takes what was filled in on another device meanwhile. */
+export const REFRESH_SCRIPT = `(() => {
+  try { if (window.ghostex && typeof ghostex.__refresh === 'function') ghostex.__refresh(); } catch (_) {}
+})();
+true;`;
+
+/** For a page that went back into its card and stays loaded there: nothing plays on or holds the keyboard unseen. */
+export const PUT_AWAY_SCRIPT = `(() => {
+  document.querySelectorAll('video,audio').forEach((media) => media.pause());
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 })();
 true;`;
 
