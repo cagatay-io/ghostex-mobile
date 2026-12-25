@@ -89,7 +89,7 @@ export default function RunFoot({
   const several = only !== null && only.choices.length > 0 && only.reply !== null;
   const choices: InboxAnswer[] =
     only === null ? [] : several ? only.choices.map((choice) => ({ ...choice, command: null })) : (only.answers ?? []);
-  const inChat = only !== null && !only.finished && only.page === null && choices.length === 0;
+  const inChat = only !== null && only.kind !== 'savedAnswer' && !only.finished && only.page === null && choices.length === 0;
   const pick = (answer: InboxAnswer, place: number): void => {
     if (!several) {
       const { label, command, opensChat } = answer;

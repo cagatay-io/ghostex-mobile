@@ -7,6 +7,8 @@
  * in front for a moment (`ANSWER_ARM_MS`), so a card that slides in under the finger takes none.
  */
 
+import * as Clipboard from 'expo-clipboard';
+import { coreText } from '../../i18n/coreText';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -67,6 +69,7 @@ export default function InboxItemCard({
         item.chat,
         item.title,
         item.detail,
+        item.copies,
         item.refused,
         item.review?.what ?? '',
         ...Object.values(item.allows ?? {}),
@@ -129,6 +132,7 @@ export default function InboxItemCard({
   // Side by side the one that goes ahead stands at the right, as on a session's card.
   const placed = row && answers[0]?.tone === 'primary' ? [...answers].reverse() : answers;
   const allows = item.allows;
+  const saved = item.kind === 'savedAnswer';
 
   return (
     <CardBody
@@ -142,8 +146,9 @@ export default function InboxItemCard({
         <>
           {heading}
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={TriageCopy.open(title, age.length > 0 ? age : null)}
+            disabled={saved}
+            accessibilityRole={saved ? 'text' : 'button'}
+            accessibilityLabel={saved ? title : TriageCopy.open(title, age.length > 0 ? age : null)}
             accessibilityActions={actions}
             onAccessibilityAction={(event) => onAction(event.nativeEvent.actionName)}
             testID="inbox-card-open"
@@ -155,7 +160,7 @@ export default function InboxItemCard({
               {place.length > 0 ? `  ${place}` : ''}
             </Text>
             <Text style={[styles.age, { color: ink.time }]}>{age}</Text>
-            <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />
+            {saved ? null : <ChevronRightGlyph size={14} color={appearance.mutedGlyph} />}
           </Pressable>
         </>
       }
@@ -178,6 +183,7 @@ export default function InboxItemCard({
           </Pressable>
         ) : null}
       </View>
+      {saved ? <Text style={[styles.detail, { color: appearance.foreground }]}>{masked(item.copies)}</Text> : null}
       {item.detail.length > 0 ? (
         <Text numberOfLines={4} style={[styles.detail, { color: appearance.muted }]}>
           {masked(item.detail)}
@@ -235,7 +241,13 @@ export default function InboxItemCard({
             onPress={() => answer(entry)}
           />
         ))}
-        {answers.length === 0 && item.page === null ? (
+        {saved ? (
+          <CardButton
+            label={coreText('Copy answer')}
+            appearance={appearance}
+            onPress={() => void Clipboard.setStringAsync(item.copies)}
+          />
+        ) : answers.length === 0 && item.page === null ? (
           <CardButton label={InboxCopy.openChat} appearance={appearance} onPress={() => openInboxItem(project, item)} />
         ) : null}
       </View>
