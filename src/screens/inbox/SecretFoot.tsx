@@ -6,7 +6,7 @@
  * The value lives in this field alone and goes with the item. The desktop's twin is app/native_inbox/run/secret.rs.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
@@ -54,6 +54,8 @@ export default function SecretFoot({
   const kept = secret.keeps[keep];
   const typed = value.trim();
   const words = reply?.trim() ?? '';
+  const writing = useRef(words);
+  writing.current = words;
   const send = async (answer: SecretAnswer): Promise<void> => {
     if (busy) return;
     setBusy(true);
@@ -61,7 +63,8 @@ export default function SecretFoot({
     const failed = await answerInboxSecret(project, entry.item, answer);
     setBusy(false);
     if (failed !== null) setError(failed);
-    else if (answer.type === 'reply') onReply(null);
+    // Words written since then stay.
+    else if (answer.type === 'reply' && writing.current === answer.text) onReply(null);
   };
   const save = (): void => {
     if (typed.length === 0) return;

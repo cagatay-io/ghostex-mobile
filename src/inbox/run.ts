@@ -411,7 +411,8 @@ export class InboxRun {
   /** A secret request was saved or declined: for good, so it has no Undo. */
   secretSettled(key: string): void {
     const entry = this.entry(key);
-    if (entry === undefined || entry.mark !== null) return;
+    // Later can have been pressed while it was on its way.
+    if (entry === undefined || settles(entry.mark)) return;
     const here = this.currentKeys().includes(key);
     entry.mark = 'answered';
     entry.gone = false;
