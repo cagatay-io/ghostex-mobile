@@ -1182,6 +1182,8 @@ export const ChangesCopy = localized({
   oldCli: 'Update Ghostex on the computer to see a project’s changes from the phone.',
   /** Under "Update Ghostex on <computer>" on the update card. */
   oldCliDetail: 'Its Ghostex is too old to show a project’s changes on the phone.',
+  gitMissingTitle: 'Git is not installed',
+  gitMissing: 'Install it on the computer to see changes here.',
   notRepoTitle: 'Not a Git project',
   notRepo: 'This project is not a Git repository, so it has no changes to show.',
   noChangesTitle: 'No changes on this branch',
