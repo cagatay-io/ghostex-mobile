@@ -49,7 +49,11 @@ import { useInventoryStore } from '../../../inventory/store';
 import { useChatAutoList } from '../../../settingsSync/chatAutoList';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { useChatEnterSends } from '../../../settingsSync/chatEnterSends';
-import { sessionMenuLayoutNow } from '../../../session-menu/layout';
+import { entryLabel, sessionMenuLayoutNow } from '../../../session-menu/layout';
+import {
+  prefetchCoordinatorDetails,
+  prefetchCoordinatorPlaybook,
+} from '../../../coordinators/coordinatorCache';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
 import {
@@ -694,7 +698,12 @@ export function NativeComposer({
    */
   const voiceInMic = !compact && voiceAgent && dictation.available;
   const voiceShown = !compact && !pageBox && (voiceLit || (voiceAgent && !dictation.available));
-  const terminalFixed = !compact && available('terminal') && !(document !== null && rowFolded(document, 'terminal'));
+  // Never on a Native chat (CDXC:SessionChat 2026-12-26 DECISION in menus.ts).
+  const terminalFixed =
+    !compact &&
+    available('terminal') &&
+    document?.nonCliMode !== true &&
+    !(document !== null && rowFolded(document, 'terminal'));
   const [footerWidth, setFooterWidth] = useState(0);
   const [optionsWidth, setOptionsWidth] = useState(0);
   // More actions, Terminal View, the headset and Dictate never fold, so their width is fixed with Send's.
@@ -842,8 +851,7 @@ export function NativeComposer({
           field.current?.focus();
           return;
         case 'terminalView':
-          // On a Native chat the Terminal View button really switches, after the chat screen's sheet asks.
-          host(document?.nonCliMode === true ? 'switchToTerminalBased' : 'terminalView', { source: 'button' });
+          host('terminalView', { source: 'button' });
           return;
         case 'stashPrompt':
           if (model !== null && model.text.trim().length > 0) {
@@ -1121,6 +1129,13 @@ export function NativeComposer({
     const machineId = chat.machine?.id ?? null;
     const summary = machineId === null ? null : useInventoryStore.getState().inventoriesByMachineId[machineId]?.summary;
     const session = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
+    if (chat.machine !== null && session !== null && (session.isCoordinator || session.isChief)) {
+      prefetchCoordinatorDetails(chat.machine, {
+        projectId: session.projectId,
+        sessionId: session.sessionId,
+        globalRef: session.globalRef,
+      });
+    }
     const places =
       machineId !== null && session !== null && serves('sessionMenu')
         ? sessionMenuPlaces(sessionMenuInputFromSummary(summary, session), layout)
@@ -1954,6 +1969,27 @@ export function NativeComposer({
             onClose={closeMenu}
             onCommand={runCommand}
             onDismissed={onMenuDismissed}
+            onOpenSubmenu={(submenuTitle) => {
+              if (
+                chat.machine === null ||
+                submenuTitle !== entryLabel(sessionMenuLayoutNow(), 'coordinator')
+              ) {
+                return;
+              }
+              const summary = useInventoryStore.getState().inventoriesByMachineId[chat.machine.id]?.summary;
+              const currentSession = summary?.sessions.find((entry) => entry.sessionId === sessionId) ?? null;
+              if (currentSession === null || !currentSession.isCoordinator) return;
+              prefetchCoordinatorPlaybook(chat.machine, currentSession.projectId);
+              prefetchCoordinatorDetails(
+                chat.machine,
+                {
+                  projectId: currentSession.projectId,
+                  sessionId: currentSession.sessionId,
+                  globalRef: currentSession.globalRef,
+                },
+                { includeStandingRules: true },
+              );
+            }}
             search={menu?.kind === 'rows' ? (menu.search ?? null) : null}
             {...(menu?.kind === 'rows' && menu.pasteImage === true
               ? { header: <PasteImageRow onImage={attachPastedImage} /> }

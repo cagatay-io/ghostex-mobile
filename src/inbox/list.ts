@@ -25,10 +25,28 @@ export type InboxAnswer = {
 /** What the reader sends in their own words, or several picks at once: the command takes them as `text` or `picks`. */
 export type InboxReply = { name: string; command: Record<string, unknown> };
 
+/** What a secret request is answered with (`secret.ts`): the value itself is never part of an item. */
+export type InboxSecret = {
+  requestId: string;
+  /** What goes in the private field. */
+  placeholder: string;
+  /** Where the value goes, under the field. */
+  note: string;
+  keepLabel: string;
+  /** How long it can be kept, the default first; empty on a computer that does not ask. */
+  keeps: { value: string; label: string; note: string }[];
+  /** Whether the words of a reply reach the agent that asked. */
+  canReply: boolean;
+  /** "You wrote: …", after a reply. */
+  replied: string;
+  /** Said instead of sending a reply that holds the key. */
+  refuseKeys: string;
+};
+
 export type InboxItem = {
   id: string;
   sessionId: string;
-  /** `approval`, `page`, `todo`, `blocked`, `wait`, `question`, `card`, or `note` and `report` for finished work. */
+  /** `secret`, `approval`, `page`, `todo`, `blocked`, `wait`, `question`, `card`, or `note` and `report` for finished work. */
   kind: string;
   finished: boolean;
   title: string;
@@ -66,6 +84,8 @@ export type InboxItem = {
   /** What Copy reference copies. */
   reference: string;
   reply: InboxReply | null;
+  /** Set on a secret request, which has no answers and no reply of its own; null for the rest. */
+  secret: InboxSecret | null;
   /** The command that marks a finished item seen. */
   read: unknown;
   /** For something the reader should look at (gx-chat-core `inbox_review`); null for the rest. */
@@ -168,6 +188,7 @@ function itemOf(row: Fields): InboxItem {
   const why = fields(row.why);
   const dismiss = fields(row.dismiss);
   const reply = fields(row.reply);
+  const secret = fields(row.secret);
   return {
     id: text(row.id),
     sessionId: text(row.sessionId),
@@ -208,6 +229,23 @@ function itemOf(row: Fields): InboxItem {
     reply:
       typeof reply.command === 'object' && reply.command !== null
         ? { name: text(reply.name), command: fields(reply.command) }
+        : null,
+    secret:
+      text(secret.requestId).length > 0
+        ? {
+            requestId: text(secret.requestId),
+            placeholder: text(secret.placeholder),
+            note: text(secret.note),
+            keepLabel: text(secret.keepLabel),
+            keeps: list(secret.keeps).map((keep) => ({
+              value: text(keep.value),
+              label: text(keep.label),
+              note: text(keep.note),
+            })),
+            canReply: secret.canReply === true,
+            replied: text(secret.replied),
+            refuseKeys: text(secret.refuseKeys),
+          }
         : null,
     read: row.read ?? null,
     review:
@@ -279,14 +317,24 @@ export const itemsOf = (project: InboxProject): InboxItem[] => [
 ];
 
 /**
+ * Secret requests lead what is urgent, the oldest of them first, whichever project they are from; the rest keeps its
+ * order (`secrets_first` in the desktop's copy).
+ */
+export function secretsFirst(left: InboxItem, right: InboxItem): number {
+  const secret = (item: InboxItem): boolean => item.kind === 'secret';
+  if (secret(left) !== secret(right)) return secret(left) ? -1 : 1;
+  return secret(left) ? (left.at ?? 0) - (right.at ?? 0) : 0;
+}
+
+/**
  * The items an agent has stopped for, for the Urgent group on top of the list. One thing in the whole Inbox needs no
  * group.
  */
 export function urgentIn(inbox: InboxList): InboxEntry[] {
   if (inbox.pings + inbox.review + inbox.finished < 2) return [];
-  return inbox.shown.flatMap((project) =>
-    project.pings.filter((item) => item.urgent).map((item) => ({ project, item })),
-  );
+  return inbox.shown
+    .flatMap((project) => project.pings.filter((item) => item.urgent).map((item) => ({ project, item })))
+    .sort((left, right) => secretsFirst(left.item, right.item));
 }
 
 /**

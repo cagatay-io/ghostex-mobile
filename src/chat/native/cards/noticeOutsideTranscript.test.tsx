@@ -166,7 +166,10 @@ mockModule(
   'expo',
   stubModule(['NativeModule', 'requireNativeModule', 'requireNativeView'], { requireOptionalNativeModule: () => null }),
 );
+mockModule('expo-font', stubModule(['isLoaded', 'loadAsync', 'useFonts']));
 mockModule('expo-constants', stubModule(['default']));
+// Without this its real module loads and asks `expo` for `isRunningInExpoGo`, which the stand-in above does not have.
+mockModule('expo-notifications', stubModule([]));
 mockModule('expo-file-system', stubModule(['Directory', 'File', 'FileMode', 'Paths']));
 mockModule('expo-asset', stubModule(['Asset']));
 mockModule('expo-blur', () => ({ BlurView: host('BlurView') }));
@@ -179,7 +182,6 @@ for (const name of [
   'expo-image-picker',
   'expo-haptics',
   'expo-intent-launcher',
-  'expo-font',
 ]) {
   mockModule(name, stubModule([]));
 }
