@@ -462,6 +462,11 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
         .map(autopilotMenuRow),
     [card, openSettings],
   );
+  // A command too long for its title stands whole at the top of the menu (the desktop's tooltip).
+  const commands = rows
+    .map((row) => str(row, 'fullTitle'))
+    .filter((command) => command.length > 0)
+    .map((command): MenuRow => ({ heading: true, label: command }));
   const opens = rows.length > 1;
   const open = opens && disclosed;
   const glyph = rows.length === 1 ? autopilotGlyph(str(rows[0], 'icon')) : 'plane';
@@ -469,9 +474,8 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
   // Open, the list says it.
   const under = open ? '' : str(card, 'under');
   const shared = str(card, 'sharedWhy');
-  const run = (row: MenuRow) => {
-    const command = obj(row.command);
-    if (command === null) return;
+  /** The sheet hands over the row's `command` itself. */
+  const run = (command: MenuRow) => {
     if (str(command, 'type') === 'openAutopilotSettings') {
       if (Platform.OS === 'ios') settingsAfterDismiss.current = true;
       else openSettings?.();
@@ -493,7 +497,7 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
       >
         <View style={styles.autopilotTop}>
           <SingleLineTile glyph={glyph} />
-          <Text style={[SINGLE_LINE_TITLE, styles.autopilotTitle, { color: theme.foreground }]} numberOfLines={1}>
+          <Text style={[SINGLE_LINE_TITLE, styles.autopilotTitle, { color: theme.foreground }]} numberOfLines={3}>
             {str(card, 'title')}
           </Text>
           {time.length > 0 ? (
@@ -519,7 +523,7 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
                 <Glyph name={autopilotGlyph(str(row, 'icon'))} size={15} color={theme.cardMuted} />
               </View>
               <View style={styles.autopilotRowBody}>
-                <Text style={[styles.prose, { color: theme.foreground }]} numberOfLines={2}>
+                <Text style={[styles.prose, { color: theme.foreground }]} numberOfLines={3}>
                   {str(row, 'title')}
                 </Text>
                 {str(row, 'why').length > 0 ? (
@@ -533,7 +537,7 @@ function AutopilotRunCard({ id, card }: { id: string; card: JsonRecord }) {
         </SingleLineOpenBody>
       ) : null}
       <MenuSheet
-        rows={menu ? menuRows : null}
+        rows={menu ? [...commands, ...menuRows] : null}
         title={str(card, 'actionsTitle')}
         onClose={() => setMenu(false)}
         onCommand={run}
@@ -959,7 +963,7 @@ const styles = chatTextSheet({
   autopilotTitle: { flex: 1, minWidth: 0 },
   autopilotHeader: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingVertical: 6, gap: 1 },
   autopilotHeaderAlone: {
-    height: SINGLE_LINE_HEADER_HEIGHT,
+    minHeight: SINGLE_LINE_HEADER_HEIGHT,
     paddingHorizontal: SINGLE_LINE_CARD.paddingX,
     justifyContent: 'center',
   },
