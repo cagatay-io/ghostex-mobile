@@ -8,7 +8,7 @@
  */
 
 export type { MobileSummaryWireRoot, MobileSummaryWireSession } from './wire';
-export { EMPTY_CUSTOM_SESSION_TAGS, EMPTY_SIDEBAR_SPACES } from './model';
+export { EMPTY_CUSTOM_SESSION_TAGS, EMPTY_SIDEBAR_SPACES, isChosenIcon } from './model';
 export type {
   GhostexAgentLauncher,
   GhostexCustomSessionTag,

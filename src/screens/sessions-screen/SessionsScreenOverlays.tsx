@@ -49,7 +49,7 @@ import RecentProjectsSheet from './RecentProjectsSheet';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
-import { ProgressCopy, ProjectRenameCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
+import { ProgressCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
 import type { MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
 import { refreshProjectAutopilot } from '../../machines/projectAutopilot';
@@ -64,12 +64,15 @@ import { currentSidebarOrganization, takesProjectSessionOrder } from '../../sett
 import type { Appearance } from '../../theme/useAppearance';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
+import {
+  getCachedCoordinatorDetails,
+  getCachedCoordinatorPlaybook,
+} from '../../coordinators/coordinatorCache';
 import { MoveToProjectSheet } from './MoveToProjectSheet';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
   NONE,
-  refusedProjectNames,
   sessionTitle,
   type Overlay,
 } from './session-actions';
@@ -309,7 +312,6 @@ export function SessionsScreenOverlays({
     runSessionCommand,
     runCreationFlow,
     submitRename,
-    submitProjectRename,
     submitSessionNote,
     restoreRecentProject,
   } = actions;
@@ -692,23 +694,6 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
-      {overlay.kind === 'projectRename' ? (
-        <PromptDialog
-          visible
-          title={ProjectRenameCopy.title}
-          body={ProjectRenameCopy.body}
-          placeholder={ProjectRenameCopy.inputHint}
-          initialValue={
-            refusedProjectNames.get(`${overlay.ctx.machine.id}:${overlay.ctx.header.projectId}`) ??
-            overlay.ctx.header.title
-          }
-          error={overlay.error}
-          confirmLabel="Rename"
-          onSubmit={(value) => void submitProjectRename(overlay.ctx, value)}
-          onCancel={() => setOverlay(NONE)}
-        />
-      ) : null}
-
       {overlay.kind === 'collectionRename' ? (
         <PromptDialog
           visible
@@ -853,8 +838,16 @@ export function SessionsScreenOverlays({
 
       {overlay.kind === 'coordinatorDetails' ? (
         <CoordinatorDetailsSheet
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}:${overlay.ctx.item.session.sessionId}:${overlay.mode}`}
           mode={overlay.mode}
-          load={() => loadCoordinatorDetails(overlay.ctx)}
+          knownTitle={sessionTitle(overlay.ctx.item.session)}
+          initialDetails={getCachedCoordinatorDetails(
+            overlay.ctx.machine.id,
+            overlay.ctx.item.session.projectId,
+            overlay.ctx.item.session.sessionId,
+          )}
+          computerName={machineName(overlay.ctx.machine)}
+          load={() => loadCoordinatorDetails(overlay.ctx, overlay.mode)}
           onSave={(edit) => saveCoordinatorDetails(overlay.ctx, edit)}
           onCancel={() => setOverlay(NONE)}
         />
@@ -862,6 +855,10 @@ export function SessionsScreenOverlays({
 
       {overlay.kind === 'coordinatorPlaybook' ? (
         <CoordinatorPlaybookSheet
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}`}
+          initialGuide={
+            getCachedCoordinatorPlaybook(overlay.ctx.machine.id, overlay.ctx.item.session.projectId)?.guide ?? null
+          }
           load={() => loadCoordinatorPlaybook(overlay.ctx)}
           computer={machineName(overlay.ctx.machine)}
           onClose={() => setOverlay(NONE)}
