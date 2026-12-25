@@ -977,16 +977,6 @@ export const RenameCopy = localized({
   emptyTitleError: 'Enter a session title.',
 } as const);
 
-/** Rename Project's name box, the one a session's Rename uses. */
-export const ProjectRenameCopy = localized({
-  title: 'Rename project',
-  body: 'This changes the name in Ghostex. The folder on the computer keeps its name.',
-  inputHint: 'Project name',
-  emptyNameError: 'Enter a project name.',
-  failed: 'Could not rename the project',
-  tooOld: 'The Ghostex on that computer is too old to rename projects. Update it, then try again.',
-} as const);
-
 /**
  * Session note prompt copy. The body says "conversation", not "session",
  * because that is literally what the note is attached to: it survives closing
@@ -2922,6 +2912,10 @@ export const LinkComputersCopy = localized({
   oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
   finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
+  doneAsked: (name: string, on: string) =>
+    t('Connected both ways. To let all your computers use {name}, press Approve in Ghostex on {on}.')
+      .replace('{name}', () => name)
+      .replace('{on}', () => on),
   isItself: (other: string, computer: string) => `${other} is ${computer} itself, saved twice on this phone.`,
   isDouble: (other: string) => `The same computer as ${other}, saved twice on this phone.`,
   undo: 'Undo',
