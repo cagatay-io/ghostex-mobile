@@ -262,7 +262,8 @@ export default function TriageDock({
   useEffect(
     () => () => {
       usePageStage.setState({ front: null });
-      dropPage(true);
+      // The last card goes as its page closes: that ends its way back first.
+      if (!usePageStage.getState().leaving) dropPage(true);
     },
     [],
   );

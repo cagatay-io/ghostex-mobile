@@ -36,9 +36,10 @@ export function withTitle(
   then: (title: StageTitle | null) => void,
 ): void {
   if (view === null) then(null);
-  else view.measureInWindow((x, y, width, height) =>
-    then(width > 0 ? { text, x, y, width, lines: Math.round(height / style.lineHeight), style } : null),
-  );
+  else
+    view.measureInWindow((x, y, width, height) =>
+      then(width > 0 ? { text, x, y, width, lines: Math.round(height / style.lineHeight), style } : null),
+    );
 }
 
 export type StagedPage = {
@@ -58,7 +59,9 @@ export const usePageStage = create<{
   staged: StagedPage | null;
   /** The card in front now, whose page goes back to it with its title. */
   front: string | null;
-}>(() => ({ staged: null, front: null }));
+  /** The open page is on its way back. */
+  leaving: boolean;
+}>(() => ({ staged: null, front: null, leaving: false }));
 
 const put = (staged: StagedPage | null): void => usePageStage.setState({ staged });
 
@@ -78,7 +81,11 @@ export function openPage(page: Omit<StagedPage, 'phase'>): void {
     return;
   }
   // The one held for this card goes on; its target and page stay the ones it was loaded with.
-  put(staged?.key === page.key ? { ...page, target: staged.target, page: staged.page, phase: 'wanted' } : { ...page, phase: 'wanted' });
+  put(
+    staged?.key === page.key
+      ? { ...page, target: staged.target, page: staged.page, phase: 'wanted' }
+      : { ...page, phase: 'wanted' },
+  );
 }
 
 export function pageStarts(): void {
@@ -89,11 +96,11 @@ export function pageStarts(): void {
 /** Back in its card, the page stays loaded there for another look. */
 export function keepPage(): void {
   const { staged } = usePageStage.getState();
-  if (staged !== null) put({ ...staged, phase: 'held', title: null });
+  if (staged !== null) usePageStage.setState({ staged: { ...staged, phase: 'held', title: null }, leaving: false });
 }
 
 /** Lets go of a page that is not on screen yet, or with `any` of whichever there is. */
 export function dropPage(any = false): void {
   const { staged } = usePageStage.getState();
-  if (staged !== null && (any || staged.phase !== 'open')) put(null);
+  if (staged !== null && (any || staged.phase !== 'open')) usePageStage.setState({ staged: null, leaving: false });
 }

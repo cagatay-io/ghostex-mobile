@@ -41,8 +41,9 @@ export type WaitingPageProps = {
 };
 
 export default function WaitingPage({ target, page: { id, url }, inside, inline, stage, onClose }: WaitingPageProps) {
-  // A page nobody asked for yet does not load its chat.
-  const held = stage?.held === true;
+  // Its chat runs in the same web process as the page, which would stand still meanwhile: it waits until the page is open,
+  // unless it has to say where the page is.
+  const held = stage !== undefined && !stage.settled && (stage.held || url !== undefined);
   const chat = useRustChat(held ? null : target);
   const [page, setPage] = useState<ComputerAddress | null>(() => (url === undefined ? null : visualPageAddress(url)));
   const latest = useRef({ target, onClose, inline });

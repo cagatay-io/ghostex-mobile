@@ -40,7 +40,7 @@ import type * as WaitingPageModule from './WaitingPage';
 const SWING = (2 * Math.PI) / 0.36;
 const SPRING = { mass: 1, stiffness: SWING * SWING, damping: 2 * 0.94 * SWING, reduceMotion: ReduceMotion.Never };
 /** The parts of the way over which the frame comes in over the card, the page in the frame, and the card's title goes. */
-const OVER_CARD = [0, 0.08];
+const OVER_CARD = [0, 0.03];
 const PAGE_COMES = [0.3, 0.65];
 /** Its letters are not as heavy as the bar's, so the two are swapped only once they lie on each other. */
 const TITLE_GOES = [0.96, 0.98];
@@ -86,6 +86,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   const still = useReducedMotion();
   const [ready, setReady] = useState(false);
   const [inBar, setInBar] = useState('');
+  const [settled, setSettled] = useState(false);
   const latest = useRef(staged);
   latest.current = staged;
 
@@ -107,6 +108,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   const spent = useRef(false);
 
   const opened = useCallback((): void => {
+    setSettled(true);
     latest.current.onOpened();
     latest.current = { ...latest.current, onOpened: () => undefined };
   }, []);
@@ -125,6 +127,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
       way.value = 0;
       fade.value = 1;
       leaving.value = false;
+      setSettled(false);
       keepPage();
     },
     [fade, leaving, opened, stands, way],
@@ -133,6 +136,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   const leave = useCallback((): void => {
     if (left.current.leaves) return;
     left.current.leaves = true;
+    usePageStage.setState({ leaving: true });
     leaving.value = true;
     const ended = (finished?: boolean): void => {
       'worklet';
@@ -183,7 +187,8 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   const { width, height } = size;
   /** The frame this moment: the card's, the screen's, or between them. */
   const clip = useAnimatedStyle(() => {
-    if (stands.value === HELD) return { left: 0, top: height - 1, width: 1, height: 1, borderRadius: 0, opacity: UNSEEN };
+    if (stands.value === HELD)
+      return { left: 0, top: height - 1, width: 1, height: 1, borderRadius: 0, opacity: UNSEEN };
     if (stands.value === PAINTS) return { left: 0, top: 0, width, height, borderRadius: 0, opacity: UNSEEN };
     const at = Math.min(1, Math.max(0, way.value));
     const top = (card.foot.value - card.height.value) * (1 - at);
@@ -232,10 +237,7 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
     const rest = travels ? 1 - Math.min(1, Math.max(0, way.value)) : 0;
     return {
       opacity: travels && homes.value ? interpolate(way.value, goes, [0, 1], 'clamp') : 1,
-      transform: [
-        { translateX: (startX.value - barX) * rest },
-        { translateY: (startY.value - barMiddle) * rest },
-      ],
+      transform: [{ translateX: (startX.value - barX) * rest }, { translateY: (startY.value - barMiddle) * rest }],
     };
   });
   const line = from?.line ?? 0;
@@ -270,7 +272,8 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
       'worklet';
       const touch = event.changedTouches[0] ?? event.allTouches[0];
       if (touch === undefined) return;
-      decided.value = event.numberOfTouches > 1 || leaving.value || (touch.absoluteX > EDGE && touch.absoluteY > barEnds);
+      decided.value =
+        event.numberOfTouches > 1 || leaving.value || (touch.absoluteX > EDGE && touch.absoluteY > barEnds);
       if (decided.value) {
         GestureStateManager.fail(event.handlerTag);
         return;
@@ -311,8 +314,22 @@ function Stage({ staged, size }: { staged: StagedPage; size: { width: number; he
   });
 
   const place = useMemo<PageStagePlace>(
-    () => ({ held: phase === 'held', shown: phase === 'open', onReady, paints, onPainted: starts, leave: leaves, onTitle: setInBar, onSpent, close, art, comes, title: barTitle }),
-    [phase, onReady, paints, starts, leaves, onSpent, art, comes, barTitle],
+    () => ({
+      held: phase === 'held',
+      settled,
+      shown: phase === 'open',
+      onReady,
+      paints,
+      onPainted: starts,
+      leave: leaves,
+      onTitle: setInBar,
+      onSpent,
+      close,
+      art,
+      comes,
+      title: barTitle,
+    }),
+    [phase, settled, onReady, paints, starts, leaves, onSpent, art, comes, barTitle],
   );
   const { default: WaitingPage } = require('./WaitingPage') as typeof WaitingPageModule;
   return (

@@ -247,6 +247,8 @@ type MovingStyle = ComponentProps<typeof Animated.View>['style'];
 export type PageStagePlace = {
   /** Loaded out of sight: nothing that belongs to a page being read runs yet. */
   held: boolean;
+  /** Its way here is over: only now it may load what it does not open with. */
+  settled: boolean;
   /** On screen, from its first move. */
   shown: boolean;
   /** The page is laid out, or could not be opened. */
