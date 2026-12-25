@@ -66,18 +66,22 @@ export function gbotColorHex(color: string, sent = ''): string {
   return (GBOT_COLORS.find((entry) => entry.id === color) ?? GBOT_COLORS[0]).hex;
 }
 
-/** How much a GBot's chats may do without asking (server/src/gbots/record.rs `APPROVALS`). */
-export type GbotApproval = 'ask' | 'edits' | 'auto' | 'full';
+/**
+ * How much a GBot's chats may do without asking (server/src/gbots/record.rs `APPROVALS`): the computer's permission
+ * level (`follow`, server/src/gbots/level.rs), or a level of its own.
+ */
+export type GbotApproval = 'follow' | 'ask' | 'edits' | 'auto' | 'full';
 export const GBOT_APPROVALS: readonly { value: GbotApproval; label: string }[] = [
+  { value: 'follow', label: 'Follow this computer' },
   { value: 'ask', label: 'Ask' },
   { value: 'edits', label: 'Edits' },
   { value: 'auto', label: 'Auto' },
   { value: 'full', label: 'Full permissions' },
 ];
 
-/** Why a Codex GBot starts at Full permissions (server/src/gbots/session.rs `default_approval`). */
+/** What a Codex GBot below Full permissions can't do (server/src/gbots/session.rs `unattended_approval`). */
 export const GBOT_CODEX_APPROVAL_NOTE =
-  "Codex GBots start at Full permissions: below it, Codex's sandbox stops them reaching Ghostex.";
+  "Below Full permissions (or Skip permissions), Codex's sandbox stops this GBot reaching Ghostex.";
 
 /** Which GBots Full permissions keeps out of the secret folders (server/src/agents/home_secret_folders.rs). */
 export const GBOT_SECRET_FOLDERS_NOTE = 'Only Codex at Full permissions is kept out of your secret folders.';
@@ -365,6 +369,10 @@ export type GbotDetails = {
   agentId: string;
   model: string;
   approval: GbotApproval;
+  /** What following the computer means right now ("Skip permissions"); "" from a computer whose GBots can't follow it. */
+  followedLevel: string;
+  /** Its chats run on another computer or a Cloud Box, whose own level they follow. */
+  runsElsewhere: boolean;
   departmentId: string;
   /** Its department's name ("" with none), and whether it leads it. */
   departmentName: string;
@@ -402,7 +410,15 @@ export function parseGbotDetails(json: unknown): GbotDetails | null {
     color: text(bot, 'color') || GBOT_COLORS[0].id,
     agentId: text(bot, 'agentId'),
     model: text(bot, 'model'),
-    approval: GBOT_APPROVALS.some((entry) => entry.value === approval) ? (approval as GbotApproval) : 'ask',
+    // `approval` stays one of the four levels for older phones; `followsLevel` says it is the computer's.
+    approval:
+      bot['followsLevel'] === true
+        ? 'follow'
+        : GBOT_APPROVALS.some((entry) => entry.value === approval)
+          ? (approval as GbotApproval)
+          : 'ask',
+    followedLevel: text(bot, 'followedLevelLabel'),
+    runsElsewhere: text(bot, 'computer') !== '' && text(bot, 'computer') !== 'this',
     departmentId: text(bot, 'departmentId'),
     departmentName: text(bot, 'departmentName'),
     isLead: bot.isLead === true,

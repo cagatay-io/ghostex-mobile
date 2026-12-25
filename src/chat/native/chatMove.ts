@@ -140,6 +140,19 @@ async function branchesLine(
   return branchDifferenceLine(source, target, request.computer);
 }
 
+/** Whether something in the chat still waits for its person on the computer it is leaving. */
+async function waitsForItsPerson(from: MachineConnectionTarget, chat: Place): Promise<boolean> {
+  const inbox = await sessionChatRpc(from, 'readInbox', { fresh: true });
+  // Not known, so not risked.
+  if (inbox.error !== null) return true;
+  type Listed = { projectId?: string; pings?: Array<{ sessionId?: string }> };
+  const projects = (inbox.result as { projects?: Listed[] } | null)?.projects ?? [];
+  return projects.some(
+    (project) =>
+      project.projectId === chat.projectId && (project.pings ?? []).some((ping) => ping.sessionId === chat.sessionId),
+  );
+}
+
 async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMoveRequest): Promise<Place> {
   const to = machineTargetFor(request.machineId);
   if (to === null) throw new ChatMoveStopped('', "That computer isn't connected.");
@@ -163,6 +176,8 @@ async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMo
     const line = await branchesLine(from, chat, to, request);
     if (line !== null) throw new ChatMoveStopped('branchesDiffer', line);
   }
+  // Read before the chat is packed: its row leaves that computer's Inbox while it moves.
+  const waited = await waitsForItsPerson(from, chat);
   const packed = await sessionChatRpc(
     from,
     'packChatMove',
@@ -170,7 +185,19 @@ async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMo
     STEP_TIMEOUT_MS,
   );
   if (packed.error !== null) throw stopped(packed.error, request.fromComputer);
-  const { moveId, pack } = packed.result as { moveId: string; pack: unknown };
+  const { moveId, pack, whyUpdate } = packed.result as {
+    moveId: string;
+    pack: { asks?: unknown };
+    whyUpdate?: string;
+  };
+  // A gxserver from before open questions went along (14.2.0) leaves them behind without a word.
+  if (waited && pack.asks === undefined) {
+    await sessionChatRpc(from, 'cancelChatMove', { ...chat, moveId });
+    throw new ChatMoveStopped(
+      '',
+      `Something in this chat still waits for you, and the older Ghostex on ${request.fromComputer} would leave it behind. Answer it first, or update Ghostex on ${request.fromComputer}.`,
+    );
+  }
   const unpack = () =>
     sessionChatRpc(to, 'unpackChatMove', { projectId: request.projectId, pack }, STEP_TIMEOUT_MS);
   let unpacked = await unpack();
@@ -178,7 +205,11 @@ async function carry(from: MachineConnectionTarget, chat: Place, request: ChatMo
   if (unpacked.error?.code === 'unreachable') unpacked = await unpack();
   if (unpacked.error !== null) {
     await sessionChatRpc(from, 'cancelChatMove', { ...chat, moveId });
-    throw stopped(unpacked.error, request.computer);
+    const refusal = stopped(unpacked.error, request.computer);
+    if (whyUpdate !== undefined && refusal.message.startsWith('Update Ghostex on ')) {
+      throw new ChatMoveStopped(refusal.code, `${refusal.message} ${whyUpdate}`);
+    }
+    throw refusal;
   }
   const moved = unpacked.result as { serverId: string; projectId: string; sessionId: string };
   // The chat is there now. A row that could not close here is only a leftover.
