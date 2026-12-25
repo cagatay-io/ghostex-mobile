@@ -206,7 +206,9 @@ function itemOf(row: Fields): InboxItem {
     review:
       typeof row.review === 'object' && row.review !== null
         ? {
-            pill: text(review.pill),
+            // The computer that holds the chat names the row, and one from before 2026-12-25 still names
+            // every row (Pictures, Page, To check; gx-chat-core `extras/inbox_review.rs`).
+            pill: text(review.icon) === 'git-pull-request' ? text(review.pill) : '',
             icon: text(review.icon),
             what: text(review.what),
             opened: review.opened === true,
