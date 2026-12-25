@@ -116,11 +116,24 @@ export class ChatMoveStopped extends Error {
   }
 }
 
-/** A gxserver from before the endpoint. */
+/** The question for an agent that works, from gxserver's refusal; the words are gx-chat-core's `MoveQuestion::working`. */
+export function workingQuestion(message: string): MoveQuestion {
+  const stops = 'Moving stops it. Anything it was in the middle of stays unfinished.';
+  const jobs = message.trim();
+  return {
+    title: 'The agent is still working',
+    body: jobs === '' || jobs === 'The agent is still working.' ? stops : `${jobs} ${stops}`,
+    go: 'Stop and move',
+    stopsWork: true,
+  };
+}
+
+/** A gxserver from before the endpoint. Over SSH that is `unsupportedClient`, whose message names no endpoint. */
 function isUnknownEndpoint(error: ChatRpcError): boolean {
   return (
-    ['notFound', 'unknownEndpoint', 'unsupportedClient', 'unsupportedOperation'].includes(error.code ?? '') &&
-    /\/api\/|unknown/iu.test(error.message)
+    error.code === 'unsupportedClient' ||
+    (['notFound', 'unknownEndpoint', 'unsupportedOperation'].includes(error.code ?? '') &&
+      /\/api\/|unknown/iu.test(error.message))
   );
 }
 
