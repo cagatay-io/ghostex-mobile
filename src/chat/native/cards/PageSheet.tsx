@@ -967,7 +967,8 @@ export function PageSheet({
             }}
             onNavigationStateChange={(state) => {
               // Until the page has said its title, it is the page's address (Android leaves the `http://` off).
-              setTitle(state.title.includes(state.url.replace(/^https?:\/\/|[?#].*$/gu, '')) ? '' : state.title);
+              const pageTitle = state.title ?? '';
+              setTitle(pageTitle.includes(state.url.replace(/^https?:\/\/|[?#].*$/gu, '')) ? '' : pageTitle);
               followLinkedPage(state.url);
             }}
             onError={(event) => {
