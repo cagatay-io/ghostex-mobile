@@ -2337,6 +2337,8 @@ export const InboxCopy = localized({
   mute: 'Mute Project',
   /** In a project's menu for its own pings, and under the projects for those of every one shown. */
   dismissAll: 'Dismiss All Pings',
+  /** The desktop's hover words (gx-chat-core `inbox_hints::PINGS_DISMISS`). */
+  dismissAllNote: 'They go away without an answer, except permissions and secrets. You can undo it.',
   pingsDismissed: (dismissed: number, permissions: number, secrets: number, others: number) => {
     const wait = [
       permissions > 0 ? plural(permissions, 'permission', 'permissions') : '',
