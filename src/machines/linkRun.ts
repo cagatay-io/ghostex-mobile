@@ -40,6 +40,8 @@ export class LinkError extends Error {
 export class NotConfirmedHere extends Error {}
 /** A call got no answer: the connection to the computer is gone or stuck. */
 export class NoAnswer extends Error {}
+/** The connection was made again while an ask waited on the old one, which took the ask with it. */
+class Replaced extends NoAnswer {}
 
 /** Where connecting stands: which computer is being added to which, and the step. */
 export type LinkProgress = {
@@ -213,7 +215,7 @@ class Leg<Computer extends { name: string }> {
 
   /**
    * `ask` of `computer`, with the connection under it checked while it stays unanswered: one that had to be replaced
-   * took the ask with it, which is `NoAnswer`.
+   * took the ask with it, which is `Replaced`.
    */
   private async alive<T>(computer: Computer, ask: () => Promise<T>, ms: number): Promise<T> {
     let over = false;
@@ -221,7 +223,7 @@ class Leg<Computer extends { name: string }> {
       for (;;) {
         await new Promise((resolve) => setTimeout(resolve, this.limits.checkAfter));
         if (over || this.options.signal?.aborted === true) return new Promise<never>(() => undefined);
-        if (await this.reach(computer)) throw new NoAnswer();
+        if (await this.reach(computer)) throw new Replaced();
       }
     })();
     lost.catch(() => undefined);
@@ -230,18 +232,27 @@ class Leg<Computer extends { name: string }> {
     });
   }
 
-  /** `host`'s code handed to `joiner`, again with a new code when the connection died under it. */
+  /**
+   * `host`'s code handed to `joiner`, again with a new code when the connection died under it. A computer that is
+   * connected and still doesn't answer is not asked again: that would only make the wait longer.
+   */
   private async start(): Promise<string> {
     for (let tries = 1; ; tries += 1) {
       let asking = this.host;
+      let askedAt = Date.now();
       try {
         const code = await this.alive(this.host, () => this.io.code(this.host), this.limits.code);
         asking = this.joiner;
+        askedAt = Date.now();
         return await this.alive(this.joiner, () => this.io.start(this.joiner, code), this.limits.start);
       } catch (error) {
         if (!(error instanceof NoAnswer)) throw error;
+        const waited = Date.now() - askedAt;
         if (tries >= START_TRIES) throw this.unreachable(asking);
         await this.reach(asking);
+        if (!(error instanceof Replaced) && waited >= this.limits.checkAfter) {
+          throw new LinkError(`${asking.name} didn't answer in time. Try again.`, 'timedOut');
+        }
       }
     }
   }

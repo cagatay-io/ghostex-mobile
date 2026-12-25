@@ -174,6 +174,20 @@ test('timed out: the request runs out on the computer, or never gets there', asy
   );
 });
 
+test('timed out: a connected computer that never answers is asked once, not again and again', async () => {
+  let asks = 0;
+  const { io } = computers({
+    start: () => {
+      asks += 1;
+      return never();
+    },
+  });
+  const { ending, message } = await run(io);
+  expect(ending).toBe('timedOut');
+  expect(message).toBe("A didn't answer in time. Try again.");
+  expect(asks).toBe(1);
+});
+
 test('offline: a computer that is off ends as not reachable, whatever hangs', async () => {
   const off: Partial<LinkIo<Computer>>[] = [
     { identify: () => never(), code: () => never(), reach: () => never() },
