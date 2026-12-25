@@ -122,7 +122,9 @@ import {
   statusRowInFinished,
   StatusRowMark,
   SuggestionFoot,
+  SuggestionFoundBy,
   WhatToCheck,
+  suggestionWord,
 } from './InboxStatuses';
 import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
 import {
@@ -610,7 +612,12 @@ export function WorkDock({
     const command = obj(undoToast.command);
     const remaining = typeof undoToast.remainingMs === 'number' ? undoToast.remainingMs : 0;
     if (command === null || remaining < 500) return;
-    onUndoToast?.(str(undoToast, 'label'), remaining, () => coreChat.dispatch(command as never), str(undoToast, 'detail'));
+    onUndoToast?.(
+      str(undoToast, 'label'),
+      remaining,
+      () => coreChat.dispatch(command as never),
+      str(undoToast, 'detail'),
+    );
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoId]);
@@ -930,7 +937,13 @@ export function WorkDock({
                   {/* StickyDockScroll indexes direct children. A fragment would hide the section headers. */}
                   {statusSections.flatMap((section) => [
                     <DockStick key={`status-head:${str(section, 'id')}`}>
-                      <StatusesSection value={section} dispatch={dispatch} onShow={setSheetKey} scope={scope} part="header" />
+                      <StatusesSection
+                        value={section}
+                        dispatch={dispatch}
+                        onShow={setSheetKey}
+                        scope={scope}
+                        part="header"
+                      />
                     </DockStick>,
                     <StatusesSection
                       key={`status-body:${str(section, 'id')}`}
@@ -1888,7 +1901,7 @@ function DockRow({
   const answerButtons = answerButtonsFor();
   // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
   const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
-  // A coordinator's suggestion: Not now, Reply and Do it (InboxStatuses.tsx).
+  // A suggestion: Dismiss, Later, Reply and Do it (InboxStatuses.tsx).
   const suggestion = opened ? obj(row.suggestion) : null;
   const answerLine =
     suggestion !== null ? (
@@ -1989,6 +2002,9 @@ function DockRow({
           <View style={inboxRow.title}>
             {opened ? null : titleLine}
             <View style={styles.dockChips}>
+              {opened && suggestionWord(row).length > 0 ? (
+                <Text style={styles.suggestionWord}>{suggestionWord(row)}</Text>
+              ) : null}
               {opened && str(row, 'availability').trim().length > 0 ? (
                 <StatusAvailabilityPill text={str(row, 'availability')} inline />
               ) : null}
@@ -2088,6 +2104,7 @@ function DockRow({
                 />
               </View>
             ) : null}
+            <SuggestionFoundBy row={row} />
             <WhatToCheck row={row} dispatch={dispatch} />
             {opened ? (
               statusDetailsOpen ? (
@@ -3287,6 +3304,7 @@ const useStyles = themedStyles((P) => ({
   },
   dockCountNumber: { fontSize: WORKING_VISUAL.fontSize, color: P.foreground, fontVariant: ['tabular-nums'] },
   dockCountName: { fontSize: WORKING_VISUAL.fontSize, color: P.cardMuted },
+  suggestionWord: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },
   dockChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   sourcesChip: {
     flexDirection: 'row',

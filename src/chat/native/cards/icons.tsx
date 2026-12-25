@@ -44,6 +44,27 @@ const GLYPHS = {
   },
   'chevron-down': { paths: ['M6 9l6 6l6-6'] },
   /** The coordinator tips' pill and their cards (desktop `titlebar/<name>.svg`, CoordinatorIntro.tsx). */
+  /** A suggestion's types (desktop `titlebar/bug.svg`, `bolt.svg`, `eraser.svg`). */
+  bug: {
+    paths: [
+      'M9 9v-1a3 3 0 0 1 6 0v1',
+      'M8 9h8a6 6 0 0 1 1 3v3a5 5 0 0 1 -10 0v-3a6 6 0 0 1 1 -3',
+      'M3 13l4 0',
+      'M17 13l4 0',
+      'M12 20l0 -6',
+      'M4 19l3.35 -2',
+      'M20 19l-3.35 -2',
+      'M4 7l3.75 2.4',
+      'M20 7l-3.75 2.4',
+    ],
+  },
+  bolt: { paths: ['M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11'] },
+  eraser: {
+    paths: [
+      'M19 20h-10.5l-4.21 -4.3a1 1 0 0 1 0 -1.41l10 -10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41l-9.2 9.3',
+      'M18 13.3l-6.3 -6.3',
+    ],
+  },
   bulb: {
     paths: [
       'M3 12h1m8 -9v1m8 8h1m-15.4 -6.4l.7 .7m12.1 -.7l-.7 .7',
@@ -146,10 +167,7 @@ const GLYPHS = {
   clock: { paths: ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 7v5l3 3'] },
   /** The Session Inbox header glyph (desktop `titlebar/inbox.svg`). */
   inbox: {
-    paths: [
-      'M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12',
-      'M4 13h3l3 3h4l3 -3h3',
-    ],
+    paths: ['M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12', 'M4 13h3l3 3h4l3 -3h3'],
   },
   /** A blocked ping in the Inbox of every project (desktop `titlebar/barrier-block.svg`). */
   'barrier-block': {
@@ -202,7 +220,12 @@ const GLYPHS = {
   },
   /** Opens a picture over the whole screen. */
   maximize: {
-    paths: ['M4 8v-2a2 2 0 0 1 2 -2h2', 'M4 16v2a2 2 0 0 0 2 2h2', 'M16 4h2a2 2 0 0 1 2 2v2', 'M16 20h2a2 2 0 0 0 2 -2v-2'],
+    paths: [
+      'M4 8v-2a2 2 0 0 1 2 -2h2',
+      'M4 16v2a2 2 0 0 0 2 2h2',
+      'M16 4h2a2 2 0 0 1 2 2v2',
+      'M16 20h2a2 2 0 0 0 2 -2v-2',
+    ],
   },
   /** Uses the same words again. */
   repeat: {
@@ -231,7 +254,9 @@ const GLYPHS = {
   text: { paths: ['M6 4h12', 'M12 4v16'] },
   'arrow-back-up': { paths: ['M9 14l-4 -4l4 -4', 'M5 10h11a4 4 0 1 1 0 8h-1'] },
   /** An already-opened page row's read indicator (desktop `titlebar/mail-opened.svg`). */
-  'mail-opened': { paths: ['M3 9l9 6l9 -6l-9 -6l-9 6', 'M21 9v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10', 'M3 19l6 -6', 'M15 13l6 6'] },
+  'mail-opened': {
+    paths: ['M3 9l9 6l9 -6l-9 -6l-9 6', 'M21 9v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10', 'M3 19l6 -6', 'M15 13l6 6'],
+  },
   /** A Needs you row's Jump to context (desktop `titlebar/focus-2.svg`). */
   'focus-2': {
     paths: [
@@ -299,7 +324,10 @@ const GLYPHS = {
     ],
     strokeWidth: 1.8,
   },
-  list: { paths: ['M9 6l11 0', 'M9 12l11 0', 'M9 18l11 0', 'M5 6l0 .01', 'M5 12l0 .01', 'M5 18l0 .01'], strokeWidth: 2 },
+  list: {
+    paths: ['M9 6l11 0', 'M9 12l11 0', 'M9 18l11 0', 'M5 6l0 .01', 'M5 12l0 .01', 'M5 18l0 .01'],
+    strokeWidth: 2,
+  },
   'list-check': {
     paths: [
       'M3.5 5.5l1.5 1.5l2.5 -2.5',
@@ -530,7 +558,16 @@ const GLYPHS = {
   'loader-2': { paths: ['M12 3a9 9 0 1 0 9 9'] },
   /** Compact-before-sending card and button (desktop `titlebar/arrows-diagonal-minimize.svg`). */
   'arrows-diagonal-minimize': {
-    paths: ['M4 4l6 6', 'M4 10h6v-6', 'M20 20l-6 -6', 'M20 14h-6v6', 'M20 4l-6 6', 'M14 4v6h6', 'M4 20l6 -6', 'M10 20v-6h-6'],
+    paths: [
+      'M4 4l6 6',
+      'M4 10h6v-6',
+      'M20 20l-6 -6',
+      'M20 14h-6v6',
+      'M20 4l-6 6',
+      'M14 4v6h6',
+      'M4 20l6 -6',
+      'M10 20v-6h-6',
+    ],
   },
   /** Inbox icons (Q4755-Q4764 and Keep desktop parity, desktop `titlebar/<name>.svg`). */
   'message-question': {
@@ -641,11 +678,7 @@ const GLYPHS = {
   },
   search: { paths: ['M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0', 'M21 21l-6 -6'] },
   'mail-check': {
-    paths: [
-      'M11 19h-6a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v6',
-      'M3 7l9 6l9 -6',
-      'M15 19l2 2l4 -4',
-    ],
+    paths: ['M11 19h-6a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v6', 'M3 7l9 6l9 -6', 'M15 19l2 2l4 -4'],
   },
   markdown: {
     paths: [
