@@ -4005,6 +4005,7 @@
  "The computer",
  "The computer answered but refused the connection, which means SSH access is turned off on it.",
  "The computer could not open this drawing. Try again.",
+ "The computer couldn’t be reached.",
  "The computer did not answer.",
  "The computer did not answer. Try again.",
  "The computer did not return a restored session. Your ended session is kept.",
