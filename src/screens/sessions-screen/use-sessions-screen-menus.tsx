@@ -106,6 +106,7 @@ import { GbotGhost } from '../../components/sessions/GbotFace';
 import { noProjectIdIn } from '../../contract/chief';
 import { projectHeaderOf, type ProjectHeaderItem } from '../../contract/grouping';
 import {
+  agentIconColor,
   agentIconTint,
   displayStatus,
   EMPTY_CUSTOM_SESSION_TAGS,
@@ -2284,7 +2285,7 @@ export function useSessionsScreenMenus({
       kind: 'item' as const,
       key: agent.agentId,
       label: name,
-      icon: <Icon size={14} color={agentIconTint(artId)} />,
+      icon: <Icon size={14} color={agentIconColor(artId, appearance.light, appearance.foreground)} />,
       selected,
       selectedPresentation: 'emphasis' as const,
       trailingIcon: supportsChat ? <MessageCircleGlyph size={14} color={appearance.mutedGlyph} /> : undefined,
@@ -2462,7 +2463,7 @@ export function useSessionsScreenMenus({
         label: name,
         icon:
           Icon !== undefined ? (
-            <Icon size={14} color={agentIconTint(iconId)} />
+            <Icon size={14} color={agentIconColor(iconId, appearance.light, appearance.foreground)} />
           ) : (
             <WorldGlyph size={14} color={agentIconTint('browser')} />
           ),

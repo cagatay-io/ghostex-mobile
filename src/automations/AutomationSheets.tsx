@@ -16,7 +16,7 @@ import { Masked } from '../broadcast/Masked';
 import MarkdownBox from '../components/common/MarkdownBox';
 import BottomSheet from '../components/common/BottomSheet';
 import { ChevronLeftGlyph } from '../components/sessions/icons';
-import { agentIconTint, resolveAgentIconId } from '../contract/mobileSummary';
+import { agentIconColor, resolveAgentIconId } from '../contract/mobileSummary';
 import { AutomationsCopy } from '../copy';
 import { GhostexRadii, GhostexStrokeWidth, colorWithOpacity } from '../theme/palette';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
@@ -65,10 +65,11 @@ export function AutomationAgentGlyph({
   fallbackId: string;
   size?: number;
 }) {
+  const { light, foreground } = useAppearance();
   const iconId = resolveAgentIconId(agent?.icon, agent?.label ?? fallbackId);
   const Icon = AGENT_ICONS[iconId];
   if (Icon === undefined) return null;
-  return <Icon size={size} color={agentIconTint(iconId)} />;
+  return <Icon size={size} color={agentIconColor(iconId, light, foreground)} />;
 }
 
 function DetailRow({
