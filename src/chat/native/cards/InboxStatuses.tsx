@@ -341,10 +341,10 @@ export function StatusesSection({
 }
 
 /**
- * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark and its title, and under
- * them "Not merged" on work that isn't, when it came and its one button, Open and then Approve once opened. A tap on the row opens it: a page
- * as a page, the rest as its card in the dock's sheet, which says what to check. A long press has its actions
- * (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
+ * One item to review (desktop inbox_statuses.rs `dock_review_row`): its blue mark, its title and when it came, and
+ * under them "Not merged" on work that isn't and its one button, Open and then Approve once opened. A tap on the row
+ * opens it: a page as a page, the rest as its card in the dock's sheet, which says what to check. A long press has
+ * its actions (`workMenuRows`). An opened one stays, dimmed, until its button is pressed.
  *
  * CDXC:Coordinators 2026-12-24 SEE-ALSO: the user's decisions live in the main repo's
  * packages/gx-chat-core/src/extras/inbox_review.rs.
@@ -390,6 +390,7 @@ function ReviewRow({
           <View style={inboxRow.title}>
             <Text style={[styles.rowTitle, opened && { color: P.cardMuted }]}>{title}</Text>
           </View>
+          {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
         </View>
         <View style={[styles.rowMeta, styles.footer, styles.reviewFooter]}>
           {pill.length > 0 ? (
@@ -399,7 +400,6 @@ function ReviewRow({
               </Text>
             </View>
           ) : null}
-          {sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null}
         </View>
       </Pressable>
       {button !== null ? (
