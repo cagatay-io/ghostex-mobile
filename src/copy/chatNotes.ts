@@ -12,6 +12,7 @@ export const CHAT_NOTE_SENTENCES = [
   'Model changed from {from} to {model} with {effort} effort',
   'Model changed to {model}',
   'Go back to {model}',
+  'The coordinator will work less well. Use at least Sonnet or Terra at High effort; Opus or Sol does best.',
   "A safety check stopped {model}'s reply.",
   'A safety check stopped the reply.',
   "A cybersecurity safety check stopped {model}'s reply.",
