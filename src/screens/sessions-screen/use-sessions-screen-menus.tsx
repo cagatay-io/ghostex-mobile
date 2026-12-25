@@ -927,7 +927,7 @@ export function useSessionsScreenMenus({
         }
         case 'moveToProject': {
           const ctx = scope.session;
-          if (ctx === undefined) throw new Error('Move to project needs a chat.');
+          if (ctx === undefined) throw new Error('Move to Project needs a chat.');
           setOverlay({ kind: 'moveToProject', ctx });
           return;
         }
