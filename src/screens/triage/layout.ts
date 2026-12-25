@@ -1,7 +1,7 @@
 /**
  * Where the card of "Waiting for you" stands (`TriageDock.tsx`): over the bottom bar, as wide as the bar up to
- * `TRIAGE_CARD_MAX_WIDTH`, and half folded as a book wholly in the left half; and which waiting session is on it. Free of
- * React Native, so it loads in a plain `bun test`.
+ * `TRIAGE_CARD_MAX_WIDTH`, and half folded as a book wholly in the left half. Which card
+ * is on it is `deck.ts`. Free of React Native, so it loads in a plain `bun test`.
  */
 
 import type { FoldDivision } from '../../../modules/ghostex-native/src/GhostexNative.types';
@@ -35,14 +35,4 @@ export function cardPlace(width: number, fold: SectionFold | null): { left: numb
   const room = fold === null ? width : fold.left - FOLD_CLEARANCE;
   const cardWidth = Math.min(room, TRIAGE_CARD_MAX_WIDTH);
   return { left: (room - cardWidth) / 2, width: cardWidth };
-}
-
-/**
- * The card in front once the waiting cards went from `before` to `now`: `front` while it is still there, else the next one
- * after it that is, else the nearest one before it; null when none of them is left, and the longest wait comes to the front.
- */
-export function frontAfterChange(front: string, before: readonly string[], now: readonly string[]): string | null {
-  const at = before.indexOf(front);
-  const heirs = [...before.slice(at), ...before.slice(0, at).reverse()];
-  return heirs.find((key) => now.includes(key)) ?? null;
 }
