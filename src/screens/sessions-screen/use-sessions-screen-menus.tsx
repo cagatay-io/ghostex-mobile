@@ -15,8 +15,6 @@ import { useCallback, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { GhostexNative } from '../../../modules/ghostex-native/src';
-
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import type { ActionSheetItem } from '../../components/common/ActionSheet';
 import { firstSpaceTarget } from '../../spaces/spaceEditorTarget';
@@ -42,7 +40,6 @@ import {
   ClockGlyph,
   CrewGlyph,
   DownloadGlyph,
-  ExitGlyph,
   EyeOffGlyph,
   InfoGlyph,
   MachinesGlyph,
@@ -1743,21 +1740,22 @@ export function useSessionsScreenMenus({
   };
 
   /**
-   * Header hamburger menu: the everyday rows, then More and Logout. Machine-scoped
+   * Header hamburger menu: the everyday rows, then Settings and More. Machine-scoped
    * actions are available only when the selected machine has the required data.
-   * Logout closes the app and its live connections, which only Android lets an app do.
    *
    * CDXC:RemoteMachines 2026-12-06 DECISION:
-   * User (phone menus survey, Q669 B): "six everyday rows, the rest under More, then Logout". Sort & Filter (with
-   * Computers when every computer shows), Search Prompts, Add Project and Recent Projects stay on top (Settings at the
-   * bottom since 2026-12-10, below); More
+   * User (phone menus survey, Q669 B): "six everyday rows, the rest under More". Sort & Filter (with
+   * Computers when every computer shows), Search Prompts, Add Project and Recent Projects stay on top; More
    * holds Automations, Import from computer, Links, Send Bug / Feedback and Logs (`appMenuMoreItems`). The user chose
    * knowingly to move Import from computer into More, superseding its place after Recent Projects (Q6017).
    *
    * CDXC:GBots 2026-12-10 DECISION: GBots (in the GBots list: Sessions, to go back) is the menu's first row while the
-   * computer has GBots on, and Settings moves to the bottom, under More and above Logout: "just shift the settings
-   * button to be bottom of the menu that appears when i click on top right button of the sessions list / gbots list"
-   * (the DECISION in contract/gbots.ts).
+   * computer has GBots on (the DECISION in contract/gbots.ts).
+   *
+   * CDXC:RemoteMachines 2026-12-25 DECISION: the menu ends with Settings, then More, and has no Logout: "Remove logout
+   * from here (why do we need it even). Also move settings to switched with more." Supersedes Logout at the end (Q669 B)
+   * and Settings under More (2026-12-10). Logout was Android only and just closed the app; Exit on Android's Ghostex
+   * notification still does that, and a computer is removed in Devices.
    */
   const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
@@ -1834,14 +1832,6 @@ export function useSessionsScreenMenus({
     }
     items.push({
       kind: 'item',
-      key: 'more',
-      label: 'More',
-      icon: <MoreGlyph size={14} color={menuIconColor} />,
-      submenu: true,
-      onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
-    });
-    items.push({
-      kind: 'item',
       key: 'settings',
       label: 'Settings',
       icon: <SettingsGlyph size={14} color={menuIconColor} />,
@@ -1850,18 +1840,14 @@ export function useSessionsScreenMenus({
         navigation.navigate('Settings');
       },
     });
-    if (Platform.OS === 'android') {
-      items.push({ kind: 'separator', key: 'sep-1' });
-      items.push({
-        kind: 'item',
-        key: 'logout',
-        label: 'Logout',
-        icon: <ExitGlyph size={14} color={menuIconColor} />,
-        destructive: true,
-        confirm: true,
-        onPress: () => void GhostexNative.quitApp(),
-      });
-    }
+    items.push({
+      kind: 'item',
+      key: 'more',
+      label: 'More',
+      icon: <MoreGlyph size={14} color={menuIconColor} />,
+      submenu: true,
+      onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
+    });
     return items;
   };
 
