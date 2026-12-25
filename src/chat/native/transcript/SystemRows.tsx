@@ -16,7 +16,7 @@ import type { UserAction } from '../../rust/actions';
 import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import type { ProjectedMessage } from '../../rust/document';
 import { useNativeChatUi, useOpenAutopilotSettings, useTranscriptEnv, useTranscriptFlags } from './context';
-import { DisclosureHeading, LaneMarker } from './Disclosure';
+import { DisclosureHeading } from './Disclosure';
 import { Glyph, type GlyphName } from './icons';
 import { arr, obj, str, type JsonRecord } from './json';
 import { useDisclosure } from './state';
@@ -702,8 +702,7 @@ function InlineSuppressed({ suppressed }: { suppressed: JsonRecord }) {
   }
   return (
     <View style={[styles.lane, gapBelow !== LANE_GAP_BELOW && { paddingBottom: gapBelow }]}>
-      <LaneMarker color={theme.muted} />
-      <Text style={[styles.prose, styles.laneText, { color: theme.muted }]}>
+      <Text style={[styles.prose, { color: theme.muted }]}>
         <Text style={styles.semibold}>
           {body.length > 0 ? `${str(suppressed, 'label')} · ` : str(suppressed, 'label')}
         </Text>
@@ -977,8 +976,7 @@ const styles = chatTextSheet({
     borderWidth: 1,
   },
   statusBubbleText: { fontSize: 13, lineHeight: 18 },
-  lane: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingBottom: LANE_GAP_BELOW },
-  laneText: { flex: 1 },
+  lane: { paddingBottom: LANE_GAP_BELOW },
   collapsed: { gap: 6, paddingBottom: 8 },
   suppressedBody: { maxHeight: 400, padding: 10, borderRadius: 8, borderWidth: 1 },
   delivery: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
