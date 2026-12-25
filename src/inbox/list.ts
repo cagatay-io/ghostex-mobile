@@ -9,6 +9,7 @@
  */
 
 import { coreText } from '../i18n/coreText';
+import type { ApprovalRequest } from '../security/approvalPayload';
 import type { Gone } from './gone';
 
 export type InboxAnswer = {
@@ -63,6 +64,8 @@ export type InboxItem = {
   busy: boolean;
   /** Null when it can only be answered in its chat. */
   answers: InboxAnswer[] | null;
+  /** The request its answers go to (`approvals.ts`), for one only the owner's own devices may answer. */
+  approval: ApprovalRequest | null;
   /** An agent has stopped until this is answered. */
   urgent: boolean;
   /** The words under the title, as Markdown. */
@@ -77,6 +80,8 @@ export type InboxItem = {
   snooze: Record<string, unknown>[];
   /** Takes it out of the Inbox without an answer. */
   dismiss: { label: string; command: unknown } | null;
+  /** The rows folded into it, by id; none from an older Ghostex. */
+  copyIds: string[];
   /** Closes a question that was answered in the chat in the reader's own words. */
   markAnswered: unknown;
   /** Its menu's rows, in order (`menu.ts`); null from a Ghostex that lists none yet. */
@@ -172,10 +177,12 @@ function itemOf(row: Fields): InboxItem {
   const allows = fields(row.allows);
   const review = fields(row.review);
   const approve = fields(review.approve).command;
+  const offered = Array.isArray(row.ownerAnswers) ? row.ownerAnswers : row.answers;
+  const approval = fields(row.approvalRequest);
   const answers =
     // Several answers at once are picked in the chat.
-    row.multiple !== true && Array.isArray(row.answers) && row.answers.length > 0
-      ? list(row.answers).map((answer) => ({
+    row.multiple !== true && Array.isArray(offered) && offered.length > 0
+      ? list(offered).map((answer) => ({
           label: text(answer.label),
           description: text(answer.description),
           recommended: answer.recommended === true,
@@ -207,6 +214,7 @@ function itemOf(row: Fields): InboxItem {
       text(page.pageId).length > 0 && text(page.url).length > 0 ? { id: text(page.pageId), url: text(page.url) } : null,
     busy: row.busy === true,
     answers,
+    approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
     body: text(row.body),
     copies: text(row.command),
@@ -218,6 +226,7 @@ function itemOf(row: Fields): InboxItem {
     })),
     snooze: list(row.snooze),
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
+    copyIds: Array.isArray(row.copyIds) ? row.copyIds.map(text) : [],
     markAnswered: row.markAnswered ?? null,
     menu: Array.isArray(row.menu)
       ? list(row.menu).map((entry) => ({

@@ -37,6 +37,7 @@ import { InboxCopy } from '../copy';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer } from '../inbox/menu';
 import { openInboxChat, openInboxItem } from '../inbox/open';
+import { canDismissAll, dismissAllPings } from '../inbox/dismissAll';
 import {
   inboxItemKey,
   needsReply,
@@ -325,7 +326,7 @@ export default function InboxScreen({ navigation }: Props) {
       },
     });
     if (menu.kind === 'projects') {
-      return inbox.projects.map((project) => ({
+      const projects = inbox.projects.map((project): ContextMenuItem => ({
         kind: 'item',
         key: project.key,
         label: masked(project.name),
@@ -334,9 +335,19 @@ export default function InboxScreen({ navigation }: Props) {
         suffix: project.muted ? InboxCopy.mutedMark : severalComputers ? machineNameById(project.machineId) : undefined,
         onPress: () => leaveOutInboxProject(project, !project.leftOut),
       }));
+      if (!canDismissAll(inbox.shown)) return projects;
+      return [
+        ...projects,
+        { kind: 'separator', key: 'dismiss-all-line' },
+        row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings(inbox.shown)),
+      ];
     }
     if (menu.kind === 'project') {
+      const project = inbox.shown.find((shown) => shown.key === menu.project.key);
       return [
+        ...(project !== undefined && canDismissAll([project])
+          ? [row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings([project]))]
+          : []),
         row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
         { kind: 'note', key: 'mute-note', label: InboxCopy.muteNote },
       ];
