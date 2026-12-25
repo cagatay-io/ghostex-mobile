@@ -83,11 +83,11 @@ import { PageArtBackdropView } from './PageArtBackdropView';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
 import {
   PAGE_SCRIPT,
-  PAINTED_SCRIPT,
   PENDING_DRAFT_SCRIPT,
   RELOAD_SCRIPT,
   changeBoxScript,
   pageIdOfPath,
+  paintedScript,
   readPageMessage,
   resendScript,
   setThemeScript,
@@ -336,6 +336,7 @@ export function PageSheet({
   const [pageLoaded, setPageLoaded] = useState(false);
   /** The page itself is on screen, not only loaded: until then the sheet's own surface covers it. */
   const [painted, setPainted] = useState(false);
+  const [loadEnds, setLoadEnds] = useState(0);
   const [blurWaitExpired, setBlurWaitExpired] = useState(false);
   const [title, setTitle] = useState('');
   const [pictures, setPictures] = useState<ImageViewerList | null>(null);
@@ -385,7 +386,7 @@ export function PageSheet({
     if (!pageLoaded || painted) return undefined;
     const timer = setTimeout(() => setPainted(true), PAINTED_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [pageLoaded, painted]);
+  }, [pageLoaded, painted, loadEnds]);
   const loading = !pageLoaded || !painted || (artBackdrop.active && artBackdrop.blurred === null && !blurWaitExpired);
   const onReady = inside?.onReady;
   useEffect(() => {
@@ -955,7 +956,8 @@ export function PageSheet({
             onLoadStart={() => setFailure(null)}
             onLoadEnd={() => {
               setPageLoaded(true);
-              webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
+              webviewRef.current?.injectJavaScript(paintedScript(4));
+              setLoadEnds((count) => count + 1);
               // A Send still on its way when the page reloaded goes again, so the sheet closes
               // once the computer has the answers.
               const sending = sendingRef.current;
