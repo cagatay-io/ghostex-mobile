@@ -14,8 +14,8 @@
 import { inboxItemKey, itemsOf, secretsFirst, type InboxItem, type InboxList, type InboxProject } from './list';
 
 /** What an item asks for, and the parts the start offers alone. */
-export type InboxPart = 'quick' | 'page' | 'suggestion' | 'review' | 'finished';
-export const INBOX_PARTS: readonly InboxPart[] = ['quick', 'page', 'suggestion', 'review', 'finished'];
+export type InboxPart = 'quick' | 'page' | 'review' | 'suggestion' | 'finished';
+export const INBOX_PARTS: readonly InboxPart[] = ['quick', 'page', 'review', 'suggestion', 'finished'];
 
 /** Which Catch up it is: the main one, or the one over what is finished. */
 export type InboxRunKind = 'main' | 'finished';
@@ -69,6 +69,7 @@ type Before = {
   off: ReadonlySet<string>;
   only: InboxPart | null;
   below: boolean;
+  back: boolean;
 };
 
 export type InboxRunUndo = {
@@ -115,6 +116,8 @@ export class InboxRun {
   private only: InboxPart | null = null;
   /** It goes on from a row that was tapped, only downwards. */
   private below = false;
+  /** It is through with what was below, and back at what came in above. */
+  private back = false;
 
   constructor(kind: InboxRunKind = 'main', within: string | null = null) {
     this.kind = kind;
@@ -141,17 +144,25 @@ export class InboxRun {
     run.off = new Set(this.off);
     run.only = this.only;
     run.below = this.below;
+    run.back = this.back;
     return run;
   }
 
   /**
-   * Takes in the list as it is now. What is read stays in place: a new item joins its project, one answered somewhere
-   * else leaves, and one whose answer did not go through is open again.
+   * Takes in the list as it is now. What is read stays in place: one answered somewhere else leaves, and one whose
+   * answer did not go through is open again.
+   *
+   * CDXC:Inbox 2026-12-26 DECISION: User: "When I'm in catchup and new inbox items come in, please show them in their
+   * correct spot. Don't keep them hidden from me until I close it ... add them to the top of the list of the particular
+   * thing that they are a part of. When I go through everything, I go back to them in case I didn't see them". A new
+   * item stands on top of its own group at once, and `ahead` comes back to the ones that were never on screen before
+   * the end.
    */
   sync(list: InboxList): void {
     const going = this.phase !== 'start';
     const current = this.currentKeys();
     const listed = new Set<string>();
+    const came: InboxRunEntry[] = [];
     let last = -1;
     for (const project of list.shown) {
       if (this.within !== null && project.key !== this.within) continue;
@@ -173,7 +184,7 @@ export class InboxRun {
         listed.add(id);
         const entry = this.entries.find((own) => own.key === id);
         if (entry === undefined) {
-          this.entries.push({
+          came.push({
             key: id,
             project: key,
             item,
@@ -194,7 +205,8 @@ export class InboxRun {
         if (settles(entry.mark) && !entry.leaving) entry.mark = null;
       }
     }
-    this.entries = this.entries.filter((entry) => {
+    // The sections keep this order, so what just came stands first in its own.
+    this.entries = [...came, ...this.entries].filter((entry) => {
       if (listed.has(entry.key) || entry.returning) return true;
       entry.leaving = false;
       if (settles(entry.mark)) return true;
@@ -279,7 +291,8 @@ export class InboxRun {
    *
    * CDXC:Inbox 2026-12-26 DECISION: User, sent up to the first review by Seen on a finished item: "This is wrong. It
    * should just keep me where I am and show me the next one after". From a row that was tapped it only goes down the
-   * list; what is above it waits for a tap, for Go on or for Catch up, which start at the top.
+   * list; what is above it waits for a tap, for Go on or for Catch up, which start at the top. Only what came in
+   * meanwhile and was never on screen follows after the last one (see `sync`).
    */
   private ahead(): InboxRunStep[] {
     const steps = this.steps();
@@ -288,9 +301,12 @@ export class InboxRun {
       0,
       steps.findIndex((step) => step.entries.some((entry) => on.includes(entry.key))),
     );
-    return [...steps.slice(at), ...(this.below ? [] : steps.slice(0, at))].filter((step) =>
-      step.entries.some((entry) => this.isLeft(entry)),
-    );
+    const left = ({ entries }: InboxRunStep): boolean => entries.some((entry) => this.isLeft(entry));
+    const above = steps.slice(0, at).filter(left);
+    const under = steps.slice(at).filter(left);
+    if (!this.below) return [...under, ...above];
+    const unseen = ({ entries }: InboxRunStep): boolean => entries.some(({ fresh }) => fresh);
+    return [...(this.back ? under.filter(unseen) : under), ...above.filter(unseen)];
   }
 
   private steps(): InboxRunStep[] {
@@ -348,6 +364,7 @@ export class InboxRun {
   private fromTop(): void {
     this.current = null;
     this.below = false;
+    this.back = false;
   }
 
   /** Opens the item of a row, wherever it is, and goes on below it. */
@@ -360,6 +377,7 @@ export class InboxRun {
       if (this.only !== entry.part) this.only = null;
     }
     this.below = true;
+    this.back = false;
     this.phase = 'item';
     this.current = id;
     this.forgetGone();
@@ -367,7 +385,10 @@ export class InboxRun {
 
   /** Goes on to the next thing that is left, starting where the reader is. */
   advance(): void {
+    const steps = this.steps();
+    const placeOf = (id: InboxStepId | null): number => steps.findIndex((step) => sameStep(step.id, id));
     const [next] = this.ahead();
+    if (next !== undefined && placeOf(next.id) < placeOf(this.current)) this.back = this.below;
     this.phase = next === undefined ? 'end' : 'item';
     this.current = next?.id ?? null;
     for (const entry of this.step()?.entries ?? []) entry.fresh = false;
@@ -388,6 +409,7 @@ export class InboxRun {
       off: new Set(this.off),
       only: this.only,
       below: this.below,
+      back: this.back,
     };
   }
 
@@ -508,6 +530,7 @@ export class InboxRun {
     this.off = new Set(undo.before.off);
     this.only = undo.before.only;
     this.below = undo.before.below;
+    this.back = undo.before.back;
     this.current = undo.before.current;
     // What was on screen then may have been answered elsewhere since.
     if (this.phase === 'item' && this.step() === null) this.advance();
@@ -540,13 +563,12 @@ export class InboxRun {
     const urgent = this.entries.filter((entry) => entry.urgent && this.isLeft(entry)).length;
     const many = this.projectsLeft().length > 1;
     const suggested = this.entries.some((entry) => entry.part === 'suggestion' && !entry.urgent && this.isLeft(entry));
-    const rest = many ? 'project by project' : 'in the list’s order';
-    const first = [
-      urgent === 0 ? '' : urgent === 1 ? 'the agent that waits for you' : `the ${urgent} agents that wait for you`,
-      suggested ? 'the suggestions' : '',
-    ].filter((words) => words.length > 0);
-    if (first.length === 0) return many ? 'Project by project, from the top of the list.' : 'In the list’s order.';
-    return `First ${first.join(' and ')}, then ${rest}.`;
+    const rest = `${many ? 'project by project' : 'in the list’s order'}${suggested ? ', suggestions last' : ''}.`;
+    if (urgent === 0) {
+      if (suggested) return rest.charAt(0).toUpperCase() + rest.slice(1);
+      return many ? 'Project by project, from the top of the list.' : 'In the list’s order.';
+    }
+    return `First the ${urgent === 1 ? 'agent that waits' : `${urgent} agents that wait`} for you, then ${rest}`;
   }
 
   /** The parts with something in them and how much, when there is more than one to choose from. */
