@@ -32,6 +32,8 @@ export type GhostexProjectIcon = {
   discoveredIconRef: string;
   /** The first letter of the name was chosen for it (Edit Project), whatever pictures it has. */
   letter: boolean;
+  /** Whose first letter that is when it is not the row's own name: a worktree shows its project's. */
+  letterOf?: string;
   /** The icon chosen for it, a SIDEBAR_COMMAND_ICON_IDS name, or "" when none is; it too wins over the pictures. */
   glyph: string;
   /** "#rrggbb" of the letter or glyph, or "" for the letter's own colour. */
@@ -39,6 +41,11 @@ export type GhostexProjectIcon = {
   /** True when the project is a git worktree (changes the fallback glyph). */
   isWorktree: boolean;
 };
+
+/** Whether the user chose it in Edit Project: a letter, an icon or a picture. */
+export function isChosenIcon(icon: GhostexProjectIcon): boolean {
+  return icon.letter || icon.glyph.length > 0 || icon.imageDataUrl.length > 0;
+}
 
 export type GhostexProject = {
   projectId: string;

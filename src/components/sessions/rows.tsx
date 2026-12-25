@@ -336,7 +336,7 @@ export function ProjectIcon({
   const imageUri = useProjectPictureUri(icon);
   const chosen = icon.letter || COMMAND_ICONS[icon.glyph] !== undefined;
   const tile = (
-    <ProjectTile title={title} glyph={icon.glyph} color={icon.glyphColor} size={size} light={useSidebarInk().light} />
+    <ProjectTile title={icon.letterOf ?? title} glyph={icon.glyph} color={icon.glyphColor} size={size} light={useSidebarInk().light} />
   );
   return chosen ? tile : <ProjectPicture uri={imageUri} size={size} fallback={tile} />;
 }
