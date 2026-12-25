@@ -2055,6 +2055,18 @@ export const AccountsCopy = localized({
   antigravityOneAccount:
     "Antigravity works with one account per computer: the one signed in on that computer. Using Antigravity regularly in Ghostex is safe as per the latest Google policy (1 December 2026). Switching between several accounts on one computer isn't recommended, since it can get an account banned. To use another account, sign it in on another computer and run a coordinator's threads there.",
   reconnect: 'Reconnect',
+  signInAgain: 'Sign in again',
+  /** "Sign-in ends 21 Jan", or how many days are left in its last week; '' when the day is not known. */
+  signInEnds: (at: string, soon: boolean, nowMs: number) => {
+    const ends = Date.parse(at);
+    if (Number.isNaN(ends)) return '';
+    if (!soon) {
+      return `Sign-in ends ${new Date(ends).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+    }
+    const days = Math.floor((ends - nowMs) / 86_400_000);
+    if (days < 1) return 'Sign-in ends within a day';
+    return days === 1 ? 'Sign-in ends in 1 day' : `Sign-in ends in ${days} days`;
+  },
   turnedOff: 'Turned off',
   needsSignIn: 'Sign in needed',
   signingInOn: (computer: string) => `Signing in on ${computer}`,
@@ -2322,6 +2334,22 @@ export const InboxCopy = localized({
   projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),
   mutedMark: 'Muted',
   mute: 'Mute Project',
+  /** In a project's menu for its own pings, and under the projects for those of every one shown. */
+  dismissAll: 'Dismiss All Pings',
+  pingsDismissed: (dismissed: number, permissions: number, secrets: number, others: number) => {
+    const wait = [
+      permissions > 0 ? plural(permissions, 'permission', 'permissions') : '',
+      secrets > 0 ? plural(secrets, 'secret', 'secrets') : '',
+    ].filter((part) => part.length > 0);
+    const words = [plural(dismissed, 'ping dismissed', 'pings dismissed')];
+    if (wait.length > 0) {
+      words.push(`${wait.join(' and ')} still ${permissions + secrets === 1 ? 'waits' : 'wait'} for your answer.`);
+    }
+    if (others > 0) words.push(`${others} can't be dismissed.`);
+    return words.length > 1 ? `${words[0]}. ${words.slice(1).join(' ')}` : words[0];
+  },
+  pingsNotDismissed: (count: number) =>
+    count === 1 ? '1 ping was not dismissed' : `${count} pings were not dismissed`,
   muteNote: 'Stays out of the Inbox and its count.',
   unmute: 'Unmute',
   /** Beside a muted project. */
@@ -2345,7 +2373,11 @@ export const InboxCopy = localized({
   /** Catch up's parts (`inbox/run.ts`). */
   part: { quick: 'Quick answers', page: 'Pages that ask you', review: 'To review', finished: 'Finished' },
   /** What an item is, over its title in Catch up. */
+  /** A secret request's own buttons (`screens/inbox/SecretFoot.tsx`). */
+  decline: 'Decline',
+  savePrivately: 'Save privately',
   kinds: {
+    secret: 'Secret request',
     approval: 'Approval',
     todo: 'To-do',
     blocked: 'Blocked',
@@ -2896,6 +2928,10 @@ export const LinkComputersCopy = localized({
   oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
   finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
+  doneAsked: (name: string, on: string) =>
+    t('Connected both ways. To let all your computers use {name}, press Approve in Ghostex on {on}.')
+      .replace('{name}', () => name)
+      .replace('{on}', () => on),
   isItself: (other: string, computer: string) => `${other} is ${computer} itself, saved twice on this phone.`,
   isDouble: (other: string) => `The same computer as ${other}, saved twice on this phone.`,
   undo: 'Undo',

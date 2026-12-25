@@ -56,6 +56,7 @@ import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 import { RequestWords } from './RequestWords';
 import { RelayedAsk, RelayedAskEnd } from './RelayedApprovalCard';
 import { useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { SecretPing, secretOfRow } from './SecretRequestCard';
 
 type Dispatch = (action: never) => void;
 
@@ -132,7 +133,8 @@ export function useCatchUpRun(value: JsonRecord | null, dispatch: Dispatch) {
 }
 
 /** The run's card in a sheet: a status, the pause, an ask, or the end. */
-export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | null; dispatch: Dispatch }) {
+export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: RustChat }) {
+  const send = chat.dispatch as Dispatch;
   // An open page hands over what was typed and not saved yet before a button takes it away.
   const leaving = useRef<(() => Promise<void>) | null>(null);
   const dispatch: Dispatch = (action) => {
@@ -181,19 +183,21 @@ export function CatchUpSheet({ value, dispatch: send }: { value: JsonRecord | nu
       }
       maxHeight="100%"
     >
-      {value !== null ? <CatchUpBody value={value} dispatch={dispatch} onReply={reply} sheetSize={size} leaving={leaving} /> : null}
+      {value !== null ? <CatchUpBody value={value} chat={chat} dispatch={dispatch} onReply={reply} sheetSize={size} leaving={leaving} /> : null}
     </Sheet>
   );
 }
 
 function CatchUpBody({
   value,
+  chat,
   dispatch,
   onReply,
   sheetSize,
   leaving,
 }: {
   value: JsonRecord;
+  chat: RustChat;
   dispatch: Dispatch;
   onReply: (reply: JsonRecord) => void;
   sheetSize: SheetSize | null;
@@ -245,7 +249,7 @@ function CatchUpBody({
               {phase === 'status' ? <StatusCard key={key} value={value} dispatch={dispatch} /> : null}
               {phase === 'ask' ? (
                 <DeckCard key={key} left={itemsLeft(value)}>
-                  <AskCard ask={obj(value.ask) ?? {}} dispatch={dispatch} />
+                  <AskCard ask={obj(value.ask) ?? {}} chat={chat} dispatch={dispatch} />
                 </DeckCard>
               ) : null}
               {phase === 'pause' ? (
@@ -572,11 +576,19 @@ function RowContent({ row, dispatch }: { row: JsonRecord; dispatch: Dispatch }) 
 
 /** A ping in the card: what it is and who it is from, its title, what its floating card says or
  * what an approval asks, and the words that led to it. */
-function AskCard({ ask, dispatch }: { ask: JsonRecord; dispatch: Dispatch }) {
+function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dispatch: Dispatch }) {
   const styles = useStyles();
   const row = obj(ask.row) ?? {};
   const approval = obj(ask.approval);
   const title = str(ask, 'title');
+  if (secretOfRow(row).length > 0) {
+    return (
+      <View style={styles.askCard}>
+        <GoneNotice gone={obj(ask.gone)} dispatch={dispatch} />
+        <SecretPing chat={chat} row={row} replyInBar />
+      </View>
+    );
+  }
   return (
     <View style={styles.askCard}>
       <CardTop row={row} from={str(ask, 'from')} age={str(row, 'age')} />

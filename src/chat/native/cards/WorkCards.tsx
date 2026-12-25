@@ -99,6 +99,7 @@ import {
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { HoldHint, workActions } from './workActions';
 import { STACK_GAP } from './NativeChatCards';
+import { SecretPing, secretOfRow } from './SecretRequestCard';
 import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
@@ -293,8 +294,15 @@ const DOCK_MIN_ROWS = 44;
  * off it: "The composer should always be visible whenever I have my caret focused on it, so I can
  * type on the phone app."
  */
-export function dockHeightCap(space: number, keyboardUp: boolean): number {
-  return Math.min(DOCK_MAX_HEIGHT, Math.max(0, space) * (keyboardUp ? 0.5 : 0.45));
+export function dockHeightCap(space: number, keyboardUp: boolean, secretWaits = false): number {
+  // A secret request is a form: with the keyboard down its field and its buttons show at once.
+  const share = keyboardUp ? 0.5 : secretWaits ? 0.6 : 0.45;
+  return Math.min(DOCK_MAX_HEIGHT, Math.max(0, space) * share);
+}
+
+/** Whether a secret request leads the Pings. */
+export function secretPingWaits(document: ChatDocument | null): boolean {
+  return document !== null && arr(obj(document.workDock)?.rows).some((row) => secretOfRow(obj(row)).length > 0);
 }
 
 /**
@@ -368,7 +376,7 @@ export function WorkDock({
   onAskSettled?: (title: string) => void;
   /** Shows the chat's toast with Undo after Clear Inbox or the Statuses' Mark all read (gx-chat-core
    * `workDock.undoToast`): its words, how long it stays and what Undo runs. */
-  onUndoToast?: (message: string, durationMs: number, undo: () => void) => void;
+  onUndoToast?: (message: string, durationMs: number, undo: () => void, detail: string) => void;
   projectId?: string;
   sessionId?: string;
   /** The chat box has the caret with the keyboard up, or a text past three lines: the dock folds to its bar until a tap opens it. */
@@ -552,7 +560,7 @@ export function WorkDock({
       const next = reconcileOptimisticToggle(prev.toggle, coreHidden);
       if (next === undefined) return null;
       if (next.target) {
-        const autoOpen = rows.some((row) => str(row, 'kind') === 'approval' || !prev.rowKeys.includes(str(row, 'key')));
+        const autoOpen = rows.some((row) => stopsAgent(row) || !prev.rowKeys.includes(str(row, 'key')));
         if (autoOpen) return null;
       }
       return next === prev.toggle ? prev : { ...prev, toggle: next };
@@ -610,7 +618,7 @@ export function WorkDock({
     const command = obj(undoToast.command);
     const remaining = typeof undoToast.remainingMs === 'number' ? undoToast.remainingMs : 0;
     if (command === null || remaining < 500) return;
-    onUndoToast?.(str(undoToast, 'label'), remaining, () => coreChat.dispatch(command as never));
+    onUndoToast?.(str(undoToast, 'label'), remaining, () => coreChat.dispatch(command as never), str(undoToast, 'detail'));
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoId]);
@@ -671,8 +679,7 @@ export function WorkDock({
     rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
   const hiddenInCore = dockHiddenOverride?.toggle.target ?? coreHidden;
   const setOptimisticDockHidden = (targetHidden: boolean) => {
-    const hasApproval = rows.some((row) => str(row, 'kind') === 'approval');
-    if (targetHidden && hasApproval) {
+    if (targetHidden && rows.some(stopsAgent)) {
       dispatch({ type: 'hideWorkDock' } as never);
       return;
     }
@@ -709,11 +716,18 @@ export function WorkDock({
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
   const stays = rows.some((row) => isTrue(row, 'stays'));
-  const collapsed = !collapsible || hiddenInCore || (errorShown && !errorPeek) || (typing && !peek && !stays);
+  // A secret request's card stands in the pings, open whatever else folds: what is typed in it would be lost.
+  const secretRows = rows.filter((row) => secretOfRow(row).length > 0);
+  const catchUpOn = str(obj(catchUp?.ask), 'key');
+  const collapsed =
+    !collapsible ||
+    hiddenInCore ||
+    (errorShown && !errorPeek && secretRows.length === 0) ||
+    (typing && !peek && !stays);
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
-  const listRows = heldPings.rows;
+  const listRows = heldPings.rows.filter((row) => secretOfRow(row).length === 0);
   const hidden = Math.max(0, listRows.length - limit);
   const shown = all && hidden > 0 ? listRows : listRows.slice(0, limit);
   const unfoldInbox = () => {
@@ -843,6 +857,14 @@ export function WorkDock({
                       />
                     </DockStick>
                   ) : null}
+                  {/* Before every other ping and outside "N more"; Catch up draws the one it is on. */}
+                  {secretRows
+                    .filter((row) => str(row, 'key') !== catchUpOn)
+                    .map((row) => (
+                      <View key={str(row, 'key')} style={styles.dockSecret}>
+                        <SecretPing chat={chat} row={row} />
+                      </View>
+                    ))}
                   <QuestionFlashProvider value={blockedFlash ?? outerFlash}>
                     {(showPings ? shown : []).map((row) => {
                       const rowKey = str(row, 'key');
@@ -1099,7 +1121,7 @@ export function WorkDock({
             </ScrollView>
           ) : null}
         </Sheet>
-        <CatchUpSheet value={catchUp} dispatch={dispatch} />
+        <CatchUpSheet value={catchUp} chat={chat} />
         <RecentSheet view={recentView} recent={recent} chat={chat} show={setRecentView} />
         <Sheet
           visible={swipeSnoozeRow !== null && swipeSnoozeChoices.length > 0}
@@ -1623,6 +1645,12 @@ function DockHeader({
       </View>
     </Pressable>
   );
+}
+
+/** An agent has stopped on this row until it is answered, so the Inbox never folds away over it. */
+function stopsAgent(row: JsonRecord): boolean {
+  const kind = str(row, 'kind');
+  return kind === 'approval' || kind === 'secret';
 }
 
 /**
@@ -3527,6 +3555,7 @@ const useStyles = themedStyles((P) => ({
   itemWords: { flexShrink: 0, fontSize: PROSE_SIZE, lineHeight: 20, color: P.cardMuted },
   dockCaughtUp: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 },
   dockCaughtUpText: { flexShrink: 1, minWidth: 0, fontSize: PROSE_SIZE, color: P.muted },
+  dockSecret: { paddingHorizontal: 4, paddingBottom: 8 },
   dockMore: { paddingLeft: 31, paddingRight: 8, paddingTop: 2, paddingBottom: 6, fontSize: PROSE_SIZE, color: P.muted },
   dockFoot: {
     flexDirection: 'row',

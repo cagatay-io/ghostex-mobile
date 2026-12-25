@@ -282,6 +282,8 @@ const UPLOAD_RETRY_DELAY_MS = 1500;
 const LEFT_CHECK_MS = 250;
 const LEFT_UPLOAD_MAX_MS = 15 * 60_000;
 const LEFT_SETTLE_MAX_MS = 30_000;
+/** The core's Undo time (`UNDO_TOAST_MS`), and a moment to send. */
+const DISMISS_ALL_MS = 10_000;
 /** How long after a tap in it a left chat stays for the calls that tap leads to. */
 const LEFT_ACTED_MS = 5_000;
 
@@ -866,18 +868,25 @@ export class RustChatHost {
 
   /** When the reader last did something here (`Date.now()`). */
   actedAt = 0;
+  /** When a Dismiss all pressed here has gone out: its core waits out the Undo before it sends (`inbox_dismiss_all.rs`). */
+  private dismissesAt = 0;
 
   /**
    * CDXC:Inbox 2026-12-25 WHY: an answer tapped in the chat's Inbox right before Back was lost: the chat ended before its
    * core had sent it, and the item stood in the Inbox again. A chat left just after a tap stays until that went out.
    */
   finishing(): boolean {
-    return Date.now() - this.actedAt < LEFT_ACTED_MS && !this.disposed && this.core !== null;
+    const now = Date.now();
+    const busy = now - this.actedAt < LEFT_ACTED_MS || now < this.dismissesAt;
+    return busy && !this.disposed && this.core !== null;
   }
 
   /** One user gesture, as desktop's view sends it. */
   dispatch(action: UserAction): void {
     this.actedAt = Date.now();
+    // The core's own command, which `UserAction` does not list.
+    const { type, op } = action as { type: string; op?: unknown };
+    if (type === 'inboxPings' && op === 'dismissAll') this.dismissesAt = this.actedAt + DISMISS_ALL_MS;
     if (action.type === 'insertDictation') this.dictate(action);
     else if (action.type === 'dictationAnchor')
       this.dictationAnchor = action.clear === true ? null : this.composer.dictationPoint();

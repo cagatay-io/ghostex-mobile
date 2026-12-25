@@ -2,6 +2,7 @@
 
 import { answeredColor, askColor } from '../chat/native/cards/askCard';
 import type { GlyphName } from '../chat/native/cards/icons';
+import { toneLook } from '../chat/native/cards/ToneCard';
 import { reviewColor, reviewIcon } from '../chat/native/cards/InboxStatuses';
 import { SidebarPalette } from '../theme/palette';
 import type { InboxItem } from './list';
@@ -11,6 +12,8 @@ export function inboxMark(item: InboxItem, light: boolean): { name: GlyphName; c
   if (item.review !== null) return { name: reviewIcon(item.review), color: reviewColor(light) };
   if (item.finished) return { name: 'circle-check', color: answeredColor(light) };
   switch (item.kind) {
+    case 'secret':
+      return { name: 'lock', color: toneLook('approval', light).hue ?? SidebarPalette.ROW_APPROVAL };
     case 'approval':
       return { name: 'shield-alert', color: SidebarPalette.ROW_APPROVAL };
     case 'page':
