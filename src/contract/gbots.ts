@@ -164,6 +164,13 @@ function mainChat(own: readonly GhostexSession[]): GhostexSession | null {
   return own.length === 0 ? null : [...own].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
 }
 
+/** The chat a tap on a GBot opens; null while it has none. */
+export function gbotMainSession(summary: GhostexMobileSummary, botId: string): GhostexSession | null {
+  const project = summary.projects.find((entry) => entry.gbotsBot?.id === botId);
+  if (project === undefined) return null;
+  return mainChat(visibleSessions(summary.sessions).filter((session) => session.projectId === project.projectId));
+}
+
 function previewOf(bot: GhostexGbotsBot, main: GhostexSession | null, own: readonly GhostexSession[]): GbotPreview {
   const fromMain = main?.gbotsChat?.lastMessage;
   if (fromMain !== undefined)

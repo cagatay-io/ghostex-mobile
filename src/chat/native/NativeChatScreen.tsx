@@ -728,7 +728,9 @@ export default function NativeChatScreen({
   useEffect(() => {
     if (!visible || !screenFocused || chat.state === null) return;
     const pending = takeSessionChatSearch(machine.id, projectId, sessionId);
-    if (pending !== null) chat.dispatch({ type: 'searchOpen', query: pending });
+    if (pending === null) return;
+    const { query, messageId } = pending;
+    chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
