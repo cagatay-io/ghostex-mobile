@@ -7,7 +7,7 @@
  * change together.
  */
 
-import { inboxItemKey, itemsOf, type InboxItem, type InboxList, type InboxProject } from './list';
+import { inboxItemKey, itemsOf, secretsFirst, type InboxItem, type InboxList, type InboxProject } from './list';
 
 /** What an item asks for, and the parts the start offers alone. */
 export type InboxPart = 'quick' | 'page' | 'review' | 'finished';
@@ -191,7 +191,7 @@ export class InboxRun {
     const urgent = (entry: InboxRunEntry): boolean =>
       entry.urgent && this.entries.length > 1 && !this.isOff(entry.project);
     const sections: InboxRunSection[] = [];
-    const stopped = this.entries.filter(urgent);
+    const stopped = this.entries.filter(urgent).sort((left, right) => secretsFirst(left.item, right.item));
     if (stopped.length > 0) sections.push({ project: null, entries: stopped });
     for (const project of this.projects) {
       const entries = this.entries
@@ -403,6 +403,18 @@ export class InboxRun {
       entry.mark = entry.part === 'finished' ? 'read' : 'answered';
       entry.leaving = true;
     }
+    if (!here) return;
+    this.undoable = null;
+    this.advance();
+  }
+
+  /** A secret request was saved or declined: for good, so it has no Undo. */
+  secretSettled(key: string): void {
+    const entry = this.entry(key);
+    if (entry === undefined || entry.mark !== null) return;
+    const here = this.currentKeys().includes(key);
+    entry.mark = 'answered';
+    entry.leaving = true;
     if (!here) return;
     this.undoable = null;
     this.advance();

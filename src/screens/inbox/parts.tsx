@@ -86,6 +86,7 @@ export function useRunMask(run: InboxRun): (text: string) => string {
           item.refused,
           item.copies,
           item.why?.text ?? '',
+          item.secret?.replied ?? '',
           item.review?.what ?? '',
           ...Object.values(item.allows ?? {}),
           ...[...(item.answers ?? []), ...item.choices].flatMap((answer) => [answer.label, answer.description ?? '']),

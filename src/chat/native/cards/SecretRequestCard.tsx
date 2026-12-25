@@ -1,7 +1,9 @@
 /**
- * The private secret request cards above the composer (`secretRequests` in the chat core's
+ * The private secret request cards (`secretRequests` in the chat core's
  * document, `packages/gx-chat-core/src/extras/secret_requests.rs`): an agent asked for a
- * password, key or token with `ghostex secret request`. Port of desktop `secret_request.rs`.
+ * password, key or token with `ghostex secret request`. An open one is a ping of its own kind: its card stands first in
+ * the Inbox's Pings (`SecretPing`, WorkCards.tsx) and in Catch up, and only what no Inbox row names (a secret of the
+ * user's own, a closed card) stands above the composer. Port of desktop `secret_request.rs`.
  *
  * The typed value lives only in this card's own state, in a secure field, until Save sends it
  * once with the `answerSecretRequest` action; it is never echoed through the core's document or
@@ -30,6 +32,8 @@ import { ToneButton, ToneCard } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, useOptionalNativeChatUi, type TranscriptEnv } from '../transcript/context';
 import { Markdown } from '../transcript/markdown/Markdown';
+import { useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { openWorkReply } from './workItemParts';
 import type { SecretField } from '../composer/dictationTarget';
 
 /**
@@ -72,12 +76,55 @@ export function usePrivatePaste(chat: RustChat) {
   };
 }
 
+/** The request a row of the Inbox stands for, or an empty string for any other row. */
+export function secretOfRow(row: JsonRecord | null): string {
+  return str(row, 'kind') === 'secret' ? str(row, 'requestId') : '';
+}
+
+/** The cards no row of the Inbox stands for, which are drawn above the composer. */
+export function secretCardsApart(document: ChatDocument): JsonRecord[] {
+  const pings = new Set(arr(obj(document.workDock)?.rows).map((row) => secretOfRow(obj(row))));
+  return arr(document.secretRequests)
+    .map(obj)
+    .filter((card): card is JsonRecord => {
+      const id = str(card, 'id');
+      return id.length > 0 && !pings.has(id);
+    });
+}
+
+/** The card a row of the Inbox stands for. In Catch up the bar has the Reply (`replyInBar`). */
+export function SecretPing({
+  chat,
+  row,
+  replyInBar = false,
+}: {
+  chat: RustChat;
+  row: JsonRecord;
+  replyInBar?: boolean;
+}) {
+  const context = useContext(PasteContext);
+  const paste = context?.paste;
+  const id = secretOfRow(row);
+  const card = arr(chat.state?.document?.secretRequests)
+    .map(obj)
+    .find((entry) => str(entry, 'id') === id);
+  if (id.length === 0 || card === undefined || card === null) return null;
+  return (
+    <SecretRequestCard
+      chat={chat}
+      card={card}
+      age={str(row, 'age')}
+      replyInBar={replyInBar}
+      paste={paste && paste.id === id ? paste : null}
+      consumed={() => context?.setPaste(null)}
+    />
+  );
+}
+
 export function SecretRequestCards({ chat, document }: { chat: RustChat; document: ChatDocument }) {
   const context = useContext(PasteContext);
   const paste = context?.paste;
-  const cards = arr(document.secretRequests)
-    .map(obj)
-    .filter((card): card is JsonRecord => card !== null && str(card, 'id').length > 0);
+  const cards = secretCardsApart(document);
   if (cards.length === 0) return null;
   return (
     <>
@@ -97,11 +144,15 @@ export function SecretRequestCards({ chat, document }: { chat: RustChat; documen
 function SecretRequestCard({
   chat,
   card,
+  age = '',
+  replyInBar = false,
   paste,
   consumed,
 }: {
   chat: RustChat;
   card: JsonRecord;
+  age?: string;
+  replyInBar?: boolean;
   paste: PrivatePaste | null;
   consumed: () => void;
 }) {
@@ -139,6 +190,7 @@ function SecretRequestCard({
   }, [open]);
   // Dictate does not start while this field has the keyboard (`SecretField` in composer/dictationTarget.ts).
   const targets = useOptionalNativeChatUi()?.dictationTargets ?? null;
+  const replyOwner = useQuestionReplyOwner();
   const field = useMemo<SecretField>(() => ({}), []);
   useEffect(() => () => targets?.setSecretFocused(field, false), [targets, field]);
   if (!open) {
@@ -171,6 +223,9 @@ function SecretRequestCard({
     if (canSave) chat.dispatch({ type: 'answerSecretRequest', requestId: id, secret, name });
   };
   const error = str(card, 'error');
+  const reply = replyInBar ? null : obj(card.reply);
+  const replied = str(card, 'replied');
+  const typed = secret.trim();
   const keepRows: MenuRow[] = isTrue(card, 'keepChoice')
     ? arr(card.keepMenu)
         .map(obj)
@@ -183,6 +238,7 @@ function SecretRequestCard({
       iconOnTitle
       title={str(card, 'label')}
       detail={str(card, 'title')}
+      trailing={age.length > 0 ? <Text style={styles.age}>{age}</Text> : undefined}
       body={[
         <SecretReason
           key='reason'
@@ -255,6 +311,11 @@ function SecretRequestCard({
           />
         ) : null,
         error.length > 0 ? <ErrorLine key='error' message={error} /> : null,
+        replied.length > 0 ? (
+          <Text key='replied' style={styles.replied}>
+            <Masked text={replied} />
+          </Text>
+        ) : null,
         <View key='note' style={styles.note}>
           <Glyph name='shield-check' size={13} color={P.muted} />
           <Text style={styles.noteText}>
@@ -284,6 +345,19 @@ function SecretRequestCard({
           : undefined
       }
       footerEnd={[
+        reply !== null ? (
+          <ToneButton
+            key='reply'
+            kind='secondary'
+            icon='arrow-back-up'
+            label='Reply'
+            disabled={busy}
+            onPress={() =>
+              // What is typed in the private field is never part of a reply, and is not kept with one.
+              openWorkReply(reply, replyOwner, null, (words) => typed.length >= 4 && words.includes(typed))
+            }
+          />
+        ) : null,
         <ToneButton
           key='decline'
           kind='secondary'
@@ -357,6 +431,8 @@ const useStyles = themedStyles((P) => ({
     alignItems: 'flex-start',
     gap: 6,
   },
+  age: { flexShrink: 0, color: P.cardMuted, fontSize: 12 },
+  replied: { color: P.muted, fontSize: 13, lineHeight: 18 },
   noteText: {
     flex: 1,
     color: P.muted,
