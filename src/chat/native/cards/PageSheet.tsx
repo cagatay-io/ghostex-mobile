@@ -418,12 +418,9 @@ export function PageSheet({
     const timer = setTimeout(() => setBlurWaitExpired(true), FIRST_BLUR_WAIT_MS);
     return () => clearTimeout(timer);
   }, [pageLoaded, artBackdrop.active, artBackdrop.blurred, blurWaitExpired]);
-  useEffect(() => {
-    if (!pageLoaded || painted) return undefined;
-    const timer = setTimeout(() => setPainted(true), PAINTED_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [pageLoaded, painted, loadEnds]);
-  const loading = !pageLoaded || (stage === undefined && !painted) || (artBackdrop.active && artBackdrop.blurred === null && !blurWaitExpired);
+  const inStage = stage !== undefined;
+  const artReady = !artBackdrop.active || artBackdrop.blurred !== null || blurWaitExpired;
+  const loading = !pageLoaded || (!inStage && !painted) || !artReady;
   const onReady = inside?.onReady ?? stage?.onReady;
   useEffect(() => {
     if (!loading || failure !== null) onReady?.();
@@ -433,6 +430,13 @@ export function PageSheet({
     if (uri === null) return;
     webviewRef.current?.injectJavaScript(artBackdrop.glassScript);
   }, [uri, artBackdrop.glassKey, artBackdrop.glassScript]);
+  // Asked after the artwork went into the page (the effect above), so that it is part of what is painted.
+  useEffect(() => {
+    if (inStage || !pageLoaded || !artReady || painted) return undefined;
+    webviewRef.current?.injectJavaScript(paintedScript(4));
+    const timer = setTimeout(() => setPainted(true), PAINTED_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [inStage, pageLoaded, artReady, painted, loadEnds]);
   // The page's text boxes dictate only while the reader sees the page (`pageDictation.ts`).
   const dictation = usePageDictation(machine, webviewRef, page !== null && uri !== null && appActive && pictures === null && !held);
   const askDictation = dictation.asked;
@@ -1043,7 +1047,6 @@ export function PageSheet({
             onLoadStart={() => setFailure(null)}
             onLoadEnd={() => {
               setPageLoaded(true);
-              if (stage === undefined) webviewRef.current?.injectJavaScript(paintedScript(4));
               setLoadEnds((count) => count + 1);
               // A Send still on its way when the page reloaded goes again, so the sheet closes
               // once the computer has the answers.
