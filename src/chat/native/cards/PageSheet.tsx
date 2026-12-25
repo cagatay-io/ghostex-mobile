@@ -84,13 +84,13 @@ import { PageArtBackdropView } from './PageArtBackdropView';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
 import {
   PAGE_SCRIPT,
+  PAINTED_SCRIPT,
   PENDING_DRAFT_SCRIPT,
   PUT_AWAY_SCRIPT,
   REFRESH_SCRIPT,
   RELOAD_SCRIPT,
   changeBoxScript,
   pageIdOfPath,
-  paintedScript,
   readPageMessage,
   resendScript,
   setThemeScript,
@@ -433,7 +433,7 @@ export function PageSheet({
   // Asked after the artwork went into the page (the effect above), so that it is part of what is painted.
   useEffect(() => {
     if (inStage || !pageLoaded || !artReady || painted) return undefined;
-    webviewRef.current?.injectJavaScript(paintedScript(4));
+    webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
     const timer = setTimeout(() => setPainted(true), PAINTED_WAIT_MS);
     return () => clearTimeout(timer);
   }, [inStage, pageLoaded, artReady, painted, loadEnds]);
@@ -805,7 +805,7 @@ export function PageSheet({
       onPainted();
     };
     webviewRef.current?.injectJavaScript(REFRESH_SCRIPT);
-    webviewRef.current?.injectJavaScript(paintedScript(7));
+    webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
     return () => {
       clearTimeout(timer);
       stagePainted.current = null;

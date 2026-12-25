@@ -239,7 +239,7 @@ export type PageMessage =
   | { type: 'liveVideo'; action: 'browser' | 'player'; url: string; id: number }
   /** The reader tapped picture `index` of `images` (image values the chat's viewer reads). */
   | { type: 'images'; images: ChatImage[]; index: number }
-  /** The page as it stands was painted ({@link paintedScript}). */
+  /** The page as it stands was painted ({@link PAINTED_SCRIPT}). */
   | { type: 'painted' }
   /** The page asked to close (`window.close()`). */
   | { type: 'close' }
@@ -462,10 +462,10 @@ export function readPageMessage(payload: string): PageMessage | null {
 
 /**
  * Answers once the loaded page is painted. A load ends before that (Android even says so as it starts), and each changed
- * frame is drawn only after the one before it was painted whole, hence the speck that changes for `frames` frames.
- * A web view paints only what is on screen: a page loaded out of sight has nothing drawn yet and takes more of them.
+ * frame is drawn only after the one before it was painted whole, hence the speck that changes a few times.
+ * A web view paints only what is on screen: a page loaded out of sight has nothing drawn yet.
  */
-export const paintedScript = (frames: number): string => `(() => {
+export const PAINTED_SCRIPT = `(() => {
   if (location.protocol === 'about:') return;
   const paint = () => {
     const speck = document.createElement('i');
@@ -475,8 +475,8 @@ export const paintedScript = (frames: number): string => `(() => {
     let frame = 0;
     const next = () => {
       speck.style.background = frame % 2 ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.02)';
-      if (++frame === ${frames - 3}) speck.remove();
-      if (frame < ${frames}) return requestAnimationFrame(next);
+      if (++frame === 4) speck.remove();
+      if (frame < 7) return requestAnimationFrame(next);
       try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
     };
     // The artwork behind the page is decoded apart from the page's own drawing.
