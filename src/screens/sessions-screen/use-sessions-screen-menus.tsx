@@ -1754,8 +1754,9 @@ export function useSessionsScreenMenus({
    *
    * CDXC:RemoteMachines 2026-12-25 DECISION: the menu ends with Settings, then More, and has no Logout: "Remove logout
    * from here (why do we need it even). Also move settings to switched with more." Supersedes Logout at the end (Q669 B)
-   * and Settings under More (2026-12-10). Logout was Android only and just closed the app; Exit on Android's Ghostex
-   * notification still does that, and a computer is removed in Devices.
+   * and Settings under More (2026-12-10). Logout was Android only and just closed the app with its
+   * connections, with no sign-out: Exit on Android's Ghostex notification stops the background part, swiping the app
+   * away closes the rest, and a computer is removed in Devices.
    */
   const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
