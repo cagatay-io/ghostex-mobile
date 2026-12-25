@@ -239,6 +239,8 @@ export type PageMessage =
   | { type: 'liveVideo'; action: 'browser' | 'player'; url: string; id: number }
   /** The reader tapped picture `index` of `images` (image values the chat's viewer reads). */
   | { type: 'images'; images: ChatImage[]; index: number }
+  /** The page as it stands was painted ({@link PAINTED_SCRIPT}). */
+  | { type: 'painted' }
   /** The page asked to close (`window.close()`). */
   | { type: 'close' }
   /** The page handed over its answers (`__ghostexHostSubmit`): `body` is what it would post to `/answers`. */
@@ -454,8 +456,40 @@ export function readPageMessage(payload: string): PageMessage | null {
       switchable: message.switchable === true,
     };
   }
+  if (message.type === 'painted') return { type: 'painted' };
   return message.type === 'close' ? { type: 'close' } : null;
 }
+
+/**
+ * Answers once the loaded page is painted. A load ends before that (Android even says so as it starts), and each changed
+ * frame is drawn only after the one before it was painted whole, hence the speck that changes a few times.
+ */
+export const PAINTED_SCRIPT = `(() => {
+  if (location.protocol === 'about:') return;
+  const paint = () => {
+    const speck = document.createElement('i');
+    speck.setAttribute('aria-hidden', 'true');
+    speck.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none';
+    document.documentElement.appendChild(speck);
+    let frame = 0;
+    const next = () => {
+      speck.style.background = frame % 2 ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.02)';
+      if (++frame === 4) speck.remove();
+      if (frame < 7) return requestAnimationFrame(next);
+      try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
+    };
+    // The artwork behind the page is decoded apart from the page's own drawing.
+    const art = /url\\("(.+)"\\)/.exec(document.documentElement.style.getPropertyValue('--gx-glass-picture'));
+    const start = () => requestAnimationFrame(next);
+    if (!art) return start();
+    const picture = new Image();
+    picture.src = art[1];
+    picture.decode().then(start, start);
+  };
+  if (document.readyState === 'complete') paint();
+  else addEventListener('load', paint, { once: true });
+})();
+true;`;
 
 /** The page's id when `path` is a page gxserver serves (`/visual/<32 hex>`). */
 export function pageIdOfPath(path: string): string | null {
