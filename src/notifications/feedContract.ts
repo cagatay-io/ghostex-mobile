@@ -198,6 +198,11 @@ export function isAccountPoolRow(row: Pick<FeedRow, 'sessionId' | 'accountId'>):
   );
 }
 
+/** The one reminder before a Claude sign-in ends (gxserver's `signin:` rows): tapping opens Accounts, where it is renewed. */
+export function isSignInEndsRow(row: Pick<FeedRow, 'sessionId' | 'accountId'>): boolean {
+  return row.sessionId.startsWith(`${ACCOUNT_SESSION_PREFIX}signin:`) || row.accountId?.startsWith('signin:') === true;
+}
+
 /** A security log row: no session behind it, never an OS notification, a tap only marks it read. */
 export function isSecurityRow(row: FeedRow): boolean {
   return row.kind === 'security' || row.sessionId.startsWith(SECURITY_SESSION_PREFIX);

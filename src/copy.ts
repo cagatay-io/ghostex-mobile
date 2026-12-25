@@ -2055,6 +2055,18 @@ export const AccountsCopy = localized({
   antigravityOneAccount:
     "Antigravity works with one account per computer: the one signed in on that computer. Using Antigravity regularly in Ghostex is safe as per the latest Google policy (1 December 2026). Switching between several accounts on one computer isn't recommended, since it can get an account banned. To use another account, sign it in on another computer and run a coordinator's threads there.",
   reconnect: 'Reconnect',
+  signInAgain: 'Sign in again',
+  /** "Sign-in ends 21 Jan", or how many days are left in its last week; '' when the day is not known. */
+  signInEnds: (at: string, soon: boolean, nowMs: number) => {
+    const ends = Date.parse(at);
+    if (Number.isNaN(ends)) return '';
+    if (!soon) {
+      return `Sign-in ends ${new Date(ends).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+    }
+    const days = Math.floor((ends - nowMs) / 86_400_000);
+    if (days < 1) return 'Sign-in ends within a day';
+    return days === 1 ? 'Sign-in ends in 1 day' : `Sign-in ends in ${days} days`;
+  },
   turnedOff: 'Turned off',
   needsSignIn: 'Sign in needed',
   signingInOn: (computer: string) => `Signing in on ${computer}`,
