@@ -74,6 +74,7 @@ import { NativeChatCards, NativeChatOverlays, PageHostContext, PageSheet, Resour
 import { ErrorLine } from './cards/ErrorLine';
 import { WorkDock, dockHeightCap, secretPingWaits, workDockShown } from './cards/WorkCards';
 import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
+import { SUGGESTED_PROMPTS_ON_PHONE } from './cards/suggestedPromptsOnPhone';
 import { useChatColumn } from './chatColumn';
 import { ChatPlacementProvider, type ChatPlacement } from './chatPlacement';
 import { PillMenuSheet } from './cards/ChatPills';
@@ -1000,8 +1001,8 @@ export default function NativeChatScreen({
                   gapBelow={belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
                 />
                 {/* Claude's guess at the next message, above the Inbox dock and the chat box
-                  (`SuggestedPromptPill.tsx`). */}
-                {composerShown ? (
+                  (`SuggestedPromptPill.tsx`). Off for now (`suggestedPromptsOnPhone.ts`). */}
+                {SUGGESTED_PROMPTS_ON_PHONE && composerShown ? (
                   <SuggestedPromptPill
                     document={document}
                     dispatch={chat.dispatch}
