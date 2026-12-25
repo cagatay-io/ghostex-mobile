@@ -414,6 +414,7 @@ export class InboxRun {
     if (entry === undefined || entry.mark !== null) return;
     const here = this.currentKeys().includes(key);
     entry.mark = 'answered';
+    entry.gone = false;
     entry.leaving = true;
     if (!here) return;
     this.undoable = null;

@@ -294,8 +294,15 @@ const DOCK_MIN_ROWS = 44;
  * off it: "The composer should always be visible whenever I have my caret focused on it, so I can
  * type on the phone app."
  */
-export function dockHeightCap(space: number, keyboardUp: boolean): number {
-  return Math.min(DOCK_MAX_HEIGHT, Math.max(0, space) * (keyboardUp ? 0.5 : 0.45));
+export function dockHeightCap(space: number, keyboardUp: boolean, secretWaits = false): number {
+  // A secret request is a form: with the keyboard down its field and its buttons show at once.
+  const share = keyboardUp ? 0.5 : secretWaits ? 0.6 : 0.45;
+  return Math.min(DOCK_MAX_HEIGHT, Math.max(0, space) * share);
+}
+
+/** Whether a secret request leads the Pings. */
+export function secretPingWaits(document: ChatDocument | null): boolean {
+  return document !== null && arr(obj(document.workDock)?.rows).some((row) => secretOfRow(obj(row)).length > 0);
 }
 
 /**
