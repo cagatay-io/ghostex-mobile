@@ -49,7 +49,7 @@ export function SettingsSearchField() {
   const query = useSettingsSearchStore((state) => state.query);
   const setQuery = useSettingsSearchStore((state) => state.setQuery);
   return (
-    <View style={[local.search, { backgroundColor: appearance.input, borderColor: appearance.border }]}>
+    <View style={[local.search, { backgroundColor: appearance.field, borderColor: appearance.border }]}>
       <SearchGlyph size={16} color={appearance.mutedGlyph} />
       <TextInput
         keyboardAppearance={appearance.light ? 'light' : 'dark'}

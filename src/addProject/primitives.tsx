@@ -15,7 +15,7 @@ import { CountBadge } from '../components/common/CountBadge';
 import KeyboardAwareScrollView from '../components/common/keyboard/KeyboardAwareScrollView';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
 import { CaretRightGlyph } from '../components/sessions/icons';
-import {
+import { GhostexUiScale,
   colorWithOpacity,
   GhostexPalette,
   GhostexRadii,
@@ -375,7 +375,7 @@ export function RepositoryCard({ subtitle, title }: { subtitle: string; title: s
 const createStyles = (appearance: Appearance) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: appearance.background,
+    backgroundColor: appearance.page,
   },
   content: {
     padding: 16,
@@ -413,10 +413,10 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   },
   listSection: {
     overflow: 'hidden',
-    borderRadius: GhostexRadii.card,
+    borderRadius: GhostexUiScale.chat,
     borderWidth: GhostexStrokeWidth,
-    borderColor: appearance.border,
-    backgroundColor: appearance.card,
+    borderColor: 'transparent',
+    backgroundColor: appearance.panel,
   },
   listRowContainer: {
     flexDirection: 'row',
@@ -584,7 +584,7 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     fontWeight: '700',
   },
   pathInput: {
-    backgroundColor: appearance.input,
+    backgroundColor: appearance.field,
     borderRadius: GhostexRadii.input,
     borderWidth: GhostexStrokeWidth,
     borderColor: appearance.border,
@@ -620,10 +620,10 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     flex: 1,
   },
   repositoryCard: {
-    borderRadius: GhostexRadii.card,
+    borderRadius: GhostexUiScale.chat,
     borderWidth: GhostexStrokeWidth,
-    borderColor: appearance.border,
-    backgroundColor: appearance.card,
+    borderColor: 'transparent',
+    backgroundColor: appearance.panel,
     paddingHorizontal: 14,
     paddingVertical: 12,
     gap: 4,

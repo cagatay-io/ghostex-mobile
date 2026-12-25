@@ -13,6 +13,9 @@ import { identifyComputer, type LinkComputer } from './linkComputers';
 /** `name` waits for an Approve on `on`. */
 export type BringIn = { name: string; on: string };
 
+/** Fall back to Easy Connect as the person turned it, and how the phone showed it before that. */
+export type EasyTurn = { on: boolean; was: boolean };
+
 const TRIES = 12;
 const TRY_AGAIN_MS = 5_000;
 
@@ -29,13 +32,13 @@ export function easyForBoth(first: MeshView | null | undefined, second: MeshView
 }
 
 /**
- * Resolves to what was asked for; null when there is nothing to ask. `easy` is Fall back to Easy Connect as the person
- * left it when they connected the two; null when they were shown no switch.
+ * Resolves to what was asked for; null when there is nothing to ask. `easy` is null when the person left Fall back to
+ * Easy Connect as it was. The computer refuses the ask when it isn't as the phone showed it any more.
  */
 export async function askToBringIn(
   first: LinkComputer,
   second: LinkComputer,
-  easy: boolean | null,
+  easy: EasyTurn | null,
 ): Promise<BringIn | null> {
   const [firstId, secondId] = (await Promise.all([first, second].map(identifyComputer))).map((it) => it.serverId);
   const ways = [
@@ -55,11 +58,10 @@ export async function askToBringIn(
     const open = groups.find(({ view, otherId }) => view.canAdd.some((computer) => computer.serverId === otherId));
     if (open !== undefined) {
       if (open.view.request?.status === 'waiting') return null;
-      const easyWas = open.view.easy;
       await askMeshChange(open.host, open.version, {
         change: 'add',
         serverId: open.otherId ?? '',
-        ...(easy !== null && easyWas !== null && easy !== easyWas ? { easy, easyWas } : {}),
+        ...(easy !== null && open.view.easy !== null ? { easy: easy.on, easyWas: easy.was } : {}),
       });
       return { name: open.other.name, on: open.host.name };
     }

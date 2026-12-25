@@ -88,13 +88,13 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
     return () => clearInterval(timer);
   }, [refresh]);
 
-  const decide = async (request: ApprovalRequest, approve: boolean) => {
+  const decide = async (request: ApprovalRequest, approve: boolean, choice?: string) => {
     if (machine === null) return;
     setBusy(request.id);
     setNotice(null);
     try {
       if (approve) {
-        await approveRequest(machine, request, () => setNotice(ApprovalsCopy.waitingForComputer(computer)));
+        await approveRequest(machine, request, () => setNotice(ApprovalsCopy.waitingForComputer(computer)), choice);
       } else {
         await denyRequest(machine, request.id);
       }
@@ -200,10 +200,19 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
                 disabled={busy !== null}
                 onPress={() => void decide(request, false)}
               />
+              {(request.choices ?? []).map((choice) => (
+                <SetupButton
+                  key={choice.id}
+                  small
+                  label={choice.label}
+                  disabled={busy !== null || !hasApproverKey()}
+                  onPress={() => void decide(request, true, choice.id)}
+                />
+              ))}
               <SetupButton
                 small
                 variant="primary"
-                label={ApprovalsCopy.approve}
+                label={request.approveLabel ?? ApprovalsCopy.approve}
                 busy={busy === request.id}
                 disabled={busy !== null || !hasApproverKey()}
                 onPress={() => void decide(request, true)}
@@ -219,9 +228,9 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
 
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: appearance.background },
+    container: { flex: 1, backgroundColor: appearance.page },
     content: { padding: 16, gap: 12 },
-    card: { borderRadius: 12, padding: 14, gap: 6, backgroundColor: appearance.card },
+    card: { borderRadius: 18, padding: 14, gap: 6, backgroundColor: appearance.panel },
     summary: { fontSize: 16, fontWeight: '600', color: appearance.foreground },
     meta: { fontSize: 13, color: appearance.muted },
     pinRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginVertical: 6 },
@@ -252,6 +261,6 @@ const createStyles = (appearance: Appearance) =>
       borderColor: appearance.muted,
     },
     wordText: { fontSize: 18, fontWeight: '600', color: appearance.foreground },
-    buttons: { flexDirection: 'row', gap: 8, marginTop: 6 },
+    buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
     notice: { fontSize: 14, color: appearance.foreground },
   });
