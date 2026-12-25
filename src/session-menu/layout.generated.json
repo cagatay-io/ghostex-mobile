@@ -308,7 +308,7 @@
     },
     "renameProject": {
       "icon": "pencil",
-      "label": "Rename Project"
+      "label": "Edit Project"
     },
     "searchConversation": {
       "icon": "search",

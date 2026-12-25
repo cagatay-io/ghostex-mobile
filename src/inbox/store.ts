@@ -16,6 +16,7 @@ import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useAttentionFeedStore } from '../notifications/feedStore';
+import { giveOwnerAnswer, ownerAnswer } from './approvals';
 import { onInboxChanged } from './inboxChanges';
 import { SETTLES_MS, staysGone, takenAt, type Gone, type Read } from './gone';
 import {
@@ -297,6 +298,23 @@ const takenBack = new Set<string>();
 const keyOf = (machineId: string, item: InboxItem | InboxSnoozed): string =>
   'unsnooze' in item ? snoozedKey(machineId, item) : inboxItemKey(machineId, item);
 
+/** An answer only the owner's own devices may give goes to the request itself, once and without an Undo. */
+async function sendOwnerAnswer(
+  machineId: string,
+  item: InboxItem | InboxSnoozed,
+  answer: NonNullable<ReturnType<typeof ownerAnswer>>,
+): Promise<Outcome> {
+  const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
+  const request = 'approval' in item ? item.approval : null;
+  if (machine === undefined || request === null) return { ok: false, code: 'unreachable', message: InboxCopy.unreachable };
+  try {
+    await giveOwnerAnswer(machine, request, answer);
+    return { ok: true, result: null };
+  } catch (failure) {
+    return { ok: false, code: '', message: failure instanceof Error ? failure.message : String(failure) };
+  }
+}
+
 /** What an answer that did not go through is called on its item, and the reply that goes back in its box. */
 export type InboxWords = { label: string; reply?: string };
 
@@ -317,14 +335,20 @@ export async function sendInboxAnswer(
   // The line of an earlier try is this phone's own.
   const refused = 'refused' in item && useInboxStore.getState().notSent[key] === undefined ? item.refused : '';
   leaves(key, { machineId, sessionId, asked: { offer, refused }, taken: null, inChat: false });
-  const answer = await keepChanging(
-    machineId,
-    { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
-    () => !takenBack.has(answerId),
-  );
+  const own = ownerAnswer(command);
+  const answer =
+    own === null
+      ? await keepChanging(
+          machineId,
+          { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
+          () => !takenBack.has(answerId),
+        )
+      : await sendOwnerAnswer(machineId, item, own);
   if (takenBack.delete(answerId)) return true;
   if (answer.ok) {
     wasTaken(key, waitMs);
+    // Its reply holds no list, as an Inbox change's does.
+    if (own !== null) void refreshInbox(machineId, true);
     return true;
   }
   const why = answer.code === 'unreachable' ? InboxCopy.notReached : answer.message || InboxCopy.notReached;
@@ -359,15 +383,16 @@ export async function takeBackInboxAnswer(
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
 }
 
-/** Runs an item's own command, called `label`; with `undo` words the answer can be taken back for a moment. */
+/** Runs an item's own command, called `label`; with `undoWords` the answer can be taken back for a moment. */
 export async function answerInboxItem(
   project: InboxProject,
   item: InboxItem | InboxSnoozed,
   command: unknown,
   label: string,
-  undo: string | null,
+  undoWords: string | null,
 ): Promise<void> {
   const { machineId } = project;
+  const undo = ownerAnswer(command) === null ? undoWords : null;
   if (useInboxStore.getState().gone[keyOf(machineId, item)] !== undefined) return;
   const answerId = randomUuid();
   const toast = undo === null

@@ -195,7 +195,7 @@ export function RepoTile({ icon, label, dim = false }: { icon: GhostexProjectIco
   const styles = unifiedStyles(useSidebarInk());
   if (!useSettingsStore((state) => state.settings.sessionsShowProjectIcons)) return null;
   const tile =
-    icon === null ? <LetterTile title={label} size={ds(16)} /> : <ProjectIcon icon={{ ...icon, glyph: '' }} title={label} size={ds(16)} />;
+    icon === null ? <LetterTile title={label} size={ds(16)} /> : <ProjectIcon icon={icon} title={label} size={ds(16)} />;
   return <View style={dim ? styles.dim : null}>{tile}</View>;
 }
 

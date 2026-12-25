@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import { randomUuid } from '../chat/rust/host-records';
 import { showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
+import { ownerAnswer } from './approvals';
 import type { InboxItem } from './list';
 import { onPageSent } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxStepId } from './run';
@@ -120,7 +121,7 @@ export function answerInInboxRun(
   label: string,
   commandOf: (item: InboxItem) => unknown,
   /** An answer that goes on in its chat, which opens now: there is no Undo to wait out. */
-  atOnce = false,
+  inChat = false,
 ): void {
   const run = inboxRun();
   if (run === null || !sameStep(run.current, on)) return;
@@ -132,6 +133,7 @@ export function answerInInboxRun(
       : [{ project, item: entry.item, command, answerId: randomUuid() }];
   });
   if (taken.length === 0) return;
+  const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
   const answers = taken.map(({ project, item, answerId }) => ({ machineId: project.machineId, item, answerId }));
   sent = atOnce ? null : { name, answers };
