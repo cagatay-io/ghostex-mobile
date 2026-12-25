@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { Glyph } from '../../chat/native/cards/icons';
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
@@ -202,7 +202,11 @@ export default function RunFoot({
               primary
               disabled={words.length === 0}
               appearance={appearance}
-              onPress={() => send({ text: words })}
+              onPress={() => {
+                // Or it stays up over the next item.
+                Keyboard.dismiss();
+                send({ text: words });
+              }}
             />
           </View>
         </View>
@@ -219,7 +223,7 @@ export default function RunFoot({
             <RunButton label={InboxCopy.snooze} appearance={appearance} onPress={() => setSnoozing(true)} />
           ) : null}
           {only !== null && only.reply !== null ? (
-            <RunButton label={InboxCopy.reply} appearance={appearance} onPress={() => onReply('')} />
+            <RunButton label={InboxCopy.reply} appearance={appearance} onPress={() => onReply(only.unsent ?? '')} />
           ) : null}
           {next !== null ? (
             <RunButton

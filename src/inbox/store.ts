@@ -17,10 +17,15 @@ import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import { useAttentionFeedStore } from '../notifications/feedStore';
 import { onInboxChanged } from './inboxChanges';
+import { SETTLES_MS, staysGone, takenAt, type Gone, type Read } from './gone';
 import {
   inboxItemKey,
+  itemsOf,
   joinedInbox,
+  pageKey,
   parseInbox,
+  snoozedKey,
+  type Answered,
   type InboxItem,
   type InboxList,
   type InboxProject,
@@ -28,24 +33,24 @@ import {
 } from './list';
 
 const READ_TIMEOUT_MS = 15_000;
+/** How long an answer whose computer cannot be reached is tried again before its item is back. */
+const TRY_FOR_MS = 60_000;
+/** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
+const ALREADY_ANSWERED = 'This is already answered.';
 /** How long an answer can be taken back, as in Catch up (gx-chat-core `inbox_catch_up`) and on the desktop. */
 export const UNDO_MS = 5_000;
 
 type InboxState = {
   /** Per computer, its last answer. A computer that cannot be reached keeps it; one without an Inbox has none. */
   projects: Record<string, readonly InboxProject[]>;
-  /** The items a tap just answered, gone from the list until their computer has answered. */
-  leaving: ReadonlySet<string>;
-  /**
-   * The Live pages whose reader just asked for a change, whose rows leave on the tap: null while the request is on its
-   * way, then the number of the newest call when gxserver took it. A list read after that is right by itself.
-   */
-  asked: Readonly<Record<string, number | null>>;
+  /** What was just answered here, which leaves the list on the tap (`gone.ts`), and what did not go through. */
+  gone: Answered['gone'];
+  notSent: Answered['notSent'];
   /** The item an Undo just brought back. */
   returned: string | null;
 };
 
-export const useInboxStore = create<InboxState>()(() => ({ projects: {}, leaving: new Set(), asked: {}, returned: null }));
+export const useInboxStore = create<InboxState>()(() => ({ projects: {}, gone: {}, notSent: {}, returned: null }));
 
 /** Answers come back out of order: only one asked for after the last one kept is kept. */
 let calls = 0;
@@ -53,19 +58,40 @@ const kept = new Map<string, number>();
 /** The number of the last call made to each computer (`update`). */
 const started = new Map<string, number>();
 
-function nextCall(machineId: string): number {
+function nextCall(machineId: string): Read {
   calls += 1;
   started.set(machineId, calls);
-  return calls;
+  return { call: calls, at: Date.now() };
 }
 
-function keep(machineId: string, call: number, projects: readonly InboxProject[] | null): void {
-  if ((kept.get(machineId) ?? 0) > call) return;
-  kept.set(machineId, call);
+function keep(machineId: string, read: Read, projects: readonly InboxProject[] | null): void {
+  if ((kept.get(machineId) ?? 0) > read.call) return;
+  kept.set(machineId, read.call);
   useInboxStore.setState((state) => {
     const { [machineId]: _, ...others } = state.projects;
-    return { projects: projects === null ? others : { ...others, [machineId]: projects } };
+    const rows = rowsByKey(projects ?? []);
+    const gone = Object.fromEntries(
+      Object.entries(state.gone).filter(([key, of]) => of.machineId !== machineId || staysGone(of, rows.get(key), read)),
+    );
+    // What the computer no longer lists has nothing left to send again.
+    const notSent = Object.fromEntries(
+      Object.entries(state.notSent).filter(([key]) => !key.startsWith(`${machineId}:`) || rows.has(key)),
+    );
+    return { projects: projects === null ? others : { ...others, [machineId]: projects }, gone, notSent };
   });
+}
+
+/** A computer's rows as `gone` names them; a page answers for all of its items. */
+function rowsByKey(projects: readonly InboxProject[]): Map<string, InboxItem | InboxSnoozed> {
+  const rows = new Map<string, InboxItem | InboxSnoozed>();
+  for (const project of projects) {
+    for (const item of itemsOf(project)) {
+      rows.set(inboxItemKey(project.machineId, item), item);
+      if (item.page !== null) rows.set(pageKey(item.page.id), item);
+    }
+    for (const item of project.snoozed) rows.set(snoozedKey(project.machineId, item), item);
+  }
+  return rows;
 }
 
 type Outcome = { ok: true; result: unknown } | { ok: false; code: string; message: string };
@@ -86,12 +112,12 @@ async function ask(machineId: string, method: 'readInbox' | 'updateInbox', param
 
 /** Reads one computer's Inbox again; `fresh` has it look at its chats first, for something that just happened there. */
 export async function refreshInbox(machineId: string, fresh = false): Promise<void> {
-  const call = nextCall(machineId);
+  const read = nextCall(machineId);
   try {
     const answer = await ask(machineId, 'readInbox', { fresh });
-    if (answer.ok) keep(machineId, call, parseInbox(machineId, answer.result));
+    if (answer.ok) keep(machineId, read, parseInbox(machineId, answer.result));
     // Any other refusal is a Ghostex without an Inbox, or one that gives this phone none.
-    else if (answer.code !== 'unreachable') keep(machineId, call, null);
+    else if (answer.code !== 'unreachable') keep(machineId, read, null);
   } catch {
     // Out of reach: its last list stays, and is read again when its live channel opens.
   }
@@ -103,26 +129,45 @@ export async function refreshEveryInbox(): Promise<void> {
 
 onInboxChanged((machineId) => void refreshInbox(machineId));
 
-async function update(machineId: string, params: unknown, failed: string): Promise<boolean> {
-  const call = nextCall(machineId);
-  let words: string = InboxCopy.unreachable;
+/** Sends one change and keeps the list it gives. */
+async function change(machineId: string, params: unknown): Promise<Outcome> {
+  const read = nextCall(machineId);
   try {
     const answer = await ask(machineId, 'updateInbox', params);
     if (answer.ok) {
-      keep(machineId, call, parseInbox(machineId, answer.result));
-      // A list asked for while the change was on its way counts as the newer one and can still be from before it: read
-      // once more, or an item just answered would be back for a moment.
-      if ((started.get(machineId) ?? 0) > call) await refreshInbox(machineId);
-      return true;
+      keep(machineId, read, parseInbox(machineId, answer.result));
+      // A list asked for while the change was on its way counts as the newer one and can still be from before it.
+      if ((started.get(machineId) ?? 0) > read.call) void refreshInbox(machineId);
     }
-    words = answer.message || words;
+    return answer;
   } catch {
-    // Said below.
+    return { ok: false, code: 'unreachable', message: InboxCopy.unreachable };
   }
-  // The row may have changed under the tap: what it is now.
+}
+
+/** The change, tried again for a while when its computer could not be reached and as long as it is `wanted`. */
+async function keepChanging(machineId: string, params: unknown, wanted: () => boolean): Promise<Outcome> {
+  const until = Date.now() + TRY_FOR_MS;
+  for (let tries = 1; ; tries += 1) {
+    const answer = await change(machineId, params);
+    if (answer.ok || !wanted()) return answer;
+    if (answer.code !== 'unreachable') {
+      // An earlier try got there and only its reply was lost.
+      if (tries === 1 || answer.message !== ALREADY_ANSWERED) return answer;
+      return { ok: true, result: null };
+    }
+    if (Date.now() >= until) return answer;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * 2 ** (tries - 1), 8000)));
+    if (!wanted()) return answer;
+  }
+}
+
+/** A change to the list itself: what went wrong is only said. */
+async function update(machineId: string, params: unknown, failed: string): Promise<void> {
+  const answer = await change(machineId, params);
+  if (answer.ok) return;
   void refreshInbox(machineId);
-  showToast(words, { error: true, title: failed });
-  return false;
+  showToast(answer.message || InboxCopy.unreachable, { error: true, title: failed });
 }
 
 export function muteInboxProject(project: InboxProject, muted: boolean): void {
@@ -138,24 +183,87 @@ export function leaveOutInboxProject(project: InboxProject, leftOut: boolean): v
   );
 }
 
-function setLeaving(key: string, leaves: boolean): void {
-  useInboxStore.setState((state) => {
-    const leaving = new Set(state.leaving);
-    if (leaves) leaving.add(key);
-    else leaving.delete(key);
-    return { leaving };
-  });
+function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  const { [key]: _, ...others } = record;
+  return others;
 }
 
-/** A Live page's reader asked for a change (`chat/native/cards/pageAnswers.ts`): on its way, taken, or not sent. */
-export function noteAskedPage(pageId: string, ask: 'onItsWay' | 'taken' | 'notSent'): void {
-  useInboxStore.setState((state) => {
-    const { [pageId]: _, ...others } = state.asked;
-    if (ask === 'notSent') return { asked: others };
-    return { asked: { ...others, [pageId]: ask === 'taken' ? calls : null } };
-  });
-  if (ask === 'onItsWay') return;
-  for (const machineId of Object.keys(useInboxStore.getState().projects)) void refreshInbox(machineId);
+function leaves(key: string, gone: Gone): void {
+  useInboxStore.setState((state) => ({
+    gone: { ...state.gone, [key]: gone },
+    notSent: without(state.notSent, key),
+    returned: null,
+  }));
+}
+
+function comesBack(key: string): void {
+  if (useInboxStore.getState().gone[key] === undefined) return;
+  useInboxStore.setState((state) => ({ gone: without(state.gone, key) }));
+}
+
+/** Its computer took it; `heldFor` is how long it waits there for an Undo. */
+function wasTaken(key: string, heldFor = 0): void {
+  const gone = useInboxStore.getState().gone[key];
+  if (gone === undefined) return;
+  const taken = takenAt(gone, calls, Date.now(), heldFor);
+  useInboxStore.setState((state) => ({ gone: { ...state.gone, [key]: taken } }));
+  setTimeout(() => settle(key, taken), SETTLES_MS + heldFor + 100);
+}
+
+/** The time a list may be old is over: one that still has the item is read again and decides. */
+function settle(key: string, gone: Gone): void {
+  const { gone: now, projects } = useInboxStore.getState();
+  if (now[key] !== gone) return;
+  if (rowsByKey(projects[gone.machineId] ?? []).has(key)) void refreshInbox(gone.machineId, true);
+  else comesBack(key);
+}
+
+/**
+ * A Live page's answers, or its reader's request for a change (`chat/native/cards/pageAnswers.ts`): on their way, taken,
+ * or not sent. `line` says on the item what was not sent, unless the reader took it back.
+ */
+export function notePage(
+  machineId: string,
+  pageId: string,
+  sent: 'onItsWay' | 'taken' | 'notSent',
+  line: string | null = null,
+): void {
+  const key = pageKey(pageId);
+  const { gone, projects } = useInboxStore.getState();
+  if (sent === 'onItsWay') {
+    // A later try of what is gone already.
+    if (gone[key]?.taken === null) return;
+    const sessionId = rowsByKey(projects[machineId] ?? []).get(key)?.sessionId ?? '';
+    leaves(key, { machineId, sessionId, asked: null, taken: null, inChat: false });
+    return;
+  }
+  if (sent === 'taken') {
+    wasTaken(key);
+  } else {
+    comesBack(key);
+    if (line !== null) {
+      const about = (projects[machineId] ?? []).flatMap(itemsOf).filter((item) => item.page?.id === pageId);
+      const failed = Object.fromEntries(about.map((item) => [inboxItemKey(machineId, item), { line }]));
+      useInboxStore.setState((state) => ({ notSent: { ...state.notSent, ...failed } }));
+    }
+  }
+  // The list learns of it from its chat, which gxserver looks at again only when it is asked to.
+  void refreshInbox(machineId, true);
+}
+
+/** An item left its open chat right after the reader did something there, or is back in it (`chatAnswers.ts`). */
+export function noteInChat(machineId: string, sessionId: string, id: string, open: boolean): void {
+  const key = inboxItemKey(machineId, { sessionId, id });
+  const { gone, projects } = useInboxStore.getState();
+  if (open) {
+    if (gone[key]?.inChat === true) comesBack(key);
+    return;
+  }
+  const row = rowsByKey(projects[machineId] ?? []).get(key);
+  if (row === undefined || gone[key] !== undefined) return;
+  const asked = { offer: row.offer, refused: 'refused' in row ? row.refused : '' };
+  leaves(key, { machineId, sessionId, asked, taken: null, inChat: true });
+  wasTaken(key);
 }
 
 /** Calls back whenever the joined list (`currentInbox`) may read differently. */
@@ -178,36 +286,54 @@ export function onInboxListChange(changed: () => void): () => void {
 /** The answers taken back while they waited out their Undo: their items are back already. */
 const takenBack = new Set<string>();
 
+const keyOf = (machineId: string, item: InboxItem | InboxSnoozed): string =>
+  'unsnooze' in item ? snoozedKey(machineId, item) : inboxItemKey(machineId, item);
+
+/** What an answer that did not go through is called on its item, and the reply that goes back in its box. */
+export type InboxWords = { label: string; reply?: string };
+
 /**
  * Sends an item's own command; `waitMs` is how long the computer holds it for an Undo (`takeBackInboxAnswer`). The item
- * leaves the list at once, and is back when it did not go through.
+ * leaves the list at once, and is back with a line that says so when it did not go through.
  */
 export async function sendInboxAnswer(
   { machineId, projectId }: Pick<InboxProject, 'machineId' | 'projectId'>,
   item: InboxItem | InboxSnoozed,
   command: unknown,
+  words: InboxWords,
   answerId: string,
   waitMs: number,
 ): Promise<boolean> {
-  const key = inboxItemKey(machineId, item);
-  useInboxStore.setState({ returned: null });
-  setLeaving(key, true);
-  const taken = await update(
+  const key = keyOf(machineId, item);
+  const { sessionId, offer } = item;
+  // The line of an earlier try is this phone's own.
+  const refused = 'refused' in item && useInboxStore.getState().notSent[key] === undefined ? item.refused : '';
+  leaves(key, { machineId, sessionId, asked: { offer, refused }, taken: null, inChat: false });
+  const answer = await keepChanging(
     machineId,
-    {
-      op: 'answer',
-      projectId,
-      sessionId: item.sessionId,
-      item: item.id,
-      offer: item.offer,
-      command,
-      answerId,
-      waitMs,
-    },
-    InboxCopy.answerNotSent,
+    { op: 'answer', projectId, sessionId, item: item.id, offer, command, answerId, waitMs },
+    () => !takenBack.has(answerId),
   );
-  if (!takenBack.delete(answerId)) setLeaving(key, false);
-  return taken;
+  if (takenBack.delete(answerId)) return true;
+  if (answer.ok) {
+    wasTaken(key, waitMs);
+    return true;
+  }
+  const why = answer.code === 'unreachable' ? InboxCopy.notReached : answer.message || InboxCopy.notReached;
+  if (answer.message === ALREADY_ANSWERED) {
+    // Someone was first: it is no longer open.
+    wasTaken(key);
+  } else {
+    comesBack(key);
+    const unsent = words.reply;
+    useInboxStore.setState((state) => ({
+      notSent: { ...state.notSent, [key]: { line: InboxCopy.notSent(unsent ?? words.label, why), unsent } },
+    }));
+  }
+  // The row may have changed under the tap: what it is now.
+  void refreshInbox(machineId);
+  showToast(why, { error: true, title: InboxCopy.answerNotSent });
+  return false;
 }
 
 export async function takeBackInboxAnswer(
@@ -215,42 +341,46 @@ export async function takeBackInboxAnswer(
   item: InboxItem | InboxSnoozed,
   answerId: string,
 ): Promise<void> {
-  const key = inboxItemKey(machineId, item);
+  const key = keyOf(machineId, item);
   takenBack.add(answerId);
+  comesBack(key);
   useInboxStore.setState({ returned: key });
-  setLeaving(key, false);
-  await update(machineId, { op: 'undo', answerId }, InboxCopy.tooLate);
+  const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
+  if (answer.ok) return;
+  void refreshInbox(machineId);
+  showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
 }
 
-/** Runs an item's own command; with `undo` words the answer can be taken back for a moment. */
+/** Runs an item's own command, called `label`; with `undo` words the answer can be taken back for a moment. */
 export async function answerInboxItem(
   project: InboxProject,
   item: InboxItem | InboxSnoozed,
   command: unknown,
+  label: string,
   undo: string | null,
 ): Promise<void> {
   const { machineId } = project;
-  if (useInboxStore.getState().leaving.has(inboxItemKey(machineId, item))) return;
+  if (useInboxStore.getState().gone[keyOf(machineId, item)] !== undefined) return;
   const answerId = randomUuid();
-  const toast =
-    undo === null
-      ? 0
-      : showToast(undo, {
-          durationMs: UNDO_MS,
-          action: {
-            label: InboxCopy.undo,
-            onPress: () => {
-              clearToast(toast);
-              void takeBackInboxAnswer(machineId, item, answerId);
-            },
+  const toast = undo === null
+    ? 0
+    : showToast(undo, {
+        durationMs: UNDO_MS,
+        action: {
+          label: InboxCopy.undo,
+          onPress: () => {
+            clearToast(toast);
+            void takeBackInboxAnswer(machineId, item, answerId);
           },
-        });
-  if (!(await sendInboxAnswer(project, item, command, answerId, undo === null ? 0 : UNDO_MS))) clearToast(toast);
+        },
+      });
+  const sent = await sendInboxAnswer(project, item, command, { label }, answerId, undo === null ? 0 : UNDO_MS);
+  if (!sent) clearToast(toast);
 }
 
 /** Every computer's Inbox as one list, in the Sessions list's project order. */
 function joinedNow(
-  { projects, leaving, asked }: InboxState,
+  { projects, gone, notSent }: InboxState,
   machines: ReturnType<typeof useMachinesStore.getState>['machines'],
   inventories: ReturnType<typeof useInventoryStore.getState>['inventoriesByMachineId'],
   feeds: ReturnType<typeof useAttentionFeedStore.getState>['feeds'],
@@ -272,11 +402,7 @@ function joinedNow(
               ],
       };
     }),
-    leaving,
-    (machineId, pageId) => {
-      const taken = asked[pageId];
-      return taken !== undefined && (taken === null || (kept.get(machineId) ?? 0) <= taken);
-    },
+    { gone, notSent },
   );
 }
 
