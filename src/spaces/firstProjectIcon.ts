@@ -36,7 +36,9 @@ export function firstProjectOfSpace(summary: GhostexMobileSummary, spaceId: stri
 export function firstProjectIcon(summary: GhostexMobileSummary, spaceId: string): GhostexProjectIcon | null {
   const icon = firstProjectOfSpace(summary, spaceId)?.icon;
   if (icon === undefined) return null;
-  const pictured = icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0 || icon.discoveredIconRef.length > 0;
+  const pictured = [icon.imageDataUrl, icon.chosenIconRef, icon.discoveredIconDataUrl, icon.discoveredIconRef].some(
+    (picture) => picture.length > 0,
+  );
   return pictured ? icon : null;
 }
 

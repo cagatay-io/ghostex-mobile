@@ -12,7 +12,7 @@
  * is the only thing separating them from a session title of the same size.
  */
 
-import { useDiscoveredIconUri } from '../../inventory/projectIcons';
+import { useChosenIconUri, useDiscoveredIconUri } from '../../inventory/projectIcons';
 import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -344,7 +344,9 @@ export function ProjectIcon({
 /** The picture of a project's icon, attached or found in its repository; "" when it has none (yet). */
 export function useProjectPictureUri(icon: GhostexProjectIcon | undefined): string {
   const discoveredUri = useDiscoveredIconUri(icon ?? { discoveredIconDataUrl: '', discoveredIconRef: '' });
-  return icon !== undefined && icon.imageDataUrl.length > 0 ? icon.imageDataUrl : discoveredUri;
+  const chosenUri = useChosenIconUri(icon ?? { imageDataUrl: '', chosenIconRef: '' });
+  // Never the logo while the chosen picture is on its way.
+  return chosenUri.length > 0 || (icon?.chosenIconRef ?? '').length > 0 ? chosenUri : discoveredUri;
 }
 
 /** A project's picture, SVG ones too, or `fallback` while there is none or it does not load. */

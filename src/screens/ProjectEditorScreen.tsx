@@ -18,8 +18,9 @@ import SegmentedStrip from '../components/common/SegmentedStrip';
 import { ProjectTile } from '../components/sessions/ProjectTile';
 import { ProjectPicture, useProjectPictureUri, useSidebarInk } from '../components/sessions/rows';
 import { spaceIconColor } from '../components/sessions/SpaceTabs';
-import type { GhostexProjectIcon } from '../contract/mobileSummary';
+import { isChosenIcon, type GhostexProjectIcon } from '../contract/mobileSummary';
 import { ProjectEditorCopy } from '../copy/projectEditor';
+import { chosenIconUri, useChosenIconUri } from '../inventory/projectIcons';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -44,6 +45,7 @@ const KINDS: readonly Kind[] = ['automatic', 'letter', 'icon', 'picture'];
 
 const NO_ICON: GhostexProjectIcon = {
   imageDataUrl: '',
+  chosenIconRef: '',
   discoveredIconDataUrl: '',
   discoveredIconRef: '',
   letter: false,
@@ -55,7 +57,8 @@ const NO_ICON: GhostexProjectIcon = {
 function choiceOf(icon: GhostexProjectIcon): ProjectIconChoice {
   if (icon.letter) return { kind: 'letter', color: icon.glyphColor };
   if (icon.glyph.length > 0) return { kind: 'tabler', icon: icon.glyph, color: icon.glyphColor };
-  if (icon.imageDataUrl.length > 0) return { kind: 'image', dataUrl: icon.imageDataUrl };
+  // "" while a picture kept by ref has not arrived: the page then shows it once it does, and leaves it as it is.
+  if (isChosenIcon(icon)) return { kind: 'image', dataUrl: chosenIconUri(icon) };
   return { kind: 'automatic' };
 }
 
@@ -87,7 +90,9 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
   const [shrinking, setShrinking] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [logo, setLogo] = useState<{ found: FoundLogo; picture: string }>({ found: { kind: 'looking' }, picture: '' });
-  const listPicture = useProjectPictureUri({ ...opened.icon, imageDataUrl: '', letter: false, glyph: '' });
+  const chosenPicture = useChosenIconUri(opened.icon);
+  const shownPicture = picture || (opened.choice.kind === 'image' ? chosenPicture : '');
+  const listPicture = useProjectPictureUri({ ...opened.icon, imageDataUrl: '', chosenIconRef: '', letter: false, glyph: '' });
 
   const look = useCallback(async (): Promise<void> => {
     if (machine === undefined) return;
@@ -110,8 +115,8 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
             : { kind: 'image', dataUrl: picture };
     if (machine === undefined) return setError(ProjectEditorCopy.computerGone);
     if (trimmed.length === 0) return setError(ProjectEditorCopy.missingName);
-    if (choice.kind === 'image' && choice.dataUrl.length === 0) return setError(ProjectEditorCopy.missingPicture);
     const icon = JSON.stringify(choice) === JSON.stringify(opened.choice) ? null : choice;
+    if (icon?.kind === 'image' && icon.dataUrl.length === 0) return setError(ProjectEditorCopy.missingPicture);
     if (trimmed !== opened.name || icon !== null) {
       const again = (): void => navigation.navigate('ProjectEditor', route.params);
       void saveProjectEdit(machine, projectId, opened.name, { name: trimmed, icon }, again);
@@ -192,7 +197,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
             <Text style={styles.labelText}>{ProjectEditorCopy.name}</Text>
             <View style={local.nameRow}>
               <ProjectPicture
-                uri={kind === 'automatic' ? foundPicture : kind === 'picture' ? picture : ''}
+                uri={kind === 'automatic' ? foundPicture : kind === 'picture' ? shownPicture : ''}
                 size={PREVIEW}
                 fallback={tile}
               />
@@ -251,7 +256,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
             ) : null}
             {kind === 'picture'
               ? button(
-                  picture.length > 0 ? ProjectEditorCopy.replacePicture : ProjectEditorCopy.choosePicture,
+                  shownPicture.length > 0 ? ProjectEditorCopy.replacePicture : ProjectEditorCopy.choosePicture,
                   () => {
                     setError('');
                     void pickSquarePicture().then(setShrinking, () => setError(ProjectEditorCopy.badPicture));

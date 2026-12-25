@@ -1356,6 +1356,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         ? project.icon
         : {
             imageDataUrl: '',
+            chosenIconRef: '',
             discoveredIconDataUrl: '',
             discoveredIconRef: '',
             letter: false,

@@ -171,6 +171,7 @@ function parseProjectIcon(entry: Record<string, unknown>): GhostexProjectIcon {
       kind === 'image' && icon !== null ? trimmedValue(icon, 'dataUrl') : '',
       trimmedValue(entry, 'iconDataUrl'),
     ),
+    chosenIconRef: trimmedValue(entry, 'iconRef'),
     discoveredIconDataUrl: trimmedValue(entry, 'discoveredIconDataUrl'),
     discoveredIconRef: trimmedValue(entry, 'discoveredIconRef'),
     letter: kind === 'letter',

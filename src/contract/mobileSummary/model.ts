@@ -22,6 +22,11 @@ export type GhostexProjectIcon = {
    * before Edit Project; `letter` and `glyph` come first.
    */
   imageDataUrl: string;
+  /**
+   * The content ref of that image from a computer that sends it by ref (`--chosen-icon-refs`), kept like
+   * `discoveredIconRef`'s; "" when the summary carried the image itself, or none is chosen.
+   */
+  chosenIconRef: string;
   /** The repository's own favicon/app icon, discovered by gxserver. */
   discoveredIconDataUrl: string;
   /**
@@ -44,7 +49,7 @@ export type GhostexProjectIcon = {
 
 /** Whether the user chose it in Edit Project: a letter, an icon or a picture. */
 export function isChosenIcon(icon: GhostexProjectIcon): boolean {
-  return icon.letter || icon.glyph.length > 0 || icon.imageDataUrl.length > 0;
+  return icon.letter || icon.glyph.length > 0 || icon.imageDataUrl.length > 0 || icon.chosenIconRef.length > 0;
 }
 
 export type GhostexProject = {
