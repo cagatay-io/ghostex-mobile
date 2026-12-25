@@ -21,7 +21,7 @@
  * `draft_project_picker.rs`).
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 
 import { useWasmMaskedTexts } from '../../../broadcast/wasmMask';
@@ -62,6 +62,7 @@ export function ProjectPickerSheet({
   title = 'Move to Project',
   newChat = null,
   computer: startComputer = null,
+  accessory,
   onClose,
   onDismissed,
   onPick,
@@ -78,6 +79,8 @@ export function ProjectPickerSheet({
   newChat?: UnifiedProjectChoice | null;
   /** The computer the picker starts on (the chat's own), when it is one of the choices' computers. */
   computer?: string | null;
+  /** Drawn at the right of the title (`Sheet`). */
+  accessory?: ReactNode;
   onClose: () => void;
   /** iOS: the sheet finished going away (`Sheet`). */
   onDismissed?: () => void;
@@ -204,6 +207,7 @@ export function ProjectPickerSheet({
       onClose={onClose}
       onDismissed={onDismissed}
       title={title}
+      accessory={accessory}
       maxHeight="70%"
     >
       <View style={styles.search}>

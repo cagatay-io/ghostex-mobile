@@ -9,7 +9,6 @@ import { Platform } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { openTailscaleOrDownload } from '../../app/tailscale';
-import { moveChat, readMoveQuestion } from '../../chat/native/chatMove';
 import SessionLinksSheet from '../../chat/native/SessionLinksSheet';
 import { ProjectPickerSheet } from '../../chat/native/composer/ProjectPickerSheet';
 import { cloudBoxRowMenu } from '../../cloudBoxes/rowMenu';
@@ -65,7 +64,7 @@ import { currentSidebarOrganization, takesProjectSessionOrder } from '../../sett
 import type { Appearance } from '../../theme/useAppearance';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
-import { moveToProjectChoicesNow, projectMoveRequest } from './move-to-project';
+import { MoveToProjectSheet } from './MoveToProjectSheet';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
@@ -314,11 +313,6 @@ export function SessionsScreenOverlays({
     submitSessionNote,
     restoreRecentProject,
   } = actions;
-  const sayNotMoved = (error: unknown): void =>
-    setTransientStatus(error instanceof Error ? error.message : String(error), {
-      title: "Couldn't move the chat",
-      error: true,
-    });
   const {
     summaryFor,
     runCollectionsUpdate,
@@ -419,38 +413,16 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
-      {/* Move to Project: the chat's computer's own projects; a pick asks, then moves it there and opens it. */}
-      <ProjectPickerSheet
-        visible={overlay.kind === 'moveToProject'}
-        title="Move to Project"
-        choices={overlay.kind === 'moveToProject' ? moveToProjectChoicesNow(overlay.ctx.machine.id) : []}
+      <MoveToProjectSheet
+        ctx={overlay.kind === 'moveToProject' ? overlay.ctx : null}
         onClose={() => setOverlay(NONE)}
-        onPick={(choice) => {
-          if (overlay.kind !== 'moveToProject') return;
-          const { machine, item } = overlay.ctx;
-          const target = choice.machines[0];
-          setOverlay(NONE);
-          if (target === undefined) return;
-          const chat = { projectId: item.session.projectId, sessionId: item.session.sessionId };
-          void readMoveQuestion(machine, chat, target.projectId, choice.label)
-            .then((question) => setOverlay({ kind: 'confirmProjectMove', machine, chat, to: target.projectId, question }))
-            .catch(sayNotMoved);
-        }}
+        onNotMoved={(error) =>
+          setTransientStatus(error instanceof Error ? error.message : String(error), {
+            title: "Couldn't move the chat",
+            error: true,
+          })
+        }
       />
-      {overlay.kind === 'confirmProjectMove' ? (
-        <ConfirmDialog
-          visible
-          title={overlay.question.title}
-          body={overlay.question.body}
-          confirmLabel={overlay.question.go}
-          onConfirm={() => {
-            const { machine, chat, to, question } = overlay;
-            setOverlay(NONE);
-            void moveChat(machine, chat, projectMoveRequest(machine, to, question)).catch(sayNotMoved);
-          }}
-          onCancel={() => setOverlay(NONE)}
-        />
-      ) : null}
 
       {overlay.kind === 'sessionLinks' ? (
         <SessionLinksSheet

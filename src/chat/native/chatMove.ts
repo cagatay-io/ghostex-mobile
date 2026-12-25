@@ -12,7 +12,7 @@
 
 import type { UnifiedChoiceMachine, UnifiedProjectChoice } from '../../contract/unified/choices';
 import { moveSessionToProjectCommand } from '../../commands/ghostexCli';
-import { showToast } from '../../components/common/appToast';
+import { clearToast, showToast } from '../../components/common/appToast';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { branchDifferenceLine } from '../../contract/handoff/handoff';
 import { homeProjectIdIn, noProjectIdIn } from '../../contract/chief';
@@ -116,11 +116,24 @@ export class ChatMoveStopped extends Error {
   }
 }
 
-/** A gxserver from before the endpoint. */
+/** The question for an agent that works, from gxserver's refusal; the words are gx-chat-core's `MoveQuestion::working`. */
+export function workingQuestion(message: string): MoveQuestion {
+  const stops = 'Moving stops it. Anything it was in the middle of stays unfinished.';
+  const jobs = message.trim();
+  return {
+    title: 'The agent is still working',
+    body: jobs === '' || jobs === 'The agent is still working.' ? stops : `${jobs} ${stops}`,
+    go: 'Stop and move',
+    stopsWork: true,
+  };
+}
+
+/** A gxserver from before the endpoint. Over SSH that is `unsupportedClient`, whose message names no endpoint. */
 function isUnknownEndpoint(error: ChatRpcError): boolean {
   return (
-    ['notFound', 'unknownEndpoint', 'unsupportedClient', 'unsupportedOperation'].includes(error.code ?? '') &&
-    /\/api\/|unknown/iu.test(error.message)
+    error.code === 'unsupportedClient' ||
+    (['notFound', 'unknownEndpoint', 'unsupportedOperation'].includes(error.code ?? '') &&
+      /\/api\/|unknown/iu.test(error.message))
   );
 }
 
@@ -169,8 +182,14 @@ function offerUndo(from: MachineConnectionTarget, chat: Place, moved: Place, res
     }
     await openMoved(from, moved, from, placeOf(back.result, chat));
   };
-  showToast(`Moved to ${answer.projectName}`, {
-    action: { label: 'Undo', onPress: () => void undo() },
+  const notice = showToast(`Moved to ${answer.projectName}`, {
+    action: {
+      label: 'Undo',
+      onPress: () => {
+        clearToast(notice);
+        void undo();
+      },
+    },
     durationMs: UNDO_SHOWN_MS,
   });
 }
@@ -324,9 +343,17 @@ function tabOnScreen(sessionKey: string, opening: Promise<void>): Promise<void> 
   });
 }
 
-/** Moves the chat and opens it where it is now. Throws {@link ChatMoveStopped} when it did not go. */
-export async function moveChat(from: MachineConnectionTarget, chat: Place, request: ChatMoveRequest): Promise<void> {
+/**
+ * Moves the chat and opens it where it is now, after `onMoved`. Throws {@link ChatMoveStopped} when it did not go.
+ */
+export async function moveChat(
+  from: MachineConnectionTarget,
+  chat: Place,
+  request: ChatMoveRequest,
+  onMoved?: () => void,
+): Promise<void> {
   const { place, answer } = await carry(from, chat, request);
+  onMoved?.();
   await openMoved(from, chat, machineTargetFor(request.machineId) ?? from, place);
   offerUndo(from, chat, place, answer);
 }
