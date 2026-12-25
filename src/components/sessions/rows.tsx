@@ -35,7 +35,7 @@ import { GhostexPalette, GhostexUiScale, mixHexColors, SidebarPalette } from '..
 import { isLightBackground, readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { measureInWindow as measurePress } from '../common/measureInWindow';
-import { ProjectTile } from './ProjectTile';
+import { PictureTile, ProjectTile } from './ProjectTile';
 import StatusDotStack from './StatusDotStack';
 import { useSettingsStore } from '../../settings/store';
 import type { MenuAnchor } from './ContextMenu';
@@ -353,22 +353,24 @@ export function useProjectPictureUri(icon: GhostexProjectIcon | undefined): stri
 export function ProjectPicture({ uri, size, fallback }: { uri: string; size: number; fallback: ReactElement }) {
   const [failedUri, setFailedUri] = useState('');
   const svgXml = useMemo(() => svgXmlFromDataUrl(uri), [uri]);
+  const light = useSidebarInk().light;
   if (uri.length === 0 || failedUri === uri) return fallback;
-  if (svgXml !== null) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: ds(3), overflow: 'hidden' }}>
-        <SvgXml xml={svgXml} width={size} height={size} onError={() => setFailedUri(uri)} />
-      </View>
-    );
-  }
   return (
-    <Image
-      accessibilityIgnoresInvertColors
-      source={{ uri }}
-      style={{ width: size, height: size, borderRadius: ds(3) }}
-      resizeMode="contain"
-      onError={() => setFailedUri(uri)}
-    />
+    <PictureTile size={size} light={light}>
+      {(side) =>
+        svgXml !== null ? (
+          <SvgXml xml={svgXml} width={side} height={side} onError={() => setFailedUri(uri)} />
+        ) : (
+          <Image
+            accessibilityIgnoresInvertColors
+            source={{ uri }}
+            style={{ width: side, height: side }}
+            resizeMode="contain"
+            onError={() => setFailedUri(uri)}
+          />
+        )
+      }
+    </PictureTile>
   );
 }
 
