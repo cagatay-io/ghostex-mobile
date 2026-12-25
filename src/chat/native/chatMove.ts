@@ -12,7 +12,7 @@
 
 import type { UnifiedChoiceMachine, UnifiedProjectChoice } from '../../contract/unified/choices';
 import { moveSessionToProjectCommand } from '../../commands/ghostexCli';
-import { showToast } from '../../components/common/appToast';
+import { clearToast, showToast } from '../../components/common/appToast';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { branchDifferenceLine } from '../../contract/handoff/handoff';
 import { homeProjectIdIn, noProjectIdIn } from '../../contract/chief';
@@ -182,8 +182,14 @@ function offerUndo(from: MachineConnectionTarget, chat: Place, moved: Place, res
     }
     await openMoved(from, moved, from, placeOf(back.result, chat));
   };
-  showToast(`Moved to ${answer.projectName}`, {
-    action: { label: 'Undo', onPress: () => void undo() },
+  const notice = showToast(`Moved to ${answer.projectName}`, {
+    action: {
+      label: 'Undo',
+      onPress: () => {
+        clearToast(notice);
+        void undo();
+      },
+    },
     durationMs: UNDO_SHOWN_MS,
   });
 }
