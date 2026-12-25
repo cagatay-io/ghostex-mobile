@@ -670,11 +670,15 @@ export default function TriageDock({
 
 /** A page that takes a moment says so on its card's button; one that is ready opens without a word. */
 function useOpening(): string | null {
-  const wanted = usePageStage(({ staged }) => (staged?.phase === 'wanted' ? staged.key : null));
+  const wanted = usePageStage(({ staged, leaving }) =>
+    staged?.phase === 'wanted' || (staged?.phase === 'open' && !leaving) ? staged.key : null,
+  );
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
     if (wanted === null) return undefined;
-    const timer = setTimeout(() => setSaid(wanted), SAYS_OPENING_MS);
+    const timer = setTimeout(() => {
+      if (usePageStage.getState().staged?.phase === 'wanted') setSaid(wanted);
+    }, SAYS_OPENING_MS);
     return () => {
       clearTimeout(timer);
       setSaid(null);
