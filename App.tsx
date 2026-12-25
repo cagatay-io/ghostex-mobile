@@ -116,6 +116,7 @@ import CliProxyStatusScreen from './src/accounts/CliProxyStatusScreen';
 import ApprovalsScreen from './src/screens/ApprovalsScreen';
 import ImportChatsScreen from './src/screens/ImportChatsScreen';
 import LinkComputersScreen from './src/screens/LinkComputersScreen';
+import MeshScreen from './src/screens/MeshScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
@@ -150,6 +151,7 @@ import {
   SettingsCopy,
   WebPreviewCopy,
 } from './src/copy';
+import { MeshCopy } from './src/copy/mesh';
 import { MachinesCopy, SshAccessCopy, TailscaleFormCopy, SshDetailsFormCopy } from './src/copy/machines';
 import { isSettingsRoute } from './src/screens/settings/columnRules';
 import { useAppearance } from './src/theme/useAppearance';
@@ -541,6 +543,7 @@ export default function App() {
                     component={LinkComputersScreen}
                     options={{ title: LinkComputersCopy.sectionLabel }}
                   />
+                  <Stack.Screen name="Mesh" component={MeshScreen} options={{ title: MeshCopy.title }} />
                   <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: SettingsCopy.title }} />
                   <Stack.Screen
                     name="SettingsPage"
