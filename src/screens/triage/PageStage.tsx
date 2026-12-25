@@ -42,8 +42,8 @@ const SPRING = { mass: 1, stiffness: SWING * SWING, damping: 2 * 0.94 * SWING, r
 /** The parts of the way over which the frame comes in over the card, the page in the frame, and the card's title goes. */
 const OVER_CARD = [0, 0.012];
 const PAGE_COMES = [0.3, 0.65];
-/** Its letters are not as heavy as the bar's, so the two are swapped only once they lie on each other. */
-const TITLE_GOES = [0.96, 0.98];
+/** Its letters are not as heavy as the bar's: a fade shows both beside each other, so they swap from one frame to the next. */
+const TITLE_GOES = [0.97, 0.97001];
 /** One of several lines, or in other words than the bar's, goes on the way. */
 const LONG_TITLE_GOES = [0.35, 0.6];
 /** A page that could not be opened has none: the card's stays in its place. */
