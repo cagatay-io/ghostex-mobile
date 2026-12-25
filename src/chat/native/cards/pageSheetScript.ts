@@ -478,7 +478,13 @@ export const paintedScript = (frames: number): string => `(() => {
       if (frame < ${frames}) return requestAnimationFrame(next);
       try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
     };
-    requestAnimationFrame(next);
+    // The artwork behind the page is decoded apart from the page's own drawing.
+    const art = /url\\("(.+)"\\)/.exec(document.documentElement.style.getPropertyValue('--gx-glass-picture'));
+    const start = () => requestAnimationFrame(next);
+    if (!art) return start();
+    const picture = new Image();
+    picture.src = art[1];
+    picture.decode().then(start, start);
   };
   if (document.readyState === 'complete') paint();
   else addEventListener('load', paint, { once: true });
