@@ -2463,8 +2463,8 @@ export const NotificationsCopy = localized({
       count > 1 ? `${count} questions are waiting for your answers` : 'A question is waiting for your answer',
     waiting: 'Waiting for your input',
   },
-  /** A row's title when the session has none (the desktop bell's "Session"). */
-  untitledSession: 'Session',
+  /** A row's title when the session has none (the desktop bell's "Chat"). */
+  untitledSession: 'Chat',
   /** The Notifications list in the desktop panel's words (`titlebar_notifications_panel.rs`). */
   feed: {
     deviceId: 'Device ID',

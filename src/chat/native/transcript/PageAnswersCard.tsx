@@ -7,6 +7,7 @@
  * Desktop draws the same card in apps/desktop/src/app/native_chat/page_answers.rs. Change them together. The agent's own question receipts (QuestionExchangeCards.tsx) take the same `PlainAnswer`.
  */
 
+import { coreText } from '../../../i18n/coreText';
 import { createContext, useContext, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -307,7 +308,7 @@ function SinglePageAnswersCard({
         : null}
       {unconfirmed ? (
         <View style={styles.delivery} accessibilityRole="text">
-          <Text style={[styles.deliveryText, { color: theme.muted }]}>{delivery?.waitReason ?? ''}</Text>
+          <Text style={[styles.deliveryText, { color: theme.muted }]}>{coreText(delivery?.waitReason ?? '')}</Text>
           {removable ? removeAction : null}
         </View>
       ) : null}
@@ -317,11 +318,11 @@ function SinglePageAnswersCard({
           <Text style={[styles.deliveryText, { color: theme.muted }]}>
             {delivery.state === 'queued'
               ? delivery.waitReason?.length
-                ? delivery.waitReason
-                : 'Delivers when the current reply ends.'
+                ? coreText(delivery.waitReason)
+                : coreText('Sends when the agent finishes replying.')
               : delivery.state === 'reconnecting'
-                ? "Reconnecting to Ghostex… your answers go out as soon as it's back."
-                : 'Sending to the agent…'}
+                ? coreText("Reconnecting to Ghostex… your answers go out as soon as it's back.")
+                : coreText('Sending to the agent…')}
           </Text>
           {removable ? removeAction : null}
         </View>
@@ -330,8 +331,8 @@ function SinglePageAnswersCard({
         <View style={styles.delivery} accessibilityRole="alert">
           <Text style={[styles.deliveryText, { color: errorColor }]}>
             {delivery?.errorMessage
-              ? `Your answers could not be delivered: ${delivery.errorMessage}`
-              : 'Your answers could not be delivered.'}
+              ? `${coreText('Answer not sent')}. ${coreText(delivery.errorMessage)}`
+              : coreText('Answer not sent')}
           </Text>
           {promptId.length > 0 ? (
             <>

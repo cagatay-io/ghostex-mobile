@@ -170,6 +170,7 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"browserProfilesList","title":"Browser profiles","page":"Browser Profiles","tab":"browserProfiles","words":[]},
   {"key":"browserProfileDelete","title":"Delete a profile","page":"Browser Profiles","tab":"browserProfiles","words":[]},
   {"key":"cloudBoxesInstabox","title":"Instabox","page":"Cloud Boxes","tab":"cloudBoxes","words":[]},
+  {"key":"cloudBoxesAgent37","title":"Agent 37","page":"Cloud Boxes","tab":"cloudBoxes","words":[]},
   {"key":"cloudBoxesBoat","title":"Boat","page":"Cloud Boxes","tab":"cloudBoxes","words":[]},
   {"key":"cloudBoxesSpend","title":"This month","page":"Cloud Boxes","tab":"cloudBoxes","words":[]},
   {"key":"cloudBoxesMonthlyCapUsd","title":"Monthly cap","page":"Cloud Boxes","tab":"cloudBoxes","words":[]},
