@@ -311,7 +311,10 @@ export function checkGroup(machine: MachineConnectionTarget): Promise<GroupView 
   const running = checking.get(machine.id);
   if (running !== undefined) return running;
   const check = checkNow(machine)
-    .catch(() => null)
+    .catch((error: unknown) => {
+      logAppEvent(`Your computers: ${machine.id} was not read: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    })
     .finally(() => checking.delete(machine.id));
   checking.set(machine.id, check);
   return check;
