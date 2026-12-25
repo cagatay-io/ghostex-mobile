@@ -29,6 +29,7 @@ function kindOf(item: InboxItem): string {
   if (item.finished) return kinds.finished;
   if (item.page !== null) return kinds.page;
   switch (item.kind) {
+    case 'secret':
     case 'approval':
     case 'todo':
     case 'blocked':

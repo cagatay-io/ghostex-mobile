@@ -656,9 +656,6 @@ export const MONO_FONT = Platform.select({ ios: 'Menlo', default: 'monospace' })
 /** The space between the parts of one message row (desktop `MESSAGE_PART_GAP` in transcript.rs). */
 export const MESSAGE_PART_GAP = 8;
 
-/** The marker column every prose lane hangs its first line from (React's `--chat-marker-*`). */
+/** The slot of a chevron or glyph that stands at a row's left (React's `--chat-marker-*`). */
 export const MARKER_INSET = 2;
 export const MARKER_SLOT = 16;
-export const MARKER_GAP = 6;
-/** Where a row's prose starts: inset + slot + gap. */
-export const PROSE_COLUMN = MARKER_INSET + MARKER_SLOT + MARKER_GAP;

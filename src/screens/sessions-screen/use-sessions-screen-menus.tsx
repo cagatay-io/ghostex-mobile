@@ -39,6 +39,7 @@ import {
   ChevronDownGlyph,
   ClockGlyph,
   CrewGlyph,
+  DotsGlyph,
   DownloadGlyph,
   EyeOffGlyph,
   InfoGlyph,
@@ -46,7 +47,6 @@ import {
   LinkGlyph,
   ListGlyph,
   MessageCircleGlyph,
-  MoreGlyph,
   MessagePlusGlyph,
   PaletteGlyph,
   PencilGlyph,
@@ -1756,7 +1756,9 @@ export function useSessionsScreenMenus({
    * from here (why do we need it even). Also move settings to switched with more." Supersedes Logout at the end (Q669 B)
    * and Settings under More (2026-12-10). Logout was Android only and just closed the app with its
    * connections, with no sign-out: Exit on Android's Ghostex notification stops the background part, swiping the app
-   * away closes the rest, and a computer is removed in Devices.
+   * away closes the rest, and a computer is removed in Devices. More's icon is three dots
+   * in a row (Q2902, picked over four squares, layers, a box and a briefcase): "change icon for more to be something
+   * else i dont like this one", about three dots one above the other.
    */
   const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
@@ -1845,7 +1847,7 @@ export function useSessionsScreenMenus({
       kind: 'item',
       key: 'more',
       label: 'More',
-      icon: <MoreGlyph size={14} color={menuIconColor} />,
+      icon: <DotsGlyph size={14} color={menuIconColor} />,
       submenu: true,
       onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
     });

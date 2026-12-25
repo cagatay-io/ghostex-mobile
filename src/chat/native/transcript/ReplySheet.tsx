@@ -124,6 +124,8 @@ export function ReplySheet({
   onReply,
   initialText = '',
   onChangeText,
+  sendOnly = false,
+  refuse,
   extras,
 }: {
   /** The Reply row's `quote` (Add to Chat's text); null closes the sheet. */
@@ -146,6 +148,10 @@ export function ReplySheet({
   initialText?: string;
   /** Every edit, so a work item Reply keeps its draft however the sheet closes. */
   onChangeText?: (text: string) => void;
+  /** Without Reply in chat box. */
+  sendOnly?: boolean;
+  /** Why these words can't be sent, shown in place of sending them; null when they can. */
+  refuse?: (words: string) => string | null;
   /** Voice and pictures, for a question's Reply. */
   extras?: ReplyExtras;
 }) {
@@ -424,7 +430,10 @@ export function ReplySheet({
         delayLongPress={400}
         onLongPress={() => showHoldHint(action)}
         onPress={() => {
-          if (!off && quote !== null) onReply(quote, withPictures(text, pictures), action);
+          if (off || quote === null) return;
+          const refused = refuse?.(text) ?? null;
+          if (refused !== null) setStatus({ text: refused, error: true });
+          else onReply(quote, withPictures(text, pictures), action);
         }}
         style={({ pressed }) => [
           styles.icon,
@@ -629,7 +638,7 @@ export function ReplySheet({
           ) : null}
           {question !== undefined ? (
             <View style={styles.actions}>
-              {extras !== undefined ? answerButton('Reply in chat box', 'add') : null}
+              {extras !== undefined && !sendOnly ? answerButton('Reply in chat box', 'add') : null}
               {answerButton('Send answer', 'send')}
               {holdHint !== null ? (
                 <View
