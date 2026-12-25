@@ -87,6 +87,7 @@ import {
   PAINTED_SCRIPT,
   PENDING_DRAFT_SCRIPT,
   PUT_AWAY_SCRIPT,
+  REFRESH_SCRIPT,
   RELOAD_SCRIPT,
   changeBoxScript,
   pageIdOfPath,
@@ -119,8 +120,8 @@ const PENDING_DRAFT_TIMEOUT_MS = 800;
 type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | null };
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
-/** The longest an opening page is waited for to say that it was painted. */
-const PAINTED_WAIT_MS = 2500;
+/** Cap on waiting for a loaded page to say it is painted. */
+const PAINTED_WAIT_MS = 6000;
 /** Right padding of the sheet's top bar (`styles.bar.paddingRight`). */
 const SHEET_BAR_PADDING_RIGHT = 8;
 /** Touch target width of the sheet's Close button (`styles.close.width`). */
@@ -369,6 +370,8 @@ export function PageSheet({
   const localPortRef = useRef<number | null>(null);
   const [failure, setFailure] = useState<WebPreviewFailure | null>(null);
   const [pageLoaded, setPageLoaded] = useState(false);
+  /** The page itself is on screen, not only loaded: until then the sheet's own surface covers it. */
+  const [painted, setPainted] = useState(false);
   const [blurWaitExpired, setBlurWaitExpired] = useState(false);
   const [title, setTitle] = useState('');
   const [pictures, setPictures] = useState<ImageViewerList | null>(null);
@@ -414,7 +417,12 @@ export function PageSheet({
     const timer = setTimeout(() => setBlurWaitExpired(true), FIRST_BLUR_WAIT_MS);
     return () => clearTimeout(timer);
   }, [pageLoaded, artBackdrop.active, artBackdrop.blurred, blurWaitExpired]);
-  const loading = !pageLoaded || (artBackdrop.active && artBackdrop.blurred === null && !blurWaitExpired);
+  useEffect(() => {
+    if (!pageLoaded || painted) return undefined;
+    const timer = setTimeout(() => setPainted(true), PAINTED_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [pageLoaded, painted]);
+  const loading = !pageLoaded || (stage === undefined && !painted) || (artBackdrop.active && artBackdrop.blurred === null && !blurWaitExpired);
   const onReady = inside?.onReady ?? stage?.onReady;
   useEffect(() => {
     if (!loading || failure !== null) onReady?.();
@@ -456,6 +464,7 @@ export function PageSheet({
     localPortRef.current = null;
     setFailure(null);
     setPageLoaded(false);
+    setPainted(false);
     setBlurWaitExpired(false);
     setTitle('');
     setPictures(null);
@@ -782,18 +791,19 @@ export function PageSheet({
   useEffect(() => onTitle?.(title), [onTitle, title]);
   const paints = stage?.paints === true;
   const onPainted = stage?.onPainted;
-  const painted = useRef<(() => void) | null>(null);
+  const stagePainted = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!paints || onPainted === undefined) return undefined;
     const timer = setTimeout(onPainted, PAINTED_WAIT_MS);
-    painted.current = () => {
+    stagePainted.current = () => {
       clearTimeout(timer);
       onPainted();
     };
+    webviewRef.current?.injectJavaScript(REFRESH_SCRIPT);
     webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
     return () => {
       clearTimeout(timer);
-      painted.current = null;
+      stagePainted.current = null;
     };
   }, [paints, onPainted]);
 
@@ -897,6 +907,10 @@ export function PageSheet({
         return;
       }
       if (message.type === 'images') setPictures({ images: message.images, index: message.index });
+      else if (message.type === 'painted') {
+        setPainted(true);
+        stagePainted.current?.();
+      }
       else if (message.type === 'draft') draftReplyRef.current?.({ draft: message.draft, editedAt: message.editedAt });
       else if (message.type === 'sending') sendingRef.current = message.body;
       else if (message.type === 'sendEnded') sendingRef.current = null;
@@ -908,7 +922,6 @@ export function PageSheet({
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
-      else if (message.type === 'painted') painted.current?.();
       else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
       else {
         onSpent?.();
@@ -1029,6 +1042,7 @@ export function PageSheet({
             onLoadStart={() => setFailure(null)}
             onLoadEnd={() => {
               setPageLoaded(true);
+              if (stage === undefined) webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
               // A Send still on its way when the page reloaded goes again, so the sheet closes
               // once the computer has the answers.
               const sending = sendingRef.current;
@@ -1052,6 +1066,8 @@ export function PageSheet({
             // CDXC:SessionChat 2026-12-12 DECISION: User (Live pages Q1413): a Live page's videos play inside the page on the phone, as on the computer; without these iOS opens its fullscreen player on Play and Android's fullscreen button does nothing.
             allowsInlineMediaPlayback
             allowsFullscreenVideo
+            // CDXC:SessionChat 2026-12-26 WHY: Android's web view otherwise zooms a page out until everything on it fits. A page whose viewport line lacks `initial-scale`, with a wide table the page kit has not fitted yet, stood as a thin column on the left for seconds and then jumped to full width. gxserver completes that line too (server/src/visual_pages/fit.rs); this keeps pages right from a computer without that.
+            scalesPageToFit={false}
             // Links the page opens leave through `onOpenLink`, never as a window of their own.
             setSupportMultipleWindows={false}
             allowsLinkPreview={false}
