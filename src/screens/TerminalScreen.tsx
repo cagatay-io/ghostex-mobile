@@ -48,6 +48,7 @@ import { useBroadcastMode } from '../settingsSync/broadcastMode';
 import { reportTerminalSurface } from '../analytics/clientView';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import PromptDialog from '../components/common/PromptDialog';
+import { letGoOfKeyboard } from '../components/common/keyboard/letGoOfKeyboard';
 import { useKeyboardState, useKeyboardTop } from '../components/common/keyboard/keyboardFrame';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
@@ -993,13 +994,17 @@ export default function TerminalScreen({ navigation, route }: Props) {
 
   const requestCloseTab = useCallback(
     (tab: TerminalTab): void => {
+      const close = async (): Promise<void> => {
+        if (tab.sessionKey === useTerminalStore.getState().selectedSessionKey) await letGoOfKeyboard();
+        await closeTab(tab.sessionKey);
+      };
       if (!settings.confirmTabClose) {
-        void closeTab(tab.sessionKey);
+        void close();
         return;
       }
       showAlert('Close Tab?', `This will disconnect "${tab.title}".`, [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Close', style: 'destructive', onPress: () => void closeTab(tab.sessionKey) },
+        { text: 'Close', style: 'destructive', onPress: () => void close() },
       ]);
     },
     [closeTab, settings.confirmTabClose],
