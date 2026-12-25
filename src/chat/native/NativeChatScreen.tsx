@@ -173,7 +173,7 @@ export type NativeChatScreenProps = {
    * leaves the chat mounted and `visible`, but out of the reader's sight, so it shows no question Reply.
    */
   screenFocused?: boolean;
-  /** Bumped by the terminal header's Search Conversation; each new value opens the search bar. */
+  /** Bumped by the terminal header's Find; each new value opens the search bar. */
   openSearchRequestId?: number;
   /** Bumped by the header's Session Note; each new value opens the note. */
   openSessionNoteRequestId?: number;
@@ -523,11 +523,11 @@ export default function NativeChatScreen({
 
   /*
    * CDXC:SessionChat 2026-11-25 DECISION:
-   * User (option A of the phone's Switch to Terminal-based page): the phone's Switch to Terminal-based (its More
-   * actions row and the chat box's Terminal View button on a Native chat) really switches, as the computer does,
-   * asking first in the Switch to Native sheet with the computer's words. After the confirm the chat stays on screen
-   * with its draft, "Switching to Terminal-based" sits above the chat box while the agent reopens and Send waits; it
-   * used to only show the terminal screen while the agent stayed Native.
+   * User (option A of the phone's Switch to Terminal-based page): the phone's Switch to Terminal-based really
+   * switches, as the computer does, asking first in the Switch to Native sheet with the computer's words. After the
+   * confirm the chat stays on screen with its draft, "Switching to Terminal-based" sits above the chat box while the
+   * agent reopens and Send waits; it used to only show the terminal screen while the agent stayed Native. Since
+   * 2026-12-26 only the chat core and its cards ask for it: the More actions row is gone (menus.ts).
    * SEE-ALSO: apps/desktop/src/app/session_chat/drafts_and_attachments.rs (`ask_and_switch_non_cli_session_to_terminal`), server/src/acp/host_mode_switching.rs (`switchingHostMode`).
    */
   const [switchToTerminalAsked, setSwitchToTerminalAsked] = useState(false);
@@ -561,16 +561,13 @@ export default function NativeChatScreen({
   }, [nativeNow, ownTerminalSwitch, switchingHostMode]);
   const switchingToTerminal = switchingTo === 'terminal';
 
-  const openSwitchToTerminal = useCallback(
-    (fromSheet: boolean) => {
-      if (switchingHostMode) return;
-      // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
-      if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
-      if (fromSheet && Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
-      else setSwitchToTerminalAsked(true);
-    },
-    [switchingHostMode],
-  );
+  const openSwitchToTerminal = useCallback(() => {
+    if (switchingHostMode) return;
+    // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
+    if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
+    if (Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
+    else setSwitchToTerminalAsked(true);
+  }, [switchingHostMode]);
 
   const confirmSwitchToTerminal = useCallback(() => {
     setSwitchToTerminalAsked(false);
@@ -595,7 +592,7 @@ export default function NativeChatScreen({
   }, [machine, projectId, sessionId, show]);
   // A request to work in the terminal: on a Native chat it is the switch, asked first; otherwise the terminal shows.
   const askOrShowTerminal = useCallback(() => {
-    if (nativeNow) openSwitchToTerminal(true);
+    if (nativeNow) openSwitchToTerminal();
     else onSwitchToTerminal();
   }, [nativeNow, onSwitchToTerminal, openSwitchToTerminal]);
   coreSwitchToTerminal.current = askOrShowTerminal;
@@ -605,7 +602,6 @@ export default function NativeChatScreen({
     (action: string, params: Record<string, unknown> = {}) => {
       if (action === 'terminalView') onSwitchToTerminal();
       else if (action === 'switchToTerminal') askOrShowTerminal();
-      else if (action === 'switchToTerminalBased') openSwitchToTerminal(params.source === 'more_menu');
       else if (action === 'pickModel') setModelRequestId((current) => current + 1);
       else if (action === 'openAgentSettings') {
         openAgentClisScreen(machine.id);
@@ -696,7 +692,6 @@ export default function NativeChatScreen({
       openExport,
       openHandoff,
       openSwitchToNative,
-      openSwitchToTerminal,
       cancelSwitchToNative,
       document?.nativeSwitch,
       projectId,
