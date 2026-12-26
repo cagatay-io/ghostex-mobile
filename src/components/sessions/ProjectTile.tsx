@@ -5,7 +5,7 @@
  * tile, whose glass and colours these are).
  */
 
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -27,13 +27,40 @@ export function ProjectTile({
   size: number;
   light: boolean;
 }) {
-  const id = useId();
-  const unit = size / 18;
-  const line = 0.75 * unit;
   const plain = light ? 'rgba(20,20,26,0.72)' : 'rgba(255,255,255,0.86)';
   // Towards the text a little, so a dark blue still reads on a dark list.
   const ink = color.length === 0 ? plain : light ? mixHexColors('#000000', color, 12) : mixHexColors('#ffffff', color, 30);
   const Glyph = glyph.length > 0 ? COMMAND_ICONS[glyph] : undefined;
+  return (
+    <Glass size={size} light={light}>
+      {Glyph === undefined ? (
+        <Text allowFontScaling={false} style={{ color: ink, fontSize: size * 0.66, lineHeight: size, fontWeight: '600' }}>
+          {title.trim().charAt(0).toUpperCase() || '?'}
+        </Text>
+      ) : (
+        <Glyph size={size * 0.68} color={ink} strokeWidth={2} />
+      )}
+    </Glass>
+  );
+}
+
+/** A project's picture (`children`, sized `side`) in the letters' own rounded square; a see-through one shows its glass. */
+export function PictureTile({ size, light, children }: { size: number; light: boolean; children: (side: number) => ReactNode }) {
+  const side = size - 2 * glassLine(size);
+  return (
+    <Glass size={size} light={light}>
+      <View style={{ width: side, height: side, borderRadius: ((5 * size) / 18) * (side / size), overflow: 'hidden' }}>
+        {children(side)}
+      </View>
+    </Glass>
+  );
+}
+
+const glassLine = (size: number): number => (0.75 * size) / 18;
+
+function Glass({ size, light, children }: { size: number; light: boolean; children: ReactNode }) {
+  const id = useId();
+  const line = glassLine(size);
   return (
     <View style={[styles.tile, { width: size, height: size }]}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
@@ -48,20 +75,14 @@ export function ProjectTile({
           y={line / 2}
           width={size - line}
           height={size - line}
-          rx={5 * unit}
+          rx={(5 * size) / 18}
           fill={`url(#${id})`}
           stroke={light ? '#000000' : '#ffffff'}
           strokeOpacity={light ? 0.14 : 0.19}
           strokeWidth={line}
         />
       </Svg>
-      {Glyph === undefined ? (
-        <Text allowFontScaling={false} style={{ color: ink, fontSize: size * 0.66, lineHeight: size, fontWeight: '600' }}>
-          {title.trim().charAt(0).toUpperCase() || '?'}
-        </Text>
-      ) : (
-        <Glyph size={size * 0.68} color={ink} strokeWidth={2} />
-      )}
+      {children}
     </View>
   );
 }

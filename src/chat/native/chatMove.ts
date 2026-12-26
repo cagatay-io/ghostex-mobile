@@ -29,8 +29,6 @@ import { openSessionTab, projectBranch } from './sessionShell';
 
 /** Stopping the agent, reading a long chat and carrying its files take a while. */
 const STEP_TIMEOUT_MS = 180_000;
-/** How long the notice with Undo stays, as on the desktop. */
-const UNDO_SHOWN_MS = 5_000;
 
 /** The projects a started chat can go to, without No project and home (a chat there leaves, none arrives). */
 export function chatMoveProjects(machineId: string): UnifiedProjectChoice[] {
@@ -190,7 +188,6 @@ function offerUndo(from: MachineConnectionTarget, chat: Place, moved: Place, res
         void undo();
       },
     },
-    durationMs: UNDO_SHOWN_MS,
   });
 }
 

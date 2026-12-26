@@ -170,7 +170,7 @@
       "label": "Links"
     },
     "makeCoordinator": {
-      "icon": "users-group",
+      "icon": "coordinator-crown-points",
       "label": "Make Coordinator"
     },
     "markThreadDone": {
