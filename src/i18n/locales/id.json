@@ -4034,5 +4034,9 @@
  "{agent}'s service had a problem. Ghostex tried again once.": "Layanan {agent} bermasalah. Ghostex mencoba lagi satu kali.",
  "{agent}'s service had a problem. Ghostex tried again {count} times.": "Layanan {agent} bermasalah. Ghostex mencoba lagi {count} kali.",
  "{agent} couldn't answer. Ghostex tried again once.": "{agent} tidak dapat menjawab. Ghostex mencoba lagi satu kali.",
- "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} tidak dapat menjawab. Ghostex mencoba lagi {count} kali."
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} tidak dapat menjawab. Ghostex mencoba lagi {count} kali.",
+ "Save time": "Hemat waktu",
+ "Risk": "Risiko",
+ "Save usage": "Hemat pemakaian",
+ "Do it": "Lakukan"
 }
