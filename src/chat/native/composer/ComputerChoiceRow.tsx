@@ -15,6 +15,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ComputerNameText } from '../../../broadcast/ComputerName';
 import { Masked } from '../../../broadcast/Masked';
 import Chevron from '../../../components/common/Chevron';
+import { ComputerIcon, useComputerSearch } from '../../../components/common/computerSearch';
 import { HostedDialogSheet } from '../../../components/common/dialog/AlertHost';
 import { DialogTitle } from '../../../components/common/dialog/DialogParts';
 import { CoordinatorComputerCopy } from '../../../copy/coordinatorComputer';
@@ -73,6 +74,7 @@ export function ComputerChoiceRow({
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const copy = CoordinatorComputerCopy;
   const [open, setOpen] = useState(false);
+  const search = useComputerSearch(choices.rows.length, open);
   const label = computerChoiceLabel(choices, value);
   const pick = (next: string) => {
     setOpen(false);
@@ -114,9 +116,10 @@ export function ComputerChoiceRow({
       </Pressable>
       <HostedDialogSheet visible={open} onDismiss={() => setOpen(false)} accessibilityLabel={copy.title}>
         <DialogTitle>{copy.title}</DialogTitle>
-        <ScrollView style={styles.scroll} bounces={false}>
+        {search.field}
+        <ScrollView style={styles.scroll} bounces={false} keyboardShouldPersistTaps="handled">
           <View style={styles.group} accessibilityRole="radiogroup">
-            {chosen.map((entry, index) =>
+            {chosen.filter((entry) => search.matches(entry.label)).map((entry, index) =>
               choice(
                 entry.value,
                 index === 0,
@@ -137,12 +140,12 @@ export function ComputerChoiceRow({
                 {copy.alwaysHeading}
               </Text>
               <View style={styles.group} accessibilityRole="radiogroup">
-                {choices.rows.map((entry, index) =>
+                {choices.rows.filter((entry) => search.matches(computerName(choices, entry.id))).map((entry, index) =>
                   choice(
                     entry.id,
                     index === 0,
                     <>
-                      <Glyph name="device-desktop" size={19} color={appearance.muted} />
+                      <ComputerIcon machineId={entry.id} size={19} color={appearance.muted} />
                       <ComputerNameText machineId={entry.id} style={[styles.name, styles.words]}>
                         {computerName(choices, entry.id)}
                       </ComputerNameText>
