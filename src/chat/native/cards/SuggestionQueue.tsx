@@ -63,7 +63,11 @@ export function QueuedGroup({
     const count = typeof value.count === 'number' ? value.count : 0;
     const sendNow = obj(value.sendNow);
     return (
-      <Pressable accessible={false} onPress={onToggle} style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
+      <Pressable
+        accessible={false}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.head, pressed && styles.pressed]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={str(value, 'countLabel')}

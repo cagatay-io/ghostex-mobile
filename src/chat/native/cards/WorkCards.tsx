@@ -471,9 +471,7 @@ export function WorkDock({
     toggle: OptimisticToggle;
     rowKeys: string[];
   } | null>(null);
-  const [sectionOverrides, setSectionOverrides] = useState<
-    Partial<Record<DockSection, OptimisticToggle>>
-  >({});
+  const [sectionOverrides, setSectionOverrides] = useState<Partial<Record<DockSection, OptimisticToggle>>>({});
   const env = useMemo<TranscriptEnv>(
     () => ({
       dispatch,
@@ -724,11 +722,7 @@ export function WorkDock({
     });
     dispatch({ type: targetHidden ? 'hideWorkDock' : 'showWorkDock' } as never);
   };
-  const toggleSection = (
-    section: DockSection,
-    coreOpen: boolean,
-    actionFor: (nextOpen: boolean) => JsonRecord,
-  ) => {
+  const toggleSection = (section: DockSection, coreOpen: boolean, actionFor: (nextOpen: boolean) => JsonRecord) => {
     const currentOpen = sectionOverrides[section]?.target ?? coreOpen;
     const nextOpen = !currentOpen;
     animateNextFold();
