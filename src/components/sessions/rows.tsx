@@ -12,7 +12,7 @@
  * is the only thing separating them from a session title of the same size.
  */
 
-import { useDiscoveredIconUri } from '../../inventory/projectIcons';
+import { useChosenIconUri, useDiscoveredIconUri } from '../../inventory/projectIcons';
 import { useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -35,7 +35,7 @@ import { GhostexPalette, GhostexUiScale, mixHexColors, SidebarPalette } from '..
 import { isLightBackground, readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { measureInWindow as measurePress } from '../common/measureInWindow';
-import { ProjectTile } from './ProjectTile';
+import { PictureTile, ProjectTile } from './ProjectTile';
 import StatusDotStack from './StatusDotStack';
 import { useSettingsStore } from '../../settings/store';
 import type { MenuAnchor } from './ContextMenu';
@@ -334,39 +334,47 @@ export function ProjectIcon({
   size?: number;
 }) {
   const imageUri = useProjectPictureUri(icon);
-  const chosen = icon.letter || COMMAND_ICONS[icon.glyph] !== undefined;
   const tile = (
     <ProjectTile title={icon.letterOf ?? title} glyph={icon.glyph} color={icon.glyphColor} size={size} light={useSidebarInk().light} />
   );
-  return chosen ? tile : <ProjectPicture uri={imageUri} size={size} fallback={tile} />;
+  return hasChosenTile(icon) ? tile : <ProjectPicture uri={imageUri} size={size} fallback={tile} />;
+}
+
+/** Whether a letter or an icon was chosen for the project, which is drawn in place of any picture. */
+export function hasChosenTile(icon: GhostexProjectIcon): boolean {
+  return icon.letter || COMMAND_ICONS[icon.glyph] !== undefined;
 }
 
 /** The picture of a project's icon, attached or found in its repository; "" when it has none (yet). */
 export function useProjectPictureUri(icon: GhostexProjectIcon | undefined): string {
   const discoveredUri = useDiscoveredIconUri(icon ?? { discoveredIconDataUrl: '', discoveredIconRef: '' });
-  return icon !== undefined && icon.imageDataUrl.length > 0 ? icon.imageDataUrl : discoveredUri;
+  const chosenUri = useChosenIconUri(icon ?? { imageDataUrl: '', chosenIconRef: '' });
+  // Never the logo while the chosen picture is on its way.
+  return chosenUri.length > 0 || (icon?.chosenIconRef ?? '').length > 0 ? chosenUri : discoveredUri;
 }
 
 /** A project's picture, SVG ones too, or `fallback` while there is none or it does not load. */
 export function ProjectPicture({ uri, size, fallback }: { uri: string; size: number; fallback: ReactElement }) {
   const [failedUri, setFailedUri] = useState('');
   const svgXml = useMemo(() => svgXmlFromDataUrl(uri), [uri]);
+  const light = useSidebarInk().light;
   if (uri.length === 0 || failedUri === uri) return fallback;
-  if (svgXml !== null) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: ds(3), overflow: 'hidden' }}>
-        <SvgXml xml={svgXml} width={size} height={size} onError={() => setFailedUri(uri)} />
-      </View>
-    );
-  }
   return (
-    <Image
-      accessibilityIgnoresInvertColors
-      source={{ uri }}
-      style={{ width: size, height: size, borderRadius: ds(3) }}
-      resizeMode="contain"
-      onError={() => setFailedUri(uri)}
-    />
+    <PictureTile size={size} light={light}>
+      {(side) =>
+        svgXml !== null ? (
+          <SvgXml xml={svgXml} width={side} height={side} onError={() => setFailedUri(uri)} />
+        ) : (
+          <Image
+            accessibilityIgnoresInvertColors
+            source={{ uri }}
+            style={{ width: side, height: side }}
+            resizeMode="contain"
+            onError={() => setFailedUri(uri)}
+          />
+        )
+      }
+    </PictureTile>
   );
 }
 

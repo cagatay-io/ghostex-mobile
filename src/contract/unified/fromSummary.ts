@@ -220,9 +220,11 @@ export function repoIcons(
   const picks = new Map<string, { rank: number; icon: GhostexProjectIcon }>();
   for (const [index, input] of inputs.entries()) {
     const own = new Map(computers[index]!.summary.projects.map((project) => [project.projectId, project.icon]));
-    for (const [projectIndex, { projectId, parentProjectId }] of input.projects.entries()) {
-      const icon = own.get(projectId);
-      if (icon === undefined) continue;
+    for (const [projectIndex, { projectId, parentProjectId, title }] of input.projects.entries()) {
+      const stored = own.get(projectId);
+      if (stored === undefined) continue;
+      // The project's own letter, not the first one of the repository's name.
+      const icon = stored.letter && stored.letterOf === undefined ? { ...stored, letterOf: title } : stored;
       const found = icon.discoveredIconDataUrl.length > 0 ? 4 : icon.discoveredIconRef.length > 0 ? 8 : null;
       const kind = isChosenIcon(icon) ? 0 : found;
       if (kind === null) continue;

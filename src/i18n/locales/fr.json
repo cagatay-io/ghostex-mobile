@@ -4053,5 +4053,9 @@
  "{agent}'s service had a problem. Ghostex tried again once.": "Le service de {agent} a eu un problème. Ghostex a réessayé une fois.",
  "{agent}'s service had a problem. Ghostex tried again {count} times.": "Le service de {agent} a eu un problème. Ghostex a réessayé {count} fois.",
  "{agent} couldn't answer. Ghostex tried again once.": "{agent} n'a pas pu répondre. Ghostex a réessayé une fois.",
- "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} n'a pas pu répondre. Ghostex a réessayé {count} fois."
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} n'a pas pu répondre. Ghostex a réessayé {count} fois.",
+ "Save time": "Gagner du temps",
+ "Risk": "Risque",
+ "Save usage": "Économiser l’usage",
+ "Do it": "Le faire"
 }

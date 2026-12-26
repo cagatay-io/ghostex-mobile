@@ -4056,5 +4056,9 @@
  "{agent}'s service had a problem. Ghostex tried again once.": "{agent} 的服务出现问题。Ghostex 重试了 1 次。",
  "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} 的服务出现问题。Ghostex 重试了 {count} 次。",
  "{agent} couldn't answer. Ghostex tried again once.": "{agent} 无法回答。Ghostex 重试了 1 次。",
- "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} 无法回答。Ghostex 重试了 {count} 次。"
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} 无法回答。Ghostex 重试了 {count} 次。",
+ "Save time": "节省时间",
+ "Risk": "风险",
+ "Save usage": "节省用量",
+ "Do it": "执行"
 }

@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { randomUuid } from '../chat/rust/host-records';
 import { clearToast, showToast } from '../components/common/appToast';
+import { NOTICE_WITH_BUTTON_MS } from '../components/common/NoticeToast';
 import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
@@ -39,8 +40,8 @@ const READ_TIMEOUT_MS = 15_000;
 const TRY_FOR_MS = 60_000;
 /** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
 export const ALREADY_ANSWERED = 'This is already answered.';
-/** How long an answer can be taken back, as in Catch up (gx-chat-core `inbox_catch_up`) and on the desktop. */
-export const UNDO_MS = 5_000;
+/** How long an answer can be taken back: the computer holds it as long as the notice with Undo shows. */
+export const UNDO_MS = NOTICE_WITH_BUTTON_MS;
 
 type InboxState = {
   /** Per computer, its last answer. A computer that cannot be reached keeps it; one without an Inbox has none. */
