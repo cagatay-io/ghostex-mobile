@@ -503,19 +503,6 @@ export const PAINTED_SCRIPT = `(() => {
 })();
 true;`;
 
-/** For a page loaded before it was asked for: it takes what was filled in on another device meanwhile. */
-export const REFRESH_SCRIPT = `(() => {
-  try { if (window.ghostex && typeof ghostex.__refresh === 'function') ghostex.__refresh(); } catch (_) {}
-})();
-true;`;
-
-/** For a page that went back into its card and stays loaded there: nothing plays on or holds the keyboard unseen. */
-export const PUT_AWAY_SCRIPT = `(() => {
-  document.querySelectorAll('video,audio').forEach((media) => media.pause());
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-})();
-true;`;
-
 /** The page's id when `path` is a page gxserver serves (`/visual/<32 hex>`). */
 export function pageIdOfPath(path: string): string | null {
   const match = /^\/visual\/([0-9a-fA-F]{32})(?=[/?#]|$)/u.exec(path);

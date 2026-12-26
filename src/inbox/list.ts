@@ -411,8 +411,7 @@ export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
   inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
 
 /**
- * What the card above the Sessions screen's bottom bar goes through, in the main Catch up's order (`run.ts`): what an
- * agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
+ * What the line above the Sessions screen's bottom bar counts, in the main Catch up's order (`run.ts`): what an agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
  * and the suggestions last. What is finished is not in it: it has a Catch up of its own.
  */
 export function inboxInOrder(inbox: InboxList): InboxEntry[] {
