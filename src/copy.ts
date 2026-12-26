@@ -1999,6 +1999,41 @@ export const CliProxyCopy = localized({
 } as const);
 
 /** The Accounts screen: one computer's saved accounts and sign-ins (src/accounts/). */
+const tokenDay = (at: string) =>
+  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+export const LongTokenCopy = localized({
+  title: 'Long-lasting token',
+  state: (state: string) =>
+    state === 'ready'
+      ? 'For computers without a screen'
+      : state === 'waiting'
+        ? 'Waiting for the approval'
+        : state === 'ended'
+          ? 'Token ended'
+          : state === 'error'
+            ? 'No token made'
+            : 'No token yet',
+  detail: (
+    token: { state: string; madeAt: string; endsAt: string; detail: string; boxes: boolean },
+    computer: string,
+  ) =>
+    token.state === 'ready'
+      ? `Made ${tokenDay(token.madeAt)}, ends ${tokenDay(token.endsAt)}.${token.boxes ? ' Cloud boxes use it too.' : ''} claude.ai connectors and Remote Control don't work with it.`
+      : token.state === 'waiting'
+        ? `Approve it in the browser on ${computer}.`
+        : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Make one on ${computer}, in Settings › Accounts on this account's page.`,
+  held: (from: string) => (from ? `Runs on a token from ${from}` : 'Runs on a token'),
+  heldDetail: (endsAt: string) =>
+    `${endsAt ? `Ends ${tokenDay(endsAt)}. ` : ''}claude.ai connectors and Remote Control don't work with it.`,
+  askEnd: 'End token…',
+  endTitle: 'End this token?',
+  endDetail: 'Your computers and boxes stop using it. Delete it at Claude too, or it keeps working.',
+  openClaude: 'Open Claude',
+  cancel: 'Cancel',
+  end: 'End token',
+});
+
 export const AccountsCopy = localized({
   title: 'Accounts',
   computerLabel: (computer: string) => `Accounts on ${computer}`,
