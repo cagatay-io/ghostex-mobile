@@ -45,6 +45,7 @@ import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../tra
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
+import { permissionMark } from './permissionMark';
 import { ApprovalCommand } from './ApprovalCommand';
 import {
   StatusActionButton,
@@ -57,7 +58,7 @@ import {
 } from './InboxStatuses';
 import { CatchUpBackdrop, DeckCard, DeckPageCard } from './CatchUpDeck';
 import { CatchUpSeats, type CatchUpSeat } from './CatchUpSeats';
-import { answerLines, answersPerLine, ReadOn, useLowWindow } from './ReadOn';
+import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from './ReadOn';
 import type { SheetSize } from './pageArtBackdrop';
 import { openWorkReply, WorkDescription } from './workItemParts';
 import { ApprovalSpansText } from './ApprovalText';
@@ -321,6 +322,7 @@ function CatchUpBody({
 function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age: string; more?: ReactNode }) {
   const styles = useStyles();
   const status = str(row, 'kind') === 'status';
+  const permission = permissionMark(row);
   const availability = str(row, 'availability');
   // Beside a pill there is no room for who it is from on a phone: that takes the next line.
   const under = availability.length > 0;
@@ -331,9 +333,9 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
         <StatusRowMark row={row} inFinished={statusRowInFinished(row)} size={14} />
       ) : (
         <Glyph
-          name={isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle'}
+          name={permission?.name ?? (isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle')}
           size={14}
-          color={ASK_PINK}
+          color={permission?.color ?? ASK_PINK}
         />
       )}
       <View style={styles.cardFrom}>
@@ -368,7 +370,7 @@ function useItemGuard(item: JsonRecord | null, phase = '', inSight = true): Answ
 function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const seq = str(ask, 'seq') || str(ask, 'key');
   const guard = useItemGuard(ask);
@@ -381,7 +383,7 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
     const tooltip = str(answer, 'tooltip');
     return { label, more: str(answer, 'description') || (tooltip !== label ? tooltip : '') };
   });
-  const perLine = low ? answersPerLine(words) : 1;
+  const perLine = low ? answersPerLine(words) : shortAnswersPerLine(words, fontScale);
   const beside = perLine > 1;
   const rows = answers.map((answer, index) => {
     const { label, more: description } = words[index]!;
@@ -795,9 +797,10 @@ function End({ end }: { end: JsonRecord | null }) {
           {kept.map((row, index) => (
             <View key={str(row, 'key') || String(index)} style={[styles.keptRow, index > 0 && styles.keptRule]}>
               <Glyph
-                name={str(row, 'kind') === 'status' ? 'file' : 'help-circle'}
                 size={13}
-                color={str(row, 'kind') === 'status' ? P.cardMuted : ASK_PINK}
+                {...(str(row, 'kind') === 'status'
+                  ? { name: 'file' as const, color: P.cardMuted }
+                  : (permissionMark({ kind: row.askKind }) ?? { name: 'help-circle' as const, color: ASK_PINK }))}
               />
               <Text style={styles.keptTitle} numberOfLines={1}>
                 {str(row, 'title')}
