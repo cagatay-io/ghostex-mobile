@@ -37,7 +37,7 @@ export const ConnectorsCopy = localized({
   explainAsk: "Ghostex asks on a card in the agent's chat first.",
   explainAllow: 'Runs without asking.',
   explainNever: 'Never runs, so agents here can only read.',
-  toolRules: (count: number) => (count === 1 ? '1 tool has its own rule.' : `${count} tools have their own rule.`),
+  toolRules: (count: number) => (count === 1 ? '1 app or tool has its own rule.' : `${count} apps or tools have their own rule.`),
   signIns: 'Sign-ins',
   composioOn: 'Composio signed in',
   composioOff: 'Composio not signed in',
