@@ -85,7 +85,7 @@ import {
   useMachinesStore,
 } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { GhostexRadii, GhostexStrokeWidth, colorWithOpacity } from '../theme/palette';
+import { GhostexUiScale, GhostexRadii, GhostexStrokeWidth, colorWithOpacity } from '../theme/palette';
 import { type Appearance } from '../theme/useAppearance';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 import { machineTargetFor } from './terminal-screen/session-lookups';
@@ -1161,7 +1161,7 @@ const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     headerButtons: {
       flexDirection: 'row',
@@ -1188,9 +1188,9 @@ const createStyles = (appearance: Appearance) =>
       height: 36,
       paddingHorizontal: 10,
       borderRadius: GhostexRadii.control,
-      backgroundColor: appearance.card,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     pickerPressed: {
       backgroundColor: appearance.cardActive,
@@ -1234,10 +1234,10 @@ const createStyles = (appearance: Appearance) =>
     card: {
       paddingHorizontal: 12,
       paddingVertical: 11,
-      borderRadius: GhostexRadii.section,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
       gap: 5,
     },
     cardPressed: {
@@ -1293,10 +1293,10 @@ const createStyles = (appearance: Appearance) =>
       gap: 10,
       paddingHorizontal: 12,
       paddingVertical: 9,
-      borderRadius: GhostexRadii.control,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     filterBannerLabel: {
       flex: 1,

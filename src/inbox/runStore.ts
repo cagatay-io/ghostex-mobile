@@ -6,12 +6,13 @@
 import { create } from 'zustand';
 
 import { randomUuid } from '../chat/rust/host-records';
-import { showToast } from '../components/common/appToast';
+import { clearToast, showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
+import { ownerAnswer } from './approvals';
 import type { InboxItem } from './list';
 import { onPageSent } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxStepId } from './run';
-import { UNDO_MS, currentInbox, onInboxListChange, refreshInbox, sendInboxAnswer, takeBackInboxAnswer } from './store';
+import { UNDO_MS, currentInbox, onInboxListChange, sendInboxAnswer, takeBackInboxAnswer } from './store';
 
 /** `run` is replaced on every change, never changed in place. */
 export const useInboxRunStore = create<{ run: InboxRun | null }>()(() => ({ run: null }));
@@ -74,12 +75,34 @@ export function takeInboxWrite(on: InboxStepId | null): InboxWrite | null {
 /** A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. */
 export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): void {
   write = writing === null ? null : { on: id, with: writing };
-  if (inboxRun() === null) hold(InboxRun.over(currentInbox()));
-  change((run) => run.open(id));
+  const fromList = inboxRun() === null;
+  if (fromList) hold(InboxRun.over(currentInbox()));
+  change((run) => {
+    run.fromList ||= fromList;
+    run.open(id);
+  });
 }
 
 export function stopInboxRun(): void {
   hold(null);
+}
+
+/** Nothing is left below the row it was opened from: the Inbox is back, with the last answer's Undo in a notice. */
+export function endInboxRunAtList(masked: (text: string) => string): void {
+  const undo = inboxRun()?.undoable ?? null;
+  const last = sent;
+  stopInboxRun();
+  if (undo === null || last === null || last.name !== undo.sent) return;
+  const toast = showToast(masked(undo.words), {
+    durationMs: UNDO_MS,
+    action: {
+      label: InboxCopy.undo,
+      onPress: () => {
+        clearToast(toast);
+        for (const { machineId, item, answerId } of last.answers) void takeBackInboxAnswer(machineId, item, answerId);
+      },
+    },
+  });
 }
 
 export function changeInboxRun(run: (run: InboxRun) => void): void {
@@ -120,7 +143,7 @@ export function answerInInboxRun(
   label: string,
   commandOf: (item: InboxItem) => unknown,
   /** An answer that goes on in its chat, which opens now: there is no Undo to wait out. */
-  atOnce = false,
+  inChat = false,
 ): void {
   const run = inboxRun();
   if (run === null || !sameStep(run.current, on)) return;
@@ -132,6 +155,7 @@ export function answerInInboxRun(
       : [{ project, item: entry.item, command, answerId: randomUuid() }];
   });
   if (taken.length === 0) return;
+  const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
   const answers = taken.map(({ project, item, answerId }) => ({ machineId: project.machineId, item, answerId }));
   sent = atOnce ? null : { name, answers };
@@ -142,7 +166,9 @@ export function answerInInboxRun(
   holdUndo();
   sending = true;
   for (const { project, item, command, answerId } of taken) {
-    void sendInboxAnswer(project, item, command, answerId, atOnce ? 0 : UNDO_MS);
+    const reply = (command as { text?: unknown }).text;
+    const words = typeof reply === 'string' ? { label, reply } : { label };
+    void sendInboxAnswer(project, item, command, words, answerId, atOnce ? 0 : UNDO_MS);
   }
   sending = false;
   follow();
@@ -166,10 +192,8 @@ export function undoInInboxRun(): void {
   );
 }
 
-onPageSent(({ machineId, pageId, state }) => {
+onPageSent(({ pageId, state }) => {
   if (inboxRun() === null) return;
   if (state === 'onItsWay') change((run) => run.pageSent(pageId));
   else if (state === 'notSent') change((run) => run.pageNotSent(pageId));
-  // The list learns of it from its chat, which gxserver looks at again only when it is asked to.
-  if (state !== 'onItsWay') void refreshInbox(machineId, true);
 });

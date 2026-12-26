@@ -2,7 +2,7 @@
  * The Inbox's Pings header (gx-chat-core `extras::inbox_pings`, the dock's `pings`): "Pings" over
  * the asks at the top of the open Inbox, drawn as the Statuses header is. A tap folds or unfolds
  * the pings (the core keeps the fold); a long press opens a sheet that
- * has Snooze all (the dock's snooze lengths) and Mark all as read. The phone only lays out what the
+ * has Snooze all (the dock's snooze lengths), Mark all as read and Dismiss all. The phone only lays out what the
  * core gives; an older core sends no `pings` and the rows sit under the Inbox bar as before.
  *
  * CDXC:Coordinators 2026-12-12 SEE-ALSO: the user's decisions live in the main repo's
@@ -55,6 +55,8 @@ export function PingsHeader({
   const snoozeAll = obj(value.snoozeAll);
   const markAll = obj(value.markAllRead);
   const markAllCommand = obj(markAll?.command);
+  const dismissAll = obj(value.dismissAll);
+  const dismissAllCommand = obj(dismissAll?.command);
   const [menu, setMenu] = useState(false);
   const rows: WorkMenuRow[] = [];
   const choices = arr(snoozeAll?.choices)
@@ -62,7 +64,10 @@ export function PingsHeader({
     .filter((choice): choice is JsonRecord => choice !== null);
   if (choices.length) rows.push({ label: str(snoozeAll, 'label') || 'Snooze all', icon: 'moon', snooze: choices });
   if (markAllCommand) {
-    rows.push({ label: str(markAll, 'label') || MARK_ALL_READ_LABEL, icon: 'checks', command: markAllCommand });
+    rows.push({ label: str(markAll, 'label') || MARK_ALL_READ_LABEL, icon: 'checks', command: markAllCommand, hint: str(markAll, 'hint') });
+  }
+  if (dismissAllCommand) {
+    rows.push({ label: str(dismissAll, 'label'), icon: 'x', command: dismissAllCommand, hint: str(dismissAll, 'hint') });
   }
   return (
     <>

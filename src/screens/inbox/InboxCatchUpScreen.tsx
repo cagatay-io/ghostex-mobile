@@ -27,6 +27,7 @@ import type { InboxRun, InboxRunEntry, InboxRunStep, InboxStepId } from '../../i
 import {
   answerInInboxRun,
   changeInboxRun,
+  endInboxRunAtList,
   inboxRun,
   putOffInboxItem,
   skipInboxProject,
@@ -42,6 +43,7 @@ import { useAppearance } from '../../theme/useAppearance';
 import { ANSWER_ARM_MS } from '../triage/TriageCard';
 import WaitingPage from '../triage/WaitingPage';
 import { InboxProjectIcon, RunButton, useRunMask } from './parts';
+import SecretFoot from './SecretFoot';
 import RunFoot, { RunUndo, type RunAnswer } from './RunFoot';
 import RunItem, { Card, runItemKind } from './RunItem';
 import RunListSheet from './RunListSheet';
@@ -106,6 +108,14 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
 
   const step = run.step();
   const on = JSON.stringify(run.current);
+  const backToList = run.fromList && run.phase === 'end';
+  useEffect(() => {
+    if (!backToList) return;
+    endInboxRunAtList(masked);
+    onLeave();
+    // Once, as it ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backToList]);
   /** When this item came up: a tap meant for the one before it does nothing. */
   const since = useRef({ on: '', at: 0 });
   if (since.current.on !== on) since.current = { on, at: Date.now() };
@@ -139,10 +149,11 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
   const skip = (project: string): void => move(() => skipInboxProject(project), true);
 
   const entry = step?.entries[0];
-  const showFoot = !changeBox && (!keyboardUp || reply !== null);
+  const secret = entry !== undefined && !entry.gone && entry.item.secret !== null;
+  const showFoot = !changeBox && (!keyboardUp || reply !== null || secret);
   return (
     <KeyboardAvoidingContainer
-      enabled={reply !== null}
+      enabled={reply !== null || secret}
       style={[styles.fill, safe.page, changeBox && { paddingBottom: 0 }]}
     >
       <Top
@@ -152,7 +163,7 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
         onLeave={() => move(onLeave, true)}
         onList={() => setListOpen(true)}
       />
-      {step === null || entry === undefined ? (
+      {backToList ? null : step === null || entry === undefined ? (
         <>
           <End run={run} onLeave={onLeave} />
           <RunUndo run={run} masked={masked} />
@@ -182,7 +193,17 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
             onChangeBox={setChangeBox}
           />
           </View>
-          {showFoot ? (
+          {showFoot && secret ? (
+            <SecretFoot
+              key={`foot:${on}`}
+              run={run}
+              entry={entry}
+              masked={masked}
+              reply={reply}
+              onReply={setReply}
+              onLater={() => move(() => putOffInboxItem(step.id))}
+            />
+          ) : showFoot ? (
             <RunFoot
               key={`foot:${on}`}
               run={run}

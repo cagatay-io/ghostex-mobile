@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
@@ -36,6 +37,7 @@ import { InboxCopy } from '../copy';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer } from '../inbox/menu';
 import { openInboxChat, openInboxItem } from '../inbox/open';
+import { canDismissAll, dismissAllPings } from '../inbox/dismissAll';
 import {
   inboxItemKey,
   needsReply,
@@ -59,7 +61,7 @@ import {
 } from '../inbox/runStore';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } from '../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, GhostexUiScale, SidebarPalette, colorWithOpacity } from '../theme/palette';
 import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
@@ -306,6 +308,8 @@ export default function InboxScreen({ navigation }: Props) {
     [appearance],
   );
   const green = answeredColor(appearance.light);
+  const screenFills = useScreenGlassFills(appearance.light);
+  const panelFill = (overArt ? screenFills.glass : screenFills.solid).userBubble;
   const pressedFill = colorWithOpacity(appearance.foreground, 7);
 
   /** The menu, from the list as it is now: a row that left closes it, a changed one shows what it offers now. */
@@ -322,7 +326,7 @@ export default function InboxScreen({ navigation }: Props) {
       },
     });
     if (menu.kind === 'projects') {
-      return inbox.projects.map((project) => ({
+      const projects = inbox.projects.map((project): ContextMenuItem => ({
         kind: 'item',
         key: project.key,
         label: masked(project.name),
@@ -331,9 +335,23 @@ export default function InboxScreen({ navigation }: Props) {
         suffix: project.muted ? InboxCopy.mutedMark : severalComputers ? machineNameById(project.machineId) : undefined,
         onPress: () => leaveOutInboxProject(project, !project.leftOut),
       }));
+      if (!canDismissAll(inbox.shown)) return projects;
+      return [
+        ...projects,
+        { kind: 'separator', key: 'dismiss-all-line' },
+        row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings(inbox.shown)),
+        { kind: 'note', key: 'dismiss-all-note', label: InboxCopy.dismissAllNote },
+      ];
     }
     if (menu.kind === 'project') {
+      const project = inbox.shown.find((shown) => shown.key === menu.project.key);
       return [
+        ...(project !== undefined && canDismissAll([project])
+          ? [
+              row('dismiss-all', InboxCopy.dismissAll, () => dismissAllPings([project])),
+              { kind: 'note' as const, key: 'dismiss-all-note', label: InboxCopy.dismissAllNote },
+            ]
+          : []),
         row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
         { kind: 'note', key: 'mute-note', label: InboxCopy.muteNote },
       ];
@@ -356,7 +374,7 @@ export default function InboxScreen({ navigation }: Props) {
             answer.label,
             () => {
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-              void answerInboxItem(project, item, answer.command, answer.opensChat === true ? null : words);
+              void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
@@ -373,7 +391,7 @@ export default function InboxScreen({ navigation }: Props) {
       const answer = menuAnswer(action, item);
       if (answer !== null) {
         const words = `${answer.label}: ${masked(item.title)}`;
-        return () => void answerInboxItem(project, item, answer.command(item), words);
+        return () => void answerInboxItem(project, item, answer.command(item), answer.label, words);
       }
       switch (action) {
         case 'reply':
@@ -412,7 +430,7 @@ export default function InboxScreen({ navigation }: Props) {
   const renderEntry = ({ item: entry }: { item: Entry }) => {
     switch (entry.type) {
       case 'line':
-        return <View style={[styles.line, { backgroundColor: appearance.border }]} />;
+        return <View style={styles.line} />;
       case 'urgent': {
         const Chevron = entry.folded ? ChevronRightGlyph : ChevronDownGlyph;
         return (
@@ -556,7 +574,7 @@ export default function InboxScreen({ navigation }: Props) {
               <SmallButton
                 label={InboxCopy.bringBack}
                 appearance={appearance}
-                onPress={() => void answerInboxItem(project, item, item.unsnooze, null)}
+                onPress={() => void answerInboxItem(project, item, item.unsnooze, InboxCopy.bringBack, null)}
               />
             ) : null}
           </View>
@@ -642,7 +660,22 @@ export default function InboxScreen({ navigation }: Props) {
           <FlatList
             data={entries}
             keyExtractor={(entry) => `${entry.type}:${entry.key}`}
-            renderItem={renderEntry}
+            renderItem={(row) => {
+              const drawn = renderEntry(row);
+              if (row.item.type === 'line') return drawn;
+              const { index } = row;
+              return (
+                <View
+                  style={[
+                    { backgroundColor: panelFill },
+                    entries[index - 1]?.type === 'line' || index === 0 ? styles.panelTop : null,
+                    entries[index + 1]?.type === 'line' || index === entries.length - 1 ? styles.panelBottom : null,
+                  ]}
+                >
+                  {drawn}
+                </View>
+              );
+            }}
             initialNumToRender={24}
             ListHeaderComponent={top}
             style={[styles.container, edges.scroll]}
@@ -672,7 +705,7 @@ export default function InboxScreen({ navigation }: Props) {
           setSnoozing(null);
           if (snoozing === null) return;
           const words = `${InboxCopy.snoozedMark}: ${masked(snoozing.item.title)}`;
-          void answerInboxItem(snoozing.project, snoozing.item, command, words);
+          void answerInboxItem(snoozing.project, snoozing.item, command, InboxCopy.snooze, words);
         }}
       />
     </SafeAreaView>
@@ -685,7 +718,14 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 8, paddingRight: 4 },
   title: { flex: 1, fontSize: 22, fontWeight: '700' },
   offline: { fontSize: 13, lineHeight: 18, paddingHorizontal: 8, paddingBottom: 10 },
-  line: { height: StyleSheet.hairlineWidth, marginHorizontal: 8, marginVertical: 6 },
+  // Each project, Urgent and the foot stand on a panel of their own, with the look of a sent message (`glassFills.ts`).
+  line: { height: 10 },
+  panelTop: { paddingTop: 4, borderTopLeftRadius: GhostexUiScale.chat, borderTopRightRadius: GhostexUiScale.chat },
+  panelBottom: {
+    paddingBottom: 6,
+    borderBottomLeftRadius: GhostexUiScale.chat,
+    borderBottomRightRadius: GhostexUiScale.chat,
+  },
   project: {
     flexDirection: 'row',
     alignItems: 'center',

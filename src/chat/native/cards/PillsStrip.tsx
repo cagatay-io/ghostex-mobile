@@ -44,7 +44,7 @@ import { SessionDetailsPill, sessionDetailsRingOf } from './SessionDetailsSheet'
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { LinksPill, PagePill, Pill, QUALITY_PILL, QualityPill, QuestionPill } from './ChatPills';
 import type { HiddenPage } from './hiddenPages';
-import { BoostPill, BoostSheet, registerBoostSheetOpener } from './Boosts';
+import { BoostPill, BoostSheet } from './Boosts';
 import { NativeSwitchPill } from './NativeSwitchPill';
 import { SavedDraftPill, SavedDraftSheet } from './SavedDraftPill';
 import { SentHistoryPill, SentHistorySheet } from './SentHistorySheet';
@@ -222,19 +222,10 @@ export function PillsStrip({
   const boosts = document.boosts ?? null;
   const [boostOpen, setBoostOpen] = useState(false);
   const closeBoost = useCallback(() => setBoostOpen(false), []);
-  // Opening the sheet reads the Boosts again (the computer's Settings may have changed them) and is
-  // what the one-time callout asked for.
+  // Opening the sheet reads the Boosts again (the computer's Settings may have changed them).
   const openBoosts = useCallback(() => {
-    if (boosts?.hint != null) chat.dispatch({ type: 'dismissBoostHint' });
     chat.dispatch({ type: 'refreshBoosts' });
     setBoostOpen(true);
-  }, [boosts, chat]);
-  useEffect(() => {
-    registerBoostSheetOpener(() => {
-      chat.dispatch({ type: 'refreshBoosts' });
-      setBoostOpen(true);
-    });
-    return () => registerBoostSheetOpener(null);
   }, [chat]);
   useEffect(() => {
     if (boosts === null) setBoostOpen(false);

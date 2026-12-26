@@ -24,6 +24,7 @@ import {
   singleLineShell,
 } from '../transcript/singleLineCard';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { GhostexUiScale } from '../../../theme/palette';
 
 /** Whether an answered exchange got an answer. */
 export type AskTone = 'answered' | 'quiet';
@@ -428,10 +429,8 @@ export function ReceiptRow({
 const useStyles = themedStyles((P) => ({
   card: {
     width: '100%',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: P.inputBorder,
-    backgroundColor: P.cardPanel,
+    borderRadius: GhostexUiScale.chat,
+    backgroundColor: P.panel,
     overflow: 'hidden',
   },
   head: {

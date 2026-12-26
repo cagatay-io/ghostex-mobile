@@ -1,0 +1,75 @@
+import { localized, t } from '../i18n';
+
+const named = (text: string, name: string): string => text.replace('{name}', () => name);
+
+/** Your computers (screens/machine-form/MeshPage.tsx): the group a computer is in, and a change asked for from the phone. */
+export const MeshCopy = localized({
+  title: 'Your computers',
+  rowComputers: (count: number) =>
+    count === 1 ? t('1 computer') : t('{count} computers').replace('{count}', () => String(count)),
+  rowWaiting: 'A change waits for your approval',
+  access: 'Agent access',
+  accessFor: (name: string) => named(t('Agent access for {name}'), name),
+  how: 'Agents work between two computers only while Agent access is on for both. After you change something here, approve it in Ghostex on one of your computers.',
+  mainComputer: (state: string) => t('Main computer · {state}').replace('{state}', () => state),
+  thisComputer: (state: string) => t('This computer · {state}').replace('{state}', () => state),
+  online: 'Online',
+  offline: 'Offline',
+  offByItself: 'It turned its own Agent access off. Turn it on there.',
+  waitingOn: 'Turn on Agent access: waits for your approval in Ghostex on a computer',
+  waitingOff: 'Turn off Agent access: waits for your approval in Ghostex on a computer',
+  waitingAdd: 'Connect to all your computers: waits for your approval in Ghostex on a computer',
+  waitingRemove: 'Take out: waits for your approval in Ghostex on a computer',
+  cancel: 'Cancel',
+  cancelFor: (name: string) => named(t('Cancel the change for {name}'), name),
+  notIn: 'Not connected to all your computers',
+  add: 'Connect',
+  addFor: (name: string) => named(t('Connect {name} to all your computers'), name),
+  removeSome: 'Take a computer out',
+  remove: 'Take out',
+  removeFor: (name: string) => named(t('Take {name} out of your computers'), name),
+  removeAtComputer: 'Take this one out in Ghostex on a computer: Settings › Devices.',
+  done: 'Done',
+  hide: 'Hide',
+  tryAgain: 'Try again',
+  unreachable: "Couldn't read your computers",
+  unreachableDetail: 'Check that this computer is on, then try again.',
+  noMesh: 'No main computer yet',
+  noMeshDetail: 'Pick your main computer in Ghostex on a computer first.',
+  notAsked: 'Your change was not sent',
+  notCancelled: "Couldn't cancel it",
+  approved: 'Change approved',
+  accessOn: (name: string) => named(t('Agent access is on for {name}.'), name),
+  accessOff: (name: string) => named(t('Agent access is off for {name}.'), name),
+  added: (name: string) => named(t('{name} and your other computers can use each other now.'), name),
+  removed: (name: string) => named(t('Your other computers no longer let {name} in.'), name),
+  declined: 'Change declined',
+  nothingChanged: (name: string) => named(t('Nothing was changed for {name}.'), name),
+  expired: 'Nobody approved it in time',
+  expiredDetail: (name: string) =>
+    named(t('Nothing was changed for {name}. Ask again when you are at a computer.'), name),
+  changed: 'Your computers changed first',
+  changedDetail: (name: string) => named(t('Nothing was changed for {name}. Check the list and ask again.'), name),
+} as const);
+
+/**
+ * What the computer answers when it doesn't take a change, word for word (gxserver's
+ * `connected_computers/mesh/requests.rs`), and what the phone shows for it. Anything else is not shown.
+ */
+const REFUSALS: Readonly<Record<string, string>> = localized({
+  'Only a paired phone can ask for this.': 'Only a paired phone can ask for this.',
+  'Update Ghostex on this computer to use this.': 'Update Ghostex on this computer to use this.',
+  'Add your computers to a mesh in Ghostex on a computer first.':
+    'Pick your main computer in Ghostex on a computer first.',
+  'Your mesh just changed. Check it and ask again.': 'Your computers just changed. Check the list and ask again.',
+  'Do this in Ghostex on a computer: Settings › Devices.': 'Do this in Ghostex on a computer: Settings › Devices.',
+  'Another change still waits for your approval. Cancel it, or answer it on a computer.':
+    'Another change still waits for your approval. Cancel it, or answer it on a computer.',
+  'You asked for many changes in a short time. Try again in a few minutes.':
+    'You asked for many changes in a short time. Try again in a few minutes.',
+});
+
+/** `message` in the phone's words when they are known, else that the computer may be out of reach. */
+export function meshRefusal(message: string): string {
+  return Object.hasOwn(REFUSALS, message) ? (REFUSALS[message] ?? message) : MeshCopy.unreachableDetail;
+}

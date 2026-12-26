@@ -67,7 +67,7 @@ export function DeliveryCard({ card, end = true }: { card: JsonRecord; end?: boo
       style={[
         styles.card,
         end ? styles.end : styles.start,
-        { borderColor: theme.composerBorder, backgroundColor: theme.composerBackground },
+        { borderColor: theme.composerBorder, backgroundColor: theme.panel },
       ]}
     >
       <View style={styles.head}>

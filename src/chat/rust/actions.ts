@@ -58,6 +58,8 @@ export type ActionFields = {
   openCoordinatorFlowPage: {};
   /** The Autopilot pill: Autopilot itself on a coordinator, this session elsewhere (gx-chat-core `extras/autopilot.rs`). */
   toggleAutopilot: {};
+  /** The switch on an Autopilot row (gx-chat-core `extras/autopilot_switch.rs`): this chat, or `everywhere`. */
+  setAutopilot: { everywhere: boolean; on: boolean };
   /** Chat extensions (gx-chat-core `extras/chat_extensions.rs`): an Extensions pill row, a slot page's answer, Undo. */
   runChatExtensionAction: { extension: string; action: string };
   applyChatExtensionEffects: { extension: string; effects: unknown[]; draftText: string; error?: string };
@@ -69,7 +71,6 @@ export type ActionFields = {
   toggleBoost: { id: string; text?: string };
   setBoostTab: { tab: string };
   refreshBoosts: {};
-  dismissBoostHint: {};
   /** The suggested next message (gx-chat-core `composer/next_message.rs`): accept puts it in the chat box with the
    * caret after it; dismiss hides this guess until the agent makes another. Phone: `cards/SuggestedPromptPill.tsx`. */
   acceptNextMessage: {};
@@ -94,7 +95,7 @@ export type ActionFields = {
   /** `sessionId` names one of this chat's side chats; without it, this chat itself. */
   bringBackSideChat: { sessionId?: string };
   deleteSideChat: { sessionId?: string };
-  /** Save (`secret`) or Decline (`decline: true`) of a secret request card; the value is never kept. */
+  /** Save (`secret`), Decline (`decline: true`) or a reply (`text`) of a secret request card; the value is never kept. */
   answerSecretRequest: {
     requestId: string;
     open?: boolean;
@@ -102,6 +103,7 @@ export type ActionFields = {
     secret?: string;
     decline?: boolean;
     dismiss?: boolean;
+    text?: string;
   };
   /** Finish sign-in under a sign-in card's code box (core `questions/sign_in.rs`); the code is never kept. */
   signInCode: { agentId: string; signInId: string; code: string };
@@ -109,7 +111,8 @@ export type ActionFields = {
   composerCard: { card: string; do: string };
   /** One button of a thread's approval card relayed to its coordinator's chat (core `extras/relayed_approvals.rs`). */
   answerRelayedApproval: { key: string; choice: number };
-  searchOpen: { query?: string };
+  /** `messageId` opens Find on the match in that message; a core from before it starts at the first match. */
+  searchOpen: { query?: string; messageId?: string };
   searchClose: {};
   searchQuery: { query: string };
   searchNext: {};

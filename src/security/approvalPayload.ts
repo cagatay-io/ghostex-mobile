@@ -5,6 +5,12 @@
  * `signing_payload_is_line_based_and_stable`, so the two can't drift apart.
  */
 
+/**
+ * A phone asking to change the owner's mesh: only a computer answers it, so this phone's Approvals page and cards
+ * leave it out (CDXC:RemotePairing 2026-12-25 DECISION in meshRequests.ts).
+ */
+export const MESH_CHANGE = 'meshChange';
+
 export type ApprovalRequester = {
   kind: string;
   label: string;
@@ -30,6 +36,10 @@ export type ApprovalRequest = {
   status: 'pending' | 'approved' | 'denied' | 'expired' | 'consumed' | string;
   decidedAtMs?: number;
   decidedBy?: string;
+  /** Other ways to say yes, beside plain Approve (not part of the signed payload). */
+  choices?: { id: string; label: string }[];
+  /** What Approve reads as where there are others. */
+  approveLabel?: string;
 };
 
 export const APPROVAL_SIGNING_DOMAIN = 'ghostex-approval-v1';

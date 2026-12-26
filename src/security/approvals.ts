@@ -26,7 +26,7 @@ import { chatMachineLink } from '../chat/rust/machine-link';
 import type { RpcAnswer } from '../chat/rust/transport';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { NoAnswer, NotConfirmedHere } from '../machines/linkRun';
-import { approvalSigningPayload, type ApprovalRequest } from './approvalPayload';
+import { approvalSigningPayload, MESH_CHANGE, type ApprovalRequest } from './approvalPayload';
 import { APPROVER_KEY_ALGORITHM, approverKeyPublic, approverKeySign } from './approverKey';
 
 const RPC_TIMEOUT_MS = 15_000;
@@ -132,7 +132,7 @@ export async function listApprovals(machine: MachineConnectionTarget): Promise<A
   const error = failed(answer);
   if (error !== null) throw error;
   const requests = (answer.result as { requests?: ApprovalRequest[] } | null)?.requests;
-  return Array.isArray(requests) ? requests : [];
+  return Array.isArray(requests) ? requests.filter((request) => request.action !== MESH_CHANGE) : [];
 }
 
 export async function denyRequest(machine: MachineConnectionTarget, id: string): Promise<void> {
@@ -220,23 +220,27 @@ async function confirmHere(payload: string, reason: string): Promise<string> {
   }
 }
 
-/** Signs `request` after the system prompt and approves it on `machine`. */
+/** Signs `request` after the system prompt and approves it on `machine`; `choice` is one of its other ways to say yes. */
 export async function approveRequest(
   machine: MachineConnectionTarget,
   request: ApprovalRequest,
   onWaitingForComputer: () => void = () => {},
+  choice?: string,
 ): Promise<void> {
+  const answer =
+    choice === undefined ? request.approveLabel : request.choices?.find((other) => other.id === choice)?.label;
+  const words = answer === undefined ? request.summary : `${request.summary} (${answer})`;
   const mode = await approvalMode(machine);
   if (mode.plain) {
     // The computer's Face ID switch: the system prompt first (the approver key's own prompt, over a
     // payload nobody checks), then the same one-tap approval.
-    if (mode.requirePresence) await confirmHere(`ghostex-approve-check\n${request.id}`, request.summary);
-    const error = failed(await rpc(machine, 'approveApprovalRequest', { id: request.id, understands: UNDERSTANDS }));
+    if (mode.requirePresence) await confirmHere(`ghostex-approve-check\n${request.id}`, words);
+    const error = failed(await rpc(machine, 'approveApprovalRequest', { id: request.id, understands: UNDERSTANDS, choice }));
     if (error !== null) throw error;
     return;
   }
   const { keyId, serverId } = await ensureEnrolled(machine, onWaitingForComputer);
-  const signature = await confirmHere(approvalSigningPayload(serverId, request), request.summary);
-  const error = failed(await rpc(machine, 'approveApprovalRequest', { id: request.id, keyId, signature, understands: UNDERSTANDS }));
+  const signature = await confirmHere(approvalSigningPayload(serverId, request), words);
+  const error = failed(await rpc(machine, 'approveApprovalRequest', { id: request.id, keyId, signature, understands: UNDERSTANDS, choice }));
   if (error !== null) throw error;
 }

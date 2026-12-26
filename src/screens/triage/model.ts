@@ -201,8 +201,9 @@ export function withoutInbox<M extends { id: string }>(
     const project = inbox.projects.find(
       (entry) => entry.machineId === machine.id && entry.projectId === session.projectId,
     );
-    if (project?.muted === true || project?.leftOut === true) return false;
     const key = `${machine.id}:${session.sessionId}`;
+    // Its answer is on its way, while the session can still say that it waits.
+    if (project?.muted === true || project?.leftOut === true || inbox.answered.has(key)) return false;
     const signature = waitSignature(session, capabilities);
     const held = [...(project?.pings ?? []), ...(project?.snoozed ?? [])];
     if (held.some(({ sessionId }) => sessionId === session.sessionId)) {

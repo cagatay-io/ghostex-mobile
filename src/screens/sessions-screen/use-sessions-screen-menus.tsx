@@ -15,8 +15,6 @@ import { useCallback, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { GhostexNative } from '../../../modules/ghostex-native/src';
-
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import type { ActionSheetItem } from '../../components/common/ActionSheet';
 import { firstSpaceTarget } from '../../spaces/spaceEditorTarget';
@@ -41,15 +39,14 @@ import {
   ChevronDownGlyph,
   ClockGlyph,
   CrewGlyph,
+  DotsGlyph,
   DownloadGlyph,
-  ExitGlyph,
   EyeOffGlyph,
   InfoGlyph,
   MachinesGlyph,
   LinkGlyph,
   ListGlyph,
   MessageCircleGlyph,
-  MoreGlyph,
   MessagePlusGlyph,
   PaletteGlyph,
   PencilGlyph,
@@ -75,8 +72,6 @@ import {
   createSessionCommand,
   exportSessionTranscriptCommand,
   forkSessionCommand,
-  coordinatorEditCommand,
-  coordinatorStatusCommand,
   moveProjectCommand,
   projectFolderCommand,
   removeProjectCommand,
@@ -175,14 +170,20 @@ import {
 import { NEW_ORCHESTRATOR_BENEFITS, coordinatorAgentWarnings, type NewCoordinatorPick } from './NewCoordinatorSheet';
 import type { CreationRefusal } from './use-sessions-screen-actions';
 import {
-  parseCoordinatorDetails,
   type CoordinatorDetails,
   type CoordinatorDetailsEdit,
+  type CoordinatorDetailsMode,
 } from './CoordinatorDetailsSheet';
+import {
+  fetchCoordinatorDetails,
+  prefetchCoordinatorDetails,
+  prefetchCoordinatorPlaybook,
+  saveCoordinatorDetailsRpc,
+} from '../../coordinators/coordinatorCache';
 import { parseWorkLinkCandidates, type WorkLinkCandidates } from './work-link-picker';
 import { sidebarMenuView } from './sidebar-menu-view';
 import { pinnedMovesOf, planPinnedMove, writesPinnedOrder, type PinnedPeer } from './pinned-move';
-import { useSessionMenuLayout } from '../../session-menu/layout';
+import { entryLabel, useSessionMenuLayout } from '../../session-menu/layout';
 import {
   COORDINATOR_UPDATED_NOTICE,
   COPY_NOTICES,
@@ -640,34 +641,38 @@ export function useSessionsScreenMenus({
   const unlinkLead = (machine: MachineRecord, session: GhostexSession, allOfLead: boolean) =>
     unlinkLeadWith(machine, session, allOfLead, menuFeedback);
 
-  /** What the Goal & Instructions and Memory editors start from (`ghostex coordinator status`). */
-  const loadCoordinatorDetails = async (ctx: SessionContext): Promise<CoordinatorDetails> => {
-    const { json } = await runGhostexCli(ctx.machine, coordinatorStatusCommand(ctx.item.session.globalRef));
-    return parseCoordinatorDetails(json);
-  };
+  /** What the Goal & Instructions and Memory editors refresh from (direct HTTP with CLI fallback). */
+  const loadCoordinatorDetails = (
+    ctx: SessionContext,
+    mode: CoordinatorDetailsMode,
+  ): Promise<CoordinatorDetails> =>
+    fetchCoordinatorDetails(
+      ctx.machine,
+      {
+        projectId: ctx.item.session.projectId,
+        sessionId: ctx.item.session.sessionId,
+        globalRef: ctx.item.session.globalRef,
+        title: sessionTitle(ctx.item.session),
+      },
+      { includeStandingRules: mode === 'memory' },
+    );
 
-  /** The playbook the coordinator reads (`ghostex coordinator guide`), for its View playbook sheet. */
+  /** The playbook the coordinator reads (direct HTTP `/api/readCoordinatorGuide` with CLI fallback). */
   const loadCoordinatorPlaybook = (ctx: SessionContext): Promise<string> =>
     loadPlaybook(ctx.machine, ctx.item.session.projectId);
 
-  /** Saves an editor's copy in one `ghostex coordinator edit`; a failure stays in the open sheet. */
+  /** Saves an editor's copy via direct HTTP (with CLI fallback) and keeps caches synchronized. */
   const saveCoordinatorDetails = async (ctx: SessionContext, edit: CoordinatorDetailsEdit): Promise<void> => {
-    await runGhostexCli(ctx.machine, coordinatorEditCommand(ctx.item.session.globalRef, edit));
-    if (edit.standingRules !== undefined) {
-      const answer = await chatMachineLink(ctx.machine).rpc(
-        'coordinatorControlPanel',
-        {
-          projectId: ctx.item.session.projectId,
-          sessionId: ctx.item.session.sessionId,
-          op: 'ruleSave',
-          rules: edit.standingRules,
-        },
-        15_000,
-      );
-      if (answer.error !== null) {
-        throw new Error(answer.error.message);
-      }
-    }
+    await saveCoordinatorDetailsRpc(
+      ctx.machine,
+      {
+        projectId: ctx.item.session.projectId,
+        sessionId: ctx.item.session.sessionId,
+        globalRef: ctx.item.session.globalRef,
+        title: sessionTitle(ctx.item.session),
+      },
+      edit,
+    );
     setOverlay(NONE);
     setTransientStatus(COORDINATOR_UPDATED_NOTICE);
   };
@@ -927,7 +932,7 @@ export function useSessionsScreenMenus({
         }
         case 'moveToProject': {
           const ctx = scope.session;
-          if (ctx === undefined) throw new Error('Move to project needs a chat.');
+          if (ctx === undefined) throw new Error('Move to Project needs a chat.');
           setOverlay({ kind: 'moveToProject', ctx });
           return;
         }
@@ -1092,7 +1097,26 @@ export function useSessionsScreenMenus({
       menu,
       menuPath,
       {
-        openPath: (next) => setOverlay({ kind: 'sessionMenu', ctx, menuPath: next }),
+        openPath: (next) => {
+          if (
+            ctx.item.session.isCoordinator &&
+            next.length > 0 &&
+            next[next.length - 1] === entryLabel(layout, 'coordinator')
+          ) {
+            prefetchCoordinatorPlaybook(ctx.machine, ctx.item.session.projectId);
+            prefetchCoordinatorDetails(
+              ctx.machine,
+              {
+                projectId: ctx.item.session.projectId,
+                sessionId: ctx.item.session.sessionId,
+                globalRef: ctx.item.session.globalRef,
+                title: sessionTitle(ctx.item.session),
+              },
+              { includeStandingRules: true },
+            );
+          }
+          setOverlay({ kind: 'sessionMenu', ctx, menuPath: next });
+        },
         run: (menuCommand) => runMenuCommand(ctx.machine, menuCommand, { session: ctx }),
       },
       appearance.foreground,
@@ -1144,7 +1168,8 @@ export function useSessionsScreenMenus({
         setOverlay({ kind: 'actionsMenu', ctx });
         return;
       case 'renameProject':
-        setOverlay({ kind: 'projectRename', ctx, error: null });
+        setOverlay(NONE);
+        navigation.navigate('ProjectEditor', { machineId: ctx.machine.id, projectId: header.projectId });
         return;
       case 'files':
         setOverlay(NONE);
@@ -1743,21 +1768,25 @@ export function useSessionsScreenMenus({
   };
 
   /**
-   * Header hamburger menu: the everyday rows, then More and Logout. Machine-scoped
+   * Header hamburger menu: the everyday rows, then Settings and More. Machine-scoped
    * actions are available only when the selected machine has the required data.
-   * Logout closes the app and its live connections, which only Android lets an app do.
    *
    * CDXC:RemoteMachines 2026-12-06 DECISION:
-   * User (phone menus survey, Q669 B): "six everyday rows, the rest under More, then Logout". Sort & Filter (with
-   * Computers when every computer shows), Search Prompts, Add Project and Recent Projects stay on top (Settings at the
-   * bottom since 2026-12-10, below); More
+   * User (phone menus survey, Q669 B): "six everyday rows, the rest under More". Sort & Filter (with
+   * Computers when every computer shows), Search Prompts, Add Project and Recent Projects stay on top; More
    * holds Automations, Import from computer, Links, Send Bug / Feedback and Logs (`appMenuMoreItems`). The user chose
    * knowingly to move Import from computer into More, superseding its place after Recent Projects (Q6017).
    *
    * CDXC:GBots 2026-12-10 DECISION: GBots (in the GBots list: Sessions, to go back) is the menu's first row while the
-   * computer has GBots on, and Settings moves to the bottom, under More and above Logout: "just shift the settings
-   * button to be bottom of the menu that appears when i click on top right button of the sessions list / gbots list"
-   * (the DECISION in contract/gbots.ts).
+   * computer has GBots on (the DECISION in contract/gbots.ts).
+   *
+   * CDXC:RemoteMachines 2026-12-25 DECISION: the menu ends with Settings, then More, and has no Logout: "Remove logout
+   * from here (why do we need it even). Also move settings to switched with more." Supersedes Logout at the end (Q669 B)
+   * and Settings under More (2026-12-10). Logout was Android only and just closed the app with its
+   * connections, with no sign-out: Exit on Android's Ghostex notification stops the background part, swiping the app
+   * away closes the rest, and a computer is removed in Devices. More's icon is three dots
+   * in a row (Q2902, picked over four squares, layers, a box and a briefcase): "change icon for more to be something
+   * else i dont like this one", about three dots one above the other.
    */
   const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
     const items: ContextMenuItem[] = [];
@@ -1834,14 +1863,6 @@ export function useSessionsScreenMenus({
     }
     items.push({
       kind: 'item',
-      key: 'more',
-      label: 'More',
-      icon: <MoreGlyph size={14} color={menuIconColor} />,
-      submenu: true,
-      onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
-    });
-    items.push({
-      kind: 'item',
       key: 'settings',
       label: 'Settings',
       icon: <SettingsGlyph size={14} color={menuIconColor} />,
@@ -1850,18 +1871,14 @@ export function useSessionsScreenMenus({
         navigation.navigate('Settings');
       },
     });
-    if (Platform.OS === 'android') {
-      items.push({ kind: 'separator', key: 'sep-1' });
-      items.push({
-        kind: 'item',
-        key: 'logout',
-        label: 'Logout',
-        icon: <ExitGlyph size={14} color={menuIconColor} />,
-        destructive: true,
-        confirm: true,
-        onPress: () => void GhostexNative.quitApp(),
-      });
-    }
+    items.push({
+      kind: 'item',
+      key: 'more',
+      label: 'More',
+      icon: <DotsGlyph size={14} color={menuIconColor} />,
+      submenu: true,
+      onPress: () => setOverlay({ kind: 'appMenuMore', anchor }),
+    });
     return items;
   };
 

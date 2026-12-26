@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore, type GhostexSettings } from '../settings/store';
 import {
-  ATTENTION_ROW_WASH, BLOCKED_CARD_WASH, VOICE_MEMORY_WASH, colorOver, destructiveButtonFills,
+  ATTENTION_ROW_WASH, BLOCKED_CARD_WASH, VOICE_MEMORY_WASH, colorOver, colorWithOpacity, destructiveButtonFills,
   GhostexPalette, mainButtonColours, mixHexColors, neutralButtonFills, primaryButtonFills,
 } from './palette';
 import {
@@ -15,6 +15,8 @@ import {
   type SidebarAppearance,
   type ThemeColourSettings,
 } from './sidebarAppearance';
+import { isKnownArtworkId } from './artworks';
+import { pagePanel } from './panelGlass';
 import { useSystemIsLight } from './setupPreview';
 import { resolveRoleCss, resolveRoleOverBase, rolesForAppearance } from './themeRoles';
 
@@ -23,10 +25,16 @@ import { resolveRoleCss, resolveRoleOverBase, rolesForAppearance } from './theme
  * Every drawer token comes from `sidebarAppearanceFor` over the resolved sidebar colour.
  */
 export type Appearance = SidebarAppearance & {
+  /** A page's own background: see-through over the artwork the navigator draws behind it (`ArtPage.tsx`), else `background`. */
+  page: string;
+  /** The cards of a page: your sent messages' fill (`panelGlass.ts`), see-through over the artwork. `card` stays solid. */
+  panel: string;
   /** The work area colour of the same appearance (chat, a theme-coloured terminal). */
   workArea: string;
   /** Text fields: one step above the page so the field edge reads. */
   input: string;
+  /** A text field or small tile on a page: `input`, see-through over the artwork. */
+  field: string;
   /** Off-state switch tracks, radio rings and slider tracks. */
   control: string;
   /** Off-state switch thumb. */
@@ -66,10 +74,11 @@ let lastResolved: { key: string; appearance: Appearance } | null = null;
  * Resolves the colour settings for one appearance into page colors.
  * Equal inputs return the same object so per-appearance style caches stay warm.
  */
-export function resolveAppearance(settings: ThemeColourSettings, light: boolean): Appearance {
+export function resolveAppearance(settings: ThemeColourSettings, light: boolean, art = false): Appearance {
   const activeRoles = rolesForAppearance(settings.themeRoles, light);
   const key = JSON.stringify([
     light,
+    art,
     settings.darkThemePreset,
     settings.lightThemePreset,
     settings.customSidebarTitlebarBackgroundTintColor,
@@ -139,12 +148,15 @@ export function resolveAppearance(settings: ThemeColourSettings, light: boolean)
   const appearance: Appearance = {
     ...sidebar,
     card,
+    page: art ? 'transparent' : sidebar.background,
+    panel: pagePanel(activeRoles, light, roleBase, card, art),
     cardActive,
     border,
     foreground,
     muted: text(baseMuted),
     workArea: areas.workArea,
     input: controlSurface ?? mixHexColors(foreground, sidebar.background, 3),
+    field: art ? colorWithOpacity(foreground, 7) : (controlSurface ?? mixHexColors(foreground, sidebar.background, 3)),
     control: mixHexColors(foreground, sidebar.background, 22),
     controlThumb: mixHexColors(foreground, sidebar.background, 75),
     light,
@@ -168,6 +180,14 @@ export function resolveAppearance(settings: ThemeColourSettings, light: boolean)
   };
   lastResolved = { key, appearance };
   return appearance;
+}
+
+/** Whether the app draws a still artwork behind its screens in this appearance. */
+export function screenArtShown(
+  settings: Pick<GhostexSettings, 'showHeaderArtworkBackdrop' | 'windowArt' | 'windowArtLight'>,
+  light: boolean,
+): boolean {
+  return settings.showHeaderArtworkBackdrop && isKnownArtworkId(light ? settings.windowArtLight : settings.windowArt);
 }
 
 /** The colour keys of the settings, for a shallow store selector (the drawer, Settings and the chat read the same). */
@@ -195,7 +215,8 @@ export function themeColourSettings(settings: GhostexSettings): ThemeColourSetti
 export function useAppearance(): Appearance {
   const theme = useSettingsStore(useShallow(({ settings }) => themeColourSettings(settings)));
   const light = useAppearanceIsLight();
-  return useMemo(() => resolveAppearance(theme, light), [theme, light]);
+  const art = useSettingsStore(({ settings }) => screenArtShown(settings, light));
+  return useMemo(() => resolveAppearance(theme, light, art), [theme, light, art]);
 }
 
 /**

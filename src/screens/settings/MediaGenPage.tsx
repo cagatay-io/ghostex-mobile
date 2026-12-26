@@ -21,6 +21,7 @@ import { NoComputerCard } from './NoComputerCard';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
 import { SettingsSection } from './SectionBoundary';
 import { Caption, LinkRow, NoticeCard, SectionHeader, SettingsGroup, SettingsScreenLayout } from './SettingsControls';
+import { GhostexUiScale } from '../../theme/palette';
 
 /** "0,25" and "$0.25" both read as 0.25; null for anything that is not an amount. */
 function dollars(text: string): number | null {
@@ -179,10 +180,10 @@ function createStyles(appearance: Appearance) {
   return StyleSheet.create({
     card: {
       padding: 14,
-      borderRadius: 12,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
       gap: 12,
     },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },

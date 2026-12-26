@@ -47,18 +47,15 @@ import { useAppearance } from '../../theme/useAppearance';
 import { useUpdateNotice } from '../../updates/updateNotice';
 import { isDemoMachine } from '../../demo/identity';
 import { useMachinesStore } from '../../machines/store';
-import { useConnectorsListed } from '../../settings/connectors';
-import { useMacPermissionsListed } from '../../settings/macPermissions';
 import { useSettingsComputer } from '../../settings/settingsComputer';
+import { useListedSettingsPages } from './listedPages';
 import {
-  SETTINGS_PAGE_GROUPS,
   SETTINGS_PAGE_ICONS,
   SETTINGS_PAGE_ORDER,
   SETTINGS_PAGES,
   settingsPageSide,
   settingsPageUsesComputer,
   type SettingsPageId,
-  type SettingsSide,
 } from './pages';
 import { NoComputerCard } from './NoComputerCard';
 import { SharedComputerButton } from './SettingsComputerButton';
@@ -122,16 +119,7 @@ export function SettingsPageList({
   onOpen: (page: SettingsPageId, focus?: SettingsSearchFocus) => void;
   onOpenScreen?: (route: 'Automations') => void;
 }) {
-  const demoOn = useMachinesStore((state) => state.machines.some((machine) => isDemoMachine(machine)));
-  const connectorsOn = useConnectorsListed();
-  const macListed = useMacPermissionsListed();
-  const groups = useMemo(() => {
-    const listed = (page: SettingsPageId) =>
-      page === 'connectors' ? connectorsOn : page === 'macPermissions' ? macListed : page === 'demo' ? demoOn : true;
-    const of = (side: SettingsSide) => SETTINGS_PAGE_GROUPS[side].map((group) => group.filter(listed));
-    return { phone: of('phone'), computer: of('computer') };
-  }, [demoOn, connectorsOn, macListed]);
-  const pages = useMemo(() => [...groups.phone, ...groups.computer].flat(), [groups]);
+  const { groups, pages } = useListedSettingsPages();
   const searching = useSettingsSearching();
   const side = useSettingsSide();
   // A found page can be on the other side: Back from it shows the list it is in.
@@ -353,7 +341,7 @@ export function SettingsColumnsFrame({
   // One tree in both layouts, so turning the phone keeps the page's state (a draft, its scroll, focus):
   // two columns add the list before the page and a title row over it, never a new parent.
   return (
-    <View style={split ? [styles.columns, { backgroundColor: appearance.background }] : styles.page}>
+    <View style={split ? [styles.columns, { backgroundColor: appearance.page }] : styles.page}>
       {columns === null || covered ? null : (
         <View style={[styles.list, { borderRightColor: appearance.border }]}>
           <ContentTitleRow
