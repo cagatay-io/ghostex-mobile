@@ -4061,5 +4061,15 @@
  "Save time": "時間の節約",
  "Risk": "リスク",
  "Save usage": "使用量の節約",
- "Do it": "実行する"
+ "Do it": "実行する",
+ "Remove {name} from all your computers?": "すべてのコンピューターから{name}を削除しますか？",
+ "It can use none of them until you approve it again.": "もう一度承認するまで、どのコンピューターも使えません。",
+ "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "このスマートフォンはすべてにアクセスできなくなります。もう一度使うには、どれか1台でコードを表示してペアリングし直してください。",
+ "{phone} is removed. Still open on: {computers}.": "{phone}を削除しました。まだ使えるコンピューター: {computers}。",
+ "{phone} is removed. Maybe still open on: {computers}.": "{phone}を削除しました。まだ使える可能性があるコンピューター: {computers}。",
+ "Maybe also on: {computers}.": "ほかに可能性があるもの: {computers}。",
+ "{name} (click Delete the key there)": "{name}（そこで「キーを削除」をクリック）",
+ "{name} (offline)": "{name}（オフライン）",
+ "{name} (update Ghostex)": "{name}（Ghostex をアップデート）",
+ "{name} (no answer yet)": "{name}（まだ応答なし）"
 }

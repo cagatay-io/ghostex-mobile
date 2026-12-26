@@ -4061,5 +4061,15 @@
  "Save time": "Экономия времени",
  "Risk": "Риск",
  "Save usage": "Экономия лимита",
- "Do it": "Сделать"
+ "Do it": "Сделать",
+ "Remove {name} from all your computers?": "Удалить {name} со всех ваших компьютеров?",
+ "It can use none of them until you approve it again.": "Он не сможет использовать ни один из них, пока вы не одобрите его снова.",
+ "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "Этот телефон потеряет доступ ко всем. Чтобы снова ими пользоваться, покажите код на одном из них и выполните сопряжение ещё раз.",
+ "{phone} is removed. Still open on: {computers}.": "{phone} удалён. Доступ ещё открыт на: {computers}.",
+ "{phone} is removed. Maybe still open on: {computers}.": "{phone} удалён. Возможно, доступ ещё открыт на: {computers}.",
+ "Maybe also on: {computers}.": "Возможно, также на: {computers}.",
+ "{name} (click Delete the key there)": "{name} (нажмите там «Удалить ключ»)",
+ "{name} (offline)": "{name} (не в сети)",
+ "{name} (update Ghostex)": "{name} (обновите Ghostex)",
+ "{name} (no answer yet)": "{name} (ответа пока нет)"
 }

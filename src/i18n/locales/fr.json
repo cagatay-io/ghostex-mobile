@@ -4058,5 +4058,15 @@
  "Save time": "Gagner du temps",
  "Risk": "Risque",
  "Save usage": "Économiser l’usage",
- "Do it": "Le faire"
+ "Do it": "Le faire",
+ "Remove {name} from all your computers?": "Retirer {name} de tous vos ordinateurs ?",
+ "It can use none of them until you approve it again.": "Il ne pourra en utiliser aucun tant que vous ne l'aurez pas approuvé de nouveau.",
+ "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "Ce téléphone perd l'accès à tous. Pour les utiliser de nouveau, affichez un code sur l'un d'eux et jumelez à nouveau.",
+ "{phone} is removed. Still open on: {computers}.": "{phone} est retiré. Encore ouvert sur : {computers}.",
+ "{phone} is removed. Maybe still open on: {computers}.": "{phone} est retiré. Peut-être encore ouvert sur : {computers}.",
+ "Maybe also on: {computers}.": "Peut-être aussi sur : {computers}.",
+ "{name} (click Delete the key there)": "{name} (cliquez là-bas sur Supprimer la clé)",
+ "{name} (offline)": "{name} (hors ligne)",
+ "{name} (update Ghostex)": "{name} (mettez Ghostex à jour)",
+ "{name} (no answer yet)": "{name} (pas encore de réponse)"
 }

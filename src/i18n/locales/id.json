@@ -4061,5 +4061,15 @@
  "Save time": "Hemat waktu",
  "Risk": "Risiko",
  "Save usage": "Hemat pemakaian",
- "Do it": "Lakukan"
+ "Do it": "Lakukan",
+ "Remove {name} from all your computers?": "Hapus {name} dari semua komputer Anda?",
+ "It can use none of them until you approve it again.": "Ponsel itu tidak dapat memakai satu pun sampai Anda menyetujuinya lagi.",
+ "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "Ponsel ini kehilangan akses ke semuanya. Untuk memakainya lagi, tampilkan kode di salah satunya dan pasangkan lagi.",
+ "{phone} is removed. Still open on: {computers}.": "{phone} sudah dihapus. Masih terbuka di: {computers}.",
+ "{phone} is removed. Maybe still open on: {computers}.": "{phone} sudah dihapus. Mungkin masih terbuka di: {computers}.",
+ "Maybe also on: {computers}.": "Mungkin juga di: {computers}.",
+ "{name} (click Delete the key there)": "{name} (klik Hapus kunci di sana)",
+ "{name} (offline)": "{name} (offline)",
+ "{name} (update Ghostex)": "{name} (perbarui Ghostex)",
+ "{name} (no answer yet)": "{name} (belum ada jawaban)"
 }

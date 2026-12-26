@@ -4061,5 +4061,15 @@
  "Save time": "Zaman kazan",
  "Risk": "Risk",
  "Save usage": "Kullanımı azalt",
- "Do it": "Yap"
+ "Do it": "Yap",
+ "Remove {name} from all your computers?": "{name} tüm bilgisayarlarınızdan kaldırılsın mı?",
+ "It can use none of them until you approve it again.": "Yeniden onaylayana kadar hiçbirini kullanamaz.",
+ "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "Bu telefon hepsine erişimini kaybeder. Yeniden kullanmak için birinde kod gösterip tekrar eşleştirin.",
+ "{phone} is removed. Still open on: {computers}.": "{phone} kaldırıldı. Hâlâ açık: {computers}.",
+ "{phone} is removed. Maybe still open on: {computers}.": "{phone} kaldırıldı. Hâlâ açık olabilir: {computers}.",
+ "Maybe also on: {computers}.": "Şunlarda da olabilir: {computers}.",
+ "{name} (click Delete the key there)": "{name} (orada Anahtarı sil'e tıklayın)",
+ "{name} (offline)": "{name} (çevrimdışı)",
+ "{name} (update Ghostex)": "{name} (Ghostex'i güncelleyin)",
+ "{name} (no answer yet)": "{name} (henüz yanıt yok)"
 }

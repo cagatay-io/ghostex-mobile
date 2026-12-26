@@ -22,13 +22,7 @@ import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link'
 import { isDemoMachine } from '../demo/identity';
 import { askMeshChange, readMesh } from '../security/meshRequests';
 import { useComputerIconsStore } from './computerIcons';
-import {
-  getDeviceApiToken,
-  setPassphrase,
-  setPublicKey,
-  setSshKey,
-  type MachineConnectionTarget,
-} from './credentials';
+import { getDeviceApiToken, setPassphrase, setPublicKey, setSshKey, type MachineConnectionTarget } from './credentials';
 import { hasDeviceKey } from './deviceKey';
 import { awaitDeviceToken } from './deviceToken';
 import { readEasyConnectAddresses, type EasyConnectAddress } from './easyConnectAddresses';
@@ -49,6 +43,8 @@ const SOON_MS = 4_000;
 /** An ask waits ten minutes for its Approve. */
 const SOON_TIMES = 160;
 const AGAIN_MS = 5 * 60 * 1000;
+/** For so long after a pairing a computer may still say what was before it. */
+const JUST_PAIRED_MS = 2 * 60 * 1000;
 /** The person answered the offer once. */
 const ANSWERED_KEY = 'groupComputers.offerAnswered.v1';
 
@@ -173,7 +169,9 @@ async function add(source: MachineConnectionTarget, computer: GroupComputer, pic
   if (reach === null) return;
   // With Tailscale there, Easy Connect as the second way waits for the person's own yes.
   const chosen =
-    picked || source.transport === 'tailcat' || (reach.tailscale === null && (await fallbackChoice(source.id)) === 'yes');
+    picked ||
+    source.transport === 'tailcat' ||
+    (reach.tailscale === null && (await fallbackChoice(source.id)) === 'yes');
   const way = wayTo(reach, chosen);
   if (way !== 'tailscale' && way !== 'easyConnect') return;
   const key = await cardSshKey();
@@ -222,13 +220,51 @@ async function keepUp(entry: GroupEntry, machine: MachineRecord, reach: Reach): 
     entry.deviceId = reach.deviceId;
   }
   // Only while the address is still the one it was added with, not one the person typed.
-  if (entry.host !== null && reach.tailscale !== null && reach.tailscale !== entry.host && machine.host === entry.host) {
+  if (
+    entry.host !== null &&
+    reach.tailscale !== null &&
+    reach.tailscale !== entry.host &&
+    machine.host === entry.host
+  ) {
     const { name, username, savePassword, transport } = machine;
+    // Only that computer itself gives the new address a token.
+    await awaitDeviceToken(machine.id, reach.deviceId);
+    chatMachineLink(machine).forgetEndpoint();
     const changed = await useMachinesStore
       .getState()
-      .updateMachine(machine.id, { name, username, savePassword, transport, host: reach.tailscale, port: reach.sshPort });
+      .updateMachine(machine.id, {
+        name,
+        username,
+        savePassword,
+        transport,
+        host: reach.tailscale,
+        port: reach.sshPort,
+      });
     if (changed.ok) entry.host = reach.tailscale;
   }
+}
+
+/**
+ * `own` was paired with this phone by itself. That computer knows the phone through the others now, so the pairing is
+ * over there: the phone was taken out since and let in again.
+ */
+async function takeOver(own: MachineRecord, { serverId, reach }: GroupComputer): Promise<void> {
+  if (reach === null || own.deviceId === undefined || own.deviceId === reach.deviceId) return;
+  if (Date.now() - Date.parse(own.pairedAt ?? '') < JUST_PAIRED_MS) return;
+  // One that signs in with a key or password of the person's own keeps it.
+  if (own.gxserverPort !== undefined && own.username === reach.user) {
+    const key = await cardSshKey();
+    await Promise.all([
+      setSshKey(own.id, key.privateKey),
+      setPublicKey(own.id, key.publicKey),
+      setPassphrase(own.id, ''),
+    ]);
+    const host = own.host === reach.tailscale ? reach.tailscale : null;
+    (await groupEntries()).set(serverId, { machineId: own.id, deviceId: reach.deviceId, host, toldBy: [] });
+  }
+  await awaitDeviceToken(own.id, reach.deviceId);
+  chatMachineLink(own).forgetEndpoint();
+  logAppEvent(`Your computers: ${own.id} goes on with the approval for all`);
 }
 
 /** One at a time, so two computers that name a third one add it once. */
@@ -255,8 +291,10 @@ async function followNow(source: MachineConnectionTarget, view: GroupView): Prom
     } else if (entry !== undefined && entry.deviceId === reach.deviceId) {
       // Taken off this phone by the person.
       entry.removed = true;
-    } else if (machineOfServer(serverId) === undefined) {
-      await add(source, computer, false);
+    } else {
+      const own = machineOfServer(serverId);
+      if (own === undefined) await add(source, computer, false);
+      else await takeOver(own, computer);
     }
     const told = entries.get(serverId);
     if (told !== undefined && !told.toldBy.includes(view.serverId)) told.toldBy.push(view.serverId);
@@ -312,7 +350,9 @@ export function checkGroup(machine: MachineConnectionTarget): Promise<GroupView 
   if (running !== undefined) return running;
   const check = checkNow(machine)
     .catch((error: unknown) => {
-      logAppEvent(`Your computers: ${machine.id} was not read: ${error instanceof Error ? error.message : String(error)}`);
+      logAppEvent(
+        `Your computers: ${machine.id} was not read: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return null;
     })
     .finally(() => checking.delete(machine.id));
@@ -441,7 +481,10 @@ export function installGroupComputers(): void {
   onPhonePaired((machineId) => {
     justPaired.add(machineId);
     const machine = saved(machineId);
-    if (machine !== undefined) void chatMachineLink(machine).route().catch(() => undefined);
+    if (machine !== undefined)
+      void chatMachineLink(machine)
+        .route()
+        .catch(() => undefined);
   });
   onChatLinkHandshake((target, capabilities) => {
     if (!capabilities.includes(CAPABILITY)) return;

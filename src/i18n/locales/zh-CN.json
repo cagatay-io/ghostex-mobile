@@ -4061,5 +4061,15 @@
  "Save time": "节省时间",
  "Risk": "风险",
  "Save usage": "节省用量",
- "Do it": "执行"
+ "Do it": "执行",
+ "Remove {name} from all your computers?": "从你的所有电脑中移除 {name}？",
+ "It can use none of them until you approve it again.": "在你再次批准之前，它无法使用其中任何一台。",
+ "This phone loses its access to all of them. To use them again, show a code on one of them and pair again.": "此手机将失去对所有这些电脑的访问权限。要再次使用，请在其中一台上显示代码并重新配对。",
+ "{phone} is removed. Still open on: {computers}.": "{phone} 已移除。仍可访问：{computers}。",
+ "{phone} is removed. Maybe still open on: {computers}.": "{phone} 已移除。可能仍可访问：{computers}。",
+ "Maybe also on: {computers}.": "可能还有：{computers}。",
+ "{name} (click Delete the key there)": "{name}（请在那里点击“删除密钥”）",
+ "{name} (offline)": "{name}（离线）",
+ "{name} (update Ghostex)": "{name}（请更新 Ghostex）",
+ "{name} (no answer yet)": "{name}（尚无响应）"
 }
