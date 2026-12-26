@@ -501,7 +501,7 @@ export function PillsStrip({
  * User, of the line under the pills ("Coordinator · you talk to it, it hands the work to threads" and its ⓘ): "please remove this line, make hovering over the coordinator pill say what it does instead". A phone has no hover, so holding the pill says it. Supersedes the 2026-12-08 line (Coordinator start card options, Q2 "A"); the hidden first line (`FIRST_LINE`) is still sent and not shown. SEE-ALSO: apps/desktop/src/app/native_chat/pills_strip.rs.
  */
 const DRAFT_COORDINATOR_SAYS =
-  'You talk to one agent. It hands the work to threads and reports back.\n\nNeeds a very good model, e.g. Opus 5.6 at high or xhigh.';
+  'You talk to one agent, it hands the work to threads.\n\nNeeds a very good model, e.g. Opus 5.6 at high or xhigh.';
 
 /**
  * The new-chat "No project" and "Coordinator" toggle pills at the strip's left end, matching the
