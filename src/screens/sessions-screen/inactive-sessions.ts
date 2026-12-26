@@ -33,14 +33,11 @@ export function hasBusyThreads(session: GhostexSession, all: readonly GhostexSes
         thread.leadProjectId === opener.projectId &&
         thread.leadSessionId === opener.sessionId;
       if ((!isThread && !isSubworker) || openers.includes(thread)) continue;
-      // Of the sleeping rows only a coordinator's still counts what waits on the user.
-      if (hasQuestion(thread.pendingQuestionCount, thread.awaitingAnswer)) return true;
+      // Of the sleeping rows only a coordinator's still counts what waits on the user, and any still shows what only the user may allow.
+      if (hasQuestion(thread.pendingQuestionCount, thread.awaitingAnswer) || thread.awaitingApproval) return true;
       if (
         thread.status === 'running' &&
-        (displayStatus(thread) === 'working' ||
-          thread.awaitingApproval ||
-          hasBackgroundWork(thread) ||
-          isBusyState(thread.coordinatorThreadState))
+        (displayStatus(thread) === 'working' || hasBackgroundWork(thread) || isBusyState(thread.coordinatorThreadState))
       ) {
         return true;
       }
