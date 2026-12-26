@@ -4069,5 +4069,7 @@
  "{name} (click Delete the key there)": "{name} (cliquez là-bas sur Supprimer la clé)",
  "{name} (offline)": "{name} (hors ligne)",
  "{name} (update Ghostex)": "{name} (mettez Ghostex à jour)",
- "{name} (no answer yet)": "{name} (pas encore de réponse)"
+ "{name} (no answer yet)": "{name} (pas encore de réponse)",
+ "Its own SSH login stays.": "Sa propre connexion SSH reste.",
+ "{name} (remove it there too)": "{name} (retirez-le là aussi)"
 }

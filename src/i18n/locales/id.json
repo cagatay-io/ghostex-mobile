@@ -4072,5 +4072,7 @@
  "{name} (click Delete the key there)": "{name} (klik Hapus kunci di sana)",
  "{name} (offline)": "{name} (offline)",
  "{name} (update Ghostex)": "{name} (perbarui Ghostex)",
- "{name} (no answer yet)": "{name} (belum ada jawaban)"
+ "{name} (no answer yet)": "{name} (belum ada jawaban)",
+ "Its own SSH login stays.": "Login SSH miliknya sendiri tetap ada.",
+ "{name} (remove it there too)": "{name} (hapus juga di sana)"
 }

@@ -30,7 +30,7 @@ const RPC_TIMEOUT_MS = 15_000;
 /** Removing can wait on a Windows administrator prompt on the computer. */
 const REMOVE_TIMEOUT_MS = 180_000;
 
-type ListedDevice = { id: string; name: string; legacy: boolean; outEverywhere: boolean };
+type ListedDevice = { id: string; name: string; legacy: boolean; outEverywhere: boolean; overSsh: boolean };
 type PendingDevice = { id: string; name: string; pin?: string; words: string[]; approvalId: string; phone: boolean };
 /** A phone that was removed, and the computers it can still use. `sure`: the computer said so itself. */
 type StillOpen = { phone: string; at: { name: string; why: string; sure: boolean }[] };
@@ -50,6 +50,7 @@ export function readPairedDevicesList(result: unknown): PairedDevicesList | null
             name: device.name,
             legacy: device.status === 'legacy',
             outEverywhere: device.outEverywhere === true,
+            overSsh: device.overSsh === true,
           },
         ]
       : [],
@@ -87,7 +88,7 @@ function stillOpenLine({ phone, at }: StillOpen): string | null {
     at
       .filter((one) => one.sure === sure)
       .map(({ name, why }) => {
-        if (why === 'click' || why === 'offline' || why === 'update') return copy.openWhy[why](name);
+        if (why === 'click' || why === 'offline' || why === 'update' || why === 'there') return copy.openWhy[why](name);
         return copy.openWhy.soon(name);
       })
       .join(', ');
@@ -173,7 +174,8 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
     if (device.outEverywhere) {
       confirm.disarm();
       const detail = self ? copy.removeSelfFromAllDetail : copy.removeFromAllDetail;
-      showAlert(copy.removeFromAllTitle(shown), detail, [
+      const all = device.overSsh ? `${detail} ${copy.ownSshStays}` : detail;
+      showAlert(copy.removeFromAllTitle(shown), all, [
         { text: copy.cancel, style: 'cancel' },
         { text: copy.remove, style: 'destructive', onPress: () => void remove(device.id) },
       ]);

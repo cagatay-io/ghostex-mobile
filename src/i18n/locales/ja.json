@@ -4072,5 +4072,7 @@
  "{name} (click Delete the key there)": "{name}（そこで「キーを削除」をクリック）",
  "{name} (offline)": "{name}（オフライン）",
  "{name} (update Ghostex)": "{name}（Ghostex をアップデート）",
- "{name} (no answer yet)": "{name}（まだ応答なし）"
+ "{name} (no answer yet)": "{name}（まだ応答なし）",
+ "Its own SSH login stays.": "そのスマートフォン自身の SSH ログインは残ります。",
+ "{name} (remove it there too)": "{name}（そちらでも削除してください）"
 }

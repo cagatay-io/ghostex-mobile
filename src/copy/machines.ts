@@ -387,6 +387,8 @@ export const EditMachineCopy = localized({
     removeFromAllDetail: 'It can use none of them until you approve it again.',
     removeSelfFromAllDetail:
       'This phone loses its access to all of them. To use them again, show a code on one of them and pair again.',
+    /** Of a phone that signs in over SSH by itself. */
+    ownSshStays: 'Its own SSH login stays.',
     /** Where a phone that was removed can still get in: the desktop's words (settings_modal/tabs/remote/model.rs). */
     stillOpen: (phone: string, computers: string) =>
       t('{phone} is removed. Still open on: {computers}.')
@@ -401,6 +403,7 @@ export const EditMachineCopy = localized({
       click: (name: string) => t('{name} (click Delete the key there)').replace('{name}', () => name),
       offline: (name: string) => t('{name} (offline)').replace('{name}', () => name),
       update: (name: string) => t('{name} (update Ghostex)').replace('{name}', () => name),
+      there: (name: string) => t('{name} (remove it there too)').replace('{name}', () => name),
       soon: (name: string) => t('{name} (no answer yet)').replace('{name}', () => name),
     },
     removeFailed: "Couldn't remove the device",

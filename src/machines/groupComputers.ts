@@ -22,9 +22,21 @@ import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link'
 import { isDemoMachine } from '../demo/identity';
 import { askMeshChange, readMesh } from '../security/meshRequests';
 import { useComputerIconsStore } from './computerIcons';
-import { getDeviceApiToken, setPassphrase, setPublicKey, setSshKey, type MachineConnectionTarget } from './credentials';
+import {
+  getDeviceApiToken,
+  getDeviceTokenExpiresAt,
+  getPassphrase,
+  getPublicKey,
+  getSshKey,
+  setDeviceApiToken,
+  setDeviceTokenExpiresAt,
+  setPassphrase,
+  setPublicKey,
+  setSshKey,
+  type MachineConnectionTarget,
+} from './credentials';
 import { hasDeviceKey } from './deviceKey';
-import { awaitDeviceToken } from './deviceToken';
+import { awaitDeviceToken, hasDeviceToken } from './deviceToken';
 import { readEasyConnectAddresses, type EasyConnectAddress } from './easyConnectAddresses';
 import { saveEasyConnectAddresses } from './easyConnectDial';
 import { fallbackChoice, saveEasyConnectRoute } from './easyConnectRoute';
@@ -209,14 +221,60 @@ async function add(source: MachineConnectionTarget, computer: GroupComputer, pic
   logAppEvent(`Your computers: ${id} was added over ${way === 'tailscale' ? 'Tailscale' : 'Easy Connect'}`);
 }
 
-/** Keeps a computer that was added before as `reach` says it is now. */
-async function keepUp(entry: GroupEntry, machine: MachineRecord, reach: Reach): Promise<void> {
-  // Let in again since, or its token was refused.
-  if (machine.deviceId !== reach.deviceId || !(await getDeviceApiToken(machine.id))) {
+/**
+ * Goes on with `machine` as `deviceId`, after `change`, once that computer itself gave this phone a token for it. What
+ * another computer said is no reason to lose the way there: without that token everything is put back.
+ */
+async function goOn(
+  machine: MachineRecord,
+  deviceId: string,
+  change: { key: boolean; make?: () => Promise<boolean>; undo?: () => Promise<unknown> },
+): Promise<boolean> {
+  const { id } = machine;
+  const [token, expires, privateKey, publicKey, passphrase] = await Promise.all([
+    getDeviceApiToken(id),
+    getDeviceTokenExpiresAt(id),
+    getSshKey(id),
+    getPublicKey(id),
+    getPassphrase(id),
+  ]);
+  const setKey = (own: { privateKey: string; publicKey: string }, phrase: string): Promise<unknown> =>
+    Promise.all([setSshKey(id, own.privateKey), setPublicKey(id, own.publicKey), setPassphrase(id, phrase)]);
+  if (change.key) await setKey(await cardSshKey(), '');
+  await awaitDeviceToken(id, deviceId);
+  let given = false;
+  try {
+    if ((await change.make?.()) !== false) {
+      const link = chatMachineLink(saved(id) ?? machine);
+      link.forgetEndpoint();
+      await link.route();
+      given = await hasDeviceToken(id);
+    }
+  } finally {
+    // Removed from this phone meanwhile: nothing goes back.
+    if (!given && saved(id) !== undefined) {
+      await change.undo?.();
+      if (change.key) await setKey({ privateKey: privateKey ?? '', publicKey: publicKey ?? '' }, passphrase ?? '');
+      await Promise.all([setDeviceApiToken(id, token ?? ''), setDeviceTokenExpiresAt(id, expires ?? '')]);
+      useMachinesStore.getState().setMachineDeviceId(id, machine.deviceId);
+      chatMachineLink(saved(id) ?? machine).forgetEndpoint();
+    }
+  }
+  return given;
+}
+
+/** Keeps a computer that was added before as `computer` says it is now. */
+async function keepUp(entry: GroupEntry, machine: MachineRecord, { online }: GroupComputer, reach: Reach) {
+  // Its token was refused, so there is nothing to lose.
+  if (!(await getDeviceApiToken(machine.id))) {
     const key = await cardSshKey();
     await Promise.all([setSshKey(machine.id, key.privateKey), setPublicKey(machine.id, key.publicKey)]);
     await awaitDeviceToken(machine.id, reach.deviceId);
     chatMachineLink(machine).forgetEndpoint();
+    entry.deviceId = reach.deviceId;
+  } else if (machine.deviceId !== reach.deviceId) {
+    // Let in again since.
+    if (!online || !(await goOn(machine, reach.deviceId, { key: true }))) return;
     entry.deviceId = reach.deviceId;
   }
   // Only while the address is still the one it was added with, not one the person typed.
@@ -226,21 +284,20 @@ async function keepUp(entry: GroupEntry, machine: MachineRecord, reach: Reach): 
     reach.tailscale !== entry.host &&
     machine.host === entry.host
   ) {
-    const { name, username, savePassword, transport } = machine;
-    // Only that computer itself gives the new address a token.
-    await awaitDeviceToken(machine.id, reach.deviceId);
-    chatMachineLink(machine).forgetEndpoint();
-    const changed = await useMachinesStore
-      .getState()
-      .updateMachine(machine.id, {
-        name,
-        username,
-        savePassword,
-        transport,
-        host: reach.tailscale,
-        port: reach.sshPort,
-      });
-    if (changed.ok) entry.host = reach.tailscale;
+    const { name, username, savePassword, transport, port } = machine;
+    const move = async (to: string, toPort: number): Promise<boolean> => {
+      const at = { name, username, savePassword, transport, host: to, port: toPort };
+      return (await useMachinesStore.getState().updateMachine(machine.id, at)).ok;
+    };
+    const [before, after] = [entry.host, reach.tailscale];
+    const moved =
+      online &&
+      (await goOn(machine, reach.deviceId, {
+        key: false,
+        make: () => move(after, reach.sshPort),
+        undo: () => move(before, port),
+      }));
+    if (moved) entry.host = after;
   }
 }
 
@@ -248,22 +305,16 @@ async function keepUp(entry: GroupEntry, machine: MachineRecord, reach: Reach): 
  * `own` was paired with this phone by itself. That computer knows the phone through the others now, so the pairing is
  * over there: the phone was taken out since and let in again.
  */
-async function takeOver(own: MachineRecord, { serverId, reach }: GroupComputer): Promise<void> {
-  if (reach === null || own.deviceId === undefined || own.deviceId === reach.deviceId) return;
+async function takeOver(own: MachineRecord, { serverId, online, reach }: GroupComputer): Promise<void> {
+  if (reach === null || !online || own.deviceId === undefined || own.deviceId === reach.deviceId) return;
   if (Date.now() - Date.parse(own.pairedAt ?? '') < JUST_PAIRED_MS) return;
   // One that signs in with a key or password of the person's own keeps it.
-  if (own.gxserverPort !== undefined && own.username === reach.user) {
-    const key = await cardSshKey();
-    await Promise.all([
-      setSshKey(own.id, key.privateKey),
-      setPublicKey(own.id, key.publicKey),
-      setPassphrase(own.id, ''),
-    ]);
+  const key = own.gxserverPort !== undefined && own.username === reach.user;
+  if (!(await goOn(own, reach.deviceId, { key }))) return;
+  if (key) {
     const host = own.host === reach.tailscale ? reach.tailscale : null;
     (await groupEntries()).set(serverId, { machineId: own.id, deviceId: reach.deviceId, host, toldBy: [] });
   }
-  await awaitDeviceToken(own.id, reach.deviceId);
-  chatMachineLink(own).forgetEndpoint();
   logAppEvent(`Your computers: ${own.id} goes on with the approval for all`);
 }
 
@@ -287,7 +338,7 @@ async function followNow(source: MachineConnectionTarget, view: GroupView): Prom
     const entry = entries.get(serverId);
     const machine = entry === undefined ? undefined : saved(entry.machineId);
     if (entry !== undefined && machine !== undefined) {
-      await keepUp(entry, machine, reach);
+      await keepUp(entry, machine, computer, reach);
     } else if (entry !== undefined && entry.deviceId === reach.deviceId) {
       // Taken off this phone by the person.
       entry.removed = true;

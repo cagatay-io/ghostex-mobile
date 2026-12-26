@@ -4070,5 +4070,7 @@
  "{name} (click Delete the key there)": "{name} (dort auf „Schlüssel löschen“ klicken)",
  "{name} (offline)": "{name} (offline)",
  "{name} (update Ghostex)": "{name} (Ghostex aktualisieren)",
- "{name} (no answer yet)": "{name} (noch keine Antwort)"
+ "{name} (no answer yet)": "{name} (noch keine Antwort)",
+ "Its own SSH login stays.": "Seine eigene SSH-Anmeldung bleibt.",
+ "{name} (remove it there too)": "{name} (auch dort entfernen)"
 }

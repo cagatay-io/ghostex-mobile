@@ -9,12 +9,7 @@
  */
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
-import {
-  getDeviceApiToken,
-  getDeviceTokenExpiresAt,
-  setDeviceApiToken,
-  setDeviceTokenExpiresAt,
-} from './credentials';
+import { getDeviceApiToken, getDeviceTokenExpiresAt, setDeviceApiToken, setDeviceTokenExpiresAt } from './credentials';
 import { deviceKeySign, hasDeviceKey } from './deviceKey';
 import { deviceTokenNeedsRenewal } from './deviceTokenModel';
 import { deviceTokenRenewPayload } from './pairingWords';
@@ -39,6 +34,12 @@ function readExpiry(text: string | null): number | null {
 export async function awaitDeviceToken(machineId: string, deviceId: string): Promise<void> {
   await Promise.all([setDeviceApiToken(machineId, NO_TOKEN_YET), setDeviceTokenExpiresAt(machineId, '0')]);
   useMachinesStore.getState().setMachineDeviceId(machineId, deviceId);
+}
+
+/** Whether the computer `machineId` gave this phone a token since {@link awaitDeviceToken}. */
+export async function hasDeviceToken(machineId: string): Promise<boolean> {
+  const token = await getDeviceApiToken(machineId);
+  return Boolean(token) && token !== NO_TOKEN_YET;
 }
 
 /**
