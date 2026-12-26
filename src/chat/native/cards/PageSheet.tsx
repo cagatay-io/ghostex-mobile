@@ -1027,6 +1027,7 @@ export function PageSheet({
               theme: pageTheme,
               askForChanges: canAskForChanges && !askInPage,
               answer,
+              reload: true,
             }),
           )}
           onTheme={(theme) => {
@@ -1038,6 +1039,7 @@ export function PageSheet({
               'window.__ghostexKit&&window.__ghostexKit.openChangeBox&&window.__ghostexKit.openChangeBox();true;',
             );
           }}
+          onReload={() => webviewRef.current?.injectJavaScript(RELOAD_SCRIPT)}
           onDismissed={close}
           // Its computer says where the answer is a moment later.
           onAnswerMoved={() => setTimeout(() => setSourceCheckEpoch((epoch) => epoch + 1), ANSWER_MOVES_MS)}
