@@ -603,7 +603,8 @@ export class InboxRun {
   /** A Live page was sent, or a change to it was asked for: it goes at once and has no Undo. */
   pageSent(pageId: string): void {
     const on = this.currentKeys();
-    const before = this.before([]);
+    // With the item itself, so its notice goes when the answer is taken back (`restore`).
+    const before = this.before(this.entries.filter((entry) => on.includes(entry.key)));
     let here: string | null = null;
     for (const entry of this.entries) {
       if (entry.item.page?.id !== pageId || !canOpen(entry)) continue;

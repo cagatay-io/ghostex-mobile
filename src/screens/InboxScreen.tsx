@@ -44,9 +44,9 @@ import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
   canClearFinished,
   clearFinished,
-  dismissSuggestions,
   removeAnswers,
   sectionActions,
+  suggestionActions,
   type SectionAction,
 } from '../inbox/clearAll';
 import {
@@ -111,6 +111,7 @@ const PAGE_ICONS: Partial<Record<string, GlyphName>> = {
 type Menu =
   | { kind: 'projects'; frame: MenuAnchor }
   | { kind: 'all'; frame: MenuAnchor }
+  | { kind: 'suggestions'; frame: MenuAnchor }
   | { kind: 'project'; project: InboxProject; frame: MenuAnchor }
   | { kind: 'item'; project: InboxProject; item: InboxItem; frame: MenuAnchor };
 
@@ -409,6 +410,7 @@ export default function InboxScreen({ navigation }: Props) {
         ...(note === undefined ? [] : [{ kind: 'note', key: `${key}-note`, label: note } as const]),
       ]);
     if (menu.kind === 'all') return doing(sectionActions(inbox.shown));
+    if (menu.kind === 'suggestions') return doing(suggestionActions(inbox.shown));
     if (menu.kind === 'projects') {
       return inbox.projects.map((project): ContextMenuItem => ({
         kind: 'item',
@@ -422,7 +424,7 @@ export default function InboxScreen({ navigation }: Props) {
     }
     if (menu.kind === 'project') {
       const project = inbox.shown.find((shown) => shown.key === menu.project.key);
-      // Its Finished line has Clear all itself, unless it is folded away with the project.
+      // Its Finished line has the two check marks, unless it is folded away with the project.
       const actions = (project === undefined ? [] : sectionActions([project])).filter(
         ({ key }) => key !== 'clear-finished' || flipped.has(menu.project.key),
       );
@@ -536,7 +538,9 @@ export default function InboxScreen({ navigation }: Props) {
       ? InboxCopy.projects
       : menu.kind === 'all'
         ? InboxCopy.title
-        : masked(menu.kind === 'project' ? menu.project.name : menu.item.title);
+        : menu.kind === 'suggestions'
+          ? InboxCopy.suggestions
+          : masked(menu.kind === 'project' ? menu.project.name : menu.item.title);
   const menuSubtitle = menu?.kind === 'item' && menu.item.from.length > 0 ? masked(menu.item.from) : undefined;
 
   const age = (at: number | null): string => (at === null ? '' : ageLabel(now, at));
@@ -567,14 +571,16 @@ export default function InboxScreen({ navigation }: Props) {
             ) : entry.folded ? (
               <Text style={[styles.age, { color: muted }]}>{entry.count}</Text>
             ) : null}
-            {urgent ? null : (
-              <View style={[styles.atEnd, styles.wordsAtEnd]}>
-                <SmallButton
-                  label={InboxCopy.dismissSuggestions}
+            {urgent || suggestionActions(inbox.shown).length === 0 ? null : (
+              <View style={styles.atEnd}>
+                <IconButton
+                  label={InboxCopy.suggestionActions}
                   appearance={appearance}
-                  testID="inbox-suggestions-read"
-                  onPress={() => dismissSuggestions(inbox.shown)}
-                />
+                  testID="inbox-suggestions-more"
+                  onPress={(frame) => setMenu({ kind: 'suggestions', frame })}
+                >
+                  <DotsGlyph size={18} color={muted} />
+                </IconButton>
               </View>
             )}
           </Pressable>
@@ -728,12 +734,14 @@ export default function InboxScreen({ navigation }: Props) {
                   <Glyph name="player-play" size={15} color={muted} />
                 </IconButton>
                 {canClearFinished([entry.finished]) ? (
-                  <SmallButton
+                  <IconButton
                     label={InboxCopy.clearAll}
                     appearance={appearance}
                     testID="inbox-finished-clear"
                     onPress={() => entry.finished !== null && clearFinished([entry.finished])}
-                  />
+                  >
+                    <Glyph name="checks" size={18} color={muted} />
+                  </IconButton>
                 ) : null}
               </View>
             ) : null}
@@ -947,8 +955,6 @@ const styles = StyleSheet.create({
   heading: { paddingRight: 0 },
   /** What a heading does, at its right end. */
   atEnd: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 },
-  /** A button with words ends where the rows' ages do. */
-  wordsAtEnd: { marginRight: 8 },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   savedButtons: { flexDirection: 'row', marginRight: -8 },
   onlyFinished: {

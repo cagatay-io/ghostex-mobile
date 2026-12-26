@@ -12,6 +12,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CatchUpBackdrop, DeckPageCard } from '../../chat/native/cards';
+import { forAgentsRow } from '../../chat/native/cards/InboxStatuses';
 import { askColor } from '../../chat/native/cards/askCard';
 import { CardMoreMenu } from '../../chat/native/cards/CardMoreMenu';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
@@ -291,12 +292,16 @@ function Item({
   const { item } = entry;
   const skippable = run.canSkip();
   const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone || run.looking() }) : [];
+  const [agentsOf, setAgentsOf] = useState<string | null>(null);
+  const agentsShown = agentsOf === entry.key;
   const rows: MenuRow[] = [
     ...own.map(({ action, label }) =>
       action === null
         ? { heading: true, label }
         : { label, iconPath: ICONS[action] ?? 'titlebar/check.svg', command: commandOf(action) },
     ),
+    // Not in the item's own `menu`, where a phone from before it would draw a row that does nothing.
+    ...(single && item.forAgents.length > 0 ? [{ ...forAgentsRow(agentsShown), command: commandOf('forAgents') }] : []),
     ...(skippable !== null
       ? [
           ...(own.length > 0 ? [{ separator: true }] : []),
@@ -315,6 +320,7 @@ function Item({
     else if (op === 'openChat' || op === 'showInChat') openChat(run, entry, !item.finished);
     else if (op === 'copyReference') void Clipboard.setStringAsync(item.reference);
     else if (op === 'copyCommand') void Clipboard.setStringAsync(item.copies);
+    else if (op === 'forAgents') setAgentsOf(agentsShown ? null : entry.key);
     else if (op === 'skip' && skippable !== null) onSkip(skippable.key);
   };
 
@@ -362,6 +368,7 @@ function Item({
       tools={<CardMoreMenu rows={rows} dispatch={(command) => runRow(command)} color={appearance.foreground} />}
       nowMs={nowMs}
       masked={masked}
+      forAgents={single && agentsShown}
     />
   );
 }
@@ -386,8 +393,9 @@ function Top({
   const { foreground, muted } = appearance;
   const project = step === null ? undefined : run.project(step.entries[0]?.project ?? '');
   const place = run.place();
-  const button = (name: GlyphName, label: string, press: () => void) => (
+  const button = (name: GlyphName, label: string, press: () => void, testID?: string) => (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={press}
@@ -415,19 +423,7 @@ function Top({
             {InboxCopy.place(place.at, place.of)}
           </Text>
         ) : null}
-        {run.clearable().length > 1 ? (
-          <Pressable
-            accessibilityRole="button"
-            testID="inbox-run-clear"
-            onPress={onClear}
-            style={({ pressed }) => [
-              styles.clear,
-              { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
-            ]}
-          >
-            <Text style={[styles.clearText, { color: foreground }]}>{InboxCopy.clearAll}</Text>
-          </Pressable>
-        ) : null}
+        {run.clearable().length > 1 ? button('checks', InboxCopy.clearAll, onClear, 'inbox-run-clear') : null}
         {step !== null ? button('list', InboxCopy.showList, onList) : null}
       </View>
       <View style={[styles.progress, { backgroundColor: appearance.border }]}>
@@ -494,8 +490,6 @@ const styles = StyleSheet.create({
   heading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   place: { fontSize: 13, fontVariant: ['tabular-nums'], paddingHorizontal: 6 },
-  clear: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 13, borderRadius: GhostexRadii.card },
-  clearText: { fontSize: 14, fontWeight: '500' },
   progress: { height: 2 },
   waits: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 6 },
   end: { alignItems: 'center', gap: 8, paddingVertical: 18 },

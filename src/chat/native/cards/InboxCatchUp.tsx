@@ -33,7 +33,8 @@ import { Animated, PanResponder, Platform, Pressable, ScrollView, Text, useWindo
 
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
-import { ChatButton } from './primitives';
+import { InboxCopy } from '../../../copy';
+import { ClearButton } from './InboxPings';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -43,7 +44,8 @@ import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import {
   StatusActionButton,
   StatusAvailabilityPill,
-  StatusDetailsFold,
+  ForAgentsBox,
+  ForAgentsMenu,
   statusRowInFinished,
   StatusRowMark,
   WhatToCheck,
@@ -162,8 +164,7 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
     else open();
   };
   const [size, setSize] = useState<SheetSize | null>(null);
-  const page = obj(obj(obj(value?.card)?.open)?.page);
-  const pageReadAll = value !== null && phase === 'status' && page !== null ? readAllOf(value) : null;
+  const clearAll = value !== null && phase === 'status' ? clearAllOf(value) : null;
   return (
     <Sheet
       visible={visible}
@@ -177,12 +178,11 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
       title={str(value, 'title') || 'Catch up'}
       subtitle={str(value, 'counts')}
       accessory={
-        // A page's card fills the sheet, so its button is up here instead of under it.
-        pageReadAll !== null ? (
-          <ChatButton
-            label={str(pageReadAll, 'label')}
-            icon="checks"
-            onPress={() => dispatch(pageReadAll.command as never)}
+        clearAll !== null ? (
+          <ClearButton
+            label={InboxCopy.clearAll}
+            testID="inbox-catch-up-clear"
+            onPress={() => dispatch(clearAll as never)}
           />
         ) : undefined
       }
@@ -283,7 +283,7 @@ function CatchUpBody({
 }
 
 /** A card's first line, as on the desktop: its mark, how it stands, who it is from, and when. */
-function CardTop({ row, from, age }: { row: JsonRecord; from: string; age: string }) {
+function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age: string; more?: ReactNode }) {
   const styles = useStyles();
   const status = str(row, 'kind') === 'status';
   const availability = str(row, 'availability');
@@ -311,6 +311,7 @@ function CardTop({ row, from, age }: { row: JsonRecord; from: string; age: strin
         )}
       </View>
       <Text style={styles.muted}>{age}</Text>
+      {more}
     </View>
     {under ? <Text style={styles.muted}>{from}</Text> : null}
     </>
@@ -547,9 +548,9 @@ function replyButton(row: JsonRecord | null, onReply: (reply: JsonRecord) => voi
 /**
  * What a ping or a to-do style status that is not a page says, as its floating card says it
  * (desktop dock_row_card.rs, the phone's Inbox sheet): its whole description, who it is for,
- * the Details fold and its link.
+ * its text for agents once picked in the ⋯ (`forAgents`), and its link.
  */
-function RowContent({ row, dispatch }: { row: JsonRecord; dispatch: Dispatch }) {
+function RowContent({ row, dispatch, forAgents = false }: { row: JsonRecord; dispatch: Dispatch; forAgents?: boolean }) {
   const P = useTranscriptTheme();
   const title = str(row, 'title');
   const body = str(row, 'body');
@@ -565,13 +566,7 @@ function RowContent({ row, dispatch }: { row: JsonRecord; dispatch: Dispatch }) 
         />
       ) : null}
       <WhatToCheck row={row} dispatch={dispatch} />
-      <StatusDetailsFold
-        rowKey={str(row, 'key')}
-        details={str(row, 'detailsBody')}
-        realDetails={str(row, 'realDetailsBody') || undefined}
-        title={title}
-        dispatch={dispatch}
-      />
+      {forAgents ? <ForAgentsBox row={row} dispatch={dispatch} /> : null}
       {obj(row.statusAction) !== null ? (
         <StatusActionButton action={obj(row.statusAction)} dispatch={dispatch} />
       ) : null}
@@ -645,16 +640,13 @@ function itemsLeft(value: JsonRecord): number {
     .filter((item) => str(obj(item), 'state') === 'left').length;
 }
 
-/** The desktop's double check over its list's section this status is in, which the phone does not draw. */
-function readAllOf(value: JsonRecord): JsonRecord | null {
-  const review = obj(obj(value.card)?.review) !== null;
-  return (
-    arr(obj(value.listView)?.sections)
-      .map(obj)
-      .filter((section) => (str(section, 'id') === 'review') === review)
-      .map((section) => obj(section?.readAll))
-      .find((found) => obj(found?.command) !== null) ?? null
-  );
+/** What clears everything finished, while the run is at a finished item. Approve all is only in the Inbox's Review ⋯. */
+function clearAllOf(value: JsonRecord): JsonRecord | null {
+  if (obj(obj(value.card)?.review) !== null) return null;
+  const finished = arr(obj(value.listView)?.sections)
+    .map(obj)
+    .find((section) => str(section, 'id') === 'finished');
+  return obj(obj(finished?.readAll)?.command);
 }
 
 /** A status that is not a page: who sent it and when, its title and text; swipe right to read, left for later. */
@@ -663,12 +655,12 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
   const card = obj(value.card) ?? {};
   const read = obj(card.read);
   const later = obj(card.later);
-  const readAll = readAllOf(value);
   const tx = useRef(new Animated.Value(0)).current;
   const actions = useRef({ read, later });
   actions.current = { read, later };
   // What its floating card says.
   const note = isTrue(card, 'note') ? obj(card.row) : null;
+  const [agentsShown, setAgentsShown] = useState(false);
   const pageId = str(card, 'id') || str(card, 'pageId');
   useEffect(() => {
     tx.setValue(0);
@@ -703,19 +695,15 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
             row={note ?? card}
             from={[str(card, 'from') || str(card, 'thread'), str(card, 'place')].filter((part) => part.length > 0).join(' · ')}
             age={str(card, 'sent')}
+            more={<ForAgentsMenu row={note} shown={agentsShown} onToggle={() => setAgentsShown((was) => !was)} />}
           />
           <Text style={styles.askTitle}>{str(card, 'title')}</Text>
           <GoneNotice gone={obj(card.gone)} dispatch={dispatch} />
-          {note !== null ? <RowContent row={note} dispatch={dispatch} /> : null}
+          {note !== null ? <RowContent row={note} dispatch={dispatch} forAgents={agentsShown} /> : null}
           <Why why={obj(card.why)} />
         </DeckCard>
       </Animated.View>
       <Text style={styles.hint}>{str(card, 'hint')}</Text>
-      {readAll !== null ? (
-        <View style={styles.readAll}>
-          <FilledButton icon="checks" label={str(readAll, 'label')} onPress={() => dispatch(readAll.command as never)} />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -934,7 +922,6 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: P.ink(0.04),
   },
   whyText: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.prose },
-  readAll: { flexDirection: 'row', justifyContent: 'center', marginTop: 12 },
   askTitle: { fontSize: 18, lineHeight: 25, fontWeight: '600', color: P.foreground },
   progress: { flexDirection: 'row', gap: 4 },
   segment: { flex: 1, height: 3, borderRadius: 2 },

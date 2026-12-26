@@ -212,7 +212,13 @@ mockModule('../../../updates/reloadRestore', () => ({ useHoldAutoReload: noop })
 mockModule('../composer/icons', () => ({ Glyph: () => null }));
 mockModule('./icons', () => ({ Glyph: () => null }));
 mockModule('./WorkingStrip', () => ({ VISUAL: {} }));
-mockModule('./InboxPings', () => ({ DOCK_HEADER_PAD_R: 0, DockHeaderEnd: () => null, SectionButton: () => null }));
+mockModule('./InboxPings', () => ({
+  DOCK_HEADER_PAD_R: 0,
+  DockHeaderEnd: () => null,
+  ClearButton: () => null,
+  HeaderMenu: () => null,
+  HeaderMore: () => null,
+}));
 mockModule('./InboxRow', () => ({ InboxRowIcon: () => null, inboxRow: {} }));
 mockModule('./replyDrafts', () => ({ SESSION_REPLY_ROW: 'session', useReplyDraft: () => '' }));
 mockModule('../transcript/QuestionReply', () => ({ useDropWaitingReply: noop, useQuestionReplyOwner: () => null }));

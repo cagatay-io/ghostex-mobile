@@ -1134,6 +1134,9 @@ export type WorkMenuRow = {
   /** Words a pick copies to the clipboard (Copy reference). */
   copy?: string;
   destructive?: boolean;
+  /** Changes only what the open card shows (For agents). */
+  run?: () => void;
+  checked?: boolean;
   /** A quiet line under the label saying what the pick does (the Inbox header's Clear Inbox). */
   hint?: string;
 };
@@ -1201,13 +1204,14 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
 /**
  * An Inbox row's long-press menu, in every section and on its opened card: the rows and headings
  * gx-chat-core put on it (`menu`, the main repo's packages/gx-chat-core/src/extras/inbox_menu.rs,
- * which holds the user's decision), as the desktop's `row_menu` draws them.
+ * which holds the user's decision), as the desktop's `row_menu` draws them. For agents shows its text on the card, so
+ * only an open one has it (`forAgents`).
  */
-export function workMenuRows(row: JsonRecord | null): WorkMenuRow[] {
-  return rowsOf(row?.menu, row ?? {});
+export function workMenuRows(row: JsonRecord | null, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  return rowsOf(row?.menu, row ?? {}, forAgents);
 }
 
-function rowsOf(menu: unknown, row: JsonRecord): WorkMenuRow[] {
+function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
   const page = obj(row.pageMenu);
   return arr(menu)
     .map(obj)
@@ -1216,6 +1220,9 @@ function rowsOf(menu: unknown, row: JsonRecord): WorkMenuRow[] {
       const [label, action] = [str(entry, 'label'), str(entry, 'action')];
       if (isTrue(entry, 'heading')) return [{ label, heading: true }];
       if (isTrue(entry, 'separator')) return [{ label: '', separator: true }];
+      if (action === 'forAgents') {
+        return forAgents === undefined ? [] : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
+      }
       if (page === null) return menuAction(action, label, row);
       if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
       const own = pageRow(action, page);
@@ -1262,7 +1269,7 @@ export function WorkMenuList({
   onPick: (command: JsonRecord) => void;
   /** Opens the chat's ReplySheet for a row carrying `replyTarget` (Ask for changes…). */
   onReplyTarget?: (target: JsonRecord) => void;
-  /** After a row that copies (`copy`) put its words on the clipboard: the sheet closes. */
+  /** After a row that copies (`copy`) or changes the card (`run`) did so: the sheet closes. */
   onCopied?: () => void;
   header?: ReactNode;
 }) {
@@ -1335,6 +1342,9 @@ export function WorkMenuList({
             else if (row.copy !== undefined) {
               void Clipboard.setStringAsync(row.copy);
               onCopied?.();
+            } else if (row.run !== undefined) {
+              row.run();
+              onCopied?.();
             } else if (row.command) onPick(row.command);
           }}
           style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
@@ -1349,6 +1359,7 @@ export function WorkMenuList({
             <Text style={[styles.menuText, styles.flex]}>{row.label}</Text>
           )}
           {row.snooze !== undefined || row.rows !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
+          {row.checked === true ? <Glyph name="check" size={14} color={P.cardMuted} /> : null}
         </Pressable>
       ))}
     </View>
