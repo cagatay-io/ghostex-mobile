@@ -2430,6 +2430,7 @@ export const InboxCopy = localized({
   urgent: 'Urgent',
   /** Over an item of that group in Catch up. */
   agentWaits: 'An agent waits for this',
+  notPaired: 'Pair this phone first, or answer it on the computer.',
   start: 'Start',
   justAPart: 'Or just a part',
   /** Catch up's parts (`inbox/run.ts`). */
