@@ -8,6 +8,7 @@ import {
   overallPreset,
   type ExperiencePreset,
 } from '../../settings/experience';
+import { GxAirCopy } from '../../copy/gxAir';
 import type { RootStackParamList } from '../../navigation/types';
 import { useSettingsStore } from '../../settings/store';
 import { SettingsSection } from './SectionBoundary';
@@ -19,6 +20,7 @@ import {
   SegmentedRow,
   SettingsGroup,
   SettingsScreenLayout,
+  ToggleRow,
 } from './SettingsControls';
 import { LANGUAGES, loadLanguageFile, t } from '../../i18n';
 import { DOWNLOAD_FAILURE_SENTENCES, useLanguageFileStatus, type LanguageFileStatus } from '../../i18n/languageFile';
@@ -85,6 +87,16 @@ export default function ExperiencePage() {
             title="Change one part"
             value={overall === null ? 'Custom' : undefined}
             onPress={() => navigation.navigate('SettingsPage', { page: 'experienceParts' })}
+          />
+        </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection name="settings:experience:gx-air">
+        <SettingsGroup>
+          <ToggleRow
+            label="Gx Air (beta)"
+            help={GxAirCopy.settingHelp}
+            value={settings.gxAirEnabled}
+            onValueChange={(next) => patchSettings({ gxAirEnabled: next, gxAirShown: false })}
           />
         </SettingsGroup>
       </SettingsSection>

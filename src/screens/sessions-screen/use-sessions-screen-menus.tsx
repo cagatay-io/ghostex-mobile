@@ -142,6 +142,8 @@ import {
   useMachinesStore,
   type MachineRecord,
 } from '../../machines/store';
+import { GxAirCopy } from '../../copy/gxAir';
+import { useGxAirShown } from '../../gxAir/store';
 import { useSettingsStore } from '../../settings/store';
 import { openNoProjectFolder } from '../../settings/openOnComputer';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
@@ -274,6 +276,8 @@ export type SessionsScreenMenusDeps = {
    * Unified list, whose header has its own Add project button.
    */
   openAddProject: ((machineId: string) => void) | null;
+  /** Session search over every visible computer. */
+  openSearch: () => void;
   /** Drop and re-establish one machine's SSH connection, then refresh it. */
   reconnectMachine: (target: MachineRecord) => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -360,6 +364,7 @@ export function useSessionsScreenMenus({
   agentChoiceContext,
   setProgress,
   openAddProject,
+  openSearch,
   reconnectMachine,
   refreshAll,
   refreshMachine,
@@ -457,6 +462,8 @@ export function useSessionsScreenMenus({
 
   const appearance = useAppearance();
   const menuIconColor = appearance.foreground;
+  const gxAirEnabled = useSettingsStore((state) => state.settings.gxAirEnabled);
+  const gxAirShown = useGxAirShown();
   const dangerIconColor = appearance.danger;
 
   // Session and project menus (desktop sidebar parity) ------------------------
@@ -1800,6 +1807,52 @@ export function useSessionsScreenMenus({
    * else i dont like this one", about three dots one above the other.
    */
   const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
+    const settings: ContextMenuItem = {
+      kind: 'item',
+      key: 'settings',
+      label: 'Settings',
+      icon: <SettingsGlyph size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        navigation.navigate('Settings');
+      },
+    };
+    const gxAir: ContextMenuItem = {
+      kind: 'item',
+      key: 'gx-air',
+      label: gxAirShown ? GxAirCopy.switchToMax : GxAirCopy.switchToAir,
+      icon: <Glyph name="switch-horizontal" size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        useSettingsStore.getState().setSetting('gxAirShown', !gxAirShown);
+      },
+    };
+    if (gxAirShown) {
+      return [
+        {
+          kind: 'item',
+          key: 'search',
+          label: GxAirCopy.search,
+          icon: <SearchGlyph size={14} color={menuIconColor} />,
+          onPress: () => {
+            setOverlay(NONE);
+            openSearch();
+          },
+        },
+        settings,
+        {
+          kind: 'item',
+          key: 'devices',
+          label: 'Devices',
+          icon: <MachinesGlyph size={14} color={menuIconColor} />,
+          onPress: () => {
+            setOverlay(NONE);
+            navigation.navigate('Machines');
+          },
+        },
+        gxAir,
+      ];
+    }
     const items: ContextMenuItem[] = [];
     if (gbotsSpace.shown) {
       items.push({
@@ -1872,16 +1925,8 @@ export function useSessionsScreenMenus({
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       });
     }
-    items.push({
-      kind: 'item',
-      key: 'settings',
-      label: 'Settings',
-      icon: <SettingsGlyph size={14} color={menuIconColor} />,
-      onPress: () => {
-        setOverlay(NONE);
-        navigation.navigate('Settings');
-      },
-    });
+    if (gxAirEnabled) items.push(gxAir);
+    items.push(settings);
     items.push({
       kind: 'item',
       key: 'more',

@@ -90,6 +90,8 @@ export type GhostexProject = {
    */
   autopilotSupervisorProject?: boolean;
   icon: GhostexProjectIcon;
+  /** The colour chosen for its ghost in Gx Air ("#rrggbb"), or "" (server/src/project_icon/chosen.rs). */
+  ghostColor?: string;
   /** Workspace theme color ("#rrggbb"), or "": tints the project rail. */
   themeColor: string;
   /**
