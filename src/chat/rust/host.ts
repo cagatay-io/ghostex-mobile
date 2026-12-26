@@ -668,7 +668,9 @@ export class RustChatHost {
 
   /** Keeps the rows this chat shows for its next opening (`paintedChat.ts`), as it leaves the screen. */
   private keepPainted(): void {
-    const { document, items } = this.getState();
+    const { status, document, items } = this.getState();
+    // A core that is starting again has no rows yet, which says nothing about the chat.
+    if (status !== 'running') return;
     if (this.target.pageBox !== undefined || document === null || items === this.paintedItems) return;
     if (items.length === 0 && ((document.loadingStage ?? null) !== null || document.status !== 'ready')) return;
     this.paintedItems = items;

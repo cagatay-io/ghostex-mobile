@@ -32,7 +32,7 @@ import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
 import { columnPercentStyle, useTranscriptColumnPercent } from './rowWidth';
 import { transcriptItemKey, type ChatDocument, type TranscriptItem } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
-import { EmptyTranscript } from '../cards';
+import { EmptyTranscript, LoadingNotice } from '../cards';
 import { holdForAnswer, holdsTranscript, releaseAnswerHold, useAnswerHold } from './answerHold';
 import { useReaderPlace } from './readerPlace';
 import { QuestionReplyHost } from './QuestionReply';
@@ -532,7 +532,8 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
     }
   }, [place]);
   useEffect(() => {
-    if (!main || !active || !sessionKey || rows.length === 0) return;
+    // The rows drawn first are too few to hold the saved place.
+    if (!main || !active || !sessionKey || rows.length === 0 || inert) return;
     if (restoredScrollFor.current === sessionKey) return;
     const saved = takePendingRestoreScroll(sessionKey);
     if (saved === null) return;
@@ -557,7 +558,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
       clearTimeout(t3);
       clearTimeout(t4);
     };
-  }, [active, applyPendingRestoreScroll, main, rows.length, sessionKey]);
+  }, [active, applyPendingRestoreScroll, inert, main, rows.length, sessionKey]);
   useEffect(() => {
     if (!main || !sessionKey) return undefined;
     return () => {
@@ -741,7 +742,8 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         extraData={renderItem}
         onScroll={onScroll}
         scrollEventThrottle={32}
-        onEndReached={loadEarlier}
+        // Not on the rows drawn first: the list asks once for each length of its content.
+        onEndReached={inert ? undefined : loadEarlier}
         onEndReachedThreshold={0.6}
         onScrollToIndexFailed={onScrollToIndexFailed}
         // Near the bottom new rows scroll into view; after an answer sent from a row they do not,
@@ -770,7 +772,9 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         // Status line in the chat: the working line is the list's last row while the agent works
         // (`StatusTail` in `cards/WorkingCard.tsx`); an inverted list draws its header at the bottom.
         ListHeaderComponent={
-          main && document !== null && statusTailShown(document, rows.length) ? (
+          inert ? (
+            <LoadingNotice chat={chat} />
+          ) : main && document !== null && statusTailShown(document, rows.length) ? (
             <StatusTailFrame document={document} widthPercent={rowWidth} rowGap={rowGap} />
           ) : undefined
         }

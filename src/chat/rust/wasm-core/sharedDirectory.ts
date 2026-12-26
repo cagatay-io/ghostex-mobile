@@ -37,7 +37,9 @@ export function postSessionDirectory(): void {
   const next = new Map<string, Posted>();
   const changes: [number, ChatKnownSession | null][] = [];
   for (const session of sessions) {
-    const key = keyOf(session);
+    let key = keyOf(session);
+    // Two computers of one name.
+    while (next.has(key)) key += '+';
     const held = posted.get(key);
     if (held === undefined || !sameKnownSession(held.session, session)) {
       const id = held?.id ?? nextId++;

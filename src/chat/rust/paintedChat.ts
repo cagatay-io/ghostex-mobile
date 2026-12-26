@@ -14,6 +14,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { isBroadcastModeOn } from '../../settingsSync/broadcastMode';
+import { quietLinesOf } from '../native/transcript/quietLines';
 import type { ChatDocument, TranscriptItem } from './document';
 
 const FOLDER = 'gx-chat-painted';
@@ -132,8 +133,11 @@ export function writePaintedChat(
     }
     const fields: Record<string, unknown> = {};
     for (const field of ROW_FIELDS) if (document[field] !== undefined) fields[field] = document[field];
+    const quiet = quietLinesOf(document);
     const text = (rows: number): string => {
-      const from = Math.max(0, items.length - rows);
+      const first = Math.max(0, items.length - rows);
+      // A shut Quiet View line is drawn by its first row: without it, all it holds would be blank.
+      const from = Math.min(first, quiet?.rows.get(first)?.start ?? first);
       const room = rooms.get(chatKey) ?? 0;
       return JSON.stringify({
         v: VERSION,

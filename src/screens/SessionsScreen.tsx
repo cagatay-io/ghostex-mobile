@@ -708,7 +708,7 @@ export default function SessionsScreen({ navigation }: Props) {
     return [{ kind: 'item', key, label, icon, onPress }];
   };
 
-  const sessionListNowMs = useSessionListClock(everySession);
+  const sessionListNowMs = useSessionListClock(everySession, gxAir || !unifiedShown);
   /*
    * The tag filter (Sort & Filter › Show only tagged), pruned to the tags the synced Session Tags list
    * offers, as the desktop prunes it (gx-core sidebar_ui/store.rs `retain_tag_filters`). The Project list's only.

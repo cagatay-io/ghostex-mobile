@@ -47,6 +47,8 @@ const HANDSHAKE_WAIT_MS = 4_000;
  * this long is given up on.
  */
 const OPENING_STREAM_WAIT_MS = 12_000;
+/** The same wait once a stream here sent nothing in time, and what is left of it when the user acts. */
+const HURRIED_WAIT_MS = 2_000;
 /** After a stream closed, it is opened again no sooner than this (the SSH poll covers the gap). */
 const REOPEN_AFTER_MS = 5_000;
 
@@ -85,6 +87,9 @@ type Stream = {
 const streams = new Map<string, Stream>();
 const closedAt = new Map<string, number>();
 const pendingHandshakes = new Map<string, Promise<void>>();
+/** Computers whose stream opened and sent no list in time: waited for only briefly until one comes. */
+const silent = new Set<string>();
+const hurry = new Map<string, () => void>();
 let streamsAllowed = true;
 let changeListener: ((machineId: string) => void) | null = null;
 let readCounter = 0;
@@ -148,17 +153,29 @@ export function pushedSummary(machine: MachineConnectionTarget): PushedSummary |
 export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Promise<PushedSummary | null> {
   const immediate = pushedSummary(machine);
   if (immediate !== null) return immediate;
+  const hurried = new Promise<void>((resolve) => {
+    hurry.set(machine.id, () => setTimeout(resolve, HURRIED_WAIT_MS));
+  });
   const handshake = pendingHandshakes.get(machine.id);
-  if (handshake !== undefined) await within(handshake, HANDSHAKE_WAIT_MS);
+  if (handshake !== undefined) await within(Promise.race([handshake, hurried]), HANDSHAKE_WAIT_MS);
   const stream = streams.get(machine.id);
   if (stream === undefined || stream.closed) return null;
   if (!live(stream)) {
     if (stream.state !== null) return null;
-    await within(stream.firstReady, OPENING_STREAM_WAIT_MS);
+    await within(
+      Promise.race([stream.firstReady, hurried]),
+      silent.has(machine.id) ? HURRIED_WAIT_MS : OPENING_STREAM_WAIT_MS,
+    );
+    if (!stream.closed && stream.state === null) silent.add(machine.id);
   }
   const latest = streams.get(machine.id);
   if (!live(latest)) return null;
   return { summary: latest.state.summary, fingerprint: latest.fingerprint, heardAt: latest.heardAt };
+}
+
+/** The user did something whose result this computer's read under way has to show: it waits for a pushed list no longer. */
+export function hurryPushedList(machineId: string): void {
+  hurry.get(machineId)?.();
 }
 
 /** Resolves once `promise` settled or `ms` passed, whichever is first. */
@@ -335,7 +352,10 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
     stream.heardAt = Date.now();
     stream.state = result.state;
     if (result.kind === 'changed') stream.fingerprint = `stream:${stream.id}:${result.state.seq}`;
-    if (stream.fingerprint !== null) stream.resolveFirstReady(true);
+    if (stream.fingerprint !== null) {
+      silent.delete(machineId);
+      stream.resolveFirstReady(true);
+    }
     const requestId = (frame as { requestId?: unknown }).requestId;
     if (typeof requestId === 'string') {
       const resolve = stream.pendingReads.get(requestId);

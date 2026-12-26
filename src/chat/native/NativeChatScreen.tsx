@@ -881,7 +881,10 @@ export default function NativeChatScreen({
   const [paneSize, setPaneSize] = useState<{ width: number; height: number } | null>(null);
   const placement = useMemo<ChatPlacement>(() => ({ inPane, size: inPane ? paneSize : null }), [inPane, paneSize]);
   // What stands under the transcript, so the rows shown before the core is there stand where they will stay.
-  const under = columnFrame.composerHeight < 0 ? null : columnFrame.between + columnFrame.composerHeight;
+  const under =
+    columnFrame.composerHeight < 0
+      ? null
+      : columnFrame.between + columnFrame.composerHeight - (chat.painted?.room ?? 0);
   const coreThere = document !== null;
   const roomCounts = visible && !parked && !composerExpanded;
   const composerRoom =

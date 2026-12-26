@@ -25,7 +25,7 @@ import { startSummaryRefresh } from '../inventory/summaryRefresh';
 import { selectedMachine, useMachinesStore } from '../machines/store';
 import { startConnectionHealth } from '../machines/connectionHealth';
 import { recoverConnections } from './autoReconnect';
-import { networkChangesHeard, reportsNetworkAtStart } from './networkChanges';
+import { networkChangesHeard, reportsNetworkAtStart, START_REPORT_MS } from './networkChanges';
 import { formatDuration, noteAppState } from './foregroundClock';
 import { appBuildLine, scrubLogText } from '../feedback/logExport';
 
@@ -61,11 +61,13 @@ export function initAppLifecycle(): void {
     if (next === 'active' && cameFromBackground) handleAppBecameActive(away);
   });
   if (networkChangesHeard(Platform.OS, GhostexNative)) {
-    const listeningSince = Date.now();
-    let first = true;
+    let starting = reportsNetworkAtStart(Platform.OS);
+    setTimeout(() => {
+      starting = false;
+    }, START_REPORT_MS);
     GhostexNative.addListener('onNetworkChanged', () => {
-      const atStart = first && reportsNetworkAtStart(Platform.OS, Date.now() - listeningSince);
-      first = false;
+      const atStart = starting;
+      starting = false;
       if (atStart) {
         const inventories = useInventoryStore.getState().inventoriesByMachineId;
         const failed = Object.keys(inventories).filter((id) => inventories[id]?.lastError != null);

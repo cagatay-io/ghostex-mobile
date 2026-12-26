@@ -35,7 +35,7 @@ export const SHARED_DIRECTORY = { holder: 'window.gxSessionDirectory', event: '@
 
 export function withSharedDirectory(script: string): string {
   // As an argument of its own; inside any other text its quotes would be escaped.
-  return script.replace(`"${SHARED_DIRECTORY.event}"`, () => `${SHARED_DIRECTORY.holder}.event()`);
+  return script.replaceAll(`"${SHARED_DIRECTORY.event}"`, () => `${SHARED_DIRECTORY.holder}.event()`);
 }
 
 /**

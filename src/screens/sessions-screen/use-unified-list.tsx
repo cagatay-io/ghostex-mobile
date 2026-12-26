@@ -271,7 +271,7 @@ function useListClock(
   const nowMs = useMemo(() => Date.now(), [tick, running, computers]);
   const built = useRef({ computers, running, at: nowMs });
   const last = built.current;
-  if (last.computers !== computers || last.running !== running || Math.abs(nowMs - last.at) >= LIST_AGES_MS) {
+  if (last.computers !== computers || last.running !== running || Math.abs(nowMs - last.at) >= LIST_AGES_MS - 1_000) {
     built.current = { computers, running, at: nowMs };
   }
   return { nowMs, listMs: built.current.at };

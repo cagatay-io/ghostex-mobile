@@ -11,7 +11,7 @@ import type { GhostexMobileSummary } from '../contract/mobileSummary';
 import { useInventoryStore, type MachineInventory } from '../inventory/store';
 import { withBoxSessions } from './boxSessions';
 import { boxesOfHome, useCloudBoxesStore, type CloudBoxEntry } from './store';
-import { isCloudBoxMachineId } from './types';
+import { cloudBoxMachineId, isCloudBoxMachineId } from './types';
 
 export function listInventories(
   inventories: Record<string, MachineInventory>,
@@ -28,9 +28,27 @@ export function listInventories(
     out[machineId] =
       boxes.length === 0 || inventory.summary === null
         ? inventory
-        : { ...inventory, summary: withBoxSessions(inventory.summary, boxes, boxSummaries) };
+        : { ...inventory, summary: joined(inventory.summary, boxes, boxSummaries) };
   }
   return out;
+}
+
+type Joined = { from: readonly unknown[]; summary: GhostexMobileSummary };
+const joinedSummaries = new WeakMap<GhostexMobileSummary, Joined>();
+
+/** `withBoxSessions`, the same object while the computer's list, its boxes and theirs are. */
+function joined(
+  summary: GhostexMobileSummary,
+  boxes: CloudBoxEntry[],
+  boxSummaries: Record<string, MachineInventory['summary']>,
+): GhostexMobileSummary {
+  const from = boxes.flatMap((entry) => [entry, boxSummaries[cloudBoxMachineId(entry.box.boxId)]]);
+  const held = joinedSummaries.get(summary);
+  if (held !== undefined && held.from.length === from.length && held.from.every((part, index) => part === from[index]))
+    return held.summary;
+  const next = withBoxSessions(summary, boxes, boxSummaries);
+  joinedSummaries.set(summary, { from, summary: next });
+  return next;
 }
 
 /** Whether the lists draw both alike: only the store's own notes about its reads differ (when, how, still reading). */

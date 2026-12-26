@@ -16,6 +16,7 @@ import {
   decodeCachedSummary,
   encodeCachedSummary,
   INVENTORY_CACHE_MAX_AGE_MS,
+  MAX_SLIM_SUMMARY_BYTES,
   type CachedMachineSummary,
 } from './slimSummary';
 
@@ -167,6 +168,8 @@ function writeCachedInventoryNow(
         const file = new File(directory, cacheFileName(machineId));
         if (encoded === null) {
           if (file.exists) file.delete();
+          // Too long to keep: packed again no more often than the longest that is kept.
+          lastWritten.set(machineId, { fingerprint, at: now, chars: MAX_SLIM_SUMMARY_BYTES });
           return;
         }
         if ((writeGen.get(machineId) ?? 0) !== gen) return;

@@ -22,7 +22,7 @@ import { enabledMachines, machineDisplayLabel, useMachinesStore, type MachineRec
 import { FailureCopy } from '../copy';
 import { fetchInventory, summarizeFailureDetailed, type FailureReasonCode } from './client';
 import { keepUnchanged } from './keepUnchanged';
-import { closePushedList, closePushedLists, onPushedListChanged, pushedSummary, setPushedListsAllowed } from './summaryStream';
+import { closePushedList, closePushedLists, hurryPushedList, onPushedListChanged, pushedSummary, setPushedListsAllowed } from './summaryStream';
 export { keepUnchanged };
 import { pairingEpoch, samePairing, onPairingChanged } from '../machines/pairingEpoch';
 import {
@@ -512,6 +512,7 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
     refreshMachineFresh: async (machine) => {
       const olderRefresh = inFlightRefreshes.get(machine.id);
       if (olderRefresh !== undefined) {
+        hurryPushedList(machine.id);
         try {
           await olderRefresh;
         } catch {
