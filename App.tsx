@@ -121,7 +121,6 @@ import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
-import SwitchRequestToast from './src/components/common/SwitchRequestToast';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { ToastHost } from './src/components/common/appToast';
 import { AlertHost } from './src/components/common/dialog/AlertHost';
@@ -635,7 +634,6 @@ export default function App() {
         {/* A connected computer's approval request, live (src/security/approvalAlerts.ts). */}
         <ApprovalAlerts />
         {/* Agent switch requests shown as clickable toasts instead of switching automatically. */}
-        <SwitchRequestToast />
         {/* TestFlight installs only: switch to the App Store version (src/updates/testFlightNotice.ts). */}
         <TestFlightNotice />
         {/* Live computer memory breakdown and relief actions (src/components/sessions/ComputerResourcesSheet.tsx). */}
@@ -644,7 +642,7 @@ export default function App() {
         <HexSetupSheet />
         {/* Always-visible indicator while Broadcast mode is active (never masked). */}
         <BroadcastIndicator />
-        {/* Short notices (src/components/common/appToast.tsx). */}
+        {/* Short notices and switch requests (src/components/common/appToast.tsx). */}
         <ToastHost />
             {/* `alert()` questions while no sheet is open (src/components/common/dialog/AlertHost.tsx). */}
             <AlertHost />
