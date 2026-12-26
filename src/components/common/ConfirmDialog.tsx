@@ -6,7 +6,7 @@
  * confirm on top and Cancel under it; Back, a tap outside or a drag down run `onDismiss`.
  */
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -30,6 +30,8 @@ export type ConfirmDialogProps = {
   selectableBody?: boolean;
   /** A box under the body, such as "Don't ask again"; the whole line toggles it. */
   checkbox?: { label: string; checked: boolean; onToggle: () => void };
+  /** Drawn above the buttons, such as a switch that belongs to the question. */
+  children?: ReactNode;
   /** Both buttons drawn alike, for a question with no answer suggested (the cancel button is the other answer). */
   equalButtons?: boolean;
   onConfirm: () => void;
@@ -48,6 +50,7 @@ export default function ConfirmDialog({
   destructive = false,
   selectableBody = false,
   checkbox,
+  children,
   equalButtons = false,
   onConfirm,
   onCancel,
@@ -83,6 +86,7 @@ export default function ConfirmDialog({
           <Text style={styles.checkboxLabel}>{masked(checkbox.label)}</Text>
         </Pressable>
       ) : null}
+      {children}
       <DialogButtons>
         <DialogButton
           label={masked(confirmLabel)}

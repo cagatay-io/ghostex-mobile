@@ -15,6 +15,7 @@ import { CommonActions, createNavigationContainerRef } from '@react-navigation/n
 import { Linking } from 'react-native';
 
 import { useInventoryStore } from '../inventory/store';
+import type * as InboxOpenItemModule from '../inbox/openItem';
 import type * as ComputerLoadFixModule from '../machines/computerLoadFix';
 import { useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -182,6 +183,11 @@ const appDeps: DeepLinkDeps = {
           merge: true,
         });
     }),
+  // Loaded on the first one, as the Inbox itself opens links.
+  openInboxItem: (machineId, item, current) => {
+    const inbox = require('../inbox/openItem') as typeof InboxOpenItemModule;
+    return inbox.openInboxItem(machineId, item, current);
+  },
   // Loaded on the first fix: it pulls in the chat's session start, which this module does not otherwise need.
   fixComputerLoad: (machineId) => {
     const { activateComputerLoad } = require('../machines/computerLoadFix') as typeof ComputerLoadFixModule;

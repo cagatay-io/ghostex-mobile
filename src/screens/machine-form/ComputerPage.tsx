@@ -1,12 +1,12 @@
 /**
  * A computer's page (Machines > a computer, Sessions' Remote Settings): whether it is connected and how, its
- * Approvals, the devices that can reach it, then the More rows (name and Sessions tab, Ghostex updates, agents and
+ * Approvals, its power and memory switches, the devices that can reach it, then the More rows (name and Sessions tab, Ghostex updates, agents and
  * tools, Advanced, Connect to another computer) that each open a short page, and Remove at the bottom. Nothing on it is saved with a button.
  * CDXC:RemotePairing 2026-11-10 in src/copy/machines.ts (`ComputerPageCopy`) has the user's pick.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { maskHost } from '../../broadcast/mask';
 import { Masked } from '../../broadcast/Masked';
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { useScrollToBarEdges } from '../../components/common/verticalBar/VerticalBarArea';
 import { ChevronRightGlyph } from '../../components/onboarding/SetupIcons';
@@ -22,6 +23,7 @@ import { SetupButton, StatusDot } from '../../components/onboarding/SetupPrimiti
 import { ApprovalsCopy, RemoteScreenCopy, SshPairingCopy } from '../../copy';
 import { ComputerPageRowsCopy } from '../../copy/computerPage';
 import { ComputerPageCopy, EditMachineCopy } from '../../copy/machines';
+import { MeshCopy, PhoneOnAllCopy } from '../../copy/mesh';
 import DemoMachineForm from '../../demo/DemoMachineForm';
 import { isDemoMachine } from '../../demo/identity';
 import { useInventoryStore } from '../../inventory/store';
@@ -43,6 +45,7 @@ import {
   useEasyConnectOn,
   useMachineRoutes,
 } from '../../machines/easyConnectRoute';
+import { dropLostAsk, checkGroup, useGroupComputers } from '../../machines/groupComputers';
 import { refreshMachineTools, useMachineToolsStore } from '../../machines/machineTools';
 import { agentCliRow, toolRow } from '../../machines/machineToolsView';
 import { removeComputerFromPhone } from '../../machines/removeComputer';
@@ -73,9 +76,12 @@ import {
   setRequirePresence,
   usePlainApprovals,
 } from '../../security/approvals';
+import { readMesh, type MeshView } from '../../security/meshRequests';
 import { useBroadcastMode } from '../../settingsSync/broadcastMode';
 import { useAppearance } from '../../theme/useAppearance';
 import { machineCardStatus, machineCardTitle } from '../machines-screen/machineCardModel';
+import ComputerPowerSection from './ComputerPowerSection';
+import { joinNames } from '../settings/agentsHub/parts';
 import { EasyConnectFallbackSwitch } from './EasyConnectFallbackSwitch';
 import PairedDevicesSection from './PairedDevicesSection';
 import ServerLinksSection from './ServerLinksSection';
@@ -91,7 +97,16 @@ type Navigation = NativeStackNavigationProp<RootStackParamList, 'MachineForm'>;
 /** How often the page asks again whether Easy Connect is on there, while it isn't known to be. */
 const EASY_CONNECT_RECHECK_MS = 15_000;
 
-export default function ComputerPage({ navigation, machineId }: { navigation: Navigation; machineId: string }) {
+export default function ComputerPage({
+  navigation,
+  machineId,
+  at,
+}: {
+  navigation: Navigation;
+  machineId: string;
+  /** Opened from a Settings search result: the part it scrolls to. */
+  at?: 'power';
+}) {
   const machine = useMachinesStore((state) => state.machines.find((entry) => entry.id === machineId) ?? null);
   /**
    * Set once the computer is gone. Navigation waits for the next commit because App.tsx swaps the navigator's
@@ -111,16 +126,18 @@ export default function ComputerPage({ navigation, machineId }: { navigation: Na
 
   if (removed !== 'no' || machine === null) return <SafeAreaView style={{ flex: 1 }} edges={['bottom']} />;
   if (isDemoMachine(machine)) return <DemoMachineForm onRemoved={noteRemoved} />;
-  return <ComputerPageBody navigation={navigation} machine={machine} onRemoved={noteRemoved} />;
+  return <ComputerPageBody navigation={navigation} machine={machine} at={at} onRemoved={noteRemoved} />;
 }
 
 function ComputerPageBody({
   navigation,
   machine,
+  at,
   onRemoved,
 }: {
   navigation: Navigation;
   machine: MachineRecord;
+  at: 'power' | undefined;
   onRemoved: () => void;
 }) {
   const appearance = useAppearance();
@@ -128,6 +145,14 @@ function ComputerPageBody({
   const formStyles = useFormStyles();
   const edges = useScrollToBarEdges(formStyles.scroll);
   const copy = ComputerPageCopy;
+  const scroll = useRef<ScrollViewInstance>(null);
+  // The switches are read from the computer after the page opens: it scrolls once they are drawn, and only once.
+  const landed = useRef(at === undefined);
+  const showPower = (layout: { y: number; height: number }) => {
+    if (landed.current || layout.height < 1) return;
+    landed.current = true;
+    scroll.current?.scrollTo({ y: Math.max(0, layout.y - 12), animated: false });
+  };
   const isFocused = useIsFocused();
   const inventory = useInventoryStore((state) => state.inventoriesByMachineId[machine.id]);
   const status = machineCardStatus(machine, inventory);
@@ -185,6 +210,8 @@ function ComputerPageBody({
   const [neverStop, setNeverStopShown] = useState<boolean | null>(null);
   const [neverStopError, setNeverStopError] = useState<string | null>(null);
   const [neverStopConfirm, setNeverStopConfirm] = useState(false);
+  const [mesh, setMesh] = useState<MeshView | null>(null);
+  const group = useGroupComputers((state) => state.views[machine.id]?.state);
   const name = machineCardTitle(machine);
   const linkable = useMachinesStore((state) => linkableComputers(state.machines, machine).length);
 
@@ -256,6 +283,22 @@ function ComputerPageBody({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reachable, machine.id]);
+  // Its mesh, read each time the page shows. A computer in none, or whose Ghostex has no such page, has no row.
+  useEffect(() => {
+    if (!reachable || !isFocused) return;
+    let live = true;
+    void checkGroup(machine);
+    readMesh(machine)
+      .then((view) => dropLostAsk(machine, view))
+      .then((view) => {
+        if (live) setMesh(view);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reachable, isFocused, machine.id]);
   const changeNeverStop = (on: boolean) => {
     setNeverStopError(null);
     // Turning it on asks first (the dialog below); turning it off never does.
@@ -376,6 +419,27 @@ function ComputerPageBody({
       detail: easyConnect ? copy.rows.advancedEasyConnect : copy.rows.advancedTailscale,
       onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'advanced' }),
     },
+    ...(group === 'unpaired'
+      ? [
+          {
+            key: 'mesh',
+            label: MeshCopy.title,
+            detail: PhoneOnAllCopy.onlyThis(name),
+            onPress: () => navigation.navigate('Mesh', { machineId: machine.id }),
+          },
+        ]
+      : []),
+    ...(group !== 'unpaired' && mesh !== null && mesh.meshVersion !== null
+      ? [
+          {
+            key: 'mesh',
+            label: MeshCopy.title,
+            detail:
+              mesh.request?.status === 'waiting' ? MeshCopy.rowWaiting : MeshCopy.rowComputers(mesh.computers.length),
+            onPress: () => navigation.navigate('Mesh', { machineId: machine.id }),
+          },
+        ]
+      : []),
     // CDXC:RemotePairing 2026-12-01 in LinkComputersSection.tsx: the list is a page of its own, this row last.
     ...(linkable > 0
       ? [
@@ -391,7 +455,7 @@ function ComputerPageBody({
 
   return (
     <SafeAreaView style={formStyles.page} edges={['bottom']}>
-      <ScrollView style={edges.scroll} contentContainerStyle={[formStyles.scroll, edges.content]}>
+      <ScrollView ref={scroll} style={edges.scroll} contentContainerStyle={[formStyles.scroll, edges.content]}>
         {inventory?.lastError !== undefined && inventory.lastError !== null ? (
           <View style={formStyles.errorCallout}>
             <Text style={formStyles.errorCalloutText}>
@@ -542,12 +606,7 @@ function ComputerPageBody({
                     )}
                   </Text>
                 </View>
-                <Switch
-                  value={requirePresence}
-                  onValueChange={changeRequirePresence}
-                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                  thumbColor={appearance.foreground}
-                />
+                <AppSwitch value={requirePresence} onValueChange={changeRequirePresence} />
               </SwitchRow>
             ) : null}
           </View>
@@ -571,16 +630,17 @@ function ComputerPageBody({
                     {neverStopError !== null ? <Masked text={neverStopError} /> : copy.neverStop.detail}
                   </Text>
                 </View>
-                <Switch
-                  value={neverStop}
-                  onValueChange={changeNeverStop}
-                  trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                  thumbColor={appearance.foreground}
-                />
+                <AppSwitch value={neverStop} onValueChange={changeNeverStop} />
               </SwitchRow>
             </View>
           </>
         ) : null}
+
+        <View style={{ gap: formStyles.scroll.gap }} onLayout={(event) => showPower(event.nativeEvent.layout)}>
+          <FormSection name="machine-form:power">
+            <ComputerPowerSection machine={machine} reachable={reachable} />
+          </FormSection>
+        </View>
 
         {easyConnect ? (
           <FormSection name="machine-form:paired-devices">
@@ -663,24 +723,32 @@ function UpdateAllRow({
 }) {
   const formStyles = useFormStyles();
   const copy = ComputerPageRowsCopy;
-  const lines: { label: string; names: string[] }[] =
-    view.kind === 'ended'
-      ? [
-          { label: copy.notUpdated, names: view.notUpdated },
-          { label: copy.updated, names: view.updated },
-        ].filter((line) => line.names.length > 0)
-      : [{ label: view.kind === 'running' ? copy.updating : copy.updatesReady, names: view.names }];
+  const failed = view.kind === 'ended' && view.notUpdated.length > 0;
+  let title: string;
+  let detail: string;
+  if (view.kind === 'ended') {
+    // CDXC:Updates 2026-12-24 DECISION: User picked 'A clearer "didn't update" line': what went wrong comes first, in one sentence with its name, and the button says Try again.
+    title = failed ? copy.notUpdated(joinNames(view.notUpdated)) : copy.updated;
+    detail = !failed
+      ? view.updated.join(', ')
+      : view.updated.length > 0
+        ? copy.upToDate(joinNames(view.updated), view.updated.length)
+        : '';
+  } else {
+    title = view.kind === 'running' ? copy.updating : copy.updatesReady;
+    detail = view.names.join(', ');
+  }
   return (
     <View style={[formStyles.row, formStyles.rowFirst]}>
       <View style={formStyles.rowMain}>
-        {lines.map((line) => (
-          <View key={line.label} style={styles.names}>
-            <Text style={formStyles.rowLabel}>{line.label}</Text>
-            <Text style={formStyles.rowDetail}>
-              <Masked text={line.names.join(', ')} />
-            </Text>
-          </View>
-        ))}
+        <Text style={formStyles.rowLabel}>
+          <Masked text={title} />
+        </Text>
+        {detail.length > 0 ? (
+          <Text style={formStyles.rowDetail}>
+            <Masked text={detail} />
+          </Text>
+        ) : null}
         {view.kind === 'ready' && view.notStarted ? (
           <Text style={[formStyles.rowDetail, formStyles.danger]}>{copy.notStarted}</Text>
         ) : null}
@@ -688,7 +756,7 @@ function UpdateAllRow({
       {view.kind === 'running' || view.ids.length > 0 ? (
         <SetupButton
           small
-          label={copy.updateAll}
+          label={failed ? copy.tryAgain : copy.updateAll}
           busy={view.kind === 'running'}
           disabled={disabled}
           onPress={() => {
@@ -739,9 +807,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  names: {
-    gap: 3,
   },
   readings: {
     flex: 1,

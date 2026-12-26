@@ -8,21 +8,23 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
-import { Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Masked } from '../../broadcast/Masked';
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import type { DelayedSendTrigger } from '../../commands/ghostexCli';
-import { agentIconTint, resolveAgentArtId } from '../../contract/mobileSummary';
+import { agentIconColor, resolveAgentArtId } from '../../contract/mobileSummary';
 import { GhostexStrokeWidth } from '../../theme/palette';
 import DateTimeWheelSheet from '../common/dialog/DateTimeWheelSheet';
 import { useFoldCardPlacement } from '../common/foldAvoidance';
 import KeyboardAvoidingContainer from '../common/keyboard/KeyboardAvoidingContainer';
 import KeyboardAwareScrollView from '../common/keyboard/KeyboardAwareScrollView';
+import { AppSwitch } from '../common/AppSwitch';
 import { SwitchRow } from '../common/SwitchRow';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
 import { formatDeadlineCountdown, remainingMsUntil, useNowTick } from './timerCountdown';
 import SheetBackdrop from '../common/SheetBackdrop';
+import { DialogButton, DialogButtonPair } from '../common/dialog/DialogParts';
 
 /** After a delay uses whole minutes; Specific time can leave a partial minute. */
 export const DELAYED_SEND_MIN_DELAY_MS = 60_000;
@@ -209,7 +211,7 @@ export default function DelayedSendDialog({
               <Text style={styles.title}>Session Automations</Text>
               <Text style={styles.body}>Configure automations for this agent session.</Text>
               <View style={styles.sessionTarget}>
-                <TargetIcon size={14} color={agentIconTint(targetIconId)} />
+                <TargetIcon size={14} color={agentIconColor(targetIconId, appearance.light, appearance.foreground)} />
                 <Text numberOfLines={1} style={styles.sessionTargetTitle}>
                   <Masked text={sessionTargetLabel} />
                 </Text>
@@ -236,12 +238,10 @@ export default function DelayedSendDialog({
                                 : 'Press Enter later using the selected trigger.'}
                       </Text>
                     </View>
-                    <Switch
+                    <AppSwitch
                       accessibilityLabel="Send Enter automation"
                       value={sendEnterEnabled}
                       onValueChange={setSendEnterEnabled}
-                      trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                      thumbColor={appearance.foreground}
                     />
                   </SwitchRow>
                   {sendEnterEnabled ? (
@@ -364,34 +364,19 @@ export default function DelayedSendDialog({
                           Closes this terminal 3 minutes after Done.
                         </Text>
                       </View>
-                      <Switch
+                      <AppSwitch
                         accessibilityLabel="Close session after Done"
                         value={closeAfterDoneEnabled}
                         onValueChange={setCloseAfterDoneEnabled}
-                        trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-                        thumbColor={appearance.foreground}
                       />
                     </SwitchRow>
                   </View>
                 ) : null}
               </View>
-              <View style={styles.buttonRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
-                  onPress={onCancel}
-                >
-                  <Text style={styles.cancelLabel}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!canSave}
-                  style={[styles.primaryButton, !canSave ? styles.buttonDisabled : null]}
-                  onPress={() => void saveChanges()}
-                >
-                  <Text style={styles.primaryLabel}>Save changes</Text>
-                </Pressable>
-              </View>
+              <DialogButtonPair>
+                <DialogButton label="Cancel" kind="neutral" onPress={onCancel} />
+                <DialogButton label="Save changes" kind="primary" disabled={!canSave} onPress={() => void saveChanges()} />
+              </DialogButtonPair>
             </KeyboardAwareScrollView>
           </View>
         </View>
@@ -574,39 +559,5 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   dateTimeValue: {
     color: appearance.foreground,
     fontSize: 15,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    marginTop: 16,
-    gap: 8,
-  },
-  primaryButton: {
-    flex: 1,
-    borderRadius: 8,
-    backgroundColor: appearance.primaryFill,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  buttonDisabled: {
-    opacity: 0.4,
-  },
-  primaryLabel: {
-    color: appearance.foreground,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  cancelButton: {
-    flex: 1,
-    borderRadius: 8,
-    backgroundColor: appearance.neutralFill,
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  cancelButtonPressed: {
-    backgroundColor: appearance.neutralFillPressed,
-  },
-  cancelLabel: {
-    color: appearance.foreground,
-    fontSize: 14,
   },
 });

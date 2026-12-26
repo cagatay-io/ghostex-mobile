@@ -265,7 +265,7 @@ const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     content: {
       paddingHorizontal: 16,
@@ -277,10 +277,8 @@ const createStyles = (appearance: Appearance) =>
     },
     sectionLabel: {
       color: appearance.muted,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '600',
-      letterSpacing: 0.4,
-      textTransform: 'uppercase',
       marginBottom: 10,
     },
     sectionLabelSpaced: {

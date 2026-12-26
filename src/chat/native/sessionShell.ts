@@ -486,22 +486,38 @@ export function onComposerInsert(listener: () => void): () => void {
   return () => composerInsertListeners.delete(listener);
 }
 
-/** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
-const pendingChatSearches = new Map<string, string>();
+/** What the search over everything found in a chat: its words and, when known, the message they are in ('' if not). */
+export type PendingChatSearch = { query: string; messageId: string };
 
-/** Arms Find on `query` for the next time this session's chat opens (desktop's `request_open_chat_search`). */
-export function armSessionChatSearch(machineId: string, projectId: string, sessionId: string, query: string): void {
+/** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
+const pendingChatSearches = new Map<string, PendingChatSearch>();
+
+/**
+ * Arms Find on `query` for the next time this session's chat opens, at the message `messageId` when it is known
+ * (desktop's `request_open_chat_search`).
+ */
+export function armSessionChatSearch(
+  machineId: string,
+  projectId: string,
+  sessionId: string,
+  query: string,
+  messageId = '',
+): void {
   const trimmed = query.trim();
   if (trimmed.length === 0) return;
-  pendingChatSearches.set(launchDraftKey(machineId, projectId, sessionId), trimmed);
+  pendingChatSearches.set(launchDraftKey(machineId, projectId, sessionId), { query: trimmed, messageId });
 }
 
 /** Takes the pending Find query armed for this chat, if any. */
-export function takeSessionChatSearch(machineId: string, projectId: string, sessionId: string): string | null {
+export function takeSessionChatSearch(
+  machineId: string,
+  projectId: string,
+  sessionId: string,
+): PendingChatSearch | null {
   const key = launchDraftKey(machineId, projectId, sessionId);
-  const query = pendingChatSearches.get(key) ?? null;
+  const pending = pendingChatSearches.get(key) ?? null;
   pendingChatSearches.delete(key);
-  return query;
+  return pending;
 }
 
 /** Whether a new session of `agent` opens in Chat: the phone's Default Agent View, for an agent that has a chat. */

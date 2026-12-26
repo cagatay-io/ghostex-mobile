@@ -48,6 +48,7 @@ import { useBroadcastMode } from '../settingsSync/broadcastMode';
 import { reportTerminalSurface } from '../analytics/clientView';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import PromptDialog from '../components/common/PromptDialog';
+import { letGoOfKeyboard } from '../components/common/keyboard/letGoOfKeyboard';
 import { useKeyboardState, useKeyboardTop } from '../components/common/keyboard/keyboardFrame';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
@@ -139,6 +140,7 @@ import { terminalChrome } from '../theme/terminalColours';
 import { useTerminalColours } from '../theme/useTerminalColours';
 import { useAppearance } from '../theme/useAppearance';
 import { HeaderBackdrop } from '../theme/HeaderBackdrop';
+import { ChatArtTopContext, ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import { RemoteScreenIcon } from '../remoteScreen/ui';
 import { useTerminalScreenEntry } from '../remoteScreen/useRemoteScreenHealthAndEntry';
@@ -179,6 +181,7 @@ import { boxMachineRecord, useCloudBoxesStore } from '../cloudBoxes/store';
 import { boxIdOfMachine } from '../cloudBoxes/types';
 import CloudBoxPill from '../components/terminal/CloudBoxPill';
 import CoordinatorPlaybookSheet, { loadCoordinatorPlaybook } from './sessions-screen/CoordinatorPlaybookSheet';
+import { getCachedCoordinatorPlaybook } from '../coordinators/coordinatorCache';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { showAlert } from '../components/common/dialog/alert';
 import { Masked } from '../broadcast/Masked';
@@ -253,7 +256,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
   } = useHeaderMenu();
   const contentTop = useContentTop();
   const bar = useVerticalBarSpace();
-  // Each pick of the menu's Search Conversation row opens the chat screen's own
+  // Each pick of the menu's Find row opens the chat screen's own
   // search box; the screen has no search button of its own.
   const [chatSearchRequestId, setChatSearchRequestId] = useState(0);
   const [chatSessionNoteRequestId, setChatSessionNoteRequestId] = useState(0);
@@ -992,13 +995,17 @@ export default function TerminalScreen({ navigation, route }: Props) {
 
   const requestCloseTab = useCallback(
     (tab: TerminalTab): void => {
+      const close = async (): Promise<void> => {
+        if (tab.sessionKey === useTerminalStore.getState().selectedSessionKey) await letGoOfKeyboard();
+        await closeTab(tab.sessionKey);
+      };
       if (!settings.confirmTabClose) {
-        void closeTab(tab.sessionKey);
+        void close();
         return;
       }
       showAlert('Close Tab?', `This will disconnect "${tab.title}".`, [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Close', style: 'destructive', onPress: () => void closeTab(tab.sessionKey) },
+        { text: 'Close', style: 'destructive', onPress: () => void close() },
       ]);
     },
     [closeTab, settings.confirmTabClose],
@@ -1184,7 +1191,8 @@ export default function TerminalScreen({ navigation, route }: Props) {
   // terminal's own background (palette, Terminal background, its appearance) in the terminal, so the header, the
   // strip under the iPhone Duo's rail and the status bar sit on the same surface; their ink follows it.
   const appearance = useAppearance();
-  const chatBackground = useTranscriptTheme().background;
+  const { background: chatBackground, light: chatLight } = useTranscriptTheme();
+  const chatHasArt = useHasScreenArtBackdrop(chatLight);
   const terminalSurface = useTerminalColours().chrome;
   const surfaceBackground = chatModeActive ? chatBackground : terminalSurface.background;
   const headerChrome = chatModeActive ? terminalChrome(chatBackground) : terminalSurface;
@@ -1277,6 +1285,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
     </Pressable>
   );
   const inRail = headerPlacement.kind === 'rail';
+  // One chat with its header on top: the chat's artwork reaches up behind the clock and the tabs, as on every other page.
+  const chatArtTop =
+    chatModeActive && chatHasArt && headerPlacement.kind === 'top' && sideBySide === null ? (terminalArea?.y ?? 0) : 0;
   /*
    * CDXC:SessionChat 2026-10-29 DECISION:
    * User, asked "drops the chat box's bottom spacer, so on Android (and iPhones with the keyboard down) the
@@ -1537,6 +1548,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
         };
 
   return (
+    <ChatArtTopContext.Provider value={chatArtTop}>
     <View
       style={[
         styles.container,
@@ -1555,10 +1567,19 @@ export default function TerminalScreen({ navigation, route }: Props) {
         },
       ]}
     >
+      {chatArtTop > 0 && terminalArea !== null ? (
+        <View pointerEvents="none" style={[styles.chatArtBand, { height: chatArtTop }]}>
+          <View style={{ height: chatArtTop + terminalArea.height }}>
+            <ChatArtTopContext.Provider value={0}>
+              <ScreenArtBackdrop baseColor={surfaceBackground} area="chat" lightOverride={chatLight} />
+            </ChatArtTopContext.Provider>
+          </View>
+        </View>
+      ) : null}
       <View
         style={[
           styles.header,
-          { backgroundColor: surfaceBackground, overflow: 'hidden' },
+          { backgroundColor: chatArtTop > 0 ? 'transparent' : surfaceBackground, overflow: 'hidden' },
           // No Back on Android and no buttons in the chat view: the tab strip keeps the chat's side margin there.
           headerPlacement.kind === 'top'
             ? {
@@ -1579,7 +1600,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             : null,
         ]}
       >
-        <HeaderBackdrop baseColor={surfaceBackground} />
+        {chatArtTop > 0 ? null : <HeaderBackdrop baseColor={surfaceBackground} />}
         {/* Android's own Back (gesture and button) goes back to Sessions (`BackHandler` above): no arrow there. The
             iPhone has no system Back, so it keeps the arrow. */}
         {inRail || Platform.OS === 'android' ? null : backButton(styles.headerButton)}
@@ -1990,6 +2011,8 @@ export default function TerminalScreen({ navigation, route }: Props) {
 
       {playbook !== null ? (
         <CoordinatorPlaybookSheet
+          key={`${playbook.machine.id}:${playbook.projectId}`}
+          initialGuide={getCachedCoordinatorPlaybook(playbook.machine.id, playbook.projectId)?.guide ?? null}
           load={() => loadCoordinatorPlaybook(playbook.machine, playbook.projectId)}
           computer={machineNameById(playbook.machine.id)}
           onClose={() => setPlaybook(null)}
@@ -2064,5 +2087,6 @@ export default function TerminalScreen({ navigation, route }: Props) {
 
       <ProgressOverlay visible={agentProgress !== null} message={shownAgentProgress} />
     </View>
+    </ChatArtTopContext.Provider>
   );
 }

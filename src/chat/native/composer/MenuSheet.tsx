@@ -2,7 +2,7 @@
  * The chat's row menus on the phone: More actions, the option pills' menus, the attach sheet. Rows
  * have the shape desktop's `show_chat_menu` draws (`option_menu/render.rs`): `heading`,
  * `separator`, `label` + `description` / `detail` / `badge` (a count circle after the label), `info` (an (i) at the
- * row's end, or a heading's, that shows its text on a tap without running the row), `checked`, `disabled`, `destructive` (label and glyph in the error colour), `iconPath`, `icon` (an
+ * row's end, or a heading's, that shows its text on a tap without running the row), `checked`, `switch` (on or off, drawn as a switch), `disabled`, `destructive` (label and glyph in the error colour), `iconPath`, `icon` (an
  * agent mark), a `command` to run, `children` for a submenu (a pushed page here), the two
  * panel rows `accounts` (the Accounts & limits panel) and `context` (the context window panel), and `tiles`, the quick
  * row of the one session menu (session-menu/layout.ts): its rows side by side, each an icon over a label of up to two
@@ -13,7 +13,7 @@
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { AccountsPanel } from './AccountsPanel';
@@ -251,9 +251,11 @@ export type MenuSheetProps = {
   onDismissed?: () => void;
   /** A search field over the rows (`MenuSearch`). */
   search?: MenuSearch | null;
+  /** Fires when the user navigates into a submenu page. */
+  onOpenSubmenu?: (title: string) => void;
 };
 
-export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed, search }: MenuSheetProps) {
+export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed, search, onOpenSubmenu }: MenuSheetProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [path, setPath] = useState<SubmenuStep[]>([]);
@@ -336,7 +338,9 @@ export function MenuSheet({ rows, title, onClose, onCommand, header, onDismissed
               onRun={run}
               onOpen={(child) => {
                 confirm.disarm();
-                setPath([...opened, { id: child.id ?? '', label: child.title ?? '' }]);
+                const submenuTitle = child.title ?? '';
+                onOpenSubmenu?.(submenuTitle);
+                setPath([...opened, { id: child.id ?? '', label: submenuTitle }]);
               }}
               confirm={confirm}
               confirmKey={`${opened.map((step) => step.label).join('/')}:${index}`}
@@ -401,6 +405,8 @@ export function MenuRowView({
   const command = obj(row.command);
   const disabled = isTrue(row, 'disabled') || (children === null && command === null);
   const checked = row.checked === true;
+  // A setting the row turns on and off, drawn as a switch; the whole row is its button.
+  const turnedOn = typeof row.switch === 'boolean' ? row.switch : null;
   const description = str(row, 'description');
   const detail = typeof row.detail === 'string' ? row.detail : '';
   const badge = str(row, 'badge');
@@ -414,8 +420,8 @@ export function MenuRowView({
   const dot = typeof row.dot === 'string' ? row.dot : null;
   return (
     <Pressable
-      accessibilityRole="menuitem"
-      accessibilityState={{ disabled, checked }}
+      accessibilityRole={turnedOn === null ? 'menuitem' : 'switch'}
+      accessibilityState={{ disabled, checked: turnedOn ?? checked }}
       accessibilityLabel={label}
       // VoiceOver reads the row as one element, so its (i) text is the row's hint.
       {...(info.length > 0 ? { accessibilityHint: info.replace(/\n/gu, ' ') } : {})}
@@ -463,6 +469,11 @@ export function MenuRowView({
         <Text style={styles.detail} numberOfLines={1}>
           {detail}
         </Text>
+      ) : null}
+      {turnedOn !== null ? (
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Switch value={turnedOn} />
+        </View>
       ) : null}
       {checked ? <Glyph name="check" size={17} color={P.foreground} /> : null}
       {children !== null ? <Glyph name="chevron-right" size={16} color={P.muted} /> : null}

@@ -16,6 +16,7 @@ import { TranscriptEnvProvider, type TranscriptEnv } from '../../chat/native/tra
 import { Markdown } from '../../chat/native/transcript/markdown/Markdown';
 import { useTranscriptTheme } from '../../chat/native/transcript/theme';
 import type { UserAction } from '../../chat/rust/actions';
+import { openChatLink } from '../../links/chatLink';
 import { useAppearance } from '../../theme/useAppearance';
 
 export type MarkdownBoxProps = {
@@ -28,10 +29,11 @@ export type MarkdownBoxProps = {
   onChat?: boolean;
 };
 
-/** There is no chat to answer a link, and the text may be an agent's, so only web and mail links open. */
+/** There is no chat to answer a link, and the text may be an agent's, so only web, mail and chat links open. */
 function openLink(action: UserAction): void {
   if (action.type !== 'openMarkdownLink') return;
   const { href } = action;
+  if (openChatLink(href)) return;
   if (/^(https?:\/\/|mailto:)/i.test(href)) void Linking.openURL(href).catch(() => undefined);
 }
 
@@ -51,7 +53,9 @@ export default function MarkdownBox({ text, breaks = false, maxHeight, onChat = 
     }),
     [theme],
   );
-  const words = <Markdown text={shown} realText={text} breaks={breaks} color={onChat ? theme.prose : appearance.foreground} />;
+  const words = (
+    <Markdown text={shown} realText={text} breaks={breaks} color={onChat ? theme.prose : appearance.foreground} />
+  );
   return (
     <TranscriptEnvProvider value={env}>
       {maxHeight === undefined ? (

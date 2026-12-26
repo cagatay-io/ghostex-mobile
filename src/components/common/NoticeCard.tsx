@@ -19,7 +19,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, t
 import { useWasmMaskedText } from '../../broadcast/wasmMask';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import { t } from '../../i18n';
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, GhostexUiScale } from '../../theme/palette';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 export type NoticeAction = {
@@ -50,6 +50,7 @@ export function NoticeCard({
   actions,
   moreActions,
   dismiss,
+  lightAction = false,
   children,
   style,
   testID,
@@ -78,6 +79,8 @@ export function NoticeCard({
   moreActions?: NoticeAction[];
   /** A small x at the title's end that hides the notice; `label` is what it says to VoiceOver and TalkBack. */
   dismiss?: { label: string; onPress: () => void } | null;
+  /** The main button is only as wide as its words, on the neutral fill: for a card that sits among other content. */
+  lightAction?: boolean;
   /** Anything a notice needs between its text and its buttons (a command to copy, a progress bar). */
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -122,7 +125,7 @@ export function NoticeCard({
       {children}
       {main !== null || second !== null || more.length > 0 ? (
         <View style={styles.actions}>
-          {main !== null ? <NoticeButton action={main} primary styles={styles} appearance={appearance} /> : null}
+          {main !== null ? <NoticeButton action={main} primary light={lightAction} styles={styles} appearance={appearance} /> : null}
           {second !== null ? (
             <NoticeButton action={second} primary={false} styles={styles} appearance={appearance} />
           ) : null}
@@ -138,11 +141,13 @@ export function NoticeCard({
 function NoticeButton({
   action,
   primary,
+  light = false,
   styles,
   appearance,
 }: {
   action: NoticeAction;
   primary: boolean;
+  light?: boolean;
   styles: ReturnType<typeof noticeStyles>;
   appearance: Appearance;
 }) {
@@ -156,7 +161,11 @@ function NoticeButton({
       onPress={action.onPress}
       style={({ pressed }) => [
         primary ? styles.primary : styles.secondary,
-        primary ? { backgroundColor: pressed ? appearance.primaryFillPressed : appearance.primaryFill } : null,
+        light
+          ? [styles.light, pressed && styles.lightPressed]
+          : primary
+            ? { backgroundColor: pressed ? appearance.primaryFillPressed : appearance.primaryFill }
+            : null,
         !primary && pressed ? { backgroundColor: appearance.neutralFill } : null,
         action.disabled === true ? styles.disabled : null,
       ]}
@@ -172,10 +181,10 @@ function NoticeButton({
 const noticeStyles = (appearance: Appearance) =>
   StyleSheet.create({
     card: {
-      borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
       padding: 14,
       gap: 0,
     },
@@ -201,6 +210,8 @@ const noticeStyles = (appearance: Appearance) =>
       justifyContent: 'center',
       gap: 8,
     },
+    light: { minHeight: 44, paddingHorizontal: 20, alignSelf: 'flex-start', backgroundColor: appearance.neutralFill },
+    lightPressed: { backgroundColor: appearance.neutralFillPressed },
     secondary: {
       minHeight: 32,
       paddingHorizontal: 14,

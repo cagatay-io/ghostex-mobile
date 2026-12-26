@@ -9,7 +9,15 @@ import {
 } from '../../settingsSync/primary';
 import { syncSoon, useSettingsSyncStore } from '../../settingsSync/settingsSync';
 import { useSettingsStore } from '../../settings/store';
-import { Caption, PickerRow, SectionHeader, SettingsScreenLayout, SettingToggle, ToggleRow } from './SettingsControls';
+import {
+  Caption,
+  PickerRow,
+  SectionHeader,
+  SettingsGroup,
+  SettingsScreenLayout,
+  SettingToggle,
+  ToggleRow,
+} from './SettingsControls';
 
 function ago(at: number): string {
   const minutes = Math.floor((Date.now() - at) / 60_000);
@@ -37,17 +45,26 @@ export default function SyncPage() {
   };
   return (
     <SettingsScreenLayout>
-      <SettingToggle settingKey="settingsSyncThroughPhone" label="Carry settings between computers" />
-      <Caption>
-        Your computers keep Spaces and the settings picked in their Settings › Sync the same. This phone keeps a copy
-        and passes changes on to each computer it connects to, so two computers that never connect to each other still
-        match. Sign-ins and secrets never sync.
-      </Caption>
-      {group.length > 1 || primary !== null ? (
-        <>
-          <SectionHeader title="Main computer" />
+      <SettingsGroup>
+        <SettingToggle
+          settingKey="settingsSyncThroughPhone"
+          label="Carry settings between computers"
+          help={[
+            'Your computers keep Spaces and the settings picked in their Settings › Sync the same. This phone passes changes on, so two computers that never connect to each other still match.',
+            'Sign-ins and secrets never sync.',
+          ]}
+        />
+        {group.length > 1 || primary !== null ? (
           <PickerRow
             label="Main computer"
+            unset="None"
+            help={
+              primary === null
+                ? 'Your GBots live and run on your main computer. Your computers and this phone use its settings.'
+                : followed.length > 0
+                  ? `Your GBots live and run on ${primary.name}. This phone uses its ${followed.join(' and ')}.`
+                  : `Your GBots live and run on ${primary.name}. This phone uses its settings.`
+            }
             value={primary?.serverId ?? null}
             options={group.map((computer) => ({ value: computer.serverId, label: computer.name }))}
             onChange={(serverId) => {
@@ -55,29 +72,28 @@ export default function SyncPage() {
               if (computer !== undefined) void pickMainComputer(computer);
             }}
           />
-          <Caption>
-            {primary === null
-              ? 'Your GBots live and run on your main computer. Your computers and this phone use its settings.'
-              : followed.length > 0
-                ? `Your GBots live and run on ${primary.name}. This phone uses its ${followed.join(' and ')}.`
-                : `Your GBots live and run on ${primary.name}. This phone uses its settings.`}
-          </Caption>
+        ) : null}
+      </SettingsGroup>
+      {computers.length > 0 ? (
+        <>
+          <SectionHeader title={PairingSyncCopy.section} />
+          <SettingsGroup>
+            {computers.map((machine) => (
+              <ToggleRow
+                key={machine.id}
+                label={machineName(machine)}
+                detail={stateOf(machine)}
+                value={machineSyncsSettings(machine)}
+                onValueChange={(syncs) => {
+                  setSyncs(machine.id, syncs);
+                  syncSoon();
+                }}
+              />
+            ))}
+          </SettingsGroup>
+          <Caption>{PairingSyncCopy.sectionCaption}</Caption>
         </>
       ) : null}
-      {computers.length > 0 ? <SectionHeader title={PairingSyncCopy.section} /> : null}
-      {computers.map((machine) => (
-        <ToggleRow
-          key={machine.id}
-          label={machineName(machine)}
-          detail={stateOf(machine)}
-          value={machineSyncsSettings(machine)}
-          onValueChange={(syncs) => {
-            setSyncs(machine.id, syncs);
-            syncSoon();
-          }}
-        />
-      ))}
-      {computers.length > 0 ? <Caption>{PairingSyncCopy.sectionCaption}</Caption> : null}
     </SettingsScreenLayout>
   );
 }

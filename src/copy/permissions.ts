@@ -48,18 +48,27 @@ export const PermissionsCopy = localized({
     checked:
       'Delete commands go to the supervisor model first. Removing your home, system, or project folder is always blocked.',
     asksLabel: 'Still asks you',
-    asks: 'Pairing a phone or computer, Easy Connect, Collab shares, and private secret cards.',
+    asks: 'Pairing a phone or computer, Easy Connect, Collab shares, private secret cards, and an agent changing which model threads use, turning on a feature or waking a computer.',
     presence: (ios: boolean) => `Turning this on asks for ${ios ? 'Face ID' : 'your fingerprint'} first.`,
     cancel: 'Cancel',
     confirm: 'Use Skip permissions',
     reason: 'Turn on Skip permissions',
   },
+  agentChanges: {
+    title: 'Changes by agents',
+    intro: 'What agents changed in Ghostex on this computer.',
+    empty: 'Nothing yet. When an agent changes a setting, a feature, a model or a project, it shows here.',
+    by: (who: string) => `By ${who}`,
+    undoneBy: (who: string) => `Undone by ${who}`,
+    undo: 'Undo',
+    undoing: 'Undoing…',
+    more: (count: number) => `Show ${count} more`,
+    fewer: 'Show fewer',
+    failed: 'Not undone',
+  },
   allowedFolders: {
     title: 'Allowed folders',
-    row: (count: number) =>
-      count === 0
-        ? 'Folders outside the project where Autopilot may change and delete files.'
-        : `${count === 1 ? '1 folder' : `${count} folders`} outside the project where Autopilot may change and delete files.`,
+    row: 'Folders outside the project where Autopilot may change and delete files.',
     intro: (computer: string) =>
       `Autopilot may change and delete files in these folders on ${computer}, as if they were inside the project.`,
     empty: 'No folders yet. Add one, and Autopilot may clean it up.',
@@ -74,7 +83,7 @@ export const PermissionsCopy = localized({
   },
   sheet: {
     title: (computer: string) => `How should agents on ${computer} ask?`,
-    body: 'Pick a level. You can change it anytime in Settings › Agent Permissions.',
+    body: 'Pick a level. You can change it anytime in Settings › Computer › Agent Permissions.',
     continue: 'Continue',
   },
 });
