@@ -1203,7 +1203,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Custom color",
       "custom"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalColorScheme": {
     "title": "Terminal theme",
@@ -1218,7 +1221,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Dark",
       "dark"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalConfirmCloseSurface": {
     "title": "Confirm close",
@@ -1252,15 +1258,15 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Cursor blink",
     "subtitle": "Blink the terminal cursor.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "terminal text"
+    ]
   },
   "terminalFontSize": {
     "title": "Terminal font size",
-    "subtitle": "The terminal text size in points, when Scale areas separately is on. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
+    "subtitle": "The terminal text size in points. It follows Interface > Size & Zoom > Scale until you change it here, which turns on Scale areas separately and leaves the sidebar, chat and Files at the size they have. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
     "options": [],
-    "keywords": [
-      "interface scale"
-    ]
+    "keywords": []
   },
   "terminalGhosttyLightTheme": {
     "title": "Terminal palette in light mode",
@@ -1775,7 +1781,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "traffic",
       "urban"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalGhosttyTheme": {
     "title": "Terminal palette in dark mode",
@@ -2292,7 +2301,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "traffic",
       "urban"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalScrollbackLimitMb": {
     "title": "Scrollback limit",
@@ -2452,7 +2464,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Terminal background color",
     "subtitle": "Custom terminal background, painted behind terminal text in dark and light mode.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "worktreeSessionsInProject": {
     "title": "Worktree sessions",
