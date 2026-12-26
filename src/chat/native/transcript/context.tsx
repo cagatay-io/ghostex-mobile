@@ -457,7 +457,7 @@ export type TranscriptFlags = {
   pageOpenQuestions: { [pageId: string]: number };
   /** Question pages and forms still unanswered, which offer For later (gx-chat-core `questions/later.rs`). */
   unansweredQuestions: ReadonlySet<string>;
-  /** Question pages and forms put off For later, which offer Back to unanswered. */
+  /** Question pages and forms put off For later, which offer Not for later. */
   laterQuestions: ReadonlySet<string>;
   /** The pages the reader starred (`starredPages`): their cards' ⋯ offers Unstar. */
   starredPages: ReadonlySet<string>;
