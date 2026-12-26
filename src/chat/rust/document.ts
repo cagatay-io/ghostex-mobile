@@ -713,6 +713,9 @@ export type ChatDocument = {
   /** Forms and pages whose answers card is the next row after the reply asking them, so their own
    * Answered line is left out (gx-chat-core `page_answers.rs` `answers_below`, Q2995). */
   answersBelow?: string[];
+  /** When each answered page was answered, worded like the time under a message, by page id
+   * (gx-chat-core `page_answers.rs` `answered_times`). Absent from cores before 2026-12-26. */
+  pageAnsweredAt?: Record<string, { label: string; title: string }>;
   /** Question pages not answered whose questions were withdrawn, some or all, by page id
    * (gx-chat-core `open_questions.rs` `withdrawn_pages`). */
   withdrawnPages?: {

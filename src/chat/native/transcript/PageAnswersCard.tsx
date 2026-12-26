@@ -367,7 +367,9 @@ function SinglePageAnswersCard({
     );
   }
   const titleText = outside && headLabel.length > 0 ? headLabel : str(answers, 'title');
-  const trailingCount = outside ? count : by.length > 0 ? (count.length > 0 ? `${by} · ${count}` : by) : count;
+  const countText = outside ? count : by.length > 0 ? (count.length > 0 ? `${by} · ${count}` : by) : count;
+  // When a Live page was answered, left of the count (gx-chat-core `answeredTime`).
+  const trailingCount = [str(answers, 'answeredTime'), countText].filter((part) => part.length > 0).join(' · ');
   const toggleLabel = outside
     ? open
       ? `Hide ${by || 'Visitor'}'s answers`

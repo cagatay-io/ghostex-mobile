@@ -7,10 +7,10 @@
 import { memo, useContext, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
+import { FadeInView } from '../../../components/common/FadeInView';
 import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -765,7 +765,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
         {calls !== undefined ? <SingleLinePill label={calls} color={theme.muted} /> : null}
       </Pressable>
       {open ? (
-        <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(FOLD_MS)}>
+        <FadeInView duration={FOLD_MS}>
           <SingleLineOpenBody foldKey={`thinking-card:${id}`} onClose={toggle} style={styles.boxedThoughtBody}>
             <View style={styles.boxedThoughtProse}>
               <NestedVerticalScroll
@@ -791,7 +791,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
             </View>
             {calls !== undefined ? <BoxedCardToolRows message={message} /> : null}
           </SingleLineOpenBody>
-        </Animated.View>
+        </FadeInView>
       ) : calls !== undefined && (message.readImages ?? []).length > 0 ? (
         <View style={styles.boxedThoughtPictures}>
           <ReadImageStrip images={message.readImages} inset={FOLDED_CALLS_INSET} />
