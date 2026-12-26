@@ -306,8 +306,12 @@ export const RELOAD_SCRIPT = `(() => {
 })();
 true;`;
 
-/** {@link RELOAD_SCRIPT}, unless the page shows itself answered. */
-export const RELOAD_IF_OPEN_SCRIPT = `if (!document.getElementById('gx-answered')) { ${RELOAD_SCRIPT} }
+/**
+ * {@link RELOAD_SCRIPT} while the page still shows itself `answered` or not: one that has followed by
+ * itself stays, and one sent again from here says what came of it ("Nothing changed").
+ */
+export const reloadShowingScript = (answered: boolean): string =>
+  `if (!!(window.ghostex && ghostex.answered) === ${answered}) { ${RELOAD_SCRIPT} }
 true;`;
 
 /**
