@@ -157,9 +157,18 @@ export function openQuestionReply(target: QuestionReplyTarget, owner: ReplyOwner
   )
     return;
   const scope = target.scope ?? null;
-  const row = replyDraftRow(target) ?? SESSION_REPLY_ROW;
-  useQuestionReply.setState({ opened: { target, owner, row, initial: replyDraft(scope, row) } });
+  const row = target.sendLabel !== undefined ? null : (replyDraftRow(target) ?? SESSION_REPLY_ROW);
+  const initial = row === null ? (reasons.get(reasonKey(owner, target)) ?? '') : replyDraft(scope, row);
+  useQuestionReply.setState({ opened: { target, owner, row, initial } });
 }
+
+/**
+ * Why a suggestion is dismissed, typed and not sent. It is no reply, so it stays with its own suggestion instead of the
+ * session's one Reply draft: a reply begun elsewhere never becomes the reason (desktop `open_reply_popover`).
+ */
+const reasons = new Map<string, string>();
+const reasonKey = (owner: ReplyOwner, target: QuestionReplyTarget): string =>
+  [owner.machineId, owner.projectId, owner.sessionId, target.key ?? ''].join('\n');
 
 /**
  * Drops `waiting` (a Reply's opening that waits for a sheet to go) when this chat screen's Reply owner is no longer the
@@ -275,7 +284,11 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
       chat={chat}
       initialText={initial}
       onChangeText={
-        scope !== null && row !== null ? (text) => keepReplyDraft(scope, row, holdsKey(text) ? '' : text) : undefined
+        target?.sendLabel !== undefined && self !== null
+          ? (text) => reasons.set(reasonKey(self, target), text)
+          : scope !== null && row !== null
+            ? (text) => keepReplyDraft(scope, row, holdsKey(text) ? '' : text)
+            : undefined
       }
       sendOnly={target?.sendOnly === true}
       refuse={(words) => (holdsKey(words) ? (target?.refuseKeys ?? null) : null)}
@@ -300,6 +313,7 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
         }
         if (text.length === 0 && target.sendLabel === undefined) return;
         // Sent: the draft has done its job.
+        if (self !== null) reasons.delete(reasonKey(self, target));
         if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
         // Its own command (a suggestion's Reply): the words as its `text`.
         if (target.send !== undefined) {
