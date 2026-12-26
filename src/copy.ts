@@ -2415,6 +2415,8 @@ export const InboxCopy = localized({
   urgent: 'Urgent',
   /** Over an item of that group in Catch up. */
   agentWaits: 'An agent waits for this',
+  notPaired:
+    'This phone only signs in to the computer. Answer it there, or pair the phone: click Connect a Phone in the Ghostex menu on the computer.',
   start: 'Start',
   justAPart: 'Or just a part',
   /** Catch up's parts (`inbox/run.ts`). */
