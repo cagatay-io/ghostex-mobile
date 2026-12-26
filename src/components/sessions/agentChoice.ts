@@ -93,6 +93,24 @@ export function agentChoicePlace(
  * the last pick. A remembered Claude (cloud) is left out where it can't start (`startsByItself`).
  */
 export function agentChoiceCandidates(choices: AgentChoices, context: AgentChoiceContext): string[] {
+  return wantedAgents(choices, context).filter(
+    (agentId) => agentId === context.defaultAgentId || startsByItself(agentId, context.onGithub === true),
+  );
+}
+
+/**
+ * Whether `agentId`, started by the project's own button, only stands in for a Claude (cloud) that can't start there.
+ * It is no pick then: remembering it would take Claude (cloud) away from the projects it works in.
+ */
+export function standsIn(agentId: string, choices: AgentChoices, context: AgentChoiceContext): boolean {
+  const candidates = agentChoiceCandidates(choices, context);
+  const wanted = wantedAgents(choices, context);
+  const at = wanted.indexOf(agentId);
+  return wanted.slice(0, at < 0 ? undefined : at).some((other) => !candidates.includes(other));
+}
+
+/** `agentChoiceCandidates` before any is left out. */
+function wantedAgents(choices: AgentChoices, context: AgentChoiceContext): string[] {
   const { scope, place, defaultAgentId } = context;
   const remembered =
     scope === 'project' && place.project !== null
@@ -102,10 +120,7 @@ export function agentChoiceCandidates(choices: AgentChoices, context: AgentChoic
         : scope === 'everywhere' && defaultAgentId.length > 0 && choices.pickedOver === defaultAgentId
           ? choices.last
           : undefined;
-  const canStart = (agentId: string): string => (startsByItself(agentId, context.onGithub === true) ? agentId : '');
-  return [...new Set([canStart(remembered ?? ''), defaultAgentId, canStart(choices.last)])].filter(
-    (agentId) => agentId.length > 0,
-  );
+  return [...new Set([remembered ?? '', defaultAgentId, choices.last])].filter((agentId) => agentId.length > 0);
 }
 
 /**

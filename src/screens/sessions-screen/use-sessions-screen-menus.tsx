@@ -63,7 +63,12 @@ import {
   XGlyph,
 } from '../../components/sessions/icons';
 import { agentDefaultsFor } from '../../agents/agentDefaults';
-import { resolveAgentChoice, type AgentChoiceContext, type AgentChoices } from '../../components/sessions/agentChoice';
+import {
+  resolveAgentChoice,
+  standsIn,
+  type AgentChoiceContext,
+  type AgentChoices,
+} from '../../components/sessions/agentChoice';
 import { useLauncherStore, lastActionKey } from '../../components/sessions/launcherStore';
 import {
   coordinatorOptionsCommand,
@@ -1245,7 +1250,7 @@ export function useSessionsScreenMenus({
             onPress: () => {
               setOverlay(NONE);
               const primary = resolvePrimaryAgent(header);
-              if (primary !== null) launchAgent(ctx.machine, header, primary);
+              if (primary !== null) launchAgent(ctx.machine, header, primary, true);
               else setOverlay({ kind: 'agentMenu', ctx });
             },
           },
@@ -1999,14 +2004,17 @@ export function useSessionsScreenMenus({
   );
 
   const launchAgent = useCallback(
-    (target: MachineRecord, header: ProjectHeaderItem, agent: GhostexAgentLauncher): void => {
+    (target: MachineRecord, header: ProjectHeaderItem, agent: GhostexAgentLauncher, byItself = false): void => {
       if (header.projectId.length === 0) {
         setTransientStatus(ProgressCopy.noStableProjectId);
         return;
       }
-      // Every launch from a project (its button or its agent menu) becomes that project's pick, as on the desktop.
-      const { place, defaultAgentId } = agentChoiceContext(header.machineId, header.projectId);
-      useLauncherStore.getState().rememberAgent(agent.agentId, place, defaultAgentId);
+      // Every launch from a project (its button or its agent menu) becomes that project's pick, as on the desktop,
+      // except one started by itself that only stands in for another (./agentChoice.ts `standsIn`).
+      const context = agentChoiceContext(header.machineId, header.projectId);
+      if (!byItself || !standsIn(agent.agentId, agentChoices, context)) {
+        useLauncherStore.getState().rememberAgent(agent.agentId, context.place, context.defaultAgentId);
+      }
       // CDXC:Sidebar 2026-11-03 SEE-ALSO: new-session-place.ts; the project's machine and Recent, and a Unified filter that would hide the session gains it (gx-core `widen_filter_for_new_session`).
       noteNewSessionIn(target.id, header.projectId);
       const agentName = agent.name !== undefined && agent.name.length > 0 ? agent.name : agent.agentId;
@@ -2028,7 +2036,7 @@ export function useSessionsScreenMenus({
         void runCreationFlow(target, command, message, chatFirst ? chatLaunch : undefined);
       }
     },
-    [agentChoiceContext, openNewChat, runCreationFlow, setTransientStatus],
+    [agentChoiceContext, agentChoices, openNewChat, runCreationFlow, setTransientStatus],
   );
 
   /**
@@ -2155,7 +2163,7 @@ export function useSessionsScreenMenus({
 
     const primaryAgent = resolvePrimaryAgent(resolved.header);
     if (primaryAgent !== null) {
-      launchAgent(resolved.machine, resolved.header, primaryAgent);
+      launchAgent(resolved.machine, resolved.header, primaryAgent, true);
     } else {
       setOverlay({ kind: 'agentMenu', ctx: resolved });
     }
@@ -2198,7 +2206,7 @@ export function useSessionsScreenMenus({
       useSettingsStore.getState().settings.preferredAgentInterface === 'chat' &&
       isSessionChatSupportedAgent(resolveAgentIconId(agent.icon, agentName));
     if (!opensInChat) return false;
-    launchAgent(machine, header, agent);
+    launchAgent(machine, header, agent, true);
     return true;
   };
 
