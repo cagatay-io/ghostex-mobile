@@ -17,7 +17,7 @@ import { SetupButton } from '../components/onboarding/SetupPrimitives';
 import { ApprovalsCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import type { ApprovalRequest } from '../security/approvalPayload';
+import { askerNames, type ApprovalRequest } from '../security/approvalPayload';
 import { approveRequest, denyRequest, listApprovals } from '../security/approvals';
 import { hasApproverKey } from '../security/approverKey';
 import { plainAsk } from '../security/plainAsk';
@@ -59,7 +59,7 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
     for (const request of requests) {
       const ask = plainAsk(request, computer);
       values.push(ask?.question ?? request.summary);
-      if (ask === null) values.push(request.requestedBy.label || request.requestedBy.kind);
+      if (ask === null) values.push(askerNames(request));
       else if (ask.body !== null) values.push(ask.body);
       if (ask === null && request.detail) values.push(request.detail);
       if (ask?.check) values.push(ask.check);
@@ -168,7 +168,7 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
             <Text style={styles.summary}>{maskText(ask?.question ?? request.summary)}</Text>
             {ask === null ? (
               <Text style={styles.meta}>
-                {ApprovalsCopy.askedBy(maskText(request.requestedBy.label || request.requestedBy.kind))}
+                {ApprovalsCopy.askedBy(maskText(askerNames(request)))}
               </Text>
             ) : ask.body !== null ? (
               <Text style={styles.meta}>{maskText(ask.body)}</Text>

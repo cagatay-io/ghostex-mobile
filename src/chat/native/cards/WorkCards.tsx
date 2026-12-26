@@ -1279,7 +1279,8 @@ function dockCounts(
     // sends none and the rows are counted here.
     const count =
       group.id === 'needs'
-        ? (pingCount ?? rows.filter((row) => isTrue(row, 'needs') && !isTrue(row, 'opened')).length)
+        ? (pingCount ?? rows.filter((row) => isTrue(row, 'needs') && !isTrue(row, 'opened')).length) -
+          rows.filter((row) => str(row, 'kind') === OWNER_ASK).length
         : group.id === 'blocked'
           ? rows.filter((row) => str(row, 'status') === 'blocked').length
           : 0;
@@ -1676,10 +1677,13 @@ function DockHeader({
   );
 }
 
+/** What only the user may allow (gx-chat-core `extras/owner_asks.rs`): a ping that counts as blocked, once. */
+const OWNER_ASK = 'ownerAsk';
+
 /** An agent has stopped on this row until it is answered, so the Inbox never folds away over it. */
 function stopsAgent(row: JsonRecord): boolean {
   const kind = str(row, 'kind');
-  return kind === 'approval' || kind === 'secret';
+  return kind === 'approval' || kind === 'secret' || kind === OWNER_ASK;
 }
 
 /**
