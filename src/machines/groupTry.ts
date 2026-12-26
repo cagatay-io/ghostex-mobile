@@ -36,6 +36,11 @@ import { useMachinesStore, type MachineRecord } from './store';
 
 type Address = { host: string; port: number };
 
+/** The same try isn't repeated for so long after it failed: that computer can't be used while it runs. */
+const AGAIN_MS = 5 * 60 * 1000;
+/** When each try failed. */
+const failed = new Map<string, number>();
+
 /** What the phone had for a computer; only what the try changes. */
 type Before = {
   deviceId?: string;
@@ -104,7 +109,11 @@ async function endTry(id: string, given: boolean): Promise<void> {
     await setCredentialsBefore(id, '');
   });
   const machine = saved(id);
-  if (!given && machine !== undefined) chatMachineLink(machine).forgetEndpoint();
+  if (given || machine === undefined) return;
+  const link = chatMachineLink(machine);
+  link.forgetEndpoint();
+  // Also that it didn't answer: that was at the other address.
+  link.forgetRoute();
 }
 
 async function putBack(id: string, { deviceId, token, expires, key, address }: Before): Promise<void> {
@@ -150,6 +159,8 @@ export async function goOn(
 ): Promise<boolean> {
   const machine = saved(id);
   if (machine === undefined) return false;
+  const what = JSON.stringify([id, deviceId, key, to]);
+  if (Date.now() - (failed.get(what) ?? 0) < AGAIN_MS) return false;
   const card = key ? await cardSshKey() : null;
   let given = false;
   try {
@@ -165,12 +176,13 @@ export async function goOn(
     if (made.ran && made.value) {
       const link = chatMachineLink(saved(id) ?? machine);
       link.forgetEndpoint();
-      await link.route();
+      await link.newRoute();
       given = await hasDeviceToken(id);
     }
   } catch {
     // It didn't answer, or something couldn't be written.
   }
+  if (!given) failed.set(what, Date.now());
   await endTry(id, given);
   return given;
 }

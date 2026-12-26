@@ -364,7 +364,8 @@ async function checkNow(machine: MachineConnectionTarget): Promise<GroupView | n
   const ask = useGroupComputers.getState().ask;
   const waits =
     view.state === 'in'
-      ? view.computers.some((computer) => !computer.ready && computer.online && !computer.needsClick)
+      ? // The computer that answers is never `ready` when the phone paired with it by itself.
+        view.computers.some(({ here, ready, online, needsClick }) => !here && !ready && online && !needsClick)
       : ask?.machineId === machine.id;
   if (waits) again(machine.id);
   else stopTimer(machine.id);
