@@ -17,6 +17,8 @@ declare const jest: { mock(specifier: string, factory: () => unknown): void };
 
 import type { ReactNode } from 'react';
 
+import { host, reactNative } from '../../../../test/setup';
+
 const realReact = await import('react');
 const noop = () => undefined;
 // By another name: `bun test` moves `jest.mock` calls above the values their factories use.
@@ -85,7 +87,8 @@ mockModule('react', () => ({
 function draw(node: ReactNode, path: string, alive: Map<string, Instance>, out: Drawn[]): void {
   if (node === null || node === undefined || typeof node === 'boolean') return;
   if (typeof node === 'string' || typeof node === 'number') return void out.push({ name: String(node), props: {} });
-  if (Array.isArray(node)) return node.forEach((child, index) => draw(child, `${path}/${child?.key ?? index}`, alive, out));
+  if (Array.isArray(node))
+    return node.forEach((child, index) => draw(child, `${path}/${child?.key ?? index}`, alive, out));
   const { type, props } = node as unknown as { type: unknown; props: Record<string, any> };
   if (typeof type !== 'function') {
     if (typeof type === 'string') out.push({ name: type, props });
@@ -140,8 +143,6 @@ function mount(element: ReactNode) {
 
 // ---- React Native ------------------------------------------------------------------------------
 
-const host = (name: string) => (props: Record<string, unknown>) =>
-  realReact.createElement(name, props, props.children as ReactNode);
 const animations: (() => void)[] = [];
 const dismissals: (() => void)[] = [];
 const Platform = { OS: 'ios' };
@@ -169,12 +170,9 @@ class Value {
   interpolate = () => 0;
 }
 mockModule('react-native', () => ({
+  ...reactNative,
   Platform,
   Modal,
-  Pressable: host('Pressable'),
-  Text: host('Text'),
-  View: host('View'),
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1, absoluteFill: {} },
   useWindowDimensions: () => ({ width: 402, height: 874 }),
   Easing: { in: noop, out: noop },
   Animated: {
