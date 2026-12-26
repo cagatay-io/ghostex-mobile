@@ -12,6 +12,8 @@ import type { WorktreeTray } from '../../rust/document';
 
 export type DraftWhere = 'folder' | 'newWorktree';
 
+export const WHERE_UNPICKED = 'Where it runs';
+
 const WORDS: Record<DraftWhere, { label: string; glyph: string; description: string }> = {
   folder: { label: 'This folder', glyph: 'folder-open', description: "In the project's own folder" },
   newWorktree: { label: 'New worktree', glyph: 'git-fork', description: 'Made when you send' },
@@ -32,7 +34,7 @@ export function carriedWhere(aimed: boolean, picked: DraftWhere | null, tray: Wo
  * there and starts where it remembers, so the bar names no place until one is picked.
  */
 export function wherePart(where: DraftWhere | null): NonNullable<WorktreeTray['where']> {
-  const { label, glyph } = where === null ? { label: 'Where it runs', glyph: WORDS.folder.glyph } : WORDS[where];
+  const { label, glyph } = where === null ? { label: WHERE_UNPICKED, glyph: WORDS.folder.glyph } : WORDS[where];
   return {
     label,
     glyph,
