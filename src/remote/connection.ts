@@ -62,7 +62,7 @@ import {
   forgetEarlyConnect,
   keepEarlyConnect,
 } from './earlyConnect';
-import { refuseWhileTailscaleOff, tailscaleOffFor, tailscaleOffNote } from './tailscaleOff';
+import { reachedOverTailscale, refuseWhileTailscaleOff, tailscaleOffFor, tailscaleOffNote } from './tailscaleOff';
 import { whereTheAppIs } from '../app/foregroundClock';
 
 type Attempt = { promise: Promise<void>; reset: boolean; verify: boolean; dialed: boolean; withinWait: boolean };
@@ -521,7 +521,7 @@ async function dial(
     await refuseWhileTailscaleOff(machine);
     steps.assertCurrent();
     await steps.connect(config);
-    keepEarlyConnect(machine.id, config, { ownKey: false });
+    keepEarlyConnect(machine.id, config, { ownKey: false, tailscale: reachedOverTailscale(machine) });
   }
   await assertKept();
 }
@@ -550,7 +550,7 @@ async function connectEitherRoute(
     await refuseWhileTailscaleOff(machine);
     steps.assertCurrent();
     await steps.connect(config);
-    keepEarlyConnect(machine.id, config, { ownKey: false });
+    keepEarlyConnect(machine.id, config, { ownKey: false, tailscale: reachedOverTailscale(machine) });
     await GhostexNative.stopTailcatForward(machine.id).catch(() => undefined);
     setActiveRoute(machine.id, 'tailscale');
     return;
@@ -660,7 +660,7 @@ async function connectEasyConnect(
     noteEasyConnectDial(machine.id, candidate, { ok: true, elapsedMs: Date.now() - startedAt });
     // Only what the next start's first dial would be too: it knows no failed address yet.
     if (machine.transport === 'tailcat' && index === 0) {
-      keepEarlyConnect(machine.id, { ...config, tailcatToken: candidate.address }, { ownKey });
+      keepEarlyConnect(machine.id, { ...config, tailcatToken: candidate.address }, { ownKey, tailscale: false });
     }
     // This record reached the computer behind this address: an older record of the same computer stops now.
     noteConnectedThrough(machine.id, pairedAddress, candidate.address, (staleMachineId) => {

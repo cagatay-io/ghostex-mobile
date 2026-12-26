@@ -18,6 +18,7 @@ import { jsonValuesEqual } from '../inventory/keepUnchanged';
 import { credentialKey, type CredentialKind } from '../machines/credentialKeys';
 import { decodeSavedAddresses, easyConnectDialOrder } from '../machines/easyConnectAddresses';
 
+type AppStateModule = { getConstants(): { initialAppState: string } };
 type NativeModules = {
   GhostexNative: typeof GhostexNativeModule;
   ExpoSecureStore: { getValueWithKeySync(key: string, options: object): string | null };
@@ -27,19 +28,29 @@ type NativeModules = {
   };
 };
 
-/**
- * The app's native modules, asked for as `expo` itself does. Not through their packages: importing those loads Expo and
- * React Native's components first, half a second on a phone, and this file's point is to go before them.
- */
-function nativeModules(): NativeModules {
-  if (globalThis.expo === undefined) turboModule<{ installModules(): void }>('ExpoModulesCore')?.installModules();
-  return globalThis.expo.modules as NativeModules;
+/** React Native loads each of its parts when it is first used, so this loads two small ones (metro.config.js). */
+function reactNative(): Pick<typeof import('react-native'), 'NativeModules' | 'TurboModuleRegistry'> {
+  return require('react-native') as typeof import('react-native');
 }
 
-/** React Native loads each of its parts when it is first used, so this loads the registry alone (metro.config.js). */
-function turboModule<T>(name: string): T | null {
-  const { TurboModuleRegistry } = require('react-native') as typeof import('react-native');
-  return TurboModuleRegistry.get(name) as T | null;
+/**
+ * Has native install the app's modules and tell them that they may start, as `expo-modules-core` does while it loads.
+ * Not through their packages: importing those loads Expo and React Native's components first, half a second on a phone,
+ * and this file's point is to go before them.
+ */
+function startNativeModules(): void {
+  const { NativeModules, TurboModuleRegistry } = reactNative();
+  if (globalThis.expo === undefined) {
+    (TurboModuleRegistry.get('ExpoModulesCore') as { installModules(): void } | null)?.installModules();
+  }
+  // Android starts them (their `OnCreate`) when this constant is first read. `Reflect`, because the minifier drops a
+  // plain read whose value goes nowhere.
+  const proxy = NativeModules.NativeUnimoduleProxy as object | undefined;
+  if (proxy !== undefined && proxy !== null) Reflect.get(proxy, 'modulesConstants');
+}
+
+function nativeModules(): NativeModules {
+  return globalThis.expo.modules as NativeModules;
 }
 
 const FILE_NAME = 'early-connect.v1.json';
@@ -61,6 +72,8 @@ type KeptConnect = {
   config: Omit<SshConfig, Secret | 'tailcatToken'>;
   secrets: Secret[];
   easyConnect: boolean;
+  /** Reached over Tailscale: not dialled while that is off on the phone (remote/tailscaleOff.ts). */
+  tailscale: boolean;
   /** Its Easy Connect link uses a key of its own (machines/easyConnectLinkKeyState.ts). */
   ownKey: boolean;
 };
@@ -128,12 +141,29 @@ function configOf({ id, config, secrets, easyConnect }: KeptConnect): SshConfig 
   return first === undefined ? null : { ...full, tailcatToken: first.address };
 }
 
+let dialled = false;
+
+/**
+ * Dials the kept computers, once. Asked again when the script has loaded (index.ts): on a slow start Android runs the
+ * script before the app counts as in front, which looks like a start in the background for a notification, when nobody
+ * is looking and nothing is dialled.
+ */
+export function dialKeptComputers(): void {
+  if (dialled || __DEV__) return;
+  try {
+    dialKept();
+  } catch {
+    // Whatever fails here, the usual attempt dials once the app has loaded.
+  }
+}
+
 function dialKept(): void {
+  startNativeModules();
   const { GhostexNative } = nativeModules();
   kept = read();
-  // Started in the background, for a notification: nobody is looking.
-  const state = turboModule<{ getConstants(): { initialAppState: string } }>('AppState')?.getConstants();
-  if (__DEV__ || state?.initialAppState === 'background') return;
+  const appState = reactNative().TurboModuleRegistry.get('AppState') as AppStateModule | null;
+  if (appState?.getConstants().initialAppState === 'background') return;
+  dialled = true;
   for (const computer of kept.computers) {
     const { id } = computer;
     try {
@@ -144,7 +174,7 @@ function dialKept(): void {
       if (config.tailcatToken !== undefined) {
         void GhostexNative.startTailcatForward(id, config.tailcatToken, SSH_PORT).catch(() => undefined);
       }
-      const connect: EarlyConnect = { config, startedAt: Date.now(), done: dialOnce(id, config), failed: false };
+      const connect: EarlyConnect = { config, startedAt: Date.now(), done: dialOnce(computer, config), failed: false };
       connect.done.catch(() => {
         connect.failed = true;
       });
@@ -155,11 +185,12 @@ function dialKept(): void {
   }
 }
 
-/** On the iPhone connections outlive a restart of the script, and a connect would replace one (app/inheritedNative.ts). */
-function dialOnce(id: string, config: SshConfig): Promise<void> {
+async function dialOnce({ id, tailscale }: KeptConnect, config: SshConfig): Promise<void> {
   const { GhostexNative } = nativeModules();
-  if (process.env.EXPO_OS !== 'ios') return GhostexNative.connect(id, config);
-  return GhostexNative.isConnected(id).then((up) => (up ? undefined : GhostexNative.connect(id, config)));
+  if (tailscale && !(await GhostexNative.isTailscaleConnected())) throw new Error('Tailscale is off on this phone.');
+  // On the iPhone connections outlive a restart of the script; a connect would replace one (app/inheritedNative.ts).
+  if (process.env.EXPO_OS === 'ios' && (await GhostexNative.isConnected(id))) return;
+  await GhostexNative.connect(id, config);
 }
 
 /** Whether a connect made at the start still waits for the computer's attempt to take it over. */
@@ -203,7 +234,7 @@ export async function connectOrTakeEarly(
 }
 
 /** Keeps a connect that worked for the next start; of its secrets, only which ones it used. */
-export function keepEarlyConnect(machineId: string, dialled: SshConfig, options: { ownKey: boolean }): void {
+export function keepEarlyConnect(machineId: string, dialled: SshConfig, options: Pick<KeptConnect, 'ownKey' | 'tailscale'>): void {
   const { password, privateKey, passphrase, tailcatToken, ...config } = dialled;
   const present = { password, privateKey, passphrase };
   const entry: KeptConnect = {
@@ -211,7 +242,7 @@ export function keepEarlyConnect(machineId: string, dialled: SshConfig, options:
     config,
     secrets: (Object.keys(SECRETS) as Secret[]).filter((name) => present[name] !== undefined),
     easyConnect: tailcatToken !== undefined,
-    ownKey: options.ownKey,
+    ...options,
   };
   save({ computers: [entry, ...kept.computers.filter(({ id }) => id !== machineId)].slice(0, MAX_COMPUTERS) });
 }
@@ -221,8 +252,4 @@ export function forgetEarlyConnect(machineId: string): void {
   save({ computers: kept.computers.filter(({ id }) => id !== machineId) });
 }
 
-try {
-  dialKept();
-} catch {
-  // Whatever fails here, the usual attempt dials once the app has loaded.
-}
+dialKeptComputers();

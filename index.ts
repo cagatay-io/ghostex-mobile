@@ -1,5 +1,5 @@
 // First: dials the computers while the rest of the app still loads.
-import './src/remote/earlyConnect';
+import { dialKeptComputers } from './src/remote/earlyConnect';
 
 import { registerRootComponent } from 'expo';
 import { StatusBar } from 'expo-status-bar';
@@ -7,6 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import App from './App';
 import { installCrashReporting } from './src/app/crashReports';
 import { installDrawnMask } from './src/broadcast/drawnMask';
+
+dialKeptComputers();
 
 // Before the first render: every drawn string follows Broadcast mode from the first frame (src/broadcast/reactNative.tsx).
 installDrawnMask();
