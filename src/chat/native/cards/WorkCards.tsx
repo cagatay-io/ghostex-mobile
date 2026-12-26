@@ -116,13 +116,14 @@ import {
   StatusActionButton,
   StatusAvailabilityPill,
   StatusCount,
-  StatusDetailsBox,
-  StatusDetailsFold,
+  ForAgentsBox,
   StatusesSection,
   statusRowInFinished,
   StatusRowMark,
   SuggestionFoot,
+  SuggestionFoundBy,
   WhatToCheck,
+  suggestionWord,
 } from './InboxStatuses';
 import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
 import {
@@ -131,6 +132,7 @@ import {
   catchUpButtonWidth,
   dockCatchUp,
   dockCatchUpButton,
+  dockFinishedCatchUp,
   useCatchUpRun,
 } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
@@ -586,6 +588,7 @@ export function WorkDock({
   const clearInbox = obj(dock?.clearInbox);
   // Catch up stays in the Inbox bar (Q1146 A).
   const catchUpButton = dockCatchUpButton(document);
+  const finishedCatchUp = dockFinishedCatchUp(document);
   const [headMenu, setHeadMenu] = useState(false);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
@@ -611,7 +614,12 @@ export function WorkDock({
     const command = obj(undoToast.command);
     const remaining = typeof undoToast.remainingMs === 'number' ? undoToast.remainingMs : 0;
     if (command === null || remaining < 500) return;
-    onUndoToast?.(str(undoToast, 'label'), remaining, () => coreChat.dispatch(command as never), str(undoToast, 'detail'));
+    onUndoToast?.(
+      str(undoToast, 'label'),
+      remaining,
+      () => coreChat.dispatch(command as never),
+      str(undoToast, 'detail'),
+    );
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoId]);
@@ -936,7 +944,14 @@ export function WorkDock({
                   {/* StickyDockScroll indexes direct children. A fragment would hide the section headers. */}
                   {statusSections.flatMap((section) => [
                     <DockStick key={`status-head:${str(section, 'id')}`}>
-                      <StatusesSection value={section} dispatch={dispatch} onShow={setSheetKey} scope={scope} part="header" />
+                      <StatusesSection
+                        value={section}
+                        dispatch={dispatch}
+                        onShow={setSheetKey}
+                        scope={scope}
+                        part="header"
+                        catchUp={finishedCatchUp}
+                      />
                     </DockStick>,
                     <StatusesSection
                       key={`status-body:${str(section, 'id')}`}
@@ -1091,7 +1106,7 @@ export function WorkDock({
                     </>
                   ) : null}
                   {clearInbox !== null || pings !== null || recent.length > 0 ? (
-                    <HoldHint>Hold Inbox, Pings or a title for actions</HoldHint>
+                    <HoldHint>Hold Inbox or a title for actions</HoldHint>
                   ) : null}
                 </StickyDockScroll>
               </InboxHoldArea>
@@ -1264,7 +1279,8 @@ function dockCounts(
     // sends none and the rows are counted here.
     const count =
       group.id === 'needs'
-        ? (pingCount ?? rows.filter((row) => isTrue(row, 'needs') && !isTrue(row, 'opened')).length)
+        ? (pingCount ?? rows.filter((row) => isTrue(row, 'needs') && !isTrue(row, 'opened')).length) -
+          rows.filter((row) => str(row, 'kind') === OWNER_ASK).length
         : group.id === 'blocked'
           ? rows.filter((row) => str(row, 'status') === 'blocked').length
           : 0;
@@ -1457,7 +1473,7 @@ function DockHeader({
   onMore?: (() => void) | undefined;
   /** Told the bar's height each time it is laid out at another one. */
   onHeight: (height: number) => void;
-  /** The Catch up ▶ (`workDock.catchUpButton`), there whether the Inbox is open or folded. */
+  /** The main Catch up's ▶ (`dockCatchUpButton`), there whether the Inbox is open or folded. */
   catchUp?: JsonRecord | null;
   onCatchUp?: (command: JsonRecord) => void;
 }) {
@@ -1661,10 +1677,13 @@ function DockHeader({
   );
 }
 
+/** What only the user may allow (gx-chat-core `extras/owner_asks.rs`): a ping that counts as blocked, once. */
+const OWNER_ASK = 'ownerAsk';
+
 /** An agent has stopped on this row until it is answered, so the Inbox never folds away over it. */
 function stopsAgent(row: JsonRecord): boolean {
   const kind = str(row, 'kind');
-  return kind === 'approval' || kind === 'secret';
+  return kind === 'approval' || kind === 'secret' || kind === OWNER_ASK;
 }
 
 /**
@@ -1747,16 +1766,12 @@ function DockRow({
   // `details_fields`) showed. So a row with any detail (`hasDetail`) gets Details too, its answers
   // staying beside it. A computer too old to send `hasDetail` keeps today's row. `DockRow` is only
   // the Inbox: the Work sheet's cards (`CoordinatorBoard`) still draw the short detail as text.
-  // CDXC:Coordinators 2026-12-15 DECISION:
-  // Details stays in the footer beside Seen and Reply (Q1636).
-  const [statusDetailsOpen, setStatusDetailsOpen] = useState(false);
-  const statusDetails = opened ? str(row, 'detailsBody') : '';
   const details =
-    statusDetails.trim().length > 0
-      ? () => setStatusDetailsOpen((was) => !was)
-      : !opened && (isTrue(row, 'details') || isTrue(row, 'hasDetail')) && onShow !== undefined
-        ? onShow
-        : null;
+    !opened && (isTrue(row, 'details') || isTrue(row, 'hasDetail')) && onShow !== undefined ? onShow : null;
+  // The opened card's links and numbers, which its ⋯ shows (For agents; it took the place of the
+  // footer's Details, Q1636).
+  const [agentsShown, setAgentsShown] = useState(false);
+  const hasAgentsText = opened && str(row, 'detailsBody').trim().length > 0;
   // An approval row's answers take no tap for a moment after it appears, so a tap meant for the row
   // that was there before lands on nothing (desktop `approval_armed`).
   const shownAt = useRef<{ key: string; at: number }>({ key: '', at: 0 });
@@ -1791,7 +1806,10 @@ function DockRow({
     : rawButtons;
   const reply = obj(row.reply);
   const needs = isTrue(row, 'needs');
-  const menuRows = workMenuRows(row);
+  const menuRows = workMenuRows(
+    row,
+    hasAgentsText ? { shown: agentsShown, toggle: () => setAgentsShown((was) => !was) } : undefined,
+  );
   const chips = arr(row.chips)
     .map(obj)
     .filter((chip): chip is JsonRecord => chip !== null);
@@ -1908,7 +1926,7 @@ function DockRow({
   const answerButtons = answerButtonsFor();
   // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
   const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
-  // A coordinator's suggestion: Not now, Reply and Do it (InboxStatuses.tsx).
+  // A suggestion: Dismiss, Later, Reply and Do it (InboxStatuses.tsx).
   const suggestion = opened ? obj(row.suggestion) : null;
   const answerLine =
     suggestion !== null ? (
@@ -2011,6 +2029,9 @@ function DockRow({
           <View style={inboxRow.title}>
             {opened ? null : titleLine}
             <View style={styles.dockChips}>
+              {opened && suggestionWord(row).length > 0 ? (
+                <Text style={styles.suggestionWord}>{suggestionWord(row)}</Text>
+              ) : null}
               {opened && str(row, 'availability').trim().length > 0 ? (
                 <StatusAvailabilityPill text={str(row, 'availability')} inline />
               ) : null}
@@ -2067,6 +2088,11 @@ function DockRow({
               the right side of the row, not after the title). */}
           {direct && count.length > 0 ? <Text style={styles.pageCount}>{count}</Text> : null}
           {age.length > 0 ? <Text style={styles.dockAge}>{age}</Text> : null}
+          {hasAgentsText && showMenu !== undefined ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="More" hitSlop={12} onPress={showMenu}>
+              <Glyph name="dots" size={18} color={P.cardMuted} />
+            </Pressable>
+          ) : null}
         </View>
         {opened ? titleLine : null}
         {/* CDXC:Coordinators 2026-11-25 DECISION:
@@ -2110,25 +2136,13 @@ function DockRow({
                 />
               </View>
             ) : null}
+            <SuggestionFoundBy row={row} />
             <WhatToCheck row={row} dispatch={dispatch} />
-            {opened ? (
-              statusDetailsOpen ? (
-                <StatusDetailsBox
-                  details={statusDetails}
-                  realDetails={str(row, 'realDetailsBody') || undefined}
-                  title={str(row, 'title')}
-                  dispatch={dispatch}
-                />
-              ) : null
-            ) : (
-              <StatusDetailsFold
-                rowKey={str(row, 'key')}
-                details={str(row, 'detailsBody')}
-                realDetails={str(row, 'realDetailsBody') || undefined}
-                title={str(row, 'title')}
-                dispatch={dispatch}
-              />
-            )}
+            {hasAgentsText && agentsShown ? (
+              <View style={{ marginTop: 8 }}>
+                <ForAgentsBox row={row} dispatch={dispatch} />
+              </View>
+            ) : null}
             {arr(row.detail)
               .map((line) => (typeof line === 'string' ? line : ''))
               .filter((line) => line.length > 0)
@@ -3309,6 +3323,7 @@ const useStyles = themedStyles((P) => ({
   },
   dockCountNumber: { fontSize: WORKING_VISUAL.fontSize, color: P.foreground, fontVariant: ['tabular-nums'] },
   dockCountName: { fontSize: WORKING_VISUAL.fontSize, color: P.cardMuted },
+  suggestionWord: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },
   dockChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   sourcesChip: {
     flexDirection: 'row',

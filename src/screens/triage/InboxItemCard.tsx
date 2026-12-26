@@ -20,6 +20,7 @@ import { ChevronRightGlyph } from '../../components/sessions/icons';
 import { useSidebarInk } from '../../components/sessions/rows';
 import { InboxCopy, TriageCopy } from '../../copy';
 import type { InboxAnswer, InboxItem, InboxProject } from '../../inbox/list';
+import { removeAnswers } from '../../inbox/clearAll';
 import { inboxMark } from '../../inbox/mark';
 import { menuAnswer } from '../../inbox/menu';
 import { openInboxChat, openInboxItem } from '../../inbox/open';
@@ -177,6 +178,34 @@ export default function InboxItemCard({
           <Glyph name={mark.name} size={18} color={mark.color} />
         </View>
         <Text ref={titleRef} style={[styles.titleText, { color: appearance.foreground }]}>{title}</Text>
+        {saved ? (
+          <View style={styles.savedButtons}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={coreText('Copy answer')}
+              testID="inbox-card-copy"
+              hitSlop={{ top: 6, bottom: 12, left: 8, right: 2 }}
+              onPress={() => void Clipboard.setStringAsync(item.copies)}
+              style={({ pressed }) => [styles.dismiss, pressed ? { backgroundColor: appearance.cardActive } : null]}
+            >
+              <Glyph name="copy" size={17} color={appearance.muted} />
+            </Pressable>
+            {item.removable ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={InboxCopy.removeAnswer}
+                testID="inbox-card-remove"
+                hitSlop={{ top: 6, bottom: 12, left: 2, right: 14 }}
+                onPress={() => {
+                  if (takes()) removeAnswers([{ project, item }]);
+                }}
+                style={({ pressed }) => [styles.dismiss, pressed ? { backgroundColor: appearance.cardActive } : null]}
+              >
+                <Glyph name="trash" size={17} color={appearance.muted} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {dismissal !== null ? (
           <Pressable
             accessibilityRole="button"
@@ -224,6 +253,7 @@ export default function InboxItemCard({
           {masked(item.refused)}
         </Text>
       ) : null}
+      {saved ? null : (
       <View accessibilityLabel={TriageCopy.answers} style={row ? styles.row : styles.column}>
         {item.page !== null ? (
           <CardButton
@@ -248,16 +278,11 @@ export default function InboxItemCard({
             onPress={() => answer(entry)}
           />
         ))}
-        {saved ? (
-          <CardButton
-            label={coreText('Copy answer')}
-            appearance={appearance}
-            onPress={() => void Clipboard.setStringAsync(item.copies)}
-          />
-        ) : answers.length === 0 && item.page === null ? (
+        {answers.length === 0 && item.page === null ? (
           <CardButton label={InboxCopy.openChat} appearance={appearance} onPress={() => openInboxItem(project, item)} />
         ) : null}
       </View>
+      )}
     </CardBody>
   );
 }
@@ -281,6 +306,7 @@ const styles = StyleSheet.create({
   title: { flexDirection: 'row', gap: 9 },
   mark: { height: 20, justifyContent: 'center' },
   titleText: { flex: 1, ...titleSize },
+  savedButtons: { flexDirection: 'row', gap: 10 },
   dismiss: {
     width: 32,
     height: 32,

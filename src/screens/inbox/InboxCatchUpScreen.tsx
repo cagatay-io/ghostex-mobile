@@ -12,6 +12,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CatchUpBackdrop, DeckPageCard } from '../../chat/native/cards';
+import { forAgentsRow } from '../../chat/native/cards/InboxStatuses';
 import { askColor } from '../../chat/native/cards/askCard';
 import { CardMoreMenu } from '../../chat/native/cards/CardMoreMenu';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
@@ -21,23 +22,28 @@ import KeyboardAvoidingContainer from '../../components/common/keyboard/Keyboard
 import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
 import { InboxCopy } from '../../copy';
+import { inboxItemKey } from '../../inbox/list';
 import { inboxMenu, menuAnswer } from '../../inbox/menu';
 import { openInboxChat, openInboxItem } from '../../inbox/open';
 import type { InboxRun, InboxRunEntry, InboxRunStep, InboxStepId } from '../../inbox/run';
 import {
   answerInInboxRun,
   changeInboxRun,
+  clearInboxRun,
   endInboxRunAtList,
   inboxRun,
   putOffInboxItem,
   skipInboxProject,
+  startInboxRun,
   stopInboxRun,
   takeInboxWrite,
   useInboxRunStore,
 } from '../../inbox/runStore';
+import { useInbox } from '../../inbox/store';
 import { useMachinesStore } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { attachSessionKey } from '../../terminal/sessions';
+import { GhostexRadii } from '../../theme/palette';
 import { useStatusBarStyle } from '../../theme/statusBar';
 import { useAppearance } from '../../theme/useAppearance';
 import { ANSWER_ARM_MS } from '../triage/TriageCard';
@@ -79,15 +85,28 @@ export default function InboxCatchUpScreen({ navigation }: Props) {
     if (inboxRun() === null) navigation.goBack();
   }, [navigation]);
   const leave = useCallback(() => navigation.goBack(), [navigation]);
+  // What is finished is also offered on the Sessions screen.
+  const back = navigation.getState().routes.some(({ name }) => name === 'Inbox') ? InboxCopy.backToInbox : InboxCopy.done;
   return (
     <View style={[styles.fill, { backgroundColor: appearance.background }]}>
       <CatchUpBackdrop open onSize={setSize} />
-      {run !== null ? <Run run={run} size={size} onLeave={leave} /> : null}
+      {run !== null ? <Run run={run} size={size} back={back} onLeave={leave} /> : null}
     </View>
   );
 }
 
-function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; onLeave: () => void }) {
+function Run({
+  run,
+  size,
+  back,
+  onLeave,
+}: {
+  run: InboxRun;
+  size: SheetSize | null;
+  /** What the way out is called at the end. */
+  back: string;
+  onLeave: () => void;
+}) {
   const appearance = useAppearance();
   const safe = useModalSafeArea();
   const masked = useRunMask(run);
@@ -144,7 +163,7 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
   };
   const open = (next: InboxStepId): void => {
     setListOpen(false);
-    move(() => changeInboxRun((one) => one.open(next)), true);
+    move(() => changeInboxRun((one) => (one.isDone(next) ? one.look(next) : one.open(next))), true);
   };
   const skip = (project: string): void => move(() => skipInboxProject(project), true);
 
@@ -162,10 +181,11 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
         masked={masked}
         onLeave={() => move(onLeave, true)}
         onList={() => setListOpen(true)}
+        onClear={() => move(clearInboxRun, true)}
       />
       {backToList ? null : step === null || entry === undefined ? (
         <>
-          <End run={run} onLeave={onLeave} />
+          <End run={run} back={back} onLeave={onLeave} />
           <RunUndo run={run} masked={masked} />
         </>
       ) : (
@@ -189,7 +209,6 @@ function Run({ run, size, onLeave }: { run: InboxRun; size: SheetSize | null; on
             asks={asks}
             onAnswer={answer}
             onSkip={skip}
-            onOpen={open}
             onChangeBox={setChangeBox}
           />
           </View>
@@ -251,7 +270,6 @@ function Item({
   asks,
   onAnswer,
   onSkip,
-  onOpen,
   onChangeBox,
 }: {
   run: InboxRun;
@@ -265,7 +283,6 @@ function Item({
   asks: boolean;
   onAnswer: (answer: RunAnswer) => void;
   onSkip: (project: string) => void;
-  onOpen: (id: InboxStepId) => void;
   onChangeBox: (open: boolean) => void;
 }) {
   const appearance = useAppearance();
@@ -274,13 +291,17 @@ function Item({
   const single = step.entries.length === 1;
   const { item } = entry;
   const skippable = run.canSkip();
-  const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone }) : [];
+  const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone || run.looking() }) : [];
+  const [agentsOf, setAgentsOf] = useState<string | null>(null);
+  const agentsShown = agentsOf === entry.key;
   const rows: MenuRow[] = [
     ...own.map(({ action, label }) =>
       action === null
         ? { heading: true, label }
         : { label, iconPath: ICONS[action] ?? 'titlebar/check.svg', command: commandOf(action) },
     ),
+    // Not in the item's own `menu`, where a phone from before it would draw a row that does nothing.
+    ...(single && item.forAgents.length > 0 ? [{ ...forAgentsRow(agentsShown), command: commandOf('forAgents') }] : []),
     ...(skippable !== null
       ? [
           ...(own.length > 0 ? [{ separator: true }] : []),
@@ -299,6 +320,7 @@ function Item({
     else if (op === 'openChat' || op === 'showInChat') openChat(run, entry, !item.finished);
     else if (op === 'copyReference') void Clipboard.setStringAsync(item.reference);
     else if (op === 'copyCommand') void Clipboard.setStringAsync(item.copies);
+    else if (op === 'forAgents') setAgentsOf(agentsShown ? null : entry.key);
     else if (op === 'skip' && skippable !== null) onSkip(skippable.key);
   };
 
@@ -346,7 +368,7 @@ function Item({
       tools={<CardMoreMenu rows={rows} dispatch={(command) => runRow(command)} color={appearance.foreground} />}
       nowMs={nowMs}
       masked={masked}
-      onOpen={onOpen}
+      forAgents={single && agentsShown}
     />
   );
 }
@@ -358,20 +380,22 @@ function Top({
   masked,
   onLeave,
   onList,
+  onClear,
 }: {
   run: InboxRun;
   step: InboxRunStep | null;
   masked: (text: string) => string;
   onLeave: () => void;
   onList: () => void;
+  onClear: () => void;
 }) {
   const appearance = useAppearance();
   const { foreground, muted } = appearance;
   const project = step === null ? undefined : run.project(step.entries[0]?.project ?? '');
-  // In Urgent the project named beside it holds more than the group does.
-  const place = step?.urgent === true ? null : run.place();
-  const button = (name: GlyphName, label: string, press: () => void) => (
+  const place = run.place();
+  const button = (name: GlyphName, label: string, press: () => void, testID?: string) => (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={press}
@@ -391,12 +415,15 @@ function Top({
               <Text numberOfLines={1} style={[styles.name, { color: foreground }]}>
                 {masked(project.name)}
               </Text>
-              {place !== null && place.of > 1 ? (
-                <Text style={[styles.place, { color: muted }]}>{InboxCopy.place(place.at, place.of)}</Text>
-              ) : null}
             </>
           ) : null}
         </View>
+        {place !== null && place.of > 1 ? (
+          <Text testID="inbox-run-place" style={[styles.place, { color: muted }]}>
+            {InboxCopy.place(place.at, place.of)}
+          </Text>
+        ) : null}
+        {run.clearable().length > 1 ? button('checks', InboxCopy.clearAll, onClear, 'inbox-run-clear') : null}
         {step !== null ? button('list', InboxCopy.showList, onList) : null}
       </View>
       <View style={[styles.progress, { backgroundColor: appearance.border }]}>
@@ -406,10 +433,16 @@ function Top({
   );
 }
 
-function End({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
+function End({ run, back, onLeave }: { run: InboxRun; back: string; onLeave: () => void }) {
   const appearance = useAppearance();
   const { title, done, kept } = run.endWords();
   const more = run.rest() > 0;
+  const inbox = useInbox();
+  // What is finished waits for a Catch up of its own, offered once nothing else is left.
+  const finished = inbox.shown
+    .flatMap(({ machineId, finished }) => finished.map((item) => inboxItemKey(machineId, item)))
+    .filter((key) => run.entry(key) === undefined).length;
+  const offers = !more && run.kind === 'main' && finished > 0;
   return (
     <Card left={0}>
     <View style={styles.end}>
@@ -426,17 +459,22 @@ function End({ run, onLeave }: { run: InboxRun; onLeave: () => void }) {
           </Text>
         ) : null,
       )}
+      {offers ? (
+        <Text style={[styles.endWords, { color: appearance.foreground }]}>{InboxCopy.finishedToSee(finished)}</Text>
+      ) : null}
       <View style={styles.endButtons}>
-        {more ? (
-          <RunButton label={InboxCopy.backToInbox} grow={false} appearance={appearance} onPress={onLeave} />
+        {more || offers ? (
+          <RunButton label={back} grow={false} appearance={appearance} onPress={onLeave} />
         ) : null}
         <RunButton
-          label={more ? InboxCopy.goOn : InboxCopy.backToInbox}
+          label={more ? InboxCopy.goOn : offers ? InboxCopy.lookAtFinished : back}
           primary
           grow={false}
           appearance={appearance}
           testID="inbox-run-end"
-          onPress={more ? () => changeInboxRun((one) => one.goOn()) : onLeave}
+          onPress={
+            more ? () => changeInboxRun((one) => one.goOn()) : offers ? () => void startInboxRun('finished') : onLeave
+          }
         />
       </View>
     </View>
@@ -451,7 +489,7 @@ const styles = StyleSheet.create({
   icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   heading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
-  place: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  place: { fontSize: 13, fontVariant: ['tabular-nums'], paddingHorizontal: 6 },
   progress: { height: 2 },
   waits: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 6 },
   end: { alignItems: 'center', gap: 8, paddingVertical: 18 },

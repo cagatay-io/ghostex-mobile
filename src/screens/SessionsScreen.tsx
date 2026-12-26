@@ -249,6 +249,7 @@ import { wallTargets } from './wall/previews';
 import { useWallPreviews } from './wall/useWallPreviews';
 import WallSwitch, { WALL_SWITCH_WIDTH } from './wall/WallSwitch';
 import { mergedTriageWaits, triageSessions, unifiedTriageWaits, type TriageWait } from './triage/model';
+import { startInboxRun } from '../inbox/runStore';
 import TriageDock from './triage/TriageDock';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
@@ -1690,6 +1691,9 @@ export default function SessionsScreen({ navigation }: Props) {
         onNotice={showNotice}
         onHeight={setTriageHeight}
         onSeeAll={() => navigation.navigate('Inbox')}
+        onFinished={() => {
+          if (startInboxRun('finished')) navigation.navigate('InboxCatchUp');
+        }}
       />
     ) : null;
 

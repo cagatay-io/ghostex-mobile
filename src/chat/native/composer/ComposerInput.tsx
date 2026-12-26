@@ -45,6 +45,7 @@ import { insertedRun, isLongPaste, LONG_PASTE_BYTES } from '../../rust/longPaste
 import { uploadTokenOfPath, type UploadTokenState } from '../../rust/uploadTokens';
 import type { RustChat } from '../../rust/useRustChat';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { createKeyboardTakeOver } from './keyboardTakeOver';
 import { CHIP_ICON_FAMILY, CHIP_IMAGE_ICON, useChipIconFont } from './chipIconFont';
 import {
   draftOffset,
@@ -63,6 +64,8 @@ import { diffEdit, type ComposerReference } from './references';
 
 export type ComposerInputHandle = {
   focus(): void;
+  /** Focuses the field in the place of another screen's field that had the keyboard. */
+  takeKeyboardOver(): void;
   blur(): void;
   /** Types a character at the caret (replacing a selection), as the keyboard would: the picker its key opens follows. */
   insertAtCaret(character: string): void;
@@ -284,8 +287,12 @@ export const ComposerInput = forwardRef<
   const fieldModel = useRef<ChipText | null>(null);
   const pushGeneration = useRef(0);
 
+  const [takeOver] = useState(createKeyboardTakeOver);
+  useEffect(() => takeOver.stop, [takeOver]);
+
   useImperativeHandle(ref, () => ({
     focus: () => field.current?.focus(),
+    takeKeyboardOver: () => takeOver.start(() => field.current),
     blur: () => field.current?.blur(),
     insertAtCaret: (character) => {
       const current = textRef.current.draft;
@@ -314,10 +321,10 @@ export const ComposerInput = forwardRef<
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const subscription = Keyboard.addListener('keyboardDidHide', () => {
-      if (field.current?.isFocused() === true) field.current.blur();
+      if (!takeOver.closing() && field.current?.isFocused() === true) field.current.blur();
     });
     return () => subscription.remove();
-  }, []);
+  }, [takeOver]);
 
   const live = parsedFor === draft ? references : parse(draft);
   const broadcastMode = useBroadcastMode();

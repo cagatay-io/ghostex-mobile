@@ -43,6 +43,7 @@ import { ContextEditorSheet } from './ContextEditorSheet';
 import { PasteImageRow, pasteControlAvailable } from './PasteImageRow';
 import { Glyph, type GlyphName } from './icons';
 import { Glyph as CardGlyph } from '../cards/icons';
+import { takeOverTyping } from '../firstMessage';
 import { attachIntakeImages } from './imageIntake';
 import { isTrue, obj, str, type JsonRecord } from './json';
 import { useInventoryStore } from '../../../inventory/store';
@@ -98,7 +99,8 @@ import {
   takeCarryCoordinatorDraft,
   type PendingDraftTarget,
 } from './draftProjectChoices';
-import { FIRST_LINE, NEW_ORCHESTRATOR_BENEFITS } from '../../../screens/sessions-screen/NewCoordinatorSheet';
+import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
+import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
 import { attachSessionKey } from '../../../terminal/sessions';
 import { CoordinatorControl, type CoordinatorDraft } from './CoordinatorControl';
 import { sessionChatRpc } from '../../rust/transport';
@@ -108,6 +110,7 @@ import { MachinePickerSheet } from './MachinePickerSheet';
 import { repoKeyOfProject } from '../../../screens/sessions-screen/new-session-place';
 import { machineTargetFor } from '../../../screens/terminal-screen/session-lookups';
 import { addListedWorktrees, type UnifiedProjectChoice } from '../../../contract/unified/choices';
+import { useComputerShortName } from '../../../machines/computerIcons';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../../machines/store';
 import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
@@ -137,9 +140,6 @@ import { useChatPlacement } from '../chatPlacement';
 import { useVoiceStore, voiceActive } from '../../../voice/conversation';
 import { showAlert } from '../../../components/common/dialog/alert';
 import { GhostexUiScale } from '../../../theme/palette';
-
-/** The words after "Coordinator" on the new chat's one line (the desktop's `DRAFT_COORDINATOR_LINE`). */
-const DRAFT_COORDINATOR_LINE = '· you talk to it, it hands the work to threads';
 
 export type NativeComposerProps = {
   /** The draft's own place, which the tray's project chip moves it from. */
@@ -194,6 +194,10 @@ export type NativeComposerProps = {
    * More actions does, and Return stays a new line, as in the page's own box.
    */
   pageBox?: boolean;
+  /** Which chat a page box goes to ("Goes to PM v2"), after its placeholder. */
+  pageBoxHint?: string;
+  /** The x at the start of a page box's row. */
+  onClosePageBox?: () => void;
   /**
    * The chat's computer runs the voice agent: the headset button stands in the bottom row (the host's `voiceAgent`
    * action starts a conversation or opens the running one, which keeps the button lit wherever it was started).
@@ -352,6 +356,8 @@ export function NativeComposer({
   renderStrip,
   sleeping = false,
   pageBox = false,
+  pageBoxHint = '',
+  onClosePageBox,
   voiceAgent = false,
   holdSend = false,
   expanded,
@@ -540,6 +546,7 @@ export function NativeComposer({
     const record = machines.length > 1 ? machines.find((entry) => entry.id === effectiveMachineId) : undefined;
     return record === undefined ? null : machineDisplayLabel(record);
   })();
+  const machineShortName = useComputerShortName(effectiveMachineId, machineChipLabel ?? '');
   const [machineChoice, setMachineChoice] = useState<UnifiedProjectChoice | null>(null);
   const openMachines = (): void => {
     const from = chat.machine;
@@ -644,6 +651,13 @@ export function NativeComposer({
     handledFocusRequest.current = focusRequestId;
     if (focusRequestId > 0 && !secretOpen.current) field.current?.focus();
   }, [focusRequestId]);
+  // A new chat goes on with the keyboard its starting screen had (`firstMessage.ts`), once its field is there.
+  const fieldShown = state !== null && input !== null && model !== null;
+  const machineId = chat.machine?.id ?? null;
+  useEffect(() => {
+    if (!fieldShown || machineId === null || !takeOverTyping(machineId, sessionId)) return;
+    if (!secretOpen.current) field.current?.takeKeyboardOver();
+  }, [fieldShown, machineId, sessionId]);
 
   // Pills: the core parses the draft (`composerReferences`) and answers a moment after the text
   // changes; until it does, the last pills carry over the edit (`rebaseReferences`), so typing never
@@ -1378,7 +1392,8 @@ export function NativeComposer({
       : null;
   // A picture whose upload failed counts as a draft: Send uploads it again (`RustChatHost.retryFailedPictures`).
   const hasDraft = text.trim().length > 0 || (model?.failedPictures.length ?? 0) > 0;
-  const placeholder = phonePlaceholder(document?.composerPlaceholder ?? '', available('dictate'));
+  const ownPlaceholder = phonePlaceholder(document?.composerPlaceholder ?? '', available('dictate'));
+  const placeholder = ownPlaceholder.length > 0 && pageBoxHint.length > 0 ? `${ownPlaceholder} ${pageBoxHint}` : ownPlaceholder;
   const statusLine = document !== null && statusLineReserved(document);
   const statusLineShown = statusLine && !compact;
   /*
@@ -1449,10 +1464,12 @@ export function NativeComposer({
                       <View
                         style={[
                           styles.options,
-                          { marginLeft: document !== null ? -optionPillsLeadIn(document, compact) : 0 },
+                          { marginLeft: document !== null && onClosePageBox === undefined ? -optionPillsLeadIn(document, compact) : 0 },
                         ]}
                       >
-                        {document !== null ? (
+                        {onClosePageBox !== undefined ? (
+                          <ToolbarButton glyph="x" label="Close" onPress={onClosePageBox} />
+                        ) : document !== null ? (
                           <OptionPills document={document} onOpen={openPill} modelOnly={compact} />
                         ) : null}
                       </View>
@@ -1727,6 +1744,7 @@ export function NativeComposer({
                 );
               }}
               machineLabel={machineChipLabel}
+              machineShortName={machineShortName}
               openMachines={openMachines}
               noProject={noProjectOn}
             />
@@ -1773,24 +1791,6 @@ export function NativeComposer({
                   {document !== null ? (
                     <FirstMessageCard document={document} dispatch={dispatch} />
                   ) : null}
-                  {document?.worktreeTray && document.firstMessageCard == null && draftCoordinatorMode ? (
-                    /* CDXC:Coordinators 2026-12-08 DECISION: User (Coordinator start card options, Q2 "A"): one line, "Coordinator · you talk to it, it hands the work to threads", with an ⓘ that shows the four Recommended points (hover on the desktop, tap here). The hidden first line (FIRST_LINE) is still sent but no longer shown: "the user doesn't need to know about the 1st message we're attaching". SEE-ALSO: apps/desktop/src/app/native_chat/first_message_card.rs `render_draft_coordinator_card`. */
-                    <View style={styles.coordinatorDraftLine} accessibilityLabel={`Coordinator ${DRAFT_COORDINATOR_LINE}`}>
-                      <Glyph name="coordinator-crown-points" size={13} color={P.muted} />
-                      <Text style={styles.coordinatorDraftTitle}>Coordinator</Text>
-                      <Text style={styles.coordinatorDraftWords} numberOfLines={1}>
-                        {DRAFT_COORDINATOR_LINE}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={NEW_ORCHESTRATOR_BENEFITS}
-                        hitSlop={10}
-                        onPress={() => showAlert('Coordinator', NEW_ORCHESTRATOR_BENEFITS)}
-                      >
-                        <Glyph name="info-circle" size={14} color={P.muted} />
-                      </Pressable>
-                    </View>
-                  ) : null}
                   {document !== null ? (
                     <AttachmentPreviews
                       references={references}
@@ -1818,6 +1818,7 @@ export function NativeComposer({
                               ...input,
                               focused: () => {
                                 setFocused(true);
+                                if (machineId !== null) chatBoxFocused(attachSessionKey(machineId, sessionId));
                                 onFocusChange?.(true);
                                 input.focused();
                                 readTerminalTail();
@@ -2167,7 +2168,4 @@ const useStyles = themedStyles((P) => ({
   /** The field's own text (`ComposerInput`). */
   measureText: { position: 'absolute', color: P.foreground, fontSize: 15, lineHeight: 21 },
   measurePills: { position: 'absolute', left: 0, top: 0, width: 'auto', flexDirection: 'row' },
-  coordinatorDraftLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, paddingHorizontal: 4 },
-  coordinatorDraftTitle: { color: P.foreground, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },
-  coordinatorDraftWords: { flexShrink: 1, color: P.muted, fontSize: 12.5, lineHeight: 18 },
 }));

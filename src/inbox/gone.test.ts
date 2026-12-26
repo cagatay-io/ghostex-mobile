@@ -18,6 +18,7 @@ const row = (id: string, more: Record<string, unknown> = {}) => ({
   sessionId: 'G1',
   kind: 'todo',
   title: id,
+  unread: true,
   offer: `offer-${id}`,
   answers: [{ label: 'Yes', command: {} }],
   ...more,

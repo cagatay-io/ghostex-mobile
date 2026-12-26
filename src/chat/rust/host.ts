@@ -88,6 +88,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { looksLikeSecret } from './secretLike';
 import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscribeSessionComputer } from './computer';
 import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
+import { answerOwnerAsk } from './ownerAsks';
 import { AttachmentCarrier } from './carryAttachments';
 import { SessionChatStream, sessionChatRpc, type RpcAnswer } from './transport';
 import { markSessionOpen } from '../../terminal/openTiming';
@@ -466,6 +467,8 @@ export class RustChatHost {
         touchComposer: true,
         // For a computer that can't switch a chat's agent in place (`handsOff` in document.ts).
         handoffSheet: true,
+        // A paired phone answers as its owner (`answerOwnerAsk` below).
+        answersOwnerAsks: true,
         // The warm socket is up (or its socket route is already established and warming in parallel),
         // so its WS snapshot brings the transcript once and the seed read asks for 1 row for metadata
         // (with automatic 2.5s core fallback to full seed if no WS frame arrives).
@@ -1636,6 +1639,12 @@ export class RustChatHost {
           .then(() => checkComputer(machine));
         return;
       }
+      // What only the user may allow (gx-chat-core `extras/owner_asks.rs`), answered in the chat's Inbox.
+      case 'answerOwnerAsk':
+        void answerOwnerAsk(this.target.machine, fields).then((settled) =>
+          this.enqueue({ type: 'action', action: { type: 'ownerAskSettled', ...settled } }),
+        );
+        return;
       case 'attachmentReferences':
         this.composer.insertAttachments(fields.paths);
         return;

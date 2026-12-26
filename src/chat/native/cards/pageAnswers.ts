@@ -174,7 +174,7 @@ function notifyPageSubmit(
 function noteInbox(
   machineId: string,
   pageId: string,
-  state: PageSend['state'],
+  state: Exclude<PageSend['state'], 'unchanged'>,
   change: boolean,
   line: string | null = null,
 ): void {
@@ -361,6 +361,7 @@ async function deliver(id: string): Promise<void> {
       let status: number | null = null;
       let error = '';
       let kept = false;
+      let unchanged = false;
       try {
         const { localPort } = await openComputerForward(entry.machine, entry.page);
         const route = entry.change ? 'request-changes' : 'answers';
@@ -370,6 +371,7 @@ async function deliver(id: string): Promise<void> {
         const answer: unknown = await response.json().catch(() => null);
         if (isRecord(answer) && typeof answer.error === 'string') error = answer.error;
         kept = isRecord(answer) && answer.kept === true;
+        unchanged = isRecord(answer) && answer.unchanged === true;
       } catch {
         status = null;
       }
@@ -393,6 +395,14 @@ async function deliver(id: string): Promise<void> {
       if (taken) {
         remove(entry);
         notifySettled(entry);
+        if (unchanged) {
+          // Its answer was taken back and sent again as it was: the agent was told nothing.
+          pageSent({ machineId: entry.machine.id, pageId: entry.pageId, state: 'unchanged' });
+          showToast(PageAnswersCopy.unchanged(entry.title.trim() || PageAnswersCopy.untitled), {
+            title: PageAnswersCopy.unchangedTitle,
+            kind: 'info',
+          });
+        }
         return;
       }
       if (status !== null && status < 500 && status !== 408 && status !== 429) {

@@ -7,7 +7,7 @@
 
 import { createdLaunchOptions } from '../../components/sessions/launchOptions';
 import { useCallback } from 'react';
-import { Linking } from 'react-native';
+import { Keyboard, Linking } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
@@ -56,7 +56,8 @@ import { acknowledgeSessionAttention } from '../../terminal/attention';
 import { markSessionOpen, markSessionOpenTap } from '../../terminal/openTiming';
 import { attachSessionKey, TerminalOpenTimedOut, useTerminalStore } from '../../terminal/sessions';
 import { holdTerminal } from '../../terminal/terminalHold';
-import { handOverFirstMessage } from '../../chat/native/firstMessage';
+import { handOverFirstMessage, handOverTyping, putFirstMessage, whenChatTakesText } from '../../chat/native/firstMessage';
+import type { RustChatHost } from '../../chat/rust/host';
 import { armSessionChatSearch } from '../../chat/native/sessionShell';
 import { forgetStartingChatRetry, onStartingChatRetry } from '../../chat/native/startingChatRetry';
 import { useStartingChats } from '../../chat/native/startingChats';
@@ -571,19 +572,46 @@ export function useSessionsScreenActions({
         }
         if (!isDemoMachine(target)) recordOnboardingStep('first_session', target);
         forgetStartingChatRetry(startingId);
-        const attached = attachCreated(target, sessionId, chatLaunch, {
-          launchOptions: createdLaunchOptions(result.json),
-          open: (params) => {
-            if (onScreen()) navigationRef.dispatch(StackActions.replace('Terminal', params));
-          },
-        });
-        const message = starting.settle(startingId);
-        if (message !== null) {
-          handOverFirstMessage({ machine: target, projectId: chatLaunch.projectId, sessionId }, message, () => {
+        const created = { machine: target, projectId: chatLaunch.projectId, sessionId };
+        const settle = (host: RustChatHost | null): void => {
+          const message = starting.settle(startingId);
+          if (message === null) return;
+          if (host !== null) {
+            putFirstMessage(host, message);
+            return;
+          }
+          handOverFirstMessage(created, message, () => {
             void Clipboard.setStringAsync(message.text);
             setTransientStatus(StartingChatCopy.late, { error: true, title: StartingChatCopy.lateTitle });
           });
-        }
+        };
+        let settlesLater = false;
+        const attached = attachCreated(target, sessionId, chatLaunch, {
+          launchOptions: createdLaunchOptions(result.json),
+          open: (params) => {
+            if (!onScreen()) return;
+            const show = (typing: boolean): void => {
+              if (!onScreen()) return;
+              if (typing) handOverTyping(target.id, sessionId);
+              navigationRef.dispatch(StackActions.replace('Terminal', params));
+            };
+            // Asked of the chat, not of the field: a computer that answers at once is faster than the field's focus.
+            const now = useStartingChats.getState().chats[startingId];
+            if (now === undefined || !now.typing || now.text === '') {
+              show(now?.typing === true);
+              return;
+            }
+            // In the middle of the typing: the screen goes on taking it until the chat can.
+            settlesLater = true;
+            whenChatTakesText(created, startingId, (host) => {
+              const typing = useStartingChats.getState().chats[startingId]?.typing === true;
+              settle(host);
+              if (host === null) Keyboard.dismiss();
+              show(host !== null && typing);
+            });
+          },
+        });
+        if (!settlesLater) settle(null);
         try {
           await attached;
           await refreshMachine(target);

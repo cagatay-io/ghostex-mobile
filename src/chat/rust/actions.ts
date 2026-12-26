@@ -167,6 +167,10 @@ export type ActionFields = {
   importPageAnswers: { text: string };
   /** The X on a For later row: removes a form or page without answering it; it reads Canceled (gx-chat-core `questions/later.rs`). */
   questionRemove: { id: string };
+  /** Takes the answer to a Live page back: it is open again with everything filled in, and its agent is told nothing (gx-chat-core `extras/page_menu.rs`). */
+  takeBackAnswer: { id: string };
+  /** Puts an answer that was taken back in its place again. */
+  putAnswerBack: { id: string };
   /** Stars a page in this chat, or takes its star off every version of its file (gx-chat-core `questions/later.rs` `star`). */
   pageStar: { id: string; starred: boolean };
   /** The dock's Mark all read: removes every page that waits only to be looked at, as `questionRemove` does; their cards read Seen (gx-chat-core `questions/later.rs` `mark_seen`). */

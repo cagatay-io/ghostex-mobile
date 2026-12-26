@@ -31,6 +31,8 @@ export type ApprovalRequest = {
   paramsDigest: string;
   nonce: string;
   requestedBy: ApprovalRequester;
+  /** The other chats that wait for the same answer (not part of the signed payload). */
+  alsoAskedBy?: ApprovalRequester[];
   createdAtMs: number;
   expiresAtMs: number;
   status: 'pending' | 'approved' | 'denied' | 'expired' | 'consumed' | string;
@@ -41,6 +43,11 @@ export type ApprovalRequest = {
   /** What Approve reads as where there are others. */
   approveLabel?: string;
 };
+
+/** Everyone who waits for its answer, as in "Checkout tests, Photo import". */
+export function askerNames(request: ApprovalRequest): string {
+  return [request.requestedBy, ...(request.alsoAskedBy ?? [])].map((asker) => asker.label || asker.kind).join(', ');
+}
 
 export const APPROVAL_SIGNING_DOMAIN = 'ghostex-approval-v1';
 
