@@ -309,9 +309,9 @@ const createStyles = (appearance: Appearance) =>
       paddingTop: 10,
       paddingBottom: 6,
       paddingHorizontal: 8,
-      backgroundColor: appearance.card,
+      backgroundColor: appearance.panel,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     pressed: { backgroundColor: appearance.neutralFill },
     addPicture: {

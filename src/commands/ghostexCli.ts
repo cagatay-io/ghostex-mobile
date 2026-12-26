@@ -67,10 +67,11 @@ function projectFlag(projectId?: string): string {
  * Older computers ignore `--recent-preview` and send full history. Only a summary with
  * `moreRecentProjects` triggers another read when the sheet opens. A computer whose Ghostex predates
  * `--icon-refs` ignores the flag and sends its icons in the list as before; a newer one sends a ref per icon, which
- * `projectIconsCommand` resolves once (src/inventory/projectIcons.ts).
+ * `projectIconsCommand` resolves once (src/inventory/projectIcons.ts). `--chosen-icon-refs` is the same for the icons
+ * chosen in Edit Project, for a computer that knows it.
  */
 export function sessionsListCommand(): string {
-  return 'ghostex sessions --json --mobile-summary --icon-refs --recent-preview';
+  return 'ghostex sessions --json --mobile-summary --icon-refs --chosen-icon-refs --recent-preview';
 }
 
 /** The pictures behind icon refs a summary named: `ghostex sessions --json --project-icons <ref,…>`. */

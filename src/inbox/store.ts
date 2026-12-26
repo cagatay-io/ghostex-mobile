@@ -4,7 +4,7 @@
  * (`notifications/feedStream.ts`), and it is read again then and whenever that channel opens, so nothing here polls.
  *
  * An answer waits out its Undo on the computer, not here, so leaving the app never loses it;
- * Dismiss all is the exception (`dismissAll.ts`).
+ * what takes many items away at once is the exception (`takeMany.ts`).
  */
 
 import { useMemo } from 'react';
@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { chatMachineLink } from '../chat/rust/machine-link';
 import { randomUuid } from '../chat/rust/host-records';
 import { clearToast, showToast } from '../components/common/appToast';
+import { NOTICE_WITH_BUTTON_MS } from '../components/common/NoticeToast';
 import { InboxCopy } from '../copy';
 import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../machines/store';
@@ -39,8 +40,8 @@ const READ_TIMEOUT_MS = 15_000;
 const TRY_FOR_MS = 60_000;
 /** What gxserver says to an answer it already has (server/src/server/inbox_http.rs). */
 export const ALREADY_ANSWERED = 'This is already answered.';
-/** How long an answer can be taken back, as in Catch up (gx-chat-core `inbox_catch_up`) and on the desktop. */
-export const UNDO_MS = 5_000;
+/** How long an answer can be taken back: the computer holds it as long as the notice with Undo shows. */
+export const UNDO_MS = NOTICE_WITH_BUTTON_MS;
 
 type InboxState = {
   /** Per computer, its last answer. A computer that cannot be reached keeps it; one without an Inbox has none. */
@@ -165,12 +166,17 @@ export async function keepChanging(machineId: string, params: unknown, wanted: (
 }
 
 /** A change to the list itself: what went wrong is only said. */
-async function update(machineId: string, params: unknown, failed: string): Promise<void> {
+async function update(machineId: string, params: unknown, failed: string): Promise<boolean> {
   const answer = await change(machineId, params);
-  if (answer.ok) return;
+  if (answer.ok) return true;
   void refreshInbox(machineId);
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: failed });
+  return false;
 }
+
+/** Marks every ping of a project read: they stay in the list and no longer count. */
+export const markPingsRead = (project: InboxProject): Promise<boolean> =>
+  update(project.machineId, { op: 'markPingsRead', projectId: project.projectId }, InboxCopy.pingsNotRead);
 
 export function muteInboxProject(project: InboxProject, muted: boolean): void {
   void update(project.machineId, { op: 'mute', projectId: project.projectId, muted }, InboxCopy.choiceNotSaved);

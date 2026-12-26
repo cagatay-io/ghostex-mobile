@@ -22,6 +22,7 @@ import {
   useState,
   type ComponentProps,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import {
@@ -35,6 +36,7 @@ import {
   View,
   useWindowDimensions,
   type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 
 import type { ChatDocument, WorkingCard as WorkingCardValue } from '../../rust/document';
@@ -69,6 +71,7 @@ import {
   type QuestionFlash,
 } from '../transcript/OpenQuestions';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { useChatGlassFills } from '../transcript/glassFills';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
   TranscriptEnvProvider,
@@ -104,6 +107,7 @@ import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView }
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
+import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import {
@@ -118,7 +122,9 @@ import {
   statusRowInFinished,
   StatusRowMark,
   SuggestionFoot,
+  SuggestionFoundBy,
   WhatToCheck,
+  suggestionWord,
 } from './InboxStatuses';
 import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
 import {
@@ -127,11 +133,13 @@ import {
   catchUpButtonWidth,
   dockCatchUp,
   dockCatchUpButton,
+  dockFinishedCatchUp,
   useCatchUpRun,
 } from './InboxCatchUp';
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { useChatViewSize } from '../chatPlacement';
+import { ComputerLine, ComputerMark, ComputerRow, computerLineWidth, computerRowOf } from './ComputerRow';
 import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import {
@@ -180,33 +188,6 @@ export type WorkCardIndex = {
   byAnchor: { [messageId: string]: JsonRecord[] };
   byTurn: { [turnId: string]: JsonRecord[] };
 };
-
-/**
- * An Inbox section header that sticks to the top of the Inbox's list while its rows scroll under
- * it, on the card's own fill so rows don't show through (`StickyDockScroll`).
- *
- * CDXC:Coordinators 2026-12-09 SEE-ALSO: the user's decision ("please make this sticky to the top
- * of inbox when i scroll in it") lives in the main repo's
- * apps/desktop/src/app/native_chat/sticky_section.rs, which draws the desktop's.
- */
-function DockStick({ children }: { children: ReactNode }) {
-  const styles = useStyles();
-  return <View style={styles.dockStick}>{children}</View>;
-}
-
-/** The Inbox's list, whose `DockStick` children are its sticky headers. */
-const StickyDockScroll = forwardRef<ScrollViewInstance, ComponentProps<typeof ScrollView>>(function StickyDockScroll(
-  { children, ...props },
-  ref,
-) {
-  const items = Children.toArray(children);
-  const sticky = items.flatMap((item, index) => (isValidElement(item) && item.type === DockStick ? [index] : []));
-  return (
-    <ScrollView {...props} ref={ref} stickyHeaderIndices={sticky}>
-      {items}
-    </ScrollView>
-  );
-});
 
 export function workCardIndex(document: ChatDocument | null): WorkCardIndex {
   const index: WorkCardIndex = { byAnchor: {}, byTurn: {} };
@@ -271,12 +252,12 @@ export function WorkCardStack({ cards, dispatch, gap }: { cards: JsonRecord[]; d
 const DOCK_MAX_HEIGHT = 420;
 /** A row's lead (its mark and the gap after it) and the dock's insets, for the answers' room. */
 const DOCK_LEAD = 23;
-const DOCK_INSETS = 12 * 2 + 4 * 2 + 8 * 2 + 2;
+const DOCK_INSETS = 12 * 2 + 4 * 2 + 8 * 2;
 
 /** The header bar's height on one line of standard type; larger type and more lines make it taller. */
 const DOCK_HEAD_HEIGHT = 36;
-/** The surface's borders around the header and the rows: what the cap leaves the rows is the rest of both. */
-const DOCK_BORDERS = 3;
+/** The line under the header: what the cap leaves the rows is the rest of both. */
+const DOCK_BORDERS = 1;
 /** The least room the rows keep under the bar when the cap is tight: about one closed row. */
 const DOCK_MIN_ROWS = 44;
 
@@ -362,6 +343,7 @@ export function WorkDock({
   typing = false,
   errorShown = false,
   maxHeight,
+  artFrame,
   gapBelow = 6,
 }: {
   document: ChatDocument | null;
@@ -385,6 +367,8 @@ export function WorkDock({
   errorShown?: boolean;
   /** The most height the whole dock may take (`dockHeightCap`); its rows scroll inside past it. */
   maxHeight?: number;
+  /** The view the chat's artwork fills, for the sticky headers (`DockStick.tsx`). */
+  artFrame?: RefObject<ViewInstance | null>;
   /** The space under it: the stack's gap to the working card, or its share of the gap to the box. */
   gapBelow?: number;
 }) {
@@ -454,6 +438,18 @@ export function WorkDock({
   const outerFlash = useQuestionFlash();
   const [blockedFlash, setBlockedFlash] = useState<QuestionFlash | null>(null);
   const dockScroll = useRef<ScrollViewInstance>(null);
+  const fills = useChatGlassFills(P);
+  // Where the dock stands over the chat's artwork, for the sticky headers, which draw it again (`DockStick.tsx`).
+  const dockColumn = useRef<ViewInstance>(null);
+  const [artPlace, setArtPlace] = useState<DockArtPlace | null>(null);
+  const placeArt = () => {
+    artFrame?.current?.measureInWindow((left, top, width, height) =>
+      dockColumn.current?.measureInWindow((x, y) => {
+        const next = { x: x - left + styles.dockColumn.paddingHorizontal, y: y - top, width, height };
+        setArtPlace((now) => (now !== null && JSON.stringify(now) === JSON.stringify(next) ? now : next));
+      }),
+    );
+  };
   const rowTops = useRef(new Map<string, number>());
   const scrollToRow = useRef<string | null>(null);
   useEffect(() => {
@@ -593,6 +589,7 @@ export function WorkDock({
   const clearInbox = obj(dock?.clearInbox);
   // Catch up stays in the Inbox bar (Q1146 A).
   const catchUpButton = dockCatchUpButton(document);
+  const finishedCatchUp = dockFinishedCatchUp(document);
   const [headMenu, setHeadMenu] = useState(false);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
@@ -618,7 +615,12 @@ export function WorkDock({
     const command = obj(undoToast.command);
     const remaining = typeof undoToast.remainingMs === 'number' ? undoToast.remainingMs : 0;
     if (command === null || remaining < 500) return;
-    onUndoToast?.(str(undoToast, 'label'), remaining, () => coreChat.dispatch(command as never), str(undoToast, 'detail'));
+    onUndoToast?.(
+      str(undoToast, 'label'),
+      remaining,
+      () => coreChat.dispatch(command as never),
+      str(undoToast, 'detail'),
+    );
     // Only a new press matters, not each new document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoId]);
@@ -787,8 +789,8 @@ export function WorkDock({
   return (
     <TranscriptFlagsProvider value={flags}>
       <TranscriptEnvProvider value={env}>
-        <View style={[styles.dockColumn, { paddingBottom: gapBelow }]}>
-          <View style={styles.dockSurface}>
+        <View ref={dockColumn} style={[styles.dockColumn, { paddingBottom: gapBelow }]} onLayout={placeArt}>
+          <View style={[styles.dockSurface, { backgroundColor: fills.userBubble }]}>
             <DockHeader
               rows={rows}
               board={board}
@@ -798,6 +800,8 @@ export function WorkDock({
               working={document.workingCard?.working === true}
               collapsible={collapsible}
               open={!collapsed}
+              computer={collapsed ? computerRowOf(rows) : null}
+              dispatch={dispatch}
               onOpenGroup={(group) =>
                 group === 'blocked'
                   ? openBlocked()
@@ -839,6 +843,7 @@ export function WorkDock({
                         : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS)),
                   }}
                   ref={dockScroll}
+                  place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + headHeight }}
                   contentContainerStyle={styles.dockRows}
                   nestedScrollEnabled
                 >
@@ -872,9 +877,12 @@ export function WorkDock({
                       const rowSnooze = arr(row.snooze)
                         .map(obj)
                         .filter((choice): choice is JsonRecord => choice !== null);
-                      const rowContent = (
-                        <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
-                      );
+                      const rowContent =
+                        str(row, 'kind') === 'computer' ? (
+                          <ComputerRow row={row} dispatch={dispatch} onShow={() => setSheetKey(rowKey)} />
+                        ) : (
+                          <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
+                        );
                       // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
                       // Seen on a page, All seen on a group, Dismiss on the rest.
                       const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
@@ -937,7 +945,14 @@ export function WorkDock({
                   {/* StickyDockScroll indexes direct children. A fragment would hide the section headers. */}
                   {statusSections.flatMap((section) => [
                     <DockStick key={`status-head:${str(section, 'id')}`}>
-                      <StatusesSection value={section} dispatch={dispatch} onShow={setSheetKey} scope={scope} part="header" />
+                      <StatusesSection
+                        value={section}
+                        dispatch={dispatch}
+                        onShow={setSheetKey}
+                        scope={scope}
+                        part="header"
+                        catchUp={finishedCatchUp}
+                      />
                     </DockStick>,
                     <StatusesSection
                       key={`status-body:${str(section, 'id')}`}
@@ -1092,7 +1107,7 @@ export function WorkDock({
                     </>
                   ) : null}
                   {clearInbox !== null || pings !== null || recent.length > 0 ? (
-                    <HoldHint>Hold Inbox, Pings or a title for actions</HoldHint>
+                    <HoldHint>Hold Inbox or a title for actions</HoldHint>
                   ) : null}
                 </StickyDockScroll>
               </InboxHoldArea>
@@ -1307,6 +1322,9 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   return status !== null || dockCounts([], board).length > 0;
 }
 
+/** How far an Inbox row can be dragged to either side. */
+const SWIPE_MAX_DRAG = 104;
+
 /**
  * Pure JS swipeable wrapper for phone Inbox rows (Q4688 A):
  * - Swipe left reveals green Read/Dismiss strip and triggers `onDismiss`.
@@ -1331,7 +1349,7 @@ function SwipeableInboxRow({
   const P = useTranscriptTheme();
   const tx = useRef(new Animated.Value(0)).current;
   const threshold = 68;
-  const maxDrag = 104;
+  const maxDrag = SWIPE_MAX_DRAG;
   const callbacksRef = useRef({ canDismiss, canSnooze, onDismiss, onSnooze });
   callbacksRef.current = { canDismiss, canSnooze, onDismiss, onSnooze };
 
@@ -1382,28 +1400,26 @@ function SwipeableInboxRow({
 
   return (
     <View style={styles.swipeContainer}>
-      <View style={styles.swipeBackdrop} pointerEvents="none">
+      <Animated.View {...panResponder.panHandlers} style={{ transform: [{ translateX: tx }] }}>
+        {/* Beside the row, out of sight until it is dragged: the see-through row would show them through it. */}
         {canSnooze ? (
-          <View style={[styles.swipeActionLeft, { backgroundColor: snoozeBg }]}>
+          <View
+            pointerEvents="none"
+            style={[styles.swipeAction, styles.swipeActionLeft, { backgroundColor: snoozeBg }]}
+          >
             <Glyph name="moon" size={14} color={snoozeFg} />
             <Text style={[styles.swipeActionText, { color: snoozeFg }]}>Snooze</Text>
           </View>
-        ) : (
-          <View style={styles.swipeSpacer} />
-        )}
+        ) : null}
         {canDismiss ? (
-          <View style={[styles.swipeActionRight, { backgroundColor: dismissBg }]}>
+          <View
+            pointerEvents="none"
+            style={[styles.swipeAction, styles.swipeActionRight, { backgroundColor: dismissBg }]}
+          >
             <Text style={[styles.swipeActionText, { color: dismissFg }]}>{dismissLabel}</Text>
             <Glyph name={isClearLabel(dismissLabel) ? 'check' : 'x'} size={14} color={dismissFg} />
           </View>
-        ) : (
-          <View style={styles.swipeSpacer} />
-        )}
-      </View>
-      <Animated.View
-        {...panResponder.panHandlers}
-        style={[styles.swipeForeground, { transform: [{ translateX: tx }] }]}
-      >
+        ) : null}
         {children}
       </Animated.View>
     </View>
@@ -1422,6 +1438,8 @@ function DockHeader({
   reviewCount = 0,
   status,
   working,
+  computer,
+  dispatch,
   collapsible,
   open,
   onOpenGroup,
@@ -1443,6 +1461,9 @@ function DockHeader({
   status: WorkingCardValue | null;
   /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
   working: boolean;
+  /** The "Can't reach" row while the Inbox is folded: the bar says it instead of the status. */
+  computer: JsonRecord | null;
+  dispatch: RustChat['dispatch'];
   collapsible: boolean;
   open: boolean;
   onOpenGroup: (group: string) => void;
@@ -1452,7 +1473,7 @@ function DockHeader({
   onMore?: (() => void) | undefined;
   /** Told the bar's height each time it is laid out at another one. */
   onHeight: (height: number) => void;
-  /** The Catch up ▶ (`workDock.catchUpButton`), there whether the Inbox is open or folded. */
+  /** The main Catch up's ▶ (`dockCatchUpButton`), there whether the Inbox is open or folded. */
   catchUp?: JsonRecord | null;
   onCatchUp?: (command: JsonRecord) => void;
 }) {
@@ -1463,7 +1484,7 @@ function DockHeader({
   // meet in the middle of the window, so there a bar in half the window or less tells it.
   const viewWidth = useChatViewSize().width;
   const [barWidth, setBarWidth] = useState<number | null>(null);
-  const besideBar = 2 * (styles.dockColumn.paddingHorizontal + styles.dockSurface.borderWidth);
+  const besideBar = 2 * styles.dockColumn.paddingHorizontal;
   const width = barWidth !== null && barWidth + besideBar <= windowWidth / 2 + 1 ? barWidth + besideBar : viewWidth;
   const awayFromBottom = useTranscriptBottomStore((store) => store.awayFromBottom);
   const jumpToBottom = useTranscriptBottomStore((store) => store.jumpToBottom);
@@ -1489,7 +1510,9 @@ function DockHeader({
   // counts the unread statuses (the caller passes none); they still show in the open Inbox. Same as
   // the desktop's `work_dock_header`.
   const allStatuses = open ? 0 : statusCount;
-  const statusWidth = 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
+  // "Can't reach" and its Retry take their own room, so the words beside the counts go before the bar needs two lines.
+  const statusWidth =
+    computer !== null ? computerLineWidth(computer, fontScale) : 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
   const room =
     width -
     24 -
@@ -1520,7 +1543,8 @@ function DockHeader({
   const jump = !collapsible && awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined;
   // The room the status keeps beside the keys: its mark and "Idle" at the text size. With less left it stands on a line
   // of its own. Never the status's own words, so the keys stay where they are as it changes.
-  const leastStatus = 24 + 'Idle'.length * 7.4 * fontScale;
+  // The "Can't reach" words are the exception: they and Retry have to be read, so they keep their own width.
+  const leastStatus = computer !== null ? computerLineWidth(computer, fontScale) : 24 + 'Idle'.length * 7.4 * fontScale;
   return (
     <Pressable
       accessible={false}
@@ -1532,15 +1556,21 @@ function DockHeader({
       onPress={collapsible ? onToggle : jump}
       style={({ pressed }) => [
         styles.dockHead,
-        open ? styles.dockHeadOpen : styles.dockHeadShut,
+        open ? styles.dockHeadOpen : null,
         pressed && (collapsible || jump !== undefined) && { backgroundColor: P.ink(0.055) },
       ]}
     >
       <View
-        accessibilityLabel={status?.ariaLabel ?? (working ? undefined : 'Idle')}
+        accessibilityLabel={computer !== null ? undefined : (status?.ariaLabel ?? (working ? undefined : 'Idle'))}
         style={[styles.dockStatus, { flexBasis: leastStatus }]}
       >
-        {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
+        {computer !== null ? (
+          <ComputerLine row={computer} dispatch={dispatch} />
+        ) : status !== null ? (
+          <WorkingLine card={status} />
+        ) : working ? null : (
+          <IdleLine />
+        )}
       </View>
       <View style={styles.dockKeys}>
         <Pressable
@@ -1894,7 +1924,7 @@ function DockRow({
   const answerButtons = answerButtonsFor();
   // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
   const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
-  // A coordinator's suggestion: Not now, Reply and Do it (InboxStatuses.tsx).
+  // A suggestion: Dismiss, Later, Reply and Do it (InboxStatuses.tsx).
   const suggestion = opened ? obj(row.suggestion) : null;
   const answerLine =
     suggestion !== null ? (
@@ -1958,7 +1988,9 @@ function DockRow({
       >
         <View style={inboxRow.line}>
           <InboxRowIcon>
-            {threadWaitSecret ? (
+            {kind === 'computer' ? (
+              <ComputerMark row={row} size={14} />
+            ) : threadWaitSecret ? (
               <Glyph name="lock" size={14} color={SidebarPalette.ROW_APPROVAL} />
             ) : kind === 'approval' || threadWaitApproval ? (
               <Glyph name="shield-alert" size={14} color={SidebarPalette.ROW_APPROVAL} />
@@ -1995,6 +2027,9 @@ function DockRow({
           <View style={inboxRow.title}>
             {opened ? null : titleLine}
             <View style={styles.dockChips}>
+              {opened && suggestionWord(row).length > 0 ? (
+                <Text style={styles.suggestionWord}>{suggestionWord(row)}</Text>
+              ) : null}
               {opened && str(row, 'availability').trim().length > 0 ? (
                 <StatusAvailabilityPill text={str(row, 'availability')} inline />
               ) : null}
@@ -2094,6 +2129,7 @@ function DockRow({
                 />
               </View>
             ) : null}
+            <SuggestionFoundBy row={row} />
             <WhatToCheck row={row} dispatch={dispatch} />
             {opened ? (
               statusDetailsOpen ? (
@@ -3207,16 +3243,9 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: 12,
     paddingTop: STACK_GAP,
   },
-  dockSurface: {
-    flexShrink: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: P.inputBorder,
-    backgroundColor: P.cardPanel,
-  },
+  // The corners of your sent messages and, as they, no border; its fill is theirs too (`glassFills.ts`).
+  dockSurface: { flexShrink: 1, borderRadius: GhostexUiScale.chat, overflow: 'hidden' },
   dockRows: { padding: 4 },
-  // A sticky section header's fill, reaching the list's padding on both sides (`DockStick`).
-  dockStick: { backgroundColor: P.cardPanel, marginHorizontal: -4, paddingHorizontal: 4 },
   // The Snoozed row: the "N more need you" line's quiet words, with a moon and a chevron.
   dockSnoozed: {
     flexDirection: 'row',
@@ -3246,12 +3275,8 @@ const useStyles = themedStyles((P) => ({
   },
   dockHeadOpen: {
     borderBottomWidth: 1,
-    borderBottomColor: P.inputBorder,
-    backgroundColor: P.ink(0.035),
-    borderTopLeftRadius: 11,
-    borderTopRightRadius: 11,
+    borderBottomColor: P.ink(0.07),
   },
-  dockHeadShut: { borderRadius: 11 },
   // Everything right of the status, wrapped at the right end and kept on the bar's bottom edge, so a status that comes
   // or goes moves nothing.
   dockKeys: {
@@ -3304,6 +3329,7 @@ const useStyles = themedStyles((P) => ({
   },
   dockCountNumber: { fontSize: WORKING_VISUAL.fontSize, color: P.foreground, fontVariant: ['tabular-nums'] },
   dockCountName: { fontSize: WORKING_VISUAL.fontSize, color: P.cardMuted },
+  suggestionWord: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },
   dockChips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   sourcesChip: {
     flexDirection: 'row',
@@ -3332,35 +3358,20 @@ const useStyles = themedStyles((P) => ({
   },
   subRowText: { flex: 1, minWidth: 0, fontSize: PROSE_SIZE - 1, lineHeight: PROSE_LINE - 2 },
   swipeContainer: { position: 'relative', overflow: 'hidden', borderRadius: 8 },
-  swipeBackdrop: {
+  // As wide as a row can be dragged, its words at the row's edge.
+  swipeAction: {
     position: 'absolute',
     top: 0,
-    left: 0,
-    right: 0,
     bottom: 0,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'space-between',
-  },
-  swipeActionLeft: {
+    width: SWIPE_MAX_DRAG,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    borderTopLeftRadius: 8,
-    borderBottomLeftRadius: 8,
   },
-  swipeActionRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    borderTopRightRadius: 8,
-    borderBottomRightRadius: 8,
-  },
+  swipeActionLeft: { right: '100%', justifyContent: 'flex-end' },
+  swipeActionRight: { left: '100%' },
   swipeActionText: { fontSize: PROSE_SIZE - 1, fontWeight: '600' },
-  swipeSpacer: { flex: 1 },
-  swipeForeground: { backgroundColor: P.cardPanel, borderRadius: 8 },
   snoozeSheetList: { gap: 4, paddingVertical: 4 },
   snoozeSheetRow: {
     flexDirection: 'row',

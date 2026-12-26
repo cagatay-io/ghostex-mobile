@@ -21,8 +21,8 @@
  */
 
 import { useAppearance } from '../../theme/useAppearance';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type PressableProps } from 'react-native';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type PressableProps, type TextInstance } from 'react-native';
 
 import { AGENT_ICONS } from '../../assets/agentIcons.generated';
 import { useWasmMaskedTexts, wasmMaskGeneration } from '../../broadcast/wasmMask';
@@ -31,7 +31,7 @@ import { Glyph } from '../../chat/native/cards/icons';
 import { askColor, tint } from '../../chat/native/cards/askCard';
 import { isShellTool, toneLook } from '../../chat/native/cards/ToneCard';
 import { ApprovalCommandBox } from '../../chat/native/cards/ApprovalText';
-import { ChevronRightGlyph } from '../../components/sessions/icons';
+import { ChevronRightGlyph, CoordinatorGlyph } from '../../components/sessions/icons';
 import { STATUS_DOT_SIZE, useSidebarInk } from '../../components/sessions/rows';
 import { OverlappedDots } from '../../components/sessions/StatusDotStack';
 import {
@@ -48,6 +48,7 @@ import { sessionTitle } from '../sessions-screen/session-actions';
 import { sessionHasChatView } from '../terminal-screen/session-lookups';
 import { statusBadge } from '../wall/badge';
 import type { TriageEntry } from './model';
+import { withTitle, type StageTitle } from './stagedPage';
 import type { TriageChat } from './useTriageData';
 
 /** How long a request stands on a card before a tap counts, as for the approval rows of the chat's Inbox. */
@@ -91,7 +92,9 @@ export type TriageCardProps = CardShellProps & {
   /** The chat took the answered card away: `title` says what went out. */
   onAnswered: (title: string) => void;
   onOpenQuestion: () => void;
-  onOpenPage: (page: string) => void;
+  onOpenPage: (page: string, title: StageTitle | null) => void;
+  /** Its page was asked for and is not there yet. */
+  opening: boolean;
 };
 
 /**
@@ -123,6 +126,7 @@ export default function TriageCard({
   onAnswered,
   onOpenQuestion,
   onOpenPage,
+  opening,
   actions,
   onAction,
   maxHeight,
@@ -132,6 +136,7 @@ export default function TriageCard({
 }: TriageCardProps) {
   const [pending, setPending] = useState<Pending | null>(null);
   const ink = useSidebarInk();
+  const askRef = useRef<TextInstance | null>(null);
   // Read as the card is drawn: `useWasmMaskedTexts` below draws it again whenever the masks change.
   const masks = useBroadcastMode() ? wasmMaskGeneration() : null;
   const returned = chat?.returned;
@@ -236,7 +241,11 @@ export default function TriageCard({
             onPress={onOpen}
             style={({ pressed }) => [styles.head, pressed ? { backgroundColor: appearance.cardActive } : null]}
           >
-            <Icon size={18} color={agentIconColor(iconId, ink.light, ink.text)} />
+            {session.isCoordinator && !session.isChief ? (
+              <CoordinatorGlyph size={18} color={ink.text} />
+            ) : (
+              <Icon size={18} color={agentIconColor(iconId, ink.light, ink.text)} />
+            )}
             <View style={styles.name}>
               <Text style={[styles.title, { color: appearance.foreground }]} numberOfLines={1}>
                 {shownTitle}
@@ -360,6 +369,7 @@ export default function TriageCard({
             <QuestionText
               header={entry.reason === 'steps' ? TriageCopy.stepHeader(entry.header, entry.steps) : entry.header}
               text={entry.reason === null ? maskText(entry.text) : entry.text}
+              textRef={askRef}
               appearance={appearance}
             />
           ) : null}
@@ -375,11 +385,14 @@ export default function TriageCard({
           {entry.page !== null ? (
             <CardButton
               primary
-              label={TriageCopy.openPage}
+              label={opening ? TriageCopy.openingPage : TriageCopy.openPage}
               appearance={appearance}
               trailing={<Glyph name="arrow-up-right" size={16} color={appearance.foreground} />}
               onPress={() => {
-                if (entry.page !== null) onOpenPage(entry.page);
+                const { page } = entry;
+                if (page === null) return;
+                const words = { ...questionSize, color: appearance.foreground };
+                withTitle(askRef.current, maskText(entry.text), words, (stands) => onOpenPage(page, stands));
               }}
             />
           ) : (
@@ -489,7 +502,17 @@ function ToneLine({
   );
 }
 
-function QuestionText({ header, text, appearance }: { header: string; text: string; appearance: SidebarAppearance }) {
+function QuestionText({
+  header,
+  text,
+  textRef,
+  appearance,
+}: {
+  header: string;
+  text: string;
+  textRef?: RefObject<TextInstance | null>;
+  appearance: SidebarAppearance;
+}) {
   // The ask hue reads on the dark cards only; a light card's header takes its ink (the marks keep the hue).
   const ink = useSidebarInk();
   return (
@@ -499,7 +522,9 @@ function QuestionText({ header, text, appearance }: { header: string; text: stri
           {header}
         </Text>
       ) : null}
-      <Text style={[styles.question, { color: appearance.foreground }]}>{text}</Text>
+      <Text ref={textRef} style={[styles.question, { color: appearance.foreground }]}>
+        {text}
+      </Text>
     </View>
   );
 }
@@ -599,6 +624,8 @@ export function CardButton({
   );
 }
 
+const questionSize = { fontSize: 15, lineHeight: 20 } as const;
+
 const styles = StyleSheet.create({
   head: {
     flexDirection: 'row',
@@ -638,7 +665,7 @@ const styles = StyleSheet.create({
   buttonLabel: { fontSize: 15, fontWeight: '600' },
   disabled: { opacity: 0.5 },
   questionHeader: { fontSize: 12, fontWeight: '600', marginBottom: 2 },
-  question: { fontSize: 15, lineHeight: 20 },
+  question: questionSize,
   hint: { fontSize: 13 },
   options: { gap: 6 },
   option: {

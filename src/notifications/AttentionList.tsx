@@ -61,7 +61,7 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
-import { MoreGlyph } from '../components/sessions/icons';
+import { CoordinatorGlyph, MoreGlyph } from '../components/sessions/icons';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
@@ -205,8 +205,14 @@ function questionKeys(inbox: AttentionInbox): Set<string> {
   return new Set(inbox.needsYou.filter((row) => row.kind === 'question').map((row) => row.key));
 }
 
-/** The agent's own logo when the row names one the phone draws, else the kind's icon (as the desktop's tile). */
+/** The coordinator icon for a coordinator's row, the agent's own logo when the row names one the phone draws, else the kind's icon (as the desktop's tile). */
 function TileIcon({ row, appearance }: { row: PanelRow; appearance: Appearance }) {
+  const coordinator = useInventoryStore((state) =>
+    state.inventoriesByMachineId[row.machineId]?.summary?.sessions.some(
+      (session) => session.sessionId === row.sessionId && session.isCoordinator && !session.isChief,
+    ),
+  );
+  if (coordinator === true) return <CoordinatorGlyph size={18} color={appearance.foreground} />;
   const iconId = row.agentName.length > 0 ? resolveAgentIconId(undefined, row.agentName) : null;
   const Icon = iconId !== null && (iconId !== 'terminal' || row.agentName === 'terminal') ? AGENT_ICONS[iconId] : null;
   if (Icon !== undefined && Icon !== null && iconId !== null) {
@@ -449,7 +455,7 @@ const Row = memo(function Row({
               backgroundColor: colorWithOpacity(accent, ROW_WASH_OPACITY),
               borderColor: colorWithOpacity(accent, 30),
             }
-          : [styles.rowRead, { backgroundColor: appearance.card, borderColor: appearance.border }],
+          : [styles.rowRead, { backgroundColor: appearance.panel, borderColor: 'transparent' }],
         (pressed || held) && { backgroundColor: appearance.cardActive, opacity: 1 },
       ]}
     >

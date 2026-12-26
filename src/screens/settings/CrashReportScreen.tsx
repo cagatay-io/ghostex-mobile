@@ -233,7 +233,7 @@ const createStyles = (appearance: Appearance) =>
       borderRadius: GhostexRadii.row,
       borderWidth: GhostexStrokeWidth,
       borderColor: appearance.border,
-      backgroundColor: appearance.input,
+      backgroundColor: appearance.field,
     },
     text: {
       color: appearance.muted,

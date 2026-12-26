@@ -99,7 +99,7 @@ import {
   takeCarryCoordinatorDraft,
   type PendingDraftTarget,
 } from './draftProjectChoices';
-import { FIRST_LINE, NEW_ORCHESTRATOR_BENEFITS } from '../../../screens/sessions-screen/NewCoordinatorSheet';
+import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
 import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
 import { attachSessionKey } from '../../../terminal/sessions';
 import { CoordinatorControl, type CoordinatorDraft } from './CoordinatorControl';
@@ -138,9 +138,7 @@ import { KeyboardLiftedView } from './KeyboardLiftedView';
 import { useChatPlacement } from '../chatPlacement';
 import { useVoiceStore, voiceActive } from '../../../voice/conversation';
 import { showAlert } from '../../../components/common/dialog/alert';
-
-/** The words after "Coordinator" on the new chat's one line (the desktop's `DRAFT_COORDINATOR_LINE`). */
-const DRAFT_COORDINATOR_LINE = '· you talk to it, it hands the work to threads';
+import { GhostexUiScale } from '../../../theme/palette';
 
 export type NativeComposerProps = {
   /** The draft's own place, which the tray's project chip moves it from. */
@@ -1411,7 +1409,7 @@ export function NativeComposer({
       : room -
         (frame.cardTop +
           (compact ? 0 : stripHeight) +
-          CARD_BORDER +
+          CARD_BORDER * 2 +
           (frame.content - frame.field) +
           (statusLineShown ? statusLineHeight : 0) +
           bottom);
@@ -1558,7 +1556,7 @@ export function NativeComposer({
   const stripNode = renderStrip !== undefined ? renderStrip(draftToggles, controlPanel) : strip;
 
   return (
-    <KeyboardLiftedView style={styles.root} padBelow={false}>
+    <KeyboardLiftedView style={styles.root} padBelow={false} floating>
       {(bottom) => (
         <>
           {/* A draft saved elsewhere is offered by the Saved draft pill in the box's pill strip (`cards/SavedDraftPill.tsx`). */}
@@ -1741,18 +1739,17 @@ export function NativeComposer({
           ) : null}
           {document?.clearArmed ? <ClearArmedLine line={document.clearArmed} dispatch={dispatch} /> : null}
           {/*
-            CDXC:SessionChat 2026-11-28 DECISION:
-            User: "For the mobile app let's make the chat box fill the bottom width and not rounded." The box is a
-            square dock across the chat's whole width, flush on the bottom edge (or on the keyboard), with a hairline
-            along its top in the box's border colour (the ring's colour while it has the caret). Its background runs
-            under the status line and the space below it (the home indicator's or gesture bar's inset, which
-            KeyboardLiftedView hands over as `bottom`), so nothing floats. What the box holds is unchanged.
+            CDXC:SessionChat 2026-12-26 DECISION:
+            User: "Can we please make the chat box not full width? I know I changed this recently, but it feels not right. It
+            needs to match the inboxes' width, basically, and the roundness and all of that." The box floats as wide as the
+            Inbox above it (`dockColumn` in WorkCards.tsx), with its corners, its fill and no border (the ring's colour while
+            it has the caret); the status line stays inside it. Supersedes the square full-width dock of 2026-11-28.
           */}
           <View
             style={[
               styles.dock,
               focused ? styles.dockFocused : null,
-              { paddingBottom: bottom, backgroundColor: glassFills.composerBackground },
+              { marginBottom: bottom, backgroundColor: glassFills.composerBackground },
             ]}
             onLayout={(event: LayoutChangeEvent) => measureCardTop(event.nativeEvent.layout.y)}
           >
@@ -1781,24 +1778,6 @@ export function NativeComposer({
                   {/* A new coordinator's first message, waiting for Start (`FirstMessageCard.tsx`); desktop draws it above the image tiles too. */}
                   {document !== null ? (
                     <FirstMessageCard document={document} dispatch={dispatch} />
-                  ) : null}
-                  {document?.worktreeTray && document.firstMessageCard == null && draftCoordinatorMode ? (
-                    /* CDXC:Coordinators 2026-12-08 DECISION: User (Coordinator start card options, Q2 "A"): one line, "Coordinator · you talk to it, it hands the work to threads", with an ⓘ that shows the four Recommended points (hover on the desktop, tap here). The hidden first line (FIRST_LINE) is still sent but no longer shown: "the user doesn't need to know about the 1st message we're attaching". SEE-ALSO: apps/desktop/src/app/native_chat/first_message_card.rs `render_draft_coordinator_card`. */
-                    <View style={styles.coordinatorDraftLine} accessibilityLabel={`Coordinator ${DRAFT_COORDINATOR_LINE}`}>
-                      <Glyph name="coordinator-crown-points" size={13} color={P.muted} />
-                      <Text style={styles.coordinatorDraftTitle}>Coordinator</Text>
-                      <Text style={styles.coordinatorDraftWords} numberOfLines={1}>
-                        {DRAFT_COORDINATOR_LINE}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={NEW_ORCHESTRATOR_BENEFITS}
-                        hitSlop={10}
-                        onPress={() => showAlert('Coordinator', NEW_ORCHESTRATOR_BENEFITS)}
-                      >
-                        <Glyph name="info-circle" size={14} color={P.muted} />
-                      </Pressable>
-                    </View>
                   ) : null}
                   {document !== null ? (
                     <AttachmentPreviews
@@ -2092,17 +2071,15 @@ function ToolbarButton({
 const useStyles = themedStyles((P) => ({
   root: { gap: 8, paddingHorizontal: 10, paddingTop: 6, backgroundColor: 'transparent' },
   error: { color: P.error, fontSize: 13, paddingHorizontal: 8 },
-  /*
-   * The box, square and as wide as the chat: it reaches past the root's side padding (which the cards above it
-   * keep), and its background runs under the status line and the bottom inset (`paddingBottom`, set inline).
-   */
+  /** The box: the Inbox's width (12 from each side, the root's 10 and 2) and corners. */
   dock: {
-    marginHorizontal: -10,
-    borderTopWidth: CARD_BORDER,
-    borderTopColor: P.composerBorder,
-    backgroundColor: P.composerBackground,
+    marginHorizontal: 2,
+    borderWidth: CARD_BORDER,
+    borderColor: 'transparent',
+    borderRadius: GhostexUiScale.chat,
+    overflow: 'hidden',
   },
-  dockFocused: { borderTopColor: P.ring },
+  dockFocused: { borderColor: P.ring },
   card: { overflow: 'hidden' },
   statusLine: { paddingHorizontal: 10, paddingBottom: 4 },
   /** The box's content under the strip. */
@@ -2179,7 +2156,4 @@ const useStyles = themedStyles((P) => ({
   /** The field's own text (`ComposerInput`). */
   measureText: { position: 'absolute', color: P.foreground, fontSize: 15, lineHeight: 21 },
   measurePills: { position: 'absolute', left: 0, top: 0, width: 'auto', flexDirection: 'row' },
-  coordinatorDraftLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, paddingHorizontal: 4 },
-  coordinatorDraftTitle: { color: P.foreground, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },
-  coordinatorDraftWords: { flexShrink: 1, color: P.muted, fontSize: 12.5, lineHeight: 18 },
 }));
