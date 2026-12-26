@@ -75,6 +75,8 @@ export type InboxItem = {
   approval: ApprovalRequest | null;
   /** An agent has stopped until this is answered. */
   urgent: boolean;
+  /** Its agent went on without it (a step Autopilot held). */
+  nobodyWaits: boolean;
   /** A ping not marked read. */
   unread: boolean;
   /** An answer to a deleted chat that can be taken out of the list (`clearAll.ts`). */
@@ -258,6 +260,7 @@ function itemOf(row: Fields): InboxItem {
     answers,
     approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
+    nobodyWaits: row.nobodyWaits === true,
     unread: row.unread === true,
     removable: row.removable === true,
     body: text(row.body),

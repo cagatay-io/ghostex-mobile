@@ -172,7 +172,7 @@ export const PairingCodeCopy = localized({
 export const PairingCopy = localized({
   checkTitle: 'Check your computer',
   checkPinLede: (computer: string) =>
-    `${computer} shows a 4-character PIN. If it matches this one, click Approve there.`,
+    `${computer} shows a PIN. If it matches this one, click Approve there.`,
   checkLede: (computer: string) =>
     `${computer} shows words. If they are the same as these, click Approve there. ${PairingCodeCopy.olderThere(computer)}`,
   waiting: 'Waiting for Approve on the computer…',
@@ -2430,6 +2430,7 @@ export const InboxCopy = localized({
   urgent: 'Urgent',
   /** Over an item of that group in Catch up. */
   agentWaits: 'An agent waits for this',
+  notPaired: 'Pair this phone first, or answer it on the computer.',
   start: 'Start',
   justAPart: 'Or just a part',
   /** Catch up's parts (`inbox/run.ts`). */

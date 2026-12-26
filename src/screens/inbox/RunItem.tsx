@@ -103,7 +103,7 @@ export default function RunItem({
   const toCheck = review?.what ?? '';
   return (
     <Card left={left}>
-      <CardHead kind={runItemKind(item, nowMs)} urgent={step.urgent} tools={tools} />
+      <CardHead kind={runItemKind(item, nowMs)} urgent={step.urgent && !item.nobodyWaits} tools={tools} />
       <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>
         {masked(plainTitle(item))}
       </Text>
