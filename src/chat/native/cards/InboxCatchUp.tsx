@@ -646,6 +646,9 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
             <AutopilotLine line={approval.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
           ) : null}
         </>
+      ) : hasAutopilotLine(row.autopilot) ? (
+        // This chat's own approval: when the agent goes on without it, and Leave it.
+        <AutopilotLine line={row.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
       ) : null}
       <Why why={obj(ask.why)} />
     </View>
