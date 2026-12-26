@@ -16,14 +16,14 @@
  */
 
 import { useRef, type ReactNode } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Modal from '../../../components/common/AppModal';
 import { useFoldSheetMaxHeight } from '../../../components/common/foldAvoidance';
 import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';
 import KeyboardAvoidingContainer from '../../../components/common/keyboard/KeyboardAvoidingContainer';
 import { AlertOutlet, closeOrCancelAlert } from '../../../components/common/dialog/AlertHost';
-import { HoldOuterSheet, NestedSheetsContext, useNestedSheets } from '../../../components/common/nestedSheets';
 import { useGrabberDrag } from '../../../components/common/useGrabberDrag';
 import { useSheetPresence } from '../../../components/common/useSheetPresence';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
@@ -49,7 +49,7 @@ export type SheetProps = {
    * Sheets opened from this one whose `visible` this one's owner decides. Never put those in `children`.
    *
    * CDXC:SessionChat 2026-12-25 WHY: `children` freeze when the sheet starts to close, so a sheet in them that closes in
-   * the same update never hears it: it stayed up, held this one open (`HoldOuterSheet`) and took no taps that did
+   * the same update never hears it: it stayed up, held this one open (`AppModal.tsx`) and took no taps that did
    * anything (the where pill's Move to Project on the iPhone). These are drawn live.
    */
   nested?: ReactNode;
@@ -71,10 +71,7 @@ export function Sheet(props: SheetProps) {
   const foldMaxHeight = useFoldSheetMaxHeight({ avoidsKeyboard: true });
   // The Modal outlives `visible` until the panel has slid away (`useSheetPresence`).
   const { mounted, progress, translateY, onPanelLayout } = useSheetPresence(visible);
-  // iOS: this Modal stays presented until the sheets inside it are gone.
-  const nested = useNestedSheets();
-  const modalVisible = mounted || nested.held;
-  useHoldAutoReload(modalVisible, 'sheet');
+  useHoldAutoReload(mounted, 'sheet');
   // What the panel shows: the live props, then the last ones while it slides away.
   const lastProps = useRef(props);
   if (visible) lastProps.current = props;
@@ -82,14 +79,13 @@ export function Sheet(props: SheetProps) {
   const drag = useGrabberDrag(visible, onClose);
   return (
     <Modal
-      visible={modalVisible}
+      visible={mounted}
       transparent
       animationType="none"
       onRequestClose={closeOrCancelAlert(onBack ?? onClose)}
       {...(onDismissed !== undefined ? { onDismiss: onDismissed } : {})}
       statusBarTranslucent
     >
-      <HoldOuterSheet />
       <KeyboardAvoidingContainer safeAreaTop style={styles.fill} pointerEvents={visible ? 'auto' : 'none'}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -111,42 +107,40 @@ export function Sheet(props: SheetProps) {
             },
           ]}
         >
-          <NestedSheetsContext.Provider value={nested.sheets}>
-            {backdrop !== undefined ? (
-              <View pointerEvents="none" style={styles.behind}>
-                {backdrop}
-              </View>
-            ) : null}
-            <View testID="sheet-grabber" style={styles.grabberArea} {...drag.grabber}>
-              <View style={styles.grabber} />
+          {backdrop !== undefined ? (
+            <View pointerEvents="none" style={styles.behind}>
+              {backdrop}
             </View>
-            {title !== undefined || onBack !== undefined || accessory !== undefined ? (
-              <View style={styles.titleRow}>
-                {onBack !== undefined ? (
-                  <Pressable
-                    onPress={onBack}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel="Back"
-                    style={styles.back}
-                  >
-                    <Glyph name="chevron-left" size={18} color={P.primary} />
-                  </Pressable>
-                ) : null}
-                <Text style={styles.title} numberOfLines={1}>
-                  {title ?? ''}
-                </Text>
-                {accessory}
-              </View>
-            ) : null}
-            {subtitle !== undefined && subtitle.length > 0 ? (
-              <Text style={styles.subtitle} numberOfLines={1}>
-                {subtitle}
+          ) : null}
+          <View testID="sheet-grabber" style={styles.grabberArea} {...drag.grabber}>
+            <View style={styles.grabber} />
+          </View>
+          {title !== undefined || onBack !== undefined || accessory !== undefined ? (
+            <View style={styles.titleRow}>
+              {onBack !== undefined ? (
+                <Pressable
+                  onPress={onBack}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                  style={styles.back}
+                >
+                  <Glyph name="chevron-left" size={18} color={P.primary} />
+                </Pressable>
+              ) : null}
+              <Text style={styles.title} numberOfLines={1}>
+                {title ?? ''}
               </Text>
-            ) : null}
-            {children}
-            {nestedSheets}
-          </NestedSheetsContext.Provider>
+              {accessory}
+            </View>
+          ) : null}
+          {subtitle !== undefined && subtitle.length > 0 ? (
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+          {children}
+          {nestedSheets}
         </Animated.View>
       </KeyboardAvoidingContainer>
       <AlertOutlet active={visible} />

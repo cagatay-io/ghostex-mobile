@@ -15,6 +15,7 @@ import { CatchUpBackdrop, DeckPageCard } from '../../chat/native/cards';
 import { forAgentsRow } from '../../chat/native/cards/InboxStatuses';
 import { askColor } from '../../chat/native/cards/askCard';
 import { CardMoreMenu } from '../../chat/native/cards/CardMoreMenu';
+import { CatchUpSeats } from '../../chat/native/cards/CatchUpSeats';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import type { SheetSize } from '../../chat/native/cards/pageArtBackdrop';
 import type { MenuRow } from '../../chat/native/composer/MenuSheet';
@@ -49,8 +50,8 @@ import { useAppearance } from '../../theme/useAppearance';
 import WaitingPage from '../triage/WaitingPage';
 import { InboxProjectIcon, RunButton, useRunMask } from './parts';
 import SecretFoot from './SecretFoot';
-import RunFoot, { RunUndo, type RunAnswer } from './RunFoot';
-import RunItem, { Card, runItemKind } from './RunItem';
+import RunFoot, { RunUndo, seatColors, type RunAnswer } from './RunFoot';
+import RunItem, { Card, RUN_COLUMN, runItemKind } from './RunItem';
 import RunListSheet from './RunListSheet';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'InboxCatchUp'>;
@@ -157,10 +158,11 @@ function Run({
   const answer = ({ mark, label, command, opensChat }: RunAnswer): void => {
     if (id === undefined) return;
     const entry = step?.entries[0];
+    // Seen, like Next, tells nobody anything: it takes every tap, however fast they come.
     move(() => {
       answerInInboxRun(id, mark, label, command, opensChat);
       if (opensChat === true && entry !== undefined) openChat(run, entry, false);
-    });
+    }, mark === 'read');
   };
   const open = (next: InboxStepId): void => {
     setListOpen(false);
@@ -186,8 +188,8 @@ function Run({
       />
       {backToList ? null : step === null || entry === undefined ? (
         <>
-          <End run={run} back={back} onLeave={onLeave} />
-          <RunUndo run={run} masked={masked} />
+          <End run={run} />
+          <EndFoot run={run} masked={masked} back={back} onLeave={onLeave} />
         </>
       ) : (
         <>
@@ -221,7 +223,7 @@ function Run({
               masked={masked}
               reply={reply}
               onReply={setReply}
-              onLater={() => move(() => putOffInboxItem(step.id))}
+              onLater={() => move(() => putOffInboxItem(step.id), true)}
             />
           ) : showFoot ? (
             <RunFoot
@@ -232,7 +234,7 @@ function Run({
               reply={reply}
               onReply={setReply}
               onAnswer={answer}
-              onLater={() => move(() => putOffInboxItem(step.id))}
+              onLater={() => move(() => putOffInboxItem(step.id), true)}
               onNext={() => move(() => changeInboxRun((one) => one.advance()), true)}
               onOpenChat={() => openChat(run, entry, true)}
             />
@@ -434,16 +436,67 @@ function Top({
   );
 }
 
-function End({ run, back, onLeave }: { run: InboxRun; back: string; onLeave: () => void }) {
-  const appearance = useAppearance();
-  const { title, done, kept } = run.endWords();
-  const more = run.rest() > 0;
+/** What is finished and waits for a Catch up of its own, offered once nothing else is left. */
+function useFinishedAfter(run: InboxRun): number {
   const inbox = useInbox();
-  // What is finished waits for a Catch up of its own, offered once nothing else is left.
   const finished = inbox.shown
     .flatMap(({ machineId, finished }) => finished.map((item) => inboxItemKey(machineId, item)))
     .filter((key) => run.entry(key) === undefined).length;
-  const offers = !more && run.kind === 'main' && finished > 0;
+  return run.rest() === 0 && run.kind === 'main' ? finished : 0;
+}
+
+/** Under the last card: what is left to go on to, and Done in the seat that went on. */
+function EndFoot({
+  run,
+  masked,
+  back,
+  onLeave,
+}: {
+  run: InboxRun;
+  masked: (text: string) => string;
+  back: string;
+  onLeave: () => void;
+}) {
+  const appearance = useAppearance();
+  const more = run.rest() > 0;
+  const offers = useFinishedAfter(run) > 0;
+  const [since] = useState(() => Date.now());
+  // It comes up under a tap meant for the item before it.
+  const settled = (go: () => void) => () => {
+    if (Date.now() - since >= ANSWER_ARM_MS) go();
+  };
+  return (
+    <>
+      {more || offers ? (
+        <View style={styles.goesOn}>
+          <RunButton
+            label={more ? InboxCopy.goOn : InboxCopy.lookAtFinished}
+            appearance={appearance}
+            testID="inbox-run-go-on"
+            onPress={settled(more ? () => changeInboxRun((one) => one.goOn()) : () => void startInboxRun('finished'))}
+          />
+        </View>
+      ) : null}
+      <RunUndo run={run} masked={masked} />
+      <CatchUpSeats
+        maxWidth={RUN_COLUMN}
+        seats={[
+          null,
+          null,
+          null,
+          null,
+          { label: InboxCopy.done, says: back, main: true, testID: 'inbox-run-end', onPress: settled(onLeave) },
+        ]}
+        colors={seatColors(appearance)}
+      />
+    </>
+  );
+}
+
+function End({ run }: { run: InboxRun }) {
+  const appearance = useAppearance();
+  const { title, done, kept } = run.endWords();
+  const finished = useFinishedAfter(run);
   return (
     <Card left={0}>
     <View style={styles.end}>
@@ -460,24 +513,9 @@ function End({ run, back, onLeave }: { run: InboxRun; back: string; onLeave: () 
           </Text>
         ) : null,
       )}
-      {offers ? (
+      {finished > 0 ? (
         <Text style={[styles.endWords, { color: appearance.foreground }]}>{InboxCopy.finishedToSee(finished)}</Text>
       ) : null}
-      <View style={styles.endButtons}>
-        {more || offers ? (
-          <RunButton label={back} grow={false} appearance={appearance} onPress={onLeave} />
-        ) : null}
-        <RunButton
-          label={more ? InboxCopy.goOn : offers ? InboxCopy.lookAtFinished : back}
-          primary
-          grow={false}
-          appearance={appearance}
-          testID="inbox-run-end"
-          onPress={
-            more ? () => changeInboxRun((one) => one.goOn()) : offers ? () => void startInboxRun('finished') : onLeave
-          }
-        />
-      </View>
     </View>
     </Card>
   );
@@ -497,5 +535,12 @@ const styles = StyleSheet.create({
   endMark: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   endTitle: { fontSize: 20, lineHeight: 27, fontWeight: '600', textAlign: 'center', paddingTop: 6 },
   endWords: { fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  endButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingTop: 12 },
+  goesOn: {
+    width: '100%',
+    maxWidth: RUN_COLUMN,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
 });

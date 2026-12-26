@@ -1245,7 +1245,8 @@ export class RustChatHost {
       own.create();
       file = new File(own, PASTED_TEXT_FILE_NAME);
       file.create();
-      file.write(text);
+      // Not `write`, which goes on after it returned: the upload would read a file that is not all there yet.
+      file.writeSync(text);
     } catch (error) {
       // The phone could not keep the text to upload it: it goes in as typed text, as before this rule.
       this.composer.replace(before.slice(0, start) + text + before.slice(end), start + text.length, false);

@@ -12,8 +12,9 @@
  */
 
 import { CommonActions, createNavigationContainerRef } from '@react-navigation/native';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
+import { closeSheetPage } from '../components/common/AppModal';
 import { useInventoryStore } from '../inventory/store';
 import type * as InboxOpenItemModule from '../inbox/openItem';
 import type * as ComputerLoadFixModule from '../machines/computerLoadFix';
@@ -159,8 +160,8 @@ const appDeps: DeepLinkDeps = {
     const selected = enabled.find((machine) => machine.id === state.selectedMachineId);
     return selected?.id ?? enabled[0]?.id;
   },
-  navigate: (route, current) =>
-    navigateWhenReady(() => {
+  navigate: (route, current) => {
+    const open = (): void => {
       // An opening that was superseded, or that the person moved on from, while the screens got ready navigates
       // nothing (a tapped notification's, or one whose attach ended at the time limit).
       if (current?.() === false) return;
@@ -182,7 +183,19 @@ const appDeps: DeepLinkDeps = {
           params: { incomingCode: { payload: route.url, at: Date.now() } },
           merge: true,
         });
-    }),
+    };
+    navigateWhenReady(() => {
+      const pickerInFront = () => navigationRef.getCurrentRoute()?.name === 'ShareToChat';
+      if (Platform.OS !== 'ios' || !pickerInFront() || current?.() === false) return open();
+      // Over the share picker iOS would make the page a sheet too, and its windows would wait for the picker
+      // (`useSheetPage`): the picker goes first, as with Cancel, and before it the project list it may have open.
+      closeSheetPage(() => {
+        if (current?.() === false) return;
+        if (pickerInFront()) navigationRef.goBack();
+        open();
+      });
+    });
+  },
   // Loaded on the first one, as the Inbox itself opens links.
   openInboxItem: (machineId, item, current) => {
     const inbox = require('../inbox/openItem') as typeof InboxOpenItemModule;
