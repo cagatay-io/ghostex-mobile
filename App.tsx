@@ -126,6 +126,7 @@ import ApprovalAlerts from './src/components/security/ApprovalAlerts';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { ToastHost } from './src/components/common/appToast';
 import { AlertHost } from './src/components/common/dialog/AlertHost';
+import { PageShareHost } from './src/sharing/pageShare';
 import { HexSetupSheet } from './src/components/machines/HexSetupSheet';
 import { ComputerResourcesSheet } from './src/components/sessions/ComputerResourcesSheet';
 import TestFlightNotice from './src/components/common/TestFlightNotice';
@@ -648,6 +649,8 @@ export default function App() {
         <ComputerResourcesSheet />
         {/* Setting up Hex on a computer (src/voice/hexSetup.ts). */}
         <HexSetupSheet />
+        {/* Share link picked in a page's row (src/sharing/pageShare.tsx). */}
+        <PageShareHost />
         {/* Always-visible indicator while Broadcast mode is active (never masked). */}
         <BroadcastIndicator />
         {/* Short notices and switch requests (src/components/common/appToast.tsx). */}

@@ -2320,6 +2320,9 @@ export const PageAnswersCopy = localized({
   alreadySentTitle: 'Already sent',
   alreadySent: (computer: string) =>
     t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
+  unchangedTitle: 'Nothing changed',
+  unchanged: (page: string) =>
+    t('Nothing was sent. “{page}” has the same answers as before.').replace('{page}', () => page),
   /** Why the words of a change request are back in the page’s box. */
   youCancelled: 'You cancelled it.',
 } as const);
@@ -2486,6 +2489,22 @@ export const InboxCopy = localized({
   /** On a done item of Catch up: it is open again. */
   restore: 'Restore',
   notRestored: 'Not restored',
+  /** On an answered page: it is open again with the answers still filled in, and its agent is told nothing. */
+  takeBack: 'Take back answer',
+  putBack: 'Put answer back',
+  takenBack: 'Answer taken back',
+  takenBackWords: 'The agent wasn’t told.',
+  notTakenBack: 'Answer not taken back',
+  notPutBack: 'Answer not put back',
+  /** On a done page that can be taken back. */
+  answeredPage: 'You answered this. Take your answer back to change it.',
+  updateThatComputer: 'Update Ghostex on that computer first.',
+  pageStarNotSaved: 'The page’s star was not changed',
+  pageNotExported: 'Page not exported',
+  pageExported: 'Page exported',
+  answersImported: 'Answers imported',
+  answersImportedWords: 'The agent has them now.',
+  answersNotImported: 'Answers not imported',
   /** Back from a done item to where the reader was. */
   back: 'Back',
   /** Why a done item has no Restore. */
