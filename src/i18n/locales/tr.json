@@ -4077,5 +4077,7 @@
  "{name} (remove it there too)": "{name} (orada da kaldırın)",
  "One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.": "İkisinden birinde eski bir Ghostex var, bu yüzden ikisi de kelime gösteriyor. PIN görmek için onu güncelleyin.",
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} eski bir Ghostex kullanıyor, bu yüzden ikisi de kelime gösteriyor. PIN görmek için oradaki Ghostex’i güncelleyin.",
- "PIN hidden in Broadcast mode": "PIN, Broadcast modunda gizli"
+ "PIN hidden in Broadcast mode": "PIN, Broadcast modunda gizli",
+ "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "Bilgisayarlarınızdan birinde Ghostex'i açın. Orada, bu telefonun da gösterdiği bir PIN ile sorar.",
+ "Open Ghostex on one of your computers to see the PIN.": "PIN'i görmek için bilgisayarlarınızdan birinde Ghostex'i açın."
 }

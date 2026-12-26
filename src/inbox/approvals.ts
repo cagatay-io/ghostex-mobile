@@ -6,9 +6,13 @@
  * apps/desktop/src/app/gx_store/inbox/approvals.rs (the desktop's copy).
  */
 
+import { InboxCopy } from '../copy';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import type { ApprovalRequest } from '../security/approvalPayload';
 import { approveRequest, denyRequest } from '../security/approvals';
+
+/** How the computer's refusal starts for a phone that only signs in to it (`CLICK_REFUSAL` in server security_http.rs). */
+const NOT_THE_OWNERS_PHONE = 'Answer this in the Ghostex app on this computer';
 
 type OwnerAnswer = { approve: boolean; choice?: string };
 
@@ -26,6 +30,11 @@ export async function giveOwnerAnswer(
   request: ApprovalRequest,
   { approve, choice }: OwnerAnswer,
 ): Promise<void> {
-  if (approve) await approveRequest(machine, request, undefined, choice);
-  else await denyRequest(machine, request.id);
+  try {
+    if (approve) await approveRequest(machine, request, undefined, choice);
+    else await denyRequest(machine, request.id);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith(NOT_THE_OWNERS_PHONE)) throw new Error(InboxCopy.notPaired);
+    throw error;
+  }
 }

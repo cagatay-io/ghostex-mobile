@@ -12,6 +12,7 @@
 
 import { chatMachineLink } from '../chat/rust/machine-link';
 import type { MachineConnectionTarget } from '../machines/credentials';
+import { isAskValue } from '../machines/phoneAsk';
 
 const RPC_TIMEOUT_MS = 15_000;
 
@@ -41,6 +42,8 @@ export type MeshRequest = {
   serverId: string;
   on: boolean | null;
   expiresAtMs: number;
+  /** For `phone`: the value of the app that shows the PIN, and the name of the computer it runs on. */
+  check: { random: string; app: string } | null;
 };
 
 export type MeshView = {
@@ -59,8 +62,8 @@ export type MeshAsk =
   | { change: 'add'; serverId: string; easy?: boolean; easyWas?: boolean }
   /** `easyWas` is how the switch was shown: the computer refuses the ask when it isn't that any more. */
   | { change: 'easy'; on: boolean; easyWas: boolean }
-  /** With the card it showed the computer before (src/machines/groupComputers.ts). */
-  | { change: 'phone' };
+  /** With the card it showed the computer before, and the hash its PIN begins with (src/machines/phoneAsk.ts). */
+  | { change: 'phone'; commit: string };
 
 /** `code` is `notFound` from a computer whose Ghostex is older than this. */
 export class MeshRequestError extends Error {
@@ -79,6 +82,13 @@ const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(va
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** A name another computer sent: one short line, nothing hidden in it. */
+const oneLine = (name: string): string =>
+  name
+    .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')
+    .trim()
+    .slice(0, 64);
+
 const STATUSES = ['waiting', 'approved', 'declined', 'cancelled', 'changed'] as const;
 
 function readRequest(value: unknown): MeshRequest | null {
@@ -96,6 +106,10 @@ function readRequest(value: unknown): MeshRequest | null {
     serverId: text(value.serverId),
     on: typeof value.on === 'boolean' ? value.on : null,
     expiresAtMs: typeof value.expiresAtMs === 'number' ? value.expiresAtMs : 0,
+    check:
+      isRecord(value.check) && isAskValue(value.check.random)
+        ? { random: value.check.random, app: oneLine(text(value.check.app)) }
+        : null,
   };
 }
 
@@ -137,6 +151,10 @@ export const readMesh = (machine: MachineConnectionTarget): Promise<MeshView> =>
 /** Asks for `ask` on the mesh `meshVersion` names: the computer refuses it when the mesh is another one by now. */
 export const askMeshChange = (machine: MachineConnectionTarget, meshVersion: string, ask: MeshAsk): Promise<MeshView> =>
   call(machine, { action: 'ask', meshVersion, ...ask });
+
+/** Says this phone's own value for the PIN of the ask `id`, after an app gave one. */
+export const revealToMesh = (machine: MachineConnectionTarget, id: string, random: string): Promise<MeshView> =>
+  call(machine, { action: 'reveal', id, random });
 
 export const cancelMeshChange = (machine: MachineConnectionTarget, id: string): Promise<MeshView> =>
   call(machine, { action: 'cancel', id });

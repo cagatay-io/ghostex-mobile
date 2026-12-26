@@ -1,4 +1,4 @@
-/** The page sheet's top bar (`PageSheet.tsx`), which the waiting card's title travels to (`screens/triage/PageStage.tsx`). */
+/** The page sheet's top bar (`PageSheet.tsx`). */
 
 /** Its minimum height, used before its first `onLayout`. */
 export const SHEET_BAR_MIN_HEIGHT = 48;

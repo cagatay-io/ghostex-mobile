@@ -89,8 +89,10 @@ export type PairDeviceRequest = {
   tailcatClientKey?: string;
   /** Pairing v2: this phone's own device key. */
   deviceKey: { algorithm: typeof DEVICE_KEY_ALGORITHM; publicKey: string };
-  /** This phone understands 4-character verification PINs (replaces word codes). */
+  /** This phone shows PINs (replaces word codes). */
   supportsPin?: boolean;
+  /** All six characters of them; an older computer reads only `supportsPin` and shows the first four. */
+  supportsFullPin?: boolean;
   /**
    * This phone's Face ID / fingerprint approver key: approving the pairing also lets the phone
    * approve the computer's requests, with no second approval. Absent from an app build without one.
@@ -238,7 +240,7 @@ async function postPairingRpc(
   return readRpcResult(body);
 }
 
-/** `/api/pairDevice`'s answer: Pending, with the 4-char PIN (and/or legacy words) the computer shows. */
+/** `/api/pairDevice`'s answer: Pending, with the PIN (and/or legacy words) the computer shows. */
 export function readPairingStarted(result: Record<string, unknown>): {
   pendingId: string;
   pin?: string;
@@ -516,6 +518,7 @@ export async function pairEasyConnect(
         tailcatClientKey,
         deviceKey: { algorithm: DEVICE_KEY_ALGORITHM, publicKey: devicePublicKey },
         supportsPin: true,
+        supportsFullPin: true,
       };
       // Making the approver key shows no prompt; only signing with it does.
       const approverPublicKey = hasApproverKey() ? await approverKeyPublic().catch(() => null) : null;
@@ -540,7 +543,7 @@ export async function pairEasyConnect(
       }
       const giveUpAtMs = pairingGiveUpAt(started.expiresAtMs);
       options.onPending?.({
-        pin: started.pin !== undefined ? expectedPin : undefined,
+        pin: started.pin,
         words,
         computerName: started.computerName || code.name,
         giveUpAtMs,

@@ -1,6 +1,6 @@
 /**
  * Where the links of a Live page go, for whoever holds its sheet (`PageSheet.tsx` `onOpenLink`): the chat, and the
- * waiting card over the Sessions screen (`screens/triage/WaitingPage.tsx`).
+ * Catch up through the Inbox (`screens/triage/WaitingPage.tsx`).
  */
 
 import { useCallback } from 'react';

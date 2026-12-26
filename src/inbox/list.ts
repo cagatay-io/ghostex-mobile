@@ -56,6 +56,8 @@ export type InboxItem = {
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
   title: string;
+  /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
+  notice: string;
   /** The name of the chat it is in. */
   chat: string;
   /** "To-do from Checkout": what it is and who asks. */
@@ -73,6 +75,8 @@ export type InboxItem = {
   approval: ApprovalRequest | null;
   /** An agent has stopped until this is answered. */
   urgent: boolean;
+  /** Its agent went on without it (a step Autopilot held). */
+  nobodyWaits: boolean;
   /** A ping not marked read. */
   unread: boolean;
   /** An answer to a deleted chat that can be taken out of the list (`clearAll.ts`). */
@@ -241,6 +245,7 @@ function itemOf(row: Fields): InboxItem {
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
     title: text(row.title),
+    notice: text(row.notice),
     chat: text(row.chat),
     from: text(row.from),
     at: typeof row.at === 'number' ? row.at : null,
@@ -255,6 +260,7 @@ function itemOf(row: Fields): InboxItem {
     answers,
     approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
+    nobodyWaits: row.nobodyWaits === true,
     unread: row.unread === true,
     removable: row.removable === true,
     body: text(row.body),
@@ -408,8 +414,7 @@ export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
   inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
 
 /**
- * What the card above the Sessions screen's bottom bar goes through, in the main Catch up's order (`run.ts`): what an
- * agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
+ * What the line above the Sessions screen's bottom bar counts, in the main Catch up's order (`run.ts`): what an agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
  * and the suggestions last. What is finished is not in it: it has a Catch up of its own.
  */
 export function inboxInOrder(inbox: InboxList): InboxEntry[] {

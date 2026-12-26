@@ -1,17 +1,17 @@
 /**
- * A Live page opened from the waiting card (and in Catch up through the Inbox, `screens/inbox/`): the chat's own page sheet (`PageSheet.tsx`) over the Sessions screen,
- * without the chat. The Inbox names the page's address, or the session's chat core does (`jumpToQuestion`), marking a
+ * A Live page in Catch up through the Inbox (`screens/inbox/`): the chat's own page sheet (`PageSheet.tsx`), without the
+ * chat. The Inbox names the page's address, or the session's chat core does (`jumpToQuestion`), marking a
  * page that only waits to be seen; the core serves the sheet's menu, and the page sends its answers to its computer itself.
  *
- * CDXC:Sessions 2026-12-24 DECISION: User, of the card's "Open Live page", which opened the session with the page over
- * it: "It doesn't need to take me to the chat, okay? ... a full-screen takeover that just shows me the live page directly
- * when I click on "Open Live Page" from this "Waiting for You" view." Closing it leaves the reader on the Sessions screen.
+ * CDXC:Sessions 2026-12-24 DECISION: User, of "Open Live page", which opened the session with the page over it: "It
+ * doesn't need to take me to the chat, okay?" They said it of the cards that stood over the Sessions screen; Catch up,
+ * which the Inbox line opens in their place, keeps to it.
  */
 
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { PageSheet, type InlinePage, type PagePlace, type PageStagePlace } from '../../chat/native/cards';
+import { PageSheet, type InlinePage, type PagePlace } from '../../chat/native/cards';
 import { readExportedPage, shareExportedPage } from '../../chat/native/cards/pageExport';
 import { usePageLinks } from '../../chat/native/cards/pageLinks';
 import { toastKindOfLevel } from '../../chat/native/ChatToast';
@@ -20,37 +20,40 @@ import { acquireRustChatHost } from '../../chat/rust/host';
 import { useRustChat } from '../../chat/rust/useRustChat';
 import { showToast } from '../../components/common/appToast';
 import { visualPageAddress, type ComputerAddress } from '../../webPreview/machineLinks';
-import type { TriageTarget } from './useTriageData';
+import type { MachineConnectionTarget } from '../../machines/credentials';
 
 const show = (message: string, error: boolean, title?: string): void => {
   showToast(message, { error, ...(title !== undefined ? { title } : {}) });
+};
+
+/** The chat a page is open in. */
+export type PageTarget = {
+  /** `machineId:sessionId`, the terminal store's session key. */
+  key: string;
+  machine: MachineConnectionTarget;
+  projectId: string;
+  sessionId: string;
 };
 
 /** The page's id in its chat, and its address when the Inbox named it. */
 export type OpenedPage = { id: string; url?: string };
 
 export type WaitingPageProps = {
-  target: TriageTarget;
+  target: PageTarget;
   page: OpenedPage;
   /** Shows it in a card of its opener's screen: Catch up through the Inbox (`screens/inbox/`). */
   inside?: PagePlace;
   inline?: InlinePage;
-  /** Shows it over the screens, out of the waiting card: held there before it is asked for (`PageStage.tsx`). */
-  stage?: PageStagePlace;
   onClose: () => void;
 };
 
-export default function WaitingPage({ target, page: { id, url }, inside, inline, stage, onClose }: WaitingPageProps) {
-  // Its chat runs in the same web process as the page, which would stand still meanwhile: it waits until the page is open,
-  // unless it has to say where the page is.
-  const held = stage !== undefined && !stage.settled && (stage.held || url !== undefined);
-  const chat = useRustChat(held ? null : target);
+export default function WaitingPage({ target, page: { id, url }, inside, inline, onClose }: WaitingPageProps) {
+  const chat = useRustChat(target);
   const [page, setPage] = useState<ComputerAddress | null>(() => (url === undefined ? null : visualPageAddress(url)));
   const latest = useRef({ target, onClose, inline });
   latest.current = { target, onClose, inline };
 
   useEffect(() => {
-    if (held) return undefined;
     const { host, release } = acquireRustChatHost(latest.current.target);
     let opened = url !== undefined;
     const giveBack = host.takeViewRequests((request: ChatViewRequest) => {
@@ -89,7 +92,7 @@ export default function WaitingPage({ target, page: { id, url }, inside, inline,
       giveBack();
       release();
     };
-  }, [held, id, url]);
+  }, [id, url]);
 
   const change = useCallback((next: ComputerAddress | null): void => {
     if (next !== null) setPage(next);
@@ -106,7 +109,6 @@ export default function WaitingPage({ target, page: { id, url }, inside, inline,
       starredPages={chat.state?.document?.starredPages ?? []}
       inside={inside}
       inline={inline}
-      stage={stage}
       onClose={onClose}
       onOpenLink={openLink}
     />

@@ -81,7 +81,7 @@ import type { DraftStripToggles } from '../cards/PillsStrip';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
 import { FilesLinksCard } from '../cards/FilesLinksCard';
 import { privatePaste } from '../../rust/secretLike';
-import { secretRequestOpen, usePrivatePaste } from '../cards/SecretRequestCard';
+import { secretRequestOpen, usePrivatePaste, useSecretCardOnScreen } from '../cards/SecretRequestCard';
 import { SecretSendWarning } from './SecretSendWarning';
 import { OptionPills, hasModeRow, modeLook, modeName, optionPillsLeadIn, type PillKind } from './OptionPills';
 import { RunLocationRow } from './RunLocationRow';
@@ -617,9 +617,9 @@ export function NativeComposer({
     dictationChat,
   );
 
-  // An open secret request card keeps the keyboard: the composer is not focused for it (`secretRequestOpen`).
+  // A secret request's card on screen keeps the keyboard: the composer is not focused for it (`useSecretCardOnScreen`).
   const secretOpen = useRef(false);
-  secretOpen.current = secretRequestOpen(document);
+  secretOpen.current = useSecretCardOnScreen();
   useEffect(
     () =>
       chat.onViewRequest((request) => {

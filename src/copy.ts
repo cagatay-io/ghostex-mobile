@@ -172,7 +172,7 @@ export const PairingCodeCopy = localized({
 export const PairingCopy = localized({
   checkTitle: 'Check your computer',
   checkPinLede: (computer: string) =>
-    `${computer} shows a 4-character PIN. If it matches this one, click Approve there.`,
+    `${computer} shows a PIN. If it matches this one, click Approve there.`,
   checkLede: (computer: string) =>
     `${computer} shows words. If they are the same as these, click Approve there. ${PairingCodeCopy.olderThere(computer)}`,
   waiting: 'Waiting for Approve on the computer…',
@@ -415,49 +415,13 @@ export const SessionGroupsCopy = localized({
 } as const);
 
 /**
- * The triage: the waiting sessions' card above the Sessions screen's bottom bar, on every phone and in every
- * pose of the iPhone Duo (the triage design's words). Allow and Deny are the chat's approval card's labels.
+ * Sessions that wait with nothing in the Inbox, on the line above the Sessions screen's bottom bar (`InboxLine.tsx`).
  */
 export const TriageCopy = localized({
-  /** The section for VoiceOver. */
-  section: 'Waiting for you',
-  /** Which card is in front. */
-  place: (at: number, count: number) => `${at} of ${count}`,
-  /** On the tucked line: the sessions that wait without anything in the Inbox, after the Inbox's own counts. */
-  more: (count: number, others: boolean) => (others ? `${count} more waiting` : `${count} waiting`),
-  /** A screen reader's way around the swipes. */
-  next: 'Next',
-  previous: 'Previous',
-  tuck: 'Tuck away',
-  /** A card's head, which opens the session: its title and, when known, how long it has waited. */
-  open: (title: string, waited: string | null) =>
-    waited === null ? `Open ${title}` : `Open ${title}, waiting ${waited}`,
-  deny: 'Deny',
-  allow: 'Allow',
-  sending: 'Sending…',
-  answers: 'Answers',
-  /** The header of the first of several questions in a row. */
-  stepHeader: (header: string, steps: number) => (header.length > 0 ? `${header} · 1 of ${steps}` : `1 of ${steps}`),
-  openQuestion: 'Open Question',
-  /** While the chat is read: what it asks decides which button stands here. */
-  readingQuestion: 'Loading…',
-  /** The Finished cards' own words for a Live page's button. */
-  openPage: 'Open Live page',
-  openingPage: 'Opening…',
-  openChat: 'Open Chat',
-  needsReply: 'Needs your reply',
-  hint: {
-    multiSelect: 'You can pick several options. Choose them in the session.',
-    steps: (steps: number) =>
-      steps === 1
-        ? '1 question. Answer it in the session.'
-        : `${steps} questions in a row. Answer them in the session.`,
-    text: 'Needs a written answer.',
-  },
-  /** The message after an answer went out: what, and to which session. */
-  sent: (label: string) => `Sent “${label}”`,
-  answered: (label: string) => `Answered “${label}”`,
-  sessionLine: (title: string, project: string) => (project.length > 0 ? `${title} · ${project}` : title),
+  /** Beside the title of the one session that waits with nothing in the Inbox. */
+  waitsForYou: 'Waiting for you',
+  /** Several of them. */
+  waiting: (count: number) => `${count} waiting`,
 } as const);
 
 /** The floating context menu (`ContextMenu.tsx`). */
@@ -2342,19 +2306,22 @@ export const PageAnswersCopy = localized({
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
   title: 'Inbox',
-  /** On the card above the bottom bar. */
-  seeAll: 'See all',
-  seeAllLabel: 'See the whole Inbox',
   /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
   forAgents: 'For agents',
-  summary: (pings: number, review: number, suggestions: number) =>
+  /** On the line above the Sessions screen's bottom bar: what Catch up goes through, in its order. */
+  waits: (blocked: number, pings: number, review: number, suggestions: number) =>
     [
-      pings > 0 ? plural(pings, 'needs you', 'need you') : '',
+      blocked > 0 ? `${blocked} blocked` : '',
+      pings > 0 ? plural(pings, 'ping', 'pings') : '',
       review > 0 ? `${review} to review` : '',
       suggestions > 0 ? plural(suggestions, 'suggestion', 'suggestions') : '',
     ]
       .filter((part) => part.length > 0)
       .join(', '),
+  /** On the same line, once nothing but these is left: Catch up does not go through them. */
+  unsent: (count: number) => plural(count, 'answer not sent', 'answers not sent'),
+  /** Its swipe down, for a screen reader. */
+  hideLine: 'Hide until something new waits',
   projectLabel: (name: string, pings: number, finished: number, review: number) =>
     `${name}, ${plural(pings, 'needs you', 'need you')}, ${review > 0 ? `${review} to review, ` : ''}${finished} finished`,
   finished: (count: number) => `${count} finished`,
@@ -2430,6 +2397,7 @@ export const InboxCopy = localized({
   urgent: 'Urgent',
   /** Over an item of that group in Catch up. */
   agentWaits: 'An agent waits for this',
+  notPaired: 'Pair this phone first, or answer it on the computer.',
   start: 'Start',
   justAPart: 'Or just a part',
   /** Catch up's parts (`inbox/run.ts`). */
@@ -2486,8 +2454,6 @@ export const InboxCopy = localized({
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
   dismissed: 'Dismissed',
-  /** The ✕ of the card above the bottom bar. */
-  dismissLabel: (title: string) => `Dismiss ${title}`,
   markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',

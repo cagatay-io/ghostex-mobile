@@ -46,7 +46,6 @@ import { attachSessionKey } from '../../terminal/sessions';
 import { GhostexRadii } from '../../theme/palette';
 import { useStatusBarStyle } from '../../theme/statusBar';
 import { useAppearance } from '../../theme/useAppearance';
-import { ANSWER_ARM_MS } from '../triage/TriageCard';
 import WaitingPage from '../triage/WaitingPage';
 import { InboxProjectIcon, RunButton, useRunMask } from './parts';
 import SecretFoot from './SecretFoot';
@@ -57,6 +56,8 @@ import RunListSheet from './RunListSheet';
 type Props = NativeStackScreenProps<RootStackParamList, 'InboxCatchUp'>;
 
 const CLOCK_TICK_MS = 30_000;
+/** How long an item is on screen before a tap counts, as for the approval rows of the chat's Inbox. */
+const ANSWER_ARM_MS = 400;
 /** The ⋯ menu's own rows, beside a Live page's: which of them was picked is told by the command itself. */
 const COMMANDS = new Map<string, MenuRow>();
 function commandOf(op: string): MenuRow {
