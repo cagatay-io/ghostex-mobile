@@ -162,7 +162,7 @@ function Run({
   };
   const open = (next: InboxStepId): void => {
     setListOpen(false);
-    move(() => changeInboxRun((one) => one.open(next)), true);
+    move(() => changeInboxRun((one) => (one.isDone(next) ? one.look(next) : one.open(next))), true);
   };
   const skip = (project: string): void => move(() => skipInboxProject(project), true);
 
@@ -290,7 +290,7 @@ function Item({
   const single = step.entries.length === 1;
   const { item } = entry;
   const skippable = run.canSkip();
-  const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone }) : [];
+  const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone || run.looking() }) : [];
   const rows: MenuRow[] = [
     ...own.map(({ action, label }) =>
       action === null

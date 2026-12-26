@@ -67,6 +67,18 @@ function nextCall(machineId: string): Read {
   return { call: calls, at: Date.now() };
 }
 
+/** Per computer, what can be made open again there after its Undo: what was seen, and what was snoozed or dismissed. */
+const restorable = new Map<string, { seen: boolean; closed: boolean }>();
+export const inboxRestores = (machineId: string): { seen: boolean; closed: boolean } =>
+  restorable.get(machineId) ?? { seen: false, closed: false };
+
+/** A computer's answer as its projects. */
+function listOf(machineId: string, answer: unknown): InboxProject[] {
+  const says = (typeof answer === 'object' && answer !== null ? answer : {}) as Record<string, unknown>;
+  restorable.set(machineId, { seen: says.restores === true, closed: says.restoresClosed === true });
+  return parseInbox(machineId, answer);
+}
+
 function keep(machineId: string, read: Read, projects: readonly InboxProject[] | null): void {
   if ((kept.get(machineId) ?? 0) > read.call) return;
   kept.set(machineId, read.call);
@@ -118,7 +130,7 @@ export async function refreshInbox(machineId: string, fresh = false): Promise<vo
   const read = nextCall(machineId);
   try {
     const answer = await ask(machineId, 'readInbox', { fresh });
-    if (answer.ok) keep(machineId, read, parseInbox(machineId, answer.result));
+    if (answer.ok) keep(machineId, read, listOf(machineId, answer.result));
     // Any other refusal is a Ghostex without an Inbox, or one that gives this phone none.
     else if (answer.code !== 'unreachable') keep(machineId, read, null);
   } catch {
@@ -138,7 +150,7 @@ async function change(machineId: string, params: unknown): Promise<Outcome> {
   try {
     const answer = await ask(machineId, 'updateInbox', params);
     if (answer.ok) {
-      keep(machineId, read, parseInbox(machineId, answer.result));
+      keep(machineId, read, listOf(machineId, answer.result));
       // A list asked for while the change was on its way counts as the newer one and can still be from before it.
       if ((started.get(machineId) ?? 0) > read.call) void refreshInbox(machineId);
     }
@@ -388,6 +400,26 @@ export async function takeBackInboxAnswer(
   if (answer.ok) return;
   void refreshInbox(machineId);
   showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.tooLate });
+}
+
+/** Makes one item open again that was seen, snoozed or dismissed: `answerId` while its answer still waits to be sent. */
+export async function restoreInboxItem(
+  { machineId, projectId }: Pick<InboxProject, 'machineId' | 'projectId'>,
+  item: InboxItem,
+  answerId: string | null,
+): Promise<boolean> {
+  const key = keyOf(machineId, item);
+  if (answerId !== null) takenBack.add(answerId);
+  comesBack(key);
+  if (item.page !== null) comesBack(pageKey(item.page.id));
+  useInboxStore.setState({ returned: key });
+  if (answerId !== null && (await keepChanging(machineId, { op: 'undo', answerId }, () => true)).ok) return true;
+  const { sessionId } = item;
+  const answer = await keepChanging(machineId, { op: 'restore', projectId, sessionId, item: item.id }, () => true);
+  if (answer.ok) return true;
+  void refreshInbox(machineId);
+  showToast(answer.message || InboxCopy.unreachable, { error: true, title: InboxCopy.notRestored });
+  return false;
 }
 
 /** Runs an item's own command, called `label`; with `undoWords` the answer can be taken back for a moment. */
