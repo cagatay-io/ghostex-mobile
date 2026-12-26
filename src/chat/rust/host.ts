@@ -1111,7 +1111,16 @@ export class RustChatHost {
       await this.sendHeld(build, mode, options);
     } finally {
       this.held = false;
+      this.showKeptPlace();
     }
+  }
+
+  /** After a Send that stopped (a warning, a picture), the new chat's bar takes the place kept for the message: what it says is what is sent. */
+  private showKeptPlace(): void {
+    const mode = this.held ? undefined : this.composer.keptPlace()?.mode;
+    const tray = this.state.document?.worktreeTray;
+    if (mode === undefined || !tray?.segments?.some((segment) => segment.mode === mode)) return;
+    this.dispatch({ type: 'setDraftWorktree', mode });
   }
 
   /** A message waits for its chat's move, or is on its way out after it. Another Send would send the text twice. */
@@ -2287,6 +2296,7 @@ export class RustChatHost {
       markSessionOpen(this.openTraceKey, 'cachedPaint');
     this.state.stats.framesPublished += 1;
     this.update({ ...next, revision: frame.revision });
+    if (next.document) this.showKeptPlace();
   }
 
   private update(next: Partial<RustChatState>): void {

@@ -254,6 +254,10 @@ export class ComposerModel {
     this.startsIn = place;
   }
 
+  keptPlace(): { mode?: string } | null {
+    return this.startsIn;
+  }
+
   heldText(): string | null {
     return this.held;
   }
