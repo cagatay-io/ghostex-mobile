@@ -2453,6 +2453,9 @@ export const InboxCopy = localized({
   showInChat: 'Show in chat',
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
+  dismiss: 'Dismiss',
+  /** An item's own link, in Catch up's bar. */
+  openLink: 'Open',
   dismissed: 'Dismissed',
   markedAnswered: 'Marked answered',
   approve: 'Approve',
@@ -2471,6 +2474,8 @@ export const InboxCopy = localized({
   notRestored: 'Not restored',
   /** On an answered page: it is open again with the answers still filled in, and its agent is told nothing. */
   takeBack: 'Take back answer',
+  /** The same, where there is no room for it all. */
+  takeBackShort: 'Take back',
   putBack: 'Put answer back',
   takenBack: 'Answer taken back',
   takenBackWords: 'The agent wasn’t told.',

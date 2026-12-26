@@ -54,6 +54,7 @@ import {
   WhatToCheck,
 } from './InboxStatuses';
 import { CatchUpBackdrop, DeckCard, DeckPageCard } from './CatchUpDeck';
+import { CatchUpSeats, type CatchUpSeat } from './CatchUpSeats';
 import { answerLines, answersPerLine, ReadOn, useLowWindow } from './ReadOn';
 import type { SheetSize } from './pageArtBackdrop';
 import { openWorkReply, WorkDescription } from './workItemParts';
@@ -68,6 +69,8 @@ type Dispatch = (action: never) => void;
 
 const SWIPE_AT = 90;
 const APPROVAL_ARM_MS = 400;
+/** The bar's width on a tablet. */
+const SEATS_MAX = 560;
 /** What a card has under its last line: its own edge, the cards behind it and the room under them. */
 const CARD_EDGE = 40;
 /** The colour of what waits for the user, as in the Inbox. */
@@ -281,7 +284,7 @@ function CatchUpBody({
               ) : null}
               {phase === 'end' ? (
                 <DeckCard key="end" left={itemsLeft(value)}>
-                  <End end={obj(value.end)} dispatch={dispatch} />
+                  <End end={obj(value.end)} />
                 </DeckCard>
               ) : null}
             </ReadOn>
@@ -293,7 +296,7 @@ function CatchUpBody({
           </View>
         ) : null}
       </View>
-      {phase === 'ask' ? <Answers ask={obj(value.ask)} dispatch={dispatch} /> : null}
+      <Answers of={phase === 'ask' ? obj(value.ask) : phase === 'end' ? obj(value.end) : obj(value.card)} dispatch={dispatch} />
       <Bar value={value} dispatch={dispatch} onReply={onReply} />
     </View>
   );
@@ -335,18 +338,18 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
   );
 }
 
-/** The answers of an ask, one under another right above the bar (side by side in a low window), each with what picking it means
+/** The answers of an ask, Approve on what is for review, and on the last card what finished: one under another right above the bar (side by side in a low window), each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
-function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch }) {
+function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   const { height } = useWindowDimensions();
   const low = useLowWindow();
-  const seq = str(ask, 'seq');
+  const seq = str(ask, 'seq') || str(ask, 'key');
   const shown = useRef({ seq: '', at: 0 });
   if (shown.current.seq !== seq) shown.current = { seq, at: Date.now() };
-  // An approval takes no tap meant for what stood there before it (as `ApprovalAnswers`).
-  const armed = () => obj(ask?.approval) === null || Date.now() - shown.current.at >= APPROVAL_ARM_MS;
+  // No answer takes a tap meant for what stood there before it (as `ApprovalAnswers`).
+  const armed = () => Date.now() - shown.current.at >= APPROVAL_ARM_MS;
   const answers = arr(ask?.answers)
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
@@ -365,7 +368,7 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
     const command = obj(answer.command);
     return (
       <Pressable
-        key={`${str(ask, 'seq')}:${index}`}
+        key={`${seq}:${index}`}
         accessibilityRole="button"
         accessibilityLabel={recommended ? `${label}, Recommended` : label}
         disabled={busy}
@@ -387,7 +390,7 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
   });
   return (
     <ReadOn
-      key={str(ask, 'seq')}
+      key={seq}
       style={[styles.answers, low && { maxHeight: Math.round(height * 0.3) }]}
       contentContainerStyle={styles.answersContent}
       edge={12}
@@ -427,9 +430,8 @@ function Why({ why, oneLine = false }: { why: JsonRecord | null; oneLine?: boole
   );
 }
 
-/** The bar at the bottom, in the same place on every card: Later, Snooze and Dismiss (an ask's),
- * then the card's next step (Reply, Seen, Go to the asks, Back to the chat).
- * Snooze shows its lengths in the bar itself. */
+/** The bar at the bottom: the same five seats on every card (`CatchUpSeats`), as the core gives them, and above them the
+ * few answers no seat is for. Snooze shows its lengths in the bar itself. */
 function Bar({
   value,
   dispatch,
@@ -439,10 +441,13 @@ function Bar({
   dispatch: Dispatch;
   onReply: (reply: JsonRecord) => void;
 }) {
+  const P = useTranscriptTheme();
   const styles = useStyles();
   const phase = str(value, 'phase');
   const ask = obj(value.ask);
   const [snoozing, setSnoozing] = useState<string | null>(null);
+  const cameUp = useRef({ phase: '', at: 0 });
+  if (cameUp.current.phase !== phase) cameUp.current = { phase, at: Date.now() };
   const run = (command: JsonRecord | null) => {
     if (command !== null) dispatch(command as never);
   };
@@ -477,60 +482,46 @@ function Bar({
       </View>
     );
   }
-  const snoozeButton =
-    snooze.length > 0 && itemKey.length > 0 ? (
-      <TextButton label="Snooze" onPress={() => setSnoozing(itemKey)} />
-    ) : null;
-  let left: ReactNode = null;
-  let right: ReactNode = null;
-  if (phase === 'status') {
-    const card = obj(value.card) ?? {};
-    left = (
-      <>
-        <FilledButton icon="clock" label={str(card, 'laterLabel') || 'Later'} onPress={() => run(obj(card.later))} />
-        {snoozeButton}
-      </>
-    );
-    const read = <FilledButton next label={str(card, 'readLabel') || 'Seen'} onPress={() => run(obj(card.read))} />;
-    // Reply beside Seen, on a Live page too: words to the agent need no trip to the page's end.
-    const reply = replyButton({ reply: card.reply, replied: str(obj(card.row), 'replied') }, onReply);
-    right =
-      reply !== null ? (
-        <>
-          {reply}
-          {read}
-        </>
-      ) : (
-        read
-      );
-  } else if (phase === 'ask' && ask !== null) {
-    const dismiss = obj(ask.dismiss);
-    const isPage = obj(obj(obj(ask.open)?.page))?.url !== undefined;
-    // The answers a list above the bar does not have: a pick of several.
-    const answers =
-      isPage || Array.isArray(ask.answers)
+  const seats = obj(value.seats);
+  /** The last card comes up under a tap meant for the one before it. */
+  const settled = () => phase !== 'end' || Date.now() - cameUp.current.at >= APPROVAL_ARM_MS;
+  const seat = (name: string): CatchUpSeat | null => {
+    const found = obj(seats?.[name]);
+    if (found === null) return null;
+    const command = obj(found.command);
+    const hint = str(found, 'hint');
+    return {
+      label: str(found, 'label'),
+      // A link's own words, of any length.
+      says: isTrue(found, 'link') ? hint : undefined,
+      main: isTrue(found, 'main'),
+      onPress: command === null ? undefined : () => settled() && run(command),
+    };
+  };
+  const snoozeSeat = seat('snooze');
+  if (snoozeSeat !== null && snooze.length > 0 && itemKey.length > 0) snoozeSeat.onPress = () => setSnoozing(itemKey);
+  const replySeat = seat('reply');
+  const reply = obj(obj(seats?.reply)?.reply);
+  const replied = str(obj(seats?.reply), 'replied');
+  if (replySeat !== null && reply !== null && replied.length === 0) replySeat.onPress = () => onReply(reply);
+  if (replySeat !== null && replied.length > 0) replySeat.says = `Replied: ${replied}`;
+  const row = [seat('later'), snoozeSeat, replySeat, seat('fourth'), seat('next')];
+  // A notice that floats alone has nothing to go on to: only what it has is there.
+  const solo = isTrue(value, 'solo');
+  const shown = solo ? row.filter((one) => one?.onPress !== undefined) : row;
+  const more = seat('more');
+  // The answers a list above the bar does not have: a pick of several.
+  const isPage = str(obj(obj(ask?.open)?.page), 'url').length > 0;
+  const answers =
+    phase !== 'ask' || isPage || Array.isArray(ask?.answers)
       ? []
-      : arr(obj(ask.row)?.buttons)
+      : arr(obj(ask?.row)?.buttons)
           .map(obj)
           .filter((button): button is JsonRecord => button !== null);
-    left = (
-      <>
-        {obj(ask.later) !== null ? (
-          <FilledButton
-            icon="clock"
-            label={str(obj(ask.later), 'label') || 'Later'}
-            onPress={() => run(obj(obj(ask.later)?.command))}
-          />
-        ) : null}
-        {snoozeButton}
-        {dismiss !== null ? (
-          <TextButton label={str(dismiss, 'label')} onPress={() => run(obj(dismiss.command))} />
-        ) : null}
-      </>
-    );
-    right =
-      answers.length > 0 ? (
-        <>
+  return (
+    <>
+      {answers.length > 0 || more !== null ? (
+        <View style={styles.aboveBar}>
           {answers.map((button, index) => (
             <FilledButton
               key={index}
@@ -538,49 +529,23 @@ function Bar({
               onPress={() => run(obj(button.command))}
             />
           ))}
-        </>
-      ) : null;
-    const reply = replyButton(obj(ask.row), onReply);
-    if (reply !== null) {
-      right = (
-        <>
-          {right}
-          {reply}
-        </>
-      );
-    }
-  } else if (phase === 'pause') {
-    const pause = obj(value.pause);
-    left = <TextButton label={str(obj(pause?.stop), 'label')} onPress={() => run(obj(obj(pause?.stop)?.command))} />;
-    right = <FilledButton next label={str(obj(pause?.go), 'label')} onPress={() => run(obj(obj(pause?.go)?.command))} />;
-  } else {
-    const end = obj(value.end);
-    right = <FilledButton label={str(obj(end?.back), 'label')} onPress={() => run(obj(obj(end?.back)?.command))} />;
-  }
-  return (
-    <View style={styles.bar}>
-      {left}
-      {right}
-    </View>
-  );
-}
-
-/** Reply beside the answers, as the Inbox row's reply arrow; once replied it shows the words sent
- * and takes no second reply (desktop `reply_answer`). */
-function replyButton(row: JsonRecord | null, onReply: (reply: JsonRecord) => void): ReactNode {
-  const replyTarget = obj(row?.reply);
-  if (replyTarget === null) return null;
-  const replied = str(row, 'replied');
-  const label =
-    replied.length === 0 ? 'Reply' : `Replied: ${replied.length > 32 ? `${replied.slice(0, 31).trimEnd()}…` : replied}`;
-  return (
-    <FilledButton
-      icon={replied.length === 0 ? 'arrow-back-up' : 'check'}
-      label={label}
-      onPress={() => {
-        if (replied.length === 0) onReply(replyTarget);
-      }}
-    />
+          {more?.onPress !== undefined ? <TextButton label={more.label} onPress={more.onPress} /> : null}
+        </View>
+      ) : null}
+      {shown.length > 0 ? (
+        <CatchUpSeats
+          seats={shown}
+          maxWidth={SEATS_MAX}
+          colors={{
+            foreground: P.foreground,
+            fill: P.neutralFill,
+            fillPressed: P.neutralFillPressed,
+            mainFill: P.ink(0.19),
+            mainFillPressed: P.ink(0.26),
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -606,7 +571,8 @@ function RowContent({ row, dispatch, forAgents = false }: { row: JsonRecord; dis
       ) : null}
       <WhatToCheck row={row} dispatch={dispatch} />
       {forAgents ? <ForAgentsBox row={row} dispatch={dispatch} /> : null}
-      {obj(row.statusAction) !== null ? (
+      {/* The bar's Open has every other row's link. */}
+      {obj(row.statusAction) !== null && obj(row.suggestion) !== null ? (
         <StatusActionButton action={obj(row.statusAction)} dispatch={dispatch} />
       ) : null}
     </>
@@ -783,7 +749,7 @@ function Pause({ pause }: { pause: JsonRecord | null }) {
   );
 }
 
-function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) {
+function End({ end }: { end: JsonRecord | null }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   const kept = arr(end?.kept)
@@ -791,7 +757,6 @@ function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) 
     .filter((row): row is JsonRecord => row !== null);
   const note = str(end, 'note');
   const next = obj(end?.next);
-  const nextCommand = obj(next?.command);
   return (
     <View style={styles.done}>
       <Done title={str(end, 'title')} chips={arr(end?.chips)} />
@@ -818,12 +783,7 @@ function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) 
           <Masked text={note} chat />
         </Text>
       ) : null}
-      {nextCommand !== null ? (
-        <>
-          <Text style={styles.prose}>{str(next, 'line')}</Text>
-          <FilledButton label={str(next, 'label')} next onPress={() => dispatch(nextCommand as never)} />
-        </>
-      ) : null}
+      {next !== null ? <Text style={styles.prose}>{str(next, 'line')}</Text> : null}
     </View>
   );
 }
@@ -941,6 +901,8 @@ const useStyles = themedStyles((P) => ({
     paddingTop: 10,
     paddingBottom: 14,
   },
+  /** What no seat of the bar is for, above it. */
+  aboveBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   askCard: { gap: 10 },
   answers: { flexGrow: 0, flexShrink: 0, maxHeight: 280 },
   answersContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 8 },
