@@ -106,7 +106,7 @@ import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView }
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
-import { QueuedGroup, dockQueued, nextSuggestion } from './SuggestionQueue';
+import { QUEUED_LINE, QueuedGroup, dockQueued, nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -602,6 +602,22 @@ export function WorkDock({
   const [headMenu, setHeadMenu] = useState(false);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
+  const [queuedHeight, setQueuedHeight] = useState(QUEUED_LINE);
+  const canQueue = queuesAny(arr(obj(dock?.statuses)?.rows));
+  const kept = useKeptListHeight(canQueue);
+  /** The bar and the Queued group, which stand over the list. */
+  const overList = headHeight + (queued === null ? 0 : queuedHeight);
+  /** What the cap leaves the list: the Queued line's room is free before the first one is queued. */
+  const listCap =
+    maxHeight === undefined
+      ? DOCK_MAX_HEIGHT
+      : Math.max(
+          DOCK_MIN_ROWS,
+          Math.min(
+            DOCK_MAX_HEIGHT,
+            maxHeight - overList - (queued === null && canQueue ? QUEUED_LINE : 0) - DOCK_BORDERS,
+          ),
+        );
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
@@ -728,11 +744,7 @@ export function WorkDock({
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
   const stays = rows.some((row) => isTrue(row, 'stays'));
-  const collapsed =
-    !collapsible ||
-    hiddenInCore ||
-    (errorShown && !errorPeek) ||
-    (typing && !peek && !stays);
+  const collapsed = !collapsible || hiddenInCore || (errorShown && !errorPeek) || (typing && !peek && !stays);
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
@@ -836,6 +848,21 @@ export function WorkDock({
                 if (hiddenInCore) setOptimisticDockHidden(false);
               }}
             />
+            {collapsed || queued === null ? null : (
+              <View onLayout={(event) => setQueuedHeight(event.nativeEvent.layout.height)}>
+                <QueuedGroup
+                  value={queued}
+                  dispatch={dispatch}
+                  open={showQueued}
+                  onToggle={() =>
+                    toggleSection('queued', coreQueuedOpen, (nextOpen) => ({
+                      type: 'inboxStatuses',
+                      op: nextOpen ? 'openQueue' : 'closeQueue',
+                    }))
+                  }
+                />
+              </View>
+            )}
             {collapsed ? null : (
               <InboxHoldArea
                 waiting={heldPings.waiting + heldStatusRows.waiting}
@@ -845,13 +872,12 @@ export function WorkDock({
               >
                 <StickyDockScroll
                   style={{
-                    maxHeight:
-                      maxHeight === undefined
-                        ? DOCK_MAX_HEIGHT
-                        : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS)),
+                    maxHeight: listCap,
+                    minHeight: kept.height === null ? undefined : Math.min(kept.height, listCap),
                   }}
+                  onLayout={kept.onLayout}
                   ref={dockScroll}
-                  place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + headHeight }}
+                  place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + overList }}
                   contentContainerStyle={styles.dockRows}
                   nestedScrollEnabled
                 >
@@ -958,6 +984,7 @@ export function WorkDock({
                       key={`status-body:${str(section, 'id')}`}
                       value={section}
                       dispatch={dispatch}
+                      onQueued={kept.keep}
                       onShow={setSheetKey}
                       scope={scope}
                       part="body"
@@ -992,25 +1019,6 @@ export function WorkDock({
                       part="body"
                       openOverride={showStatuses}
                     />
-                  ) : null}
-                  {queued !== null ? (
-                    <DockStick>
-                      <QueuedGroup
-                        value={queued}
-                        dispatch={dispatch}
-                        part="header"
-                        open={showQueued}
-                        onToggle={() =>
-                          toggleSection('queued', coreQueuedOpen, (nextOpen) => ({
-                            type: 'inboxStatuses',
-                            op: nextOpen ? 'openQueue' : 'closeQueue',
-                          }))
-                        }
-                      />
-                    </DockStick>
-                  ) : null}
-                  {queued !== null ? (
-                    <QueuedGroup value={queued} dispatch={dispatch} part="body" open={showQueued} />
                   ) : null}
                   {beingBuilt !== null ? (
                     <DockStick>
@@ -1936,9 +1944,10 @@ function DockRow({
   // while the thread's relayed card waits, its own buttons take "Open approval"'s place, as on the
   // Work sheet's Needs you card (`CoordinatorBoard`, desktop work_cards.rs `dock_row`).
   // A row with a `notice` answers on its card; this is a row of an older chat core.
-  const relayed = isThreadWait && !notice
-    ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
-    : null;
+  const relayed =
+    isThreadWait && !notice
+      ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
+      : null;
   /*
    * The row's buttons. On Autopilot's line (`autopilot`, with its "Leave it" or null) the answers size to their
    * buttons and count "Leave it" before them, so they fold into Choose an answer when the two do not fit the row.

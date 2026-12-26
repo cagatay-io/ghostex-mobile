@@ -148,6 +148,7 @@ export function StatusesSection({
   onShow,
   scope = null,
   part,
+  onQueued,
   catchUp = null,
   openOverride,
   onToggle,
@@ -158,6 +159,8 @@ export function StatusesSection({
   scope?: ReplyDraftScope | null;
   /** Only the header or only its rows, for the Inbox's sticky headers (WorkCards.tsx). */
   part?: 'header' | 'body';
+  /** Queue it was tapped on a row: the list keeps its height (SuggestionQueue.tsx). */
+  onQueued?: () => void;
   /** The Catch up over what finished (`dockFinishedCatchUp`), for the Finished header's ▶. */
   catchUp?: JsonRecord | null;
   openOverride?: boolean;
@@ -361,6 +364,7 @@ export function StatusesSection({
                       hitSlop={7}
                       onPress={() => {
                         animateNextFold();
+                        onQueued?.();
                         dispatch(queueCommand as never);
                       }}
                     />
@@ -676,13 +680,7 @@ export function ForAgentsMenu({
 }) {
   const P = useTranscriptTheme();
   if (str(row, 'detailsBody').trim().length === 0) return null;
-  return (
-    <CardMoreMenu
-      rows={[forAgentsRow(shown)]}
-      dispatch={onToggle}
-      color={P.cardMuted}
-    />
-  );
+  return <CardMoreMenu rows={[forAgentsRow(shown)]} dispatch={onToggle} color={P.cardMuted} />;
 }
 
 /** For agents as a row of a card's ⋯ menu, ticked while its text shows. */
