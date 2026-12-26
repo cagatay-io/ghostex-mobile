@@ -12,6 +12,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CatchUpBackdrop, DeckPageCard } from '../../chat/native/cards';
+import { forAgentsRow } from '../../chat/native/cards/InboxStatuses';
 import { askColor } from '../../chat/native/cards/askCard';
 import { CardMoreMenu } from '../../chat/native/cards/CardMoreMenu';
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
@@ -275,12 +276,16 @@ function Item({
   const { item } = entry;
   const skippable = run.canSkip();
   const own = single ? inboxMenu(item, { onScreen: true, gone: entry.gone }) : [];
+  const [agentsOf, setAgentsOf] = useState<string | null>(null);
+  const agentsShown = agentsOf === entry.key;
   const rows: MenuRow[] = [
     ...own.map(({ action, label }) =>
       action === null
         ? { heading: true, label }
         : { label, iconPath: ICONS[action] ?? 'titlebar/check.svg', command: commandOf(action) },
     ),
+    // Not in the item's own `menu`, where a phone from before it would draw a row that does nothing.
+    ...(single && item.forAgents.length > 0 ? [{ ...forAgentsRow(agentsShown), command: commandOf('forAgents') }] : []),
     ...(skippable !== null
       ? [
           ...(own.length > 0 ? [{ separator: true }] : []),
@@ -299,6 +304,7 @@ function Item({
     else if (op === 'openChat' || op === 'showInChat') openChat(run, entry, !item.finished);
     else if (op === 'copyReference') void Clipboard.setStringAsync(item.reference);
     else if (op === 'copyCommand') void Clipboard.setStringAsync(item.copies);
+    else if (op === 'forAgents') setAgentsOf(agentsShown ? null : entry.key);
     else if (op === 'skip' && skippable !== null) onSkip(skippable.key);
   };
 
@@ -346,6 +352,7 @@ function Item({
       tools={<CardMoreMenu rows={rows} dispatch={(command) => runRow(command)} color={appearance.foreground} />}
       nowMs={nowMs}
       masked={masked}
+      forAgents={single && agentsShown}
       onOpen={onOpen}
     />
   );

@@ -79,6 +79,7 @@ export default function RunItem({
   tools,
   nowMs,
   masked,
+  forAgents,
   onOpen,
 }: {
   step: InboxRunStep;
@@ -88,6 +89,8 @@ export default function RunItem({
   tools: ReactNode;
   nowMs: number;
   masked: (text: string) => string;
+  /** The item's links and numbers show too, picked in its ⋯. */
+  forAgents: boolean;
   onOpen: (id: InboxStepId) => void;
 }) {
   const appearance = useAppearance();
@@ -176,6 +179,12 @@ export default function RunItem({
           </Pressable>
         </View>
       ) : null}
+      {forAgents && item.forAgents.length > 0 ? (
+        <View style={[styles.agents, { borderColor: border }]}>
+          <Text style={[styles.small, { color: muted }]}>{InboxCopy.forAgents}</Text>
+          <MarkdownBox text={item.forAgents} />
+        </View>
+      ) : null}
       {why !== null ? (
         <View style={styles.why}>
           <Text style={[styles.small, { color: muted }]}>{why.label}</Text>
@@ -207,6 +216,7 @@ const styles = StyleSheet.create({
   },
   commandText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' },
   why: { paddingTop: 4 },
+  agents: { gap: 2, paddingHorizontal: 12, paddingVertical: 9, borderWidth: GhostexStrokeWidth, borderRadius: GhostexRadii.card },
   finished: { marginTop: 4, borderWidth: GhostexStrokeWidth, borderRadius: GhostexRadii.card, overflow: 'hidden' },
   finishedRow: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 46, paddingHorizontal: 13 },
   finishedTitle: { flex: 1, minWidth: 0, fontSize: 15 },

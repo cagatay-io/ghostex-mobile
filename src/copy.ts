@@ -2322,6 +2322,8 @@ export const InboxCopy = localized({
   /** On the card above the bottom bar. */
   seeAll: 'See all',
   seeAllLabel: 'See the whole Inbox',
+  /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
+  forAgents: 'For agents',
   summary: (pings: number, finished: number, review: number) =>
     [pings > 0 ? plural(pings, 'needs you', 'need you') : '', review > 0 ? `${review} to review` : '', finished > 0 ? `${finished} finished` : '']
       .filter((part) => part.length > 0)

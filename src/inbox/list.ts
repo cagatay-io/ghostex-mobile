@@ -70,6 +70,8 @@ export type InboxItem = {
   urgent: boolean;
   /** The words under the title, as Markdown. */
   body: string;
+  /** Its links and numbers, as Markdown, which its card shows once For agents is picked in its ⋯. */
+  forAgents: string;
   /** Text to run in a terminal, for its Copy. */
   copies: string;
   /** The words that led to it ("You asked for this"). */
@@ -217,6 +219,7 @@ function itemOf(row: Fields): InboxItem {
     approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
     body: text(row.body),
+    forAgents: text(row.forAgents),
     copies: text(row.command),
     why: text(why.text).length > 0 ? { label: text(why.label), text: text(why.text) } : null,
     choices: list(row.choices).map((choice) => ({

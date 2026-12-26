@@ -11,12 +11,11 @@
  * packages/gx-chat-core/src/extras/inbox_statuses.rs; the desktop draws the same section
  * (apps/desktop/src/app/native_chat/inbox_statuses.rs).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { CountBadge } from '../../../components/common/CountBadge';
 import type { ChatDocument } from '../../rust/document';
-import { FoldChevron } from '../transcript/foldChevron';
 import { animateNextFold } from '../transcript/foldMotion';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
@@ -26,7 +25,10 @@ import { workActions } from './workActions';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, MarkAllReadButton } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { SESSION_REPLY_ROW, useReplyDraft, type ReplyDraftScope } from './replyDrafts';
+import type { MenuRow } from '../composer/MenuSheet';
 import { Sheet } from '../composer/Sheet';
+import { InboxCopy } from '../../../copy';
+import { CardMoreMenu } from './CardMoreMenu';
 import { WorkButton, WorkDescription, WorkMenuList, openWorkReply, workMenuRows, type WorkMenuRow } from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 
@@ -522,74 +524,56 @@ export function StatusAvailabilityPill({ text, inline = false }: { text: string;
   );
 }
 
-/** The opened card's Details, shown under the text while its foot's Details icon is on. */
-export function StatusDetailsBox({
-  details,
-  realDetails,
-  title,
-  dispatch,
-}: {
-  details: string;
-  realDetails?: string;
-  title: string;
-  dispatch: (action: never) => void;
-}) {
+/**
+ * A finished item's links and numbers under a small label, shown once For agents is picked in its card's ⋯ (desktop
+ * `dock_ask_modal.rs::for_agents_box`; the user's decision is in gx-chat-core `extras/inbox_statuses.rs` `words_of`).
+ */
+export function ForAgentsBox({ row, dispatch }: { row: JsonRecord; dispatch: (action: never) => void }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   return (
-    <View style={[styles.detailsBox, { marginTop: 8 }]}>
-      <WorkDescription text={details} realText={realDetails} color={P.muted} title={title} dispatch={dispatch} />
+    <View style={styles.detailsBox}>
+      <Text style={styles.detailsLabel}>{InboxCopy.forAgents}</Text>
+      <WorkDescription
+        text={str(row, 'detailsBody')}
+        realText={str(row, 'realDetailsBody') || undefined}
+        color={P.muted}
+        title={str(row, 'title')}
+        dispatch={dispatch}
+      />
     </View>
   );
 }
 
-/**
- * Collapsed Details fold holding PR links, commit hashes, work IDs, and internal `--note`
- * bookkeeping on a Done status card (Q1089 `action-plus-details`), matching desktop
- * `dock_ask_modal.rs::status_details_fold`.
- */
-export function StatusDetailsFold({
-  rowKey,
-  details,
-  realDetails,
-  title,
-  dispatch,
+/** The ⋯ of an open card whose menu has nothing but For agents; none when the item has no such text. */
+export function ForAgentsMenu({
+  row,
+  shown,
+  onToggle,
 }: {
-  rowKey: string;
-  details: string;
-  realDetails?: string;
-  title: string;
-  dispatch: (action: never) => void;
+  row: JsonRecord | null;
+  shown: boolean;
+  onToggle: () => void;
 }) {
   const P = useTranscriptTheme();
-  const styles = useStyles();
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    setOpen(false);
-  }, [rowKey]);
-  if (details.trim().length === 0) return null;
+  if (str(row, 'detailsBody').trim().length === 0) return null;
   return (
-    <View style={styles.detailsWrap}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        hitSlop={8}
-        onPress={() => {
-          animateNextFold();
-          setOpen((was) => !was);
-        }}
-        style={({ pressed }) => [styles.detailsToggle, pressed && { backgroundColor: P.ink(0.05) }]}
-      >
-        <FoldChevron open={open} size={11} color={P.muted} />
-        <Text style={styles.detailsLabel}>Details</Text>
-      </Pressable>
-      {open ? (
-        <View style={styles.detailsBox}>
-          <WorkDescription text={details} realText={realDetails} color={P.muted} title={title} dispatch={dispatch} />
-        </View>
-      ) : null}
-    </View>
+    <CardMoreMenu
+      rows={[forAgentsRow(shown)]}
+      dispatch={onToggle}
+      color={P.cardMuted}
+    />
   );
+}
+
+/** For agents as a row of a card's ⋯ menu, ticked while its text shows. */
+export function forAgentsRow(shown: boolean): MenuRow {
+  return {
+    label: InboxCopy.forAgents,
+    iconPath: 'titlebar/robot.svg',
+    checked: shown,
+    command: { type: 'showForAgents' },
+  };
 }
 
 /**
@@ -723,16 +707,6 @@ const useStyles = themedStyles((P) => ({
   },
   availabilityDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: P.muted },
   availabilityText: { flexShrink: 1, fontSize: 12, lineHeight: 16, color: P.muted },
-  detailsWrap: { marginTop: 8, gap: 6 },
-  detailsToggle: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
   detailsLabel: { fontSize: 12.5, lineHeight: 17, color: P.muted },
   detailsBox: {
     paddingHorizontal: 10,
