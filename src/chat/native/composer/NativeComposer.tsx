@@ -492,11 +492,7 @@ export function NativeComposer({
     pendingTarget !== null && !pendingTarget.isMainHub && pendingTrayAnswer?.projectId === pendingTarget.projectId
       ? pendingTrayAnswer
       : null;
-  // A project on another computer is only read once the chat is there: it starts at its folder, New worktree beside it.
-  const targetWhere =
-    pendingTarget === null || pendingTarget.isMainHub
-      ? null
-      : (pendingWhere ?? targetTray?.where ?? (pendingTarget.machineId === chat.machine?.id ? null : 'folder'));
+  const targetWhere = pendingTarget === null || pendingTarget.isMainHub ? null : (pendingWhere ?? targetTray?.where ?? null);
   const toggleNoProject = (): void => {
     if (pendingMoveInFlight) return;
     const from = chat.machine;
@@ -1280,7 +1276,7 @@ export function NativeComposer({
         const selectedOptions = obj(document?.selectedOptions);
         const agentModel = str(obj(selectedOptions?.model), 'value').trim() || null;
         const agentEffort = str(obj(selectedOptions?.effort), 'value').trim() || null;
-        // Until that project is read (or without Git) nothing is asked for, and it takes what it remembers itself.
+        // Until that project is read (another computer, no Git) nothing is asked for: it starts where it remembers.
         const worktree = targetWhere === null ? {} : { mode: targetWhere };
         if (!input.holdText()) return false;
         setPendingMoveInFlight(true);
@@ -1734,7 +1730,7 @@ export function NativeComposer({
                       where:
                         targetTray !== null && targetTray.worktreeName !== null && targetWhere !== 'newWorktree'
                           ? { ...wherePart('folder'), label: targetTray.worktreeName, glyph: 'stack' }
-                          : targetWhere !== null
+                          : targetWhere !== null || (!pendingTarget.isMainHub && pendingTarget.machineId !== chat.machine?.id)
                             ? wherePart(targetWhere)
                             : null,
                       detail:

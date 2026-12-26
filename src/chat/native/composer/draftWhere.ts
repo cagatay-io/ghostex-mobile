@@ -27,9 +27,12 @@ export function carriedWhere(aimed: boolean, picked: DraftWhere | null, tray: Wo
   return now === 'newWorktree' ? now : null;
 }
 
-/** The bar's where part for the project aimed at. */
-export function wherePart(where: DraftWhere): NonNullable<WorktreeTray['where']> {
-  const { label, glyph } = WORDS[where];
+/**
+ * The bar's where part for the project aimed at. Null: that project is on another computer, is read once the chat is
+ * there and starts where it remembers, so the bar names no place until one is picked.
+ */
+export function wherePart(where: DraftWhere | null): NonNullable<WorktreeTray['where']> {
+  const { label, glyph } = where === null ? { label: 'Where it runs', glyph: WORDS.folder.glyph } : WORDS[where];
   return {
     label,
     glyph,
