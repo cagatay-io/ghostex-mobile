@@ -22,6 +22,17 @@ export const MeshCopy = localized({
   waitingRemove: 'Take out: waits for your approval in Ghostex on a computer',
   cancel: 'Cancel',
   cancelFor: (name: string) => named(t('Cancel the change for {name}'), name),
+  easy: 'Fall back to Easy Connect',
+  easyInfo:
+    "When Tailscale is off, your computers reach each other through Easy Connect: an encrypted link over the internet that only your own computers can use. If your computers can't reach each other directly, a relay passes it on. It can't read it.",
+  easyInfoMore:
+    "Easy Connect uses Tailscale's official Tailcat package. We host our own relay because Tailscale's free relays were sometimes under load or not as fast. Ghostex uses ours unless you pick another one in Settings on your computer.",
+  easyIsOff: 'Your computers need Tailscale to reach each other',
+  easyWaitingOn: 'Turn on: waits for your approval in Ghostex on a computer',
+  easyWaitingOff: 'Turn off: waits for your approval in Ghostex on a computer',
+  easyOn: 'Fall back to Easy Connect is on for all your computers.',
+  easyOff: 'Fall back to Easy Connect is off for all your computers.',
+  easyUnchanged: 'Fall back to Easy Connect was not changed.',
   notIn: 'Not connected to all your computers',
   add: 'Connect',
   addFor: (name: string) => named(t('Connect {name} to all your computers'), name),

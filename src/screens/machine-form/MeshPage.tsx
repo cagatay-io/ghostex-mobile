@@ -24,11 +24,14 @@ import {
   type MeshRequest,
   type MeshView,
 } from '../../security/meshRequests';
+import { ComputersEasySwitch } from './ComputersEasySwitch';
 import { useFormStyles } from './styles';
 
 const REFRESH_MS = 3_000;
 /** How long after it ended an answered change is still told to somebody who opens the page. */
 const TOLD_FOR_MS = 60 * 60 * 1000;
+/** The row of Fall back to Easy Connect, among the computers' ids. */
+const EASY_ROW = 'easy';
 /** Answered changes the person hid. */
 const hidden = new Set<string>();
 
@@ -37,26 +40,40 @@ type Failure = { title: string; detail: string };
 /** What came of the last change asked for here; null while it waits, and once cancelled, hidden or long over. */
 function outcome(request: MeshRequest | null): Failure | null {
   if (request === null || hidden.has(request.id) || request.expiresAtMs + TOLD_FOR_MS < Date.now()) return null;
-  const { name } = request;
+  const { name, change, on } = request;
   switch (request.status) {
     case 'approved':
       return {
         title: MeshCopy.approved,
         detail:
-          request.change === 'remove'
-            ? MeshCopy.removed(name)
-            : request.change === 'add'
-              ? MeshCopy.added(name)
-              : request.on === true
-                ? MeshCopy.accessOn(name)
-                : MeshCopy.accessOff(name),
+          change === 'easy'
+            ? on === true
+              ? MeshCopy.easyOn
+              : MeshCopy.easyOff
+            : change === 'remove'
+              ? MeshCopy.removed(name)
+              : change === 'add'
+                ? MeshCopy.added(name)
+                : on === true
+                  ? MeshCopy.accessOn(name)
+                  : MeshCopy.accessOff(name),
       };
+    // Fall back to Easy Connect is about all of them, so it names none.
     case 'declined':
-      return { title: MeshCopy.declined, detail: MeshCopy.nothingChanged(name) };
+      return {
+        title: MeshCopy.declined,
+        detail: change === 'easy' ? MeshCopy.easyUnchanged : MeshCopy.nothingChanged(name),
+      };
     case 'changed':
-      return { title: MeshCopy.changed, detail: MeshCopy.changedDetail(name) };
+      return {
+        title: MeshCopy.changed,
+        detail: change === 'easy' ? MeshCopy.easyUnchanged : MeshCopy.changedDetail(name),
+      };
     case 'expired':
-      return { title: MeshCopy.expired, detail: MeshCopy.expiredDetail(name) };
+      return {
+        title: MeshCopy.expired,
+        detail: change === 'easy' ? MeshCopy.easyUnchanged : MeshCopy.expiredDetail(name),
+      };
     default:
       return null;
   }
@@ -162,18 +179,17 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
       {control}
     </View>
   );
-  const waitingRow = (key: string, first: boolean, asked: MeshRequest): ReactNode =>
+  const waitingFor = (asked: MeshRequest): string => {
+    if (asked.change === 'add') return MeshCopy.waitingAdd;
+    if (asked.change === 'remove') return MeshCopy.waitingRemove;
+    return asked.on === true ? MeshCopy.waitingOn : MeshCopy.waitingOff;
+  };
+  const waitingRow = (key: string, first: boolean, asked: MeshRequest, detail = waitingFor(asked)): ReactNode =>
     row(
       key,
       first,
       asked.name,
-      asked.change === 'add'
-        ? MeshCopy.waitingAdd
-        : asked.change === 'remove'
-          ? MeshCopy.waitingRemove
-          : asked.on === true
-            ? MeshCopy.waitingOn
-            : MeshCopy.waitingOff,
+      detail,
       <SetupButton
         small
         label={MeshCopy.cancel}
@@ -228,6 +244,20 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
       </SwitchRow>
     );
   };
+  const easyRow = (on: boolean): ReactNode => {
+    if (waiting?.change === 'easy') {
+      const detail = waiting.on === true ? MeshCopy.easyWaitingOn : MeshCopy.easyWaitingOff;
+      return waitingRow(EASY_ROW, true, { ...waiting, name: MeshCopy.easy }, detail);
+    }
+    return (
+      <ComputersEasySwitch
+        value={on}
+        disabled={locked}
+        onValueChange={(next) => ask(EASY_ROW, { change: 'easy', on: next, easyWas: on })}
+        style={[formStyles.row, formStyles.rowFirst]}
+      />
+    );
+  };
   // One asked for may have gone from the list (it disconnected since).
   const adding = waiting?.change === 'add' ? waiting : null;
   const others = view.canAdd.filter((computer) => computer.serverId !== adding?.serverId);
@@ -258,6 +288,7 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
         </View>
         <Text style={formStyles.fieldHint}>{MeshCopy.how}</Text>
       </View>
+      {view.easy !== null ? <View style={formStyles.rowsCard}>{easyRow(view.easy)}</View> : null}
       {adding !== null || others.length > 0 ? (
         <View style={{ gap: 8 }}>
           <Text style={formStyles.sectionLabel}>{MeshCopy.notIn}</Text>
