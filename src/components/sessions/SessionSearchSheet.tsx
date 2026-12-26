@@ -11,13 +11,12 @@
  */
 
 import { useRef } from 'react';
-import { Modal } from 'react-native';
 
 import type { GhostexSession } from '../../contract/mobileSummary';
 import type { MachineRecord } from '../../machines/store';
 import type { ChatFind, OtherTarget } from '../../search/rows';
 import type { ClosedSession } from '../../sessions/sessionSearch';
-import { NestedSheetsContext, useNestedSheets } from '../common/nestedSheets';
+import Modal from '../common/AppModal';
 import type * as SearchPanelModule from './search/SearchPanel';
 
 export type ProjectHistoryScope = {
@@ -45,9 +44,6 @@ export type SessionSearchSheetProps = {
 export default function SessionSearchSheet(props: SessionSearchSheetProps) {
   const { visible, onDismissed } = props;
   const panel = useRef<SearchPanelModule.SearchPanelHandle | null>(null);
-  // iOS: this Modal stays presented until the preview inside it is gone.
-  const nested = useNestedSheets();
-  const shown = visible || nested.held;
   // While it goes away it keeps what it showed: the screen empties `projectHistory` as it closes.
   const lastProps = useRef(props);
   if (visible) lastProps.current = props;
@@ -58,7 +54,7 @@ export default function SessionSearchSheet(props: SessionSearchSheetProps) {
     : null;
   return (
     <Modal
-      visible={shown}
+      visible={visible}
       transparent
       animationType="fade"
       statusBarTranslucent
@@ -66,9 +62,7 @@ export default function SessionSearchSheet(props: SessionSearchSheetProps) {
       onShow={() => panel.current?.focus()}
       {...(onDismissed !== undefined ? { onDismiss: onDismissed } : {})}
     >
-      <NestedSheetsContext.Provider value={nested.sheets}>
-        {SearchPanel === null ? null : <SearchPanel {...lastProps.current} visible={visible} handle={panel} />}
-      </NestedSheetsContext.Provider>
+      {SearchPanel === null ? null : <SearchPanel {...lastProps.current} visible={visible} handle={panel} />}
     </Modal>
   );
 }
