@@ -5,6 +5,8 @@
 
 import Svg, { Path } from 'react-native-svg';
 
+import { COORDINATOR_CROWN_PATHS } from '../../components/sessions/icons';
+
 const ICONS = {
   'adjustments-horizontal': [
     'M14 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
@@ -78,6 +80,8 @@ const ICONS = {
     'M18 8v-3a1 1 0 0 0 -1 -1h-13a1 1 0 0 0 -1 1v12a1 1 0 0 0 1 1h9',
     'M16 9h2',
   ],
+  /** The coordinator icon, the sessions list's own. */
+  'coordinator-crown-points': COORDINATOR_CROWN_PATHS,
   'device-desktop': [
     'M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10',
     'M7 20h10',
@@ -151,13 +155,6 @@ const ICONS = {
     'M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0',
   ],
   shield: ['M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3'],
-  sitemap: [
-    'M3 17a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2',
-    'M15 17a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2',
-    'M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2',
-    'M6 15v-1a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v1',
-    'M12 9l0 3',
-  ],
   sparkles: [
     'M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6',
   ],

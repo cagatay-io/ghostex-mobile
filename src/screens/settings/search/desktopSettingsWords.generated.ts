@@ -303,7 +303,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "closeFinishedWorkers": {
     "title": "Close finished workers",
-    "subtitle": "A worker's chat closes by itself two hours after it finishes. Anything it still needs from you goes to your Inbox first. Pinned chats and chats with unmerged work stay open, and a closed chat opens again with its history.",
+    "subtitle": "A worker's chat closes by itself two hours after it finishes. Its coordinator first gets anything still open and asks you what it can't settle. Pinned chats and chats with unmerged work stay open, and a closed chat opens again with its history.",
     "options": [],
     "keywords": []
   },

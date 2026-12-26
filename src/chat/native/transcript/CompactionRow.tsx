@@ -41,7 +41,10 @@ export function CompactionRow({
   const label = chatNoteWords(str(suppressed, 'label'));
   const sizes = str(obj(arr(suppressed.statuses)[0]) ?? {}, 'detail');
   const note = chatNoteWords(str(compaction, 'note'));
-  const undo = obj(compaction.undo);
+  // Undo, or a model change's way back, which names its model ("Go back to Opus 5.6").
+  const goBack = obj(compaction.goBack);
+  const undo = goBack !== null ? obj(goBack.command) : obj(compaction.undo);
+  const undoLabel = goBack !== null ? chatNoteWords(str(goBack, 'label')) : 'Undo';
   const menu = arr(compaction.menu)
     .map((row) => obj(row))
     .filter((row): row is JsonRecord => row !== null) as MenuRow[];
@@ -53,7 +56,7 @@ export function CompactionRow({
         <Text style={[SINGLE_LINE_TITLE, styles.label, { color: theme.foreground }]}>{highlightLabel(label, find, `compaction:${id}`)}</Text>
         {menu.length > 0 ? <CardMoreMenu rows={menu} dispatch={dispatch} color={theme.muted} size={16} /> : null}
       </View>
-      {sizes.length > 0 || note.length > 0 ? (
+      {sizes.length > 0 || note.length > 0 || undo !== null ? (
         <View style={styles.note}>
           {sizes.length > 0 ? <Text style={[styles.noteText, { color: theme.cardMuted }]}>{sizes}</Text> : null}
           {note.length > 0 ? (
@@ -62,7 +65,7 @@ export function CompactionRow({
           {undo !== null ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Undo"
+              accessibilityLabel={undoLabel}
               hitSlop={8}
               onPress={() => dispatch(undo as unknown as UserAction)}
               style={({ pressed }) => [
@@ -70,7 +73,7 @@ export function CompactionRow({
                 { backgroundColor: pressed ? theme.neutralFillPressed : theme.neutralFill },
               ]}
             >
-              <Text style={[styles.undoText, { color: theme.primary }]}>Undo</Text>
+              <Text style={[styles.undoText, { color: theme.primary }]}>{undoLabel}</Text>
             </Pressable>
           ) : null}
         </View>

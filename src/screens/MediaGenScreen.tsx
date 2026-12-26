@@ -441,7 +441,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
 
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
-    root: { flex: 1, backgroundColor: appearance.background },
+    root: { flex: 1, backgroundColor: appearance.page },
     top: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8 },
     computer: { marginLeft: -8, flexShrink: 1, maxWidth: '45%' },
     choice: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderRadius: 10 },

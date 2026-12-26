@@ -38,6 +38,7 @@ import { Image, Pressable, StyleSheet, Text, TextInput, useColorScheme, View } f
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
+import { useChatGlassFills } from '../../chat/native/transcript/glassFills';
 import { useTranscriptTheme } from '../../chat/native/transcript/theme';
 import type { RootStackParamList } from '../../navigation/types';
 import { useSettingsStore, type GhostexSettings } from '../../settings/store';
@@ -171,6 +172,7 @@ function LiveMiniChatPreview({ light }: { light: boolean }) {
   const settings = useSettingsStore((state) => state.settings);
   const appearance = useAppearance();
   const chatTheme = useTranscriptTheme();
+  const fills = useChatGlassFills(chatTheme);
   const badge = activeThemeBadge(settings, light);
   const activeArtId = chatTheme.light ? settings.windowArtLight : settings.windowArt;
   const dim = chatTheme.light ? settings.windowArtDimLight : settings.windowArtDim;
@@ -207,7 +209,7 @@ function LiveMiniChatPreview({ light }: { light: boolean }) {
       </View>
 
       <View style={styles.previewBody}>
-        <View style={[styles.previewBubble, { backgroundColor: chatTheme.userBubble }]}>
+        <View style={[styles.previewBubble, { backgroundColor: fills.userBubble }]}>
           <Text style={[styles.previewBubbleText, { color: chatTheme.foreground }]}>
             Show my open PRs on Ghostex
           </Text>
@@ -225,8 +227,8 @@ function LiveMiniChatPreview({ light }: { light: boolean }) {
           style={[
             styles.previewComposer,
             {
-              backgroundColor: chatTheme.composerBackground,
-              borderColor: chatTheme.composerBorder,
+              backgroundColor: fills.composerBackground,
+              borderColor: 'transparent',
             },
           ]}
         >
@@ -788,7 +790,7 @@ function ThemeRoleEditorRow({
         style={[
           styles.roleInput,
           {
-            backgroundColor: appearance.input,
+            backgroundColor: appearance.field,
             borderColor: appearance.border,
             color: appearance.foreground,
           },

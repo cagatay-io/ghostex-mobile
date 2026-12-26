@@ -12,6 +12,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
+import { ANSWER_TOUCH } from './AnswerGuard';
 import { Glyph } from './icons';
 import {
   SINGLE_LINE_CARD,
@@ -24,6 +25,7 @@ import {
   singleLineShell,
 } from '../transcript/singleLineCard';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { GhostexUiScale } from '../../../theme/palette';
 
 /** Whether an answered exchange got an answer. */
 export type AskTone = 'answered' | 'quiet';
@@ -241,6 +243,7 @@ export function AskOption({
   const showDetail = detail !== undefined && detail.length > 0 && detail !== label;
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityLabel={label}
       accessibilityState={{ checked: picked, disabled: !enabled }}
@@ -322,6 +325,7 @@ export function PrimaryButton({
   const styles = useStyles();
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled === true }}
@@ -428,10 +432,8 @@ export function ReceiptRow({
 const useStyles = themedStyles((P) => ({
   card: {
     width: '100%',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: P.inputBorder,
-    backgroundColor: P.cardPanel,
+    borderRadius: GhostexUiScale.chat,
+    backgroundColor: P.panel,
     overflow: 'hidden',
   },
   head: {

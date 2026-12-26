@@ -17,6 +17,7 @@
  * into "Choose an answer", which opens them one per line under it.
  */
 
+import { pageRow, usePageRows, type PageRowLocal } from './pageRowMenu';
 import { plural } from '../../../plural';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Clipboard from 'expo-clipboard';
@@ -34,8 +35,9 @@ import {
 
 import { SidebarPalette } from '../../../theme/palette';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
+import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { Sheet } from '../composer/Sheet';
 import { askColor, tint } from './askCard';
 import { PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -200,7 +202,13 @@ function replyLabel(replied: string): string {
 }
 
 /** Opens a work item's Reply sheet in `owner`'s chat, which keeps its draft for the chat (`replyDrafts.ts`). */
-export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope: ReplyDraftScope | null): void {
+export function openWorkReply(
+  reply: JsonRecord,
+  owner: ReplyOwner | null,
+  scope: ReplyDraftScope | null,
+  /** For a secret request: whether the words hold what is typed in its private field. */
+  holdsTyped?: (words: string) => boolean,
+): void {
   const name = str(reply, 'name');
   const realName = str(reply, 'realName') || name;
   const to = str(reply, 'realTo') || str(reply, 'to');
@@ -221,6 +229,8 @@ export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope
       ...(typeof reply.page === 'string' && reply.page.length > 0 ? { page: reply.page } : {}),
       ...(obj(reply.send) !== null ? { send: obj(reply.send) ?? undefined, key: str(reply, 'key') } : {}),
       ...(pill !== undefined ? { pill } : {}),
+      ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
+      ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
       scope,
       arrow: true,
     },
@@ -426,6 +436,7 @@ export function WorkButton({
   const P = useTranscriptTheme();
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: disabled === true }}
@@ -479,6 +490,7 @@ function AnswerChoices({
         const off = disabled || command === null || isTrue(answer, 'locked');
         return (
           <Pressable
+            {...ANSWER_TOUCH}
             key={`choice:${index}`}
             accessibilityRole="button"
             accessibilityLabel={`${str(answer, 'label')}${recommended ? ', Recommended' : ''}`}
@@ -560,29 +572,31 @@ function PickChoices({
   onSend,
 }: {
   answers: JsonRecord[];
+  /** By their real words, which are what Send sends (`realStr`). */
   ticked: string[];
   disabled: boolean;
-  onToggle: (label: string) => void;
+  onToggle: (realLabel: string) => void;
   onSend: () => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const count = answers.filter((answer) => ticked.includes(str(answer, 'label'))).length;
+  const count = answers.filter((answer) => ticked.includes(realStr(answer, 'label'))).length;
   const sendLabel = count > 0 ? `Send ${count}` : 'Send';
   return (
     <View>
       {answers.map((answer, index) => {
         const label = str(answer, 'label');
-        const on = ticked.includes(label);
+        const on = ticked.includes(realStr(answer, 'label'));
         const recommended = isTrue(answer, 'recommended');
         return (
           <Pressable
+            {...ANSWER_TOUCH}
             key={`pick:${index}`}
             accessibilityRole="checkbox"
             accessibilityLabel={`${label}${recommended ? ', Recommended' : ''}`}
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
-            onPress={() => onToggle(label)}
+            onPress={() => onToggle(realStr(answer, 'label'))}
             style={({ pressed }) => [styles.choice, pressed && styles.menuRowPressed, disabled && styles.disabled]}
           >
             <View
@@ -601,6 +615,7 @@ function PickChoices({
       })}
       <View style={[styles.pickFoot, { borderTopColor: P.ink(0.1) }]}>
         <Pressable
+          {...ANSWER_TOUCH}
           accessibilityRole="button"
           accessibilityLabel={sendLabel}
           accessibilityState={{ disabled: disabled || count === 0 }}
@@ -622,6 +637,32 @@ function PickChoices({
 }
 
 /**
+ * What tells the question on a card from the next one on it (`useAnswerGuard`): the card's key and the question's tag,
+ * or its words when it has none, as all of a work item's questions without a tag share one key.
+ */
+export function askIdentity(key: string, title: string, answers: JsonRecord[]): string {
+  const command = answers.map((answer) => obj(answer.command)).find((one) => one !== null) ?? null;
+  const tag = str(command, 'ask');
+  const words = str(command, 'type') === 'coordinatorBoardAnswer' && tag.length === 0 ? title : '';
+  return JSON.stringify([key, tag, words]);
+}
+
+/**
+ * What a row's button can send that answers nothing (Open thread, Seen, Retry, Pick model): it goes at once. Anything
+ * else among a row's answers waits (`useAnswerGuard`), so a new kind of answer is never let through by mistake. Review's
+ * Approve is Seen's command with `approve`: the agent goes ahead on it, so it waits too.
+ */
+const ANSWER_NOTHING = ['openCoordinatorThread', 'markAllInboxRead', 'computerRetry', 'hostAction'];
+export const answersNothing = (command: JsonRecord | null) =>
+  ANSWER_NOTHING.includes(str(command, 'type')) && !isTrue(command, 'approve');
+
+/** The answers folded into Choices, guarded where they stand: they wait from the moment their sheet or fold shows. */
+function GuardedList(props: { card: string; words: string[]; children: (guard: AnswerGuard) => ReactNode }) {
+  const guard = useAnswerGuard(props.card, props.words);
+  return <>{props.children(guard)}</>;
+}
+
+/**
  * An item's answers and its Reply on one line, never wrapped: when they do not all fit the line,
  * the answers fold into "Choose an answer" (desktop `answers_dropdown`), which opens them one a
  * row, each whole: a sheet on the dock, a list in place on the Work sheet (`chooser`), as iOS shows
@@ -631,6 +672,7 @@ function PickChoices({
  * lines rather than cut its words (`WorkButton`).
  */
 export function WorkAnswerLine({
+  card,
   answers,
   reply,
   replied,
@@ -658,6 +700,8 @@ export function WorkAnswerLine({
   context = null,
   fit = false,
 }: {
+  /** The question these answers belong to (`askIdentity`). */
+  card: string;
   answers: JsonRecord[];
   reply: JsonRecord | null;
   replied: string;
@@ -722,8 +766,17 @@ export function WorkAnswerLine({
   const P = useTranscriptTheme();
   const { width, fontScale } = useWindowDimensions();
   const [choosing, setChoosing] = useState(initialChoosing);
-  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send.
+  const words = answers.map((choice) => realStr(choice, 'label'));
+  const guard = useAnswerGuard(card, words);
+  const inView = useChatInView();
+  // A pick-several ask's boxes ticked so far (`PickChoices`), sent together by its Send. Another question or list
+  // starts with none, and so does this one when it comes back.
   const [ticked, setTicked] = useState<string[]>([]);
+  const [tickedIn, setTickedIn] = useState(guard.asked);
+  if (tickedIn !== guard.asked) {
+    setTickedIn(guard.asked);
+    setTicked([]);
+  }
   // The answer whose description shows under the line, by its label (`AnswerInfo`).
   const [info, setInfo] = useState<string | null>(null);
   // The line's own width and each button's whole width, measured (`measured`), so the fold holds at
@@ -752,7 +805,6 @@ export function WorkAnswerLine({
    * waiting when the chat goes out of sight, or changes where it goes (`useDropWaitingReply`), is dropped.
    */
   const replyAfterChoices = useRef<(() => void) | null>(null);
-  const inView = useChatInView();
   useEffect(() => {
     if (!inView) replyAfterChoices.current = null;
   }, [inView]);
@@ -892,8 +944,8 @@ export function WorkAnswerLine({
       </View>
     ) : null;
   }
-  const answer = (command: JsonRecord) => {
-    if (busy || locked) return;
+  const answer = (command: JsonRecord, by = guard) => {
+    if (busy || locked || (!answersNothing(command) && !by.armed())) return;
     setChoosing(false);
     before?.('answer');
     dispatch(command as never);
@@ -939,7 +991,7 @@ export function WorkAnswerLine({
       ) : undefined;
     return (
       <WorkButton
-        key={`answer:${index}`}
+        key={answersNothing(command) ? `opens:${index}` : `answer:${index}`}
         keep={keep}
         label={label}
         trailing={trailing}
@@ -953,16 +1005,18 @@ export function WorkAnswerLine({
   // answer and Send; the button says how many are ticked, or were sent.
   const multiple = answers.some((choice) => isTrue(choice, 'multiple'));
   const sentPicks = answers.filter((choice) => isTrue(choice, 'picked')).length;
-  const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(str(choice, 'label'))).length;
+  const pickCount = given ? sentPicks : answers.filter((choice) => ticked.includes(realStr(choice, 'label'))).length;
   const chooseLabel = multiple && pickCount > 0 ? `${CHOOSE_ANSWER}: ${pickCount}` : CHOOSE_ANSWER;
-  const togglePick = (label: string) =>
+  const togglePick = (label: string, by: AnswerGuard) => {
+    if (!by.armed()) return;
     setTicked((was) => (was.includes(label) ? was.filter((one) => one !== label) : [...was, label]));
-  const sendPicks = () => {
+  };
+  const sendPicks = (by: AnswerGuard) => {
     const first = answers.find((choice) => isTrue(choice, 'multiple') && obj(choice.command) !== null);
     const command = first !== undefined ? obj(first.command) : null;
     // In the order the sheet shows them, which is how the coordinator reads them.
-    const picks = answers.map((choice) => str(choice, 'label')).filter((label) => ticked.includes(label));
-    if (command === null || picks.length === 0 || busy || locked) return;
+    const picks = answers.map((choice) => realStr(choice, 'label')).filter((label) => ticked.includes(label));
+    if (command === null || picks.length === 0 || busy || locked || !by.armed()) return;
     setChoosing(false);
     before?.('answer');
     dispatch({ ...command, picks } as never);
@@ -1008,16 +1062,27 @@ export function WorkAnswerLine({
           openReply(reply, chooser === 'sheet');
         }
       : undefined;
-  const list = multiple ? (
-    <PickChoices
-      answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
-      ticked={ticked}
-      disabled={busy || locked}
-      onToggle={togglePick}
-      onSend={sendPicks}
-    />
-  ) : (
-    <AnswerChoices answers={answers} disabled={busy || locked} onPick={answer} onReply={replyFromList} />
+  const list = (
+    <GuardedList card={card} words={words}>
+      {(by) =>
+        multiple ? (
+          <PickChoices
+            answers={answers.filter((choice) => isTrue(choice, 'multiple'))}
+            ticked={ticked}
+            disabled={busy || locked}
+            onToggle={(label) => togglePick(label, by)}
+            onSend={() => sendPicks(by)}
+          />
+        ) : (
+          <AnswerChoices
+            answers={answers}
+            disabled={busy || locked}
+            onPick={(command) => answer(command, by)}
+            onReply={replyFromList}
+          />
+        )
+      }
+    </GuardedList>
   );
   const used = fold
     ? chooseWidth + (replyInList ? 0 : replyWidth)
@@ -1116,9 +1181,18 @@ export type WorkMenuRow = {
   /** Target for the chat's ReplySheet (Reply… and Ask for changes…). */
   replyTarget?: JsonRecord;
   snooze?: JsonRecord[];
+  /** A line between the rows. */
+  separator?: true;
+  /** The rows this one opens in place (More of a page's menu). */
+  rows?: WorkMenuRow[];
+  /** What the app itself runs (Share link, Import answers). */
+  local?: PageRowLocal;
   /** Words a pick copies to the clipboard (Copy reference). */
   copy?: string;
   destructive?: boolean;
+  /** Changes only what the open card shows (For agents). */
+  run?: () => void;
+  checked?: boolean;
   /** A quiet line under the label saying what the pick does (the Inbox header's Clear Inbox). */
   hint?: string;
 };
@@ -1186,17 +1260,30 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
 /**
  * An Inbox row's long-press menu, in every section and on its opened card: the rows and headings
  * gx-chat-core put on it (`menu`, the main repo's packages/gx-chat-core/src/extras/inbox_menu.rs,
- * which holds the user's decision), as the desktop's `row_menu` draws them.
+ * which holds the user's decision), as the desktop's `row_menu` draws them. For agents shows its text on the card, so
+ * only an open one has it (`forAgents`).
  */
-export function workMenuRows(row: JsonRecord | null): WorkMenuRow[] {
-  return arr(row?.menu)
+export function workMenuRows(row: JsonRecord | null, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  return rowsOf(row?.menu, row ?? {}, forAgents);
+}
+
+function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  const page = obj(row.pageMenu);
+  return arr(menu)
     .map(obj)
     .filter((entry): entry is JsonRecord => entry !== null)
-    .flatMap((entry) =>
-      isTrue(entry, 'heading')
-        ? [{ label: str(entry, 'label'), heading: true as const }]
-        : menuAction(str(entry, 'action'), str(entry, 'label'), row ?? {}),
-    );
+    .flatMap((entry): WorkMenuRow[] => {
+      const [label, action] = [str(entry, 'label'), str(entry, 'action')];
+      if (isTrue(entry, 'heading')) return [{ label, heading: true }];
+      if (isTrue(entry, 'separator')) return [{ label: '', separator: true }];
+      if (action === 'forAgents') {
+        return forAgents === undefined ? [] : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
+      }
+      if (page === null) return menuAction(action, label, row);
+      if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
+      const own = pageRow(action, page);
+      return own === null ? menuAction(action, label, row) : [{ label, ...own }];
+    });
 }
 
 /** The dock's actions in an opened Work card's menu, over the board's own rows (desktop `board_menu_entries`). */
@@ -1238,17 +1325,23 @@ export function WorkMenuList({
   onPick: (command: JsonRecord) => void;
   /** Opens the chat's ReplySheet for a row carrying `replyTarget` (Ask for changes…). */
   onReplyTarget?: (target: JsonRecord) => void;
-  /** After a row that copies (`copy`) put its words on the clipboard: the sheet closes. */
+  /** After a row that copies (`copy`) or changes the card (`run`) did so: the sheet closes. */
   onCopied?: () => void;
   header?: ReactNode;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [snoozing, setSnoozing] = useState<JsonRecord[] | null>(null);
+  const pageRows = usePageRows();
+  /** The row whose own rows show in place of the menu's (More). */
+  const [inside, setInside] = useState<WorkMenuRow | null>(null);
+  const shown = (inside?.rows ?? rows).filter((row) => row.local?.run !== 'shareLink' || pageRows.shares);
+  // Review's Approve waits from when the rows show, the menu open meanwhile; the other rows answer nothing.
+  const guard = useAnswerGuard(JSON.stringify([snoozing !== null, inside?.label ?? '']), []);
   if (snoozing !== null) {
     return (
       <View>
-        <Pressable accessibilityRole="button" onPress={() => setSnoozing(null)} style={styles.menuRow}>
+        <Pressable {...ANSWER_TOUCH} accessibilityRole="button" onPress={() => setSnoozing(null)} style={styles.menuRow}>
           <Glyph name="chevron-left" size={15} color={P.cardMuted} />
           <Text style={[styles.menuText, { color: P.cardMuted }]}>Snooze for</Text>
         </Pressable>
@@ -1257,6 +1350,7 @@ export function WorkMenuList({
             <SnoozeLine key="line" />
           ) : (
             <Pressable
+              {...ANSWER_TOUCH}
               key={`snooze:${index}`}
               accessibilityRole="button"
               accessibilityLabel={snoozeChoiceSpoken(choice)}
@@ -1278,22 +1372,40 @@ export function WorkMenuList({
   }
   return (
     <View>
-      {header}
-      {rows.map((row) => row.heading === true ? (
+      {inside === null ? (
+        header
+      ) : (
+        <Pressable {...ANSWER_TOUCH} accessibilityRole="button" onPress={() => setInside(null)} style={styles.menuRow}>
+          <Glyph name="chevron-left" size={15} color={P.cardMuted} />
+          <Text style={[styles.menuText, { color: P.cardMuted }]}>{inside.label}</Text>
+        </Pressable>
+      )}
+      {shown.map((row, index) => row.separator === true ? (
+        <SnoozeLine key={`line:${index}`} />
+      ) : row.heading === true ? (
         <Text key={`heading:${row.label}`} accessibilityRole="header" style={styles.menuHeading}>
           {row.label}
         </Text>
       ) : (
         <Pressable
+          {...ANSWER_TOUCH}
           key={row.label}
           accessibilityRole="button"
           onPress={() => {
             if (row.snooze !== undefined) setSnoozing(row.snooze);
+            else if (row.rows !== undefined) setInside(row);
+            else if (row.local !== undefined) {
+              pageRows.run(row.local);
+              onCopied?.();
+            }
             else if (row.replyTarget !== undefined) onReplyTarget?.(row.replyTarget);
             else if (row.copy !== undefined) {
               void Clipboard.setStringAsync(row.copy);
               onCopied?.();
-            } else if (row.command) onPick(row.command);
+            } else if (row.run !== undefined) {
+              row.run();
+              onCopied?.();
+            } else if (row.command && (!isTrue(row.command, 'approve') || guard.armed())) onPick(row.command);
           }}
           style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
         >
@@ -1306,7 +1418,8 @@ export function WorkMenuList({
           ) : (
             <Text style={[styles.menuText, styles.flex]}>{row.label}</Text>
           )}
-          {row.snooze !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
+          {row.snooze !== undefined || row.rows !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
+          {row.checked === true ? <Glyph name="check" size={14} color={P.cardMuted} /> : null}
         </Pressable>
       ))}
     </View>

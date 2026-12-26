@@ -25,7 +25,6 @@ import { projectHeaderOf, projectKeyForSession, type ActionTarget, type SessionI
 import {
   NO_SUMMARY_CAPABILITIES,
   type GhostexMobileSummary,
-  type GhostexProjectIcon,
   type GhostexSession,
 } from '../../contract/mobileSummary';
 import {
@@ -41,6 +40,7 @@ import { joiningFilter, unifiedProjectChoices, type UnifiedProjectChoice } from 
 import { toggleUnifiedFilter, unifiedFilterLabel, unifiedFilterMenu } from '../../contract/unified/filterMenu';
 import {
   closableProjects,
+  repoIcons,
   unifiedListOf,
   unifiedMachineInput,
   type UnifiedComputer,
@@ -60,6 +60,7 @@ import { unifiedSwipeActions } from '../../contract/unified/strip';
 import { pickSnoozeEnd } from '../../components/common/dialog/pickSnoozeEnd';
 import { CUSTOM_SNOOZE_LABEL, SNOOZE_CHOICES, snoozeEnd } from '../../contract/unified/snooze';
 import { chatMachineLink } from '../../chat/rust/machine-link';
+import { prefetchCoordinatorDetails } from '../../coordinators/coordinatorCache';
 import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../../components/sessions/ContextMenu';
 import { ds, inkStyleSheets, inkWash, SessionListToggleRow, sidebarInk, useSidebarInk } from '../../components/sessions/rows';
 import { lastInteractionLabel } from '../../components/sessions/sessionStatus';
@@ -238,10 +239,6 @@ export function sessionItemOf(machineId: string, session: GhostexSession, summar
     session,
     capabilities: summary?.capabilities ?? NO_SUMMARY_CAPABILITIES,
   };
-}
-
-function hasImage(icon: GhostexProjectIcon | undefined): icon is GhostexProjectIcon {
-  return icon !== undefined && (icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0 || icon.discoveredIconRef.length > 0);
 }
 
 /** Counts working time each second, otherwise ages each half minute, only while the Unified list is in front. */
@@ -535,24 +532,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   );
   useEffect(() => setClockTicking(working), [working]);
 
-  /** One icon per repository: the first of its projects, on any computer, that has one. */
-  const repoIcons = useMemo(() => {
-    const icons = new Map<string, GhostexProjectIcon>();
-    // A picture the list carries wins over a ref that may not resolve; a ref stays the fallback, its row repainting
-    // once the picture arrives (src/inventory/projectIcons.ts).
-    const byRefOnly = new Map<string, GhostexProjectIcon>();
-    for (const row of [...view.drafts, ...view.pinned, ...view.active, ...view.working, ...view.snoozed, ...view.parked]) {
-      if (icons.has(row.repo.key)) continue;
-      const icon = inventoriesByMachineId[row.machine]?.summary?.projects.find(
-        (project) => project.projectId === row.session.projectId,
-      )?.icon;
-      if (!hasImage(icon)) continue;
-      if (icon.imageDataUrl.length > 0 || icon.discoveredIconDataUrl.length > 0) icons.set(row.repo.key, icon);
-      else if (!byRefOnly.has(row.repo.key)) byRefOnly.set(row.repo.key, icon);
-    }
-    for (const [key, icon] of byRefOnly) if (!icons.has(key)) icons.set(key, icon);
-    return icons;
-  }, [view, inventoriesByMachineId]);
+  const icons = useMemo(() => repoIcons(computers, selectedMachine?.id ?? null), [computers, selectedMachine]);
 
   // One-line cards: the first thread's tree line rises a shorter way to the hat (UnifiedCard `ONE_LINE_CARD_HAT_ANCHOR`).
   const oneLineCards = useSettingsStore((state) => state.settings.sessionsUnifiedOneLineCards);
@@ -735,6 +715,13 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     const target = machineById(row.machine);
     if (target === null) return;
     const session = row.session.source!;
+    if (session.isCoordinator || session.isChief) {
+      prefetchCoordinatorDetails(target, {
+        projectId: session.projectId,
+        sessionId: session.sessionId,
+        globalRef: session.globalRef,
+      });
+    }
     const sessionOptions = (): void =>
       setOverlay({
         kind: 'sessionMenu',
@@ -867,7 +854,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       return (
         <SessionGroupProjectHeading
           label={item.label}
-          icon={repoIcons.get(item.repoKey) ?? null}
+          icon={icons.get(item.repoKey) ?? null}
           count={item.count}
           onNew={() => openGroupNewSession(item.repoKey)}
           onMenu={closable.has(item.repoKey) ? () => openGroupMenu(item.repoKey, item.label, false) : undefined}
@@ -878,7 +865,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       return (
         <UnifiedGroupHeader
           label={item.label}
-          icon={repoIcons.get(item.repoKey) ?? null}
+          icon={icons.get(item.repoKey) ?? null}
           count={item.count}
           open={item.open}
           onToggle={() => toggleGroup(item.repoKey)}
@@ -945,7 +932,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     const target = machineById(row.machine);
     const session = row.session.source!;
     const active = selectedSessionKey === attachSessionKey(row.machine, session.sessionId);
-    const repoIcon = repoIcons.get(row.repo.key) ?? null;
+    const repoIcon = icons.get(row.repo.key) ?? null;
     if (item.kind === 'thread') {
       const summary = inventoriesByMachineId[row.machine]?.summary ?? null;
       const crew = row.crew;

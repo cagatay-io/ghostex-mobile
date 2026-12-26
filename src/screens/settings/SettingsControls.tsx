@@ -8,7 +8,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -18,12 +17,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glyph } from '../../chat/native/cards/icons';
 import ActionSheet from '../../components/common/ActionSheet';
 import { NoticeCard, type NoticeAction } from '../../components/common/NoticeCard';
 import Chevron from '../../components/common/Chevron';
+import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow, type SwitchRowAccessibility } from '../../components/common/SwitchRow';
 import SteppedSlider from '../../components/common/SteppedSlider';
 import { FoldListFrame } from '../../components/common/foldGap';
@@ -32,7 +32,7 @@ import type { HorizontalInsets } from '../../components/common/verticalBar/layou
 import { useLaptopFold } from '../../components/common/verticalBar/laptopFold';
 import { useHeaderPlacement, useScrollToBarEdges } from '../../components/common/verticalBar/VerticalBarArea';
 import { useSettingsStore, type GhostexSettings } from '../../settings/store';
-import { colorOver, GhostexRadii, GhostexStrokeWidth, SetupPalette } from '../../theme/palette';
+import { GhostexUiScale, colorOver, GhostexRadii, GhostexStrokeWidth, SetupPalette } from '../../theme/palette';
 import { normalizeHexColor } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import { useAppearanceHeader } from './useAppearanceHeader';
@@ -50,15 +50,15 @@ const stylesByAppearance = new WeakMap<Appearance, ReturnType<typeof createSetti
 
 function createSettingsStyles(appearance: Appearance) {
   const card = {
-    borderRadius: GhostexRadii.row,
-    backgroundColor: appearance.card,
+    borderRadius: GhostexUiScale.chat,
+    backgroundColor: appearance.panel,
     borderWidth: GhostexStrokeWidth,
-    borderColor: appearance.border,
+    borderColor: 'transparent',
   } as const;
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     list: {
       padding: 12,
@@ -252,7 +252,7 @@ function createSettingsStyles(appearance: Appearance) {
       minHeight: 40,
       paddingHorizontal: 10,
       borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.input,
+      backgroundColor: appearance.field,
       borderWidth: GhostexStrokeWidth,
       borderColor: appearance.border,
       color: appearance.foreground,
@@ -263,8 +263,8 @@ function createSettingsStyles(appearance: Appearance) {
       height: 36,
       borderRadius: GhostexRadii.row,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
-      backgroundColor: appearance.card,
+      borderColor: 'transparent',
+      backgroundColor: appearance.panel,
       overflow: 'hidden',
     },
     segment: {
@@ -333,7 +333,7 @@ function createSettingsStyles(appearance: Appearance) {
       width: 32,
       height: 32,
       borderRadius: GhostexRadii.pill,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.field,
       borderWidth: GhostexStrokeWidth,
       borderColor: appearance.border,
       alignItems: 'center',
@@ -435,6 +435,7 @@ export function TitleBadge({ label }: { label: string }) {
 export function SettingsScreenLayout({ intro, children }: { intro?: string; children: ReactNode }) {
   useAppearanceHeader();
   const styles = useSettingsStyles();
+  const { bottom } = useSafeAreaInsets();
   const pageIntro = useContext(SettingsPageIntro);
   const pageBadge = useContext(SettingsPageBadge);
   const shownIntro = intro ?? pageIntro;
@@ -444,11 +445,11 @@ export function SettingsScreenLayout({ intro, children }: { intro?: string; chil
   // A page opened from a Settings search result scrolls to the row it names and flashes it (search/).
   const landing = useSettingsSearchLanding();
   return (
-    <SafeAreaView style={styles.container} edges={['bottom']}>
+    <View style={styles.container}>
       <SettingsPageScrollView
         keyboardAware
         scrollRef={landing.scrollRef}
-        contentContainerStyle={[styles.list, readable ? READABLE_COLUMN : null]}
+        contentContainerStyle={[styles.list, { paddingBottom: 28 + bottom }, readable ? READABLE_COLUMN : null]}
         keyboardShouldPersistTaps="handled"
       >
         <SettingsSearchAnchorsProvider anchors={landing.anchors}>
@@ -461,7 +462,7 @@ export function SettingsScreenLayout({ intro, children }: { intro?: string; chil
           {children}
         </SettingsSearchAnchorsProvider>
       </SettingsPageScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -845,7 +846,6 @@ function ToggleRowBody({
 }: Omit<ToggleRowProps, 'card'>) {
   const { button, sheet, action } = useRowHelp(label, help);
   const styles = useSettingsStyles();
-  const appearance = useAppearance();
   const row = useRowStyle();
   const { info } = useRowFrame();
   return (
@@ -861,13 +861,7 @@ function ToggleRowBody({
         {icon}
         <RowLabel label={label} help={button} dependent={dependent} detail={detail} />
         {info}
-        <Switch
-          value={value}
-          onValueChange={onValueChange}
-          trackColor={{ false: appearance.control, true: appearance.accent }}
-          thumbColor={value ? (appearance.light ? '#ffffff' : appearance.foreground) : appearance.controlThumb}
-          ios_backgroundColor={appearance.control}
-        />
+        <AppSwitch value={value} onValueChange={onValueChange} />
       </SwitchRow>
       {sheet}
     </SettingsSearchAnchor>

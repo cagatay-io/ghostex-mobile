@@ -14,6 +14,8 @@ export type StartingChat = {
   place: string;
   title: string;
   text: string;
+  /** Its field has the keyboard, or is about to: it opens with it. */
+  typing: boolean;
   /** Send was tapped: the message goes as soon as the chat is there. */
   sending: boolean;
   /** Why the computer could not make it; null while it is being made. */
@@ -25,6 +27,7 @@ type Store = {
   /** Takes over what was typed for a chat that could not be made in the same place and was left. */
   begin: (place: string, title: string) => string;
   type: (id: string, text: string) => void;
+  focus: (id: string, typing: boolean) => void;
   send: (id: string) => void;
   fail: (id: string, problem: string) => void;
   again: (id: string) => void;
@@ -47,7 +50,7 @@ export const useStartingChats = create<Store>()((set, get) => {
       const left = all.filter((chat) => chat.problem !== null && chat.place === place);
       const kept = all.filter((chat) => !left.includes(chat));
       const text = left.map((chat) => chat.text.trim()).filter((typed) => typed.length > 0).join('\n\n');
-      const chat = { id, place, title, text, sending: false, problem: null };
+      const chat = { id, place, title, text, typing: true, sending: false, problem: null };
       set({ chats: Object.fromEntries([...kept, chat].map((entry) => [entry.id, entry])) });
       return id;
     },
@@ -55,6 +58,7 @@ export const useStartingChats = create<Store>()((set, get) => {
       // What Send took is on its way: it can't change under the tap.
       if (get().chats[id]?.sending !== true) change(id, { text });
     },
+    focus: (id, typing) => change(id, { typing }),
     send: (id) => {
       const chat = get().chats[id];
       if (chat !== undefined && chat.problem === null && chat.text.trim().length > 0) change(id, { sending: true });

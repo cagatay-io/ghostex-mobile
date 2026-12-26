@@ -9,13 +9,13 @@
  * while downloading, renders nothing so the screen stays solid in the theme's colour.
  */
 
-import { useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { Animated, Image, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore } from '../settings/store';
 import { isKnownArtworkId, useArtworkSource } from './artworks';
-import { useAppearanceIsLight } from './useAppearance';
+import { screenArtShown, useAppearanceIsLight } from './useAppearance';
 
 export type ScreenArtArea = 'sidebar' | 'chat' | 'preview';
 
@@ -42,6 +42,12 @@ const SURFACE_TINT_ALPHA: Readonly<Record<ScreenArtArea, { dark: number; light: 
 };
 
 const FADE_IN_MS = 320;
+
+/**
+ * How far the chat's artwork reaches up past the chat, behind the clock and the tabs over it: `TerminalScreen.tsx` draws
+ * that part, and every piece of the chat that paints the artwork again (`DockStick.tsx`) lines up with it through this.
+ */
+export const ChatArtTopContext = createContext(0);
 
 function parseColorRgb(color: string): readonly [number, number, number] | null {
   const trimmed = color.trim();
@@ -113,11 +119,7 @@ export function layerOverTint(top: string, bottom: string): string {
 export function useHasScreenArtBackdrop(lightOverride?: boolean): boolean {
   const appLight = useAppearanceIsLight();
   const light = lightOverride ?? appLight;
-  return useSettingsStore((state) => {
-    if (!state.settings.showHeaderArtworkBackdrop) return false;
-    const artId = light ? state.settings.windowArtLight : state.settings.windowArt;
-    return isKnownArtworkId(artId);
-  });
+  return useSettingsStore((state) => screenArtShown(state.settings, light));
 }
 
 export function ScreenArtBackdrop({
@@ -138,6 +140,7 @@ export function ScreenArtBackdrop({
     })),
   );
 
+  const chatTop = useContext(ChatArtTopContext);
   const enabled = enabledOverride ?? stored.enabled;
   const artId = artIdOverride ?? stored.artId;
   const activeArtId = enabled && isKnownArtworkId(artId) ? artId : null;
@@ -175,7 +178,7 @@ export function ScreenArtBackdrop({
   const tintAlpha = light ? SURFACE_TINT_ALPHA[area].light : SURFACE_TINT_ALPHA[area].dark;
 
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, area === 'chat' ? { top: -chatTop } : null, { opacity }]}>
       <Image source={source} resizeMode="cover" style={StyleSheet.absoluteFill} />
       <View
         style={[

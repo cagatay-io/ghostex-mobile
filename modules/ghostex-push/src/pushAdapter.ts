@@ -64,8 +64,8 @@ export function nativeNotificationCentre(
 }
 
 /**
- * The tap target of a notification's `data`: its computer and session, with the event kind, link, feed row and
- * waiting window when it carries them; null when it names no computer or session.
+ * The tap target of a notification's `data`: its computer and session, with the event kind, link, feed row, line of
+ * the Inbox and waiting window when it carries them; null when it names no computer or session.
  */
 export function tapTarget(data: PushRoutingData | null): Partial<NotificationData> | null {
   if (data === null || typeof data.machineId !== 'string' || typeof data.sessionId !== 'string') return null;
@@ -80,6 +80,7 @@ export function tapTarget(data: PushRoutingData | null): Partial<NotificationDat
     ...(kind !== undefined ? { kind } : {}),
     ...(typeof data.url === 'string' ? { url: data.url } : {}),
     ...(typeof data.notificationId === 'string' ? { notificationId: data.notificationId } : {}),
+    ...(typeof data.inboxItem === 'string' && data.inboxItem.length > 0 ? { inboxItem: data.inboxItem } : {}),
     ...(screenTarget !== undefined ? { screenTarget } : {}),
   };
 }

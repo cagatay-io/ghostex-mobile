@@ -6,10 +6,11 @@
  * for the user stand on the Inbox card above the bottom bar (`triage/`).
  */
 
-import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Children, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { CountBadge } from '../components/common/CountBadge';
 import { setNewChatOpener } from './sessions-screen/newChatOpener';
 import { setNewSessionOpener } from './sessions-screen/newSessionOpener';
+import { prefetchCoordinatorDetails } from '../coordinators/coordinatorCache';
 import { SessionsScreenOverlays, tileCountsLine } from './sessions-screen/SessionsScreenOverlays';
 import {
   agentSpaceOfProject,
@@ -19,6 +20,7 @@ import {
 import { NewSessionButton, newSessionEmptyList } from './sessions-screen/new-session-button';
 import { UpdateButton } from './sessions-screen/UpdateButton';
 import { useAgentDefaultsRefresh } from '../agents/agentDefaults';
+import { isGithubRemote } from '../agents/agentFallback';
 import { ComputerLoadNotices } from '../components/sessions/ComputerLoadNotices';
 import {
   AppState,
@@ -39,7 +41,7 @@ import { GhostexNative } from '../../modules/ghostex-native/src';
 import { reportMissingAgentError } from '../agents/missingAgent';
 import { logAppEvent } from '../app/appLog';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { setToastLift } from '../components/common/appToast';
+import { ToastPlace } from '../components/common/appToast';
 import NoticeToast, { type Notice } from '../components/common/NoticeToast';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import { measureInWindow } from '../components/common/measureInWindow';
@@ -141,13 +143,11 @@ import { expandedGroupBackground, inkWash, sidebarInk } from '../components/sess
 import SessionSearchSheet, { type ProjectHistoryScope } from '../components/sessions/SessionSearchSheet';
 import DrawerBlockView, { type DrawerBlockActions } from './sessions-screen/DrawerBlockView';
 import { useGbots } from './sessions-screen/use-gbots';
+import { useSearchTargets } from './sessions-screen/use-search-targets';
 import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../contract/gbots';
 import GbotsList from '../components/sessions/GbotsList';
 import { GbotsMainCard, GbotsMainPill, useGbotsMain } from '../components/sessions/GbotsMainCard';
 import SessionRow from '../components/sessions/SessionRow';
-import { openComputerFile } from '../docs/openComputerFile';
-import { openProjectFile } from '../files/openProjectFile';
-import { failureMessage } from '../files/request';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
@@ -160,7 +160,6 @@ import {
 import { EMPTY_SIDEBAR_SPACES, NO_SUMMARY_CAPABILITIES, type GhostexSession } from '../contract/mobileSummary';
 import {
   ContextMenuCopy,
-  DocsCopy,
   DuoChromeCopy,
   NewSessionCopy,
   PanesCopy,
@@ -206,6 +205,7 @@ import {
 } from '../spaces/spaceFilter';
 import { firstProjectIcons, followsFirstProject } from '../spaces/firstProjectIcon';
 import { OTHER_SIDEBAR_SPACE_ID } from '../spaces/otherSpace';
+import { spaceEditorTarget } from '../spaces/spaceEditorTarget';
 import { ACTIVE_SPACE_ID, activeProjectsOn, filterSummaryForActiveProjects } from '../spaces/activeProjects';
 import { removeActiveProjects } from '../spaces/removeActiveProjects';
 import { useSpacesStore } from '../spaces/store';
@@ -227,6 +227,7 @@ import {
   BOTTOM_BAR_LABEL_MAX_SCALE,
   BOTTOM_BAR_OVER_LIST,
   SessionsBottomBar,
+  useAboveBottomBar,
   useSessionsListEnd,
 } from './sessions-screen/BottomBar';
 import {
@@ -248,7 +249,8 @@ import { wallTargets } from './wall/previews';
 import { useWallPreviews } from './wall/useWallPreviews';
 import WallSwitch, { WALL_SWITCH_WIDTH } from './wall/WallSwitch';
 import { mergedTriageWaits, triageSessions, unifiedTriageWaits, type TriageWait } from './triage/model';
-import TriageDock from './triage/TriageDock';
+import { changeInboxRun, startInboxRun } from '../inbox/runStore';
+import InboxLine from './triage/InboxLine';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
@@ -616,12 +618,13 @@ export default function SessionsScreen({ navigation }: Props) {
         own === null || spaces.order.length === 0
           ? null
           : agentSpaceOfProject(own, machineId, projectId, drawerSpaceId);
-      const worktreeParent =
-        whole?.projects.find((project) => project.projectId === projectId)?.worktreeParentProjectId ?? '';
+      const project = whole?.projects.find((candidate) => candidate.projectId === projectId);
+      const worktreeParent = project?.worktreeParentProjectId ?? '';
       return {
         scope: parseAgentChoiceScope(whole?.newSessionAgentScope),
         place: agentChoicePlace(machineId, projectId, worktreeParent, spaceId),
         defaultAgentId: whole?.defaultAgentId ?? '',
+        onGithub: isGithubRemote(project?.gitRemoteOriginUrl),
       };
     },
     [machine?.id, inventoriesByMachineId, selectedSpaceId, selectedSpaceIdByMachine, selectedWorkspaceIdByMachine],
@@ -655,15 +658,34 @@ export default function SessionsScreen({ navigation }: Props) {
   /** The star's long-press menu: Remove Active projects, which turns the computer's switch off. */
   const [activeProjectsMenuOpen, setActiveProjectsMenuOpen] = useState(false);
   /**
-   * A Space tile's long-press menu (the tiles carry no names, so its header names the Space). The
-   * desktop's Edit Space, New Space and Sleep Inactive are computer-side, so the phone's menu shows
-   * the Space and says where those are.
+   * A Space tile's long-press menu (the tiles carry no names, so its header names the Space): Show, Edit and New
+   * Space. The desktop's Sleep Inactive is computer-side, so the menu says where that is.
    */
   const [spaceMenu, setSpaceMenu] = useState<SpaceRowItem | null>(null);
   const openSpaceMenu = useCallback((item: SpaceRowItem) => {
     if (item.spaceId === ACTIVE_SPACE_ID) setActiveProjectsMenuOpen(true);
     else setSpaceMenu(item);
   }, []);
+  /** The Space form for a Space, or for a new one; null where no computer can take it (spaces/spaceEditorTarget.ts). */
+  const spaceEditorFor = (spaceId: string | null) =>
+    machine === null
+      ? null
+      : spaceEditorTarget(
+          spaceId,
+          machine.id,
+          selectedWorkspaceId,
+          (id) => inventoriesByMachineId[id]?.summary ?? null,
+          machines.map((entry) => entry.id),
+        );
+  const spaceMenuRow = (key: string, label: string, icon: ReactElement, spaceId: string | null): ContextMenuItem[] => {
+    const params = spaceEditorFor(spaceId);
+    if (params === null) return [];
+    const onPress = () => {
+      setSpaceMenu(null);
+      navigation.navigate('SpaceEditor', params);
+    };
+    return [{ kind: 'item', key, label, icon, onPress }];
+  };
 
   const clockSessions = useMemo(
     () => Object.values(inventoriesByMachineId).flatMap((inventory) => inventory.summary?.sessions ?? []),
@@ -978,12 +1000,10 @@ export default function SessionsScreen({ navigation }: Props) {
   useWallPreviews(tilesShown && isFocused, unified.on ? unified.wallTargets : classicWallTargets);
 
   /*
-   * The Inbox card above the bottom bar, on every phone and in every pose of the iPhone Duo, goes through the Inbox of
-   * every project (`inbox/`); after it come the sessions that wait for the user without anything in it, from the list's own scope: the shown workspace and Space as the Project list's tag filter leaves them (the
-   * Autopilot list has no tag filter), of every computer while it is one list and of the selected one with a tab each,
-   * or every computer of the Unified list as its filter and search leave them (`triage/model.ts`). Half folded as a
-   * book the card keeps off the fold (`triage/layout.ts`). Only while the screen is in front: it holds the waiting
-   * sessions' chats open (`triage/useTriageData.ts`).
+   * The sessions that wait for the user, for the Inbox line above the bottom bar (`triage/InboxLine.tsx`), from the list's
+   * own scope: the shown workspace and Space as the Project list's tag filter leaves them (the Autopilot list has no tag
+   * filter), of every computer while it is one list and of the selected one with a tab each, or every computer of the
+   * Unified list as its filter and search leave them (`triage/model.ts`).
    */
   const triageWaits = useMemo((): TriageWait<MachineRecord>[] | null => {
     if (machine === null || selectedSummary === null) return null;
@@ -1086,8 +1106,16 @@ export default function SessionsScreen({ navigation }: Props) {
     launchAgent,
     resolvePrimaryAgent,
     runCreationFlow: (target, command, message) => runCreationFlow(target, command, message),
-    openSessionMenu: (target, item) =>
-      setOverlay({ kind: 'sessionMenu', ctx: { machine: target, item }, menuPath: [] }),
+    openSessionMenu: (target, item) => {
+      if (item.session.isCoordinator || item.session.isChief) {
+        prefetchCoordinatorDetails(target, {
+          projectId: item.session.projectId,
+          sessionId: item.session.sessionId,
+          globalRef: item.session.globalRef,
+        });
+      }
+      setOverlay({ kind: 'sessionMenu', ctx: { machine: target, item }, menuPath: [] });
+    },
     openProjectMenu: (target, header) =>
       setOverlay({ kind: 'projectMenu', ctx: { machine: target, header }, menuPath: [] }),
     notify: (title, message) => setTransientStatus(message, { title }),
@@ -1445,6 +1473,20 @@ export default function SessionsScreen({ navigation }: Props) {
     setTransientStatus,
     showVoice,
   });
+  /** What a row of the search opens when it is no chat. */
+  const { openTarget: openSearchTarget, onSearchDismissed } = useSearchTargets({
+    navigation,
+    machineById,
+    shownMachineId: machine?.id ?? null,
+    selectMachine,
+    selectWorkspace,
+    setOverlay,
+    restoreRecentProject: actions.restoreRecentProject,
+    openBot: gbots.openFoundBot,
+    showNotice,
+    clearLastingNotice: () => setNotice((current) => (current?.lasting === true ? null : current)),
+    closeSearch: () => setSessionSearch(null),
+  });
   const gbotsModel = useMemo(
     () =>
       machine === null || gbotsSummary === null || !gbotsShown
@@ -1489,6 +1531,13 @@ export default function SessionsScreen({ navigation }: Props) {
       withMachine(
         machineId,
         (target) => {
+          if (item.session.isCoordinator || item.session.isChief) {
+            prefetchCoordinatorDetails(target, {
+              projectId: item.session.projectId,
+              sessionId: item.session.sessionId,
+              globalRef: item.session.globalRef,
+            });
+          }
           const sessionOptions = () =>
             setOverlay({ kind: 'sessionMenu', ctx: { machine: target, item }, menuPath: [] });
           // Chief of Staff's row starts with its own New Chat and Change Agent (CDXC:Chief 2026-11-08 in contract/chief.ts).
@@ -1521,7 +1570,8 @@ export default function SessionsScreen({ navigation }: Props) {
       withMachine(machineId, (target) => setOverlay({ kind: 'groupMenu', ctx: { machine: target, item } })),
     parkedMenu: (machineId, item) =>
       withMachine(machineId, (target) => setOverlay({ kind: 'parkedMenu', ctx: { machine: target, item } }), true),
-    launchPrimary: (machineId, header, agent) => withMachine(machineId, (target) => launchAgent(target, header, agent)),
+    launchPrimary: (machineId, header, agent) =>
+      withMachine(machineId, (target) => launchAgent(target, header, agent, true)),
     createProjectTerminal: (machineId, header) =>
       withMachine(machineId, (target) => createProjectTerminal({ machine: target, header })),
     createGroupTerminal: (machineId, item) =>
@@ -1625,21 +1675,30 @@ export default function SessionsScreen({ navigation }: Props) {
       </Text>
     </>
   );
-  // The Inbox card above the bar: the last row scrolls clear of it, and the toasts stand above it.
-  const [triageHeight, setTriageHeight] = useState(0);
-  useEffect(() => setToastLift(triageHeight), [triageHeight]);
-  // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a card's head opens
-  // its session through the row's own `attach`.
-  const triageDock =
-    triageWaits !== null && isFocused && !gbotsShown && !extensionPanels.active ? (
-      <TriageDock
+  // The Inbox line above the bar: the last row scrolls clear of it, and the toasts stand above it.
+  const [inboxLineHeight, setInboxLineHeight] = useState(0);
+  // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a waiting session
+  // opens through the row's own `attach`.
+  const inboxLine =
+    triageWaits !== null && !gbotsShown && !extensionPanels.active ? (
+      <InboxLine
         waiting={triageWaits}
         appearance={sidebarAppearance}
         divisions={foldDivisions}
+        onCatchUp={() => {
+          if (!startInboxRun()) return;
+          changeInboxRun((run) => {
+            if (run.phase === 'start') run.begin(null);
+          });
+          navigation.navigate('InboxCatchUp');
+        }}
+        onInbox={() => navigation.navigate('Inbox')}
+        onFinished={() => {
+          if (startInboxRun('finished')) navigation.navigate('InboxCatchUp');
+        }}
         onOpen={(target, session) => withMachine(target.id, (saved) => void attach(saved, session))}
-        onNotice={showNotice}
-        onHeight={setTriageHeight}
-        onSeeAll={() => navigation.navigate('Inbox')}
+        onWaiting={() => navigation.navigate('AttentionList')}
+        onHeight={setInboxLineHeight}
       />
     ) : null;
 
@@ -1673,8 +1732,9 @@ export default function SessionsScreen({ navigation }: Props) {
   // The list ends behind the floating bottom bar (the screen pads 12 pt), so rows slide behind the bar but never show
   // below it; its last row and the toast stay above the bar.
   const listEnd = useSessionsListEnd();
+  const aboveBottomBar = useAboveBottomBar();
   const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
-  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + triageHeight }), [triageHeight]);
+  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + inboxLineHeight }), [inboxLineHeight]);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
     overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
@@ -2086,6 +2146,10 @@ export default function SessionsScreen({ navigation }: Props) {
                 selectSpace(machine.id, spaceMenu.spaceId);
               },
             },
+            ...(spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID
+              ? []
+              : spaceMenuRow('edit-space', 'Edit Space', <EditGlyph size={14} color={listInk.muted} />, spaceMenu.spaceId)),
+            ...spaceMenuRow('new-space', 'New Space', <PlusGlyph size={14} color={listInk.muted} />, null),
             ...(spaceMenu.joinedWorkspaceName === undefined
               ? []
               : [
@@ -2100,10 +2164,10 @@ export default function SessionsScreen({ navigation }: Props) {
               key: 'computer-side',
               label:
                 spaceMenu.spaceId === OTHER_SIDEBAR_SPACE_ID
-                  ? 'Other shows the projects no Space claims. New Space and Sleep Inactive are on the computer.'
+                  ? 'Other shows the projects no Space claims. Sleep Inactive is on the computer.'
                   : spaceMenu.joinedWorkspaceName === undefined
-                    ? 'Edit Space, New Space and Sleep Inactive are on the computer.'
-                    : 'Edit Space, Hide Here and Sleep Inactive are on the computer.',
+                    ? 'Sleep Inactive is on the computer.'
+                    : 'Hide Here and Sleep Inactive are on the computer.',
             },
           ]}
           onClose={() => setSpaceMenu(null)}
@@ -2295,9 +2359,10 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} bottom={BOTTOM_BAR_OVER_LIST + 8 + triageHeight} />
+        <NoticeToast notice={notice} active={isFocused} />
       </SpaceSwipe>
-      {triageDock}
+      {inboxLine}
+      <ToastPlace active={isFocused} bottom={aboveBottomBar + inboxLineHeight} />
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.
@@ -2402,14 +2467,14 @@ export default function SessionsScreen({ navigation }: Props) {
         visible={sessionSearch !== null}
         machines={machines}
         projectHistory={sessionSearch?.kind === 'projectHistory' ? sessionSearch.scope : null}
-        onOpen={(target, session, chatSearchQuery) => {
+        onOpen={(target, session, chatSearch) => {
           setSessionSearch(null);
           // A result can come from another computer; show that computer's list, as if the row had been tapped there.
           if (machine?.id !== target.id) selectMachine(target.id);
           revealSessionWorkspace(target.id, session.sessionId);
-          void attach(target, session, chatSearchQuery ? { chatSearchQuery } : undefined);
+          void attach(target, session, { chatSearch });
         }}
-        onRestore={async (target, closed, chatSearchQuery) => {
+        onRestore={async (target, closed, chatSearch) => {
           // A failure here stays in the search panel, which shows it under the field.
           const restored = await restoreClosedSession(target, closed);
           await refreshMachine(target);
@@ -2420,30 +2485,13 @@ export default function SessionsScreen({ navigation }: Props) {
             target,
             restored.sessionId,
             undefined,
-            chatSearchQuery ? { chatSearchQuery, projectId: restored.projectId } : undefined,
+            chatSearch !== null ? { chatSearch, projectId: restored.projectId } : undefined,
           ).catch((error: unknown) => {
             setTransientStatus(error instanceof Error ? error.message : String(error));
           });
         }}
-        onOpenFile={(file) => {
-          setSessionSearch(null);
-          if (file.entryPath === null) {
-            // In one of the project's extra folders, which Files does not list: opened as a chat link to it is.
-            openComputerFile(navigation, file.machineId, file.path, {
-              projectId: file.projectId,
-              notify: (message, error, title) =>
-                showNotice({ message, error, ...(title !== undefined ? { title } : {}) }),
-            });
-            return;
-          }
-          // Its size and its page link come from the computer first, so the tap is answered meanwhile.
-          showNotice({ message: DocsCopy.opening, error: false, lasting: true });
-          void openProjectFile(navigation, { ...file, entryPath: file.entryPath, size: null }).then(
-            () => setNotice((current) => (current?.lasting === true ? null : current)),
-            (error: unknown) =>
-              showNotice({ title: DocsCopy.openFailed, message: failureMessage(error), error: true }),
-          );
-        }}
+        onOpenTarget={openSearchTarget}
+        onDismissed={onSearchDismissed}
         onClose={() => setSessionSearch(null)}
       />
 

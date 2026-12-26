@@ -27,6 +27,7 @@ import { CrashReportsSettingsCopy } from '../../../copy/crashReports';
 import { ComputerPageCopy } from '../../../copy/machines';
 import { MacPermissionsCopy } from '../../../copy/macPermissions';
 import { CRASH_REPORTS_IN_SETTINGS } from '../../../feedback/crashReports';
+import { SUGGESTED_PROMPTS_ON_PHONE } from '../../../chat/native/cards/suggestedPromptsOnPhone';
 import { LIVE_ACTIVITY_SUPPORTED } from '../../../notifications/liveActivity';
 import { LIVE_ACTIVITY_PUSH_SUPPORTED } from '../../../notifications/liveActivityPushStore';
 import { AndroidNotificationsCopy } from '../../../copy/androidNotifications';
@@ -732,7 +733,9 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'agent-claude',
     section: 'settings:agent:suggestions',
     title: 'Suggested prompts',
-    description: "Claude's guess at your next message, as a pill above the chat box after each reply.",
+    description: SUGGESTED_PROMPTS_ON_PHONE
+      ? "Claude's guess at your next message, as a pill above the chat box after each reply."
+      : "Claude's guess at your next message, in chats on your computer and in the browser.",
     catalog: 'claudePromptSuggestions',
   },
 

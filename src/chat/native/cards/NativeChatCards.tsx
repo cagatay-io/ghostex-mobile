@@ -35,7 +35,7 @@ import { arr, obj, str } from './json';
 import { NoticeCard } from './NoticeCard';
 import { CARD_BAND_SHARE, QuestionCard } from './QuestionCard';
 import { SafetyStopCard } from './SafetyStopCard';
-import { SecretRequestCards } from './SecretRequestCard';
+import { SecretRequestCards, secretCardsApart } from './SecretRequestCard';
 import type { CardHostAction } from './types';
 
 /**
@@ -76,7 +76,7 @@ export function chatCardsShown(document: ChatDocument): boolean {
     !isErrorTerminalNotice(document);
   return (
     nonErrorNotice ||
-    arr(document.secretRequests).length > 0 ||
+    secretCardsApart(document).length > 0 ||
     composerCardsShown(document, false) ||
     typeof document.asyncQuestions?.question?.key === 'string' ||
     obj(document.safetyStop) !== null ||
