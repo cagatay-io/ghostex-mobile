@@ -1,0 +1,194 @@
+/**
+ * The rows a chat last showed, kept so its next opening draws them in the tap's own frame. The core's own rows take
+ * their place, under the same keys, as soon as it has any (`useRustChat`). One file per chat in the phone's own storage,
+ * beside the retained transcripts (`storage.ts`); a computer's go when it is removed.
+ *
+ * CDXC:SessionChat 2026-12-26 DECISION: User: "make it INSTANT to connect and INSTANT to load a chat from fresh app".
+ *
+ * CDXC:SessionChat 2026-12-26 WHY: the retained transcript is stored too, but only the chat core can draw from it, and
+ * the page the core runs in takes seconds to start on a freshly opened app. Only the rows and what they are drawn from
+ * are kept, never the chat box, the cards or the questions above it: those wait for the core, so nothing out of date can
+ * be pressed there. Broadcast mode keeps none and shows none, because these rows are not masked.
+ */
+
+import { Directory, File, Paths } from 'expo-file-system';
+
+import { isBroadcastModeOn } from '../../settingsSync/broadcastMode';
+import { quietLinesOf } from '../native/transcript/quietLines';
+import type { ChatDocument, TranscriptItem } from './document';
+
+const FOLDER = 'gx-chat-painted';
+const VERSION = 1;
+/** More than a tall phone's screen holds; the rest comes with the core. */
+const MAX_ROWS = 24;
+/** Fewer rows when they are long: what is read at a tap stays a few milliseconds. */
+const MAX_CHARS = 256 * 1024;
+const FEW_ROWS = 6;
+const MAX_CHATS = 60;
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What the transcript's rows read from the document (`TranscriptScope`, `transcriptFlags`, `quietLinesOf`). */
+const ROW_FIELDS = [
+  'finalIds',
+  'answeredPages',
+  'answersBelow',
+  'pageAnsweredAt',
+  'pageAnswer',
+  'pageSentAt',
+  'withdrawnPages',
+  'pageOpenQuestions',
+  'laterQuestions',
+  'starredPages',
+  'questionForms',
+  'savedPrompts',
+  'deferredWork',
+  'workflowCards',
+  'gbotCardStates',
+  'markedHeadingStrength',
+  'chatTextStrength',
+  'chatLook',
+  'replySender',
+  'viewLevel',
+  'collapsePageCards',
+  'issueLinkBase',
+  'agentMessageBubbles',
+  'quietView',
+  'workCards',
+  'workAsksSettled',
+  'workAskTags',
+] as const satisfies readonly (keyof ChatDocument)[];
+
+export type PaintedChat = {
+  document: ChatDocument;
+  items: TranscriptItem[];
+  /** How many of the transcript's rows stand before the first one kept: rows are named by their place in all of them. */
+  from: number;
+  /** The room the chat box and the cards over it took more than they do before the core is there; kept free meanwhile. */
+  room: number;
+};
+
+type Stored = { v: number; key: string; from: number; room: number; document: Record<string, unknown>; items: TranscriptItem[] };
+
+function hashed(text: string): string {
+  let hash = 0x811c9dc5;
+  let second = 0x01000193;
+  for (let index = 0; index < text.length; index += 1) {
+    const unit = text.charCodeAt(index);
+    hash = Math.imul(hash ^ unit, 0x01000193) >>> 0;
+    second = Math.imul(second ^ unit, 0x811c9dc5) >>> 0;
+  }
+  return `${hash.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`;
+}
+
+/** `<computer>-<chat>.json`, so a removed computer's are found by name. */
+const fileOf = (machineId: string, chatKey: string): File =>
+  new File(Paths.document, FOLDER, `${hashed(machineId)}-${hashed(chatKey)}.json`);
+
+export function readPaintedChat(machineId: string, chatKey: string, nowMs = Date.now()): PaintedChat | null {
+  if (isBroadcastModeOn()) return null;
+  try {
+    const file = fileOf(machineId, chatKey);
+    if (!file.exists) return null;
+    const written = file.modificationTime;
+    if (typeof written === 'number' && written > 0 && nowMs - written > MAX_AGE_MS) {
+      file.delete();
+      return null;
+    }
+    const stored = JSON.parse(file.textSync()) as Partial<Stored> | null;
+    // Another chat's on a name collision, or another version's.
+    if (stored?.v !== VERSION || stored.key !== chatKey) return null;
+    if (!Array.isArray(stored.items) || stored.items.length === 0 || typeof stored.from !== 'number') return null;
+    const room = typeof stored.room === 'number' ? Math.min(Math.max(0, stored.room), MAX_ROOM) : 0;
+    return { document: (stored.document ?? {}) as unknown as ChatDocument, items: stored.items, from: stored.from, room };
+  } catch {
+    // Damaged: the chat opens as one never seen here.
+    return null;
+  }
+}
+
+const MAX_ROOM = 400;
+const rooms = new Map<string, number>();
+/** What stands under the transcript before the core is there, as last measured. */
+let bareUnder: number | null = null;
+
+/** What stands under the transcript now (`PaintedChat.room`). */
+export function notePaintedRoom(chatKey: string, under: number, coreThere: boolean): void {
+  if (!coreThere) bareUnder = under;
+  else if (bareUnder !== null) rooms.set(chatKey, Math.max(0, under - bareUnder));
+}
+
+/** Keeps the chat's newest rows; its last ones went when there are none (a cleared chat). */
+export function writePaintedChat(
+  machineId: string,
+  chatKey: string,
+  document: ChatDocument,
+  items: readonly TranscriptItem[],
+): void {
+  if (isBroadcastModeOn()) return;
+  try {
+    const file = fileOf(machineId, chatKey);
+    if (items.length === 0) {
+      if (file.exists) file.delete();
+      return;
+    }
+    const fields: Record<string, unknown> = {};
+    for (const field of ROW_FIELDS) if (document[field] !== undefined) fields[field] = document[field];
+    const quiet = quietLinesOf(document);
+    const text = (rows: number): string => {
+      const first = Math.max(0, items.length - rows);
+      // A shut Quiet View line is drawn by its first row: without it, all it holds would be blank.
+      const from = Math.min(first, quiet?.rows.get(first)?.start ?? first);
+      const room = rooms.get(chatKey) ?? 0;
+      return JSON.stringify({
+        v: VERSION,
+        key: chatKey,
+        from,
+        room,
+        document: fields,
+        items: items.slice(from),
+      } satisfies Stored);
+    };
+    let value = text(MAX_ROWS);
+    if (value.length > MAX_CHARS) value = text(FEW_ROWS);
+    if (value.length > MAX_CHARS) {
+      if (file.exists) file.delete();
+      return;
+    }
+    if (!file.exists) file.create({ intermediates: true, overwrite: true });
+    file.write(value);
+  } catch {
+    // Not kept: the chat opens as it did before.
+  }
+}
+
+/** Drops what was kept of a removed computer's chats. */
+export function forgetPaintedChats(machineId: string): void {
+  const prefix = `${hashed(machineId)}-`;
+  for (const file of paintedFiles()) if (file.name.startsWith(prefix)) remove(file);
+}
+
+/** At start, away from the first drawing: old ones go, and the oldest past the limit. */
+export function sweepPaintedChats(nowMs = Date.now()): void {
+  const dated = paintedFiles().map((file) => ({ file, written: file.modificationTime ?? 0 }));
+  dated.sort((left, right) => right.written - left.written);
+  dated.forEach(({ file, written }, index) => {
+    if (index >= MAX_CHATS || nowMs - written > MAX_AGE_MS) remove(file);
+  });
+}
+
+function paintedFiles(): File[] {
+  try {
+    const folder = new Directory(Paths.document, FOLDER);
+    return folder.exists ? folder.list().filter((entry): entry is File => entry instanceof File) : [];
+  } catch {
+    return [];
+  }
+}
+
+function remove(file: File): void {
+  try {
+    file.delete();
+  } catch {
+    // Gone already.
+  }
+}

@@ -28,7 +28,7 @@
 import { logAppEvent } from '../../../app/appLog';
 import { ChatCoreError } from '../core-types';
 import { GhostexNative } from '../../../../modules/ghostex-native/src';
-import { formatBridgeScript } from './bridgeEncoding';
+import { formatBridgeScript, SHARED_DIRECTORY, withSharedDirectory } from './bridgeEncoding';
 import { PAGE_COPY_FAILED_CODE, PageRestarts } from './pageLoad';
 
 /** One request the page answers (`{id, op, handle?, args?}` in the page's protocol). */
@@ -386,8 +386,15 @@ class WasmCoreBridge {
       requests.length === 1
         ? { id: ids[0], ...requests[0] }
         : { batch: requests.map((request, index) => ({ id: ids[index], ...request })) };
-    GhostexNative.postToWebView(tag, formatBridgeScript(message));
+    const script = formatBridgeScript(message);
+    const directory = requests.some((request) => request.args?.[0] === SHARED_DIRECTORY.event);
+    GhostexNative.postToWebView(tag, directory ? withSharedDirectory(script) : script);
     return { ids, page, answers };
+  }
+
+  /** Runs `script` in the page that is ready now, ahead of any request made after it. It answers nothing. */
+  run(script: string): void {
+    if (this.phase === 'ready' && this.viewTag !== null) GhostexNative.postToWebView(this.viewTag, script);
   }
 
   /**

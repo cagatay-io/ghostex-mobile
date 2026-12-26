@@ -178,7 +178,7 @@ export function NativeChatUiProvider({
         else openChatImageViewer(fallback, index);
       });
   }, []);
-  const issueLinkBase = chat.state?.document?.issueLinkBase ?? null;
+  const issueLinkBase = (chat.painted?.document ?? chat.state?.document)?.issueLinkBase ?? null;
   const homeMachineId = chat.machine?.id ?? null;
   const value = useMemo<NativeChatUi>(
     () => ({
