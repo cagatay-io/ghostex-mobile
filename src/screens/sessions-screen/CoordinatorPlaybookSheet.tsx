@@ -11,8 +11,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import Modal from '../../components/common/AppModal';
 import MarkdownBox from '../../components/common/MarkdownBox';
 import { DialogButton, DialogButtonPair } from '../../components/common/dialog/DialogParts';
 import { useModalSafeArea } from '../../components/common/modalSafeArea';
