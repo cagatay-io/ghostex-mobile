@@ -137,6 +137,7 @@ import { ChatToast, toastKindOfLevel, type Toast } from './ChatToast';
 import { ChatExtensionSlots } from './extensions/ChatExtensionSlots';
 import { useChatExtensionUndo } from './extensions/useChatExtensionUndo';
 import { TabSwipeView, type TabSwipe } from './TabSwipe';
+import { ReplyCardSheet } from './cards/RecentAnswers';
 import { TranscriptMenuSheet, type TranscriptMenuHost } from './transcript/TranscriptMenu';
 import {
   hiddenPagesChatKey,
@@ -1137,6 +1138,7 @@ export default function NativeChatScreen({
                 <RewindDialog chat={chat} />
                 <SaveMarkdownDialog chat={chat} />
                 <TranscriptMenuSheet chat={chat} host={menuHost} enabled={!subagentOpen} />
+                <ReplyCardSheet chat={chat} />
                 <SavedPromptsSheet
                   visible={savedPromptsOpen}
                   machine={machine}
