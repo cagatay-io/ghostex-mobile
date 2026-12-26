@@ -1716,7 +1716,7 @@ function plainNotice(row: JsonRecord): JsonRecord {
 }
 
 /**
- * One dock row (desktop `dock_row`): its mark, its question (two lines at most), its age and a long press
+ * One dock row (desktop `dock_row`): its mark, its question on one line (user, 2026-12-26: "i want every item in the inbox to just be 1 line item"), its age and a long press
  * for actions, then its answers and Reply on one line; a tap shows it in its sheet
  * (`onShow`). In the sheet (`onClose`, desktop `dock_ask_modal`): the title whole, the work it
  * belongs to, its whole description, where it stands, its links, then its answers with Reply after
@@ -1992,13 +1992,13 @@ function DockRow({
         <ApprovalSpansText
           display={row.titleDisplay}
           fallback={str(row, 'title')}
-          numberOfLines={opened ? undefined : 2}
+          numberOfLines={opened ? undefined : 1}
           style={[styles.dockTitle, { color: titleColor }]}
         />
       ) : opened ? (
         <LinkWords text={str(row, 'title')} runs={row.titleRuns} color={body} style={styles.dockTitle} />
       ) : (
-        <Text numberOfLines={notice ? 1 : 2} style={[styles.dockTitle, { color: titleColor }]}>
+        <Text numberOfLines={1} style={[styles.dockTitle, { color: titleColor }]}>
           {str(row, 'title')}
         </Text>
       )}
