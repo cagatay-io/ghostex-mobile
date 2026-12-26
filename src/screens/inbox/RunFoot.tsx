@@ -118,7 +118,15 @@ export default function RunFoot({
   const pick = (answer: InboxAnswer, place: number): void => {
     if (!several) {
       const { label, command, opensChat } = answer;
-      onAnswer({ mark: 'answered', label, command: () => command, opensChat });
+      // A suggestion's Dismiss stands among its answers but sends its agent nothing: it is put away as the menu's
+      // Dismiss does, so it keeps Undo and Restore (desktop native_inbox/run/mod.rs `pick_run_answer`).
+      const dismisses =
+        only?.kind === 'suggestion' && (command as { type?: unknown } | null)?.type === 'markAllInboxRead';
+      onAnswer(
+        dismisses
+          ? { mark: 'notNeeded', label: InboxCopy.dismissed, command: () => command }
+          : { mark: 'answered', label, command: () => command, opensChat },
+      );
       return;
     }
     setTicks((ticked) => {
