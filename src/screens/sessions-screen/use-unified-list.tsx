@@ -79,6 +79,7 @@ import {
 } from '../../components/sessions/unified/UnifiedCard';
 import { SessionGroupHeader, SessionGroupProjectHeading } from '../../components/sessions/unified/groupHeaders';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
+import { ListLoading } from '../../components/sessions/ListLoading';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { CoordinatorFold } from '../../components/sessions/CoordinatorFold';
 import { showsFoldedStatus, UnifiedCrewCount, UnifiedFoldedStatus } from '../../components/sessions/unified/crew';
@@ -87,6 +88,7 @@ import { SessionCopy } from '../../copy';
 import { NoticeCard } from '../../components/common/NoticeCard';
 import { staysUnderCoordinator, type RowNesting } from '../../contract/coordinatorTree';
 import { ancestorsOf, drawnLines, rowsInTree } from '../../contract/unified/tree';
+import { listAnswers } from '../../inventory/listAnswers';
 import { useInventoryStore, type MachineInventory } from '../../inventory/store';
 import { agentMenuNotice, type NewSessionNotice } from './new-session-button';
 import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
@@ -177,6 +179,8 @@ type UnifiedListItem =
   | { kind: 'divider'; key: string }
   /** Nothing to show: no projects, no sessions yet, or a search or filter that leaves nothing (each its own card). */
   | { kind: 'empty'; key: string; state: UnifiedEmptyState }
+  /** No row yet, and a computer that may hold some has not answered (inventory/listAnswers.ts). */
+  | { kind: 'loading'; key: string }
   | { kind: 'tiles'; key: string; rows: UnifiedRow<GhostexSession>[] };
 
 type UnifiedEmptyState =
@@ -644,7 +648,9 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     // The Drafts area ends in a hairline once sessions follow it, like the desktop's Unified sidebar; alone it keeps its plain gap.
     const draftsGap = list.findIndex((item) => item.key === 'gap:drafts');
     if (draftsGap !== -1 && draftsGap < list.length - 1) list[draftsGap] = { kind: 'divider', key: 'divider:drafts' };
-    if (list.length === 0) {
+    const answers = list.length === 0 ? listAnswers(machines, inventoriesByMachineId) : 'answered';
+    if (answers === 'loading') list.push({ kind: 'loading', key: 'loading' });
+    else if (list.length === 0 && answers === 'answered') {
       const anyProjects = computers.some((computer) => computer.summary.projects.length > 0);
       const query = (view.filter.query ?? '').trim();
       list.push({
@@ -845,6 +851,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     if (item.kind === 'gap') return <View style={styles.gap} />;
     if (item.kind === 'divider') return <View style={styles.divider} />;
     if (item.kind === 'empty') return <View style={styles.empty}>{emptyCard(item.state)}</View>;
+    if (item.kind === 'loading') return <ListLoading />;
     if (item.kind === 'shelf') {
       const shelfKey = item.repoKey === null ? item.shelf : `${item.repoKey}|${item.shelf}`;
       return <UnifiedShelfHeader shelf={item.shelf} count={item.count} open={item.open} onToggle={() => toggleShelf(shelfKey)} />;

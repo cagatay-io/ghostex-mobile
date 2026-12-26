@@ -1712,10 +1712,8 @@ export default function SessionsScreen({ navigation }: Props) {
       summary={inventoriesByMachineId[block.machineId]?.summary ?? null}
       voiceCallSessionKey={voiceCallSessionKey}
       primaryAgent={resolvePrimaryAgent}
-      // The machine notice's line above the search row says these two.
-      hideStateCard={(item) =>
-        (item.variant === 'failure' || item.variant === 'connecting') && machineById(block.machineId) !== null
-      }
+      // The machine notice's line above the search row says it.
+      hideStateCard={(item) => item.variant === 'failure' && machineById(block.machineId) !== null}
       actions={blockActions}
       tileColumns={tileColumns}
       hideProjectIcons={hideProjectIcons && !autopilotOn}

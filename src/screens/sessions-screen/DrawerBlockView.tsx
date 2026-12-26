@@ -39,6 +39,7 @@ import { ChiefPlaceholderRow } from '../../components/sessions/ChiefRow';
 import { ProjectFolderRows, ProjectFoldersChip } from '../../components/sessions/ProjectFolders';
 import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
+import { ListLoading } from '../../components/sessions/ListLoading';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { sessionLinksDisplay } from '../../chat/native/sessionLinks';
 import type {
@@ -423,6 +424,7 @@ export default function DrawerBlockView(props: DrawerBlockViewProps): ReactEleme
   }
   const { item } = block;
   if (item.type === 'STATE_CARD') {
+    if (item.variant === 'connecting') return <ListLoading />;
     if (props.hideStateCard(item)) return null;
     return (
       <View style={styles.stateCard}>
