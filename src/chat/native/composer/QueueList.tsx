@@ -1,6 +1,7 @@
 /**
  * Ghostex's own prompt queue above the input (`queue.rs`, React's `session-chat-queue-rows.tsx`):
- * one line per prompt with its grip, preview, and Retry / Edit / Pause / Send now / Delete. A phone has no
+ * one line per prompt, or per entry of queued suggestions, with its grip, preview, and Retry / Edit / Pause /
+ * Send now / Delete. A phone has no
  * hover, so the controls stay on screen (React's `@media (hover: none)` rule). Dragging the grip
  * moves a row (`moveQueue`, the drop desktop sends).
  */
@@ -10,8 +11,10 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 
 import type { UserAction } from '../../rust/actions';
-import type { ChatDocument, QueuedPrompt } from '../../rust/document';
+import type { ChatDocument, QueuedPrompt, QueuedSuggestion } from '../../rust/document';
 import { Glyph, type GlyphName } from './icons';
+import { Glyph as CardGlyph } from '../cards/icons';
+import { suggestionIcon } from '../cards/InboxStatuses';
 import { PictureTile } from './AttachmentPreviews';
 import { Markdown } from '../transcript/markdown/Markdown';
 import { Sheet } from './Sheet';
@@ -21,6 +24,9 @@ import { GhostexUiScale, colorWithOpacity } from '../../../theme/palette';
 
 const ROW_HEIGHT = 34;
 const ROW_GAP = 4;
+const LIST_FOOT = 6;
+const LIST_MOST = 5 * (ROW_HEIGHT + ROW_GAP);
+const SUGGESTION_LINE = Math.round(PROSE_SIZE * 1.45);
 
 /**
  * A failed row's line, in the chat's one wording for a message that did not go out (core `composer/delivery_card.rs`
@@ -41,6 +47,16 @@ function notSent(reason: string | null | undefined): string {
   return text.length > 0 ? `${coreText('Not sent')}. ${coreText(text)}` : coreText('Not sent');
 }
 
+/** The messages the list draws: a send held during startup is drawn in the transcript. */
+const queueRows = (document: ChatDocument): QueuedPrompt[] =>
+  document.queue.capabilities.supported ? document.queue.prompts.filter((prompt) => prompt.startupSend !== true) : [];
+
+/** How tall the list is, for the Inbox above it (`../cards/SuggestionQueue.tsx` `useKeptListHeight`). */
+export function queueListHeight(document: ChatDocument | null): number {
+  const count = document === null ? 0 : queueRows(document).length;
+  return count === 0 ? 0 : Math.min(LIST_MOST, count * (ROW_HEIGHT + ROW_GAP) - ROW_GAP + LIST_FOOT);
+}
+
 export function QueueList({
   document,
   dispatch: rawDispatch,
@@ -54,9 +70,9 @@ export function QueueList({
   const [shown, setShown] = useState<{ id: string; part: RowDetail } | null>(null);
   // The row whose message shows in the sheet (a tap on the row).
   const [opened, setOpened] = useState<string | null>(null);
-  const prompts = document.queue.prompts.filter((prompt) => prompt.startupSend !== true);
+  const prompts = queueRows(document);
   const capabilities = document.queue.capabilities;
-  if (!capabilities.supported || prompts.length === 0) return null;
+  if (prompts.length === 0) return null;
   const blocked = typeof document.sendBlockedReason === 'string';
   const canDrag = !blocked && prompts.length > 1 && capabilities.canReorder;
   // The sentence sits under the list rather than in the row, whose fixed height the drag math
@@ -96,7 +112,7 @@ export function QueueList({
           {detail}
         </Text>
       ) : null}
-      <QueuedMessageSheet prompt={openedPrompt} onClose={() => setOpened(null)} />
+      <QueuedMessageSheet prompt={openedPrompt} dispatch={dispatch} onClose={() => setOpened(null)} />
     </View>
   );
 }
@@ -108,7 +124,15 @@ export function QueueList({
  * the to-do opens in (WorkCards.tsx), with the whole message and the chat box's own picture tiles; a tile opens the
  * viewer. It closes by itself once the message goes out or is deleted.
  */
-function QueuedMessageSheet({ prompt, onClose }: { prompt: QueuedPrompt | undefined; onClose: () => void }) {
+function QueuedMessageSheet({
+  prompt,
+  dispatch,
+  onClose,
+}: {
+  prompt: QueuedPrompt | undefined;
+  dispatch: (action: UserAction) => void;
+  onClose: () => void;
+}) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   // The words marked as a sent prompt's bubble is, so a picture written into them draws as its thumbnail (core
@@ -127,7 +151,9 @@ function QueuedMessageSheet({ prompt, onClose }: { prompt: QueuedPrompt | undefi
     >
       {prompt !== undefined ? (
         <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
-          {marked.length > 0 ? (
+          {(prompt.suggestions ?? []).length > 0 ? (
+            <QueuedSuggestions suggestions={prompt.suggestions ?? []} going={prompt.busy} dispatch={dispatch} />
+          ) : marked.length > 0 ? (
             <Markdown
               text={marked}
               realText={typeof prompt.realDetailMarkdown === 'string' ? prompt.realDetailMarkdown : undefined}
@@ -151,6 +177,46 @@ function QueuedMessageSheet({ prompt, onClose }: { prompt: QueuedPrompt | undefi
         </ScrollView>
       ) : null}
     </Sheet>
+  );
+}
+
+/**
+ * What an entry of queued suggestions holds, each with its way back into the Inbox while the entry waits (desktop
+ * native_chat/queued_prompt_panel.rs `queued_suggestions`).
+ */
+function QueuedSuggestions({
+  suggestions,
+  going,
+  dispatch,
+}: {
+  suggestions: readonly QueuedSuggestion[];
+  going: boolean;
+  dispatch: (action: UserAction) => void;
+}) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  return (
+    <View>
+      {suggestions.map(({ id, title, suggestionType, takeBack }) => (
+        <View key={id} style={styles.suggestion}>
+          <View style={styles.suggestionIcon}>
+            <CardGlyph name={suggestionIcon(suggestionType ?? {})} size={15} color={P.muted} />
+          </View>
+          <Text style={styles.suggestionTitle}>{title}</Text>
+          {going ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${coreText(takeBack.label)}: ${title}`}
+              hitSlop={{ top: 4, bottom: 4 }}
+              onPress={() => dispatch(takeBack.command)}
+              style={({ pressed }) => [styles.suggestionBack, pressed ? styles.actionPressed : null]}
+            >
+              <Glyph name="arrow-back-up" size={17} color={P.muted} />
+            </Pressable>
+          )}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -204,6 +270,7 @@ function QueueRow({
   const moreLines = prompt.moreLines ?? '';
   const fullText = prompt.fullText ?? '';
   const pictures = prompt.images?.length ?? 0;
+  const removeLabel = coreText(prompt.removeLabel ?? '');
   // A row gxserver has not answered for yet (core `QUEUEING_PROMPT_ID_PREFIX`) has no id to show it by.
   const opens = !prompt.id.startsWith('queueing:');
   const offset = useRef(new Animated.Value(0)).current;
@@ -264,8 +331,9 @@ function QueueRow({
       disabled: locked,
     },
     {
-      glyph: 'trash',
-      label: 'Delete',
+      // Taking queued suggestions out puts them back in the Inbox.
+      glyph: removeLabel.length > 0 ? 'arrow-back-up' : 'trash',
+      label: removeLabel.length > 0 ? removeLabel : 'Delete',
       action: { type: 'removeQueue', promptId: prompt.id },
       show: capabilities.canRemove,
       disabled: locked,
@@ -384,7 +452,7 @@ function QueueRow({
 }
 
 const useStyles = themedStyles((P) => ({
-  list: { gap: ROW_GAP, paddingBottom: 6, maxHeight: 5 * (ROW_HEIGHT + ROW_GAP) },
+  list: { gap: ROW_GAP, paddingBottom: LIST_FOOT, maxHeight: LIST_MOST },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -425,6 +493,17 @@ const useStyles = themedStyles((P) => ({
   sheetScroll: { flexGrow: 0 },
   sheetContent: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
   sheetText: { color: P.foreground, fontSize: PROSE_SIZE, lineHeight: Math.round(PROSE_SIZE * 1.45) },
+  suggestion: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  suggestionIcon: { height: 40, justifyContent: 'center' },
+  suggestionTitle: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: (40 - SUGGESTION_LINE) / 2,
+    color: P.foreground,
+    fontSize: PROSE_SIZE,
+    lineHeight: SUGGESTION_LINE,
+  },
+  suggestionBack: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   sheetPictures: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   textFailed: { color: P.muted },
   textSending: { opacity: 0.7 },

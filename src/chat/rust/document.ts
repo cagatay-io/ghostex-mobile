@@ -1244,12 +1244,23 @@ export type QueuedPrompt = {
   busy: boolean;
   /** The user paused it: it stays at the bottom of the queue and never sends on its own. Absent from an older gxserver. */
   paused?: boolean;
+  /** What an entry of queued suggestions holds (core `extras::suggestion_queue`); absent for a message. */
+  suggestions?: QueuedSuggestion[];
+  /** What the row's Delete is called when it is not one: an entry's "Take back". */
+  removeLabel?: string;
   /** Whether the row offers Pause or Resume (core `composer::document::queue`); absent from an older core. */
   canPause?: boolean;
   [key: string]: unknown;
 };
 
 /** A picture as the chat box tiles and the viewer read it: `{ transport: 'read', path, label, alt }`. */
+export type QueuedSuggestion = {
+  id: string;
+  title: string;
+  suggestionType: { id: string; word: string; icon: string } | null;
+  takeBack: { label: string; command: UserAction };
+};
+
 export type QueuedPicture = { transport?: string; path?: string; label?: string; alt?: string; [key: string]: unknown };
 
 export type DraftState = {
