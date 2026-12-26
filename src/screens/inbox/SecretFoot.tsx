@@ -1,6 +1,6 @@
 /**
  * What stands under a secret request in Catch up, instead of `RunFoot.tsx`: the private field, where its value goes and
- * how long it is kept, Decline and Save, then the bar with Later and Reply. Reply turns the bar into its own box, apart
+ * how long it is kept, Decline and Save, then the bar's five seats. Reply turns the bar into its own box, apart
  * from the field: words that hold the key stay in it and are not sent.
  *
  * The value lives in this field alone and goes with the item. The desktop's twin is app/native_inbox/run/secret.rs.
@@ -20,7 +20,7 @@ import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/pa
 import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance } from '../../theme/useAppearance';
 import { RunButton } from './parts';
-import { RunUndo } from './RunFoot';
+import { RunSeats, RunUndo } from './RunFoot';
 import { RUN_COLUMN } from './RunItem';
 
 export default function SecretFoot({
@@ -95,6 +95,7 @@ export default function SecretFoot({
         </Text>
       ) : null}
       {reply === null ? (
+        <>
         <View style={styles.form}>
           <View style={styles.line}>
             <TextInput
@@ -160,23 +161,24 @@ export default function SecretFoot({
             testID="inbox-secret-save"
             onPress={save}
           />
-          <View style={styles.line}>
-            <RunButton label={InboxCopy.later} glyph="clock" appearance={appearance} onPress={onLater} />
-            {secret.canReply ? (
-              <RunButton
-                label={InboxCopy.reply}
-                glyph="arrow-back-up"
-                disabled={busy}
-                appearance={appearance}
-                testID="inbox-secret-reply"
-                onPress={() => {
-                  setError('');
-                  onReply('');
-                }}
-              />
-            ) : null}
-          </View>
         </View>
+        <RunSeats
+          seats={{
+            reply:
+              secret.canReply && !busy
+                ? {
+                    label: InboxCopy.reply,
+                    testID: 'inbox-secret-reply',
+                    onPress: () => {
+                      setError('');
+                      onReply('');
+                    },
+                  }
+                : undefined,
+            next: { label: InboxCopy.next, testID: 'inbox-run-next', onPress: onLater },
+          }}
+        />
+        </>
       ) : (
         <View style={styles.form}>
           <TextInput
