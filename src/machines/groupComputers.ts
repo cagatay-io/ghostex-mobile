@@ -497,7 +497,8 @@ async function showPin(machine: MachineConnectionTarget, { id, check }: MeshRequ
   if (ask?.machineId !== machine.id || ask.pin !== null) return;
   const pin = phoneAskPin(mine.ask, check.random);
   useGroupComputers.setState({ ask: { ...ask, pin, app: check.app } });
-  for (let left = 3; left > 0; left--) {
+  for (let left = 5; left > 0; left--) {
+    if (left < 5) await new Promise((done) => setTimeout(done, PIN_MS));
     const told = await revealToMesh(machine, id, mine.ask.random).then(
       () => true,
       () => false,
