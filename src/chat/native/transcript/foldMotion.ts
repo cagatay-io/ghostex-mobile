@@ -14,8 +14,8 @@ import { AccessibilityInfo, LayoutAnimation, Platform } from 'react-native';
 
 /** The fold's duration, the desktop's `toggleMs` (gx-chat-core `visual/worked-fold-animation.json`). */
 export const FOLD_MS = 200;
-/** How long after its toggle a fold's new layout may still take to start easing. */
-const LAYOUT_WAIT_MS = 300;
+/** How long after its toggle a fold's new layout may still take to start easing: a heavy one on an older iPhone. */
+const LAYOUT_WAIT_MS = 1500;
 
 let easingUntil = 0;
 
