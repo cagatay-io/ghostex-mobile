@@ -82,13 +82,13 @@ function dayLabel(at: number): string {
 
 /**
  * One Recent row, in the drawer and in the history list. A long press opens its menu (Mark as
- * unread, Show in chat), as the desktop's ⋯ and right-click do (`row_menu`).
+ * unread, Show in chat, and a Live page's own rows), as the desktop's ⋯ and right-click do (`row_menu`).
  */
 export function RecentRow({ row, chat, onPress }: { row: JsonRecord; chat: RustChat; onPress: () => void }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [menu, setMenu] = useState(false);
-  const menuRows = obj(row.markUnread) !== null ? workMenuRows(row) : [];
+  const menuRows = workMenuRows(row);
   const glyph = recentGlyph(row);
   // The answer on one line with no box behind it; the core leaves out generic words and folds line
   // breaks (gx-chat-core extras/recent_answers.rs `outcome`, where the user's decision lives).

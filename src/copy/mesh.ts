@@ -26,7 +26,7 @@ export const MeshCopy = localized({
   easyInfo:
     "When Tailscale is off, your computers reach each other through Easy Connect: an encrypted link over the internet that only your own computers can use. If your computers can't reach each other directly, a relay passes it on. It can't read it.",
   easyInfoMore:
-    "Easy Connect uses Tailscale's official Tailcat package. We host our own relay because Tailscale's free relays were sometimes under load or not as fast. Ghostex uses ours unless you pick another one in Settings on your computer.",
+    "Easy Connect uses Tailscale's official Tailcat package. We host our own relay because Tailscale's free relays were sometimes under load or not as fast. Ghostex uses ours first unless you pick another one in Settings on your computer.",
   easyIsOff: 'Your computers need Tailscale to reach each other',
   easyWaitingOn: 'Turn on: waits for your approval in Ghostex on a computer',
   easyWaitingOff: 'Turn off: waits for your approval in Ghostex on a computer',
@@ -61,6 +61,41 @@ export const MeshCopy = localized({
     named(t('Nothing was changed for {name}. Ask again when you are at a computer.'), name),
   changed: 'Your computers changed first',
   changedDetail: (name: string) => named(t('Nothing was changed for {name}. Check the list and ask again.'), name),
+} as const);
+
+/** This phone on all of the person's computers (src/machines/groupComputers.ts). */
+export const PhoneOnAllCopy = localized({
+  offerTitle: 'Use all your computers from this phone?',
+  offerBody: (name: string) =>
+    named(
+      t('This phone only uses {name}. Approve it once there, and it can use your other computers too, also ones you add later.'),
+      name,
+    ),
+  offerYes: 'Use them all',
+  offerNo: 'Not now',
+  waitTitle: (name: string) => named(t('Approve this phone on {name}'), name),
+  waitBody: (name: string) =>
+    named(t('Ghostex on {name} asks if this phone can use all your computers. If it shows this PIN, choose Approve there.'), name),
+  hide: 'Hide',
+  section: 'This phone',
+  all: 'Use all your computers',
+  onlyThis: (name: string) => named(t('This phone only uses {name}'), name),
+  isIn: 'On, also for computers you add later',
+  wasOut: 'This phone was taken out',
+  ask: 'Use all',
+  waits: (name: string) => named(t('Press Approve in Ghostex on {name} if it shows this PIN.'), name),
+  waitsHere: (name: string) => named(t('Waits for your approval in Ghostex on {name}'), name),
+  approved: 'This phone can use all your computers.',
+  unchanged: "This phone can't use your other computers yet.",
+  soon: 'Is added when it is online',
+  soonOnline: 'Is added by itself. It may need a Ghostex update there first',
+  needsClick: 'Let this phone in there: Settings › Devices',
+  pick: 'Only Easy Connect reaches it from here',
+  useEasyConnect: 'Use Easy Connect',
+  noSsh: "SSH is off there, so a phone can't use it",
+  noWay: 'Turn on Tailscale or Easy Connect there',
+  takenOff: 'You removed it from this phone',
+  addAgain: 'Add again',
 } as const);
 
 /**
