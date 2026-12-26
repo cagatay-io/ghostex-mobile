@@ -26,7 +26,7 @@ import { CardMoreMenu, pageMenuRows } from '../cards/CardMoreMenu';
 import { OWNS_HOLD } from './messageSelection';
 import { steadyHold } from './steadyHold';
 import {
-  askedPageThumbnail,
+  askForPageThumbnail,
   pageThumbnailKey,
   usePageThumbnailStore,
   type PageThumbnailTheme,
@@ -157,7 +157,7 @@ function PageCardBody({
                   label: `${withdrawnEntry.tags.length} of ${withdrawnEntry.total} withdrawn`,
                   hint: `${withdrawnEntry.tags.join(', ')}: withdrawn, no answer needed`,
                 };
-  // A page still waiting offers For later; one put off says so and offers Back to unanswered
+  // A page still waiting offers For later; one put off says so on the button that takes it back
   // (gx-chat-core `questions/later.rs`, desktop `page_card.rs`).
   const later = !answered && flags.laterQuestions.has(pageId);
   const waiting = later || (!answered && flags.unansweredQuestions.has(pageId));
@@ -179,10 +179,10 @@ function PageCardBody({
     answered && pageId.length > 0 ? state.pages[pageThumbnailKey(pageId, false, thumbnailTheme)] : undefined,
   );
 
-  // Asked once per `(pageId, answered, theme)` (an answered page is pictured again, and switching
-  // dark/light fetches the matching themed picture), not per mount.
+  // Asked until an answer came for `(pageId, answered, theme)` (switching dark/light fetches the
+  // matching themed picture), not per mount.
   useEffect(() => {
-    if (!collapsed && pageId.length > 0 && askedPageThumbnail(pageId, answered, thumbnailTheme)) {
+    if (!collapsed && pageId.length > 0 && askForPageThumbnail(pageId, answered, thumbnailTheme)) {
       dispatch({ type: 'loadPageThumbnail', pageId, theme: thumbnailTheme });
     }
   }, [answered, collapsed, dispatch, pageId, thumbnailTheme]);
@@ -285,6 +285,7 @@ function PageCardBody({
   }
   const activeThumbnail = entry?.png ? entry : unansweredEntry;
   const picture = activeThumbnail?.png ?? null;
+  const missing = pageId.length === 0 ? 'none' : (entry?.missing ?? 'loading');
   const pictureFormat = activeThumbnail?.format ?? 'png';
   const transparent = activeThumbnail?.transparent === true;
   // Mirrors desktop `page_card.rs`: card shell/footer uses `cardRow` while the preview canvas uses
@@ -439,10 +440,11 @@ function PageCardBody({
           </View>
         ) : (
           <View style={styles.placeholder}>
-            <Glyph name="file-code" size={22} color={theme.muted} />
-            <Text numberOfLines={1} style={[styles.placeholderLabel, { color: theme.muted }]}>
-              {file.length > 0 ? file : title}
-            </Text>
+            {/* The card's bar and lower line name the page already, so only the icon. */}
+            {missing === 'none' ? <Glyph name="file-code" size={22} color={theme.muted} /> : null}
+            {missing === 'gone' ? (
+              <Text style={[styles.placeholderLabel, { color: theme.muted }]}>This page was deleted</Text>
+            ) : null}
           </View>
         )}
         {picture !== null ? (
@@ -490,28 +492,17 @@ function PageCardBody({
       </View>
       {waiting ? (
         <View style={styles.laterRow}>
-          {later ? (
-            <View style={[styles.answered, { backgroundColor: `${theme.muted}24` }]}>
-              <Glyph name="clock" size={11} color={theme.muted} />
-              <Text style={[styles.answeredText, { color: theme.muted }]}>For later</Text>
-            </View>
-          ) : null}
-          {waiting ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.later,
-                { backgroundColor: `${theme.foreground}${pressed ? '26' : '1a'}` },
-              ]}
-              onPress={() => dispatch({ type: 'questionForLater', id: pageId, later: !later })}
-              accessibilityRole="button"
-              accessibilityLabel={later ? 'Back to unanswered' : 'For later'}
-              hitSlop={4}
-            >
-              <Text style={[styles.laterText, { color: theme.foreground }]}>
-                {later ? 'Back to unanswered' : 'For later'}
-              </Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            style={({ pressed }) => [styles.later, { backgroundColor: `${theme.foreground}${pressed ? '26' : '1a'}` }]}
+            onPress={() => dispatch({ type: 'questionForLater', id: pageId, later: !later })}
+            accessibilityRole="button"
+            accessibilityLabel={later ? 'Not for later' : 'For later'}
+            hitSlop={4}
+          >
+            {later ? <Glyph name="clock" size={12} color={theme.muted} /> : null}
+            <Text style={[styles.laterText, { color: theme.foreground }]}>For later</Text>
+            {later ? <Glyph name="x" size={12} color={theme.muted} /> : null}
+          </Pressable>
         </View>
       ) : null}
       {shareSheet}
@@ -587,7 +578,7 @@ const styles = chatTextSheet({
   answeredText: { fontSize: 11, fontWeight: '600' },
   open: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 11, borderRadius: 8 },
   openText: { fontSize: 12.5, fontWeight: '600' },
-  /** For later / Back to unanswered under the footer: the phone's card is too narrow for more buttons beside Open. */
+  /** For later under the footer: the phone's card is too narrow for more buttons beside Open. */
   laterRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -597,7 +588,7 @@ const styles = chatTextSheet({
     paddingHorizontal: VISUAL.footerPaddingX,
     paddingBottom: VISUAL.footerPaddingY,
   },
-  later: { height: 28, paddingHorizontal: 11, borderRadius: 8, justifyContent: 'center' },
+  later: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 11, borderRadius: 8 },
   laterText: { fontSize: 12.5, fontWeight: '500' },
   newVersion: { height: 26, paddingHorizontal: 9, borderRadius: 7, justifyContent: 'center' },
   newVersionText: { fontSize: 11.5, fontWeight: '500' },

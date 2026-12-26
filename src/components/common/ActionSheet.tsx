@@ -2,10 +2,11 @@
  * Generic action sheet: the app's dialog sheet (`HostedDialogSheet`) with a title/subtitle header and a scrollable
  * list of choice rows (label + optional detail line, destructive tint, disabled state, radio mark), the same rows
  * `showAlert()` draws for three or more choices. Half folded like a laptop it starts below the fold and its list
- * scrolls inside.
+ * scrolls inside. Rows that name computers (`machineId`) get their icon, and a search field over eight of them.
  */
 
 import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
+import { useComputerSearch } from './computerSearch';
 import { useConfirmInPlace } from './confirmInPlace';
 import { HostedDialogSheet } from './dialog/AlertHost';
 import { DialogMessage, DialogRow, DialogRows, DialogTitle } from './dialog/DialogParts';
@@ -50,6 +51,7 @@ export default function ActionSheet(props: ActionSheetProps) {
 
 function OpenedActionSheet({ visible, title, subtitle, items, onClose, onClosed }: ActionSheetProps) {
   const confirm = useConfirmInPlace(visible);
+  const search = useComputerSearch(items.filter((item) => item.machineId !== undefined).length, visible);
   // Sheets list sessions, projects, accounts, remotes and paths: every drawn string is masked in Broadcast mode.
   const masked = useWasmMaskedTexts([
     title,
@@ -59,9 +61,10 @@ function OpenedActionSheet({ visible, title, subtitle, items, onClose, onClosed 
   return (
     <HostedDialogSheet visible={visible} onDismiss={onClose} onClosed={onClosed} accessibilityLabel={masked(title)}>
       <DialogTitle>{masked(title)}</DialogTitle>
-      {subtitle !== undefined && subtitle.length > 0 ? <DialogMessage>{masked(subtitle)}</DialogMessage> : null}
+      {subtitle !== undefined && subtitle.length > 0 ? <DialogMessage whole={search.field !== null}>{masked(subtitle)}</DialogMessage> : null}
+      {search.field}
       <DialogRows>
-        {items.map((item) => (
+        {items.filter((item) => search.matches(item.label)).map((item) => (
           <DialogRow
             key={item.key}
             label={confirm.label(item.key, item.machineId !== undefined ? item.label : masked(item.label))}

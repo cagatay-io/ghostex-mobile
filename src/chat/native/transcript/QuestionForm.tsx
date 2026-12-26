@@ -332,7 +332,7 @@ export function QuestionFormCard({
       {enabled ? (
         <SoftButton
           tight
-          label={later ? 'Back to unanswered' : 'For later'}
+          label={later ? 'Not for later' : 'For later'}
           onPress={() => dispatch({ type: 'questionForLater', id, later: !later })}
         />
       ) : null}
