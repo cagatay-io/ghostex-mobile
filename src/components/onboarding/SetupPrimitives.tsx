@@ -102,8 +102,11 @@ export function SetupButton({
 }
 
 const createButtonStyles = (appearance: Appearance) => StyleSheet.create({
+  /** The heights are the least a button has: a long label or large system text wraps and it grows. */
   base: {
-    height: 40,
+    minHeight: 40,
+    maxWidth: '100%',
+    paddingVertical: 5,
     paddingHorizontal: 14,
     borderRadius: GhostexRadii.control,
     borderWidth: GhostexStrokeWidth,
@@ -127,10 +130,10 @@ const createButtonStyles = (appearance: Appearance) => StyleSheet.create({
     backgroundColor: appearance.neutralFillPressed,
   },
   large: {
-    height: 48,
+    minHeight: 48,
   },
   small: {
-    height: 32,
+    minHeight: 32,
     paddingHorizontal: 12,
   },
   pressed: {
@@ -140,8 +143,10 @@ const createButtonStyles = (appearance: Appearance) => StyleSheet.create({
     opacity: 0.45,
   },
   label: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
+    textAlign: 'center',
   },
   labelLarge: {
     fontSize: 16,
