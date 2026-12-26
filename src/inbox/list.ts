@@ -55,6 +55,8 @@ export type InboxItem = {
   finished: boolean;
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
+  /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
+  count: string;
   title: string;
   /** The name of the chat it is in. */
   chat: string;
@@ -242,6 +244,7 @@ function itemOf(row: Fields): InboxItem {
     kind: text(row.kind),
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
+    count: text(row.count),
     title: text(row.title),
     chat: text(row.chat),
     from: text(row.from),

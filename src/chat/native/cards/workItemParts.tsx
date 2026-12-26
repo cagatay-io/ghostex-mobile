@@ -1157,6 +1157,11 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
         ? []
         : [{ label, icon: action === 'reply' ? 'arrow-back-up' : 'edit', replyTarget }];
     }
+    // The usual Reply sheet, whose words are why the suggestion is dismissed.
+    case 'dismissWhy': {
+      const replyTarget = obj(row.dismissWhy);
+      return replyTarget === null ? [] : [{ label, icon: 'x', replyTarget }];
+    }
     case 'markAnswered':
       return run('circle-check', row.markAnswered);
     case 'unsnooze':

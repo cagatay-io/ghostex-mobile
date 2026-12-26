@@ -690,7 +690,9 @@ export default function InboxScreen({ navigation }: Props) {
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            <Text style={[styles.age, { color: muted }]}>
+              {item.busy ? InboxCopy.sending : item.count || age(item.at)}
+            </Text>
           </HeldRow>
         );
       }

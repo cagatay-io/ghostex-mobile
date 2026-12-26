@@ -125,6 +125,7 @@ import {
   WhatToCheck,
   suggestionWord,
 } from './InboxStatuses';
+import { SuggestionReports } from './SuggestionReports';
 import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
 import {
   CatchUpButton,
@@ -2137,6 +2138,7 @@ function DockRow({
               </View>
             ) : null}
             <SuggestionFoundBy row={row} />
+            <SuggestionReports row={row} dispatch={dispatch} />
             <WhatToCheck row={row} dispatch={dispatch} />
             {hasAgentsText && agentsShown ? (
               <View style={{ marginTop: 8 }}>
