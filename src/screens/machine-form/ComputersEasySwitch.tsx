@@ -34,7 +34,7 @@ export function ComputersEasySwitch({
 }) {
   const formStyles = useFormStyles();
   const [told, setTold] = useState(false);
-  const help = useRowHelp(MeshCopy.easy, inQuestion ? () => setTold(!told) : MeshCopy.easyInfo);
+  const help = useRowHelp(MeshCopy.easy, inQuestion ? () => setTold(!told) : [MeshCopy.easyInfo, MeshCopy.easyInfoMore]);
   return (
     <>
       <SwitchRow
@@ -59,7 +59,7 @@ export function ComputersEasySwitch({
       </SwitchRow>
       {inQuestion && told ? (
         <Text accessibilityLiveRegion="polite" style={[formStyles.rowDetail, { marginTop: 8 }]}>
-          {MeshCopy.easyInfo}
+          {`${MeshCopy.easyInfo}\n\n${MeshCopy.easyInfoMore}`}
         </Text>
       ) : null}
       {help.sheet}

@@ -97,10 +97,10 @@ function List({
             onPress={() => restoreInInboxRun(entry.key)}
             style={(press) => [
               styles.restore,
-              { backgroundColor: press.pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+              press.pressed && { backgroundColor: appearance.neutralFillPressed },
             ]}
           >
-            <Text style={[styles.restoreLabel, { color: foreground }]}>{InboxCopy.restore}</Text>
+            <Glyph name="arrow-back-up" size={17} color={muted} />
           </Pressable>
         ) : null}
       </Pressable>
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: GhostexRadii.card,
   },
   title: { flex: 1, minWidth: 0, fontSize: 15 },
-  restore: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 10, borderRadius: GhostexRadii.card },
-  restoreLabel: { fontSize: 13, fontWeight: '500' },
+  /** An icon alone: the word is in its label (CDXC:Inbox 2026-12-26 in the desktop's inbox_hints.rs). */
+  restore: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: GhostexRadii.card },
   small: { fontSize: 13, fontVariant: ['tabular-nums'] },
 });
