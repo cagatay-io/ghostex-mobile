@@ -4077,5 +4077,7 @@
  "{name} (remove it there too)": "{name}（そちらでも削除してください）",
  "One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.": "どちらかの Ghostex が古いため、両方に単語が表示されています。更新すると PIN が表示されます。",
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} の Ghostex が古いため、両方に単語が表示されています。そちらの Ghostex を更新すると PIN が表示されます。",
- "PIN hidden in Broadcast mode": "ブロードキャストモード中は PIN を隠しています"
+ "PIN hidden in Broadcast mode": "ブロードキャストモード中は PIN を隠しています",
+ "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "いずれかのコンピューターでGhostexを開いてください。このスマートフォンにも表示されるPINとともに、そこで確認されます。",
+ "Open Ghostex on one of your computers to see the PIN.": "PINを見るには、いずれかのコンピューターでGhostexを開いてください。"
 }

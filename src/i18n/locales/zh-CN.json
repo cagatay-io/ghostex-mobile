@@ -4077,5 +4077,7 @@
  "{name} (remove it there too)": "{name}（在那里也要移除）",
  "One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.": "其中一台的 Ghostex 版本较旧，所以两边都显示单词。更新后会改为显示 PIN。",
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} 的 Ghostex 版本较旧，所以两边都显示单词。更新那台上的 Ghostex 后会改为显示 PIN。",
- "PIN hidden in Broadcast mode": "直播模式下 PIN 已隐藏"
+ "PIN hidden in Broadcast mode": "直播模式下 PIN 已隐藏",
+ "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "在你的任意一台电脑上打开 Ghostex。它会在那里询问，并显示与此手机相同的 PIN。",
+ "Open Ghostex on one of your computers to see the PIN.": "在你的任意一台电脑上打开 Ghostex 即可查看 PIN。"
 }

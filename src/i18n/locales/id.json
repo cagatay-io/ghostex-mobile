@@ -4077,5 +4077,7 @@
  "{name} (remove it there too)": "{name} (hapus juga di sana)",
  "One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.": "Salah satunya memakai Ghostex versi lama, jadi keduanya menampilkan kata. Perbarui untuk mendapat PIN.",
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} memakai Ghostex versi lama, jadi keduanya menampilkan kata. Perbarui Ghostex di sana untuk mendapat PIN.",
- "PIN hidden in Broadcast mode": "PIN disembunyikan dalam mode Broadcast"
+ "PIN hidden in Broadcast mode": "PIN disembunyikan dalam mode Broadcast",
+ "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "Buka Ghostex di salah satu komputer Anda. Ghostex bertanya di sana, dengan PIN yang juga tampil di ponsel ini.",
+ "Open Ghostex on one of your computers to see the PIN.": "Buka Ghostex di salah satu komputer Anda untuk melihat PIN."
 }

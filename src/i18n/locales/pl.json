@@ -4077,5 +4077,7 @@
  "{name} (remove it there too)": "{name} (usuń go też tam)",
  "One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.": "Jedno z urządzeń ma starszy Ghostex, więc oba pokazują słowa. Zaktualizuj go, aby zamiast nich był PIN.",
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} ma starszy Ghostex, więc oba urządzenia pokazują słowa. Zaktualizuj tam Ghostex, aby zamiast nich był PIN.",
- "PIN hidden in Broadcast mode": "PIN ukryty w trybie Broadcast"
+ "PIN hidden in Broadcast mode": "PIN ukryty w trybie Broadcast",
+ "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "Otwórz Ghostex na jednym ze swoich komputerów. Zapyta tam, pokazując PIN, który pokaże też ten telefon.",
+ "Open Ghostex on one of your computers to see the PIN.": "Otwórz Ghostex na jednym ze swoich komputerów, aby zobaczyć PIN."
 }
