@@ -15,6 +15,7 @@ const SOURCES = ['*.{ts,tsx}', 'src/**/*.{ts,tsx,js,jsx}', 'modules/*/src/**/*.{
 
 /** Whether the code takes the value `Modal` from React Native: by name, through the whole module, or by `require`. */
 function takesModal(text: string): boolean {
+  if (!/\bModal\b/.test(text)) return false;
   const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const named = [...code.matchAll(/(?:import|export)\s+(?!type\b)[^;'"]*?\{([^}]*)\}\s*from\s*['"]react-native['"]/g)];
   if (named.some(([, names]) => names?.split(',').some((name) => /^\s*Modal\b/.test(name)))) return true;
@@ -27,10 +28,9 @@ function takesModal(text: string): boolean {
 
 test('only AppModal takes Modal from React Native', async () => {
   const files = SOURCES.flatMap((pattern) => [...new Bun.Glob(pattern).scanSync(ROOT)]);
-  const direct: string[] = [];
-  for (const file of files) {
-    if (!/\.(test|rntl)\./.test(file) && takesModal(await Bun.file(`${ROOT}/${file}`).text())) direct.push(file);
-  }
+  const sources = files.filter((file) => !/\.(test|rntl)\./.test(file));
+  const takes = await Promise.all(sources.map(async (file) => takesModal(await Bun.file(`${ROOT}/${file}`).text())));
+  const direct = sources.filter((_, index) => takes[index]);
   expect(direct).toEqual(['src/components/common/AppModal.tsx']);
 });
 

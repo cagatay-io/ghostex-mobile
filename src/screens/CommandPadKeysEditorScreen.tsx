@@ -170,7 +170,7 @@ function createStyles(appearance: Appearance) {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     list: {
       padding: 12,
@@ -197,9 +197,9 @@ function createStyles(appearance: Appearance) {
       borderRadius: PREVIEW_KEY / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: appearance.card,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     keyEnter: {
       backgroundColor: colorWithOpacity(GhostexPalette.ACCENT, 18),
@@ -264,10 +264,8 @@ const createSheetStyles = (appearance: Appearance) => StyleSheet.create({
   },
   sectionTitle: {
     color: appearance.muted,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
   },
   empty: {
     color: appearance.muted,

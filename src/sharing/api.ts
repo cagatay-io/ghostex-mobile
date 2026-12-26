@@ -31,6 +31,9 @@ export type ShareItem = {
   passcode?: string;
   pageId?: string;
   port?: number;
+  /** Nobody can open the link right now, and why (older computers never say so). */
+  offline?: boolean;
+  offlineReason?: string;
 };
 
 export type SharingConfig = {
@@ -122,6 +125,7 @@ export function useShareLinksSupported(machine: MachineConnectionTarget | undefi
 export function useMachineShares(machineId: string | null | undefined): {
   pages: ReadonlySet<string>;
   ports: ReadonlySet<number>;
+  shares: readonly ShareItem[];
 } {
   const [, bump] = useState(0);
   useEffect(() => {
@@ -135,11 +139,13 @@ export function useMachineShares(machineId: string | null | undefined): {
   return {
     pages: snap?.pages ?? EMPTY_STRINGS,
     ports: snap?.ports ?? EMPTY_NUMBERS,
+    shares: snap?.shares ?? EMPTY_SHARES,
   };
 }
 
 const EMPTY_STRINGS: ReadonlySet<string> = new Set();
 const EMPTY_NUMBERS: ReadonlySet<number> = new Set();
+const EMPTY_SHARES: readonly ShareItem[] = [];
 
 export async function sharingRpc<T = SharingState>(
   machine: MachineConnectionTarget,

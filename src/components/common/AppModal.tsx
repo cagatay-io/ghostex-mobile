@@ -12,7 +12,8 @@
  * - A window iOS doesn't show is taken back and tried again, `TRIES` times in all.
  * - A page iOS shows as a sheet of its own (`presentation: 'modal'`) takes every window away and reports none of them.
  *   `openSheetPage` has them closed first, and they come back once that page has gone (`useSheetPage`). Their callers
- *   hear nothing of it. Such a page draws no window itself.
+ *   hear nothing of it. While it stands, only its own windows open; whatever closes it for them goes through
+ *   `closeSheetPage`.
  *
  * `onDismiss` comes once each time the caller closes the window, also when it never got to show. It is never made up: a
  * window iOS showed and doesn't report as gone only stops holding up the others.
@@ -25,7 +26,7 @@
  */
 
 import type { NavigationContext } from '@react-navigation/native';
-import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ContextType } from 'react';
 import { Modal, Platform, type ModalProps } from 'react-native';
 
 /** iOS takes about 520 ms to fade or slide a window out. */
@@ -36,6 +37,8 @@ const NO_REPORT_MS = 1500;
 const LATE_MS = 250;
 const TRIES = 3;
 
+type Pages = typeof NavigationContext;
+type Page = ContextType<Pages>;
 type Timer = ReturnType<typeof setTimeout>;
 
 type AppWindow = {
@@ -53,16 +56,21 @@ type AppWindow = {
   timer: Timer | null;
   // From the last render:
   animated: boolean;
+  /** The page it belongs to; missing for one drawn at the app's root. */
+  page: Page;
   pageInFront: () => boolean;
   onDismiss: ModalProps['onDismiss'];
 };
+
+/** A page that stands as a sheet of its own. */
+type SheetPage = { page: Page };
 
 /** Every mounted window. */
 const windows: AppWindow[] = [];
 /** What has to wait while iOS may still be taking down a window that left the tree. */
 const resting: { opening: Timer | null; closing: Timer | null } = { opening: null, closing: null };
-/** Pages iOS shows as a sheet of their own: the one that waits for the windows to go, and how many are there. */
-const sheetPages: { coming: (() => void) | null; standing: number } = { coming: null, standing: 0 };
+/** Pages iOS shows as a sheet of their own: what waits for the windows to go, and the ones that are there. */
+const sheetPages: { coming: (() => void) | null; standing: SheetPage[] } = { coming: null, standing: [] };
 
 function rest(move: keyof typeof resting): void {
   if (resting[move] !== null) clearTimeout(resting[move]);
@@ -72,9 +80,18 @@ function rest(move: keyof typeof resting): void {
   }, LEFT_TREE_MS);
 }
 
+/** Whether iOS can show the window with the pages that stand as sheets: only the front one's own windows. */
+function besideSheetPage(window: AppWindow): boolean {
+  const front = sheetPages.standing.at(-1);
+  if (front === undefined) return true;
+  let outermost = window;
+  while (outermost.outer !== null) outermost = outermost.outer;
+  return outermost.page !== undefined && outermost.page === front.page;
+}
+
 /** Whether the window and all it stands in are meant to be open. One closed and asked for again has to go before that. */
 function wanted(window: AppWindow): boolean {
-  if (sheetPages.coming !== null || sheetPages.standing > 0) return false;
+  if (sheetPages.coming !== null || !besideSheetPage(window)) return false;
   for (let at: AppWindow | null = window; at !== null; at = at.outer) if (!at.asked || at.end === 'due') return false;
   return true;
 }
@@ -201,19 +218,28 @@ export function openSheetPage(open: () => void): void {
   settle();
 }
 
-/** For such a page: no window opens while it is there, nor while iOS slides it away. */
+/** Runs `close`, which takes such a page away, once the page's own windows have gone. */
+export const closeSheetPage = openSheetPage;
+
+/** For such a page: no window but its own opens while it is there, and none while iOS slides it away. */
 export function useSheetPage(): void {
+  const page = useContext(useContext(WindowPages) ?? NoPages);
+  const [self] = useState<SheetPage>(() => ({ page }));
   useLayoutEffect(() => {
-    sheetPages.standing += 1;
+    sheetPages.standing.push(self);
     return () => {
-      sheetPages.standing -= 1;
+      sheetPages.standing.splice(sheetPages.standing.indexOf(self), 1);
       rest('opening');
     };
-  }, []);
+  }, [self]);
+  useLayoutEffect(() => {
+    if (self.page === page) return;
+    self.page = page;
+    settle();
+  }, [self, page]);
 }
 
-type Pages = typeof NavigationContext;
-
+const NoPages: Pages = createContext<Page>(undefined);
 /** Where a window finds the page it belongs to. The app's root gives it, and with it the rule. */
 export const WindowPages = createContext<Pages | null>(null);
 const OuterWindow = createContext<AppWindow | null>(null);
@@ -233,6 +259,7 @@ function OneAtATimeModal({ pages, ...props }: ModalProps & { pages: Pages }) {
     refusals: 0,
     timer: null,
     animated: false,
+    page: undefined,
     pageInFront: () => true,
     onDismiss: undefined,
   }));
@@ -240,6 +267,7 @@ function OneAtATimeModal({ pages, ...props }: ModalProps & { pages: Pages }) {
   // Layout effects, so a window that may open at once is there in the same frame as without the rule.
   useLayoutEffect(() => {
     self.animated = animationType === 'fade' || animationType === 'slide';
+    self.page = page;
     self.pageInFront = () => page?.isFocused() ?? true;
     self.onDismiss = onDismiss;
   });

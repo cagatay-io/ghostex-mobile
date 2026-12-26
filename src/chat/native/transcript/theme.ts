@@ -16,7 +16,7 @@ import { type ImageStyle, Platform, StyleSheet, type TextStyle, type ViewStyle }
 import { useShallow } from 'zustand/react/shallow';
 
 import { useSettingsStore, type GhostexSettings } from '../../../settings/store';
-import { colorOver, colorWithOpacity, destructiveButtonFills, mixHexColors, neutralButtonFills, primaryButtonFills } from '../../../theme/palette';
+import { colorOver, colorWithOpacity, destructiveButtonFills, mainButtonColours, mixHexColors, neutralButtonFills, primaryButtonFills } from '../../../theme/palette';
 import {
   contentIsLight,
   isLightBackground,
@@ -29,7 +29,8 @@ import {
 } from '../../../theme/sidebarAppearance';
 import { systemIsLightNow, useSystemIsLight } from '../../../theme/setupPreview';
 import { resolveRoleCss, resolveRoleOverBase, rolesForAppearance } from '../../../theme/themeRoles';
-import { themeColourSettings } from '../../../theme/useAppearance';
+import { chatBoxMatchesMessages, glassStrength, pagePanel } from '../../../theme/panelGlass';
+import { screenArtShown, themeColourSettings } from '../../../theme/useAppearance';
 
 export type TranscriptTheme = {
   light: boolean;
@@ -58,6 +59,10 @@ export type TranscriptTheme = {
    */
   userBubbleGlass: string;
   composerGlass: string;
+  /** The chat box's opaque fill, without an artwork behind it. */
+  composerSolid: string;
+  /** The cards that stand in the chat: your bubble's fill, see-through while an artwork shows behind the chat. */
+  panel: string;
   cardBackground: string;
   error: string;
   /** Inline code chips. */
@@ -120,6 +125,10 @@ export type TranscriptTheme = {
   neutralFillPressed: string;
   primaryFill: string;
   primaryFillPressed: string;
+  /** The main button of a chat popup or sheet (`mainButtonColours`). */
+  mainButton: string;
+  mainButtonPressed: string;
+  mainButtonText: string;
   destructiveFill: string;
   destructiveFillPressed: string;
   /** A selected choice's fill and border (`control_primary` at 10% / 30%). */
@@ -191,7 +200,7 @@ type ChatSurfaceKey =
   | 'floatingTile'
   | 'markCard';
 
-type ChatRoles = Omit<TranscriptTheme, ChatSurfaceKey | 'userBubbleGlass' | 'composerGlass'>;
+type ChatRoles = Omit<TranscriptTheme, ChatSurfaceKey | 'userBubbleGlass' | 'composerGlass' | 'composerSolid' | 'panel'>;
 
 const DARK: ChatRoles = {
   light: false,
@@ -237,6 +246,9 @@ const DARK: ChatRoles = {
   neutralFillPressed: neutralButtonFills(false).pressed,
   primaryFill: primaryButtonFills(false).rest,
   primaryFillPressed: primaryButtonFills(false).pressed,
+  mainButton: mainButtonColours(false).rest,
+  mainButtonPressed: mainButtonColours(false).pressed,
+  mainButtonText: mainButtonColours(false).text,
   destructiveFill: destructiveButtonFills('#ef9999', false).rest,
   destructiveFillPressed: destructiveButtonFills('#ef9999', false).pressed,
   selectedFill: 'rgba(229,229,229,0.10)',
@@ -327,6 +339,9 @@ const LIGHT: ChatRoles = {
   neutralFillPressed: neutralButtonFills(true).pressed,
   primaryFill: primaryButtonFills(true).rest,
   primaryFillPressed: primaryButtonFills(true).pressed,
+  mainButton: mainButtonColours(true).rest,
+  mainButtonPressed: mainButtonColours(true).pressed,
+  mainButtonText: mainButtonColours(true).text,
   destructiveFill: destructiveButtonFills('#c53030', true).rest,
   destructiveFillPressed: destructiveButtonFills('#c53030', true).pressed,
   selectedFill: 'rgba(24,24,27,0.10)',
@@ -414,6 +429,12 @@ function chatSurfaces(roles: ChatRoles, background: string, menu: string): Pick<
   };
 }
 
+/** How solid a role's colour is (1 for an opaque one, or none). */
+function cssAlpha(css: string | null): number {
+  const alpha = /^rgba\(.*,\s*([\d.]+)\s*\)$/u.exec(css ?? '')?.[1];
+  return alpha === undefined ? 1 : Number(alpha);
+}
+
 /** What the chat's colours read from the settings. */
 type ChatThemeSettings = ThemeColourSettings & {
   sidebarTheme: SidebarThemeSetting;
@@ -436,10 +457,10 @@ const themes = new Map<string, TranscriptTheme>();
 const KEPT_THEMES = 4;
 
 /** The chat theme for `settings` with the chat drawn light or dark (`light`). */
-export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean): TranscriptTheme {
+export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean, art = false): TranscriptTheme {
   const areas = resolveThemeAreas(settings, light);
   const activeRoles = rolesForAppearance(settings.themeRoles, light);
-  const key = JSON.stringify([light, areas.workArea, areas.menu, activeRoles]);
+  const key = JSON.stringify([light, art, areas.workArea, areas.menu, activeRoles]);
   let theme = themes.get(key);
   if (theme === undefined) {
     const roles = light ? LIGHT : DARK;
@@ -533,11 +554,23 @@ export function transcriptThemeFor(settings: ThemeColourSettings, light: boolean
           }
         : roles.send;
 
+    const userBubbleGlass = glassStrength(roleCss(activeRoles.userMessage) ?? surfaces.userBubble, light);
+    // A theme that names no colour for your messages keeps its own chat box, not the default bubble's blue.
+    const boxMatches = activeRoles.userMessage !== undefined && chatBoxMatchesMessages(activeRoles);
     theme = {
       ...roles,
       ...surfaces,
-      userBubbleGlass: roleCss(activeRoles.userMessage) ?? surfaces.userBubble,
-      composerGlass: roleCss(activeRoles.chatBox) ?? surfaces.composerBackground,
+      userBubbleGlass,
+      // The chat box looks as your messages do, unless you chose its colour yourself (`panelGlass.ts`).
+      composerGlass: boxMatches
+        ? userBubbleGlass
+        : glassStrength(
+            roleCss(activeRoles.chatBox) ??
+              colorWithOpacity(surfaces.composerBackground, cssAlpha(roleCss(activeRoles.userMessage)) * 100),
+            light,
+          ),
+      composerSolid: boxMatches ? surfaces.userBubble : surfaces.composerBackground,
+      panel: pagePanel(activeRoles, light, areas.workArea, surfaces.cardPanel, art),
       foreground,
       accent,
       send,
@@ -596,7 +629,9 @@ export function chatIsLightNow(): boolean {
 
 /** The current chat theme, read outside React hooks (for safe fallbacks outside a transcript provider). */
 export function currentTranscriptTheme(): TranscriptTheme {
-  return transcriptThemeFor(themeColourSettings(useSettingsStore.getState().settings), chatIsLightNow());
+  const { settings } = useSettingsStore.getState();
+  const light = chatIsLightNow();
+  return transcriptThemeFor(themeColourSettings(settings), light, screenArtShown(settings, light));
 }
 
 /**
@@ -609,7 +644,8 @@ export function useTranscriptTheme(forceLight?: boolean): TranscriptTheme {
   const settings = useSettingsStore(useShallow(({ settings }) => chatThemeSettings(settings)));
   const systemLight = useSystemIsLight();
   const light = forceLight ?? contentIsLight(settings, 'sessionChatTheme', systemLight);
-  return useMemo(() => transcriptThemeFor(settings, light), [settings, light]);
+  const art = useSettingsStore((state) => screenArtShown(state.settings, light));
+  return useMemo(() => transcriptThemeFor(settings, light, art), [settings, light, art]);
 }
 
 /**
@@ -646,9 +682,6 @@ export const MONO_FONT = Platform.select({ ios: 'Menlo', default: 'monospace' })
 /** The space between the parts of one message row (desktop `MESSAGE_PART_GAP` in transcript.rs). */
 export const MESSAGE_PART_GAP = 8;
 
-/** The marker column every prose lane hangs its first line from (React's `--chat-marker-*`). */
+/** The slot of a chevron or glyph that stands at a row's left (React's `--chat-marker-*`). */
 export const MARKER_INSET = 2;
 export const MARKER_SLOT = 16;
-export const MARKER_GAP = 6;
-/** Where a row's prose starts: inset + slot + gap. */
-export const PROSE_COLUMN = MARKER_INSET + MARKER_SLOT + MARKER_GAP;

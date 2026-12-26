@@ -45,6 +45,7 @@ import { useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { LinkWords } from '../transcript/LinkWords';
 import { askColor, tint } from './askCard';
 import {
+  boardActionRows,
   CHOOSE_ANSWER,
   OPENED_ROW_GAP,
   SnoozeLine,
@@ -53,7 +54,6 @@ import {
   WorkDescription,
   openWorkReply,
   snoozeChoiceSpoken,
-  workMenuRows,
   type WorkMenuRow,
 } from './workItemParts';
 import { replyDraftScopeOf, type ReplyDraftScope } from './replyDrafts';
@@ -61,7 +61,7 @@ import { remoteWorkerNotice } from './remoteWorker';
 import { AgentMark } from './agentMark';
 import { ChatButton } from './primitives';
 import { BoardRelayButtons } from './RelayedApprovalCard';
-import { openRelayedCardForThread } from './relayedApprovals';
+import { noticeOfThread, openRelayedCardForThread } from './relayedApprovals';
 import { LandedLine, WorkDetails } from './WorkDetails';
 import { HoldHint, workActions } from './workActions';
 import { showAlert } from '../../../components/common/dialog/alert';
@@ -352,7 +352,7 @@ function CardMenu({
             }
             style={styles.cardMenuRow}
           >
-            <Glyph name={copied === key ? 'check' : item.icon} size={15} color={P.foreground} />
+            <Glyph name={copied === key ? 'check' : (item.icon ?? 'dots')} size={15} color={P.foreground} />
             <Text style={[styles.cardMenuText, styles.flex]}>{copied === key ? 'Copied' : item.label}</Text>
             {item.snooze !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
           </Pressable>
@@ -1020,7 +1020,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                   // board's own rows (Open, Copy reference, Reference in chat, Tags, Mark done, Drop).
                   const actions = obj(obj(row)?.actions);
                   const reply = obj(actions?.reply);
-                  const workRows = workMenuRows(actions, '', '');
+                  const workRows = boardActionRows(actions);
                   const toggleMenu =
                     workRows.length || arr(obj(row)?.menu).length
                       ? () => {
@@ -1061,14 +1061,25 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                   // dock row's target thread (`dock.open.sessionId`) and `row.sessionId`.
                   const relayedSession =
                     str(openThread, 'sessionId') || str(obj(dock?.open), 'sessionId') || str(row, 'sessionId');
-                  const relayed = openRelayedCardForThread(document, relayedSession);
+                  // What the thread waits on opens as its floating card, from here as from the Inbox (CDXC:Inbox
+                  // 2026-12-26 on `plainNotice` in WorkCards.tsx); the buttons are an older chat core's.
+                  const notice = noticeOfThread(document, relayedSession);
+                  const relayed = notice === null ? openRelayedCardForThread(document, relayedSession) : null;
+                  const answerNotice = () => {
+                    const open = () => chat.dispatch(notice?.open as never);
+                    onDone();
+                    if (afterSheet !== undefined) afterSheet(open);
+                    else open();
+                  };
                   const reference = str(row, 'reference');
                   const note = str(row, 'note');
                   // A tap opens the card in place (one at a time: gx-chat-core `toggle`); a thread-wait
                   // Needs you row opens its thread directly (Q4477), and a question's card jumps to its
                   // form instead.
                   const tapCard =
-                    isThreadWait && threadWaitOpen !== null
+                    isThreadWait && notice !== null
+                      ? answerNotice
+                      : isThreadWait && threadWaitOpen !== null
                       ? () => run(threadWaitOpen)
                       : toggle !== null
                         ? () => {
@@ -1155,7 +1166,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                             />
                           ) : isThreadWait ? (
                             <Text style={styles.rowTitle} numberOfLines={2}>
-                              {str(row, 'title')}
+                              {str(notice, 'title') || str(row, 'title')}
                             </Text>
                           ) : cardCount(row) !== '' ? (
                             // A page or form says how much is answered at the line's right end, quietly
@@ -1259,7 +1270,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                       ) : null}
                       {expanded ? <WorkDetails row={row} /> : null}
                       {/* An opened ask draws its answers below, so its chip line would be empty. */}
-                      {expanded && answers.length > 0 && relayed === null ? null : (
+                      {expanded && answers.length > 0 && relayed === null && notice === null ? null : (
                         <ChipArea
                           style={[
                             styles.chipLine,
@@ -1269,7 +1280,22 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                         >
                           {closedAnswerLine && rowAge.length > 0 ? <Text style={styles.age}>{rowAge}</Text> : null}
                           <View style={[styles.chips, expanded && styles.chipsOpen]}>
-                            {relayed !== null ? (
+                            {notice !== null ? (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`Answer: ${str(notice, 'title')}`}
+                                hitSlop={6}
+                                onPress={answerNotice}
+                                style={({ pressed }) => [
+                                  styles.threadWaitButton,
+                                  pressed && { backgroundColor: P.neutralFillPressed },
+                                ]}
+                              >
+                                <Text style={styles.threadWaitButtonText} numberOfLines={1}>
+                                  Answer
+                                </Text>
+                              </Pressable>
+                            ) : relayed !== null ? (
                               <BoardRelayButtons card={relayed} dispatch={chat.dispatch} />
                             ) : isThreadWait ? (
                               threadWaitAction !== null ? (
@@ -1342,7 +1368,7 @@ function CoordinatorBoardList({ chat, document, onDone, afterSheet, focus = null
                                 {note.length > 0 ? <Masked text={note} chat /> : 'No links yet'}
                               </Text>
                             ) : null}
-                            {(isThreadWait || answers.length > 0 || relayed !== null ? [] : shownTags).map(
+                            {(isThreadWait || answers.length > 0 || relayed !== null || notice !== null ? [] : shownTags).map(
                               (tag, tagIndex) => {
                                 const tagKind = str(tag, 'kind');
                                 if (tagKind === 'userTag') {

@@ -4,13 +4,12 @@
  * and the Cloud Box start prompt. Moved from src/screens/SessionsScreen.tsx, which keeps the state and the handlers.
  */
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import SessionLinksSheet from '../../chat/native/SessionLinksSheet';
-import { openSessionTab } from '../../chat/native/sessionShell';
 import { ProjectPickerSheet } from '../../chat/native/composer/ProjectPickerSheet';
 import { cloudBoxRowMenu } from '../../cloudBoxes/rowMenu';
 import { runPhoneBoxStart, type PhoneBoxStart } from '../../cloudBoxes/phoneStartFlow';
@@ -24,6 +23,7 @@ import {
   removeProjectCommand,
 } from '../../commands/ghostexCli';
 import ActionSheet, { type ActionSheetItem } from '../../components/common/ActionSheet';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import type { Notice } from '../../components/common/NoticeToast';
 import DetailsSheet from '../../components/common/DetailsSheet';
 import LogsSheet from '../../components/common/LogsSheet';
@@ -52,6 +52,7 @@ import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
 import { ProgressCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
 import type { MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
+import { refreshProjectAutopilot } from '../../machines/projectAutopilot';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import type { RootStackParamList } from '../../navigation/types';
 import { closeAfterDoneOnIn } from '../../sessions/delayedActionsSwitch';
@@ -63,7 +64,11 @@ import { currentSidebarOrganization, takesProjectSessionOrder } from '../../sett
 import type { Appearance } from '../../theme/useAppearance';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
-import { moveChatToProject, moveToProjectChoicesNow } from './move-to-project';
+import {
+  getCachedCoordinatorDetails,
+  getCachedCoordinatorPlaybook,
+} from '../../coordinators/coordinatorCache';
+import { MoveToProjectSheet } from './MoveToProjectSheet';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
@@ -341,6 +346,14 @@ export function SessionsScreenOverlays({
     resolvePrimaryAgent,
   } = menus;
   const { tagFilters, tagLabel } = sortFilter;
+  // A project menu's Autopilot row needs its computer's answer, asked for each time one opens.
+  const autopilotMachine = overlay.kind === 'projectMenu' ? overlay.ctx.machine : null;
+  const autopilotMachineId = autopilotMachine?.id;
+  useEffect(() => {
+    if (autopilotMachine !== null) void refreshProjectAutopilot(autopilotMachine).catch(() => undefined);
+    // The record's identity changes with every list refresh; its id names the computer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autopilotMachineId]);
   // The New session sheet's rows, read while it is open: New Chat first, then the projects.
   const newSessionSheet =
     overlay.kind === 'newSessionProject'
@@ -402,31 +415,15 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
-      {/* Move to project: the chat's computer's own projects; a pick moves it there and opens it. */}
-      <ProjectPickerSheet
-        visible={overlay.kind === 'moveToProject'}
-        title="Move to project"
-        choices={overlay.kind === 'moveToProject' ? moveToProjectChoicesNow(overlay.ctx.machine.id) : []}
+      <MoveToProjectSheet
+        ctx={overlay.kind === 'moveToProject' ? overlay.ctx : null}
         onClose={() => setOverlay(NONE)}
-        onPick={(choice) => {
-          if (overlay.kind !== 'moveToProject') return;
-          const { machine, item } = overlay.ctx;
-          const target = choice.machines[0];
-          setOverlay(NONE);
-          if (target === undefined) return;
-          void moveChatToProject(
-            machine,
-            { projectId: item.session.projectId, sessionId: item.session.sessionId },
-            target.projectId,
-          )
-            .then((moved) => openSessionTab(machine, moved.sessionId, moved.projectId))
-            .catch((error: unknown) =>
-              setTransientStatus(error instanceof Error ? error.message : String(error), {
-                title: "Couldn't move the chat",
-                error: true,
-              }),
-            );
-        }}
+        onNotMoved={(error) =>
+          setTransientStatus(error instanceof Error ? error.message : String(error), {
+            title: "Couldn't move the chat",
+            error: true,
+          })
+        }
       />
 
       {overlay.kind === 'sessionLinks' ? (
@@ -841,8 +838,16 @@ export function SessionsScreenOverlays({
 
       {overlay.kind === 'coordinatorDetails' ? (
         <CoordinatorDetailsSheet
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}:${overlay.ctx.item.session.sessionId}:${overlay.mode}`}
           mode={overlay.mode}
-          load={() => loadCoordinatorDetails(overlay.ctx)}
+          knownTitle={sessionTitle(overlay.ctx.item.session)}
+          initialDetails={getCachedCoordinatorDetails(
+            overlay.ctx.machine.id,
+            overlay.ctx.item.session.projectId,
+            overlay.ctx.item.session.sessionId,
+          )}
+          computerName={machineName(overlay.ctx.machine)}
+          load={() => loadCoordinatorDetails(overlay.ctx, overlay.mode)}
           onSave={(edit) => saveCoordinatorDetails(overlay.ctx, edit)}
           onCancel={() => setOverlay(NONE)}
         />
@@ -850,6 +855,10 @@ export function SessionsScreenOverlays({
 
       {overlay.kind === 'coordinatorPlaybook' ? (
         <CoordinatorPlaybookSheet
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}`}
+          initialGuide={
+            getCachedCoordinatorPlaybook(overlay.ctx.machine.id, overlay.ctx.item.session.projectId)?.guide ?? null
+          }
           load={() => loadCoordinatorPlaybook(overlay.ctx)}
           computer={machineName(overlay.ctx.machine)}
           onClose={() => setOverlay(NONE)}
@@ -920,7 +929,9 @@ export function SessionsScreenOverlays({
               confirm: true,
               onPress: () => {
                 setOverlay(NONE);
-                void runSessionCommand(machine, removeProjectCommand(header.projectId));
+                void runSessionCommand(machine, removeProjectCommand(header.projectId), {
+                  optimisticChange: { kind: 'projectHide', projectId: header.projectId },
+                });
               },
             });
             return (
@@ -990,16 +1001,9 @@ export function SessionsScreenOverlays({
             navigation.navigate('MachineForm', { machineId });
           }}
           onLogs={(machineId) => setOverlay({ kind: 'logs', exportNow: machineId !== null })}
-          onDeviceChecks={() => {
+          onDevices={() => {
             setOverlay(NONE);
-            navigation.navigate('SettingsPage', {
-              page: 'connection',
-              focus: { section: '', target: { kind: 'header', label: 'Devices' }, at: Date.now() },
-            });
-          }}
-          onConnectionSettings={() => {
-            setOverlay(NONE);
-            navigation.navigate('SettingsPage', { page: 'connection' });
+            navigation.navigate('SettingsPage', { page: 'devices' });
           }}
         />
       ) : null}

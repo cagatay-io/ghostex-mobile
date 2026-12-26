@@ -45,14 +45,24 @@ export type SheetProps = {
    */
   subtitle?: string;
   children: ReactNode;
+  /**
+   * Sheets opened from this one whose `visible` this one's owner decides. Never put those in `children`.
+   *
+   * CDXC:SessionChat 2026-12-25 WHY: `children` freeze when the sheet starts to close, so a sheet in them that closes in
+   * the same update never hears it: it stayed up, held this one open (`AppModal.tsx`) and took no taps that did
+   * anything (the where pill's Move to Project on the iPhone). These are drawn live.
+   */
+  nested?: ReactNode;
   /** Fraction of the screen the panel may take. */
   maxHeight?: `${number}%`;
+  /** Painted behind the whole panel, under its title too (Catch up's theme picture). */
+  backdrop?: ReactNode;
   /** iOS: the sheet finished going away, so another view controller (a picker) can present. */
   onDismissed?: () => void;
 };
 
 export function Sheet(props: SheetProps) {
-  const { visible, onClose, onDismissed } = props;
+  const { visible, onClose, onDismissed, nested: nestedSheets } = props;
   const styles = useStyles();
   const P = useTranscriptTheme();
   const insets = useSafeAreaInsets();
@@ -65,7 +75,7 @@ export function Sheet(props: SheetProps) {
   // What the panel shows: the live props, then the last ones while it slides away.
   const lastProps = useRef(props);
   if (visible) lastProps.current = props;
-  const { title, onBack, accessory, subtitle, children, maxHeight = '80%' } = lastProps.current;
+  const { title, onBack, accessory, subtitle, children, backdrop, maxHeight = '80%' } = lastProps.current;
   const drag = useGrabberDrag(visible, onClose);
   return (
     <Modal
@@ -97,6 +107,11 @@ export function Sheet(props: SheetProps) {
             },
           ]}
         >
+          {backdrop !== undefined ? (
+            <View pointerEvents="none" style={styles.behind}>
+              {backdrop}
+            </View>
+          ) : null}
           <View testID="sheet-grabber" style={styles.grabberArea} {...drag.grabber}>
             <View style={styles.grabber} />
           </View>
@@ -125,6 +140,7 @@ export function Sheet(props: SheetProps) {
             </Text>
           ) : null}
           {children}
+          {nestedSheets}
         </Animated.View>
       </KeyboardAvoidingContainer>
       <AlertOutlet active={visible} />
@@ -141,6 +157,12 @@ const useStyles = themedStyles((P) => ({
     borderTopRightRadius: 18,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: P.menuBorder,
+  },
+  behind: {
+    ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    overflow: 'hidden',
   },
   // The strip that takes the drag: the grabber with the room above and below it.
   grabberArea: { paddingVertical: 8 },

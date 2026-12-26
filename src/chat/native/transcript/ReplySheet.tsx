@@ -124,6 +124,8 @@ export function ReplySheet({
   onReply,
   initialText = '',
   onChangeText,
+  sendOnly = false,
+  refuse,
   extras,
 }: {
   /** The Reply row's `quote` (Add to Chat's text); null closes the sheet. */
@@ -146,6 +148,10 @@ export function ReplySheet({
   initialText?: string;
   /** Every edit, so a work item Reply keeps its draft however the sheet closes. */
   onChangeText?: (text: string) => void;
+  /** Without Reply in chat box. */
+  sendOnly?: boolean;
+  /** Why these words can't be sent, shown in place of sending them; null when they can. */
+  refuse?: (words: string) => string | null;
   /** Voice and pictures, for a question's Reply. */
   extras?: ReplyExtras;
 }) {
@@ -424,7 +430,10 @@ export function ReplySheet({
         delayLongPress={400}
         onLongPress={() => showHoldHint(action)}
         onPress={() => {
-          if (!off && quote !== null) onReply(quote, withPictures(text, pictures), action);
+          if (off || quote === null) return;
+          const refused = refuse?.(text) ?? null;
+          if (refused !== null) setStatus({ text: refused, error: true });
+          else onReply(quote, withPictures(text, pictures), action);
         }}
         style={({ pressed }) => [
           styles.icon,
@@ -512,7 +521,7 @@ export function ReplySheet({
         {mentionVisible ? (
           <View style={styles.mentionPopup} accessibilityRole="menu" accessibilityLabel={mentionHeading}>
             <View style={styles.mentionHeaderRow}>
-              <Text style={styles.mentionHeading}>{mentionHeading.toUpperCase()}</Text>
+              <Text style={styles.mentionHeading}>{mentionHeading}</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close menu"
@@ -539,7 +548,7 @@ export function ReplySheet({
                 <Fragment key={`${index}:${str(row, 'label')}`}>
                   {str(row, 'section').length > 0 ? (
                     <Text style={styles.mentionSection} accessibilityRole="header">
-                      {maskMention(str(row, 'section')).toUpperCase()}
+                      {maskMention(str(row, 'section'))}
                     </Text>
                   ) : null}
                   <Pressable
@@ -629,7 +638,7 @@ export function ReplySheet({
           ) : null}
           {question !== undefined ? (
             <View style={styles.actions}>
-              {extras !== undefined ? answerButton('Reply in chat box', 'add') : null}
+              {extras !== undefined && !sendOnly ? answerButton('Reply in chat box', 'add') : null}
               {answerButton('Send answer', 'send')}
               {holdHint !== null ? (
                 <View
@@ -745,10 +754,10 @@ const useStyles = themedStyles((P) => ({
   holdHintLight: { backgroundColor: '#fefefe', borderColor: '#e5e5e5' },
   holdHintText: { color: P.foreground, fontSize: 13, lineHeight: 18 },
   disabled: { opacity: 0.5 },
-  primary: { backgroundColor: P.primaryFill },
-  primaryPressed: { backgroundColor: P.primaryFillPressed },
+  primary: { backgroundColor: P.mainButton },
+  primaryPressed: { backgroundColor: P.mainButtonPressed },
   buttonText: { color: P.foreground, fontSize: 14, fontWeight: '600' as const },
-  primaryText: { color: P.foreground },
+  primaryText: { color: P.mainButtonText },
   mentionPopup: {
     borderRadius: 12,
     borderWidth: 1,
@@ -764,12 +773,11 @@ const useStyles = themedStyles((P) => ({
     paddingTop: 6,
     paddingBottom: 2,
   },
-  mentionHeading: { color: P.muted, fontSize: 11, fontWeight: '600' as const, letterSpacing: 0.4 },
+  mentionHeading: { color: P.muted, fontSize: 11, fontWeight: '600' as const },
   mentionSection: {
     color: P.muted,
     fontSize: 11,
     fontWeight: '600' as const,
-    letterSpacing: 0.4,
     paddingHorizontal: 8,
     paddingTop: 6,
     paddingBottom: 2,

@@ -51,7 +51,8 @@ function looksLikeUi(text) {
   if (text.length < 2 || !/[A-Za-z]/.test(text)) return false;
   // An icon's path data, a rotation, or code quoted in a comment.
   if (/^M-?[\d.]+[ ,]?-?[\d.]+\s?[A-Za-z]/.test(text) || /^\d+deg$/.test(text) || /\w\[\w+\]/.test(text)) return false;
-  if (!/^[A-Z0-9(•+−…]/u.test(text)) return false;
+  // A sentence may start with what is filled in: "{names} didn't update".
+  if (!/^([A-Z0-9(•+−…]|\{\w+\} )/u.test(text)) return false;
   if (/^[A-Z0-9_]+$/.test(text) && /_/.test(text)) return false;
   if (/\/|\.svg$|\.png$|^https?:|\.json$|^#/.test(text)) return false;
   if (/^[A-Z][a-z]+[A-Z][A-Za-z]*$/.test(text)) return false;
@@ -71,7 +72,8 @@ function* sourceFiles(path) {
 }
 
 function extract() {
-  const found = new Set(LOWER_CASE_WORDS);
+  // The chat core's words the phone draws (src/i18n/coreText.ts) are in no phone source: they are listed.
+  const found = new Set([...LOWER_CASE_WORDS, ...JSON.parse(readFileSync(join(root, 'src/i18n/core-strings.json'), 'utf8'))]);
   for (const source of SOURCES) {
     for (const file of sourceFiles(source)) {
       const text = readFileSync(join(root, file), 'utf8');

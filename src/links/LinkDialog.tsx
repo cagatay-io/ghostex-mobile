@@ -22,6 +22,7 @@ import { useAppearance } from '../theme/useAppearance';
 import { useHoldAutoReload } from '../updates/reloadRestore';
 import { isKnownLinkIcon, LINK_ICON_CHOICES, LinkIcon, linkIconLabel } from './linkIcons';
 import { isComputerLink, normalizeLinkUrl } from './links';
+import { DialogButton, DialogButtonPair } from '../components/common/dialog/DialogParts';
 
 export type LinkDialogProps = {
   visible: boolean;
@@ -265,18 +266,10 @@ export default function LinkDialog({
                 </View>
               ) : null}
 
-              <View style={[styles.buttonRow, { marginTop: 12 }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelButtonPressed]}
-                  onPress={onCancel}
-                >
-                  <Text style={styles.cancelLabel}>{LinksCopy.cancelButton}</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" style={styles.confirmButton} onPress={submit}>
-                  <Text style={styles.confirmLabel}>{editing ? LinksCopy.saveButton : LinksCopy.addButton}</Text>
-                </Pressable>
-              </View>
+              <DialogButtonPair style={local.buttons}>
+                <DialogButton label={LinksCopy.cancelButton} kind="neutral" onPress={onCancel} />
+                <DialogButton label={editing ? LinksCopy.saveButton : LinksCopy.addButton} kind="primary" onPress={submit} />
+              </DialogButtonPair>
             </KeyboardAwareScrollView>
           </View>
         </View>
@@ -286,6 +279,7 @@ export default function LinkDialog({
 }
 
 const local = StyleSheet.create({
+  buttons: { marginTop: 12 },
   iconRow: {
     marginTop: 4,
     flexDirection: 'row',
