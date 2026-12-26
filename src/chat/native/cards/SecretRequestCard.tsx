@@ -1,13 +1,13 @@
 /**
  * The private secret request cards (`secretRequests` in the chat core's
  * document, `packages/gx-chat-core/src/extras/secret_requests.rs`): an agent asked for a
- * password, key or token with `ghostex secret request`. An open one is a ping of its own kind: its card stands first in
- * the Inbox's Pings (`SecretPing`, WorkCards.tsx) and in Catch up, and only what no Inbox row names (a secret of the
- * user's own, a closed card) stands above the composer. Port of desktop `secret_request.rs`.
+ * password, key or token with `ghostex secret request`. An open one is a row of its own
+ * kind in the Inbox's Pings, and its card (`SecretPing`) opens floating over the chat from it (InboxCatchUp.tsx); only
+ * what no Inbox row names (a secret of the user's own, a closed card) stands above the composer. Port of desktop `secret_request.rs`.
  *
- * The typed value lives only in this card's own state, in a secure field, until Save sends it
- * once with the `answerSecretRequest` action; it is never echoed through the core's document or
- * the composer draft. The field is cleared when its card closes.
+ * The typed value lives only in this chat's memory (`SecretDrafts`), in a secure field, until Save sends it once with
+ * the `answerSecretRequest` action; it is never stored, logged, or echoed through the core's document or the composer
+ * draft. Closing the floating card keeps it for the next time the card opens; it goes when the request closes.
  *
  * CDXC:Secrets 2026-12-05 DECISION (packages/gx-chat-core/src/extras/secret_requests.rs): the open card's Keep
  * button opens the core's `keepMenu` (No expiry, preselected; 1 week; 1 month) in the chat's menu sheet; the pick
@@ -16,7 +16,7 @@
 
 import { Masked } from '../../../broadcast/Masked';
 import { useBroadcastMode } from '../../../settingsSync/broadcastMode';
-import { createContext, useContext, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { createContext, type Dispatch, type ReactNode, type SetStateAction, useContext, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import type { UserAction } from '../../rust/actions';
@@ -36,8 +36,16 @@ import { useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { openWorkReply } from './workItemParts';
 import type { SecretField } from '../composer/dictationTarget';
 
+/** Whether the chat has an open (unanswered) secret request, its card on screen or not. */
+export function secretRequestOpen(document: ChatDocument | null): boolean {
+  return arr(document?.secretRequests)
+    .map(obj)
+    .some((card) => card !== null && isTrue(card, 'open'));
+}
+
 /**
- * Whether the chat has an open (unanswered) secret request card.
+ * Whether an open secret request's card is on screen, so typing may be meant for it. A request that is only a row of the
+ * Inbox takes no keyboard.
  *
  * CDXC:Secrets 2026-11-18 WHY:
  * #648: a secret typed into the card could end up in the chat box. Here the composer took the keyboard on its own
@@ -46,33 +54,53 @@ import type { SecretField } from '../composer/dictationTarget';
  * went on into the chat box. While a card is open those automatic moves are skipped (`NativeComposer.tsx`); the
  * composer still takes the keyboard when it is tapped.
  */
-export function secretRequestOpen(document: ChatDocument | null): boolean {
-  return arr(document?.secretRequests)
-    .map(obj)
-    .some((card) => card !== null && isTrue(card, 'open'));
+export function useSecretCardOnScreen(): boolean {
+  return (useContext(PasteContext)?.onScreen ?? 0) > 0;
 }
 
 // Scoped to one mounted chat. The stack itself only mounts once the
 // server request or local attachment card is visible.
 type PrivatePaste = { id: string; value: string; asText: (text: string) => void };
+/** What is typed and not saved yet, by request. In memory only. */
+type SecretDrafts = Map<string, { secret: string; name: string }>;
 const PasteContext = createContext<{
   paste: PrivatePaste | null;
   setPaste: (paste: PrivatePaste | null) => void;
+  drafts: SecretDrafts;
+  /** How many open cards are on screen. */
+  onScreen: number;
+  setOnScreen: Dispatch<SetStateAction<number>>;
 } | null>(null);
 
 export function PrivatePasteProvider({ children }: { children: ReactNode }) {
   const [paste, setPaste] = useState<PrivatePaste | null>(null);
-  return <PasteContext.Provider value={{paste, setPaste}}>{children}</PasteContext.Provider>;
+  const [onScreen, setOnScreen] = useState(0);
+  const [drafts] = useState<SecretDrafts>(() => new Map());
+  return (
+    <PasteContext.Provider value={{ paste, setPaste, drafts, onScreen, setOnScreen }}>{children}</PasteContext.Provider>
+  );
 }
 
 export function usePrivatePaste(chat: RustChat) {
   const context = useContext(PasteContext);
+  const requests = chat.state?.document?.secretRequests;
+  const drafts = context?.drafts;
+  // A request that closed while its card was shut (saved on the computer, timed out) takes what was typed with it.
+  useEffect(() => {
+    if (drafts === undefined || drafts.size === 0) return;
+    const open = new Set(arr(requests).map(obj).filter((card) => card !== null && isTrue(card, 'open')).map((card) => str(card, 'id')));
+    for (const id of [...drafts.keys()]) if (!open.has(id)) drafts.delete(id);
+  }, [drafts, requests]);
   return (value: string, asText: PrivatePaste['asText']) => {
     const card = arr(chat.state?.document?.secretRequests).map(obj)
       .find(row => row && isTrue(row, 'open') && !isTrue(row, 'busy'));
     const id = card ? str(card, 'id') : 'composer-secret';
     context?.setPaste({id, value, asText});
     if (!card) chat.dispatch({ type: 'answerSecretRequest', requestId: id, open: true });
+    // A request of an agent's shows as a row: its card opens for the paste.
+    const row = arr(obj(chat.state?.document?.workDock)?.rows).map(obj).find((entry) => secretOfRow(entry) === id);
+    const open = obj(obj(row?.notice)?.open);
+    if (open !== null) chat.dispatch(open as never);
   };
 }
 
@@ -158,7 +186,11 @@ function SecretRequestCard({
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
-  const [name, setName] = useState('');
+  const id = str(card, 'id');
+  const context = useContext(PasteContext);
+  const drafts = context?.drafts;
+  const setOnScreen = context?.setOnScreen;
+  const [name, setName] = useState(() => drafts?.get(id)?.name ?? '');
   const [visible, setVisible] = useState(false);
   // CDXC:ScreenshotMode 2026-12-22 WHY: main's eye button draws the typed secret as it is, so Broadcast mode keeps the
   // field hidden and takes the eye away; a secret shown before Broadcast mode came on is hidden at once.
@@ -166,11 +198,20 @@ function SecretRequestCard({
   const shown = visible && !broadcastMode;
   const [asText, setAsText] = useState<PrivatePaste['asText'] | null>(null);
   const attachment = isTrue(card, 'attachment');
-  const [secret, setSecret] = useState('');
+  const [secret, setSecret] = useState(() => drafts?.get(id)?.secret ?? '');
   const [keepMenuOpen, setKeepMenuOpen] = useState(false);
-  const id = str(card, 'id');
   const open = isTrue(card, 'open');
   const busy = isTrue(card, 'busy');
+  // Kept for the next time the card opens (user, 2026-12-26: a typed but unsent secret stays when the card is closed).
+  useEffect(() => {
+    if (!open || (secret.length === 0 && name.length === 0)) drafts?.delete(id);
+    else drafts?.set(id, { secret, name });
+  }, [drafts, id, open, secret, name]);
+  useEffect(() => {
+    if (!open || setOnScreen === undefined) return;
+    setOnScreen((count) => count + 1);
+    return () => setOnScreen((count) => count - 1);
+  }, [open, setOnScreen]);
   useEffect(() => {
     if (!paste) return;
     if (open && !busy) {

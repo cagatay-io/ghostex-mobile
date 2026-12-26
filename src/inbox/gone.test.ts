@@ -5,7 +5,6 @@
 
 import { SETTLES_MS, staysGone, takenAt, type Gone } from './gone';
 import { inboxInOrder, inboxItemKey, joinedInbox, pageKey, parseInbox, type Answered, type InboxList } from './list';
-import { EMPTY_DECK, settleDeck, type Deck } from '../screens/triage/deck';
 
 // The globals `bun test` gives a test file, typed here for `bunx tsc --noEmit` (the repo has no test types).
 type Matchers = { toBe(expected: unknown): void; toEqual(expected: unknown): void; toMatchObject(expected: unknown): void };
@@ -31,13 +30,10 @@ function inbox(rows: unknown[], answered: Answered = NONE): InboxList {
   const projects = parseInbox('m', { projects: [project] });
   return joinedInbox([{ machineId: 'm', name: 'Computer', online: true, projects, order: ['P1'] }], answered);
 }
-function deckOver(list: InboxList, deck: Deck = EMPTY_DECK): Deck {
-  const cards = inboxInOrder(list).map(({ project, item }) => ({
-    key: inboxItemKey(project.machineId, item),
-    asks: item.offer,
-  }));
-  return settleDeck(deck, cards, { loaded: true, known: true, returned: null });
-}
+const first = (list: InboxList): string | null => {
+  const entry = inboxInOrder(list)[0];
+  return entry === undefined ? null : inboxItemKey(entry.project.machineId, entry.item);
+};
 const gone = (offer: string | null): Gone => ({
   machineId: 'm',
   sessionId: 'G1',
@@ -49,27 +45,18 @@ const gone = (offer: string | null): Gone => ({
 describe('an answered item', () => {
   const rows = [page('a'), page('b'), row('c')];
 
-  test('leaves at once: the next card is in front and the count is one lower', () => {
-    const before = deckOver(inbox(rows));
+  test('leaves at once: the next one is first and the count is one lower', () => {
     const list = inbox(rows, { gone: { [pageKey('p-a')]: gone(null) }, notSent: {} });
-    expect(before.front).toBe('m:G1:a');
+    expect(first(inbox(rows))).toBe('m:G1:a');
     expect(list.count).toBe(2);
-    expect(deckOver(list, before).front).toBe('m:G1:b');
+    expect(first(list)).toBe('m:G1:b');
     expect([...list.answered]).toEqual(['m:G1']);
   });
 
-  test('the card in front stays when the list without the answered one comes', () => {
-    const away: Answered = { gone: { [pageKey('p-a')]: gone(null) }, notSent: {} };
-    const deck = deckOver(inbox(rows, away), deckOver(inbox(rows)));
-    expect(deckOver(inbox(rows.slice(1)), deck).front).toBe('m:G1:b');
-  });
-
-  test('is back with its line and reply when it was not sent, and the card in front stays', () => {
-    const deck = deckOver(inbox(rows, { gone: { [pageKey('p-a')]: gone(null) }, notSent: {} }), deckOver(inbox(rows)));
+  test('is back with its line and reply when it was not sent', () => {
     const list = inbox(rows, { gone: {}, notSent: { 'm:G1:a': { line: 'Not sent', unsent: 'My words' } } });
     expect(list.count).toBe(3);
     expect(list.shown[0]?.pings[0]).toMatchObject({ refused: 'Not sent', unsent: 'My words' });
-    expect(deckOver(list, deck).front).toBe('m:G1:b');
   });
 });
 

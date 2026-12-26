@@ -60,6 +60,8 @@ export type InboxItem = {
   /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
   count: string;
   title: string;
+  /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
+  notice: string;
   /** The name of the chat it is in. */
   chat: string;
   /** "To-do from Checkout": what it is and who asks. */
@@ -263,6 +265,7 @@ function itemOf(row: Fields): InboxItem {
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
     count: text(row.count),
     title: text(row.title),
+    notice: text(row.notice),
     chat: text(row.chat),
     from: text(row.from),
     at: typeof row.at === 'number' ? row.at : null,
@@ -456,8 +459,7 @@ export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
   inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
 
 /**
- * What the card above the Sessions screen's bottom bar goes through, in the main Catch up's order (`run.ts`): what an
- * agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
+ * What the line above the Sessions screen's bottom bar counts, in the main Catch up's order (`run.ts`): what an agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
  * and the suggestions last. What is finished is not in it: it has a Catch up of its own.
  */
 export function inboxInOrder(inbox: InboxList): InboxEntry[] {

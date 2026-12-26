@@ -326,6 +326,7 @@ export async function startSshPairing(
         platform: pairingPlatform(),
         deviceKey: { algorithm: DEVICE_KEY_ALGORITHM, publicKey: devicePublicKey },
         supportsPin: true,
+        supportsFullPin: true,
       };
       // Approving the pairing also lets this phone approve the computer's requests with Face ID.
       const approverPublicKey = hasApproverKey() ? await approverKeyPublic().catch(() => null) : null;
@@ -364,7 +365,7 @@ export async function startSshPairing(
         put({ machineId: machine.id, computer, phase: 'failed', words: [], message: SshPairingCopy.mismatch, easyConnect });
         return;
       }
-      const pin = theirPin !== undefined ? expectedPin : undefined;
+      const pin = theirPin;
       const named = typeof result.computerName === 'string' ? result.computerName.trim() : '';
       computer = computerName(machine.id, named);
       const expiresAtMs = Math.min(

@@ -76,6 +76,8 @@ export const PhoneOnAllCopy = localized({
   waitTitle: (name: string) => named(t('Approve this phone on {name}'), name),
   waitBody: (name: string) =>
     named(t('Ghostex on {name} asks if this phone can use all your computers. If it shows this PIN, choose Approve there.'), name),
+  /** Before an app has the PIN. */
+  openBody: 'Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.',
   hide: 'Hide',
   section: 'This phone',
   all: 'Use all your computers',
@@ -84,6 +86,7 @@ export const PhoneOnAllCopy = localized({
   wasOut: 'This phone was taken out',
   ask: 'Use all',
   waits: (name: string) => named(t('Press Approve in Ghostex on {name} if it shows this PIN.'), name),
+  opens: 'Open Ghostex on one of your computers to see the PIN.',
   waitsHere: (name: string) => named(t('Waits for your approval in Ghostex on {name}'), name),
   approved: 'This phone can use all your computers.',
   unchanged: "This phone can't use your other computers yet.",

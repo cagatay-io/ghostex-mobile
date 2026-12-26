@@ -16,7 +16,6 @@ export {
   PageSheet,
   type InlinePage,
   type PagePlace,
-  type PageStagePlace,
   type PageSheetProps,
 } from './PageSheet';
 export { ResourceSheet } from './ResourceSheet';

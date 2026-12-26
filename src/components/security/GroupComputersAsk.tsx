@@ -35,18 +35,19 @@ export default function GroupComputersAsk() {
   if (machine === undefined) return null;
   const name = machineName(machine);
   if (ask !== null) {
+    const at = ask.app === '' ? name : ask.app;
     const hide = (): void => setHidden(ask.since);
     return (
       <ConfirmDialog
         visible={due === ask.since && hidden !== ask.since}
-        title={copy.waitTitle(name)}
-        body={copy.waitBody(name)}
+        title={ask.pin === null ? copy.offerTitle : copy.waitTitle(at)}
+        body={ask.pin === null ? copy.openBody : copy.waitBody(at)}
         confirmLabel={copy.hide}
         cancelLabel={null}
         onConfirm={hide}
         onCancel={hide}
       >
-        <PairingCode pin={ask.pin} size="card" testID="group-computers-pin" />
+        {ask.pin === null ? null : <PairingCode pin={ask.pin} size="card" testID="group-computers-pin" />}
       </ConfirmDialog>
     );
   }

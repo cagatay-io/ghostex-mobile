@@ -1818,7 +1818,7 @@ export function useSessionsScreenMenus({
         },
       });
     }
-    // The way to the Inbox while nothing waits and no card stands above the bottom bar (triage/TriageDock.tsx).
+    // The way to the Inbox itself; the line above the bottom bar goes to Catch up (triage/InboxLine.tsx).
     if (currentInbox().loaded) {
       items.push({
         kind: 'item',

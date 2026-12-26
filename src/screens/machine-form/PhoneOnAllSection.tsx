@@ -66,9 +66,9 @@ export default function PhoneOnAllSection({
         'all',
         true,
         copy.all,
-        ask === null ? copy.waitsHere(name) : copy.waits(name),
+        ask === null ? copy.waitsHere(name) : ask.pin === null ? copy.opens : copy.waits(ask.app === '' ? name : ask.app),
         <SetupButton small label={MeshCopy.cancel} busy={busy} disabled={busy} onPress={onCancel} />,
-        ask === null ? null : <PairingCode pin={ask.pin} size="small" />,
+        ask === null || ask.pin === null ? null : <PairingCode pin={ask.pin} size="small" />,
       );
     }
     return row(

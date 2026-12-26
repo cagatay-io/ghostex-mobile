@@ -1,6 +1,6 @@
 /**
  * The code two devices show while one asks the other to let it in: every character in a box of its own, all the same
- * width, in groups of four. Every place on the phone that shows a PIN uses this one.
+ * width, six of them in two groups. Every place on the phone that shows a PIN uses this one.
  *
  * CDXC:RemotePairing 2026-12-26 DECISION:
  * User: "we should never use these words we should show a code instead people are confused by these words thingy … we use
@@ -27,8 +27,9 @@ const SIZES = {
   card: { width: 44, height: 50, gap: 8, groupGap: 10, font: 24, line: 30, radius: 10, word: 18 },
   small: { width: 26, height: 30, gap: 4, groupGap: 6, font: 16, line: 20, radius: 6, word: 15 },
 } as const;
+/** Six big boxes side by side on a narrow phone. */
+const SIX = { ...SIZES.big, width: 48, height: 58, gap: 7, groupGap: 10, font: 28, line: 34 };
 
-const GROUP = 4;
 /** The boxes keep their size with large system text; the character may grow this much inside. */
 const MAX_FONT_SCALE = 1.2;
 
@@ -46,8 +47,9 @@ export default function PairingCode({
 }) {
   const appearance = useAppearance();
   const hidden = useBroadcastMode();
-  const styles = useMemo(() => createStyles(appearance, size), [appearance, size]);
   const characters = Array.from((pin ?? '').trim().toUpperCase());
+  const group = characters.length > 4 ? 3 : 4;
+  const styles = useMemo(() => createStyles(appearance, size, group === 3), [appearance, size, group]);
   if (characters.length > 0) {
     return (
       <View
@@ -58,7 +60,7 @@ export default function PairingCode({
         testID={testID}
       >
         {characters.map((character, index) => (
-          <View key={index} style={[styles.box, index > 0 && index % GROUP === 0 ? styles.nextGroup : null]}>
+          <View key={index} style={[styles.box, index > 0 && index % group === 0 ? styles.nextGroup : null]}>
             <Text style={styles.character} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {hidden ? '•' : character}
             </Text>
@@ -85,8 +87,8 @@ export default function PairingCode({
   );
 }
 
-function createStyles(appearance: Appearance, size: PairingCodeSize) {
-  const look = SIZES[size];
+function createStyles(appearance: Appearance, size: PairingCodeSize, six: boolean) {
+  const look = six && size === 'big' ? SIX : SIZES[size];
   const start = size === 'small' ? 'flex-start' : 'center';
   return StyleSheet.create({
     code: { flexDirection: 'row', justifyContent: start, gap: look.gap, marginVertical: size === 'big' ? 0 : 4 },

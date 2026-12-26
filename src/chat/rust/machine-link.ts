@@ -842,6 +842,13 @@ class ChatMachineLink {
     if (this.state.kind !== 'probing') this.state = { kind: 'unknown' };
   }
 
+  /** The route by a handshake that starts now: one still running may be with what the phone had there before. */
+  async newRoute(): Promise<ChatRoute> {
+    if (this.state.kind === 'probing') await this.state.done;
+    this.forgetRoute();
+    return this.route();
+  }
+
   /** Forgets the endpoint so the next request or reconnect asks the computer again. */
   private recheck(): void {
     if (this.state.kind === 'socket') this.state = { kind: 'unknown' };
