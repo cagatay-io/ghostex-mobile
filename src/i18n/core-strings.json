@@ -123,5 +123,14 @@
  "You stopped this chat at its usage limit. Write to the chat again to send this.",
  "Your message is typed in the agent's input box but wasn't sent. Send it from Terminal view.",
  "{computer} was offline for a day.",
- "{count} messages are already waiting. Wait for some to go out, or remove one."
+ "{count} messages are already waiting. Wait for some to go out, or remove one.",
+ "Save time",
+ "Bug",
+ "Risk",
+ "Save usage",
+ "Clean up",
+ "Idea",
+ "Dismiss",
+ "Later",
+ "Do it"
 ]
