@@ -45,6 +45,7 @@ import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { permissionMark } from './permissionMark';
+import { ApprovalCommand } from './ApprovalCommand';
 import {
   StatusActionButton,
   StatusAvailabilityPill,
@@ -606,6 +607,8 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
       )}
       <GoneNotice gone={obj(ask.gone)} dispatch={dispatch} />
       <RowContent row={row} dispatch={dispatch} />
+      {/* What this chat's own approval allows. A thread's says it in its own card below. */}
+      {approval === null && isTrue(row, 'commandLines') ? <ApprovalCommand row={row} inCard /> : null}
       {approval !== null ? (
         <>
           <RelayedAsk card={approval} />
