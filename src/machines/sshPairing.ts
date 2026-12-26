@@ -51,6 +51,8 @@ import { forgetEasyConnectRoute, hasEasyConnectRoute, saveEasyConnectRoute } fro
 import { DEVICE_KEY_ALGORITHM, deviceKeyPublic, deviceKeySign, hasDeviceKey } from './deviceKey';
 import { pairingDeviceName } from './pairing';
 import { matchPin, matchWords, pairingStatusPayload, samePin, sameWords } from './pairingWords';
+import { awaitDeviceToken } from './deviceToken';
+import { groupEntries } from './groupEntries';
 import { notePhonePaired } from './phonePaired';
 import { machineDisplayLabel, useMachinesStore } from './store';
 
@@ -495,11 +497,19 @@ export function pairedOverSsh(machineId: string): boolean {
  * The computer refused this phone's device token (it was removed there, or its pairing was
  * denied later): drop it, so the next handshake falls back to the token file, at agent level.
  * Only for an SSH machine, whose token file is the way back; an Easy Connect phone pairs again.
+ * A computer that came with another one (`groupComputers.ts`) has no sign-in of the person's own to
+ * go back to: the phone uses it again once it is let in again.
  */
 export async function dropRevokedSshDeviceToken(machine: MachineConnectionTarget, refusedToken: string): Promise<boolean> {
   if (!signsInOverSsh(machine)) return false;
   const stored = await getDeviceApiToken(machine.id);
   if (!stored || stored !== refusedToken) return false;
+  const { deviceId } = useMachinesStore.getState().machines.find((entry) => entry.id === machine.id) ?? {};
+  const came = [...(await groupEntries()).values()].some((entry) => entry.machineId === machine.id);
+  if (came && deviceId) {
+    await awaitDeviceToken(machine.id, deviceId);
+    return true;
+  }
   await Promise.all([setDeviceApiToken(machine.id, ''), setDeviceTokenExpiresAt(machine.id, '')]);
   useMachinesStore.getState().setMachineDeviceId(machine.id, undefined);
   // Removing the phone on the computer ended its Easy Connect route with it.
