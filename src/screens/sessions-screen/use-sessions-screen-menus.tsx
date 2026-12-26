@@ -253,7 +253,8 @@ export function createdButNotStartedSessionId(reason: string): string | null {
 }
 
 export type SessionsScreenMenusDeps = {
-  entries: DrawerBlock[];
+  /** The Project list's blocks, built when asked for while the Unified list shows. */
+  entriesOf: () => DrawerBlock[];
   collapse: {
     collapseAllProjects: (machineId: string) => void;
     expandAllProjects: (machineId: string, projectKeys: string[], collectionIds: string[]) => void;
@@ -350,7 +351,7 @@ export type SessionsScreenMenusDeps = {
 };
 
 export function useSessionsScreenMenus({
-  entries,
+  entriesOf,
   collapse,
   lastActionByProject,
   navigation,
@@ -476,6 +477,7 @@ export function useSessionsScreenMenus({
    * rows inside a collapsed section are not drawn, so they are not below anything.
    */
   const sessionsBelow = (ctx: SessionContext): GhostexSession[] => {
+    const entries = entriesOf();
     for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
       const block = entries[blockIndex];
       if (block.machineId !== ctx.machine.id) continue;
@@ -526,6 +528,7 @@ export function useSessionsScreenMenus({
       sessionId: session.sessionId,
       sidebarOrder: session.sidebarOrder,
     });
+    const entries = entriesOf();
     for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
       const block = entries[blockIndex];
       if (block.machineId !== ctx.machine.id) continue;
@@ -1144,7 +1147,7 @@ export function useSessionsScreenMenus({
   /** Where the project sits among its computer's drawn projects, for Move Project Up and Down. */
   const projectOrderOf = (ctx: ProjectContext) => {
     const orderedHeaders: ProjectHeaderItem[] = [];
-    for (const block of entries) {
+    for (const block of entriesOf()) {
       if (block.machineId !== ctx.machine.id) continue;
       if (block.kind === 'project') orderedHeaders.push(block.card.header);
       else if (block.kind === 'collection') {
