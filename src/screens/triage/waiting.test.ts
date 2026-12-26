@@ -1,6 +1,5 @@
 /**
- * Run with `bun test src/screens/triage/waiting.test.ts`: where the card of "Waiting for you" stands on every phone
- * (`deck.test.ts` has which card is in front). Expected places are written out from the rule.
+ * Run with `bun test src/screens/triage/waiting.test.ts`: where the Inbox line stands on every phone. Expected places are written out from the rule.
  */
 
 import { cardPlace, foldInSection } from './layout';

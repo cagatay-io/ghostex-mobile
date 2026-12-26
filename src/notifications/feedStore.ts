@@ -53,7 +53,7 @@ import {
   sessionDeepLink,
 } from '../app/deepLinkHandler';
 import { openDeepLink, personNavigations, setSessionOpenedMarker, tapOpens } from '../app/deepLinks';
-import { chatMachineLink } from '../chat/rust/machine-link';
+import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { hasQuestion } from '../contract/mobileSummary';
 import { useInventoryStore } from '../inventory/store';
 import { enabledMachines, machineDisplayLabel, useMachinesStore, type MachineRecord } from '../machines/store';
@@ -1701,4 +1701,9 @@ export function initAttentionNotifications(): void {
     void refreshNotificationPermission();
   });
   source.start();
+  // As the app opens, the first read can meet a link that is not up yet. The next one would be half a minute away, and
+  // until then the computer counts as out of reach and its Inbox stays unread.
+  onChatLinkHandshake(({ id }) => {
+    if (feedMachines().some((machine) => machine.id === id)) void source.refresh(id);
+  });
 }

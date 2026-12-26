@@ -46,14 +46,14 @@ export const UNDO_MS = NOTICE_WITH_BUTTON_MS;
 type InboxState = {
   /** Per computer, its last answer. A computer that cannot be reached keeps it; one without an Inbox has none. */
   projects: Record<string, readonly InboxProject[]>;
+  /** The computers that answered that they have no Inbox. */
+  without: Readonly<Record<string, true>>;
   /** What was just answered here, which leaves the list on the tap (`gone.ts`), and what did not go through. */
   gone: Answered['gone'];
   notSent: Answered['notSent'];
-  /** The item an Undo just brought back. */
-  returned: string | null;
 };
 
-export const useInboxStore = create<InboxState>()(() => ({ projects: {}, gone: {}, notSent: {}, returned: null }));
+export const useInboxStore = create<InboxState>()(() => ({ projects: {}, without: {}, gone: {}, notSent: {} }));
 
 /** Answers come back out of order: only one asked for after the last one kept is kept. */
 let calls = 0;
@@ -89,6 +89,7 @@ function keep(machineId: string, read: Read, projects: readonly InboxProject[] |
   kept.set(machineId, read.call);
   useInboxStore.setState((state) => {
     const { [machineId]: _, ...others } = state.projects;
+    const { [machineId]: __, ...without } = state.without;
     const rows = rowsByKey(projects ?? []);
     const gone = Object.fromEntries(
       Object.entries(state.gone).filter(([key, of]) => of.machineId !== machineId || staysGone(of, rows.get(key), read)),
@@ -97,7 +98,9 @@ function keep(machineId: string, read: Read, projects: readonly InboxProject[] |
     const notSent = Object.fromEntries(
       Object.entries(state.notSent).filter(([key]) => !key.startsWith(`${machineId}:`) || rows.has(key)),
     );
-    return { projects: projects === null ? others : { ...others, [machineId]: projects }, gone, notSent };
+    return projects === null
+      ? { projects: others, without: { ...without, [machineId]: true }, gone, notSent }
+      : { projects: { ...others, [machineId]: projects }, without, gone, notSent };
   });
 }
 
@@ -217,7 +220,6 @@ export function leaves(key: string, gone: Gone): void {
   useInboxStore.setState((state) => ({
     gone: { ...state.gone, [key]: gone },
     notSent: without(state.notSent, key),
-    returned: null,
   }));
 }
 
@@ -400,7 +402,6 @@ export async function takeBackInboxAnswer(
   const key = keyOf(machineId, item);
   takenBack.add(answerId);
   comesBack(key);
-  useInboxStore.setState({ returned: key });
   const answer = await keepChanging(machineId, { op: 'undo', answerId }, () => true);
   if (answer.ok) return;
   void refreshInbox(machineId);
@@ -417,7 +418,6 @@ export async function restoreInboxItem(
   if (answerId !== null) takenBack.add(answerId);
   comesBack(key);
   if (item.page !== null) comesBack(pageKey(item.page.id));
-  useInboxStore.setState({ returned: key });
   if (answerId !== null && (await keepChanging(machineId, { op: 'undo', answerId }, () => true)).ok) return true;
   const { sessionId } = item;
   const answer = await keepChanging(machineId, { op: 'restore', projectId, sessionId, item: item.id }, () => true);
