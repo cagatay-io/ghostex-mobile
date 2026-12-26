@@ -29,7 +29,7 @@ import { readEasyConnectAddresses, type EasyConnectAddress } from './easyConnect
 import { saveEasyConnectAddresses } from './easyConnectDial';
 import { fallbackChoice, saveEasyConnectRoute } from './easyConnectRoute';
 import { groupEntries, saveGroupEntries, type GroupEntry } from './groupEntries';
-import { endOpenTry, goOn } from './groupTry';
+import { endOpenTry, goOn, restsUntil } from './groupTry';
 import { runMachineWrites } from './machineWrites';
 import { cardSshKey, phoneCard, phoneCardPin } from './phoneCard';
 import { onPhonePaired } from './phonePaired';
@@ -286,6 +286,7 @@ async function followNow(source: MachineConnectionTarget, view: GroupView): Prom
       if (own === undefined) await add(source, computer, false);
       else await takeOver(own, computer);
     }
+    if (known !== undefined) afterRest(source.id, known);
     const told = entries.get(serverId);
     if (told !== undefined && !told.toldBy.includes(view.serverId)) told.toldBy.push(view.serverId);
   }
@@ -370,6 +371,28 @@ async function checkNow(machine: MachineConnectionTarget): Promise<GroupView | n
   if (waits) again(machine.id);
   else stopTimer(machine.id);
   return view;
+}
+
+/** Computers whose try rests, with the one that named them last. */
+const resting = new Map<string, { source: string; until: number; timer: ReturnType<typeof setTimeout> }>();
+
+/** Has `source` asked once more by itself when the rest of the computer `id` is over: nothing else may do it. */
+function afterRest(source: string, id: string): void {
+  clearTimeout(resting.get(id)?.timer);
+  resting.delete(id);
+  const until = restsUntil(id);
+  if (until === undefined) return;
+  resting.set(id, { source, until, timer: setTimeout(() => restOver(id), until - Date.now() + 1000) });
+}
+
+function restOver(id: string): void {
+  const rest = resting.get(id);
+  // Not in the background: it is done when the app comes back.
+  if (rest === undefined || rest.until > Date.now() || AppState.currentState !== 'active') return;
+  resting.delete(id);
+  clearTimeout(rest.timer);
+  const source = saved(rest.source);
+  if (saved(id) !== undefined && source !== undefined && source.disabled !== true) void checkGroup(source);
 }
 
 /** Checks again in a moment, for as long as an ask can wait. */
@@ -490,9 +513,18 @@ export function installGroupComputers(): void {
       useGroupComputers.setState({ offer: target.id });
     })().catch(() => undefined);
   });
+  // One that left this phone needs no check.
+  useMachinesStore.subscribe(() => {
+    for (const [id, { source, timer }] of resting) {
+      if (saved(id) !== undefined && saved(source) !== undefined) continue;
+      clearTimeout(timer);
+      resting.delete(id);
+    }
+  });
   // Computers that came or went meanwhile.
   AppState.addEventListener('change', (state) => {
     if (state !== 'active') return;
+    for (const id of [...resting.keys()]) restOver(id);
     for (const [machineId, at] of checkedAt) {
       const machine = saved(machineId);
       if (machine === undefined) checkedAt.delete(machineId);

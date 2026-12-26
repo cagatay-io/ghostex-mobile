@@ -40,6 +40,14 @@ type Address = { host: string; port: number };
 const AGAIN_MS = 5 * 60 * 1000;
 /** When each try failed. */
 const failed = new Map<string, number>();
+/** By computer, until when what failed there isn't tried. */
+const rests = new Map<string, number>();
+
+/** Until when the last try with the computer `id` rests, if it does. */
+export const restsUntil = (id: string): number | undefined => {
+  const until = rests.get(id);
+  return until !== undefined && until > Date.now() ? until : undefined;
+};
 
 /** What the phone had for a computer; only what the try changes. */
 type Before = {
@@ -182,7 +190,12 @@ export async function goOn(
   } catch {
     // It didn't answer, or something couldn't be written.
   }
-  if (!given) failed.set(what, Date.now());
+  if (given) {
+    rests.delete(id);
+  } else {
+    failed.set(what, Date.now());
+    rests.set(id, Date.now() + AGAIN_MS);
+  }
   await endTry(id, given);
   return given;
 }
