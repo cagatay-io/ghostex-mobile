@@ -1729,6 +1729,8 @@ export function NativeComposer({
                       projectName: pendingTarget.label,
                       busy: pendingMoveInFlight,
                       status: null,
+                      // The repos are the current project's.
+                      repos: null,
                       where:
                         targetTray !== null && targetTray.worktreeName !== null && targetWhere !== 'newWorktree'
                           ? { ...wherePart('folder'), label: targetTray.worktreeName, glyph: 'stack' }

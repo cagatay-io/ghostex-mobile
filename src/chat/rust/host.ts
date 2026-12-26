@@ -890,6 +890,7 @@ export class RustChatHost {
 
   /** One user gesture, as desktop's view sends it. */
   dispatch(action: UserAction): void {
+    if (action.type === 'setDraftWorktree') this.composer.startIn(null);
     this.actedAt = Date.now();
     // The core's own command, which `UserAction` does not list.
     const { type, op } = action as { type: string; op?: unknown };
@@ -1125,6 +1126,7 @@ export class RustChatHost {
   private draftRead = false;
 
   private async sendHeld(build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    if (options?.worktree) this.composer.startIn(options.worktree);
     const ended = () => this.disposed || this.state.status === 'failed';
     const held = () => this.composer.heldText() ?? '';
     const waits = () =>
