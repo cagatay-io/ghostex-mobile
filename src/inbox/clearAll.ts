@@ -27,6 +27,13 @@ const suggested = (projects: readonly InboxProject[]): InboxEntry[] =>
 const removable = (projects: readonly InboxProject[]): InboxEntry[] =>
   entriesIn(projects, (project) => project.pings.filter((item) => item.removable));
 
+/**
+ * CDXC:Inbox 2026-12-26 DECISION: User, of the "Clear all" button on a Finished line: "dismiss all/clear all has to be
+ * under 3 dots not shown directly even in inbox / or in some cases it can be just 2 checkmarks button icon but have to
+ * have undo if i click it by mistake". No heading has a button in words that takes all of its rows: Finished has two
+ * check marks, the others have theirs in the ⋯, in the chat's Inbox too. Supersedes the same day's buttons in words.
+ * SEE-ALSO: `clear_button` in the main repo's apps/desktop/src/app/native_inbox/parts.rs.
+ */
 export const canClearFinished = (projects: readonly InboxProject[]): boolean => finishedIn(projects).length > 0;
 
 /** Everything finished is seen: it leaves the Inbox on every device. */
@@ -48,7 +55,7 @@ function approveAll(projects: readonly InboxProject[]): void {
   });
 }
 
-export function dismissSuggestions(projects: readonly InboxProject[]): void {
+function dismissSuggestions(projects: readonly InboxProject[]): void {
   const going = suggested(projects);
   takeMany(going, {
     command: (item) => item.read,
@@ -69,6 +76,13 @@ export function removeAnswers(going: readonly InboxEntry[]): void {
       return answer.ok ? { ok: true, message: '' } : { ok: false, message: answer.message };
     },
   });
+}
+
+/** The ⋯ of Suggestions, which are every project's. */
+export function suggestionActions(projects: readonly InboxProject[]): SectionAction[] {
+  if (suggested(projects).length === 0) return [];
+  const run = (): void => dismissSuggestions(projects);
+  return [{ key: 'dismiss-suggestions', label: InboxCopy.dismissSuggestions, icon: 'x', run }];
 }
 
 async function readAllPings(projects: readonly InboxProject[]): Promise<void> {

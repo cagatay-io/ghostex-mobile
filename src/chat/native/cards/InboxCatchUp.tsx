@@ -33,7 +33,8 @@ import { Animated, PanResponder, Platform, Pressable, ScrollView, Text, useWindo
 
 import type { ChatDocument } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
-import { ChatButton } from './primitives';
+import { InboxCopy } from '../../../copy';
+import { ClearButton } from './InboxPings';
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -163,8 +164,7 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
     else open();
   };
   const [size, setSize] = useState<SheetSize | null>(null);
-  const page = obj(obj(obj(value?.card)?.open)?.page);
-  const pageReadAll = value !== null && phase === 'status' && page !== null ? readAllOf(value) : null;
+  const clearAll = value !== null && phase === 'status' ? clearAllOf(value) : null;
   return (
     <Sheet
       visible={visible}
@@ -178,12 +178,11 @@ export function CatchUpSheet({ value, chat }: { value: JsonRecord | null; chat: 
       title={str(value, 'title') || 'Catch up'}
       subtitle={str(value, 'counts')}
       accessory={
-        // A page's card fills the sheet, so its button is up here instead of under it.
-        pageReadAll !== null ? (
-          <ChatButton
-            label={str(pageReadAll, 'label')}
-            icon="checks"
-            onPress={() => dispatch(pageReadAll.command as never)}
+        clearAll !== null ? (
+          <ClearButton
+            label={InboxCopy.clearAll}
+            testID="inbox-catch-up-clear"
+            onPress={() => dispatch(clearAll as never)}
           />
         ) : undefined
       }
@@ -641,16 +640,13 @@ function itemsLeft(value: JsonRecord): number {
     .filter((item) => str(obj(item), 'state') === 'left').length;
 }
 
-/** The desktop's double check over its list's section this status is in, which the phone does not draw. */
-function readAllOf(value: JsonRecord): JsonRecord | null {
-  const review = obj(obj(value.card)?.review) !== null;
-  return (
-    arr(obj(value.listView)?.sections)
-      .map(obj)
-      .filter((section) => (str(section, 'id') === 'review') === review)
-      .map((section) => obj(section?.readAll))
-      .find((found) => obj(found?.command) !== null) ?? null
-  );
+/** What clears everything finished, while the run is at a finished item. Approve all is only in the Inbox's Review ⋯. */
+function clearAllOf(value: JsonRecord): JsonRecord | null {
+  if (obj(obj(value.card)?.review) !== null) return null;
+  const finished = arr(obj(value.listView)?.sections)
+    .map(obj)
+    .find((section) => str(section, 'id') === 'finished');
+  return obj(obj(finished?.readAll)?.command);
 }
 
 /** A status that is not a page: who sent it and when, its title and text; swipe right to read, left for later. */
@@ -659,7 +655,6 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
   const card = obj(value.card) ?? {};
   const read = obj(card.read);
   const later = obj(card.later);
-  const readAll = readAllOf(value);
   const tx = useRef(new Animated.Value(0)).current;
   const actions = useRef({ read, later });
   actions.current = { read, later };
@@ -709,11 +704,6 @@ function StatusCard({ value, dispatch }: { value: JsonRecord; dispatch: Dispatch
         </DeckCard>
       </Animated.View>
       <Text style={styles.hint}>{str(card, 'hint')}</Text>
-      {readAll !== null ? (
-        <View style={styles.readAll}>
-          <FilledButton icon="checks" label={str(readAll, 'label')} onPress={() => dispatch(readAll.command as never)} />
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -932,7 +922,6 @@ const useStyles = themedStyles((P) => ({
     backgroundColor: P.ink(0.04),
   },
   whyText: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.prose },
-  readAll: { flexDirection: 'row', justifyContent: 'center', marginTop: 12 },
   askTitle: { fontSize: 18, lineHeight: 25, fontWeight: '600', color: P.foreground },
   progress: { flexDirection: 'row', gap: 4 },
   segment: { flex: 1, height: 3, borderRadius: 2 },

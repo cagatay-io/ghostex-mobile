@@ -4,7 +4,7 @@
  * (a page, or a to-do's checkbox), its title, when it was sent and a small Seen check at its end
  * (no swipe). Its header folds it (the core keeps the fold); a tap opens the page, which moves it
  * to Recent, or a to-do style status in the dock's sheet with Seen in place of Done; "N more" shows
- * the rest in place; Mark all read clears them all with the Inbox's Undo toast. The phone only
+ * the rest in place; its header clears them all with the Inbox's Undo toast. The phone only
  * lays out what the core gives; an older core sends no `statuses` (or no `seen`) and draws less.
  *
  * CDXC:Coordinators 2026-12-06 SEE-ALSO: the user's decision lives in the main repo's
@@ -24,7 +24,7 @@ import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { workActions } from './workActions';
-import { DOCK_HEADER_PAD_R, DockHeaderEnd, SectionButton } from './InboxPings';
+import { ClearButton, DOCK_HEADER_PAD_R, DockHeaderEnd, HeaderMenu, HeaderMore } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { SESSION_REPLY_ROW, useReplyDraft, type ReplyDraftScope } from './replyDrafts';
 import type { MenuRow } from '../composer/MenuSheet';
@@ -139,7 +139,7 @@ export function StatusCount({ count, named }: { count: number; named: boolean })
 }
 
 /**
- * The section: its header (page mark, "Statuses", count, a ⋯ with Mark all read while open, chevron), then
+ * The section: its header (its name, count, two check marks on Finished or a ⋯ on the others, chevron), then
  * while open its rows and "N more". `onShow` opens a to-do style status in the dock's sheet.
  */
 export function StatusesSection({
@@ -167,6 +167,7 @@ export function StatusesSection({
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
   const [menuRow, setMenuRow] = useState<JsonRecord | null>(null);
+  const [menu, setMenu] = useState(false);
   const afterMenuDismiss = useRef<(() => void) | null>(null);
   useDropWaitingReply(afterMenuDismiss);
   const open = openOverride ?? !isTrue(value, 'folded');
@@ -174,6 +175,7 @@ export function StatusesSection({
   // Finished's rows take its count's green (user: "color icons under finished with green pls").
   const finished = str(value, 'id') === 'finished';
   const review = str(value, 'id') === 'review';
+  const label = str(value, 'label') || 'Statuses';
   const toggle = obj(value.toggle);
   const markAll = obj(value.markAllRead);
   const markAllCommand = obj(markAll?.command);
@@ -198,13 +200,13 @@ export function StatusesSection({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${str(value, 'label') || 'Statuses'}, ${str(value, 'countLabel')}`}
+        accessibilityLabel={`${label}, ${str(value, 'countLabel')}`}
         accessibilityState={{ expanded: open }}
         onPress={toggleSection}
         style={styles.headMain}
       >
         <Text style={styles.headLabel} numberOfLines={1}>
-          {str(value, 'label') || 'Statuses'}
+          {label}
         </Text>
         {/* CDXC:Coordinators 2026-12-13 SEE-ALSO: no header icons, Finished's count green, Pings'
           pink (main repo apps/desktop/src/app/native_chat/work_cards.rs `dock_group_label`). */}
@@ -221,8 +223,6 @@ export function StatusesSection({
               : {})}
         />
       </Pressable>
-      {/* Mark all as read is the header's own button, folded or not; no ⋯ is left here
-          (CDXC:Coordinators 2026-12-12 in the main repo's gx-chat-core extras/inbox_pings.rs). */}
       <DockHeaderEnd open={open}>
         {finished && catchUp !== null && obj(catchUp.command) !== null ? (
           <Pressable
@@ -236,15 +236,38 @@ export function StatusesSection({
             <Glyph name="player-play" size={13} color={P.cardMuted} />
           </Pressable>
         ) : null}
-        {markAllCommand !== null ? (
-          <SectionButton
-            command={markAllCommand}
-            dispatch={dispatch}
-            label={finished ? InboxCopy.clearAll : str(markAll, 'label') || undefined}
+        {markAllCommand === null ? null : finished ? (
+          <ClearButton
+            label={InboxCopy.clearAll}
+            testID="inbox-finished-clear"
+            onPress={() => dispatch(markAllCommand as never)}
           />
-        ) : null}
+        ) : (
+          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} onPress={() => setMenu(true)} />
+        )}
       </DockHeaderEnd>
     </Pressable>
+  );
+  const headerWithMenu = (
+    <>
+      {header}
+      {markAllCommand !== null && !finished ? (
+        <HeaderMenu
+          label={label}
+          rows={[
+            {
+              label: str(markAll, 'label'),
+              icon: review ? 'checks' : 'x',
+              command: markAllCommand,
+              hint: str(markAll, 'hint'),
+            },
+          ]}
+          open={menu}
+          onClose={() => setMenu(false)}
+          dispatch={dispatch}
+        />
+      ) : null}
+    </>
   );
   // The held row's actions; none while no menu is open.
   const menuRows = workMenuRows(menuRow);
@@ -388,11 +411,11 @@ export function StatusesSection({
       </Sheet>
     </View>
   );
-  if (part === 'header') return header;
+  if (part === 'header') return headerWithMenu;
   if (part === 'body') return body;
   return (
     <View>
-      {header}
+      {headerWithMenu}
       {body}
     </View>
   );

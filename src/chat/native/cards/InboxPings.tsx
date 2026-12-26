@@ -99,32 +99,58 @@ export function PingsHeader({
           ) : null}
         </View>
         <DockHeaderEnd open={open}>
-          {rows.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`More for ${label}`}
-              testID="inbox-pings-more"
-              hitSlop={{ top: 9, bottom: 9, left: 14, right: 2 }}
-              onPress={() => setMenu(true)}
-              style={({ pressed }) => [styles.endBox, styles.more, pressed && { backgroundColor: P.neutralFillPressed }]}
-            >
-              <DotsGlyph size={16} color={P.cardMuted} />
-            </Pressable>
-          ) : null}
+          {rows.length > 0 ? <HeaderMore label={label} testID="inbox-pings-more" onPress={() => setMenu(true)} /> : null}
         </DockHeaderEnd>
       </Pressable>
       {rows.length > 0 ? (
-        <Sheet visible={menu} onClose={() => setMenu(false)} title={label}>
-          <WorkMenuList
-            rows={rows}
-            onPick={(command) => {
-              setMenu(false);
-              dispatch(command as never);
-            }}
-          />
-        </Sheet>
+        <HeaderMenu label={label} rows={rows} open={menu} onClose={() => setMenu(false)} dispatch={dispatch} />
       ) : null}
     </>
+  );
+}
+
+/** The ⋯ of a section's header, which opens its `HeaderMenu`. */
+export function HeaderMore({ label, testID, onPress }: { label: string; testID: string; onPress: () => void }) {
+  const P = useTranscriptTheme();
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`More for ${label}`}
+      testID={testID}
+      hitSlop={{ top: 9, bottom: 9, left: 14, right: 2 }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.endBox, styles.more, pressed && { backgroundColor: P.neutralFillPressed }]}
+    >
+      <DotsGlyph size={16} color={P.cardMuted} />
+    </Pressable>
+  );
+}
+
+/** What a section's rows can take at once. It stands beside the header, not in it: a tap in it would fold the section. */
+export function HeaderMenu({
+  label,
+  rows,
+  open,
+  onClose,
+  dispatch,
+}: {
+  label: string;
+  rows: WorkMenuRow[];
+  open: boolean;
+  onClose: () => void;
+  dispatch: (action: never) => void;
+}) {
+  return (
+    <Sheet visible={open} onClose={onClose} title={label}>
+      <WorkMenuList
+        rows={rows}
+        onPick={(command) => {
+          onClose();
+          dispatch(command as never);
+        }}
+      />
+    </Sheet>
   );
 }
 
@@ -160,31 +186,25 @@ export function DockHeaderEnd({ open, children }: { open: boolean; children?: Re
 }
 
 /**
- * The one thing a dock header does with all of its rows (Clear all, Approve all, Mark all as read), as a button with
- * its words: the core's `markAllInboxRead`, which keeps an Undo toast. The tap never reaches the header, so it does not
- * fold the section.
+ * Clears a header's rows with one tap: two check marks, whose words (`label`) a screen reader says. The core keeps an
+ * Undo toast. The tap never reaches the header, so it does not fold the section.
+ *
+ * CDXC:Inbox 2026-12-26 SEE-ALSO: the user's decision, no such button in words, is on `canClearFinished` in
+ * src/inbox/clearAll.ts.
  */
-export function SectionButton({
-  command,
-  dispatch,
-  label = MARK_ALL_READ_LABEL,
-}: {
-  command: JsonRecord;
-  dispatch: (action: never) => void;
-  label?: string;
-}) {
+export function ClearButton({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
-      hitSlop={{ top: 8, bottom: 8, left: 6, right: 2 }}
-      onPress={() => dispatch(command as never)}
-      style={({ pressed }) => [styles.action, pressed && { backgroundColor: P.neutralFillPressed }]}
+      accessibilityLabel={label}
+      testID={testID}
+      hitSlop={{ top: 9, bottom: 9, left: 4, right: 4 }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.endBox, styles.more, pressed && { backgroundColor: P.neutralFillPressed }]}
     >
-      <Text numberOfLines={1} style={styles.actionText}>
-        {label}
-      </Text>
+      <Glyph name="checks" size={16} color={P.cardMuted} />
     </Pressable>
   );
 }
@@ -205,12 +225,4 @@ const useStyles = themedStyles((P) => ({
   end: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
   endBox: { width: 28, height: 26, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   more: { borderRadius: 6 },
-  action: {
-    height: 28,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    justifyContent: 'center',
-    backgroundColor: P.neutralFill,
-  },
-  actionText: { fontSize: 13, color: P.foreground },
 }));
