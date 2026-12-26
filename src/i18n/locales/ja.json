@@ -1458,6 +1458,7 @@
  "Is Easy Connect still on?": "Easy Connect はまだオンですか?",
  "Is Ghostex open on the computer?": "コンピューターで Ghostex は開いていますか?",
  "Is Tailscale connected on the computer?": "コンピューターで Tailscale は接続されていますか?",
+ "Is added by itself. It may need a Ghostex update there first": "自動で追加されます。先にそのコンピューターの Ghostex の更新が必要な場合があります",
  "Is added when it is online": "オンラインになると追加されます",
  "Is the address still right?": "アドレスはまだ正しいですか?",
  "Is the computer awake?": "コンピューターは起動していますか?",

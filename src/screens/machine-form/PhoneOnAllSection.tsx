@@ -95,7 +95,7 @@ export default function PhoneOnAllSection({
             computer.serverId,
             false,
             computer.name,
-            copy[WHY[place]],
+            place === 'soon' && computer.online ? copy.soonOnline : copy[WHY[place]],
             place === 'pick' || place === 'removed' ? (
               <SetupButton
                 small

@@ -1458,6 +1458,7 @@
  "Is Easy Connect still on?": "Easy Connect 还开着吗？",
  "Is Ghostex open on the computer?": "电脑上的 Ghostex 是打开的吗？",
  "Is Tailscale connected on the computer?": "电脑上的 Tailscale 已连接吗？",
+ "Is added by itself. It may need a Ghostex update there first": "会自动添加。可能需要先更新那台电脑上的 Ghostex",
  "Is added when it is online": "上线后会自动添加",
  "Is the address still right?": "地址还正确吗？",
  "Is the computer awake?": "电脑处于唤醒状态吗？",

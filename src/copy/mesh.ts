@@ -87,6 +87,7 @@ export const PhoneOnAllCopy = localized({
   approved: 'This phone can use all your computers.',
   unchanged: "This phone can't use your other computers yet.",
   soon: 'Is added when it is online',
+  soonOnline: 'Is added by itself. It may need a Ghostex update there first',
   needsClick: 'Let this phone in there: Settings › Devices',
   pick: 'Only Easy Connect reaches it from here',
   useEasyConnect: 'Use Easy Connect',
