@@ -145,7 +145,7 @@ export default function RunFoot({
     : finished
       ? { mark: 'read', label: InboxCopy.read, command: (item) => item.read }
       : null;
-  const nextLabel = approve ? InboxCopy.approve : only === null ? InboxCopy.readAll : InboxCopy.read;
+  const nextLabel = approve ? InboxCopy.approve : InboxCopy.read;
   const words = reply?.trim() ?? '';
   /** Four buttons have no room for a picture beside a word. */
   const crowded = only !== null && only.snooze.length > 0 && only.reply !== null && next !== null;

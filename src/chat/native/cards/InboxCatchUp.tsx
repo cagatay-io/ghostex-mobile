@@ -69,9 +69,14 @@ export function dockCatchUp(document: ChatDocument | null): JsonRecord | null {
   return obj(obj(document?.workDock)?.catchUp);
 }
 
-/** Catch up's ▶ button in the Inbox bar, or null with nothing to go through. */
+/** Catch up's ▶ button in the Inbox bar, or null with nothing to go through. What finished is not in it. */
 export function dockCatchUpButton(document: ChatDocument | null): JsonRecord | null {
-  return obj(obj(document?.workDock)?.catchUpButton);
+  return obj(obj(obj(document?.workDock)?.catchUpParts)?.main);
+}
+
+/** The ▶ of the second Catch up, over only what finished: it stands on the Finished header. */
+export function dockFinishedCatchUp(document: ChatDocument | null): JsonRecord | null {
+  return obj(obj(obj(document?.workDock)?.catchUpParts)?.finished);
 }
 
 /** Catch up in the Inbox bar: ▶ and how many things it goes through ("▶ 4"), a quiet chip before
@@ -121,9 +126,9 @@ export function useCatchUpRun(value: JsonRecord | null, dispatch: Dispatch) {
     // `ask` is read once per new `seq`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seq]);
-  // The end closes itself.
+  // The end closes itself, but not while it offers the other Catch up (a `closeAfterMs` of null).
   const end = phase === 'end' ? obj(value?.end) : null;
-  const wait = end === null ? null : Number(end.closeAfterMs ?? 2000);
+  const wait = end === null || end.closeAfterMs === null ? null : Number(end.closeAfterMs ?? 2000);
   const command = JSON.stringify(obj(end?.back)?.command ?? null);
   useEffect(() => {
     if (wait === null || command === 'null') return;
@@ -259,7 +264,7 @@ function CatchUpBody({
               ) : null}
               {phase === 'end' ? (
                 <DeckCard key="end" left={itemsLeft(value)}>
-                  <End end={obj(value.end)} />
+                  <End end={obj(value.end)} dispatch={dispatch} />
                 </DeckCard>
               ) : null}
             </ScrollView>
@@ -748,13 +753,15 @@ function Pause({ pause }: { pause: JsonRecord | null }) {
   );
 }
 
-function End({ end }: { end: JsonRecord | null }) {
+function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   const kept = arr(end?.kept)
     .map(obj)
     .filter((row): row is JsonRecord => row !== null);
   const note = str(end, 'note');
+  const next = obj(end?.next);
+  const nextCommand = obj(next?.command);
   return (
     <View style={styles.done}>
       <Done title={str(end, 'title')} chips={arr(end?.chips)} />
@@ -780,6 +787,12 @@ function End({ end }: { end: JsonRecord | null }) {
         <Text style={styles.prose}>
           <Masked text={note} chat />
         </Text>
+      ) : null}
+      {nextCommand !== null ? (
+        <>
+          <Text style={styles.prose}>{str(next, 'line')}</Text>
+          <FilledButton label={str(next, 'label')} next onPress={() => dispatch(nextCommand as never)} />
+        </>
       ) : null}
     </View>
   );
