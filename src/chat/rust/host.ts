@@ -1135,16 +1135,19 @@ export class RustChatHost {
     this.retryFailedPictures();
     let sent: string;
     let prompt: string;
-    let error: string | null;
+    // The first failed copy counts: a second round does not look at that picture again.
+    let error: string | null = null;
     do {
       while (!ended() && waits()) await new Promise((resolve) => setTimeout(resolve, HELD_CHECK_MS));
       if (ended()) return;
       sent = held();
       const built = build(sent);
       // Pictures on another computer than the chat's go along, as in `submitCarrying`.
-      ({ text: prompt, error } = this.carrier.mayCarry(built)
+      const carried = this.carrier.mayCarry(built)
         ? await this.carrier.carry(built).catch(() => ({ text: built, error: null }))
-        : { text: built, error: null });
+        : { text: built, error: null };
+      prompt = carried.text;
+      error ??= carried.error;
     } while (!ended() && (waits() || sent !== held()));
     if (ended()) return;
     const before = this.composer.state.text;
