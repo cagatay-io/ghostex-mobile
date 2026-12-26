@@ -348,7 +348,7 @@ function SuggestionButtons({
   return (
     <View style={styles.rowButtons}>
       {button('playlist-add', queue, null)}
-      {dismiss === undefined ? null : button('x', dismiss, `${dismiss.label}: ${title}`)}
+      {dismiss === undefined ? null : button('x', dismiss, `${InboxCopy.dismissed}: ${title}`)}
     </View>
   );
 }
