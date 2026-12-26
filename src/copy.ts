@@ -2487,7 +2487,7 @@ export const InboxCopy = localized({
   takeBack: 'Take back answer',
   putBack: 'Put answer back',
   takenBack: 'Answer taken back',
-  takenBackWords: 'The agent wasn’t told. Change it and send it again.',
+  takenBackWords: 'The agent wasn’t told.',
   notTakenBack: 'Answer not taken back',
   notPutBack: 'Answer not put back',
   /** On a done page that can be taken back. */
