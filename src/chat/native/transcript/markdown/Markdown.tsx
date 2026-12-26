@@ -945,7 +945,7 @@ function Table({
   realSource?: string;
   context: InlineContext;
 }) {
-  const { theme } = useTranscriptEnv();
+  const { theme, previews } = useTranscriptEnv();
   // The table renders again on its own once its columns are measured; its occurrences keep their
   // numbers then (`useOwnFind`), and the invisible measuring copy marks none.
   const [find, findDone] = useOwnFind(rowContext.find);
@@ -1115,7 +1115,7 @@ function Table({
           label="Open table"
           glyph="maximize"
           theme={theme}
-          onPress={() => openChatTablePreview(block.source, realSource)}
+          onPress={() => (previews?.openTable ?? openChatTablePreview)(block.source, realSource)}
         />
         <TableAction
           label={collapsed ? 'Expand cells' : 'Collapse cells'}
