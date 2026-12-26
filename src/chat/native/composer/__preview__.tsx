@@ -160,8 +160,7 @@ function useFakeChat(scene: string): RustChat {
           return true;
         },
         letGo: () => undefined,
-        heldText: () => model.heldText(),
-        submitHeld: async (_held, _prompt, mode, options) => void model.submit(mode, options),
+        submitHeld: async (_build, mode, options) => void model.submit(mode, options),
         hasDraftToSend: () => model.hasDraftToSend(),
         dismissCompactPrompt: () => model.dismissCompactPrompt(),
         clearCompactPromptGuard: () => model.clearCompactPromptGuard(),

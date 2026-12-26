@@ -251,6 +251,11 @@ export class ComposerModel {
     return text.startsWith(sent) ? text.slice(sent.length).trimStart() : text;
   }
 
+  /** Whether an upload's pills are on their way into the field. */
+  takingUploads(): boolean {
+    return this.uploads.inserting > 0;
+  }
+
   /** Whether a picture of `text` is still going up. */
   uploadsIn(text: string): boolean {
     return findUploadTokens(text).some(({ token }) => this.state.uploadTokens[token] === 'uploading');

@@ -1045,13 +1045,12 @@ export class RustChatHost {
       this.composer.holdText();
       return true;
     },
-    heldText: () => this.composer.heldText(),
     /** The chat did not move: its message is the box's text again. */
     letGo: () => {
       this.held = false;
     },
-    submitHeld: (held: string, prompt: string, mode: SubmitMode, options?: SubmitOptions) =>
-      this.submitHeld(held, prompt, mode, options),
+    submitHeld: (build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions) =>
+      this.submitHeld(build, mode, options),
     hasDraftToSend: () => this.composer.hasDraftToSend(),
     dismissCompactPrompt: () => this.composer.dismissCompactPrompt(),
     clearCompactPromptGuard: () => this.composer.clearCompactPromptGuard(),
@@ -1099,14 +1098,15 @@ export class RustChatHost {
   }
 
   /**
-   * Sends `prompt` for the text `held` (`ComposerModel.holdText`) once its chat has moved; what was typed after `held`
-   * is the box's next text. A picture added after it lands first, or this message would take it along.
+   * Sends the text as it was at Send (`ComposerModel.holdText`), made into a prompt by `build`, once its chat has
+   * moved; what was typed after it is the box's next text. A picture added after it lands first, or this message would
+   * take it along.
    *
-   * CDXC:Drafts 2026-12-26 WHY: it waits for the moved chat's new core to have its draft read: a message handed over before that was dropped without a word when the next text followed it.
+   * CDXC:Drafts 2026-12-26 WHY: it waits for the moved chat's new core to have its draft read: a message handed over before that was dropped without a word when the next text followed it. The prompt is made only then, so a picture that landed during the move is in it. The box changes in one step at the end, so nothing typed meanwhile goes out with the message.
    */
-  private async submitHeld(held: string, prompt: string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+  private async submitHeld(build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
     try {
-      await this.sendHeld(held, prompt, mode, options);
+      await this.sendHeld(build, mode, options);
     } finally {
       this.held = false;
     }
@@ -1123,22 +1123,43 @@ export class RustChatHost {
   /** The core has the draft it reads as it starts. */
   private draftRead = false;
 
-  private async sendHeld(held: string, prompt: string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
-    const pause = () => new Promise((resolve) => setTimeout(resolve, HELD_CHECK_MS));
-    const starting = () => !this.draftRead || this.driving || this.queue.length > 0;
-    while (!this.disposed && (starting() || this.composer.uploadsIn(this.composer.typedSince(held)))) await pause();
-    if (this.disposed) return;
+  private async sendHeld(build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    const ended = () => this.disposed || this.state.status === 'failed';
+    const held = () => this.composer.heldText() ?? '';
+    const waits = () =>
+      !this.draftRead ||
+      this.driving ||
+      this.queue.length > 0 ||
+      this.composer.takingUploads() ||
+      this.composer.uploadsIn(this.composer.typedSince(held()));
+    this.retryFailedPictures();
+    let sent: string;
+    let prompt: string;
+    let error: string | null;
+    do {
+      while (!ended() && waits()) await new Promise((resolve) => setTimeout(resolve, HELD_CHECK_MS));
+      if (ended()) return;
+      sent = held();
+      const built = build(sent);
+      // Pictures on another computer than the chat's go along, as in `submitCarrying`.
+      ({ text: prompt, error } = this.carrier.mayCarry(built)
+        ? await this.carrier.carry(built).catch(() => ({ text: built, error: null }))
+        : { text: built, error: null });
+    } while (!ended() && (waits() || sent !== held()));
+    if (ended()) return;
     const before = this.composer.state.text;
-    const rest = this.composer.typedSince(held);
+    const rest = this.composer.typedSince(sent);
+    let kept = before;
+    if (before.startsWith(sent)) kept = prompt + before.slice(sent.length);
+    else if (build(sent) !== sent) kept = `${prompt}\n\n${before}`;
+    if (error !== null) {
+      if (kept !== before) this.composer.replace(kept, null, false);
+      this.view({ kind: 'toast', level: 'error', title: "Picture wasn't copied", message: error });
+      return;
+    }
     if (before !== prompt) this.composer.replace(prompt, null, false);
-    let gone = this.submitCarrying(mode, options);
-    if (rest.length === 0) return;
-    // Pictures on another computer, or on their way into the field: it goes in a moment.
-    while (!this.disposed && (this.carryingSend || this.composer.state.heldSend !== null)) await pause();
-    if (this.disposed) return;
-    gone ||= this.composer.state.text !== prompt;
-    const kept = prompt === held ? before : `${prompt}\n\n${rest}`;
-    this.composer.replace(gone ? rest + this.composer.state.text : kept, null, false);
+    const next = this.composer.submit(mode, options) ? rest : kept;
+    if (next !== this.composer.state.text) this.composer.replace(next, null, false);
   }
 
   /**

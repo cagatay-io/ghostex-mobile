@@ -1245,11 +1245,10 @@ export function NativeComposer({
         const to = pendingTarget.machineId === from.id ? from : machineTargetFor(pendingTarget.machineId);
         const agentId = document?.sessionAgentId ?? null;
         if (to === null || agentId === null) return false;
-        const fullPrompt = startingCoordinator
-          ? skillOnlyStart
-            ? FIRST_LINE
-            : [FIRST_LINE, opening, userPrompt].filter(Boolean).join('\n\n')
-          : userPrompt;
+        const fullPrompt = (held: string) => {
+          if (!startingCoordinator) return held;
+          return skillOnlyStart ? FIRST_LINE : [FIRST_LINE, opening, held].filter(Boolean).join('\n\n');
+        };
         const selectedOptions = obj(document?.selectedOptions);
         const agentModel = str(obj(selectedOptions?.model), 'value').trim() || null;
         const agentEffort = str(obj(selectedOptions?.effort), 'value').trim() || null;
@@ -1275,8 +1274,7 @@ export function NativeComposer({
             setPendingTrayAnswer(null);
             setPendingMoveInFlight(false);
             const targetInput = committed.host?.composerInput ?? input;
-            const held = input.heldText() ?? userPrompt;
-            await targetInput.submitHeld(held, startingCoordinator ? fullPrompt : held, requested, options);
+            await targetInput.submitHeld(fullPrompt, requested, options);
           } catch (error: unknown) {
             input.letGo();
             setPendingMoveInFlight(false);
