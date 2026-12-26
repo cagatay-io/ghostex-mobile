@@ -237,13 +237,13 @@ function CatchUpBody({
       style={[styles.body, solo ? { maxHeight: Math.round(height * share) } : { height: Math.round(height * share) }]}
       onLayout={({ nativeEvent }) => setBodyY(nativeEvent.layout.y)}
     >
-      <View style={[solo ? styles.innerFits : styles.inner]}>
+      <View style={solo ? styles.innerFits : styles.inner}>
         {solo ? null : (
           <View style={styles.sides}>
             <Progress value={value} />
           </View>
         )}
-        <View style={[solo ? styles.fits : styles.deck]} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
+        <View style={solo ? styles.fits : styles.deck} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
           {url.length > 0 ? (
             <DeckPageCard
               key={key}
@@ -269,7 +269,7 @@ function CatchUpBody({
           ) : (
             <ReadOn
               key={key}
-              style={[solo ? styles.fits : styles.scroll]}
+              style={solo ? styles.fits : styles.scroll}
               contentContainerStyle={styles.scrollContent}
               edge={CARD_EDGE}
             >
