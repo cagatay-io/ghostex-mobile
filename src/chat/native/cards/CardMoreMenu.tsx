@@ -103,6 +103,7 @@ export function pageMenuRows(
     theme = null,
     askForChanges = false,
     dismiss = false,
+    unread = false,
     referenceInChat = false,
   }: {
     snooze: boolean;
@@ -116,6 +117,8 @@ export function pageMenuRows(
     askForChanges?: boolean;
     /** Show "Dismiss", the Inbox row's own, after Snooze. */
     dismiss?: boolean;
+    /** Show "Mark as unread" on a page the reader dismissed. */
+    unread?: boolean;
     /** Show Reference in chat after Copy reference: the page's card in its own chat. */
     referenceInChat?: boolean;
   },
@@ -125,6 +128,16 @@ export function pageMenuRows(
   const section = (label: string, rows: MenuRow[]): MenuRow[] =>
     rows.length > 0 ? [{ heading: true, label }, ...rows] : [];
   return [
+    // It puts the page back on the list, so it stands over the headings rather than under "Off my list".
+    ...(unread
+      ? [
+          {
+            label: 'Mark as unread',
+            iconPath: 'titlebar/arrow-back-up.svg',
+            command: { type: 'markInboxUnread', pageId },
+          },
+        ]
+      : []),
     ...section('Off my list', [
       ...(snooze ? [snoozeRow(pageId)] : []),
       ...(dismiss
@@ -206,6 +219,9 @@ export function CardMoreMenu({
   onAskForChanges,
   onDismissed,
   size = 18,
+  held,
+  onHeldClose,
+  button = true,
 }: {
   rows: MenuRow[];
   dispatch: (action: UserAction) => void;
@@ -219,8 +235,18 @@ export function CardMoreMenu({
   /** Dismiss was picked (closes the page sheet). */
   onDismissed?: () => void;
   size?: number;
+  /** Opens the menu from outside its ⋯: the card was held. */
+  held?: boolean;
+  onHeldClose?: () => void;
+  /** `false` leaves the ⋯ out, on a card that opens the menu by a hold only. */
+  button?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const open = pressed || held === true;
+  const close = () => {
+    setPressed(false);
+    onHeldClose?.();
+  };
   // The answers picker waits for the menu to finish going away: iOS presents it from the top view
   // controller, which the closing sheet still is (CDXC in screens/terminal-screen/use-agent-actions.ts).
   const pending = useRef<(() => void) | null>(null);
@@ -235,18 +261,20 @@ export function CardMoreMenu({
   if (rows.length === 0) return null;
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="More"
-        onPress={() => setOpen(true)}
-        hitSlop={6}
-        style={({ pressed }) => [styles.button, pressed && { opacity: 0.6 }]}
-      >
-        <Glyph name="dots" size={size} color={color} />
-      </Pressable>
+      {button ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="More"
+          onPress={() => setPressed(true)}
+          hitSlop={6}
+          style={({ pressed: down }) => [styles.button, down && { opacity: 0.6 }]}
+        >
+          <Glyph name="dots" size={size} color={color} />
+        </Pressable>
+      ) : null}
       <MenuSheet
         rows={open ? rows : null}
-        onClose={() => setOpen(false)}
+        onClose={close}
         onDismissed={() => {
           const run = pending.current;
           pending.current = null;

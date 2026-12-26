@@ -716,6 +716,8 @@ export type ChatDocument = {
   /** When each answered page was answered, worded like the time under a message, by page id
    * (gx-chat-core `page_answers.rs` `answered_times`). Absent from cores before 2026-12-26. */
   pageAnsweredAt?: Record<string, { label: string; title: string }>;
+  /** When each page not yet answered was sent, the same way (gx-chat-core `sent_times`). */
+  pageSentAt?: Record<string, { label: string; title: string }>;
   /** Question pages not answered whose questions were withdrawn, some or all, by page id
    * (gx-chat-core `open_questions.rs` `withdrawn_pages`). */
   withdrawnPages?: {
