@@ -1248,7 +1248,7 @@ export class RustChatHost {
       own.create();
       file = new File(own, PASTED_TEXT_FILE_NAME);
       file.create();
-      // Not `write`, which goes on after it returned: the upload takes the size the file has at that moment.
+      // Not `write`, which goes on after it returned: the upload would read a file that is not all there yet.
       file.writeSync(text);
     } catch (error) {
       // The phone could not keep the text to upload it: it goes in as typed text, as before this rule.
