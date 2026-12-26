@@ -1571,7 +1571,8 @@ export default function SessionsScreen({ navigation }: Props) {
       withMachine(machineId, (target) => setOverlay({ kind: 'groupMenu', ctx: { machine: target, item } })),
     parkedMenu: (machineId, item) =>
       withMachine(machineId, (target) => setOverlay({ kind: 'parkedMenu', ctx: { machine: target, item } }), true),
-    launchPrimary: (machineId, header, agent) => withMachine(machineId, (target) => launchAgent(target, header, agent, true)),
+    launchPrimary: (machineId, header, agent) =>
+      withMachine(machineId, (target) => launchAgent(target, header, agent, true)),
     createProjectTerminal: (machineId, header) =>
       withMachine(machineId, (target) => createProjectTerminal({ machine: target, header })),
     createGroupTerminal: (machineId, item) =>
