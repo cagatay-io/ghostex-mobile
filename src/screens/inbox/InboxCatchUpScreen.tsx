@@ -386,8 +386,9 @@ function Top({
   const { foreground, muted } = appearance;
   const project = step === null ? undefined : run.project(step.entries[0]?.project ?? '');
   const place = run.place();
-  const button = (name: GlyphName, label: string, press: () => void) => (
+  const button = (name: GlyphName, label: string, press: () => void, testID?: string) => (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={press}
@@ -415,19 +416,7 @@ function Top({
             {InboxCopy.place(place.at, place.of)}
           </Text>
         ) : null}
-        {run.clearable().length > 1 ? (
-          <Pressable
-            accessibilityRole="button"
-            testID="inbox-run-clear"
-            onPress={onClear}
-            style={({ pressed }) => [
-              styles.clear,
-              { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
-            ]}
-          >
-            <Text style={[styles.clearText, { color: foreground }]}>{InboxCopy.clearAll}</Text>
-          </Pressable>
-        ) : null}
+        {run.clearable().length > 1 ? button('checks', InboxCopy.clearAll, onClear, 'inbox-run-clear') : null}
         {step !== null ? button('list', InboxCopy.showList, onList) : null}
       </View>
       <View style={[styles.progress, { backgroundColor: appearance.border }]}>
@@ -494,8 +483,6 @@ const styles = StyleSheet.create({
   heading: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   place: { fontSize: 13, fontVariant: ['tabular-nums'], paddingHorizontal: 6 },
-  clear: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 13, borderRadius: GhostexRadii.card },
-  clearText: { fontSize: 14, fontWeight: '500' },
   progress: { height: 2 },
   waits: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 6 },
   end: { alignItems: 'center', gap: 8, paddingVertical: 18 },
