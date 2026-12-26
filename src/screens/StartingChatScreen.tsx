@@ -4,7 +4,7 @@
  */
 
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { KeyboardLiftedView } from '../chat/native/composer/KeyboardLiftedView';
@@ -36,10 +36,13 @@ export default function StartingChatScreen({
     return () => clearTimeout(timer);
   }, [gone, navigation]);
 
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
   // Android keeps a field focused when its keyboard is closed. It lets go, so the chat takes over no closed keyboard.
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
-    const subscription = Keyboard.addListener('keyboardDidHide', () => TextInput.State.currentlyFocusedInput()?.blur());
+    const subscription = Keyboard.addListener('keyboardDidHide', () => {
+      if (field.current?.isFocused() === true) field.current.blur();
+    });
     return () => subscription.remove();
   }, []);
 
@@ -87,6 +90,7 @@ export default function StartingChatScreen({
             ) : null}
             <View style={styles.row}>
               <TextInput
+                ref={field}
                 autoFocus
                 onFocus={() => focus(startingId, true)}
                 onBlur={() => focus(startingId, false)}

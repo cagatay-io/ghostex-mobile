@@ -15,20 +15,23 @@ import { useStartingChats } from './startingChats';
  * own box. On Android the keyboard stayed (or only came up then) with no field behind it, so everything typed was lost
  * until a tap on the box; on the iPhone it closed under the typing.
  */
-let typingIn: string | null = null;
+let typingIn: { chat: string; until: number } | null = null;
+/** A chat whose box shows later than this opens like any other, with no keyboard. */
+const TAKE_OVER_MS = 10_000;
 
 const chatKey = (machineId: string, sessionId: string): string => JSON.stringify([machineId, sessionId]);
 
 /** The starting screen's field was being typed in: this chat's box goes on with the keyboard once it is there. */
 export function handOverTyping(machineId: string, sessionId: string): void {
-  typingIn = chatKey(machineId, sessionId);
+  typingIn = { chat: chatKey(machineId, sessionId), until: Date.now() + TAKE_OVER_MS };
 }
 
 /** Whether this chat's box takes the keyboard over; answers yes once. */
 export function takeOverTyping(machineId: string, sessionId: string): boolean {
-  if (typingIn !== chatKey(machineId, sessionId)) return false;
+  if (typingIn?.chat !== chatKey(machineId, sessionId)) return false;
+  const inTime = Date.now() <= typingIn.until;
   typingIn = null;
-  return true;
+  return inTime;
 }
 
 /** How long the chat may take to be ready for text. */
@@ -88,10 +91,17 @@ export function whenChatTakesText(
   attempt();
 }
 
+/** Puts the first message into a chat that takes text. What was typed in its own box since it opened stays, under it. */
+export function putFirstMessage(host: RustChatHost, { text, send }: { text: string; send: boolean }): void {
+  const typed = host.getState()?.composer?.text ?? '';
+  host.composerInput.replace(typed.trim().length > 0 ? `${text}\n\n${typed}` : text);
+  if (send) host.composerInput.submit('send');
+}
+
 /** `onLate` is told when the chat was not ready in time, so the text can be offered again. */
 export function handOverFirstMessage(
   target: RustChatTarget,
-  { text, send }: { text: string; send: boolean },
+  message: { text: string; send: boolean },
   onLate: () => void,
 ): void {
   const { host, release } = acquireRustChatHost(target);
@@ -102,13 +112,9 @@ export function handOverFirstMessage(
     unsubscribe();
   };
   const attempt = (): void => {
-    const composer = host.getState()?.composer;
-    if (done || composer?.ready !== true) return;
+    if (done || host.getState()?.composer?.ready !== true) return;
     finish();
-    // Typed in the chat's own box since it opened: that stays, under what came first.
-    const typed = composer.text.trim().length > 0 ? `${text}\n\n${composer.text}` : text;
-    host.composerInput.replace(typed);
-    if (send) host.composerInput.submit('send');
+    putFirstMessage(host, message);
     setTimeout(release, SETTLE_MS);
   };
   const unsubscribe = host.subscribe(attempt);

@@ -56,7 +56,7 @@ import { acknowledgeSessionAttention } from '../../terminal/attention';
 import { markSessionOpen, markSessionOpenTap } from '../../terminal/openTiming';
 import { attachSessionKey, TerminalOpenTimedOut, useTerminalStore } from '../../terminal/sessions';
 import { holdTerminal } from '../../terminal/terminalHold';
-import { handOverFirstMessage, handOverTyping, whenChatTakesText } from '../../chat/native/firstMessage';
+import { handOverFirstMessage, handOverTyping, putFirstMessage, whenChatTakesText } from '../../chat/native/firstMessage';
 import type { RustChatHost } from '../../chat/rust/host';
 import { armSessionChatSearch } from '../../chat/native/sessionShell';
 import { forgetStartingChatRetry, onStartingChatRetry } from '../../chat/native/startingChatRetry';
@@ -577,8 +577,7 @@ export function useSessionsScreenActions({
           const message = starting.settle(startingId);
           if (message === null) return;
           if (host !== null) {
-            host.composerInput.replace(message.text);
-            if (message.send) host.composerInput.submit('send');
+            putFirstMessage(host, message);
             return;
           }
           handOverFirstMessage(created, message, () => {
