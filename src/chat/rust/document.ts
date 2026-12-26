@@ -1440,7 +1440,7 @@ export type QuestionListRow = {
   tags: string[];
   /** "14:03", "yesterday at 09:12"; empty when unknown. */
   time: string;
-  /** How long ago ("now", "4m", "yesterday", "3d") as of the document; `atMs` lets the list keep it current. */
+  /** How long ago ("now", "4m", "26h", "3d") as of the document; `atMs` lets the list keep it current. */
   age?: string;
   /** Epoch milliseconds it was asked at, when the transcript says. */
   atMs?: number | null;
