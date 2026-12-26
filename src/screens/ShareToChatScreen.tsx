@@ -17,6 +17,8 @@ import { sessionDeepLink } from '../app/deepLinkHandler';
 import { openDeepLink } from '../app/deepLinks';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { ProjectPickerSheet } from '../chat/native/composer/ProjectPickerSheet';
+import { useSheetPage } from '../components/common/AppModal';
+import { AlertOutlet } from '../components/common/dialog/AlertHost';
 import { PlusGlyph } from '../components/sessions/icons';
 import { machineShortName } from '../components/sessions/machineNotice';
 import { ShareCopy } from '../copy';
@@ -94,6 +96,7 @@ function useChatRows(): ChatRow[] {
 type NewChatState = { kind: 'idle' } | { kind: 'starting' } | { kind: 'failed'; message: string };
 
 export default function ShareToChatScreen({ navigation }: Props) {
+  useSheetPage();
   const appearance = useAppearanceHeader();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const arrived = useShareInbox((state) => state.arrived);
@@ -294,6 +297,8 @@ export default function ShareToChatScreen({ navigation }: Props) {
           else work();
         }}
       />
+      {/* iOS: the app's root can show nothing over this page, so what a new chat asks or says is drawn here. */}
+      {Platform.OS === 'ios' ? <AlertOutlet active /> : null}
     </SafeAreaView>
   );
 }
