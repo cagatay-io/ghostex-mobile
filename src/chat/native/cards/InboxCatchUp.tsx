@@ -23,6 +23,9 @@
  * background, every item is a card with blank cards behind it, and a Live page opens inside its card,
  * which grows to fill the sheet above the buttons (`CatchUpDeck.tsx`). Answering it there moves on.
  *
+ * Since 2026-12-26 a notice's row in the Inbox opens its card here on its own (`solo`, gx-chat-core
+ * extras/inbox_catch_up/solo.rs): as tall as it needs, with no progress and no Later. Closing the sheet answers nothing.
+ *
  * CDXC:Coordinators 2026-12-06 SEE-ALSO: the user's decision lives in the main repo's
  * packages/gx-chat-core/src/extras/inbox_catch_up.rs; the desktop draws the same run
  * (apps/desktop/src/app/native_chat/inbox_catch_up.rs).
@@ -64,6 +67,7 @@ import { SecretPing, secretOfRow } from './SecretRequestCard';
 type Dispatch = (action: never) => void;
 
 const SWIPE_AT = 90;
+const APPROVAL_ARM_MS = 400;
 /** What a card has under its last line: its own edge, the cards behind it and the room under them. */
 const CARD_EDGE = 40;
 /** The colour of what waits for the user, as in the Inbox. */
@@ -218,20 +222,23 @@ function CatchUpBody({
   const [bodyY, setBodyY] = useState(0);
   const [deckY, setDeckY] = useState(0);
   const phase = str(value, 'phase');
+  const solo = isTrue(value, 'solo');
   const done = obj(value.done);
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? obj(value.ask) : null;
   const url = str(obj(obj(item?.open)?.page), 'url');
   const key = str(item, 'seq') || str(item, 'key') || phase;
   return (
     <View
-      style={[styles.body, { height: Math.round(height * share) }]}
+      style={[styles.body, solo ? { maxHeight: Math.round(height * share) } : { height: Math.round(height * share) }]}
       onLayout={({ nativeEvent }) => setBodyY(nativeEvent.layout.y)}
     >
-      <View style={styles.inner}>
-        <View style={styles.sides}>
-          <Progress value={value} />
-        </View>
-        <View style={styles.deck} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
+      <View style={[styles.inner, solo && styles.fits]}>
+        {solo ? null : (
+          <View style={styles.sides}>
+            <Progress value={value} />
+          </View>
+        )}
+        <View style={[styles.deck, solo && styles.fits]} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
           {url.length > 0 ? (
             <DeckPageCard
               key={key}
@@ -255,7 +262,12 @@ function CatchUpBody({
               onOpenFull={() => dispatch(obj(item?.open) as never)}
             />
           ) : (
-            <ReadOn key={key} style={styles.scroll} contentContainerStyle={styles.scrollContent} edge={CARD_EDGE}>
+            <ReadOn
+              key={key}
+              style={[styles.scroll, solo && styles.fits]}
+              contentContainerStyle={styles.scrollContent}
+              edge={CARD_EDGE}
+            >
               {phase === 'status' ? <StatusCard key={key} value={value} dispatch={dispatch} /> : null}
               {phase === 'ask' ? (
                 <DeckCard key={key} left={itemsLeft(value)}>
@@ -330,6 +342,11 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
   const styles = useStyles();
   const { height } = useWindowDimensions();
   const low = useLowWindow();
+  const seq = str(ask, 'seq');
+  const shown = useRef({ seq: '', at: 0 });
+  if (shown.current.seq !== seq) shown.current = { seq, at: Date.now() };
+  // An approval takes no tap meant for what stood there before it (as `ApprovalAnswers`).
+  const armed = () => obj(ask?.approval) === null || Date.now() - shown.current.at >= APPROVAL_ARM_MS;
   const answers = arr(ask?.answers)
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
@@ -352,7 +369,7 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
         accessibilityRole="button"
         accessibilityLabel={recommended ? `${label}, Recommended` : label}
         disabled={busy}
-        onPress={() => command !== null && dispatch(command as never)}
+        onPress={() => command !== null && armed() && dispatch(command as never)}
         style={({ pressed }) => [
           styles.answer,
           beside && styles.beside,
@@ -498,11 +515,13 @@ function Bar({
           .filter((button): button is JsonRecord => button !== null);
     left = (
       <>
-        <FilledButton
-          icon="clock"
-          label={str(obj(ask.later), 'label') || 'Later'}
-          onPress={() => run(obj(obj(ask.later)?.command))}
-        />
+        {obj(ask.later) !== null ? (
+          <FilledButton
+            icon="clock"
+            label={str(obj(ask.later), 'label') || 'Later'}
+            onPress={() => run(obj(obj(ask.later)?.command))}
+          />
+        ) : null}
         {snoozeButton}
         {dismiss !== null ? (
           <TextButton label={str(dismiss, 'label')} onPress={() => run(obj(dismiss.command))} />
@@ -903,6 +922,8 @@ const useStyles = themedStyles((P) => ({
   inner: { flex: 1, minHeight: 0, gap: 12 },
   sides: { paddingHorizontal: 16 },
   deck: { flex: 1, minHeight: 0 },
+  // A notice on its own: as tall as its card, up to the sheet's most.
+  fits: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
   abovePage: { gap: 8, paddingHorizontal: 16 },
   whyLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
   scroll: { flex: 1 },
