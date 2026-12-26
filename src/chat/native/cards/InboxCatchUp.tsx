@@ -44,6 +44,7 @@ import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../tra
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { permissionMark } from './permissionMark';
 import {
   StatusActionButton,
   StatusAvailabilityPill,
@@ -235,13 +236,13 @@ function CatchUpBody({
       style={[styles.body, solo ? { maxHeight: Math.round(height * share) } : { height: Math.round(height * share) }]}
       onLayout={({ nativeEvent }) => setBodyY(nativeEvent.layout.y)}
     >
-      <View style={[styles.inner, solo && styles.fits]}>
+      <View style={[solo ? styles.innerFits : styles.inner]}>
         {solo ? null : (
           <View style={styles.sides}>
             <Progress value={value} />
           </View>
         )}
-        <View style={[styles.deck, solo && styles.fits]} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
+        <View style={[solo ? styles.fits : styles.deck]} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
           {url.length > 0 ? (
             <DeckPageCard
               key={key}
@@ -267,7 +268,7 @@ function CatchUpBody({
           ) : (
             <ReadOn
               key={key}
-              style={[styles.scroll, solo && styles.fits]}
+              style={[solo ? styles.fits : styles.scroll]}
               contentContainerStyle={styles.scrollContent}
               edge={CARD_EDGE}
             >
@@ -306,6 +307,7 @@ function CatchUpBody({
 function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age: string; more?: ReactNode }) {
   const styles = useStyles();
   const status = str(row, 'kind') === 'status';
+  const permission = permissionMark(row);
   const availability = str(row, 'availability');
   // Beside a pill there is no room for who it is from on a phone: that takes the next line.
   const under = availability.length > 0;
@@ -316,9 +318,9 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
         <StatusRowMark row={row} inFinished={statusRowInFinished(row)} size={14} />
       ) : (
         <Glyph
-          name={isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle'}
+          name={permission?.name ?? (isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle')}
           size={14}
-          color={ASK_PINK}
+          color={permission?.color ?? ASK_PINK}
         />
       )}
       <View style={styles.cardFrom}>
@@ -765,9 +767,10 @@ function End({ end }: { end: JsonRecord | null }) {
           {kept.map((row, index) => (
             <View key={str(row, 'key') || String(index)} style={[styles.keptRow, index > 0 && styles.keptRule]}>
               <Glyph
-                name={str(row, 'kind') === 'status' ? 'file' : 'help-circle'}
                 size={13}
-                color={str(row, 'kind') === 'status' ? P.cardMuted : ASK_PINK}
+                {...(str(row, 'kind') === 'status'
+                  ? { name: 'file' as const, color: P.cardMuted }
+                  : (permissionMark({ kind: row.askKind }) ?? { name: 'help-circle' as const, color: ASK_PINK }))}
               />
               <Text style={styles.keptTitle} numberOfLines={1}>
                 {str(row, 'title')}
@@ -885,8 +888,9 @@ const useStyles = themedStyles((P) => ({
   inner: { flex: 1, minHeight: 0, gap: 12 },
   sides: { paddingHorizontal: 16 },
   deck: { flex: 1, minHeight: 0 },
-  // A notice on its own: as tall as its card, up to the sheet's most.
-  fits: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  // A notice on its own: as tall as its card, up to the sheet's most. Never on top of a `flex: 1`, which beats `flexBasis: 'auto'` in React Native: the words then have no height and only the answers show.
+  fits: { flexShrink: 1, minHeight: 0 },
+  innerFits: { flexShrink: 1, minHeight: 0, gap: 12 },
   abovePage: { gap: 8, paddingHorizontal: 16 },
   whyLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
   scroll: { flex: 1 },

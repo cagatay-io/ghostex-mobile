@@ -51,6 +51,7 @@ import {
 import { attachSessionKey } from '../../../terminal/sessions';
 import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette, GhostexUiScale } from '../../../theme/palette';
+import { permissionMark } from './permissionMark';
 import { Glyph, type GlyphName } from './icons';
 import { ApprovalSpansText, hasApprovalSpans, omittedApprovalChars } from './ApprovalText';
 import { ASKS_GROUP_NAME, ASKS_GROUP_PLURAL, ASKS_GROUP_SINGULAR, INBOX_NAME, asksCountWords } from './inboxLabels';
@@ -1868,11 +1869,9 @@ function DockRow({
   // pink color)"); a page its page, everything else its status's mark.
   const questionForm = !page && kind === 'form' && str(row, 'status') === 'needs';
   const markStatus = page && str(row, 'status') === 'needs' ? 'page' : questionForm ? 'form' : str(row, 'status');
+  const permission = permissionMark(row);
   const threadWaitSecret = isThreadWait && waitKind === 'secret';
-  const threadWaitApproval =
-    isThreadWait &&
-    (waitKind === 'approval' ||
-      (waitKind !== 'secret' && waitKind !== 'signIn' && waitKind !== 'usageLimit' && isTrue(row, 'needsApproval')));
+  const threadWaitApproval = isThreadWait && permission !== null && !threadWaitSecret;
   const threadWaitWarn = isThreadWait && (waitKind === 'signIn' || waitKind === 'usageLimit');
   const openLabel =
     str(row, 'openLabel') ||
@@ -2021,10 +2020,8 @@ function DockRow({
           <InboxRowIcon>
             {kind === 'computer' ? (
               <ComputerMark row={row} size={14} />
-            ) : threadWaitSecret ? (
-              <Glyph name="lock" size={14} color={SidebarPalette.ROW_APPROVAL} />
-            ) : kind === 'approval' || threadWaitApproval ? (
-              <Glyph name="shield-alert" size={14} color={SidebarPalette.ROW_APPROVAL} />
+            ) : permission !== null ? (
+              <Glyph name={permission.name} size={14} color={permission.color} />
             ) : kind === 'approvalSettled' ? (
               str(row, 'status') === 'denied' || str(row, 'status') === 'dropped' ? (
                 <Glyph name="shield-x" size={14} color={SidebarPalette.ROW_APPROVAL} />
