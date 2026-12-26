@@ -44,6 +44,7 @@ import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../tra
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { ApprovalCommand } from './ApprovalCommand';
 import {
   StatusActionButton,
   StatusAvailabilityPill,
@@ -235,13 +236,13 @@ function CatchUpBody({
       style={[styles.body, solo ? { maxHeight: Math.round(height * share) } : { height: Math.round(height * share) }]}
       onLayout={({ nativeEvent }) => setBodyY(nativeEvent.layout.y)}
     >
-      <View style={[styles.inner, solo && styles.fits]}>
+      <View style={solo ? styles.innerFits : styles.inner}>
         {solo ? null : (
           <View style={styles.sides}>
             <Progress value={value} />
           </View>
         )}
-        <View style={[styles.deck, solo && styles.fits]} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
+        <View style={solo ? styles.fits : styles.deck} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
           {url.length > 0 ? (
             <DeckPageCard
               key={key}
@@ -267,7 +268,7 @@ function CatchUpBody({
           ) : (
             <ReadOn
               key={key}
-              style={[styles.scroll, solo && styles.fits]}
+              style={solo ? styles.fits : styles.scroll}
               contentContainerStyle={styles.scrollContent}
               edge={CARD_EDGE}
             >
@@ -604,6 +605,8 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
       )}
       <GoneNotice gone={obj(ask.gone)} dispatch={dispatch} />
       <RowContent row={row} dispatch={dispatch} />
+      {/* What this chat's own approval allows. A thread's says it in its own card below. */}
+      {approval === null && isTrue(row, 'commandLines') ? <ApprovalCommand row={row} inCard /> : null}
       {approval !== null ? (
         <>
           <RelayedAsk card={approval} />
@@ -885,8 +888,9 @@ const useStyles = themedStyles((P) => ({
   inner: { flex: 1, minHeight: 0, gap: 12 },
   sides: { paddingHorizontal: 16 },
   deck: { flex: 1, minHeight: 0 },
-  // A notice on its own: as tall as its card, up to the sheet's most.
-  fits: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  // A notice on its own: as tall as its card, up to the sheet's most. Never on top of a `flex: 1`, which beats `flexBasis: 'auto'` in React Native: the words then have no height and only the answers show.
+  fits: { flexShrink: 1, minHeight: 0 },
+  innerFits: { flexShrink: 1, minHeight: 0, gap: 12 },
   abovePage: { gap: 8, paddingHorizontal: 16 },
   whyLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
   scroll: { flex: 1 },
