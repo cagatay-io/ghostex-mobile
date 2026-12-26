@@ -25,7 +25,13 @@
  * last wins until the computer's default changes (`pickedOver`).
  */
 
-import { fallbackAgent, knownMissing, UNKNOWN_AGENT_DEFAULTS, type AgentDefaults } from '../../agents/agentFallback';
+import {
+  fallbackAgent,
+  knownMissing,
+  startsByItself,
+  UNKNOWN_AGENT_DEFAULTS,
+  type AgentDefaults,
+} from '../../agents/agentFallback';
 
 /** The computer's `newSessionAgentScope`. */
 export type AgentChoiceScope = 'project' | 'space' | 'everywhere';
@@ -44,6 +50,8 @@ export type AgentChoiceContext = {
   place: AgentChoicePlace;
   /** The computer's Default agent ('' = none picked, or an older computer). */
   defaultAgentId: string;
+  /** The project is on GitHub, where Claude (cloud) gets its code. */
+  onGithub?: boolean;
 };
 
 /** The phone's remembered picks. */
@@ -82,7 +90,7 @@ export function agentChoicePlace(
 
 /**
  * The agents a launch tries, in order: the remembered one (as the setting says), the computer's Default agent, then
- * the last pick.
+ * the last pick. A remembered Claude (cloud) is left out where it can't start (`startsByItself`).
  */
 export function agentChoiceCandidates(choices: AgentChoices, context: AgentChoiceContext): string[] {
   const { scope, place, defaultAgentId } = context;
@@ -94,7 +102,10 @@ export function agentChoiceCandidates(choices: AgentChoices, context: AgentChoic
         : scope === 'everywhere' && defaultAgentId.length > 0 && choices.pickedOver === defaultAgentId
           ? choices.last
           : undefined;
-  return [...new Set([remembered ?? '', defaultAgentId, choices.last])].filter((agentId) => agentId.length > 0);
+  const canStart = (agentId: string): string => (startsByItself(agentId, context.onGithub === true) ? agentId : '');
+  return [...new Set([canStart(remembered ?? ''), defaultAgentId, canStart(choices.last)])].filter(
+    (agentId) => agentId.length > 0,
+  );
 }
 
 /**
@@ -112,7 +123,7 @@ export function resolveAgentChoice<T extends { agentId: string }>(
     const agent = agents.find((candidate) => candidate.agentId === agentId);
     if (agent !== undefined && !knownMissing(agent.agentId, defaults)) return agent;
   }
-  return fallbackAgent(agents, defaults);
+  return fallbackAgent(agents, defaults, context.onGithub);
 }
 
 function withBounded(map: Record<string, string>, key: string | null, agentId: string): Record<string, string> {

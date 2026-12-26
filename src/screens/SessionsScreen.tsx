@@ -20,6 +20,7 @@ import {
 import { NewSessionButton, newSessionEmptyList } from './sessions-screen/new-session-button';
 import { UpdateButton } from './sessions-screen/UpdateButton';
 import { useAgentDefaultsRefresh } from '../agents/agentDefaults';
+import { isGithubRemote } from '../agents/agentFallback';
 import { ComputerLoadNotices } from '../components/sessions/ComputerLoadNotices';
 import {
   AppState,
@@ -616,12 +617,13 @@ export default function SessionsScreen({ navigation }: Props) {
         own === null || spaces.order.length === 0
           ? null
           : agentSpaceOfProject(own, machineId, projectId, drawerSpaceId);
-      const worktreeParent =
-        whole?.projects.find((project) => project.projectId === projectId)?.worktreeParentProjectId ?? '';
+      const project = whole?.projects.find((candidate) => candidate.projectId === projectId);
+      const worktreeParent = project?.worktreeParentProjectId ?? '';
       return {
         scope: parseAgentChoiceScope(whole?.newSessionAgentScope),
         place: agentChoicePlace(machineId, projectId, worktreeParent, spaceId),
         defaultAgentId: whole?.defaultAgentId ?? '',
+        onGithub: isGithubRemote(project?.gitRemoteOriginUrl),
       };
     },
     [machine?.id, inventoriesByMachineId, selectedSpaceId, selectedSpaceIdByMachine, selectedWorkspaceIdByMachine],
