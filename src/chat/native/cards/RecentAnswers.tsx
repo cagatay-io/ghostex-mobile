@@ -209,7 +209,7 @@ export function RecentSheet({
             ? '1 answer'
             : `${recent.length} answers`
           : age.length > 0
-            ? // The core's age is "now", "5m", "2h", "yesterday" or "3d": only a duration takes "ago".
+            ? // The core's age is "now", "5m", "26h" or "3d": only a duration takes "ago".
               /^\d/.test(age)
               ? `${age} ago`
               : age
