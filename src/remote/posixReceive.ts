@@ -90,8 +90,12 @@ const RECEIVE_SCRIPT = [
   '}',
   'watch() {',
   '  ( trap "" HUP',
+  '    looks=0',
   '    while sleep "$tick"; do',
   '      [ -d "$d" ] || [ -d "$b/.gx-gone-$id" ] || exit 0',
+  '      looks=$((looks + 1))',
+  '      [ "$looks" -ge "$every" ] || continue',
+  '      looks=0',
   '      if [ ! -d "$d" ] || [ -n "$(find "$d" -prune -mmin "+$limit")" ]; then bury "$d"; fi',
   '    done ) </dev/null >/dev/null 2>&1 &',
   '}',
@@ -194,10 +198,12 @@ const RECEIVE_SCRIPT = [
 ].join('\n');
 
 /**
- * Minutes without a new piece until the background command removes an upload, and seconds between its looks (these
- * are chosen, not measured).
+ * Minutes without a new piece until the background command removes an upload; the seconds after which it looks whether
+ * the upload's folder is gone, and with it its own work; and after how many of those looks it also checks the age. A
+ * look is a shell builtin, so it is cheap, and no command stays on the computer for more than `tick` seconds after an
+ * upload. It is not killed instead: its process id could belong to something else by then. Chosen, not measured.
  */
-const LIMITS = 'limit=120; tick=600';
+const LIMITS = 'limit=120; tick=5; every=120';
 
 export function receiveCommand(command: ReceiveCommand): string {
   return loginShellCommand(

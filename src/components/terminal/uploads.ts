@@ -1,5 +1,6 @@
 import {
   execRemoteScript,
+  localFileSize,
   OwnUploadError,
   remoteEnvironment,
   remoteUploadPath,
@@ -30,6 +31,7 @@ import { pairingEpoch, samePairing } from '../../machines/pairingEpoch';
 import { RECEIVE_EXIT, type ReceiveFolder } from '../../remote/posixReceive';
 import {
   connectionGone,
+  IN_PIECES_ABOVE_BYTES,
   NoRoomError,
   NotReceivedError,
   sendFileInPieces,
@@ -215,7 +217,7 @@ function sendUploadBytes(machineId: string, localUri: string, remotePath: string
 
 /** Where a picked file goes on the computer, for both ways there. */
 export type UploadTarget = {
-  /** From the iPhone to a Mac or Linux computer: its folder, and its name as `<head><tail>`. */
+  /** A large file from the iPhone to a Mac or Linux computer: its folder, and its name as `<head><tail>`. */
   readonly folder: ReceiveFolder;
   readonly head: string;
   readonly tail: string;
@@ -231,8 +233,8 @@ export function assertPairedSince(machineId: string, epoch: number): void {
 /**
  * Sends the phone file at `localUri` to the computer and answers its path there; a failed step throws an
  * `UploadStepError`. `epoch` is the entry's pairing when the user picked the file: a file picked for one computer never
- * goes to another one paired since. The path joins `fileNames` once known. The iPhone's screen stays on meanwhile: once
- * it locks, iOS stops the app and the upload with it.
+ * goes to another one paired since. The path joins `fileNames` once known. The iPhone's screen stays on while a large
+ * file goes: once it locks, iOS stops the app and the upload with it.
  */
 export async function sendFileToComputer(
   machineId: string,
@@ -241,10 +243,10 @@ export async function sendFileToComputer(
   target: UploadTarget,
   fileNames: string[],
 ): Promise<string> {
-  const holdsScreen = Platform.OS === 'ios';
-  if (holdsScreen) keepScreenOn(target, true);
+  const large = Platform.OS === 'ios' && (localFileSize(localPathFromUri(localUri)) ?? 0) > IN_PIECES_ABOVE_BYTES;
+  if (large) keepScreenOn(target, true);
   try {
-    let remotePath = await sendInPieces(machineId, epoch, localUri, target);
+    let remotePath = large ? await sendInPieces(machineId, epoch, localUri, target) : null;
     if (remotePath === null) {
       assertPairedSince(machineId, epoch);
       remotePath = await makeRemoteUploadPath(machineId, target.pathScript);
@@ -258,18 +260,18 @@ export async function sendFileToComputer(
     assertPairedSince(machineId, epoch);
     return remotePath;
   } finally {
-    if (holdsScreen) keepScreenOn(target, false);
+    if (large) keepScreenOn(target, false);
   }
 }
 
-/** The iPhone's way to a Mac or Linux computer (`posixUpload.ts`); null where the file goes another way. */
+/** A large file's way from the iPhone to a Mac or Linux computer (`posixUpload.ts`); null where it goes another way. */
 async function sendInPieces(
   machineId: string,
   epoch: number,
   localUri: string,
   { folder, head, tail }: UploadTarget,
 ): Promise<string | null> {
-  if (Platform.OS !== 'ios' || isDemoMachineId(machineId)) return null;
+  if (isDemoMachineId(machineId)) return null;
   const computer = await inStep('path', () => remoteEnvironment(machineId));
   if (computer.kind !== 'posix') return null;
   try {

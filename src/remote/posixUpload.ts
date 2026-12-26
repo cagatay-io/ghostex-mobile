@@ -1,6 +1,7 @@
 /**
- * The iPhone's side of an upload to a Mac or Linux computer: the file goes in pieces, each one command fed base64 on
- * its stdin (`posixReceive.ts` is the computer's side), over the exec-with-input route the uploads to Windows take.
+ * The iPhone's side of a large file's upload to a Mac or Linux computer (`IN_PIECES_ABOVE_BYTES`): the file goes in
+ * pieces, each one command fed base64 on its stdin (`posixReceive.ts` is the computer's side), over the exec-with-input
+ * route the uploads to Windows take.
  *
  * Why not the native upload: it is one long transfer that tells JavaScript nothing until it ends. So it had to be given
  * up by the clock (ten minutes, too short for a large file on a slow line), it could not go on after a drop, it held a
@@ -68,8 +69,12 @@ const DIAL_RUNS_MS = 20_000;
 const RETRY_MS = 500;
 /** A receiver on the computer that holds the state this long is replaced; chosen, not measured. */
 const STEAL_AFTER_MS = 5_000;
-/** A file up to this size goes past a larger one; larger ones to the same computer wait for each other. */
-const SMALL_FILE_BYTES = 10_000_000;
+/**
+ * CDXC:RemoteMachines 2026-12-26 DECISION:
+ * User (phone #566, Q3070): "if possible pleas make it use this new way only for bigger files so we keep current code for most cases". A file larger than this goes in pieces; every other one takes the native upload, as before.
+ * Why 10 MB: measured over SSH to a Linux computer with a slowed line, pieces took 1.5 to 1.9 times as long at every size on 10 Mbit/s and slower (10 MB at 10 Mbit/s: 18 s, natively 10 s), and 5 to 6 times where the computer needs 5 s to start a command (10 MB: 96 s, natively 17 s). Photos are nearly all smaller. Below it a drop costs little (10 MB is about 85 s at 1 Mbit/s, calculated), and the native upload's deadline (`uploadDeadlineMs` in commands.ts) is far away: 10 MB has about 6 minutes, which only a line under about 0.25 Mbit/s misses. At 1 Mbit/s that deadline ends files from about 70 MB, at 0.25 Mbit/s from about 17 MB, so all of those go in pieces.
+ */
+export const IN_PIECES_ABOVE_BYTES = 10_000_000;
 
 const FILE_GONE = 'the file is no longer on this phone';
 
@@ -161,6 +166,7 @@ async function changeUnfinished(machineId: string, change: (notes: string[]) => 
 
 // ---- whose turn it is ------------------------------------------------------------------------------------------------
 
+/** Files in pieces to one computer go one after the other; smaller ones take the native upload past them. */
 const lanes = new Map<string, Promise<unknown>>();
 
 /** A place in `lane`'s queue: `turn` settles once every upload before it has left. */
@@ -230,7 +236,7 @@ class PieceUpload {
     const stopListening = onPairingChanged((changed) => {
       if (changed === machineId) this.end(connectionGone(machineId));
     });
-    const place = queueIn(`${machineId} ${source.size > SMALL_FILE_BYTES ? 'large' : 'small'}`);
+    const place = queueIn(machineId);
     try {
       await this.orEnd(place.turn);
       if (!source.exists) throw new OwnUploadError('other', FILE_GONE);

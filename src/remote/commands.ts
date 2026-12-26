@@ -194,7 +194,7 @@ export function localFile(localPath: string): File | null {
 }
 
 /** The local file's size in bytes, or null when it cannot be read (the upload then gets the longest deadline). */
-function localFileSize(localPath: string): number | null {
+export function localFileSize(localPath: string): number | null {
   try {
     const size = localFile(localPath)?.size;
     return typeof size === 'number' && size >= 0 ? size : null;
@@ -277,8 +277,8 @@ async function isLinux(machineId: string): Promise<boolean> {
  * in the chat box for Send), the transfer stops deferring checks, and the connection gets the planned reset under its
  * usual rules (`resetAfterAbandonedUpload`): only a new connection ends the native upload and gives its slot back.
  * Newer builds fail such an upload natively within a minute (SSHUpload.swift `uploadStallSeconds`).
- * The iPhone no longer needs the deadline for a Mac or Linux computer: in pieces it sees what arrived, so it gives an
- * upload up after 60 s without progress instead, and a large file on a slow line is not cut off (`posixUpload.ts`).
+ * The iPhone's files over 10 MB to a Mac or Linux computer do not come here: in pieces it sees what arrived, so it gives
+ * such an upload up after 60 s without progress instead, and a slow line does not cut it off (`posixUpload.ts`).
  */
 function uploadNatively(machineId: string, localPath: string, remotePath: string): Promise<void> {
   const size = localFileSize(localPath);
