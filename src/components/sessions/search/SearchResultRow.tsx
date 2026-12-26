@@ -16,7 +16,7 @@ import { canOpen, type ChatTarget, type SearchRow } from '../../../search/rows';
 import { sessionSearchRelativeTime } from '../../../sessions/sessionSearch';
 import type { Appearance } from '../../../theme/useAppearance';
 import GbotFace from '../GbotFace';
-import { ClockGlyph, FileCodeGlyph, FolderGlyph, NoteGlyph, SettingsGlyph } from '../icons';
+import { ClockGlyph, CoordinatorGlyph, FileCodeGlyph, FolderGlyph, NoteGlyph, SettingsGlyph } from '../icons';
 
 /** Desktop Quick Access dark palette (apps/desktop/src/app/window/quick_access/palette.rs). */
 const ROW_SELECTED = 'rgba(255,255,255,0.075)';
@@ -45,11 +45,17 @@ function Highlighted({ text, ranges, hitStyle }: { text: string; ranges: Ranges;
   return <>{parts}</>;
 }
 
-/** quick_access/sessions.rs `session_icon`: the tag, then the agent's colored logo, then the terminal glyph in a tile. */
+/** An open coordinator, but not Ask Ghostex AI (a closed chat doesn't say what it was). */
+function drawsCoordinator(chat: ChatTarget['chat']): boolean {
+  return 'open' in chat && chat.open.isCoordinator && !chat.open.isChief;
+}
+
+/** quick_access/sessions.rs `session_icon`: the tag, then the coordinator icon or the agent's colored logo, then the terminal glyph in a tile. */
 function ChatGlyph({ target, appearance }: { target: ChatTarget; appearance: Appearance }) {
   const chat = 'open' in target.chat ? target.chat.open : target.chat.closed;
   const tag = resolveSessionTag(chat, target.tags);
   if (tag !== undefined) return <tag.Icon size={14} color={tag.color} strokeWidth={1.9} />;
+  if (drawsCoordinator(target.chat)) return <CoordinatorGlyph size={14} color={appearance.foreground} />;
   const iconId = resolveAgentArtId(chat.agentIcon, chat.agentName);
   const AgentIcon = AGENT_ICONS[iconId] ?? AGENT_ICONS.terminal;
   if (iconId === 'terminal' || iconId === 'browser') return <AgentIcon size={14} color={appearance.foreground} />;
@@ -87,7 +93,12 @@ function inTile({ target }: SearchRow): boolean {
   if (target.kind !== 'chat') return true;
   const chat = 'open' in target.chat ? target.chat.open : target.chat.closed;
   const iconId = resolveAgentArtId(chat.agentIcon, chat.agentName);
-  return resolveSessionTag(chat, target.tags) !== undefined || iconId === 'terminal' || iconId === 'browser';
+  return (
+    resolveSessionTag(chat, target.tags) !== undefined ||
+    drawsCoordinator(target.chat) ||
+    iconId === 'terminal' ||
+    iconId === 'browser'
+  );
 }
 
 /** A chat's dot: lit while awake, dim while asleep, a ring when closed. */
