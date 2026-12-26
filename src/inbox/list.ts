@@ -95,6 +95,8 @@ export type InboxItem = {
   markAnswered: unknown;
   /** Its menu's rows, in order (`menu.ts`); null from a Ghostex that lists none yet. */
   menu: InboxMenuEntry[] | null;
+  /** The Live page it is about, for the rows of the page's own menu; null for the rest. */
+  pageMenu: InboxPageMenu | null;
   /** What Copy reference copies. */
   reference: string;
   reply: InboxReply | null;
@@ -112,8 +114,11 @@ export type InboxItem = {
   unsent?: string;
 };
 
-/** A row of an item's menu, or with no action a heading over the ones after it. */
-export type InboxMenuEntry = { action: string | null; label: string };
+/** A row of an item's menu, or with no action a heading over the ones after it (a plain line without a label). `rows` are those More opens. */
+export type InboxMenuEntry = { action: string | null; label: string; rows?: InboxMenuEntry[] };
+
+/** gx-chat-core `extras/page_menu.rs` `mark`. */
+export type InboxPageMenu = { id: string; url: string; title: string; reference: string; starred: boolean };
 
 export type InboxSnoozed = {
   id: string;
@@ -188,6 +193,20 @@ const fields = (value: unknown): Fields =>
 const list = (value: unknown): Fields[] => (Array.isArray(value) ? value.map(fields) : []);
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
+/** A menu's rows; a line between them has no action and no words. */
+function menuRows(rows: unknown, inEnglish: boolean): InboxMenuEntry[] | null {
+  if (!Array.isArray(rows)) return null;
+  return list(rows).map((entry) => {
+    const label = inEnglish ? coreText(text(entry.label)) : text(entry.label);
+    const under = menuRows(entry.rows, inEnglish);
+    return {
+      action: entry.heading === true || entry.separator === true ? null : text(entry.action),
+      label,
+      ...(under === null ? {} : { rows: under }),
+    };
+  });
+}
+
 function itemOf(row: Fields): InboxItem {
   const allows = fields(row.allows);
   const review = fields(row.review);
@@ -211,6 +230,7 @@ function itemOf(row: Fields): InboxItem {
   const dismiss = fields(row.dismiss);
   const reply = fields(row.reply);
   const secret = fields(row.secret);
+  const pageMenu = fields(row.pageMenu);
   const suggestion = fields(row.suggestionType);
   return {
     id: text(row.id),
@@ -247,12 +267,17 @@ function itemOf(row: Fields): InboxItem {
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
     copyIds: Array.isArray(row.copyIds) ? row.copyIds.map(text) : [],
     markAnswered: row.markAnswered ?? null,
-    menu: Array.isArray(row.menu)
-      ? list(row.menu).map((entry) => ({
-          action: entry.heading === true ? null : text(entry.action),
-          label: row.kind === 'savedAnswer' ? coreText(text(entry.label)) : text(entry.label),
-        }))
-      : null,
+    menu: menuRows(Array.isArray(row.pageRows) ? row.pageRows : row.menu, row.kind === 'savedAnswer'),
+    pageMenu:
+      text(pageMenu.id).length > 0
+        ? {
+            id: text(pageMenu.id),
+            url: text(pageMenu.url),
+            title: text(pageMenu.title),
+            reference: text(pageMenu.reference),
+            starred: pageMenu.starred === true,
+          }
+        : null,
     reference: text(row.reference),
     reply:
       typeof reply.command === 'object' && reply.command !== null

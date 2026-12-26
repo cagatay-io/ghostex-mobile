@@ -37,7 +37,9 @@ import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../
 import { InboxCopy } from '../copy';
 import { BellOffGlyph } from '../notifications/icons';
 import { inboxMark } from '../inbox/mark';
-import { inboxMenu, menuAnswer } from '../inbox/menu';
+import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
+import { runPageAction } from '../inbox/pageActions';
+import { supportsShareLinks } from '../sharing/api';
 import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
   canClearFinished,
@@ -95,6 +97,16 @@ type Entry =
   | { type: 'snoozed'; key: string; project: InboxProject; item: InboxSnoozed }
   | { type: 'muted'; key: string; project: InboxProject }
   | { type: 'line'; key: string };
+
+/** The rows of a page's own menu that this list runs itself. */
+const PAGE_ICONS: Partial<Record<string, GlyphName>> = {
+  takeBack: 'arrow-back-up',
+  putBack: 'circle-check',
+  shareLink: 'link',
+  star: 'star-outline',
+  exportPage: 'file-down',
+  importAnswers: 'file-up',
+};
 
 type Menu =
   | { kind: 'projects'; frame: MenuAnchor }
@@ -283,11 +295,16 @@ export default function InboxScreen({ navigation }: Props) {
   const edges = useScrollToBarEdges(styles.content);
   const laptopFold = useLaptopFold();
   const inbox = useInbox();
-  const severalComputers = useMachinesStore((state) => state.machines.length > 1);
+  const machines = useMachinesStore((state) => state.machines);
+  const severalComputers = machines.length > 1;
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<Menu | null>(null);
   const [snoozing, setSnoozing] = useState<InboxEntry | null>(null);
   const snoozeNext = useRef<InboxEntry | null>(null);
+  /** What waits for the menu to be gone, on an iPhone. */
+  const afterMenu = useRef<(() => void) | null>(null);
+  /** The item whose menu shows More's rows. */
+  const [more, setMore] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const projectsButton = useRef<ViewInstance | null>(null);
@@ -467,8 +484,40 @@ export default function InboxScreen({ navigation }: Props) {
           return () => openInboxItem(project, item);
       }
     };
-    for (const { action, label } of inboxMenu(item, { onScreen: false })) {
-      if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+    const { pageMenu } = item;
+    const machine = machines.find((one) => one.id === project.machineId);
+    const shares = supportsShareLinks(machine);
+    /** A row of the page's own menu; its sheet or picker waits for this one to be gone. */
+    const pageRow = (action: string, label: string): ContextMenuItem | null => {
+      const icon = PAGE_ICONS[action];
+      if (pageMenu === null || icon === undefined) return null;
+      const from = { projectId: project.projectId, sessionId: item.sessionId };
+      const run = (): void => void runPageAction(action, project.machineId, from, pageMenu);
+      const starred = action === 'star' && pageMenu.starred;
+      return row(
+        action,
+        label,
+        () => {
+          if (Platform.OS === 'ios') afterMenu.current = run;
+          else run();
+        },
+        starred ? 'star' : icon,
+      );
+    };
+    const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
+    if (under !== null && under !== undefined) {
+      const back = row('back', under.label, () => setMore(null), 'chevron-left');
+      const own = onThisPhone(under.rows ?? [], shares).map(({ action, label }) => pageRow(action ?? '', label));
+      return [back, ...own.filter((one) => one !== null)];
+    }
+    for (const { action, label, rows } of onThisPhone(inboxMenu(item, { onScreen: false }), shares)) {
+      if (action === null && label.length === 0) items.push({ kind: 'separator', key: 'page-line' });
+      else if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+      else if (rows !== undefined) {
+        items.push({ ...row(action, label, () => setMore(item.id), 'dots'), submenu: true } as ContextMenuItem);
+      } else if (action !== 'copyReference' && pageRow(action, label) !== null) {
+        items.push(pageRow(action, label) as ContextMenuItem);
+      }
       else if (action === 'snooze') {
         const more = row(action, label, () => {
           // Two sheets at once can't be up on an iPhone: the second waits for the first to be gone.
@@ -480,7 +529,7 @@ export default function InboxScreen({ navigation }: Props) {
     }
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
-  }, [flipped, menu, inbox, masked, muted, navigation, severalComputers]);
+  }, [flipped, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -846,10 +895,15 @@ export default function InboxScreen({ navigation }: Props) {
         title={menuTitle}
         subtitle={menuSubtitle}
         items={menuItems}
-        onClose={() => setMenu(null)}
+        onClose={() => {
+          setMenu(null);
+          setMore(null);
+        }}
         onDismissed={() => {
           if (snoozeNext.current !== null) setSnoozing(snoozeNext.current);
           snoozeNext.current = null;
+          afterMenu.current?.();
+          afterMenu.current = null;
         }}
         rowAnchor={menu?.frame}
       />
