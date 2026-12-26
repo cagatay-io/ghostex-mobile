@@ -89,6 +89,7 @@ import {
   PUT_AWAY_SCRIPT,
   REFRESH_SCRIPT,
   RELOAD_SCRIPT,
+  reloadShowingScript,
   changeBoxScript,
   pageIdOfPath,
   readPageMessage,
@@ -109,6 +110,8 @@ const CLOSE_ARMED_FOR_MS = 2_000;
  */
 const SOURCE_CHECK_FAST_MS = 2_000;
 const SOURCE_CHECK_MEDIUM_MS = 5_000;
+/** How soon after Take back answer the page asks whether it went through. */
+const ANSWER_MOVES_MS = 700;
 const SOURCE_CHECK_SLOW_MS = 10_000;
 const SOURCE_CHECK_FAST_CHECKS = 5;
 const SOURCE_CHECK_MEDIUM_CHECKS = 15;
@@ -381,6 +384,9 @@ export function PageSheet({
   const [canSnooze, setCanSnooze] = useState(true);
   const [canAskForChanges, setCanAskForChanges] = useState(false);
   const [canWithdraw, setCanWithdraw] = useState(false);
+  /** Where the reader's answer is, for the menu's Take back answer; null while none was given. */
+  const [answer, setAnswer] = useState<'sent' | 'takenBack' | null>(null);
+  const answerRef = useRef<'sent' | 'takenBack' | null>(null);
   const [sourceCheckEpoch, setSourceCheckEpoch] = useState(0);
   /** The page's theme while the reader may switch it (the ⋯ menu's theme row), as the page says. */
   const [pageTheme, setPageTheme] = useState<'dark' | 'light' | null>(null);
@@ -557,10 +563,18 @@ export function PageSheet({
             questionsLeft?: unknown;
             canAskForChanges?: unknown;
             canWithdraw?: unknown;
+            answerState?: unknown;
           };
           if (typeof status.questionsLeft === 'boolean') setCanSnooze(status.questionsLeft);
           if (typeof status.canAskForChanges === 'boolean') setCanAskForChanges(status.canAskForChanges);
           if (typeof status.canWithdraw === 'boolean') setCanWithdraw(status.canWithdraw);
+          const now = status.answerState === 'sent' || status.answerState === 'takenBack' ? status.answerState : null;
+          // Taken back or put back, here or on another device: the page shows it at once.
+          if (answerRef.current !== null && now !== null && answerRef.current !== now) {
+            webviewRef.current?.injectJavaScript(reloadShowingScript(now === 'takenBack'));
+          }
+          answerRef.current = now;
+          setAnswer(now);
           // A page published without its file's path (an older `ghostex show`) never changes.
           if (status.refreshable !== true && typeof status.questionsLeft !== 'boolean') return;
           alreadyChanged = status.refreshable === true && status.changed === true;
@@ -997,6 +1011,7 @@ export function PageSheet({
               title,
               theme: pageTheme,
               askForChanges: canAskForChanges,
+              answer,
             }),
           )}
           onTheme={(theme) => {
@@ -1009,6 +1024,8 @@ export function PageSheet({
             );
           }}
           onDismissed={close}
+          // Its computer says where the answer is a moment later.
+          onAnswerMoved={() => setTimeout(() => setSourceCheckEpoch((epoch) => epoch + 1), ANSWER_MOVES_MS)}
           dispatch={(action) =>
             inline?.rows.some((row) => row.command === action) ? inline.onRow(action) : chat.dispatch(action)
           }

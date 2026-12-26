@@ -220,6 +220,7 @@ function PageCardBody({
           title: realTitle || title,
           url,
           referenceInChat: true,
+          answer: flags.pageAnswer[pageId] ?? null,
         })}
         dispatch={dispatch}
         color={theme.muted}

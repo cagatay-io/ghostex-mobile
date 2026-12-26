@@ -17,6 +17,7 @@
  * into "Choose an answer", which opens them one per line under it.
  */
 
+import { pageRow, usePageRows, type PageRowLocal } from './pageRowMenu';
 import { plural } from '../../../plural';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Clipboard from 'expo-clipboard';
@@ -1124,6 +1125,12 @@ export type WorkMenuRow = {
   /** Target for the chat's ReplySheet (Reply… and Ask for changes…). */
   replyTarget?: JsonRecord;
   snooze?: JsonRecord[];
+  /** A line between the rows. */
+  separator?: true;
+  /** The rows this one opens in place (More of a page's menu). */
+  rows?: WorkMenuRow[];
+  /** What the app itself runs (Share link, Import answers). */
+  local?: PageRowLocal;
   /** Words a pick copies to the clipboard (Copy reference). */
   copy?: string;
   destructive?: boolean;
@@ -1200,22 +1207,27 @@ function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow
  * which holds the user's decision), as the desktop's `row_menu` draws them. For agents shows its text on the card, so
  * only an open one has it (`forAgents`).
  */
-export function workMenuRows(
-  row: JsonRecord | null,
-  forAgents?: { shown: boolean; toggle: () => void },
-): WorkMenuRow[] {
-  return arr(row?.menu)
+export function workMenuRows(row: JsonRecord | null, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  return rowsOf(row?.menu, row ?? {}, forAgents);
+}
+
+function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  const page = obj(row.pageMenu);
+  return arr(menu)
     .map(obj)
     .filter((entry): entry is JsonRecord => entry !== null)
-    .flatMap((entry) =>
-      isTrue(entry, 'heading')
-        ? [{ label: str(entry, 'label'), heading: true as const }]
-        : str(entry, 'action') === 'forAgents'
-          ? forAgents === undefined
-            ? []
-            : [{ label: str(entry, 'label'), icon: 'robot' as const, run: forAgents.toggle, checked: forAgents.shown }]
-          : menuAction(str(entry, 'action'), str(entry, 'label'), row ?? {}),
-    );
+    .flatMap((entry): WorkMenuRow[] => {
+      const [label, action] = [str(entry, 'label'), str(entry, 'action')];
+      if (isTrue(entry, 'heading')) return [{ label, heading: true }];
+      if (isTrue(entry, 'separator')) return [{ label: '', separator: true }];
+      if (action === 'forAgents') {
+        return forAgents === undefined ? [] : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
+      }
+      if (page === null) return menuAction(action, label, row);
+      if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
+      const own = pageRow(action, page);
+      return own === null ? menuAction(action, label, row) : [{ label, ...own }];
+    });
 }
 
 /** The dock's actions in an opened Work card's menu, over the board's own rows (desktop `board_menu_entries`). */
@@ -1264,6 +1276,10 @@ export function WorkMenuList({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [snoozing, setSnoozing] = useState<JsonRecord[] | null>(null);
+  const pageRows = usePageRows();
+  /** The row whose own rows show in place of the menu's (More). */
+  const [inside, setInside] = useState<WorkMenuRow | null>(null);
+  const shown = (inside?.rows ?? rows).filter((row) => row.local?.run !== 'shareLink' || pageRows.shares);
   if (snoozing !== null) {
     return (
       <View>
@@ -1297,8 +1313,17 @@ export function WorkMenuList({
   }
   return (
     <View>
-      {header}
-      {rows.map((row) => row.heading === true ? (
+      {inside === null ? (
+        header
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => setInside(null)} style={styles.menuRow}>
+          <Glyph name="chevron-left" size={15} color={P.cardMuted} />
+          <Text style={[styles.menuText, { color: P.cardMuted }]}>{inside.label}</Text>
+        </Pressable>
+      )}
+      {shown.map((row, index) => row.separator === true ? (
+        <SnoozeLine key={`line:${index}`} />
+      ) : row.heading === true ? (
         <Text key={`heading:${row.label}`} accessibilityRole="header" style={styles.menuHeading}>
           {row.label}
         </Text>
@@ -1308,6 +1333,11 @@ export function WorkMenuList({
           accessibilityRole="button"
           onPress={() => {
             if (row.snooze !== undefined) setSnoozing(row.snooze);
+            else if (row.rows !== undefined) setInside(row);
+            else if (row.local !== undefined) {
+              pageRows.run(row.local);
+              onCopied?.();
+            }
             else if (row.replyTarget !== undefined) onReplyTarget?.(row.replyTarget);
             else if (row.copy !== undefined) {
               void Clipboard.setStringAsync(row.copy);
@@ -1328,7 +1358,7 @@ export function WorkMenuList({
           ) : (
             <Text style={[styles.menuText, styles.flex]}>{row.label}</Text>
           )}
-          {row.snooze !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
+          {row.snooze !== undefined || row.rows !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
           {row.checked === true ? <Glyph name="check" size={14} color={P.cardMuted} /> : null}
         </Pressable>
       ))}

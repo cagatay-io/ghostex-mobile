@@ -67,15 +67,20 @@ function nextCall(machineId: string): Read {
   return { call: calls, at: Date.now() };
 }
 
-/** Per computer, what can be made open again there after its Undo: what was seen, and what was snoozed or dismissed. */
-const restorable = new Map<string, { seen: boolean; closed: boolean }>();
-export const inboxRestores = (machineId: string): { seen: boolean; closed: boolean } =>
-  restorable.get(machineId) ?? { seen: false, closed: false };
+/** Per computer, what can be made open again there after its Undo: what was seen, what was snoozed or dismissed, and an answered page. */
+type Restores = { seen: boolean; closed: boolean; answers: boolean };
+const restorable = new Map<string, Restores>();
+export const inboxRestores = (machineId: string): Restores =>
+  restorable.get(machineId) ?? { seen: false, closed: false, answers: false };
 
 /** A computer's answer as its projects. */
 function listOf(machineId: string, answer: unknown): InboxProject[] {
   const says = (typeof answer === 'object' && answer !== null ? answer : {}) as Record<string, unknown>;
-  restorable.set(machineId, { seen: says.restores === true, closed: says.restoresClosed === true });
+  restorable.set(machineId, {
+    seen: says.restores === true,
+    closed: says.restoresClosed === true,
+    answers: says.takesBack === true,
+  });
   return parseInbox(machineId, answer);
 }
 

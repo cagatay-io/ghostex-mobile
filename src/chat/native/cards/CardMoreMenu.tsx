@@ -24,6 +24,7 @@ import { useRef, useState } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 
+import { InboxCopy } from '../../../copy';
 import { CUSTOM_SNOOZE_LABEL, SNOOZE_CHOICES, withSnoozeLength } from '../../../contract/unified/snooze';
 import type { UserAction } from '../../rust/actions';
 import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
@@ -63,6 +64,20 @@ export function shareLinkRow(shared = false): MenuRow {
   };
 }
 
+/**
+ * The row that takes the answer to a page back, or puts it back as it was (gx-chat-core `extras/page_menu.rs`,
+ * which holds the user's decision).
+ */
+export function answerRow(pageId: string, answer: 'sent' | 'takenBack'): MenuRow {
+  return answer === 'sent'
+    ? {
+        label: InboxCopy.takeBack,
+        iconPath: 'titlebar/arrow-back-up.svg',
+        command: { type: 'takeBackAnswer', id: pageId },
+      }
+    : { label: InboxCopy.putBack, iconPath: 'titlebar/circle-check.svg', command: { type: 'putAnswerBack', id: pageId } };
+}
+
 /** A page's Export page and Import answers rows. */
 export function pageRows(pageId: string): MenuRow[] {
   return [
@@ -85,7 +100,7 @@ export function referenceRows(copied: string, pill: string): MenuRow[] {
 
 /**
  * A page's ⋯ rows, in the order of the desktop's page window menu (`more_menu_panel.rs`
- * `menu_lines` and `more_lines`): "Off my list" (Snooze while the page waits, Dismiss), "Tell the agent"
+ * `menu_lines` and `more_lines`): "Your answer" (Take back answer, once it is answered), "Off my list" (Snooze while the page waits, Dismiss), "Tell the agent"
  * (Ask for changes), "Use elsewhere" (Copy reference, Share link when the computer offers links),
  * then More with Star, Export page, Import answers and Light theme (Dark theme on a light page). `shared` is whether the page
  * already has a link, `null` when Share link is not offered. The reference
@@ -105,6 +120,7 @@ export function pageMenuRows(
     dismiss = false,
     unread = false,
     referenceInChat = false,
+    answer = null,
   }: {
     snooze: boolean;
     starred: boolean;
@@ -121,6 +137,8 @@ export function pageMenuRows(
     unread?: boolean;
     /** Show Reference in chat after Copy reference: the page's card in its own chat. */
     referenceInChat?: boolean;
+    /** Where the reader's answer is, once given: "Take back answer" or "Put answer back" leads. */
+    answer?: 'sent' | 'takenBack' | null;
   },
 ): MenuRow[] {
   const id = /^[0-9a-f]{32}$/iu.test(pageId) ? pageId : pageIdOfUrl(url);
@@ -138,6 +156,7 @@ export function pageMenuRows(
           },
         ]
       : []),
+    ...section('Your answer', answer === null || id.length === 0 ? [] : [answerRow(id, answer)]),
     ...section('Off my list', [
       ...(snooze ? [snoozeRow(pageId)] : []),
       ...(dismiss
@@ -218,6 +237,7 @@ export function CardMoreMenu({
   onTheme,
   onAskForChanges,
   onDismissed,
+  onAnswerMoved,
   size = 18,
   held,
   onHeldClose,
@@ -234,6 +254,8 @@ export function CardMoreMenu({
   onAskForChanges?: () => void;
   /** Dismiss was picked (closes the page sheet). */
   onDismissed?: () => void;
+  /** Take back answer or Put answer back was picked. */
+  onAnswerMoved?: () => void;
   size?: number;
   /** Opens the menu from outside its ⋯: the card was held. */
   held?: boolean;
@@ -315,6 +337,7 @@ export function CardMoreMenu({
           dispatch(command as UserAction);
           if (command.type === 'snoozeQuestion') onSnoozed?.();
           if (command.type === 'cancelQuestion') onDismissed?.();
+          if (command.type === 'takeBackAnswer' || command.type === 'putAnswerBack') onAnswerMoved?.();
         }}
       />
     </>
