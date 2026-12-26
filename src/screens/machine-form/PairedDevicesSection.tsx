@@ -32,7 +32,14 @@ const RPC_TIMEOUT_MS = 15_000;
 /** Removing can wait on a Windows administrator prompt on the computer. */
 const REMOVE_TIMEOUT_MS = 180_000;
 
-type ListedDevice = { id: string; name: string; legacy: boolean; outEverywhere: boolean; overSsh: boolean };
+type ListedDevice = {
+  id: string;
+  name: string;
+  legacy: boolean;
+  outEverywhere: boolean;
+  /** It signs in with an SSH login of its own, here or on another of the computers, which stays when it is out. */
+  ownSsh: boolean;
+};
 type PendingDevice = { id: string; name: string; pin?: string; words: string[]; approvalId: string; phone: boolean };
 /** A phone that was removed, and the computers it can still use. `sure`: the computer said so itself. */
 type StillOpen = { phone: string; at: { name: string; why: string; sure: boolean }[] };
@@ -52,7 +59,7 @@ export function readPairedDevicesList(result: unknown): PairedDevicesList | null
             name: device.name,
             legacy: device.status === 'legacy',
             outEverywhere: device.outEverywhere === true,
-            overSsh: device.overSsh === true,
+            ownSsh: device.overSsh === true || device.keepsOwnSsh === true,
           },
         ]
       : [],
@@ -176,7 +183,7 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
     if (device.outEverywhere) {
       confirm.disarm();
       const detail = self ? copy.removeSelfFromAllDetail : copy.removeFromAllDetail;
-      const all = device.overSsh ? `${detail} ${copy.ownSshStays}` : detail;
+      const all = device.ownSsh ? `${detail} ${copy.ownSshStays}` : detail;
       showAlert(copy.removeFromAllTitle(shown), all, [
         { text: copy.cancel, style: 'cancel' },
         { text: copy.remove, style: 'destructive', onPress: () => void remove(device.id) },
