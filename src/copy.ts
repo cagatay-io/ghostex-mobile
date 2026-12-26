@@ -881,6 +881,14 @@ export const AddProjectCopy = localized({
   sourcesSection: 'Choose a source',
   localRowTitle: 'Local folder',
   localRowDescription: 'Browse a folder on disk',
+  askRowTitle: 'Ask an agent',
+  askRowDescription: 'Say which project you want',
+  askQuestion: 'Which project do you want?',
+  askPlaceholder: 'Get the pricing site',
+  askHint:
+    "The agent looks on your computers first and clones the project from GitHub if it isn't there. It asks when it isn't sure, and never overwrites a folder.",
+  askButton: 'Ask',
+  askNoAnswer: "The computer didn't answer. Try again.",
   browseSection: 'Browse folders',
   browseEmpty: 'No folders here',
   /** The empty folder card's line: with New folder (Add project › on this computer), or without (the destination). */
