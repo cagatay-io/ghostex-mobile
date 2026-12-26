@@ -196,14 +196,15 @@ function answerEach(
   if (!atOnce) held.push({ name, answers, until: Date.now() + UNDO_MS });
   change((next) => {
     take(next, name);
-    if (atOnce) next.undoOver(name, false);
+    if (atOnce) next.undoOver(name, () => false);
   });
   if (!atOnce) {
-    // It goes out now; what was seen can be marked unread again after that.
-    setTimeout(() => {
-      const restores = answers.every(({ machineId }) => inboxRestores(machineId).seen);
-      change((next) => next.undoOver(name, restores));
-    }, UNDO_MS);
+    // It goes out now; what Restore brings back keeps its Undo after that.
+    setTimeout(
+      () =>
+        change((next) => next.undoOver(name, (mark) => answers.every(({ machineId }) => comesBack(machineId, mark)))),
+      UNDO_MS,
+    );
   }
   sending = true;
   for (const { project, item, command, answerId } of taken) {
@@ -242,19 +243,23 @@ export function undoInInboxRun(): void {
   ).then(broughtBack);
 }
 
+/** Whether the computer can make open again what was only seen, snoozed or dismissed. */
+function comesBack(machineId: string, mark: InboxMark | null): boolean {
+  const can = inboxRestores(machineId);
+  if (mark === 'read') return can.seen;
+  return (mark === 'snoozed' || mark === 'notNeeded') && can.closed;
+}
+
 /** Why a done item cannot be open again, or null where Restore makes it so. An answer or an approval has reached its agent. */
 export function whyNotRestored(run: InboxRun, entry: InboxRunEntry): string | null {
-  const can = inboxRestores(run.project(entry.project)?.machineId ?? '');
+  if (comesBack(run.project(entry.project)?.machineId ?? '', entry.mark)) return null;
   switch (entry.mark) {
-    case 'read':
-      return can.seen ? null : InboxCopy.staysClosed;
-    case 'snoozed':
-    case 'notNeeded':
-      return can.closed ? null : InboxCopy.staysClosed;
     case 'approved':
       return InboxCopy.staysApproved;
-    default:
+    case 'answered':
       return InboxCopy.staysAnswered;
+    default:
+      return InboxCopy.staysClosed;
   }
 }
 

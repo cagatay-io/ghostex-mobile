@@ -621,9 +621,9 @@ export class InboxRun {
     this.done.push({ words, sent: null, mark: null, over: true, before });
   }
 
-  /** What was sent as `sent` is past its Undo. Seen can still be taken back where the computer can mark it unread again. */
-  undoOver(sent: string, restores: boolean): void {
-    for (const one of this.done) if (one.sent === sent && !(restores && one.mark === 'read')) one.over = true;
+  /** What was sent as `sent` is past its Undo. `comesBack` says whether its computers can still bring that back. */
+  undoOver(sent: string, comesBack: (mark: InboxMark | null) => boolean): void {
+    for (const one of this.done) if (one.sent === sent && !comesBack(one.mark)) one.over = true;
   }
 
   /** `sent` did not go through: its item is open again and there is nothing to take back. */
