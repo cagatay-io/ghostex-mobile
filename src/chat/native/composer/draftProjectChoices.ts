@@ -32,7 +32,7 @@ import {
   noteNewSessionKeepSpace,
   projectChoicesNow,
 } from '../../../screens/sessions-screen/new-session-place';
-import { machineRecordFor } from '../../../screens/terminal-screen/session-lookups';
+import { holdSessionProject, machineRecordFor } from '../../../screens/terminal-screen/session-lookups';
 import { attachSessionKey, useTerminalStore } from '../../../terminal/sessions';
 import { retargetRustChatHost, type RustChatHost } from '../../rust/host';
 import { sessionChatRpc, type RpcAnswer } from '../../rust/transport';
@@ -256,6 +256,7 @@ export async function commitPendingDraftSend(input: {
   markDraftTouched(fromSessionKey);
 
   if (from.id === to.id) {
+    const letGo = holdSessionProject(from.id, input.fromSessionId, input.fromProjectId);
     const moved = await moveInPlace(from, {
       projectId: input.fromProjectId,
       sessionId: input.fromSessionId,
@@ -271,7 +272,12 @@ export async function commitPendingDraftSend(input: {
             },
           }
         : {}),
+    }).catch((error: unknown) => {
+      letGo();
+      throw error;
     });
+    // Let go in the same step as the hand-over below, which draws once.
+    letGo();
 
     if (moved.error === null) {
       const payload = (moved.result ?? {}) as { sessionId?: unknown; projectId?: unknown };
