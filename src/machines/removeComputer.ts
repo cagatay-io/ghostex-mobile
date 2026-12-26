@@ -1,11 +1,12 @@
 /**
  * Removing a computer from this phone, from its page or the Machines list: its cached lists go, the computer is
  * asked to stop its push notifications and its Live Activity pushes while its record and link still exist (bounded
- * waits; an unreachable computer is removed anyway), the connection closes, then the record and its saved keys are deleted.
+ * waits; an unreachable computer is removed anyway), the connection closes, then the record, its saved keys and its chats' stored messages are deleted.
  */
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { markManualDisconnect } from '../app/autoReconnect';
+import { forgetStoredChats } from '../chat/rust/forgetChats';
 import { useInventoryStore } from '../inventory/store';
 import { clearLiveActivityBeforeRemoval } from '../notifications/liveActivityPushStore';
 import { unregisterBeforeRemoval } from '../notifications/pushStore';
@@ -34,6 +35,7 @@ export async function removeComputerFromPhone(machineId: string): Promise<void> 
     }
     await useMachinesStore.getState().removeMachine(machineId);
     forgetFallbackChoice(machineId);
+    await forgetStoredChats(machineId);
   } finally {
     endRemoval();
   }

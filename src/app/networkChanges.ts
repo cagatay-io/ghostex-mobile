@@ -14,3 +14,20 @@ export function networkChangesHeard(os: string, native: { emitsNetworkChanges?()
     return false;
   }
 }
+
+/**
+ * How long Android's report of the network the phone started on may take. Waited for with a timer: while the script is
+ * busy that waits in line behind the report, so a report after it is of a network that came up later.
+ */
+export const START_REPORT_MS = 2_500;
+
+/**
+ * Whether the first `onNetworkChanged` can only tell which network the phone is on.
+ *
+ * CDXC:RemoteMachines 2026-12-26 WHY: Android names every network that is up as soon as the app listens, and the app
+ * module sends that on 750 ms later as a change. Taken for one, it threw away each computer's first connection half made
+ * and dialled again, at every start; over Easy Connect that lost the whole first dial. iOS leaves its first report out.
+ */
+export function reportsNetworkAtStart(os: string): boolean {
+  return os === 'android';
+}
