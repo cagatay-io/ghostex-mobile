@@ -45,10 +45,19 @@ export function DialogTitle({ children }: { children: string }) {
  * The message under the title. It scrolls between the title and the buttons when it is too long for the sheet.
  * `selectable`: monospace text that can be selected and copied (a command to run by hand).
  */
-export function DialogMessage({ children, selectable = false }: { children: ReactNode; selectable?: boolean }) {
+export function DialogMessage({
+  children,
+  selectable = false,
+  whole = false,
+}: {
+  children: ReactNode;
+  selectable?: boolean;
+  /** A short line over a long list: the list gives way, never the line. */
+  whole?: boolean;
+}) {
   const styles = useDialogStyles();
   return (
-    <ScrollView style={styles.messageScroll} bounces={false}>
+    <ScrollView style={[styles.messageScroll, whole && styles.messageWhole]} bounces={false}>
       <Text selectable={selectable} style={[styles.message, selectable && styles.messageMono]}>
         {children}
       </Text>
@@ -188,7 +197,7 @@ export function DialogRow({
           </View>
         ) : (
           machineId !== undefined ? (
-            <ComputerNameText machineId={machineId} style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>
+            <ComputerNameText machineId={machineId} numberOfLines={1} style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>
               {label}
             </ComputerNameText>
           ) : (
@@ -248,6 +257,7 @@ const createDialogStyles = (appearance: Appearance) =>
     title: { color: appearance.foreground, fontSize: 17, lineHeight: 22, fontWeight: '600' },
     messageScroll: { flexGrow: 0, flexShrink: 1, marginTop: 6 },
     message: { color: colorWithOpacity(appearance.foreground, 74), fontSize: 14, lineHeight: 20 },
+    messageWhole: { flexShrink: 0 },
     messageMono: {
       color: appearance.foreground,
       fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),

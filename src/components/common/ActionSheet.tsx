@@ -56,7 +56,7 @@ export default function ActionSheet({ visible, title, subtitle, items, onClose, 
   return (
     <HostedDialogSheet visible={visible} onDismiss={onClose} onClosed={onClosed} accessibilityLabel={masked(title)}>
       <DialogTitle>{masked(title)}</DialogTitle>
-      {subtitle !== undefined && subtitle.length > 0 ? <DialogMessage>{masked(subtitle)}</DialogMessage> : null}
+      {subtitle !== undefined && subtitle.length > 0 ? <DialogMessage whole={search.field !== null}>{masked(subtitle)}</DialogMessage> : null}
       {search.field}
       <DialogRows>
         {items.filter((item) => search.matches(item.label)).map((item) => (
