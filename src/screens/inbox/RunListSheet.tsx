@@ -1,6 +1,6 @@
 /**
- * Catch up's list as a sheet over the item: what is done, what is left, and where the reader is. A tap opens a row, or
- * brings a skipped project back. The computer has it beside the item (apps/desktop/src/app/native_inbox/run/list.rs in
+ * Catch up's list as a sheet over the item: what is done, what is left, and where the reader is. A tap opens a row (a
+ * done one to look at, with Restore at its end to make it open again), or brings a skipped project back. The computer has it beside the item (apps/desktop/src/app/native_inbox/run/list.rs in
  * the main repo).
  */
 
@@ -15,7 +15,7 @@ import { coreText } from '../../i18n/coreText';
 import { inboxMark } from '../../inbox/mark';
 import { plainTitle } from '../../inbox/list';
 import { sameStep, type InboxRun, type InboxRunEntry, type InboxRunSection, type InboxStepId } from '../../inbox/run';
-import { changeInboxRun } from '../../inbox/runStore';
+import { changeInboxRun, restoreInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 import { InboxProjectIcon, SuggestionsTile, UrgentTile, useRunMask } from './parts';
@@ -63,13 +63,15 @@ function List({
     const done = entry.mark !== null || entry.gone;
     const mark = inboxMark(entry.item, light);
     const title = masked(plainTitle(entry.item));
+    const looks = run.isDone(id);
+    const restores = looks && whyNotRestored(run, entry) === null;
     return (
       <Pressable
         key={entry.key}
         accessibilityRole="button"
         accessibilityLabel={title}
         accessibilityState={{ selected: on }}
-        disabled={!run.opens(id)}
+        disabled={!looks && !run.opens(id)}
         onPress={() => onOpen(id)}
         style={(state) => [styles.row, (on || state.pressed) && { backgroundColor: pressed }]}
       >
@@ -87,6 +89,20 @@ function List({
         <Text style={[styles.small, { color: muted }]}>
           {entry.fresh && !done ? InboxCopy.newMark : entry.item.at === null ? '' : ageLabel(now, entry.item.at)}
         </Text>
+        {restores ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${InboxCopy.restore} ${title}`}
+            hitSlop={6}
+            onPress={() => restoreInInboxRun(entry.key)}
+            style={(press) => [
+              styles.restore,
+              { backgroundColor: press.pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+            ]}
+          >
+            <Text style={[styles.restoreLabel, { color: foreground }]}>{InboxCopy.restore}</Text>
+          </Pressable>
+        ) : null}
       </Pressable>
     );
   };
@@ -186,5 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: GhostexRadii.card,
   },
   title: { flex: 1, minWidth: 0, fontSize: 15 },
+  restore: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 10, borderRadius: GhostexRadii.card },
+  restoreLabel: { fontSize: 13, fontWeight: '500' },
   small: { fontSize: 13, fontVariant: ['tabular-nums'] },
 });
