@@ -1611,6 +1611,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     keywords: ['custom'],
   },
   {
+    page: 'experience',
+    section: 'settings:experience:gx-air',
+    title: 'Gx Air (beta)',
+    description: 'A second, much simpler look for this phone.',
+    keywords: ['simple', 'gx max'],
+  },
+  {
     page: 'experienceParts',
     section: 'settings:experience-parts:areas',
     title: 'Chat box',

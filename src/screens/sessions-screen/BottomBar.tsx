@@ -54,12 +54,13 @@ export const BOTTOM_BAR_OVER_LIST = BOTTOM_BAR_ITEMS_HEIGHT - RADIUS;
  * With the note "computers is too long ... let's make it shorter so doesn't touch", the Computers button reads
  * "Devices".
  */
-export function SessionsBottomBar({ children }: { children: ReactNode }) {
+export function SessionsBottomBar({ shown, children }: { shown: boolean; children: ReactNode }) {
   const appearance = useAppearance();
   const solid = useScreenGlassFills(appearance.light).solid.composerBackground;
   const styles = useMemo(() => createStyles(appearance, solid), [appearance, solid]);
   const bottom = barBottom(useSafeAreaInsets().bottom);
   const { frame, onLayout } = useFloatingFrame(bottom);
+  if (!shown) return null;
   return (
     <View testID="sessions-bottom-bar" style={[styles.bar, { bottom }]} onLayout={onLayout}>
       <View style={styles.clip}>
