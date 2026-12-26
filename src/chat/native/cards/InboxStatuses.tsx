@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
+import { coreText } from '../../../i18n/coreText';
 import { CountBadge } from '../../../components/common/CountBadge';
 import type { ChatDocument } from '../../rust/document';
 import { FoldChevron } from '../transcript/foldChevron';
@@ -27,14 +28,21 @@ import { DOCK_HEADER_PAD_R, DockHeaderEnd, MarkAllReadButton } from './InboxPing
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { SESSION_REPLY_ROW, useReplyDraft, type ReplyDraftScope } from './replyDrafts';
 import { Sheet } from '../composer/Sheet';
-import { WorkButton, WorkDescription, WorkMenuList, openWorkReply, workMenuRows, type WorkMenuRow } from './workItemParts';
+import {
+  WorkButton,
+  WorkDescription,
+  WorkMenuList,
+  openWorkReply,
+  workMenuRows,
+  type WorkMenuRow,
+} from './workItemParts';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 
 /** The dock's Statuses section, or null when no status is unread. */
 /**
  * A status row's mark and colour, shared by its Inbox row and its opened card so the two always
- * match (desktop inbox_statuses.rs `status_row_mark`): a to-do the checkbox (a suggestion the
- * bulb), a page the file, in Finished's green when the row sits under Finished, else gray.
+ * match (desktop inbox_statuses.rs `status_row_mark`): a to-do the checkbox (a suggestion its
+ * type's icon), a page the file, in Finished's green when the row sits under Finished, else gray.
  *
  * CDXC:Coordinators 2026-12-15 DECISION:
  * User, of an opened Finished card whose mark was gray: "should be green like the inbox item so i
@@ -49,11 +57,34 @@ export function StatusRowMark({ row, inFinished, size }: { row: JsonRecord; inFi
   // Finished's rows take its count's green (user: "color icons under finished with green pls").
   return (
     <Glyph
-      name={note ? (suggestion ? 'bulb' : 'checkbox') : 'file'}
+      name={note ? (suggestion ? suggestionIcon(row) : 'checkbox') : 'file'}
       size={size}
       color={inFinished ? '#2fa865' : P.cardMuted}
     />
   );
+}
+
+/** A suggestion's mark by its type (gx-protocol suggestion_types.rs); one without a type has the bulb. */
+function suggestionIcon(row: JsonRecord): GlyphName {
+  switch (str(obj(row.suggestionType), 'icon')) {
+    case 'clock':
+      return 'clock';
+    case 'bug':
+      return 'bug';
+    case 'alert-triangle':
+      return 'alert-triangle';
+    case 'bolt':
+      return 'bolt';
+    case 'eraser':
+      return 'eraser';
+    default:
+      return 'bulb';
+  }
+}
+
+/** The word in front of a suggestion's title ("Save time"), empty for one without a type. */
+export function suggestionWord(row: JsonRecord): string {
+  return coreText(str(obj(row.suggestionType), 'word'));
 }
 
 /** Review's blue: its count, its rows' marks and the closed bar's eye (desktop inbox_statuses.rs `review_blue`). */
@@ -214,7 +245,10 @@ export function StatusesSection({
             const openCommand = obj(row.open);
             const seenCommand = obj(row.seen);
             const note = isTrue(row, 'note');
-            const thread = str(row, 'thread');
+            // A suggestion's row has its word and title; its card names the thread.
+            const suggestion = note && str(row, 'noteKind') === 'suggestion';
+            const word = suggestionWord(row);
+            const thread = suggestion ? '' : str(row, 'thread');
             const key = str(row, 'key');
             const sent = str(row, 'age') || str(row, 'sent');
             const sentTime = sent.length > 0 ? <Text style={styles.rowSent}>{sent}</Text> : null;
@@ -226,7 +260,7 @@ export function StatusesSection({
               ) : null;
             const belowTitle = finished && (thread.length > 0 || seenCommand !== null);
             const seenLabel = str(row, 'seenLabel') || 'Seen';
-            const rowLabel = [str(row, 'title'), thread, sent].filter((part) => part.length > 0).join(', ');
+            const rowLabel = [word, str(row, 'title'), thread, sent].filter((part) => part.length > 0).join(', ');
             const hasLongPressMenu = arr(row.menu).length > 0;
             return (
               <View key={key} style={!finished && styles.suggestionRow}>
@@ -250,7 +284,10 @@ export function StatusesSection({
                       <StatusRowMark row={row} inFinished={finished} size={13} />
                     </InboxRowIcon>
                     <View style={inboxRow.title}>
-                      <Text style={styles.rowTitle}>{str(row, 'title')}</Text>
+                      <Text style={styles.rowTitle}>
+                        {word.length > 0 ? <Text style={styles.suggestionWord}>{`${word}  `}</Text> : null}
+                        {str(row, 'title')}
+                      </Text>
                       {!finished && threadName !== null ? (
                         <View style={styles.rowMeta}>
                           {threadName}
@@ -436,8 +473,15 @@ export function WhatToCheck({ row, dispatch }: { row: JsonRecord; dispatch: (act
   );
 }
 
+/** How often a suggestion came up and the last thread that did, in its card (desktop dock_row_card.rs). */
+export function SuggestionFoundBy({ row }: { row: JsonRecord }) {
+  const styles = useStyles();
+  const words = str(row, 'foundBy');
+  return words.length === 0 ? null : <Text style={styles.foundBy}>{words}</Text>;
+}
+
 /**
- * A coordinator suggestion's foot in the dock's sheet (gx-chat-core `suggestion_actions`): Not now
+ * A suggestion's foot in the dock's sheet (gx-chat-core `suggestion_actions`): Dismiss and Later
  * as plain text at the left, Reply and Do it at the right in the dock's neutral buttons. Reply is
  * every ping's Reply: it opens the usual Reply sheet (`openWorkReply`, QuestionReply.tsx) on the
  * session's one Reply draft, which sends the words through the suggestion's `send` (the user's
@@ -463,7 +507,8 @@ export function SuggestionFoot({
 }) {
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
-  const notNow = obj(actions.notNow);
+  // Dismiss for good, Later until tomorrow; a snoozed suggestion has no Later.
+  const quiet = [obj(actions.notNow), obj(actions.later)].filter((action): action is JsonRecord => action !== null);
   const reply = obj(actions.reply);
   const doIt = obj(actions.doIt);
   const draft = useReplyDraft(scope, reply !== null ? SESSION_REPLY_ROW : null);
@@ -476,16 +521,17 @@ export function SuggestionFoot({
   };
   return (
     <View style={styles.suggestionFoot}>
-      {notNow !== null ? (
+      {quiet.map((action) => (
         <Pressable
+          key={str(action, 'label')}
           accessibilityRole="button"
           disabled={busy}
-          hitSlop={8}
-          onPress={() => dispatch(notNow.command as never)}
+          hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
+          onPress={() => dispatch(action.command as never)}
         >
-          <Text style={styles.notNow}>{str(notNow, 'label')}</Text>
+          <Text style={styles.notNow}>{coreText(str(action, 'label'))}</Text>
         </Pressable>
-      ) : null}
+      ))}
       <View style={styles.suggestionRight}>
         {reply !== null ? (
           <WorkButton
@@ -498,7 +544,11 @@ export function SuggestionFoot({
           />
         ) : null}
         {doIt !== null ? (
-          <WorkButton label={str(doIt, 'label')} disabled={busy} onPress={() => dispatch(doIt.command as never)} />
+          <WorkButton
+            label={coreText(str(doIt, 'label'))}
+            disabled={busy}
+            onPress={() => dispatch(doIt.command as never)}
+          />
         ) : null}
       </View>
     </View>
@@ -687,6 +737,8 @@ const useStyles = themedStyles((P) => ({
   whatToCheck: { marginTop: 10, gap: 2 },
   whatLabel: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, fontWeight: '500', color: P.foreground },
   rowTitle: { fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.foreground },
+  suggestionWord: { color: P.cardMuted },
+  foundBy: { marginTop: 10, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.cardMuted },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowThread: { flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 17, color: P.cardMuted },
   rowSent: {
