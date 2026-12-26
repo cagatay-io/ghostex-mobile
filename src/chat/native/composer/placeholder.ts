@@ -17,7 +17,8 @@
 export const HOLD_FOR_MORE_PLACEHOLDER = 'Hold the send or mic button for more...';
 const HOLD_SEND_FOR_MORE_PLACEHOLDER = 'Hold the send button for more...';
 
-const CORE_TOUCH_PLACEHOLDER = 'Tap ↑ to send or hold it to queue; use / for skills, @ for files and + for agents.';
+export const CORE_TOUCH_PLACEHOLDER =
+  'Tap ↑ to send or hold it to queue; use / for skills, @ for files and + for agents.';
 
 /** The phone's placeholder for the core's: the hold hint for its long touch hint, anything else unchanged. */
 export function phonePlaceholder(fromCore: string, mic: boolean): string {

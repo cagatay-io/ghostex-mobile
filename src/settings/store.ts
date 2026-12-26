@@ -353,6 +353,10 @@ export type GhostexSettings = ThemeColourSettings & {
    * iPhone Duo; kept while folded, where the list always shows rows.
    */
   sessionListView: SessionListView;
+  /** Gx Air (beta), the much simpler look, can be switched to on this phone (Settings > Experience). Off by default. */
+  gxAirEnabled: boolean;
+  /** Which of the two shows while `gxAirEnabled`: Gx Air, or Gx Max. */
+  gxAirShown: boolean;
   // SSH connection (appended group).
   autoReconnect: boolean;
   keepAliveEnabled: boolean;
@@ -516,6 +520,8 @@ export function defaultSettings(): GhostexSettings {
     tailscaleReminder: true,
     showHiddenFiles: false,
     sessionListView: 'list',
+    gxAirEnabled: false,
+    gxAirShown: false,
     autoReconnect: true,
     keepAliveEnabled: true,
     keepAliveIntervalSec: 30,
@@ -944,6 +950,8 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     tailscaleReminder: bool('tailscaleReminder', defaults.tailscaleReminder),
     showHiddenFiles: bool('showHiddenFiles', defaults.showHiddenFiles),
     sessionListView: record.sessionListView === 'tiles' ? 'tiles' : defaults.sessionListView,
+    gxAirEnabled: bool('gxAirEnabled', defaults.gxAirEnabled),
+    gxAirShown: bool('gxAirShown', defaults.gxAirShown),
     autoReconnect: bool('autoReconnect', defaults.autoReconnect),
     keepAliveEnabled: bool('keepAliveEnabled', defaults.keepAliveEnabled),
     keepAliveIntervalSec,

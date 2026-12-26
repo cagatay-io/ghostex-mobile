@@ -54,6 +54,11 @@ export const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
+  airTitle: {
+    fontSize: 26,
+    fontWeight: '600',
+    paddingHorizontal: 4,
+  },
   /** Never seen, only measured: the shortest the title can be cut to, at the text size and weight in use. */
   shortTitle: {
     position: 'absolute',
@@ -116,6 +121,10 @@ export const styles = StyleSheet.create({
     flex: 1,
     marginTop: 12,
     marginHorizontal: -6,
+  },
+  airListArea: {
+    marginTop: 4,
+    marginBottom: -12,
   },
   list: {
     flex: 1,

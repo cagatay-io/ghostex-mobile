@@ -4062,6 +4062,10 @@
  "Save time": "時間の節約",
  "Risk": "リスク",
  "Save usage": "使用量の節約",
+ "Queue it": "キューに追加",
+ "Take back": "取り消す",
+ "Queued": "キュー待ち",
+ "They go out as one message about a minute after the last one, once the agent isn't busy.": "最後に追加してから約1分後、エージェントが作業中でないときに、1つのメッセージとしてまとめて送信されます。",
  "Do it": "実行する",
  "Remove {name} from all your computers?": "すべてのコンピューターから{name}を削除しますか？",
  "It can use none of them until you approve it again.": "もう一度承認するまで、どのコンピューターも使えません。",
@@ -4079,5 +4083,9 @@
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} の Ghostex が古いため、両方に単語が表示されています。そちらの Ghostex を更新すると PIN が表示されます。",
  "PIN hidden in Broadcast mode": "ブロードキャストモード中は PIN を隠しています",
  "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "いずれかのコンピューターでGhostexを開いてください。このスマートフォンにも表示されるPINとともに、そこで確認されます。",
- "Open Ghostex on one of your computers to see the PIN.": "PINを見るには、いずれかのコンピューターでGhostexを開いてください。"
+ "Open Ghostex on one of your computers to see the PIN.": "PINを見るには、いずれかのコンピューターでGhostexを開いてください。",
+ "Queue All": "すべてキューに追加",
+ "Dismiss All": "すべて閉じる",
+ "Why not? The next agent that finds this reads it…": "見送る理由は？次にこれを見つけたエージェントが読みます…",
+ "1 suggestion was not queued": "1 件の提案をキューに追加できませんでした"
 }

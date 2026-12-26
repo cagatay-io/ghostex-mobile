@@ -1,7 +1,7 @@
 /**
  * Terminal screen (docs/specs/terminal-screen.md).
  * - In-screen header (native nav bar hidden here) with the tabs bar embedded
- *   between the back and overflow buttons (no title text),
+ *   beside whatever buttons the view has there (no title text),
  *   native terminal surface for the SELECTED tab only (the native registry
  *   keeps other warm entries alive across view detach), state overlays,
  *   on iOS the floating Befehlspad (command pad) with its Keys/Agent layers in the
@@ -129,6 +129,8 @@ import { sessionNotesOnIn } from '../sessions/sessionNotesSwitch';
 import { useBeadsOn } from '../beads/featureSwitch';
 import type { RootStackParamList } from '../navigation/types';
 import { canForkAgentSession, renameInitialTitle } from '../sessions/sessionCommands';
+import { AirChatHeader, useAirOwner } from '../gxAir/owner';
+import { useGxAirShown } from '../gxAir/store';
 import { useSettingsStore } from '../settings/store';
 import { acknowledgeSessionAttention } from '../terminal/attention';
 import { useTerminalStore, type TerminalTab } from '../terminal/sessions';
@@ -194,6 +196,13 @@ const TERMINAL_BAND_BUTTONS = { size: 44, gap: 0 } as const;
 
 /** The tab strip's margin from a screen edge with no header button beside it (the chat box's own side margin). */
 const TABS_EDGE_MARGIN = 10;
+
+/**
+ * How long a tab's close button takes no tap after the iPhone Duo's band changed between the tabs alone and all its
+ * buttons, as a new approval row's answers wait (`APPROVAL_ARM_MS` in chat/native/cards/WorkCards.tsx).
+ */
+const TAB_CLOSE_ARM_MS = 400;
+
 /** A parked chat's Terminal View, which it cannot be asked for (it takes no touches). */
 const NO_CHAT_SWITCH = (): void => undefined;
 
@@ -222,14 +231,17 @@ const COORDINATOR_CHAT_HOST_ACTIONS: readonly string[] = [...NATIVE_CHAT_HOST_AC
  */
 function chatShellActions({
   project,
+  beads,
   session,
 }: {
   agentActions: boolean;
   project: boolean;
+  beads: boolean;
   session: boolean;
 }): string[] {
   return [
     ...(project ? ['docs', 'changes'] : []),
+    ...(project && beads ? ['beads'] : []),
     'newTerminal',
     ...(session ? ['killSession'] : []),
   ];
@@ -244,6 +256,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const closeTab = useTerminalStore((state) => state.closeTab);
   const openShellTab = useTerminalStore((state) => state.openShellTab);
   const settings = useSettingsStore((state) => state.settings);
+  const gxAir = useGxAirShown();
 
   const isFocused = useIsFocused();
   const [tapKeyboardHint, setTapKeyboardHint] = useState(false);
@@ -1217,6 +1230,18 @@ export default function TerminalScreen({ navigation, route }: Props) {
     }
   }, [activeMachine, navigation, terminalScreenEntry.buttonMode]);
 
+  const panesButton = (buttonStyle: StyleProp<ViewStyle>) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={panesLabel}
+      accessibilityState={{ selected: showsTwoPanes }}
+      hitSlop={8}
+      style={buttonStyle}
+      onPress={pressPanes}
+    >
+      <PanesIcon across={!panesUpright} size={20} color={showsTwoPanes ? GhostexPalette.ACCENT : ink} />
+    </Pressable>
+  );
   // The header's buttons on top, or in the iPhone Duo's status band (band); in the rail they are
   // `railButtons` below.
   const headerButtons = (buttonStyle: StyleProp<ViewStyle>) => (
@@ -1234,18 +1259,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
         </Pressable>
       ) : null}
       <VoiceButton machine={activeMachine} style={buttonStyle} color={ink} size={20} activeFill={false} />
-      {panesAvailable && bandOverflow.shows('panes') && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={panesLabel}
-          accessibilityState={{ selected: showsTwoPanes }}
-          hitSlop={8}
-          style={buttonStyle}
-          onPress={pressPanes}
-        >
-          <PanesIcon across={!panesUpright} size={20} color={showsTwoPanes ? GhostexPalette.ACCENT : ink} />
-        </Pressable>
-      )}
+      {panesAvailable && bandOverflow.shows('panes') ? panesButton(buttonStyle) : null}
       {chatCapable && bandOverflow.shows('view') && (
         <Pressable
           accessibilityRole="button"
@@ -1327,8 +1341,9 @@ export default function TerminalScreen({ navigation, route }: Props) {
   });
   useRailButtons(railButtons, surfaceBackground, inRail && isFocused);
   const railOverflow = useRailOverflow(railButtons, inRail && isFocused);
-  // The status band's row: Back, the tab strip (one tab wide at least, it scrolls), the chat
-  // toggle and "…"; the toggle moves into the "…" menu when the band is too narrow for all of them.
+  // The status band's row in the terminal view and with two panes: Back, the tab strip (one tab wide at least, it
+  // scrolls), the chat toggle and "…"; the toggle moves into the "…" menu when the band is too narrow for all of them.
+  // The chat view's row has no "…" and moves nothing (`chatTabsOnly` below).
   const inBand = headerPlacement.kind === 'band';
   const bandOverflow = useBandOverflow(
     railButtons,
@@ -1367,10 +1382,43 @@ export default function TerminalScreen({ navigation, route }: Props) {
    * User, on the phone's chat: "I want top bar just to show tabs", with the voice agent and the terminal switch moved
    * to the chat box and the top bar's ⋯ merged into the chat box's (`moreActionsRows`). In the chat view the top bar
    * holds the tab strip alone (on the iPhone also Back, below); the terminal view keeps its buttons and its ⋯ menu, as
-   * it has no chat box, and so do the iPhone Duo's status band and side bar and two panes, which serve both.
+   * it has no chat box, and so do the iPhone Duo's side bar and two panes, which serve both.
+   *
+   * CDXC:SessionChat 2026-12-26 DECISION:
+   * User, asked whether the iPhone Duo's top bar should hold only Back, the tabs and Panes in a chat (Q3072): "Yes,
+   * only the tabs". Beside the clock the voice agent, the terminal switch and ⋯ left the tabs too little room to be
+   * read, and the chat box has all three; Panes stays, as the chat box has none. Supersedes the 2026-11-12 exception
+   * for the Duo's status band; the side bar and two panes keep theirs.
    */
-  const chatTabsOnly = headerPlacement.kind === 'top' && chatModeActive && twoPanes === null;
+  const chatTabsOnly = headerPlacement.kind !== 'rail' && chatModeActive && twoPanes === null;
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
+  // Gx Air: one chat, with its face and name over it in place of the tabs.
+  const airChat = gxAir && chatModeActive && twoPanes === null && sideBySide === null;
+  const airOwner = useAirOwner(airChat, activeTab?.machineId ?? null, activeTab?.ghostexSessionId ?? null);
+  const [airDetailsOpen, setAirDetailsOpen] = useState(false);
+  useEffect(() => setAirDetailsOpen(false), [selectedSessionKey, airChat]);
+  const air = useMemo(
+    () => (airChat ? { owner: airOwner, open: airDetailsOpen, onClose: () => setAirDetailsOpen(false) } : null),
+    [airChat, airOwner, airDetailsOpen],
+  );
+  // After Chat view, or Panes closing the second pane beside a chat, a tab can lie under the finger, often its ×, so
+  // the × waits a moment after every such change of the band's row. Opening the second pane puts "More options" there
+  // instead. No other phone's row changes under a finger: the × closes at once there.
+  // A header that only moves between the top and the band (a turn, the first bar report) starts no wait. A change of
+  // view at the top does, though both views draw the same row there: turned into the band within the 0.4 s, the × still
+  // waits.
+  const headerRow = useRef({ tabsOnly: chatTabsOnly, changedAt: Number.NEGATIVE_INFINITY });
+  useLayoutEffect(() => {
+    if (headerRow.current.tabsOnly === chatTabsOnly) return;
+    headerRow.current = { tabsOnly: chatTabsOnly, changedAt: performance.now() };
+  }, [chatTabsOnly]);
+  const closeHeaderTab = useCallback(
+    (sessionKey: string): void => {
+      const waits = inBand && performance.now() - headerRow.current.changedAt < TAB_CLOSE_ARM_MS;
+      if (!waits) closeTabByKey(sessionKey);
+    },
+    [closeTabByKey, inBand],
+  );
   // The terminal view's bottom bar (`terminalBarPlace` above), with the top bar's buttons; the iPhone's also Panes.
   const terminalBar = (sessionKey: string) => (
     <TerminalBottomBar
@@ -1414,10 +1462,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
       ...chatShellActions({
         agentActions: agentActionsCapable && activeSession !== null,
         project: docsEnabled,
+        beads: beadsOn,
         session: activeSession !== null,
       }),
     ];
-  }, [activeSession, agentActionsCapable, docsEnabled, chatTabsOnly]);
+  }, [activeSession, agentActionsCapable, beadsOn, docsEnabled, chatTabsOnly]);
 
   // A sideways swipe on the chat's transcript, or anywhere on the terminal's state screen (Connecting, Connection
   // Failed, Disconnected: `TerminalStateOverlay`): the tab before or after it in the strip (`TabSwipe.tsx`), taken as
@@ -1590,7 +1639,11 @@ export default function TerminalScreen({ navigation, route }: Props) {
               }
             : null,
           headerPlacement.kind === 'band'
-            ? [styles.bandHeader, bandRowFrame(headerPlacement.frame, HEADER_HEIGHT)]
+            ? [
+                styles.bandHeader,
+                bandRowFrame(headerPlacement.frame, HEADER_HEIGHT),
+                chatTabsOnly && !panesAvailable ? { paddingRight: TABS_EDGE_MARGIN } : null,
+              ]
             : null,
           // In the side bar's poses: below the system's top margin, and its background runs to the
           // window edge under the side bar, as an iOS bar's does.
@@ -1605,8 +1658,16 @@ export default function TerminalScreen({ navigation, route }: Props) {
         {chatArtTop > 0 ? null : <HeaderBackdrop baseColor={surfaceBackground} />}
         {/* Android's own Back (gesture and button) goes back to Sessions (`BackHandler` above): no arrow there. The
             iPhone has no system Back, so it keeps the arrow. */}
-        {inRail || Platform.OS === 'android' ? null : backButton(styles.headerButton)}
-        {sideBySide !== null ? (
+        {inRail || (Platform.OS === 'android' && !airChat) ? null : backButton(styles.headerButton)}
+        {airChat ? (
+          <AirChatHeader
+            owner={airOwner}
+            fallbackName={activeTab?.title ?? ''}
+            ink={ink}
+            behind={surfaceBackground}
+            onPress={() => setAirDetailsOpen(true)}
+          />
+        ) : sideBySide !== null ? (
           <SplitTabsHeader
             tabs={tabs}
             view={sideBySide}
@@ -1622,11 +1683,12 @@ export default function TerminalScreen({ navigation, route }: Props) {
             tabs={tabs}
             selectedSessionKey={selectedSessionKey}
             onSelect={handleSelectTab}
-            onClose={closeTabByKey}
+            onClose={closeHeaderTab}
             drag={tabDrag}
             dragBar="single"
           />
         )}
+        {chatTabsOnly && panesAvailable && !airChat ? panesButton(styles.headerButton) : null}
         {inRail || tabsOnlyHeader ? null : headerButtons(styles.headerButton)}
       </View>
       {activeBoxEntry !== null ? (
@@ -1794,6 +1856,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
                   onComposerShownChange={setChatComposerShown}
                   tabSwipe={chatTabSwipe}
                   links={activeChatLinks}
+                  air={air}
                   style={activeChatStyle}
                 />
               )

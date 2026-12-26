@@ -68,9 +68,12 @@ import {
   recordDeliveries,
   type ParkResult,
 } from './host-records';
-import { currentSessionDirectory, subscribeSessionDirectory } from './sessionDirectory';
+import { subscribeSessionDirectory } from './sessionDirectory';
+import { SHARED_DIRECTORY } from './wasm-core/bridgeEncoding';
 import { projectOrigin, subscribeProjectOrigin } from './projectOrigin';
 import { machineChatExtensions, subscribeChatExtensions } from './chatExtensions';
+import { chatsForgotten } from './forgetChats';
+import { writePaintedChat } from './paintedChat';
 import { readRecord, readRetainedSnapshot, writeRecord, writeRetainedSnapshot } from './storage';
 import { recordOnboardingStep } from '../../analytics/onboarding';
 import { isDemoMachine } from '../../demo/identity';
@@ -118,7 +121,7 @@ export type RustChatTarget = {
 };
 
 /** The chat's key among the hosts and the retained transcripts; a page box adds its page. */
-function targetKey({ machine, projectId, sessionId, pageBox }: RustChatTarget): string {
+export function rustChatKey({ machine, projectId, sessionId, pageBox }: RustChatTarget): string {
   return JSON.stringify([machine.id, projectId, sessionId, ...(pageBox === undefined ? [] : [pageBox])]);
 }
 
@@ -396,7 +399,7 @@ export class RustChatHost {
   constructor(private target: RustChatTarget) {
     this.carrier = new AttachmentCarrier(target, (name, args) => this.queryAsync(name, args));
     const { machine, projectId, sessionId } = target;
-    this.retainedKey = targetKey(target);
+    this.retainedKey = rustChatKey(target);
     this.sessionKey = storageKeyOf(target);
     this.openTraceKey = `${machine.id}:${sessionId}`;
     this.composer = new ComposerModel({
@@ -506,10 +509,11 @@ export class RustChatHost {
       this.enqueue({ type: 'chatExtensionsChanged', extensions, origin: '' }),
     );
     // The other session on a message between agents is named from the inventory's session list.
-    this.enqueue({ type: 'sessionDirectoryChanged', sessions: currentSessionDirectory() });
-    this.unsubscribeSessionDirectory = subscribeSessionDirectory((sessions) =>
-      this.enqueue({ type: 'sessionDirectoryChanged', sessions }),
-    );
+    this.sendDirectory();
+    this.unsubscribeSessionDirectory = subscribeSessionDirectory(() => {
+      if (this.coreHidden) this.directoryMissed = true;
+      else this.sendDirectory();
+    });
     // Tool call lines is a phone setting: the boot read carries it in (`boot.ts`), and a change
     // while the chat is open goes in here (gx-chat-core `tool_card.rs`). Default to Detailed view
     // rides along: the level a chat with no level of its own opens in.
@@ -644,6 +648,7 @@ export class RustChatHost {
 
   dispose(): void {
     if (this.disposed) return;
+    this.keepPainted();
     this.disposed = true;
     // The failed pictures are nowhere but in this chat box: its next host puts them back (`readComposerBoot`).
     if (this.composer.state.ready) {
@@ -656,6 +661,21 @@ export class RustChatHost {
     this.listeners.clear();
     this.viewListeners.clear();
     this.viewTaker = null;
+  }
+
+  /** The rows `keepPainted` last kept, so a chat nothing changed in is not written again. */
+  private paintedItems: readonly TranscriptItem[] | null = null;
+
+  /** Keeps the rows this chat shows for its next opening (`paintedChat.ts`), as it leaves the screen. */
+  private keepPainted(): void {
+    const { status, document, items } = this.getState();
+    // A core that is starting again has no rows yet, which says nothing about the chat.
+    if (status !== 'running') return;
+    if (this.target.pageBox !== undefined || document === null || items === this.paintedItems) return;
+    if (items.length === 0 && ((document.loadingStage ?? null) !== null || document.status !== 'ready')) return;
+    this.paintedItems = items;
+    if (chatsForgotten(this.target.machine.id)) return;
+    writePaintedChat(this.target.machine.id, this.retainedKey, document, items);
   }
 
   /** Stops everything `start` began and frees the core; the host can `start` again. */
@@ -802,7 +822,8 @@ export class RustChatHost {
     this.target = next;
     this.carrier = new AttachmentCarrier(next, (name, args) => this.queryAsync(name, args));
     const { machine, projectId, sessionId } = next;
-    this.retainedKey = targetKey(next);
+    this.retainedKey = rustChatKey(next);
+    this.paintedItems = null;
     this.sessionKey = storageKeyOf(next);
     this.openTraceKey = `${machine.id}:${sessionId}`;
     this.poll = new SessionChatStream(machine, projectId, sessionId, {
@@ -965,11 +986,22 @@ export class RustChatHost {
   /** What the core was last told; a fresh core starts shown. */
   private coreHidden = false;
 
+  /** The sessions changed while nothing shows this chat; its core hears of it when it is shown. */
+  private directoryMissed = false;
+
+  /** Gives the core the sessions as they are now, from the page's own copy (`wasm-core/sharedDirectory.ts`). */
+  private sendDirectory(): void {
+    this.directoryMissed = false;
+    this.enqueue({ type: 'sessionDirectoryChanged', sessions: [] }, SHARED_DIRECTORY.event);
+  }
+
   private syncVisibility(): void {
     const hidden = this.appHidden || this.viewHidden;
     if (hidden === this.coreHidden || this.core === null) return;
     this.coreHidden = hidden;
+    if (hidden) this.keepPainted();
     this.enqueue({ type: 'visibility', shown: !hidden });
+    if (!hidden && this.directoryMissed) this.sendDirectory();
   }
 
   /**
@@ -1662,6 +1694,7 @@ export class RustChatHost {
         return;
       }
       case 'writeRetainedSnapshot':
+        if (chatsForgotten(this.target.machine.id)) return;
         await writeRetainedSnapshot(this.retainedKey, effect.value, nowMs).catch(() => {
           stats.storageRefused += 1;
         });
@@ -2445,7 +2478,7 @@ function hostKey(machineId: string, projectId: string, sessionId: string): strin
  * transcript, its composer and its live read rather than starting over.
  */
 export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHost; release: () => void } {
-  const key = targetKey(target);
+  const key = rustChatKey(target);
   let entry = hosts.get(key);
   if (entry === undefined) {
     const pageBox = target.pageBox !== undefined;

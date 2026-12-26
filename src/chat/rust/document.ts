@@ -559,7 +559,8 @@ export type ProjectedMessage = {
   pageAnswers?: Json;
   /** Additional answered page/form envelopes when one message carries multiple; omitted when single. */
   extraPageAnswers?: Json[];
-  /** Quiet page context for an "Ask for changes…" user message (`{pageId, title, label, pickedCount, page?}`). */
+  /** What a user message answers, drawn as a chip (`ReplyChip.tsx`): a Live page (`{pageId, title, label, pickedCount, page?}`)
+   * or a card (`icon`, `ref` into `document.replyCards`, `pressed`, and `items` for several approved together). */
   pageChange?: Json;
   /** Messages this row's tool calls sent other agents: `{key, title, detail, body, markdown,
    * markdownReferences, failed}`. Desktop: `inter_agent_message.rs`. */
@@ -1018,6 +1019,9 @@ export type ChatDocument = {
   workAsksSettled?: Json;
   /** The question tags work items ask (gx-chat-core `card_tags`): such a one-click question is drawn as its ask card only. */
   workAskTags?: Json;
+  /** The cards the user's messages answered, by `pageChange.ref` (gx-chat-core `extras/reply_cards.rs`): a Recent row,
+   * `{title, open}`, or `{key, title}` for one still waiting. Absent from an older core. */
+  replyCards?: { [ref: string]: Json };
   /** A thread's "Approved from <coordinator>" lines, empty when none. Desktop: `relayed_approval.rs`. */
   /** The approval the agent waits on is a `workDock` row: which card steps aside (gx-chat-core `extras::dock_approvals`). */
   approvalInDock?: 'notice' | 'prompt' | null;
@@ -1658,6 +1662,8 @@ export type QuestionCard = {
   answering: boolean;
   busy: boolean;
   loading: boolean;
+  /** A question that asks for the user's permission: its card has the approvals' red shield. */
+  permission?: boolean;
   /** An approval card's question, worded for its tool ("Allow this edit?"); empty for a question. */
   approvalAsk?: string;
   /** Real-text twin of `approvalAsk` while Broadcast mode masks it (never drawn). */

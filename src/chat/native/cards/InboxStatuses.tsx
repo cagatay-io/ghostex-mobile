@@ -20,9 +20,10 @@ import { InboxCopy } from '../../../copy';
 import type { ChatDocument } from '../../rust/document';
 import { animateNextFold } from '../transcript/foldMotion';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { ANSWER_TOUCH, AT_ONCE, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { workActions } from './workActions';
 import { ClearButton, DOCK_HEADER_PAD_R, DockHeaderEnd, HeaderMenu, HeaderMore } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -148,6 +149,7 @@ export function StatusesSection({
   onShow,
   scope = null,
   part,
+  onQueued,
   catchUp = null,
   openOverride,
   onToggle,
@@ -158,6 +160,8 @@ export function StatusesSection({
   scope?: ReplyDraftScope | null;
   /** Only the header or only its rows, for the Inbox's sticky headers (WorkCards.tsx). */
   part?: 'header' | 'body';
+  /** Queue it was tapped on a row: the list keeps its height (SuggestionQueue.tsx). */
+  onQueued?: () => void;
   /** The Catch up over what finished (`dockFinishedCatchUp`), for the Finished header's ▶. */
   catchUp?: JsonRecord | null;
   openOverride?: boolean;
@@ -167,7 +171,8 @@ export function StatusesSection({
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
   const [menuRow, setMenuRow] = useState<JsonRecord | null>(null);
-  const [menu, setMenu] = useState(false);
+  // The ⋯'s rows as they were when it opened: a row that arrives meanwhile is not in them.
+  const [menu, setMenu] = useState<WorkMenuRow[] | null>(null);
   const afterMenuDismiss = useRef<(() => void) | null>(null);
   useDropWaitingReply(afterMenuDismiss);
   const open = openOverride ?? !isTrue(value, 'folded');
@@ -179,6 +184,15 @@ export function StatusesSection({
   const toggle = obj(value.toggle);
   const markAll = obj(value.markAllRead);
   const markAllCommand = obj(markAll?.command);
+  const allRows = [
+    { all: obj(value.queueAll), icon: 'playlist-add' as const },
+    { all: markAll, icon: review ? ('checks' as const) : ('x' as const) },
+  ].flatMap(({ all, icon }): WorkMenuRow[] => {
+    const command = obj(all?.command);
+    return all === null || command === null
+      ? []
+      : [{ label: str(all, 'label'), hint: str(all, 'hint'), icon, command }];
+  });
   const more = obj(value.more);
   const moreCommand = obj(more?.command);
   const shown = typeof value.shown === 'number' ? value.shown : Number.POSITIVE_INFINITY;
@@ -186,6 +200,8 @@ export function StatusesSection({
     .map(obj)
     .filter((row): row is JsonRecord => row !== null)
     .slice(0, shown);
+  const waiting = review && open && part !== 'header' ? [markAllCommand, rows.map((row) => str(row, 'key'))] : [];
+  const listGuard = useAnswerGuard(JSON.stringify(waiting), []);
   const toggleSection = () => {
     if (onToggle !== undefined) return onToggle();
     if (toggle === null) return;
@@ -243,7 +259,7 @@ export function StatusesSection({
             onPress={() => dispatch(markAllCommand as never)}
           />
         ) : (
-          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} onPress={() => setMenu(true)} />
+          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} onPress={() => setMenu(allRows)} />
         )}
       </DockHeaderEnd>
     </Pressable>
@@ -254,16 +270,9 @@ export function StatusesSection({
       {markAllCommand !== null && !finished ? (
         <HeaderMenu
           label={label}
-          rows={[
-            {
-              label: str(markAll, 'label'),
-              icon: review ? 'checks' : 'x',
-              command: markAllCommand,
-              hint: str(markAll, 'hint'),
-            },
-          ]}
-          open={menu}
-          onClose={() => setMenu(false)}
+          rows={menu ?? allRows}
+          open={menu !== null}
+          onClose={() => setMenu(null)}
           dispatch={dispatch}
         />
       ) : null}
@@ -279,6 +288,7 @@ export function StatusesSection({
               return (
                 <ReviewRow
                   key={str(row, 'key')}
+                  list={listGuard}
                   row={row}
                   dispatch={dispatch}
                   onShow={onShow}
@@ -306,6 +316,10 @@ export function StatusesSection({
             const seenLabel = str(row, 'seenLabel') || 'Seen';
             const rowLabel = [word, str(row, 'title'), thread, sent].filter((part) => part.length > 0).join(', ');
             const hasLongPressMenu = arr(row.menu).length > 0;
+            // Queue it beside the check, so many can be queued one after the other (SuggestionQueue.tsx).
+            const queueIt = obj(obj(row.suggestion)?.doIt);
+            const queueCommand = queueIt !== null && isTrue(queueIt, 'queues') ? obj(queueIt.command) : null;
+            const queueLabel = coreText(str(queueIt, 'label'));
             return (
               <View key={key} style={!finished && styles.suggestionRow}>
                 <Pressable
@@ -347,13 +361,30 @@ export function StatusesSection({
                     </View>
                   ) : null}
                 </Pressable>
+                {queueCommand !== null ? (
+                  <View style={[styles.seen, styles.queue]}>
+                    <WorkButton
+                      iconOnly
+                      icon="playlist-add"
+                      label={queueLabel}
+                      accessibilityLabel={`${queueLabel}: ${str(row, 'title')}`}
+                      hitSlop={7}
+                      onPress={() => {
+                        animateNextFold();
+                        onQueued?.();
+                        dispatch(queueCommand as never);
+                      }}
+                    />
+                  </View>
+                ) : null}
                 {/* CDXC:Coordinators 2026-12-21 DECISION: Match Pings' 30-point buttons, with
                     a separate 44-point tap area. Finished puts Seen below the age (Q2168, Q2169). */}
                 {seenCommand !== null ? (
                   <View style={[styles.seen, finished && styles.finishedSeen]}>
                     <WorkButton
                       iconOnly
-                      icon="check"
+                      // A suggestion is dismissed, not seen (desktop native_chat/suggestion_queue.rs).
+                      icon={obj(row.suggestion) !== null ? 'x' : 'check'}
                       label={seenLabel}
                       accessibilityLabel={`${seenLabel}: ${str(row, 'title')}`}
                       hitSlop={7}
@@ -431,11 +462,14 @@ export function StatusesSection({
  * packages/gx-chat-core/src/extras/inbox_review.rs.
  */
 function ReviewRow({
+  list,
   row,
   dispatch,
   onShow,
   onMenu,
 }: {
+  /** What Approve belongs to: all that waits in Review and the rows as they stand, which move when one comes or goes. */
+  list: AnswerGuard;
   row: JsonRecord;
   dispatch: (action: never) => void;
   onShow: (key: string) => void;
@@ -455,6 +489,10 @@ function ReviewRow({
     const onOpen = obj(review.onOpen);
     if (onOpen !== null) dispatch(onOpen as never);
   };
+  // Approve takes Open's place as soon as that was tapped, so a second quick tap would approve what nobody has seen yet.
+  const waits = useAnswerGuard(str(row, 'key'), [realStr(button, 'label')]);
+  const opens = isTrue(review, 'opens');
+  const guard: AnswerGuard = opens ? AT_ONCE : { ...waits, press: (send) => list.press(waits.press(send)) };
   return (
     <View>
       <Pressable
@@ -490,11 +528,11 @@ function ReviewRow({
             label={str(button, 'label')}
             accessibilityLabel={`${str(button, 'label')}: ${title}`}
             hitSlop={7}
-            onPress={() => {
+            onPress={guard.press(() => {
               const command = obj(button.command);
-              if (isTrue(review, 'opens')) openWith(command);
+              if (opens) openWith(command);
               else if (command !== null) dispatch(command as never);
-            }}
+            })}
           />
         </View>
       ) : null}
@@ -526,20 +564,25 @@ export function SuggestionFoundBy({ row }: { row: JsonRecord }) {
 
 /**
  * A suggestion's foot in the dock's sheet (gx-chat-core `suggestion_actions`): Dismiss and Later
- * as plain text at the left, Reply and Do it at the right in the dock's neutral buttons. Reply is
+ * as plain text at the left, Reply and Queue it at the right in the dock's neutral buttons. Queue it shows the next
+ * suggestion in the same sheet (`onQueue`). Reply is
  * every ping's Reply: it opens the usual Reply sheet (`openWorkReply`, QuestionReply.tsx) on the
  * session's one Reply draft, which sends the words through the suggestion's `send` (the user's
  * 2026-12-08 decision in the main repo's packages/gx-chat-core/src/extras/inbox_statuses.rs). The
  * desktop draws the same foot (apps/desktop/src/app/native_chat/suggestion_card.rs).
  */
 export function SuggestionFoot({
+  card,
   actions,
   busy,
   dispatch,
   scope,
   before,
   afterSheet,
+  onQueue,
 }: {
+  /** The suggestion's row key (`useAnswerGuard`). */
+  card: string;
   actions: JsonRecord;
   busy: boolean;
   dispatch: (action: never) => void;
@@ -548,6 +591,8 @@ export function SuggestionFoot({
   before?: () => void;
   /** Runs the Reply's opening once that sheet has gone (iOS cannot present over a closing sheet). */
   afterSheet?: (open: () => void) => void;
+  /** Takes Queue it's command where the sheet stays up for the next one. */
+  onQueue?: (command: JsonRecord) => void;
 }) {
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
@@ -555,6 +600,7 @@ export function SuggestionFoot({
   const quiet = [obj(actions.notNow), obj(actions.later)].filter((action): action is JsonRecord => action !== null);
   const reply = obj(actions.reply);
   const doIt = obj(actions.doIt);
+  const guard = useAnswerGuard(card, [...quiet, doIt].map((action) => realStr(action, 'label')));
   const draft = useReplyDraft(scope, reply !== null ? SESSION_REPLY_ROW : null);
   const openReply = () => {
     if (reply === null) return;
@@ -567,11 +613,12 @@ export function SuggestionFoot({
     <View style={styles.suggestionFoot}>
       {quiet.map((action) => (
         <Pressable
+          {...ANSWER_TOUCH}
           key={str(action, 'label')}
           accessibilityRole="button"
           disabled={busy}
           hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
-          onPress={() => dispatch(action.command as never)}
+          onPress={guard.press(() => dispatch(action.command as never))}
         >
           <Text style={styles.notNow}>{coreText(str(action, 'label'))}</Text>
         </Pressable>
@@ -589,9 +636,16 @@ export function SuggestionFoot({
         ) : null}
         {doIt !== null ? (
           <WorkButton
+            // Queue it is always an icon; Do it, of a gxserver from before the queue, has none.
+            iconOnly={isTrue(doIt, 'queues')}
+            icon={isTrue(doIt, 'queues') ? 'playlist-add' : undefined}
             label={coreText(str(doIt, 'label'))}
             disabled={busy}
-            onPress={() => dispatch(doIt.command as never)}
+            onPress={guard.tapThrough(() => {
+              const command = obj(doIt.command);
+              if (command !== null && onQueue !== undefined && isTrue(doIt, 'queues')) onQueue(command);
+              else if (guard.armed()) dispatch(doIt.command as never);
+            })}
           />
         ) : null}
       </View>
@@ -649,13 +703,7 @@ export function ForAgentsMenu({
 }) {
   const P = useTranscriptTheme();
   if (str(row, 'detailsBody').trim().length === 0) return null;
-  return (
-    <CardMoreMenu
-      rows={[forAgentsRow(shown)]}
-      dispatch={onToggle}
-      color={P.cardMuted}
-    />
-  );
+  return <CardMoreMenu rows={[forAgentsRow(shown)]} dispatch={onToggle} color={P.cardMuted} />;
 }
 
 /** For agents as a row of a card's ⋯ menu, ticked while its text shows. */
@@ -701,6 +749,7 @@ export function StatusActionButton({
   return (
     <>
       <Pressable
+        {...ANSWER_TOUCH}
         accessibilityRole="link"
         {...workActions(held ? () => setMenu(true) : undefined)}
         hitSlop={8}
@@ -747,6 +796,7 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 8,
   },
   seen: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: 1 },
+  queue: { width: 40, marginRight: 0 },
   finishedSeen: { position: 'absolute', bottom: 3, right: 0 },
   withFooter: { paddingBottom: 3 },
   footer: { paddingLeft: inboxRow.icon.width + inboxRow.line.gap },

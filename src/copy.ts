@@ -171,8 +171,7 @@ export const PairingCodeCopy = localized({
  */
 export const PairingCopy = localized({
   checkTitle: 'Check your computer',
-  checkPinLede: (computer: string) =>
-    `${computer} shows a PIN. If it matches this one, click Approve there.`,
+  checkPinLede: (computer: string) => `${computer} shows a PIN. If it matches this one, click Approve there.`,
   checkLede: (computer: string) =>
     `${computer} shows words. If they are the same as these, click Approve there. ${PairingCodeCopy.olderThere(computer)}`,
   waiting: 'Waiting for Approve on the computer…',
@@ -489,6 +488,11 @@ export const FindPromptsCopy = localized({
 } as const);
 
 /** STATE_CARD copy + status lines, sessions-drawer.md §5. */
+/** The sessions list while no computer has given it a row yet (src/components/sessions/ListLoading.tsx). */
+export const SessionsLoadingCopy = localized({
+  label: 'Loading your sessions',
+} as const);
+
 export const StateCardCopy = localized({
   noMachines: {
     title: 'Add your computer',
@@ -1359,7 +1363,8 @@ export const DocsCopy = localized({
   /** Under "Update Ghostex on <computer>" on the update card. */
   textSearchOldDetail: 'Searching the words in files needs a newer Ghostex. File names still work.',
   recentSection: 'Recently changed',
-  searchSection: (count: number) => (count === 1 ? t('1 match') : t('{count} matches').replace('{count}', String(count))),
+  searchSection: (count: number) =>
+    count === 1 ? t('1 match') : t('{count} matches').replace('{count}', String(count)),
   loading: 'Listing this project’s files…',
   noFiles: 'No files found',
   noFilesDetail: 'This project has no files to show yet.',
@@ -2341,6 +2346,7 @@ export const InboxCopy = localized({
   readAllPings: 'Mark All Pings as Read',
   readAllPingsNote: 'They stay here, but no longer count as new. Answer them later.',
   approveAll: 'Approve All in Review',
+  queueSuggestions: 'Queue All',
   dismissSuggestions: 'Dismiss All',
   removeAnswers: 'Remove All Answers Not Sent',
   removeAnswer: 'Remove',
@@ -2348,6 +2354,9 @@ export const InboxCopy = localized({
   finishedNotCleared: (count: number) => `${count} finished could not be cleared`,
   allApproved: (count: number) => `${count} approved`,
   notApproved: (count: number) => (count === 1 ? '1 was not approved' : `${count} were not approved`),
+  suggestionsQueued: (count: number) => plural(count, 'suggestion queued', 'suggestions queued'),
+  suggestionsNotQueued: (count: number) =>
+    count === 1 ? '1 suggestion was not queued' : `${count} suggestions were not queued`,
   suggestionsDismissed: (count: number) => plural(count, 'suggestion dismissed', 'suggestions dismissed'),
   suggestionsNotDismissed: (count: number) =>
     count === 1 ? '1 suggestion was not dismissed' : `${count} suggestions were not dismissed`,
@@ -2357,6 +2366,8 @@ export const InboxCopy = localized({
   pingsRead: (count: number) => plural(count, 'ping marked as read', 'pings marked as read'),
   pingsNotRead: 'Pings not marked as read',
   snoozed: (count: number) => `${count} snoozed`,
+  queued: (count: number) => `${count} queued`,
+  queuedMark: 'Queued',
   muted: (count: number) => plural(count, 'muted project', 'muted projects'),
   projects: 'Projects',
   projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),
@@ -2991,7 +3002,8 @@ export const LinkComputersCopy = localized({
   reaching: (added: string) => `Reconnecting this phone to ${added}…`,
   stop: 'Stop',
   tryAgain: 'Try again',
-  busyElsewhere: (first: string, second: string) => `You can connect this one once ${first} and ${second} are finished.`,
+  busyElsewhere: (first: string, second: string) =>
+    `You can connect this one once ${first} and ${second} are finished.`,
   oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
   finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
@@ -3004,7 +3016,8 @@ export const LinkComputersCopy = localized({
   undo: 'Undo',
   undoTitle: (opener: string, opened: string) => `Stop ${opener} opening ${opened}?`,
   undoBody: (opener: string, opened: string) => `${opened} will no longer let ${opener} in.`,
-  undone: (off: string, on: string) => `${off} no longer lets ${on} in. Remove ${off} from Settings > Devices on ${on} too.`,
+  undone: (off: string, on: string) =>
+    `${off} no longer lets ${on} in. Remove ${off} from Settings > Devices on ${on} too.`,
 });
 
 /** Automations screen (GitHub #708): viewing, pausing/resuming and running scheduled automations. */
@@ -3109,7 +3122,8 @@ export const AutomationsCopy = localized({
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › More › Automations',
-  settingsSearchDescription: 'Create, edit, pause and run each computer’s scheduled automations, and see their runs and triage.',
+  settingsSearchDescription:
+    'Create, edit, pause and run each computer’s scheduled automations, and see their runs and triage.',
 } as const);
 
 /**
@@ -3329,7 +3343,8 @@ export const RemoteScreenCopy = localized({
     reverseMouseTitle: 'Reverse mouse scrolling',
     reverseMouseDetail: 'Flips the wheel of a mouse connected to this phone.',
     reverseTrackpadTitle: 'Reverse trackpad scrolling',
-    reverseTrackpadDetail: 'Flips scrolling on a trackpad connected to this phone. Two fingers on the screen stay as they are.',
+    reverseTrackpadDetail:
+      'Flips scrolling on a trackpad connected to this phone. Two fingers on the screen stay as they are.',
     whenEndHeading: 'When I close the screen',
     lockComputerLabel: (computer: string) => `Lock ${computer === '' ? 'the computer' : computer}`,
     lockSetOnComputer: (computer: string) => `Set on ${computer === '' ? 'the computer' : computer}`,

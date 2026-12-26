@@ -4060,6 +4060,10 @@
  "Save time": "Zeit sparen",
  "Risk": "Risiko",
  "Save usage": "Verbrauch sparen",
+ "Queue it": "In Warteschlange",
+ "Take back": "Zurücknehmen",
+ "Queued": "In der Warteschlange",
+ "They go out as one message about a minute after the last one, once the agent isn't busy.": "Sie gehen etwa eine Minute nach dem letzten als eine Nachricht raus, sobald der Agent nicht beschäftigt ist.",
  "Do it": "Umsetzen",
  "Remove {name} from all your computers?": "{name} von allen Ihren Computern entfernen?",
  "It can use none of them until you approve it again.": "Es kann keinen davon nutzen, bis Sie es erneut genehmigen.",
@@ -4077,5 +4081,9 @@
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} hat ein älteres Ghostex, daher zeigen beide Wörter. Aktualisieren Sie Ghostex dort, um stattdessen eine PIN zu bekommen.",
  "PIN hidden in Broadcast mode": "PIN im Broadcast-Modus verborgen",
  "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "Öffnen Sie Ghostex auf einem Ihrer Computer. Es fragt dort mit einer PIN, die auch dieses Smartphone zeigt.",
- "Open Ghostex on one of your computers to see the PIN.": "Öffnen Sie Ghostex auf einem Ihrer Computer, um die PIN zu sehen."
+ "Open Ghostex on one of your computers to see the PIN.": "Öffnen Sie Ghostex auf einem Ihrer Computer, um die PIN zu sehen.",
+ "Queue All": "Alle in Warteschlange",
+ "Dismiss All": "Alle schließen",
+ "Why not? The next agent that finds this reads it…": "Warum nicht? Der nächste Agent, der das findet, liest es …",
+ "1 suggestion was not queued": "1 Vorschlag wurde nicht eingereiht"
 }

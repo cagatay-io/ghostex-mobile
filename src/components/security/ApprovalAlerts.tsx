@@ -91,7 +91,7 @@ function createStyles(appearance: Appearance) {
     title: { fontSize: 15, fontWeight: '600', color: appearance.foreground },
     body: { fontSize: 14, lineHeight: 19, color: appearance.foreground },
     more: { fontSize: 12, lineHeight: 16, color: appearance.muted },
-    buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
+    buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
     button: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, backgroundColor: appearance.neutralFill },
     buttonPressed: { backgroundColor: appearance.neutralFillPressed },
     buttonLabel: { fontSize: 14, fontWeight: '600', color: appearance.foreground },

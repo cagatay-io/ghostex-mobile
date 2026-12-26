@@ -5,10 +5,11 @@
  * project, dimmed the same way.
  */
 
-import { FlatList, Pressable, Text } from 'react-native';
+import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { ComputerIcon, useComputerSearch } from '../../../components/common/computerSearch';
 import type { UnifiedChoiceMachine } from '../../../contract/unified/choices';
-import { themedStyles } from '../transcript/theme';
+import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Sheet } from './Sheet';
 import { ComputerNameText } from '../../../broadcast/ComputerName';
 
@@ -28,10 +29,14 @@ export function MachinePickerSheet({
   onPick: (machine: UnifiedChoiceMachine) => void;
 }) {
   const styles = useStyles();
+  const P = useTranscriptTheme();
+  const search = useComputerSearch(machines.length, visible);
   return (
     <Sheet visible={visible} onClose={onClose} title={title} maxHeight="50%">
+      {search.field === null ? null : <View style={styles.search}>{search.field}</View>}
       <FlatList
-        data={machines}
+        keyboardShouldPersistTaps="handled"
+        data={machines.filter((machine) => search.matches(machine.label))}
         keyExtractor={(machine) => machine.machineId}
         renderItem={({ item }) => {
           const on = item.machineId === currentMachineId;
@@ -46,6 +51,7 @@ export function MachinePickerSheet({
               onPress={() => onPick(item)}
               style={({ pressed }) => [styles.row, pressed ? styles.pressed : null, away ? styles.away : null]}
             >
+              <ComputerIcon machineId={item.machineId} size={16} color={P.muted} />
               <ComputerNameText machineId={item.machineId} numberOfLines={1} style={[styles.label, on ? styles.labelOn : null]}>
                 {item.label}
               </ComputerNameText>
@@ -59,6 +65,7 @@ export function MachinePickerSheet({
 }
 
 const useStyles = themedStyles((P) => ({
+  search: { paddingHorizontal: 12, paddingBottom: 8 },
   row: { minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   pressed: { backgroundColor: P.border },
   away: { opacity: 0.45 },

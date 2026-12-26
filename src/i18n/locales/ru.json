@@ -4062,6 +4062,10 @@
  "Save time": "Экономия времени",
  "Risk": "Риск",
  "Save usage": "Экономия лимита",
+ "Queue it": "В очередь",
+ "Take back": "Вернуть",
+ "Queued": "В очереди",
+ "They go out as one message about a minute after the last one, once the agent isn't busy.": "Они уйдут одним сообщением примерно через минуту после последнего, когда агент не занят.",
  "Do it": "Сделать",
  "Remove {name} from all your computers?": "Удалить {name} со всех ваших компьютеров?",
  "It can use none of them until you approve it again.": "Он не сможет использовать ни один из них, пока вы не одобрите его снова.",
@@ -4079,5 +4083,9 @@
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "На {name} старая версия Ghostex, поэтому оба устройства показывают слова. Обновите там Ghostex, и вместо слов будет PIN.",
  "PIN hidden in Broadcast mode": "PIN скрыт в режиме Broadcast",
  "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "Откройте Ghostex на одном из своих компьютеров. Он спросит там и покажет PIN, который покажет и этот телефон.",
- "Open Ghostex on one of your computers to see the PIN.": "Откройте Ghostex на одном из своих компьютеров, чтобы увидеть PIN."
+ "Open Ghostex on one of your computers to see the PIN.": "Откройте Ghostex на одном из своих компьютеров, чтобы увидеть PIN.",
+ "Queue All": "Всё в очередь",
+ "Dismiss All": "Скрыть всё",
+ "Why not? The next agent that finds this reads it…": "Почему нет? Это прочитает следующий агент, который это найдёт…",
+ "1 suggestion was not queued": "1 предложение не добавлено в очередь"
 }
