@@ -26,7 +26,7 @@ import { CardMoreMenu, pageMenuRows } from '../cards/CardMoreMenu';
 import { OWNS_HOLD } from './messageSelection';
 import { steadyHold } from './steadyHold';
 import {
-  askedPageThumbnail,
+  askForPageThumbnail,
   pageThumbnailKey,
   usePageThumbnailStore,
   type PageThumbnailTheme,
@@ -179,10 +179,10 @@ function PageCardBody({
     answered && pageId.length > 0 ? state.pages[pageThumbnailKey(pageId, false, thumbnailTheme)] : undefined,
   );
 
-  // Asked once per `(pageId, answered, theme)` (an answered page is pictured again, and switching
-  // dark/light fetches the matching themed picture), not per mount.
+  // Asked until an answer came for `(pageId, answered, theme)` (switching dark/light fetches the
+  // matching themed picture), not per mount.
   useEffect(() => {
-    if (!collapsed && pageId.length > 0 && askedPageThumbnail(pageId, answered, thumbnailTheme)) {
+    if (!collapsed && pageId.length > 0 && askForPageThumbnail(pageId, answered, thumbnailTheme)) {
       dispatch({ type: 'loadPageThumbnail', pageId, theme: thumbnailTheme });
     }
   }, [answered, collapsed, dispatch, pageId, thumbnailTheme]);
@@ -285,6 +285,7 @@ function PageCardBody({
   }
   const activeThumbnail = entry?.png ? entry : unansweredEntry;
   const picture = activeThumbnail?.png ?? null;
+  const missing = pageId.length === 0 ? 'none' : (entry?.missing ?? 'loading');
   const pictureFormat = activeThumbnail?.format ?? 'png';
   const transparent = activeThumbnail?.transparent === true;
   // Mirrors desktop `page_card.rs`: card shell/footer uses `cardRow` while the preview canvas uses
@@ -439,10 +440,11 @@ function PageCardBody({
           </View>
         ) : (
           <View style={styles.placeholder}>
-            <Glyph name="file-code" size={22} color={theme.muted} />
-            <Text numberOfLines={1} style={[styles.placeholderLabel, { color: theme.muted }]}>
-              {file.length > 0 ? file : title}
-            </Text>
+            {/* The card's bar and lower line name the page already, so only the icon. */}
+            {missing === 'none' ? <Glyph name="file-code" size={22} color={theme.muted} /> : null}
+            {missing === 'gone' ? (
+              <Text style={[styles.placeholderLabel, { color: theme.muted }]}>This page was deleted</Text>
+            ) : null}
           </View>
         )}
         {picture !== null ? (
