@@ -8,6 +8,8 @@ import type { ChatCoreBackend, HandledEvent } from '../core-backend';
 import { ChatCoreError, type ChatCoreEffect } from '../core-types';
 import type { ChatFrame } from '../document';
 import { wasmCoreBridge } from './bridge';
+import { SHARED_DIRECTORY } from './bridgeEncoding';
+import { postSessionDirectory } from './sharedDirectory';
 
 export function createWasmChatCore(): ChatCoreBackend {
   let disposed = false;
@@ -34,6 +36,7 @@ export function createWasmChatCore(): ChatCoreBackend {
   return {
     async handleBatch(events) {
       const id = await live();
+      if (events.some((event) => event.eventJson === SHARED_DIRECTORY.event)) postSessionDirectory();
       const answers = await wasmCoreBridge.batch(
         events.map((event) => ({ op: 'handle', handle: id, args: [event.eventJson, event.contextJson] })),
       );

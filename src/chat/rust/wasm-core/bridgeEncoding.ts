@@ -16,12 +16,26 @@
  * Valid JSON is valid JavaScript (ES2019); escaping U+2028/U+2029 keeps older JS parsers safe too.
  */
 export function formatBridgeScript(message: unknown): string {
-  const json = JSON.stringify(message);
-  const literal =
-    json.indexOf('\u2028') === -1 && json.indexOf('\u2029') === -1
-      ? json
-      : json.replace(/\u2028/gu, '\\u2028').replace(/\u2029/gu, '\\u2029');
-  return `window.gxChatCore.receive(${literal})`;
+  return `window.gxChatCore.receive(${scriptLiteral(message)})`;
+}
+
+/** `value` as a JavaScript literal. */
+export function scriptLiteral(value: unknown): string {
+  const json = JSON.stringify(value);
+  return json.indexOf('\u2028') === -1 && json.indexOf('\u2029') === -1
+    ? json
+    : json.replace(/\u2028/gu, '\\u2028').replace(/\u2029/gu, '\\u2029');
+}
+
+/**
+ * The session list the page holds for every chat (`sharedDirectory.ts`). `event` stands in a request for the event's
+ * own JSON, and `withSharedDirectory` has the page put its copy there.
+ */
+export const SHARED_DIRECTORY = { holder: 'window.gxSessionDirectory', event: '@gx-session-directory' } as const;
+
+export function withSharedDirectory(script: string): string {
+  // As an argument of its own; inside any other text its quotes would be escaped.
+  return script.replace(`"${SHARED_DIRECTORY.event}"`, () => `${SHARED_DIRECTORY.holder}.event()`);
 }
 
 /**
