@@ -18,6 +18,8 @@ export function isObject(value: unknown): value is JsonObject {
 export type RemoteThreadRef = {
   globalRef: string;
   threadState: string;
+  /** It runs a background process there, which `threadState` doesn't say. Absent from an older computer. */
+  backgroundWork?: true;
   isSubworker?: true;
   startedByCoordinator?: true;
 };
@@ -35,6 +37,7 @@ export function parseRemoteThreads(value: unknown): RemoteThreadRef[] {
     threads.push({
       globalRef: `${serverId}:${projectId}:${sessionId}`,
       threadState: trimmedValue(entry, 'threadState'),
+      ...(entry.backgroundWork === true ? { backgroundWork: true as const } : {}),
       ...(entry.isSubworker === true ? { isSubworker: true as const } : {}),
       ...(entry.startedByCoordinator === true ? { startedByCoordinator: true as const } : {}),
     });

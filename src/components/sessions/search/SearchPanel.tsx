@@ -22,6 +22,7 @@ import {
 import { useWasmMaskedTexts } from '../../../broadcast/wasmMask';
 import { SessionSearchCopy } from '../../../copy';
 import { SearchCopy } from '../../../copy/search';
+import { listAnswers } from '../../../inventory/listAnswers';
 import { useInventoryStore } from '../../../inventory/store';
 import type { GroupKey } from '../../../search/groups';
 import type { SearchKind } from '../../../search/kinds';
@@ -211,7 +212,13 @@ export default function SearchPanel({
   };
 
   const nowMs = Date.now();
-  const loading = byDay ? chats.loading : search.loading;
+  // A computer still being read may hold what nothing else has: nothing is called missing until it answered.
+  const unread =
+    listAnswers(
+      historyMachineId === null ? machines : machines.filter((machine) => machine.id === historyMachineId),
+      inventoriesByMachineId,
+    ) === 'loading';
+  const loading = unread || (byDay ? chats.loading : search.loading);
   const failures = byDay ? chats.failures : search.unanswered;
   const footer = loading ? (
     <Text style={styles.footer}>{byDay ? SessionSearchCopy.loadingClosed : SearchCopy.searching}</Text>

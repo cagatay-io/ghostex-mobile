@@ -30,6 +30,7 @@
  * packages/gx-chat-core/src/extras/inbox_catch_up.rs; the desktop draws the same run
  * (apps/desktop/src/app/native_chat/inbox_catch_up.rs).
  */
+import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Masked } from '../../../broadcast/Masked';
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -43,7 +44,8 @@ import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
+import { permissionMark } from './permissionMark';
 import { ApprovalCommand } from './ApprovalCommand';
 import {
   StatusActionButton,
@@ -56,7 +58,7 @@ import {
 } from './InboxStatuses';
 import { CatchUpBackdrop, DeckCard, DeckPageCard } from './CatchUpDeck';
 import { CatchUpSeats, type CatchUpSeat } from './CatchUpSeats';
-import { answerLines, answersPerLine, ReadOn, useLowWindow } from './ReadOn';
+import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from './ReadOn';
 import type { SheetSize } from './pageArtBackdrop';
 import { openWorkReply, WorkDescription } from './workItemParts';
 import { ApprovalSpansText } from './ApprovalText';
@@ -69,7 +71,6 @@ import { SecretPing, secretOfRow } from './SecretRequestCard';
 type Dispatch = (action: never) => void;
 
 const SWIPE_AT = 90;
-const APPROVAL_ARM_MS = 400;
 /** The bar's width on a tablet. */
 const SEATS_MAX = 560;
 /** What a card has under its last line: its own edge, the cards behind it and the room under them. */
@@ -231,6 +232,19 @@ function CatchUpBody({
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? obj(value.ask) : null;
   const url = str(obj(obj(item?.open)?.page), 'url');
   const key = str(item, 'seq') || str(item, 'key') || phase;
+  const stepMeta = useRef<{ key: string; wasPage: boolean; atOnce: boolean } | null>(null);
+  const isPage = url.length > 0;
+  let atOnce: boolean;
+  if (stepMeta.current === null) {
+    atOnce = isPage;
+  } else if (stepMeta.current.key === key) {
+    atOnce = stepMeta.current.atOnce;
+  } else {
+    atOnce = isPage && stepMeta.current.wasPage;
+  }
+  useEffect(() => {
+    stepMeta.current = { key, wasPage: isPage, atOnce };
+  }, [key, isPage, atOnce]);
   return (
     <View
       style={[styles.body, solo ? { maxHeight: Math.round(height * share) } : { height: Math.round(height * share) }]}
@@ -263,6 +277,7 @@ function CatchUpBody({
               sheetSize={sheetSize}
               origin={{ x: 0, y: bodyY + deckY }}
               leaving={leaving}
+              atOnce={atOnce}
               onOpenFull={() => dispatch(obj(item?.open) as never)}
             />
           ) : (
@@ -307,6 +322,7 @@ function CatchUpBody({
 function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age: string; more?: ReactNode }) {
   const styles = useStyles();
   const status = str(row, 'kind') === 'status';
+  const permission = permissionMark(row);
   const availability = str(row, 'availability');
   // Beside a pill there is no room for who it is from on a phone: that takes the next line.
   const under = availability.length > 0;
@@ -317,9 +333,9 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
         <StatusRowMark row={row} inFinished={statusRowInFinished(row)} size={14} />
       ) : (
         <Glyph
-          name={isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle'}
+          name={permission?.name ?? (isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle')}
           size={14}
-          color={ASK_PINK}
+          color={permission?.color ?? ASK_PINK}
         />
       )}
       <View style={styles.cardFrom}>
@@ -339,18 +355,25 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
   );
 }
 
+/** The guard of what is on the card: the next one puts its buttons where these are. */
+function useItemGuard(item: JsonRecord | null, phase = '', inSight = true): AnswerGuard {
+  const answers = arr(item?.answers ?? obj(item?.row)?.buttons);
+  return useAnswerGuard(
+    JSON.stringify([phase, str(item, 'key'), str(item?.approval, 'key')]),
+    [...answers, item?.dismiss].map((answer) => realStr(answer, 'label')),
+    inSight,
+  );
+}
+
 /** The answers of an ask, Approve on what is for review, and on the last card what finished: one under another right above the bar (side by side in a low window), each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
 function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const seq = str(ask, 'seq') || str(ask, 'key');
-  const shown = useRef({ seq: '', at: 0 });
-  if (shown.current.seq !== seq) shown.current = { seq, at: Date.now() };
-  // No answer takes a tap meant for what stood there before it (as `ApprovalAnswers`).
-  const armed = () => Date.now() - shown.current.at >= APPROVAL_ARM_MS;
+  const guard = useItemGuard(ask);
   const answers = arr(ask?.answers)
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
@@ -360,7 +383,7 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
     const tooltip = str(answer, 'tooltip');
     return { label, more: str(answer, 'description') || (tooltip !== label ? tooltip : '') };
   });
-  const perLine = low ? answersPerLine(words) : 1;
+  const perLine = low ? answersPerLine(words) : shortAnswersPerLine(words, fontScale);
   const beside = perLine > 1;
   const rows = answers.map((answer, index) => {
     const { label, more: description } = words[index]!;
@@ -369,11 +392,12 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
     const command = obj(answer.command);
     return (
       <Pressable
-        key={`${seq}:${index}`}
+        key={index}
+        {...ANSWER_TOUCH}
         accessibilityRole="button"
         accessibilityLabel={recommended ? `${label}, Recommended` : label}
         disabled={busy}
-        onPress={() => command !== null && armed() && dispatch(command as never)}
+        onPress={guard.press(() => command !== null && dispatch(command as never))}
         style={({ pressed }) => [
           styles.answer,
           beside && styles.beside,
@@ -447,8 +471,6 @@ function Bar({
   const phase = str(value, 'phase');
   const ask = obj(value.ask);
   const [snoozing, setSnoozing] = useState<string | null>(null);
-  const cameUp = useRef({ phase: '', at: 0 });
-  if (cameUp.current.phase !== phase) cameUp.current = { phase, at: Date.now() };
   const run = (command: JsonRecord | null) => {
     if (command !== null) dispatch(command as never);
   };
@@ -456,6 +478,8 @@ function Bar({
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? ask : null;
   const itemKey = str(item, 'key');
   const snooze = arr(item?.snooze);
+  // Snooze's lengths cover the bar, whose buttons wait again after them.
+  const guard = useItemGuard(item, phase, snoozing === null);
   if (snooze.length > 0 && itemKey.length > 0 && snoozing === itemKey) {
     return (
       <View style={styles.bar}>
@@ -484,19 +508,21 @@ function Bar({
     );
   }
   const seats = obj(value.seats);
-  /** The last card comes up under a tap meant for the one before it. */
-  const settled = () => phase !== 'end' || Date.now() - cameUp.current.at >= APPROVAL_ARM_MS;
   const seat = (name: string): CatchUpSeat | null => {
     const found = obj(seats?.[name]);
     if (found === null) return null;
     const command = obj(found.command);
     const hint = str(found, 'hint');
+    // Later, Next and Seen take every tap, however fast they come, but no finger that was down before the card came.
+    // Dismiss waits, and so does the last card, which comes up under a tap meant for the one before it.
+    const waits = phase === 'end' || ((name === 'fourth' || name === 'more') && !isTrue(found, 'link'));
+    const press = waits ? guard.press : guard.tapThrough;
     return {
       label: str(found, 'label'),
       // A link's own words, of any length.
       says: isTrue(found, 'link') ? hint : undefined,
       main: isTrue(found, 'main'),
-      onPress: command === null ? undefined : () => settled() && run(command),
+      onPress: command === null ? undefined : press(() => run(command)),
     };
   };
   const snoozeSeat = seat('snooze');
@@ -527,7 +553,7 @@ function Bar({
             <FilledButton
               key={index}
               label={isTrue(button, 'recommended') ? `${str(button, 'label')} ★` : str(button, 'label')}
-              onPress={() => run(obj(button.command))}
+              onPress={guard.press(() => run(obj(button.command)))}
             />
           ))}
           {more?.onPress !== undefined ? <TextButton label={more.label} onPress={more.onPress} /> : null}
@@ -586,6 +612,9 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
   const styles = useStyles();
   const row = obj(ask.row) ?? {};
   const approval = obj(ask.approval);
+  // Keeping Autopilot off a question decides about it too.
+  const guard = useItemGuard(ask);
+  const leaveIt: RustChat['dispatch'] = (action) => guard.press(() => dispatch(action as never))();
   const title = str(ask, 'title');
   if (secretOfRow(row).length > 0) {
     return (
@@ -612,12 +641,12 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
           <RelayedAsk card={approval} />
           <RelayedAskEnd card={approval} />
           {hasAutopilotLine(approval.autopilot) ? (
-            <AutopilotLine line={approval.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
+            <AutopilotLine line={approval.autopilot} dispatch={leaveIt} buttons={[]} />
           ) : null}
         </>
       ) : hasAutopilotLine(row.autopilot) ? (
         // This chat's own approval: when the agent goes on without it, and Leave it.
-        <AutopilotLine line={row.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
+        <AutopilotLine line={row.autopilot} dispatch={leaveIt} buttons={[]} />
       ) : null}
       <Why why={obj(ask.why)} />
     </View>
@@ -768,9 +797,10 @@ function End({ end }: { end: JsonRecord | null }) {
           {kept.map((row, index) => (
             <View key={str(row, 'key') || String(index)} style={[styles.keptRow, index > 0 && styles.keptRule]}>
               <Glyph
-                name={str(row, 'kind') === 'status' ? 'file' : 'help-circle'}
                 size={13}
-                color={str(row, 'kind') === 'status' ? P.cardMuted : ASK_PINK}
+                {...(str(row, 'kind') === 'status'
+                  ? { name: 'file' as const, color: P.cardMuted }
+                  : (permissionMark({ kind: row.askKind }) ?? { name: 'help-circle' as const, color: ASK_PINK }))}
               />
               <Text style={styles.keptTitle} numberOfLines={1}>
                 {str(row, 'title')}
@@ -848,6 +878,7 @@ function FilledButton({
   const styles = useStyles();
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
@@ -865,7 +896,7 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
   const P = useTranscriptTheme();
   const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress}>
+    <Pressable {...ANSWER_TOUCH} accessibilityRole="button" hitSlop={8} onPress={onPress}>
       {({ pressed }) => <Text style={[styles.textButton, pressed && { color: P.foreground }]}>{label}</Text>}
     </Pressable>
   );

@@ -1660,6 +1660,8 @@ export type QuestionCard = {
   answering: boolean;
   busy: boolean;
   loading: boolean;
+  /** A question that asks for the user's permission: its card has the approvals' red shield. */
+  permission?: boolean;
   /** An approval card's question, worded for its tool ("Allow this edit?"); empty for a question. */
   approvalAsk?: string;
   /** Real-text twin of `approvalAsk` while Broadcast mode masks it (never drawn). */

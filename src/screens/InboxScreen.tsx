@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useAnswerGuard } from '../chat/native/cards/AnswerGuard';
 import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
@@ -548,6 +549,12 @@ export default function InboxScreen({ navigation }: Props) {
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
   }, [flipped, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
+  // Approve and a ping's answers wait from when they show in the open menu, also again; its other rows answer nothing.
+  const answers = (entry: ContextMenuItem) => menu?.kind === 'item' && /^(approve$|answer-)/u.test(entry.key);
+  const guard = useAnswerGuard(JSON.stringify(menuItems.filter(answers).map((one) => one.key)), [], menu !== null);
+  const guardedItems = menuItems.map((entry) =>
+    entry.kind === 'item' && answers(entry) ? { ...entry, onPress: guard.press(entry.onPress) } : entry,
+  );
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -653,6 +660,8 @@ export default function InboxScreen({ navigation }: Props) {
         const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
+        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project and what is to review stand beside the title, never under it (desktop native_inbox/rows.rs).
+        const beside = [item.review?.pill ?? '', named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -662,7 +671,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, masked(item.refused), item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
@@ -674,24 +683,18 @@ export default function InboxScreen({ navigation }: Props) {
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
-            <View style={styles.itemText}>
-              <Text numberOfLines={1} style={[styles.itemTitle, { color: quiet ? muted : appearance.foreground }]}>
+            <View style={styles.itemLine}>
+              <Text
+                numberOfLines={1}
+                style={[styles.itemTitle, styles.itemWords, { color: quiet ? muted : appearance.foreground }]}
+              >
                 {item.suggestion !== null ? <Text style={{ color: muted }}>{`${coreText(item.suggestion.word)}  `}</Text> : null}
                 {title}
+                {item.refused.length > 0 ? <Text style={{ color: danger }}>{`  ${masked(item.refused)}`}</Text> : null}
               </Text>
-              {named ? (
-                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
-                  {masked(project.name)}
-                </Text>
-              ) : null}
-              {item.review !== null && item.review.pill.length > 0 ? (
-                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
-                  {item.review.pill}
-                </Text>
-              ) : null}
-              {item.refused.length > 0 ? (
-                <Text numberOfLines={2} style={[styles.small, { color: danger }]}>
-                  {masked(item.refused)}
+              {beside.length > 0 ? (
+                <Text numberOfLines={1} style={[styles.small, styles.beside, { color: muted }]}>
+                  {beside}
                 </Text>
               ) : null}
             </View>
@@ -893,7 +896,7 @@ export default function InboxScreen({ navigation }: Props) {
         visible={menu !== null}
         title={menuTitle}
         subtitle={menuSubtitle}
-        items={menuItems}
+        items={guardedItems}
         onClose={() => {
           setMenu(null);
           setMore(null);
@@ -968,6 +971,9 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     borderRadius: GhostexRadii.card,
   },
+  itemLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemWords: { flex: 1, minWidth: 0 },
+  beside: { flexShrink: 0, maxWidth: '38%' },
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },

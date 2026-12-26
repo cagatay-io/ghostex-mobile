@@ -27,6 +27,7 @@ import { type ContextMenuItem, type MenuAnchor } from '../../components/sessions
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
+import { hasBusyThreads } from './inactive-sessions';
 import { noteNewSessionIn, projectChoicesNow, repoKeyOfProject } from './new-session-place';
 import { ShareNewChatCopy } from '../../copy/share';
 import type { NewChatOpener } from './newChatOpener';
@@ -829,11 +830,12 @@ export function useSessionsScreenMenus({
       }
       case 'sleepInactiveProjectSessions': {
         const sessions = sessionsForProject(machine, requireProject().header);
+        const all = summaryFor(machine.id)?.sessions ?? [];
         void runBulkSessionActions(
           machine,
           sessions
             .filter(isSleepableSession)
-            .filter(isInactiveSession)
+            .filter((session) => isInactiveSession(session) && !hasBusyThreads(session, all))
             .map((session) => lifecycleSessionAction(session, true)),
         );
         return;
@@ -848,7 +850,10 @@ export function useSessionsScreenMenus({
       }
       case 'closeInactiveProjectSessions': {
         const { header } = requireProject();
-        const inactive = sessionsForProject(machine, header).filter(isInactiveSession);
+        const all = summaryFor(machine.id)?.sessions ?? [];
+        const inactive = sessionsForProject(machine, header).filter(
+          (session) => isInactiveSession(session) && !hasBusyThreads(session, all),
+        );
         void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive')));
         return;
       }
@@ -1290,6 +1295,7 @@ export function useSessionsScreenMenus({
         isWorktree: header.icon.isWorktree,
         isHome: home,
         sessions: sessionsForProject(ctx.machine, header),
+        allSessions: summary?.sessions ?? [],
         collectionId: collectionIdForProject(summary?.projectCollectionsState ?? null, header.projectId),
         collections: summary?.projectCollections ?? [],
         own,

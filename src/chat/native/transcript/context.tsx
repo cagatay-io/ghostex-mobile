@@ -17,7 +17,7 @@ import { OPEN_STATUSES } from '../cards/questionAge';
 import { relayedByReport } from '../cards/relayedApprovals';
 import { withoutHeldCards } from './quietLines';
 import { workCardIndex, type WorkCardIndex } from '../cards/WorkCards';
-import { openChatImageViewer } from '../cards/overlayStore';
+import { openChatImageViewer, type openChatDiagramPreview, type openChatTablePreview } from '../cards/overlayStore';
 import { dictationInserted, DictationTargets } from '../composer/dictationTarget';
 import { DisclosureStore, RowDetailDemand } from './state';
 import { currentTranscriptTheme, type TranscriptTheme } from './theme';
@@ -360,6 +360,13 @@ export type TranscriptEnv = {
   uploadFiles?: RustChat['uploadFiles'];
   /** The core's pure helpers, for the reference a pasted image writes into a form's box. */
   queryAsync?: RustChat['queryAsync'];
+  /** Where a table's and a diagram's larger view open when no chat draws them (`MarkdownBox`); else the chat's own. */
+  previews?: TranscriptPreviews;
+};
+
+export type TranscriptPreviews = {
+  openTable: typeof openChatTablePreview;
+  openDiagram: typeof openChatDiagramPreview;
 };
 
 /**

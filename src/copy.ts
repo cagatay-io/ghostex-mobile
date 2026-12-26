@@ -489,6 +489,11 @@ export const FindPromptsCopy = localized({
 } as const);
 
 /** STATE_CARD copy + status lines, sessions-drawer.md §5. */
+/** The sessions list while no computer has given it a row yet (src/components/sessions/ListLoading.tsx). */
+export const SessionsLoadingCopy = localized({
+  label: 'Loading your sessions',
+} as const);
+
 export const StateCardCopy = localized({
   noMachines: {
     title: 'Add your computer',

@@ -31,6 +31,20 @@ export function answersPerLine(answers: { label: string; more: string }[]): numb
   return Math.min(answers.length, short && answers.length <= 4 ? 4 : 2);
 }
 
+/**
+ * How many answers share a line of a window with room: all when they are two or three with nothing to say under their
+ * labels, such as Allow and Deny, else one. Short enough for a third of a narrow phone's line, also with large text.
+ *
+ * CDXC:Inbox 2026-12-26 DECISION: User, of an approval's card with Allow over Deny: "since this is just allow deny hope
+ * we can put them side by side (when text is short and can fit side by side would be better like that". The desktop's
+ * is `short_answers_per_line` (native_chat/inbox_catch_up/low_room.rs).
+ */
+export function shortAnswersPerLine(answers: { label: string; more: string }[], fontScale: number): number {
+  const most = Math.floor((answers.length === 2 ? 16 : 9) / Math.max(1, fontScale));
+  const short = answers.every(({ label, more }) => label.length <= most && (more.length === 0 || more === label));
+  return short && (answers.length === 2 || answers.length === 3) ? answers.length : 1;
+}
+
 /** The answers as lines of `perLine`; each needs a `flex` of its own to share its line. */
 export function answerLines(answers: ReactNode[], perLine: number): ReactNode[] {
   if (perLine < 2) return answers;
