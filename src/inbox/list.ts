@@ -95,6 +95,8 @@ export type InboxItem = {
   snooze: Record<string, unknown>[];
   /** Takes it out of the Inbox without an answer. */
   dismiss: { label: string; command: unknown } | null;
+  /** A link that is no Live page, for Catch up's Open; null from a computer whose Ghostex does not send it. */
+  link: { label: string; url: string } | null;
   /** The rows folded into it, by id; none from an older Ghostex. */
   copyIds: string[];
   /** Closes a question that was answered in the chat in the reader's own words. */
@@ -234,6 +236,7 @@ function itemOf(row: Fields): InboxItem {
   const page = fields(row.page);
   const why = fields(row.why);
   const dismiss = fields(row.dismiss);
+  const link = fields(row.link);
   const reply = fields(row.reply);
   const secret = fields(row.secret);
   const pageMenu = fields(row.pageMenu);
@@ -274,6 +277,7 @@ function itemOf(row: Fields): InboxItem {
     })),
     snooze: list(row.snooze),
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
+    link: text(link.url).length > 0 ? { label: text(link.label), url: text(link.url) } : null,
     copyIds: Array.isArray(row.copyIds) ? row.copyIds.map(text) : [],
     markAnswered: row.markAnswered ?? null,
     menu: menuRows(Array.isArray(row.pageRows) ? row.pageRows : row.menu, row.kind === 'savedAnswer'),
