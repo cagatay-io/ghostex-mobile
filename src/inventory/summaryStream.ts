@@ -36,8 +36,17 @@ const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const STALE_MS = 45_000;
 /** How long a fresh read waits for its answer on the stream before the caller runs the SSH read instead. */
 const FRESH_READ_MS = 4_000;
-/** How long a normal read waits for an already-opening `sessionsList` WebSocket's initial frame before falling back to SSH CLI. */
-const OPENING_STREAM_WAIT_MS = 2_000;
+/** How long a normal read waits for the handshake that tells whether the computer pushes its list. */
+const HANDSHAKE_WAIT_MS = 4_000;
+/**
+ * How long it then waits for the opening stream's first list before it reads over SSH.
+ *
+ * CDXC:StateSync 2026-12-26 WHY: every start read the whole list over SSH beside the handshake and then got it again
+ * from the stream. With 3,000 sessions that was 3.8 MB as plain text before the stream's 0.26 MB, the computer built the
+ * list twice at once, and both came seconds later than the stream does on its own. Only a stream that says nothing for
+ * this long is given up on.
+ */
+const OPENING_STREAM_WAIT_MS = 12_000;
 /** After a stream closed, it is opened again no sooner than this (the SSH poll covers the gap). */
 const REOPEN_AFTER_MS = 5_000;
 
@@ -75,7 +84,7 @@ type Stream = {
 
 const streams = new Map<string, Stream>();
 const closedAt = new Map<string, number>();
-const pendingHandshakes = new Set<string>();
+const pendingHandshakes = new Map<string, Promise<void>>();
 let streamsAllowed = true;
 let changeListener: ((machineId: string) => void) | null = null;
 let readCounter = 0;
@@ -132,29 +141,34 @@ export function pushedSummary(machine: MachineConnectionTarget): PushedSummary |
 }
 
 /**
- * Like `pushedSummary`, but when a `sessionsList` WebSocket is already opening for this machine (handshake
- * already proved `sessionsListStream` capability), briefly awaits its initial snapshot instead of launching
- * a duplicate full summary download over SSH CLI in parallel.
+ * Like `pushedSummary`, but waits for the list of a stream that is on its way: for the handshake that tells whether the
+ * computer pushes its list at all, then for the first list of the stream it opened, instead of reading the whole list
+ * over SSH beside it. Null at once for a computer that does not push.
  */
-export async function pushedSummaryOrWait(
-  machine: MachineConnectionTarget,
-  waitMs = OPENING_STREAM_WAIT_MS,
-): Promise<PushedSummary | null> {
+export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Promise<PushedSummary | null> {
   const immediate = pushedSummary(machine);
   if (immediate !== null) return immediate;
+  const handshake = pendingHandshakes.get(machine.id);
+  if (handshake !== undefined) await within(handshake, HANDSHAKE_WAIT_MS);
   const stream = streams.get(machine.id);
-  if (stream === undefined || stream.closed || stream.state !== null) return null;
+  if (stream === undefined || stream.closed) return null;
+  if (!live(stream)) {
+    if (stream.state !== null) return null;
+    await within(stream.firstReady, OPENING_STREAM_WAIT_MS);
+  }
+  const latest = streams.get(machine.id);
+  if (!live(latest)) return null;
+  return { summary: latest.state.summary, fingerprint: latest.fingerprint, heardAt: latest.heardAt };
+}
+
+/** Resolves once `promise` settled or `ms` passed, whichever is first. */
+async function within(promise: Promise<unknown>, ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), waitMs);
+  const timedOut = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
   });
   try {
-    const ready = await Promise.race([stream.firstReady, timedOut]);
-    const latest = streams.get(machine.id);
-    if (ready && live(latest)) {
-      return { summary: latest.state.summary, fingerprint: latest.fingerprint, heardAt: latest.heardAt };
-    }
-    return null;
+    await Promise.race([promise, timedOut]);
   } finally {
     clearTimeout(timer);
   }
@@ -227,14 +241,14 @@ function ensureStream(machine: MachineConnectionTarget): void {
     // The handshake (one `ghostex server endpoint`, shared with chats and the notification feed) has not run yet.
     // Open the stream as soon as it finishes instead of waiting for the next 5s poll tick to run another SSH summary.
     if (!pendingHandshakes.has(machine.id)) {
-      pendingHandshakes.add(machine.id);
-      void link
+      const handshake = link
         .route()
         .then((route) => {
           if (route === 'socket' && streamsAllowed) ensureStream(machine);
         })
         .catch(() => undefined)
         .finally(() => pendingHandshakes.delete(machine.id));
+      pendingHandshakes.set(machine.id, handshake);
     }
     return;
   }

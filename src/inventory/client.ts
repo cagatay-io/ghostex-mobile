@@ -21,7 +21,7 @@ import { logAppEvent } from '../app/appLog';
 import { FailureCopy } from '../copy';
 import { readablePowerShellError } from '../remote/powershell';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { pushedSummaryFresh, pushedSummaryOrWait, type PushedSummary } from './summaryStream';
+import { pushedSummary, pushedSummaryFresh, pushedSummaryOrWait, type PushedSummary } from './summaryStream';
 
 export const INVENTORY_EXEC_TIMEOUT_MS = 20000;
 
@@ -41,7 +41,13 @@ export async function fetchInventory(
 ): Promise<InventoryFetchResult> {
   // A computer that pushes its list (summaryStream.ts) is read from the stream; a fresh read asks it to
   // build the list now. Anything the stream cannot answer goes over SSH as before.
-  const pushed = options.fresh === true ? await pushedSummaryFresh(machine) : await pushedSummaryOrWait(machine);
+  let pushed = options.fresh === true ? await pushedSummaryFresh(machine) : pushedSummary(machine);
+  if (pushed === null) {
+    // First, so a computer that cannot be reached says why; the stream's handshake shares this dial.
+    await ensureConnected(machine);
+    options.onConnected?.();
+    if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+  }
   if (pushed !== null) {
     const summary = parsePushedSummary(machine.id, pushed);
     if (summary !== null) {
