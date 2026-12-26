@@ -10,13 +10,31 @@ import type { InboxMark } from './run';
 /** What Catch up's bar does for the item on screen. */
 const IN_BAR: ReadonlySet<string | null> = new Set(['approve', 'reply', 'snooze']);
 /** What a Live page's own ⋯ has as well. */
-const ON_PAGE: ReadonlySet<string | null> = new Set(['askForChanges', 'copyReference']);
+const ON_PAGE: ReadonlySet<string | null> = new Set([
+  'askForChanges',
+  'copyReference',
+  'shareLink',
+  'openInBrowser',
+  'more',
+  'takeBack',
+  'putBack',
+]);
 
 /** Leaves out a heading with nothing under it, and the only one there is. */
 function headed(rows: InboxMenuEntry[]): InboxMenuEntry[] {
   const filled = rows.filter((row, at) => row.action !== null || (rows[at + 1]?.action ?? null) !== null);
-  const several = filled.filter((row) => row.action === null).length > 1;
-  return several ? filled : filled.filter((row) => row.action !== null);
+  const several = filled.filter((row) => row.action === null && row.label.length > 0).length > 1;
+  const kept = several ? filled : filled.filter((row) => row.action !== null || row.label.length === 0);
+  // A line with nothing over it.
+  return kept[0]?.action === null && kept[0].label.length === 0 ? kept.slice(1) : kept;
+}
+
+/** What only the computer's own menu of a page has: its web browser. */
+const NOT_HERE: ReadonlySet<string | null> = new Set(['openInBrowser']);
+
+/** The rows of a page's own menu this phone has: `shares` where the computer can make links. */
+export function onThisPhone(rows: readonly InboxMenuEntry[], shares: boolean): InboxMenuEntry[] {
+  return rows.filter(({ action }) => !NOT_HERE.has(action) && (shares || action !== 'shareLink'));
 }
 
 /** `onScreen` for the item open in Catch up; `gone` when it was answered somewhere else. */
