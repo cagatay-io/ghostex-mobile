@@ -12,7 +12,6 @@ import {
 } from '../../../screens/settings/SettingsControls';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -22,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import Modal from '../../../components/common/AppModal';
 import MarkdownBox from '../../../components/common/MarkdownBox';
 import KeyboardAvoidingContainer from '../../../components/common/keyboard/KeyboardAvoidingContainer';
 import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';

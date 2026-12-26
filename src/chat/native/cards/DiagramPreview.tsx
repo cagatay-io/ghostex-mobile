@@ -8,9 +8,10 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
+import Modal from '../../../components/common/AppModal';
 import { useFoldSheetTop } from '../../../components/common/foldAvoidance';
 import { useModalSafeArea } from '../../../components/common/modalSafeArea';
 import { DiagramCopy } from '../../../copy/diagrams';
