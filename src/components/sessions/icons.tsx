@@ -295,7 +295,7 @@ export function CoordinatorGlyph({ size, color }: GlyphProps) {
 /**
  * The filled crown (Chief of Staff's row, which kept it when coordinators moved to the outline crown, and a GBots
  * department lead's mark): the paths of the desktop's
- * apps/desktop/assets/titlebar/coordinator-crown.svg.
+ * apps/desktop/assets/titlebar/crown-filled.svg.
  */
 export function CrownGlyph({ size, color }: GlyphProps) {
   return (

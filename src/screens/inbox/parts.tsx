@@ -9,6 +9,7 @@ import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import { reviewColor } from '../../chat/native/cards/InboxStatuses';
 import { CountBadge } from '../../components/common/CountBadge';
 import { LetterTile, ProjectIcon } from '../../components/sessions/rows';
+import { suggestionColor } from '../../inbox/mark';
 import type { InboxRun } from '../../inbox/run';
 import { useInventoryStore } from '../../inventory/store';
 import { GhostexRadii } from '../../theme/palette';
@@ -43,6 +44,16 @@ export function UrgentTile({ light }: { light: boolean }) {
   return (
     <View style={[styles.tile, { backgroundColor: tint(pink, 0.16) }]}>
       <Glyph name="flame-filled" size={14} color={pink} />
+    </View>
+  );
+}
+
+/** The suggestions' mark, in the same tile. */
+export function SuggestionsTile({ light }: { light: boolean }) {
+  const color = suggestionColor(light);
+  return (
+    <View style={[styles.tile, { backgroundColor: tint(color, 0.16) }]}>
+      <Glyph name="bulb" size={14} color={color} />
     </View>
   );
 }
