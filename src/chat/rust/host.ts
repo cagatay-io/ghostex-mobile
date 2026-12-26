@@ -1175,7 +1175,13 @@ export class RustChatHost {
   async attachFiles(files: readonly { uri: string; name?: string; token?: number }[]): Promise<void> {
     if (files.length === 0) return;
     // All of them are for the computer as it is paired now, the ones that go up later too.
-    const epoch = pairingEpoch(this.target.machine.id);
+    const machineId = this.target.machine.id;
+    const epoch = pairingEpoch(machineId);
+    // Send can move the chat to another computer meanwhile; the files still to go up are then for that one.
+    const epochNow = () => {
+      const now = this.target.machine.id;
+      return now === machineId ? epoch : pairingEpoch(now);
+    };
     // A retried picture whose stand-in is no longer in the text (deleted, or the text came back from a failed send
     // without it) gets a new one, as a new picture does.
     const present = new Set(findUploadTokens(this.composer.state.text).map((entry) => entry.token));
@@ -1197,7 +1203,7 @@ export class RustChatHost {
     this.uploadsUnderway += started.length;
     for (const { id, file, token } of started) {
       try {
-        await this.attachOne(id, file, token, epoch);
+        await this.attachOne(id, file, token, epochNow);
       } finally {
         this.uploadsUnderway -= 1;
       }
@@ -1314,19 +1320,19 @@ export class RustChatHost {
     id: number,
     file: { uri: string; name?: string },
     token: number | undefined,
-    epoch: number,
+    epochNow: () => number,
   ): Promise<void> {
     let failure: unknown = null;
     for (let attempt = 0; attempt < UPLOAD_ATTEMPTS; attempt += 1) {
       if (attempt > 0) {
         await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_DELAY_MS));
         // Paired again since: whether the file goes to that computer too is the user's to say, with Send.
-        if (!samePairing(this.target.machine.id, epoch)) break;
+        if (!samePairing(this.target.machine.id, epochNow())) break;
       }
       try {
         // Each failed attempt is one app log entry; one that is tried again says so (`uploadSessionChatLocalFile`).
         const retry = attempt + 1 < UPLOAD_ATTEMPTS ? 'retried' : attempt > 0 ? 'retry' : undefined;
-        const paths = await this.uploadLocalFiles([file], { origin: 'chat box', ...(retry ? { retry } : {}) }, epoch);
+        const paths = await this.uploadLocalFiles([file], { origin: 'chat box', ...(retry ? { retry } : {}) }, epochNow());
         if (token === undefined) {
           this.composer.uploadFinished(id, paths.length > 0);
           this.dispatch({ type: 'attachmentsFinished', id, paths });
