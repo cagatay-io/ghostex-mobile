@@ -1,13 +1,13 @@
 /**
  * A view that fades in once as it mounts, and always ends fully drawn.
  *
- * CDXC:SessionChat 2026-12-25 WHY:
+ * CDXC:SessionChat 2026-12-26 WHY:
  * Not Reanimated's `entering={FadeIn}`: on Android it mounts the view at opacity 0 and sends the fade's frames past the
  * mount queue, dropping every frame that comes before the view is mounted (`addOngoingAnimations`, Reanimated 4.7.1).
- * When the mount is later than the whole fade, the last frame is dropped too and nothing sets the opacity again: the
- * line stayed blank until the chat was opened anew. With the system's animations off the whole fade is one frame, so
- * any short delay was enough. React Native's own `Animated` queues a frame for a view that is not mounted yet behind
- * its mount, so the last one always lands; with animations off there is no fade at all.
+ * With the phone's animations off the whole fade is one frame. When that one was dropped, nothing set the opacity
+ * again, and the line stayed blank until the chat was opened anew. With animations on, more frames follow and no blank
+ * line was seen. Here there is no fade at all with animations off, and with them on React Native's own `Animated`
+ * queues a frame for a view that is not mounted yet behind its mount, so the last one always lands.
  */
 
 import { useEffect, useState, type Ref } from 'react';
