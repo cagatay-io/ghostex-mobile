@@ -15,6 +15,7 @@
 import { hydrateAppLog, logAppEvent, setStoredLogScrubber } from './appLog';
 import { runStartupStorageCleanup } from './storageCleanup';
 import { hydrateProjectIcons } from '../inventory/projectIcons';
+import { flushCachedInventories } from '../inventory/cacheStorage';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { Platform } from 'react-native';
@@ -24,7 +25,7 @@ import { startSummaryRefresh } from '../inventory/summaryRefresh';
 import { selectedMachine, useMachinesStore } from '../machines/store';
 import { startConnectionHealth } from '../machines/connectionHealth';
 import { recoverConnections } from './autoReconnect';
-import { networkChangesHeard } from './networkChanges';
+import { networkChangesHeard, reportsNetworkAtStart } from './networkChanges';
 import { formatDuration, noteAppState } from './foregroundClock';
 import { appBuildLine, scrubLogText } from '../feedback/logExport';
 
@@ -56,10 +57,22 @@ export function initAppLifecycle(): void {
           : 'App: in the background',
       );
     last = next;
+    if (next === 'background') flushCachedInventories();
     if (next === 'active' && cameFromBackground) handleAppBecameActive(away);
   });
   if (networkChangesHeard(Platform.OS, GhostexNative)) {
+    const listeningSince = Date.now();
+    let first = true;
     GhostexNative.addListener('onNetworkChanged', () => {
+      const atStart = first && reportsNetworkAtStart(Platform.OS, Date.now() - listeningSince);
+      first = false;
+      if (atStart) {
+        const inventories = useInventoryStore.getState().inventoriesByMachineId;
+        const failed = Object.keys(inventories).filter((id) => inventories[id]?.lastError != null);
+        // The phone may have started without a network: a computer that already failed is dialled again.
+        if (failed.length > 0) recoverConnections('the network came up', failed);
+        return;
+      }
       logAppEvent('App: the network changed');
       recoverConnections('the network changed', undefined, null, true);
     });

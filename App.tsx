@@ -313,13 +313,12 @@ function AppContent() {
     initOverTheAirUpdates();
     initVoice();
     void checkForCrashReport().catch(() => undefined);
-    // Hydrate slim per-machine session inventory cache and local UI stores in parallel so frame 1
+    // Hydrate slim per-machine session inventory cache (at once) and local UI stores in parallel so frame 1
     // renders with the saved theme, cached sessions, spaces/groups, and 5 stable bottom-bar icons.
-    const cachedInventoryLoaded = useInventoryStore.getState().hydrateFromCache();
+    useInventoryStore.getState().hydrateFromCache();
     void hydrateRemoteEnvironments();
     void hydrateServerEndpointCache();
     const localUiLoaded = Promise.allSettled([
-      cachedInventoryLoaded,
       useCollapseStore.getState().hydrate(),
       useLauncherStore.getState().hydrate(),
       useSpacesStore.getState().hydrate(),
@@ -345,9 +344,7 @@ function AppContent() {
       .getState()
       .hydrate()
       .finally(() => {
-        void cachedInventoryLoaded.finally(() => {
-          useInventoryStore.getState().pruneCachedMachines(useMachinesStore.getState().machines.map((m) => m.id));
-        });
+        useInventoryStore.getState().pruneCachedMachines(useMachinesStore.getState().machines.map((m) => m.id));
         void useWebPreviewStore.getState().hydrate();
         return useTerminalStore.getState().hydrate();
       });

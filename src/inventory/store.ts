@@ -142,7 +142,7 @@ type InventoryState = {
   pendingMutationsByMachineId: Record<string, PendingInventoryMutation[]>;
   polling: boolean;
   /** Hydrates per-machine slim summaries from disk for instant cold-launch display (stale-while-revalidate). */
-  hydrateFromCache: () => Promise<void>;
+  hydrateFromCache: () => void;
   /** Drops cached summaries (in memory and on disk) for machine ids no longer in the saved machine list. */
   pruneCachedMachines: (knownMachineIds: readonly string[]) => void;
   refreshMachine: (machine: MachineRecord) => Promise<void>;
@@ -254,8 +254,8 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
     pendingMutationsByMachineId: {},
     polling: false,
 
-    hydrateFromCache: async () => {
-      const cached = await readAllCachedInventories();
+    hydrateFromCache: () => {
+      const cached = readAllCachedInventories();
       if (cached.length === 0) return;
       const current = get().inventoriesByMachineId;
       let next: Record<string, MachineInventory> | null = null;
