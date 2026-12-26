@@ -112,7 +112,9 @@ export function secretOfRow(row: JsonRecord | null): string {
 
 /** The cards no row of the Inbox stands for, which are drawn above the composer. */
 export function secretCardsApart(document: ChatDocument): JsonRecord[] {
-  const pings = new Set(arr(obj(document.workDock)?.rows).map((row) => secretOfRow(obj(row))));
+  const dock = obj(document.workDock);
+  // A snoozed one waits in the Inbox too, under Snoozed.
+  const pings = new Set([...arr(dock?.rows), ...arr(dock?.snoozed)].map((row) => secretOfRow(obj(row))));
   return arr(document.secretRequests)
     .map(obj)
     .filter((card): card is JsonRecord => {
