@@ -108,6 +108,7 @@ import { MachinePickerSheet } from './MachinePickerSheet';
 import { repoKeyOfProject } from '../../../screens/sessions-screen/new-session-place';
 import { machineTargetFor } from '../../../screens/terminal-screen/session-lookups';
 import { addListedWorktrees, type UnifiedProjectChoice } from '../../../contract/unified/choices';
+import { useComputerShortName } from '../../../machines/computerIcons';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../../machines/store';
 import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
@@ -537,6 +538,7 @@ export function NativeComposer({
     const record = machines.length > 1 ? machines.find((entry) => entry.id === effectiveMachineId) : undefined;
     return record === undefined ? null : machineDisplayLabel(record);
   })();
+  const machineShortName = useComputerShortName(effectiveMachineId, machineChipLabel ?? '');
   const [machineChoice, setMachineChoice] = useState<UnifiedProjectChoice | null>(null);
   const openMachines = (): void => {
     const from = chat.machine;
@@ -1724,6 +1726,7 @@ export function NativeComposer({
                 );
               }}
               machineLabel={machineChipLabel}
+              machineShortName={machineShortName}
               openMachines={openMachines}
               noProject={noProjectOn}
             />
