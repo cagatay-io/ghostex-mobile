@@ -1253,6 +1253,7 @@ export function NativeComposer({
         const selectedOptions = obj(document?.selectedOptions);
         const agentModel = str(obj(selectedOptions?.model), 'value').trim() || null;
         const agentEffort = str(obj(selectedOptions?.effort), 'value').trim() || null;
+        if (!input.holdText()) return false;
         setPendingMoveInFlight(true);
         if (startingCoordinator) setDraftCoordinatorMode(false);
         void (async () => {
@@ -1274,9 +1275,10 @@ export function NativeComposer({
             setPendingTrayAnswer(null);
             setPendingMoveInFlight(false);
             const targetInput = committed.host?.composerInput ?? input;
-            if (startingCoordinator) targetInput.replace(fullPrompt);
-            targetInput.submit(requested, options);
+            const held = input.heldText() ?? userPrompt;
+            await targetInput.submitHeld(held, startingCoordinator ? fullPrompt : held, requested, options);
           } catch (error: unknown) {
+            input.letGo();
             setPendingMoveInFlight(false);
             if (startingCoordinator) setDraftCoordinatorMode(true);
             if (reportMissingAgentError(to.id, error)) return;

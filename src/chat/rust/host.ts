@@ -279,6 +279,8 @@ function fileName(uri: string): string {
 const UPLOAD_ATTEMPTS = 2;
 /** The wait before that second try, so a link that was waking up has come back. */
 const UPLOAD_RETRY_DELAY_MS = 1500;
+/** `submitHeld`: how often it looks whether it can go on. */
+const HELD_CHECK_MS = 100;
 /** `closeOnceSettled`: how often a left chat is looked at, and the longest it waits for its files and for what they left. */
 const LEFT_CHECK_MS = 250;
 const LEFT_UPLOAD_MAX_MS = 15 * 60_000;
@@ -695,6 +697,7 @@ export class RustChatHost {
       // Already gone.
     }
     this.core = null;
+    this.draftRead = false;
     this.queryCache.clear();
     this.queryInflight.clear();
     this.pageThumbnailRequestedTheme.clear();
@@ -1033,7 +1036,22 @@ export class RustChatHost {
     selected: (selection: { start: number; end: number }) => this.composer.selected(selection),
     focused: () => this.composer.focused(),
     blurred: () => this.composer.blurred(),
-    submit: (mode: SubmitMode, options?: SubmitOptions) => this.submitCarrying(mode, options),
+    submit: (mode: SubmitMode, options?: SubmitOptions) =>
+      this.held ? false : this.submitCarrying(mode, options),
+    /** Send was pressed on a chat that moves first; false when that message is still waiting. */
+    holdText: (): boolean => {
+      if (this.held) return false;
+      this.held = true;
+      this.composer.holdText();
+      return true;
+    },
+    heldText: () => this.composer.heldText(),
+    /** The chat did not move: its message is the box's text again. */
+    letGo: () => {
+      this.held = false;
+    },
+    submitHeld: (held: string, prompt: string, mode: SubmitMode, options?: SubmitOptions) =>
+      this.submitHeld(held, prompt, mode, options),
     hasDraftToSend: () => this.composer.hasDraftToSend(),
     dismissCompactPrompt: () => this.composer.dismissCompactPrompt(),
     clearCompactPromptGuard: () => this.composer.clearCompactPromptGuard(),
@@ -1078,6 +1096,49 @@ export class RustChatHost {
         this.carryingSend = false;
       });
     return false;
+  }
+
+  /**
+   * Sends `prompt` for the text `held` (`ComposerModel.holdText`) once its chat has moved; what was typed after `held`
+   * is the box's next text. A picture added after it lands first, or this message would take it along.
+   *
+   * CDXC:Drafts 2026-12-26 WHY: it waits for the moved chat's new core to have its draft read: a message handed over before that was dropped without a word when the next text followed it.
+   */
+  private async submitHeld(held: string, prompt: string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    try {
+      await this.sendHeld(held, prompt, mode, options);
+    } finally {
+      this.held = false;
+    }
+  }
+
+  /** A message waits for its chat's move, or is on its way out after it. Another Send would send the text twice. */
+  private held = false;
+
+  /** Whether a message still waits for its chat's move, so this chat must not end yet (`closeOnceSettled`). */
+  holdingMessage(): boolean {
+    return this.held && !this.disposed && this.state.status !== 'failed';
+  }
+
+  /** The core has the draft it reads as it starts. */
+  private draftRead = false;
+
+  private async sendHeld(held: string, prompt: string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    const pause = () => new Promise((resolve) => setTimeout(resolve, HELD_CHECK_MS));
+    const starting = () => !this.draftRead || this.driving || this.queue.length > 0;
+    while (!this.disposed && (starting() || this.composer.uploadsIn(this.composer.typedSince(held)))) await pause();
+    if (this.disposed) return;
+    const before = this.composer.state.text;
+    const rest = this.composer.typedSince(held);
+    if (before !== prompt) this.composer.replace(prompt, null, false);
+    let gone = this.submitCarrying(mode, options);
+    if (rest.length === 0) return;
+    // Pictures on another computer, or on their way into the field: it goes in a moment.
+    while (!this.disposed && (this.carryingSend || this.composer.state.heldSend !== null)) await pause();
+    if (this.disposed) return;
+    gone ||= this.composer.state.text !== prompt;
+    const kept = prompt === held ? before : `${prompt}\n\n${rest}`;
+    this.composer.replace(gone ? rest + this.composer.state.text : kept, null, false);
   }
 
   /**
@@ -1525,6 +1586,7 @@ export class RustChatHost {
         read.chatSettings.statusLine = chatStatusLineOnFor(this.target.machine.id);
         this.composer.init(read, this.target.sessionId, leftPictures.get(this.retainedKey));
         answers.push({ type: 'composerBootRead', read });
+        this.draftRead = true;
         markSessionOpen(this.openTraceKey, 'bootRead');
         // The boot read clears the core's title, and a retried read comes after `setTitle` already
         // pushed it, so the known title goes back in behind every read.
@@ -2259,8 +2321,10 @@ type HostEntry = {
   references: number;
   machineId: string;
   pageBox: boolean;
-  /** Every screen left it while a file was going up: `closeOnceSettled` ends it. */
+  /** Every screen left it while a file was going up or a message waited: `closeOnceSettled` ends it. */
   closing?: boolean;
+  /** Its key in `hosts`; another one once its chat moved (`retargetRustChatHost`). */
+  key: string;
 };
 
 const hosts = new Map<string, HostEntry>();
@@ -2326,7 +2390,7 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
   let entry = hosts.get(key);
   if (entry === undefined) {
     const pageBox = target.pageBox !== undefined;
-    entry = { host: new RustChatHost(target), references: 0, machineId: target.machine.id, pageBox };
+    entry = { host: new RustChatHost(target), references: 0, machineId: target.machine.id, pageBox, key };
     hosts.set(key, entry);
     entry.host.start();
     for (const listener of pageBox ? [] : hostStartedListeners) {
@@ -2349,13 +2413,13 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
       held.references -= 1;
       if (held.references > 0) return;
       queueMicrotask(() => {
-        if (held.references > 0 || held.closing || hosts.get(key) !== held) return;
-        if (held.host.uploading() || held.host.finishing()) {
+        if (held.references > 0 || held.closing || hosts.get(held.key) !== held) return;
+        if (held.host.uploading() || held.host.holdingMessage() || held.host.finishing()) {
           held.closing = true;
-          void closeOnceSettled(key, held);
+          void closeOnceSettled(held);
           return;
         }
-        hosts.delete(key);
+        hosts.delete(held.key);
         held.host.dispose();
       });
     },
@@ -2366,20 +2430,21 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
  * CDXC:Clipboard 2026-12-24 WHY: a chat left while a photo was going up ended at once, and the photo with it: the draft
  * kept only its stand-in, so the user came back to their words and a picture that was gone. The chat now stays, hidden,
  * until its uploads ended and the draft (or the message that waited for them) is on its way, and a screen that opens it
- * meanwhile gets it back as it is. The times bound a transfer or a send that never answers.
+ * meanwhile gets it back as it is. The times bound a transfer or a send that never answers. A new chat's message that
+ * waits for its move (`holdText`) keeps it the same way: left meanwhile, it was not sent.
  */
-async function closeOnceSettled(key: string, held: HostEntry): Promise<void> {
+async function closeOnceSettled(held: HostEntry): Promise<void> {
   const leftAt = Date.now();
   let endedAt: number | null = null;
-  while (held.references === 0 && hosts.get(key) === held) {
+  while (held.references === 0 && hosts.get(held.key) === held) {
     held.host.setShown(false);
     const now = Date.now();
-    if (held.host.uploading() && now - leftAt < LEFT_UPLOAD_MAX_MS) {
+    if ((held.host.uploading() || held.host.holdingMessage()) && now - leftAt < LEFT_UPLOAD_MAX_MS) {
       endedAt = null;
     } else {
       endedAt ??= now;
       if ((!held.host.settlingUpload() && !held.host.finishing()) || now - endedAt >= LEFT_SETTLE_MAX_MS) {
-        hosts.delete(key);
+        hosts.delete(held.key);
         held.host.dispose();
         break;
       }
@@ -2415,6 +2480,7 @@ export function retargetRustChatHost(from: RustChatTarget, to: RustChatTarget): 
       existing.host.dispose();
     }
     entry.machineId = to.machine.id;
+    entry.key = newKey;
     hosts.set(newKey, entry);
   }
   entry.host.retarget(to);
