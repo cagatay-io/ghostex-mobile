@@ -88,6 +88,7 @@ import {
   PENDING_DRAFT_SCRIPT,
   PUT_AWAY_SCRIPT,
   REFRESH_SCRIPT,
+  RELOAD_IF_OPEN_SCRIPT,
   RELOAD_SCRIPT,
   changeBoxScript,
   pageIdOfPath,
@@ -570,7 +571,8 @@ export function PageSheet({
           const now = status.answerState === 'sent' || status.answerState === 'takenBack' ? status.answerState : null;
           // Taken back or put back, here or on another device: the page shows it at once.
           if (answerRef.current !== null && now !== null && answerRef.current !== now) {
-            webviewRef.current?.injectJavaScript(RELOAD_SCRIPT);
+            // One sent again from here says what came of it ("Nothing changed"), which a reload would lose.
+            webviewRef.current?.injectJavaScript(now === 'sent' ? RELOAD_IF_OPEN_SCRIPT : RELOAD_SCRIPT);
           }
           answerRef.current = now;
           setAnswer(now);

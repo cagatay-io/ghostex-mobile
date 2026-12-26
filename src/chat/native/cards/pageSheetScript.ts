@@ -306,6 +306,10 @@ export const RELOAD_SCRIPT = `(() => {
 })();
 true;`;
 
+/** {@link RELOAD_SCRIPT}, unless the page shows itself answered. */
+export const RELOAD_IF_OPEN_SCRIPT = `if (!document.getElementById('gx-answered')) { ${RELOAD_SCRIPT} }
+true;`;
+
 /**
  * Sends again the answers a page was still sending when it reloaded (the link dropped and the page
  * moved to a new phone port, or Refresh): `body` is what the page posted to `/answers`. Answers the
