@@ -356,6 +356,18 @@ const GLYPHS = {
     paths: ['M8 9h8', 'M8 13h5', 'M5 19l2.5 -2h9.5a3 3 0 0 0 3 -3v-6a3 3 0 0 0 -3 -3h-10a3 3 0 0 0 -3 3v10.5z'],
   },
   'switch-horizontal': { paths: ['M16 3l4 4l-4 4', 'M10 7l10 0', 'M8 13l-4 4l4 4', 'M4 17l9 0'] },
+  /** A computer that can't be reached (desktop `titlebar/unlink.svg`). */
+  unlink: {
+    paths: [
+      'M17 22v-2',
+      'M9 15l6 -6',
+      'M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464',
+      'M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463',
+      'M20 17h2',
+      'M2 7h2',
+      'M7 2v2',
+    ],
+  },
   refresh: { paths: ['M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4', 'M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4'] },
   /** Save to Markdown on a plan card (desktop `titlebar/device-floppy.svg`). */
   'device-floppy': {
