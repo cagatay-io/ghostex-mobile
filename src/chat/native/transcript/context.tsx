@@ -428,6 +428,8 @@ export type TranscriptFlags = {
   answeredPages: ReadonlySet<string>;
   /** Forms and pages whose answers card sits right under them, so they draw nothing (Q2995). */
   answersBelow: ReadonlySet<string>;
+  /** When each answered page was answered, by page id, for the words left of its Answered chip. */
+  pageAnsweredAt: Readonly<Record<string, { label: string; title: string }>>;
   /** Question pages whose questions were withdrawn, some or all (desktop `page_card.rs`). */
   withdrawnPages: {
     [pageId: string]: {
@@ -566,6 +568,7 @@ const EMPTY_FLAGS: TranscriptFlags = {
   finalIds: new Set(),
   answeredPages: new Set(),
   answersBelow: new Set(),
+  pageAnsweredAt: {},
   withdrawnPages: {},
   pageOpenQuestions: {},
   unansweredQuestions: new Set(),
@@ -634,6 +637,7 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
   return {
     finalIds: new Set(arr(document.finalIds).filter((id): id is string => typeof id === 'string')),
     answeredPages: new Set(arr(document.answeredPages).filter((id): id is string => typeof id === 'string')),
+    pageAnsweredAt: document.pageAnsweredAt ?? {},
     answersBelow: new Set(arr(document.answersBelow).filter((id): id is string => typeof id === 'string')),
     withdrawnPages: obj(document.withdrawnPages) === null ? {} : (document.withdrawnPages ?? {}),
     pageOpenQuestions: obj(document.pageOpenQuestions) === null ? {} : (document.pageOpenQuestions ?? {}),

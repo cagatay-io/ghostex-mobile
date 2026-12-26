@@ -43,6 +43,7 @@ import { ContextEditorSheet } from './ContextEditorSheet';
 import { PasteImageRow, pasteControlAvailable } from './PasteImageRow';
 import { Glyph, type GlyphName } from './icons';
 import { Glyph as CardGlyph } from '../cards/icons';
+import { takeOverTyping } from '../firstMessage';
 import { attachIntakeImages } from './imageIntake';
 import { isTrue, obj, str, type JsonRecord } from './json';
 import { useInventoryStore } from '../../../inventory/store';
@@ -99,6 +100,7 @@ import {
   type PendingDraftTarget,
 } from './draftProjectChoices';
 import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
+import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
 import { attachSessionKey } from '../../../terminal/sessions';
 import { CoordinatorControl, type CoordinatorDraft } from './CoordinatorControl';
 import { sessionChatRpc } from '../../rust/transport';
@@ -643,6 +645,13 @@ export function NativeComposer({
     handledFocusRequest.current = focusRequestId;
     if (focusRequestId > 0 && !secretOpen.current) field.current?.focus();
   }, [focusRequestId]);
+  // A new chat goes on with the keyboard its starting screen had (`firstMessage.ts`), once its field is there.
+  const fieldShown = state !== null && input !== null && model !== null;
+  const machineId = chat.machine?.id ?? null;
+  useEffect(() => {
+    if (!fieldShown || machineId === null || !takeOverTyping(machineId, sessionId)) return;
+    if (!secretOpen.current) field.current?.takeKeyboardOver();
+  }, [fieldShown, machineId, sessionId]);
 
   // Pills: the core parses the draft (`composerReferences`) and answers a moment after the text
   // changes; until it does, the last pills carry over the edit (`rebaseReferences`), so typing never
@@ -1800,6 +1809,7 @@ export function NativeComposer({
                               ...input,
                               focused: () => {
                                 setFocused(true);
+                                if (machineId !== null) chatBoxFocused(attachSessionKey(machineId, sessionId));
                                 onFocusChange?.(true);
                                 input.focused();
                                 readTerminalTail();
