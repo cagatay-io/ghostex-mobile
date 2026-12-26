@@ -126,7 +126,7 @@ import {
   suggestionWord,
 } from './InboxStatuses';
 import { SuggestionReports } from './SuggestionReports';
-import { InboxHoldArea, heldKeys, holdRows, type InboxHold } from './InboxHold';
+import { InboxHoldArea, heldKeys, holdRows, onlyDrawn, type InboxHold } from './InboxHold';
 import {
   CatchUpButton,
   CatchUpSheet,
@@ -676,10 +676,12 @@ export function WorkDock({
   const statusSections: JsonRecord[] = arr(statuses?.sections)
     .map(obj)
     .filter((section): section is JsonRecord => section !== null)
-    .map((section) => ({
-      ...section,
-      rows: heldStatusRows.rows.filter((row) => str(row, 'section') === str(section, 'id')),
-    }));
+    .map((section) =>
+      onlyDrawn({
+        ...section,
+        rows: heldStatusRows.rows.filter((row) => str(row, 'section') === str(section, 'id')),
+      }),
+    );
   const holdInbox = () => setHold((was) => was ?? { rows: heldKeys(rows), statuses: heldKeys(statusRows) });
   const sheetGone =
     sheetKey !== null &&

@@ -170,7 +170,8 @@ export function StatusesSection({
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
   const [menuRow, setMenuRow] = useState<JsonRecord | null>(null);
-  const [menu, setMenu] = useState(false);
+  // The ⋯'s rows as they were when it opened: a row that arrives meanwhile is not in them.
+  const [menu, setMenu] = useState<WorkMenuRow[] | null>(null);
   const afterMenuDismiss = useRef<(() => void) | null>(null);
   useDropWaitingReply(afterMenuDismiss);
   const open = openOverride ?? !isTrue(value, 'folded');
@@ -182,6 +183,15 @@ export function StatusesSection({
   const toggle = obj(value.toggle);
   const markAll = obj(value.markAllRead);
   const markAllCommand = obj(markAll?.command);
+  const allRows = [
+    { all: obj(value.queueAll), icon: 'playlist-add' as const },
+    { all: markAll, icon: review ? ('checks' as const) : ('x' as const) },
+  ].flatMap(({ all, icon }): WorkMenuRow[] => {
+    const command = obj(all?.command);
+    return all === null || command === null
+      ? []
+      : [{ label: str(all, 'label'), hint: str(all, 'hint'), icon, command }];
+  });
   const more = obj(value.more);
   const moreCommand = obj(more?.command);
   const shown = typeof value.shown === 'number' ? value.shown : Number.POSITIVE_INFINITY;
@@ -246,7 +256,7 @@ export function StatusesSection({
             onPress={() => dispatch(markAllCommand as never)}
           />
         ) : (
-          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} onPress={() => setMenu(true)} />
+          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} onPress={() => setMenu(allRows)} />
         )}
       </DockHeaderEnd>
     </Pressable>
@@ -257,16 +267,9 @@ export function StatusesSection({
       {markAllCommand !== null && !finished ? (
         <HeaderMenu
           label={label}
-          rows={[
-            {
-              label: str(markAll, 'label'),
-              icon: review ? 'checks' : 'x',
-              command: markAllCommand,
-              hint: str(markAll, 'hint'),
-            },
-          ]}
-          open={menu}
-          onClose={() => setMenu(false)}
+          rows={menu ?? allRows}
+          open={menu !== null}
+          onClose={() => setMenu(null)}
           dispatch={dispatch}
         />
       ) : null}
