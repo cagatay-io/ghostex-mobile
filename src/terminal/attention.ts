@@ -19,6 +19,7 @@ import {
 import { isDemoMachine } from '../demo/identity';
 import { useInventoryStore } from '../inventory/store';
 import { useMachinesStore } from '../machines/store';
+import type { MachineRecord } from '../machines/store';
 import { useTerminalStore } from './sessions';
 
 const TERMINAL_ESCAPE_RPC_TIMEOUT_MS = 5_000;
@@ -44,7 +45,11 @@ export function acknowledgeSessionAttention(machineId: string, sessionId: string
       });
   }
   if (displayStatus(session) !== 'attention') return;
-  useInventoryStore.getState().acknowledgeAttentionLocally(machineId, sessionId);
+  clearAttention(machine, sessionId);
+}
+
+function clearAttention(machine: MachineRecord, sessionId: string): void {
+  useInventoryStore.getState().acknowledgeAttentionLocally(machine.id, sessionId);
   void runGhostexCli(machine, acknowledgeAttentionCommand(sessionId))
     .then(() => useInventoryStore.getState().refreshMachine(machine))
     .catch(() => {
@@ -100,12 +105,14 @@ function acknowledgeRemoteSubworkers(machineId: string, session: GhostexSession)
     session.coordinatorRemoteThreads.filter((thread) => thread.isSubworker).map((thread) => thread.globalRef),
   );
   if (refs.size === 0) return;
-  for (const [otherId, inventory] of Object.entries(useInventoryStore.getState().inventoriesByMachineId)) {
-    if (otherId === machineId) continue;
-    const { sessions = [], capabilities = NO_SUMMARY_CAPABILITIES } = inventory?.summary ?? {};
+  const { inventoriesByMachineId } = useInventoryStore.getState();
+  for (const machine of useMachinesStore.getState().machines) {
+    if (machine.id === machineId) continue;
+    const { sessions = [], capabilities = NO_SUMMARY_CAPABILITIES } = inventoriesByMachineId[machine.id]?.summary ?? {};
     for (const subworker of sessions) {
+      // Not `acknowledgeSessionAttention`: a helper asleep after its turn shows as asleep there, dot or not.
       if (refs.has(subworker.globalRef) && isFinishedUnseen(subworker, capabilities))
-        acknowledgeSessionAttention(otherId, subworker.sessionId);
+        clearAttention(machine, subworker.sessionId);
     }
   }
 }
