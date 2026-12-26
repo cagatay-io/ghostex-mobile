@@ -890,7 +890,7 @@ export class RustChatHost {
 
   /** One user gesture, as desktop's view sends it. */
   dispatch(action: UserAction): void {
-    if (action.type === 'setDraftWorktree') this.composer.startIn(null);
+    if (['setDraftWorktree', 'setDraftCloudBox', 'switchDraftRunLocation'].includes(action.type)) this.composer.startIn(null);
     this.actedAt = Date.now();
     // The core's own command, which `UserAction` does not list.
     const { type, op } = action as { type: string; op?: unknown };
