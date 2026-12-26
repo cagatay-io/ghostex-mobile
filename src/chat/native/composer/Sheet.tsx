@@ -25,6 +25,7 @@ import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFram
 import KeyboardAvoidingContainer from '../../../components/common/keyboard/KeyboardAvoidingContainer';
 import { AlertOutlet, closeOrCancelAlert } from '../../../components/common/dialog/AlertHost';
 import { useGrabberDrag } from '../../../components/common/useGrabberDrag';
+import { useOpenedOnce } from '../../../components/common/useOpenedOnce';
 import { useSheetPresence } from '../../../components/common/useSheetPresence';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
 import { Glyph } from './icons';
@@ -62,6 +63,10 @@ export type SheetProps = {
 };
 
 export function Sheet(props: SheetProps) {
+  return useOpenedOnce(props.visible) ? <OpenedSheet {...props} /> : null;
+}
+
+function OpenedSheet(props: SheetProps) {
   const { visible, onClose, onDismissed, nested: nestedSheets } = props;
   const styles = useStyles();
   const P = useTranscriptTheme();

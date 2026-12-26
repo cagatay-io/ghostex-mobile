@@ -48,6 +48,7 @@ import { Glyph } from './icons';
 import { openChatImageViewer, type ChatImage } from './overlayStore';
 import { ChatButton } from './primitives';
 import { runSentCardAction, sentCardActions, type SentCardContext } from './sentCardActions';
+import { useOpenedOnce } from '../../../components/common/useOpenedOnce';
 
 const EMPTY_IMAGES = {};
 /** How near the list's top the next older page is asked for, in screens of cards. */
@@ -74,7 +75,11 @@ export function SentHistoryPill({ open, onPress }: { open: boolean; onPress: () 
   );
 }
 
-export function SentHistorySheet({ chat, document }: { chat: RustChat; document: ChatDocument }) {
+export function SentHistorySheet(props: { chat: RustChat; document: ChatDocument }) {
+  return useOpenedOnce(props.document.sentHistory?.open === true) ? <OpenedSentHistorySheet {...props} /> : null;
+}
+
+function OpenedSentHistorySheet({ chat, document }: { chat: RustChat; document: ChatDocument }) {
   const history = document.sentHistory;
   const styles = useStyles();
   const P = useTranscriptTheme();

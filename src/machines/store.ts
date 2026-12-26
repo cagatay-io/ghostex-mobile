@@ -11,6 +11,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
+import { forgetEarlyConnect } from '../remote/earlyConnect';
 import { logAppEvent } from '../app/appLog';
 import { clearStartupStorageCache, readStartupKey } from '../app/startupStorage';
 import { invalidateStorageKeyCache } from '../chat/rust/storage';
@@ -812,6 +813,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
   },
 
   setMachineDisabled: (id, disabled) => {
+    if (disabled) forgetEarlyConnect(id);
     const nextMachines = get().machines.map((machine) => (machine.id === id ? { ...machine, disabled } : machine));
     // Hiding the machine the drawer is showing hands the drawer to the next
     // enabled one, so the Sessions screen never renders a hidden machine.

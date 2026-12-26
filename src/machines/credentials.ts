@@ -13,6 +13,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import type { SshConfig } from '../../modules/ghostex-native/src';
 import { useSettingsStore } from '../settings/store';
+import { credentialKey, type CredentialKind } from './credentialKeys';
 
 /** AsyncStorage key caching the last clean duplicate-computer heal signature (`machines/store.ts`). */
 export const CLEAN_HEAL_SIG_KEY = 'machines.cleanHealSig.v1';
@@ -22,29 +23,12 @@ export function clearCleanHealSignature(): void {
   void AsyncStorage.removeItem(CLEAN_HEAL_SIG_KEY).catch(() => undefined);
 }
 
-type CredentialKind =
-  | 'password'
-  | 'sshkey'
-  | 'passphrase'
-  | 'publickey'
-  | 'tailcattoken'
-  | 'apitoken'
-  | 'apitokenexpires'
-  | 'easyconnectaddresses'
-  | 'ecsshkey'
-  | 'ecpublickey'
-  | 'before';
-
 /**
  * How the phone reaches a machine. `ssh` (or absent) dials host:port directly;
  * `tailcat` tunnels to the pairing token's peer and dials the machine's SSH
  * port on it, with host:port kept as the stable host-key identity.
  */
 export type MachineTransport = 'ssh' | 'tailcat' | 'demo';
-
-function credentialKey(machineId: string, kind: CredentialKind): string {
-  return `machine.${machineId}.${kind}`;
-}
 
 /** Session-only passwords for machines with savePassword=false. */
 const sessionPasswords = new Map<string, string>();

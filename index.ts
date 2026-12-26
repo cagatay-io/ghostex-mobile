@@ -1,3 +1,6 @@
+// First: dials the computers while the rest of the app still loads.
+import './src/remote/earlyConnect';
+
 import { registerRootComponent } from 'expo';
 import { StatusBar } from 'expo-status-bar';
 

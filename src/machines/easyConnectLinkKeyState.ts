@@ -70,11 +70,12 @@ export function nativeHasMachineKeys(): boolean {
   );
 }
 
-/** Before dialing `machineId`: its own key when the computer accepted it, the shared key otherwise. */
-export async function applyEasyConnectLinkKey(machineId: string): Promise<void> {
-  if (!nativeHasMachineKeys()) return;
+/** Before dialing `machineId`: its own key when the computer accepted it (true), the shared key otherwise. */
+export async function applyEasyConnectLinkKey(machineId: string): Promise<boolean> {
+  if (!nativeHasMachineKeys()) return false;
   const accepted = (await loadRegistered())[machineId] !== undefined;
   await GhostexNative.useTailcatMachineClientKey?.(machineId, accepted).catch(() => undefined);
+  return accepted;
 }
 
 /** The computer was paired again: its rows may be new, so the key is registered again on the next connect. */

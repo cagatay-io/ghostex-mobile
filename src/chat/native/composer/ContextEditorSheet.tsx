@@ -21,14 +21,18 @@ import { ErrorLine } from '../cards/ErrorLine';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Sheet } from './Sheet';
+import { useOpenedOnce } from '../../../components/common/useOpenedOnce';
 
-export function ContextEditorSheet({
-  editor,
-  dispatch,
-}: {
+type ContextEditorSheetProps = {
   editor: JsonRecord | null;
   dispatch: (action: UserAction) => void;
-}) {
+};
+
+export function ContextEditorSheet(props: ContextEditorSheetProps) {
+  return useOpenedOnce(props.editor !== null) ? <OpenedContextEditorSheet {...props} /> : null;
+}
+
+function OpenedContextEditorSheet({ editor, dispatch }: ContextEditorSheetProps) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [query, setQuery] = useState('');

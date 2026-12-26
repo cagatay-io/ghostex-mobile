@@ -336,6 +336,8 @@ class ChatMachineLink {
   private state: LinkState = { kind: 'unknown' };
   /** The last handshake found the computer out of channels (`unavailable`, busy), until the next one settles. */
   private lastHandshakeBusy = false;
+  /** The endpoint kept from before was not confirmed: the next handshake asks the computer itself. */
+  private unconfirmed = false;
   /** The route the last handshake settled on, so listeners hear only real changes. */
   private lastRoute: ChatRoute | null = null;
   private readonly routeListeners = new Set<(route: ChatRoute) => void>();
@@ -748,11 +750,15 @@ class ChatMachineLink {
     // endpoint and token, not this entry's (machines/pairingEpoch.ts).
     const epoch = pairingEpoch(this.machine.id);
     try {
-      // Fast path: when gxserverPort and token are already known, open the forward directly and
-      // verify with one authenticated `/api/health/server` call instead of spawning a remote shell.
-      const fast = await tryFastPathServerEndpoint(this.machine);
+      // Fast path: when gxserverPort and token are already known, open the forward directly instead of spawning a
+      // remote shell; one authenticated `/api/health/server` call confirms them meanwhile.
+      const fast = this.unconfirmed ? null : await tryFastPathServerEndpoint(this.machine);
+      this.unconfirmed = false;
       if (!samePairing(this.machine.id, epoch)) return { route: 'unavailable' };
       if (fast !== null) {
+        void fast.confirmed.then((confirmed) => {
+          if (!confirmed) this.askEndpointAgain(fast.authToken);
+        });
         const sendLedger = fast.capabilities.includes('sendRequestLedger');
         const machine = this.machine;
         setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, fast.capabilities)), 0);
@@ -847,6 +853,15 @@ class ChatMachineLink {
     if (this.state.kind === 'probing') await this.state.done;
     this.forgetRoute();
     return this.route();
+  }
+
+  /** gxserver did not confirm the endpoint in use: the computer is asked for it, and the chat socket opens anew. */
+  private askEndpointAgain(authToken: string): void {
+    if (this.state.kind !== 'socket' || this.state.endpoint.authToken !== authToken) return;
+    this.unconfirmed = true;
+    this.forgetRoute();
+    this.closeSocket();
+    void this.route();
   }
 
   /** Forgets the endpoint so the next request or reconnect asks the computer again. */

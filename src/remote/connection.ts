@@ -55,6 +55,13 @@ import {
   unansweredDialCode,
 } from './dialBackoff';
 import { noteConnected } from './connectionTrace';
+import {
+  connectOrTakeEarly,
+  dropEarlyConnect,
+  earlyConnectWaits,
+  forgetEarlyConnect,
+  keepEarlyConnect,
+} from './earlyConnect';
 import { refuseWhileTailscaleOff, tailscaleOffFor, tailscaleOffNote } from './tailscaleOff';
 import { whereTheAppIs } from '../app/foregroundClock';
 
@@ -66,7 +73,7 @@ const dialedInThisRun = new Set<string>();
 
 /** True once this JS process has started dialing `machineId` (so a native socket cannot be an inherited pre-reload one). */
 export function wasDialedInThisRun(machineId: string): boolean {
-  return dialedInThisRun.has(machineId);
+  return dialedInThisRun.has(machineId) || earlyConnectWaits(machineId);
 }
 
 export function cancelConnectionAttempt(machineId: string): void {
@@ -157,6 +164,8 @@ onPairingChanged((machineId) => {
   cancelConnectionAttempt(machineId);
   forgetRemoteEnvironment(machineId);
   clearDialBackoff(machineId, 'paired again');
+  forgetEarlyConnect(machineId);
+  void dropEarlyConnect(machineId);
   void dropConnection(machineId);
 });
 
@@ -252,7 +261,7 @@ export function ensureConnected(
     connect: (config) =>
       changeConnection(machine.id, assertCurrent, async () => {
         dialedInThisRun.add(machine.id);
-        await GhostexNative.connect(machine.id, config);
+        await connectOrTakeEarly(machine.id, config, () => GhostexNative.connect(machine.id, config));
         await assertKept();
       }),
     disconnect: () => changeConnection(machine.id, assertCurrent, () => GhostexNative.disconnect(machine.id)),
@@ -267,7 +276,8 @@ export function ensureConnected(
   const dialing = (async () => {
     let replaceExisting = options.reset === true;
     let replacedBecause = options.reason ?? 'reset';
-    if (!replaceExisting && (await GhostexNative.isConnected(machine.id))) {
+    // A connect made as the script started is taken over by the dial below, even when it is up already.
+    if (!replaceExisting && !earlyConnectWaits(machine.id) && (await GhostexNative.isConnected(machine.id))) {
       assertCurrent();
       if (!options.verify) return;
       const startedAt = Date.now();
@@ -333,6 +343,7 @@ export function ensureConnected(
       }
       phoneReplacedAt.set(machine.id, Date.now());
       endConnectionBudget(machine.id);
+      await dropEarlyConnect(machine.id);
       await steps.disconnect();
     }
     assertCurrent();
@@ -343,6 +354,8 @@ export function ensureConnected(
     try {
       await dial(machine, config, epoch, steps, assertKept);
     } catch (error) {
+      // Refused before it dialled (Tailscale is off): the connect made at the start is not left running.
+      void dropEarlyConnect(machine.id);
       const code = unansweredDialCode(error);
       const unnoticed = attempt.withinWait && dialWaitMs(machine.id) > 0;
       if (code !== null && !unnoticed && samePairing(machine.id, epoch)) {
@@ -508,6 +521,7 @@ async function dial(
     await refuseWhileTailscaleOff(machine);
     steps.assertCurrent();
     await steps.connect(config);
+    keepEarlyConnect(machine.id, config, { ownKey: false });
   }
   await assertKept();
 }
@@ -536,12 +550,15 @@ async function connectEitherRoute(
     await refuseWhileTailscaleOff(machine);
     steps.assertCurrent();
     await steps.connect(config);
+    keepEarlyConnect(machine.id, config, { ownKey: false });
     await GhostexNative.stopTailcatForward(machine.id).catch(() => undefined);
     setActiveRoute(machine.id, 'tailscale');
     return;
   }
   const order = routeDialOrder(await tailscaleOnPhone());
   steps.assertCurrent();
+  // Which route the next start takes is decided then, so nothing is dialled ahead of it.
+  forgetEarlyConnect(machine.id);
   let firstError: unknown = null;
   let fallbackError: { error: unknown } | null = null;
   for (const [index, route] of order.entries()) {
@@ -618,7 +635,7 @@ async function connectEasyConnect(
   const candidates = preloadedCandidates ?? (await easyConnectDialCandidates(machine.id));
   steps.assertCurrent();
   // This computer's own key once it accepted one, the phone's shared key otherwise (easyConnectLinkKeyState.ts).
-  await applyEasyConnectLinkKey(machine.id);
+  const ownKey = await applyEasyConnectLinkKey(machine.id);
   steps.assertCurrent();
   if (candidates.length === 0) {
     await steps.connect(config);
@@ -641,6 +658,10 @@ async function connectEasyConnect(
       continue;
     }
     noteEasyConnectDial(machine.id, candidate, { ok: true, elapsedMs: Date.now() - startedAt });
+    // Only what the next start's first dial would be too: it knows no failed address yet.
+    if (machine.transport === 'tailcat' && index === 0) {
+      keepEarlyConnect(machine.id, { ...config, tailcatToken: candidate.address }, { ownKey });
+    }
     // This record reached the computer behind this address: an older record of the same computer stops now.
     noteConnectedThrough(machine.id, pairedAddress, candidate.address, (staleMachineId) => {
       cancelConnectionAttempt(staleMachineId);

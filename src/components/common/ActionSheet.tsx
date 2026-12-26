@@ -9,6 +9,7 @@ import { useWasmMaskedTexts } from '../../broadcast/wasmMask';
 import { useConfirmInPlace } from './confirmInPlace';
 import { HostedDialogSheet } from './dialog/AlertHost';
 import { DialogMessage, DialogRow, DialogRows, DialogTitle } from './dialog/DialogParts';
+import { useOpenedOnce } from './useOpenedOnce';
 
 export type ActionSheetItem = {
   key: string;
@@ -43,7 +44,11 @@ export type ActionSheetProps = {
   onClosed?: () => void;
 };
 
-export default function ActionSheet({ visible, title, subtitle, items, onClose, onClosed }: ActionSheetProps) {
+export default function ActionSheet(props: ActionSheetProps) {
+  return useOpenedOnce(props.visible) ? <OpenedActionSheet {...props} /> : null;
+}
+
+function OpenedActionSheet({ visible, title, subtitle, items, onClose, onClosed }: ActionSheetProps) {
   const confirm = useConfirmInPlace(visible);
   // Sheets list sessions, projects, accounts, remotes and paths: every drawn string is masked in Broadcast mode.
   const masked = useWasmMaskedTexts([
