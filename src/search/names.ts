@@ -13,7 +13,7 @@ import { create } from 'zustand';
 
 import { sessionChatRpc } from '../chat/rust/transport';
 import type { GhostexMobileSummary, GhostexSession } from '../contract/mobileSummary';
-import { isCoordinatorWorker, visibleSessions } from '../contract/mobileSummary';
+import { isLeftOutOfSearch, visibleSessions } from '../contract/mobileSummary';
 import type { MachineRecord } from '../machines/store';
 import { isDefaultSessionSearchTitle, sessionSearchTitle, type ClosedSession } from '../sessions/sessionSearch';
 import { nameOf, type Name } from './match';
@@ -190,12 +190,12 @@ export type OpenChat = {
 
 const openChatsOf = new WeakMap<GhostexMobileSummary, readonly OpenChat[]>();
 
-/** The chats a computer's list has open. A coordinator's threads are never searched (`isCoordinatorWorker`). */
+/** The chats a computer's list has open. Workers are never searched (`isLeftOutOfSearch`). */
 export function openChats(summary: GhostexMobileSummary): readonly OpenChat[] {
   const known = openChatsOf.get(summary);
   if (known !== undefined) return known;
   const chats = visibleSessions(summary.sessions)
-    .filter((session) => !isCoordinatorWorker(session))
+    .filter((session) => !isLeftOutOfSearch(session))
     .map((session): OpenChat => {
       const title = nameOf(sessionSearchTitle(session));
       return {

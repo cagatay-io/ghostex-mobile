@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { isCoordinatorWorker, visibleSessions } from '../../../contract/mobileSummary';
+import { isLeftOutOfSearch, visibleSessions } from '../../../contract/mobileSummary';
 import { useInventoryStore } from '../../../inventory/store';
 import { machineDisplayLabel, type MachineRecord } from '../../../machines/store';
 import { searchClosedSessions } from '../../../sessions/closedSessions';
@@ -95,9 +95,9 @@ export function useClosedChats({
           machineId: machine.id,
           machineLabel: nameMachines ? machineDisplayLabel(machine) : '',
           customSessionTags: summary.customSessionTags,
-          // A coordinator's threads are never searched (`isCoordinatorWorker`).
+          // Workers are never searched (`isLeftOutOfSearch`).
           open: visibleSessions(summary.sessions)
-            .filter((session) => !isCoordinatorWorker(session))
+            .filter((session) => !isLeftOutOfSearch(session))
             .map((session) => ({ session, projectLabel: session.projectName.trim() })),
           closed: closedByMachine[machine.id] ?? [],
           chatMatches: chatMatchesByMachine[machine.id] ?? [],

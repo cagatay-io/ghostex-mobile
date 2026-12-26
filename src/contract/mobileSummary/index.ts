@@ -34,7 +34,13 @@ export type {
   GhostexWorkspaces,
   QuickActionScope,
 } from './model';
-export { NO_SUMMARY_CAPABILITIES, hasQuestion, isCoordinatorWorker, visibleSessions } from './session';
+export {
+  NO_SUMMARY_CAPABILITIES,
+  hasQuestion,
+  isCoordinatorWorker,
+  isLeftOutOfSearch,
+  visibleSessions,
+} from './session';
 export type {
   GhostexAttentionKind,
   GhostexMobileSummary,
