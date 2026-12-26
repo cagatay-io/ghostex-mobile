@@ -194,6 +194,10 @@ export type NativeComposerProps = {
    * More actions does, and Return stays a new line, as in the page's own box.
    */
   pageBox?: boolean;
+  /** Which chat a page box goes to ("Goes to PM v2"), after its placeholder. */
+  pageBoxHint?: string;
+  /** The x at the start of a page box's row. */
+  onClosePageBox?: () => void;
   /**
    * The chat's computer runs the voice agent: the headset button stands in the bottom row (the host's `voiceAgent`
    * action starts a conversation or opens the running one, which keeps the button lit wherever it was started).
@@ -352,6 +356,8 @@ export function NativeComposer({
   renderStrip,
   sleeping = false,
   pageBox = false,
+  pageBoxHint = '',
+  onClosePageBox,
   voiceAgent = false,
   holdSend = false,
   expanded,
@@ -1386,7 +1392,8 @@ export function NativeComposer({
       : null;
   // A picture whose upload failed counts as a draft: Send uploads it again (`RustChatHost.retryFailedPictures`).
   const hasDraft = text.trim().length > 0 || (model?.failedPictures.length ?? 0) > 0;
-  const placeholder = phonePlaceholder(document?.composerPlaceholder ?? '', available('dictate'));
+  const ownPlaceholder = phonePlaceholder(document?.composerPlaceholder ?? '', available('dictate'));
+  const placeholder = ownPlaceholder.length > 0 && pageBoxHint.length > 0 ? `${ownPlaceholder} ${pageBoxHint}` : ownPlaceholder;
   const statusLine = document !== null && statusLineReserved(document);
   const statusLineShown = statusLine && !compact;
   /*
@@ -1457,10 +1464,12 @@ export function NativeComposer({
                       <View
                         style={[
                           styles.options,
-                          { marginLeft: document !== null ? -optionPillsLeadIn(document, compact) : 0 },
+                          { marginLeft: document !== null && onClosePageBox === undefined ? -optionPillsLeadIn(document, compact) : 0 },
                         ]}
                       >
-                        {document !== null ? (
+                        {onClosePageBox !== undefined ? (
+                          <ToolbarButton glyph="x" label="Close" onPress={onClosePageBox} />
+                        ) : document !== null ? (
                           <OptionPills document={document} onOpen={openPill} modelOnly={compact} />
                         ) : null}
                       </View>
