@@ -129,6 +129,8 @@ import { sessionNotesOnIn } from '../sessions/sessionNotesSwitch';
 import { useBeadsOn } from '../beads/featureSwitch';
 import type { RootStackParamList } from '../navigation/types';
 import { canForkAgentSession, renameInitialTitle } from '../sessions/sessionCommands';
+import { AirChatHeader, useAirOwner } from '../gxAir/owner';
+import { useGxAirShown } from '../gxAir/store';
 import { useSettingsStore } from '../settings/store';
 import { acknowledgeSessionAttention } from '../terminal/attention';
 import { useTerminalStore, type TerminalTab } from '../terminal/sessions';
@@ -254,6 +256,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
   const closeTab = useTerminalStore((state) => state.closeTab);
   const openShellTab = useTerminalStore((state) => state.openShellTab);
   const settings = useSettingsStore((state) => state.settings);
+  const gxAir = useGxAirShown();
 
   const isFocused = useIsFocused();
   const [tapKeyboardHint, setTapKeyboardHint] = useState(false);
@@ -1389,6 +1392,15 @@ export default function TerminalScreen({ navigation, route }: Props) {
    */
   const chatTabsOnly = headerPlacement.kind !== 'rail' && chatModeActive && twoPanes === null;
   const tabsOnlyHeader = chatTabsOnly || terminalBarPlace;
+  // Gx Air: one chat, with its face and name over it in place of the tabs.
+  const airChat = gxAir && chatModeActive && twoPanes === null && sideBySide === null;
+  const airOwner = useAirOwner(airChat, activeTab?.machineId ?? null, activeTab?.ghostexSessionId ?? null);
+  const [airDetailsOpen, setAirDetailsOpen] = useState(false);
+  useEffect(() => setAirDetailsOpen(false), [selectedSessionKey, airChat]);
+  const air = useMemo(
+    () => (airChat ? { owner: airOwner, open: airDetailsOpen, onClose: () => setAirDetailsOpen(false) } : null),
+    [airChat, airOwner, airDetailsOpen],
+  );
   // After Chat view, or Panes closing the second pane beside a chat, a tab can lie under the finger, often its ×, so
   // the × waits a moment after every such change of the band's row. Opening the second pane puts "More options" there
   // instead. No other phone's row changes under a finger: the × closes at once there.
@@ -1646,8 +1658,16 @@ export default function TerminalScreen({ navigation, route }: Props) {
         {chatArtTop > 0 ? null : <HeaderBackdrop baseColor={surfaceBackground} />}
         {/* Android's own Back (gesture and button) goes back to Sessions (`BackHandler` above): no arrow there. The
             iPhone has no system Back, so it keeps the arrow. */}
-        {inRail || Platform.OS === 'android' ? null : backButton(styles.headerButton)}
-        {sideBySide !== null ? (
+        {inRail || (Platform.OS === 'android' && !airChat) ? null : backButton(styles.headerButton)}
+        {airChat ? (
+          <AirChatHeader
+            owner={airOwner}
+            fallbackName={activeTab?.title ?? ''}
+            ink={ink}
+            behind={surfaceBackground}
+            onPress={() => setAirDetailsOpen(true)}
+          />
+        ) : sideBySide !== null ? (
           <SplitTabsHeader
             tabs={tabs}
             view={sideBySide}
@@ -1668,7 +1688,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
             dragBar="single"
           />
         )}
-        {chatTabsOnly && panesAvailable ? panesButton(styles.headerButton) : null}
+        {chatTabsOnly && panesAvailable && !airChat ? panesButton(styles.headerButton) : null}
         {inRail || tabsOnlyHeader ? null : headerButtons(styles.headerButton)}
       </View>
       {activeBoxEntry !== null ? (
@@ -1836,6 +1856,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
                   onComposerShownChange={setChatComposerShown}
                   tabSwipe={chatTabSwipe}
                   links={activeChatLinks}
+                  air={air}
                   style={activeChatStyle}
                 />
               )

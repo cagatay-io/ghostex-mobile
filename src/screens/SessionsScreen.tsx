@@ -35,7 +35,7 @@ import { RefreshControl } from 'react-native-gesture-handler';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { reportMissingAgentError } from '../agents/missingAgent';
@@ -82,6 +82,7 @@ import {
   GaugeGlyph,
   ListGlyph,
   MachinesGlyph,
+  SettingsGlyph,
   MenuGlyph,
   PlusGlyph,
   SearchGlyph,
@@ -148,6 +149,10 @@ import { gbotsOnIn, gbotsSpace, openedByChief, type GbotChatItem } from '../cont
 import GbotsList from '../components/sessions/GbotsList';
 import { GbotsMainCard, GbotsMainPill, useGbotsMain } from '../components/sessions/GbotsMainCard';
 import SessionRow from '../components/sessions/SessionRow';
+import { airArchiveAfterDays, airOpens, buildAirList, type AirSource } from '../contract/airList';
+import { GxAirCopy } from '../copy/gxAir';
+import { AirList, type AirListActions } from '../gxAir/AirList';
+import { useGxAirShown } from '../gxAir/store';
 import { DemoCopy } from '../demo/copy';
 import { isDemoMachine } from '../demo/identity';
 import { createSessionInGroupCommand } from '../commands/ghostexCli';
@@ -307,10 +312,11 @@ export default function SessionsScreen({ navigation }: Props) {
    * The GBots list shows in the Sessions list's place (contract/gbots.ts), reached from the ☰ menu; it shows only while
    * the drawn computer has GBots on.
    */
+  const gxAir = useGxAirShown();
   const [gbotsView, setGbotsView] = useState(false);
   const gbotsSummary = machine === null ? null : (inventoriesByMachineId[machine.id]?.summary ?? null);
   const gbotsAvailable = machine !== null && gbotsOnIn(gbotsSummary);
-  const gbotsShown = gbotsView && gbotsAvailable;
+  const gbotsShown = gbotsView && gbotsAvailable && !gxAir;
   const primaryAgentId = useLauncherStore((state) => state.primaryAgentId);
   const agentByProject = useLauncherStore((state) => state.agentByProject);
   const agentBySpace = useLauncherStore((state) => state.agentBySpace);
@@ -795,7 +801,7 @@ export default function SessionsScreen({ navigation }: Props) {
    * this screen in front (`useWallPreviews` adds the app being in the foreground), for the list that draws them.
    */
   const foldDivisions = useFoldDivisions();
-  const wallOffered = Platform.OS === 'ios' && (foldDivisions?.length ?? 0) > 0;
+  const wallOffered = Platform.OS === 'ios' && (foldDivisions?.length ?? 0) > 0 && !gxAir;
   const sessionListView = useSettingsStore((state) => state.settings.sessionListView);
   const chooseListView = useCallback(
     (view: SessionListView): void => setSetting('sessionListView', view),
@@ -969,14 +975,15 @@ export default function SessionsScreen({ navigation }: Props) {
     setPullRefreshing(true);
     const done = (): void => setPullRefreshing(false);
     // A pull is the person asking: computers waiting after unanswered dials are dialled now (dialBackoff.ts).
-    for (const entry of unified.on ? machines : [machine]) clearDialBackoff(entry.id, 'pull to refresh');
+    const everyComputer = unified.on || gxAir;
+    for (const entry of everyComputer ? machines : [machine]) clearDialBackoff(entry.id, 'pull to refresh');
     // Fresh on every computer: `refreshAll` would join a poll already under way and settle on
     // what it read before the pull.
-    const refreshed = unified.on
+    const refreshed = everyComputer
       ? Promise.all(machines.map((entry) => refreshMachineFresh(entry)))
       : refreshMachineFresh(machine);
     void refreshed.then(done, done);
-  }, [machine, machines, unified.on, refreshMachineFresh]);
+  }, [machine, machines, unified.on, gxAir, refreshMachineFresh]);
   const notices = machines.flatMap((entry) => {
     const tab = machineTabs.find((item): item is MachineTabItem => !('kind' in item) && item.id === entry.id);
     const notice = machineNotice(
@@ -994,7 +1001,8 @@ export default function SessionsScreen({ navigation }: Props) {
   const noticeFailing = shownNotices.some(({ notice }) => notice.kind === 'failure');
   const noticeNow = useNoticeClock(noticeFailing);
   const statusLine = drawerStatusLine(machine === null ? null : machineDisplayLabel(machine));
-  const tabsShown = machineTabsVisible(unified.on, machines.length, selectedSummary?.separateByMachine === true);
+  const tabsShown =
+    !gxAir && machineTabsVisible(unified.on, machines.length, selectedSummary?.separateByMachine === true);
   const noticeShown = shownNotices.length > 0;
   const sortedConnectionEntries = useConnectionEntries(machines, tailscaleConnected, true);
   useWallPreviews(tilesShown && isFocused, unified.on ? unified.wallTargets : classicWallTargets);
@@ -1048,6 +1056,30 @@ export default function SessionsScreen({ navigation }: Props) {
     inventoriesByMachineId,
   ]);
 
+  /** Gx Air's list; null in Gx Max, and until a computer has answered, whose cards the list below shows. */
+  const airList = useMemo(() => {
+    if (!gxAir || machine === null) return null;
+    const sources = [machine, ...machines.filter((entry) => entry.id !== machine.id)].flatMap((entry): AirSource[] => {
+      const inventory = inventoriesByMachineId[entry.id];
+      return inventory?.summary == null
+        ? []
+        : [
+            {
+              machineId: entry.id,
+              machineName: machineDisplayLabel(entry),
+              connected: inventory.lastError === null,
+              summary: inventory.summary,
+            },
+          ];
+    });
+    if (sources.length === 0) return null;
+    return buildAirList(sources, {
+      nowMs: sessionListNowMs,
+      selectedSessionKey,
+      archiveAfterDays: airArchiveAfterDays(sources[0]?.summary.gxAirArchiveAfter),
+    });
+  }, [gxAir, machine, machines, inventoriesByMachineId, sessionListNowMs, selectedSessionKey]);
+
   const showNotice = useCallback((next: Omit<Notice, 'id'>): void => {
     noticeCounter.current += 1;
     setNotice({ ...next, id: noticeCounter.current });
@@ -1064,6 +1096,7 @@ export default function SessionsScreen({ navigation }: Props) {
     agentChoiceContext,
     setProgress,
     openAddProject: unified.on ? null : openAddProject,
+    openSearch: () => setSessionSearch({ kind: 'all' }),
     reconnectMachine,
     refreshAll,
     refreshMachine,
@@ -1655,6 +1688,35 @@ export default function SessionsScreen({ navigation }: Props) {
     workChipActions: (machineId, item) => workChipActions(machineById(machineId), item.session),
   };
 
+  const airActions: AirListActions = {
+    openInbox: () => navigation.navigate('Inbox'),
+    openGxAi: () => {
+      const ai = chiefRowModels[0];
+      if (ai === undefined) return;
+      const { session } = ai;
+      withMachine(
+        ai.machineId,
+        (target) => void (session === null ? openChiefPicker(target) : attach(target, session)),
+      );
+    },
+    gxAiMenu: () => {
+      const ai = chiefRowModels[0];
+      if (ai !== undefined) withMachine(ai.machineId, (target) => void openChiefMenu(target, ai), true);
+    },
+    openProject: (project) => {
+      const chat = airOpens(project);
+      if (chat === null) airActions.addCoordinator(project);
+      else airActions.openChat(chat);
+    },
+    projectMenu: (project) => blockActions.projectMenu(project.machineId, project.header),
+    openChat: (chat) => blockActions.openSession(chat.item.machineId, chat.item),
+    chatMenu: (chat, anchor) => blockActions.sessionMenu(chat.item.machineId, chat.item, anchor),
+    addCoordinator: (project) =>
+      withMachine(project.machineId, (target) =>
+        setOverlay({ kind: 'newCoordinator', ctx: { machine: target, header: project.header } }),
+      ),
+  };
+
   const listRefreshControl = (
     <RefreshControl
       colors={[GhostexPalette.ACCENT]}
@@ -1680,7 +1742,7 @@ export default function SessionsScreen({ navigation }: Props) {
   // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a waiting session
   // opens through the row's own `attach`.
   const inboxLine =
-    triageWaits !== null && !gbotsShown && !extensionPanels.active ? (
+    triageWaits !== null && !gbotsShown && !gxAir && !extensionPanels.active ? (
       <InboxLine
         waiting={triageWaits}
         appearance={sidebarAppearance}
@@ -1730,9 +1792,12 @@ export default function SessionsScreen({ navigation }: Props) {
   // The list ends behind the floating bottom bar (the screen pads 12 pt), so rows slide behind the bar but never show
   // below it; its last row and the toast stay above the bar.
   const listEnd = useSessionsListEnd();
+  const safeBottom = useSafeAreaInsets().bottom;
   const aboveBottomBar = useAboveBottomBar();
   const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
   const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + inboxLineHeight }), [inboxLineHeight]);
+  // Gx Air has no bar: its list runs to the screen's bottom edge.
+  const airListBottom = useMemo(() => ({ paddingBottom: safeBottom + 24 }), [safeBottom]);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
     overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
@@ -1760,7 +1825,21 @@ export default function SessionsScreen({ navigation }: Props) {
       <PlusGlyph size={22} color={sidebarAppearance.foreground} />
     </Pressable>
   );
-  const newButton = gbotsShown ? newGbotButton : newSessionButton;
+  const addAirProject = (): void => {
+    if (machine === null) navigation.navigate('ConnectChoose');
+    else openAddProject(machine.id);
+  };
+  const airProjectButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={GxAirCopy.newProject}
+      style={styles.headerButton}
+      onPress={addAirProject}
+    >
+      <PlusGlyph size={22} color={sidebarAppearance.foreground} />
+    </Pressable>
+  );
+  const newButton = gxAir ? airProjectButton : gbotsShown ? newGbotButton : newSessionButton;
   // A GBot's other chats: the ordinary session row (a tap opens it, a long press gives its usual menu).
   const renderGbotChat = (chat: GbotChatItem) => (
     <SessionRow
@@ -1796,7 +1875,7 @@ export default function SessionsScreen({ navigation }: Props) {
     <Pressable
       ref={moreButtonRef}
       accessibilityRole="button"
-      accessibilityLabel={DuoChromeCopy.more}
+      accessibilityLabel={gxAir ? GxAirCopy.menu : DuoChromeCopy.more}
       style={styles.headerButton}
       // In the iPhone Duo's status band the menu opens below this button.
       onPress={() => {
@@ -1805,13 +1884,19 @@ export default function SessionsScreen({ navigation }: Props) {
         else measureInWindow(moreButtonRef, (anchor) => setOverlay({ kind: 'appMenu', anchor }));
       }}
     >
-      <MenuGlyph size={20} color={sidebarAppearance.foreground} />
+      {gxAir ? (
+        <SettingsGlyph size={20} color={sidebarAppearance.foreground} />
+      ) : (
+        <MenuGlyph size={20} color={sidebarAppearance.foreground} />
+      )}
     </Pressable>
   );
   // The rail keeps one entry while the handler reads each committed render's stores.
   const openNewSessionRef = useRef(openNewSessionSheet);
+  const addAirProjectRef = useRef(addAirProject);
   useEffect(() => {
     openNewSessionRef.current = openNewSessionSheet;
+    addAirProjectRef.current = addAirProject;
   });
   // A pane's empty list offers New session through this screen (sessions-screen/newSessionOpener.ts).
   useEffect(() => setNewSessionOpener(() => openNewSessionRef.current()), []);
@@ -1824,6 +1909,23 @@ export default function SessionsScreen({ navigation }: Props) {
   // Memoized on the header's inputs, so unrelated list updates do not republish the side bar.
   const railButtons = useMemo<RailButtons>(() => {
     const color = sidebarAppearance.foreground;
+    if (gxAir) {
+      const entries: RailEntry[] = [
+        {
+          key: 'newSession',
+          label: GxAirCopy.newProject,
+          icon: (size) => <PlusGlyph size={size} color={color} />,
+          onPress: () => addAirProjectRef.current(),
+        },
+        {
+          key: 'more',
+          label: GxAirCopy.menu,
+          icon: (size) => <SettingsGlyph size={size} color={color} />,
+          onPress: (anchor) => setOverlay({ kind: 'appMenu', anchor }),
+        },
+      ];
+      return { entries, pinned: 0, moreMenu: 'always', reserveKeyboard: true };
+    }
     const entries: RailEntry[] = [
       // Upright in the side bar, the list/tiles switch's two halves (the session wall design).
       ...(wallOffered
@@ -1884,6 +1986,7 @@ export default function SessionsScreen({ navigation }: Props) {
     sessionListView,
     chooseListView,
     gbotsShown,
+    gxAir,
     machine,
   ]);
   useRailButtons(railButtons, sidebarAppearance.background, inRail && isFocused);
@@ -1891,7 +1994,7 @@ export default function SessionsScreen({ navigation }: Props) {
   // menu room beside the items that keep their place. The buttons may reach the band's end, past the row's padding.
   const inBand = headerPlacement.kind === 'band';
   const wallSwitchShown = wallOffered && !inRail && !gbotsShown;
-  const modeButtons = extensionPanels.modeButtons(styles.headerButton, sidebarAppearance.foreground);
+  const modeButtons = gxAir ? null : extensionPanels.modeButtons(styles.headerButton, sidebarAppearance.foreground);
   const [updateWidth, setUpdateWidth] = useState(0);
   const [mainPillWidth, setMainPillWidth] = useState(0);
   const withGap = (width: number): number => (width > 0 ? width + HEADER_GAP : 0);
@@ -1923,7 +2026,7 @@ export default function SessionsScreen({ navigation }: Props) {
   }, [bandOverflow]);
   // With less room than its first letter and "…" take, the title's word goes, so no sliver of a letter stands there.
   // Its space stays: the buttons keep their place and its long press works. Not measured yet, the word waits too.
-  const headerTitle = gbotsShown ? 'GBots' : 'Ghostex';
+  const headerTitle = gxAir ? 'Gx Air' : gbotsShown ? 'GBots' : 'Ghostex';
   const shortTitleRef = useRef<ViewInstance | null>(null);
   const [shortTitleWidth, setShortTitleWidth] = useState(0);
   const onShortTitleLayout = useReportedWidth(shortTitleRef, inBand, 0, setShortTitleWidth);
@@ -1991,7 +2094,11 @@ export default function SessionsScreen({ navigation }: Props) {
             {/* Beside Live Activities the status band has little room for the title: cut off there, never wrapped. */}
             {titleWordShown ? (
               <Text
-                style={[styles.title, { color: sidebarAppearance.foreground }]}
+                style={[
+                  styles.title,
+                  gxAir && !inBand ? styles.airTitle : null,
+                  { color: sidebarAppearance.foreground },
+                ]}
                 numberOfLines={headerPlacement.kind === 'band' ? 1 : undefined}
               >
                 {headerTitle}
@@ -2014,9 +2121,10 @@ export default function SessionsScreen({ navigation }: Props) {
         {/* Shown only while there is an update to take, in the side bar's poses too (CDXC:Updates 2026-11-12). */}
         <UpdateButton onWidth={inBand ? setUpdateWidth : undefined} />
         {modeButtons}
+        {gxAir && !inRail ? moreButton : null}
         {inRail || !bandOverflow.shows(gbotsShown ? 'newGbot' : 'newSession') ? null : newButton}
-        {inRail || !bandOverflow.shows('notifications') ? null : bellButton}
-        {inRail ? null : moreButton}
+        {gxAir || inRail || !bandOverflow.shows('notifications') ? null : bellButton}
+        {gxAir || inRail ? null : moreButton}
       </View>
       {tabsShown ? (
         <MachineTabs
@@ -2040,8 +2148,8 @@ export default function SessionsScreen({ navigation }: Props) {
         />
       ) : null}
       <StoreUpdateCard appearance={sidebarAppearance} />
-      {machine !== null ? <ExperienceCard appearance={sidebarAppearance} /> : null}
-      {machine !== null ? (
+      {machine !== null && !gxAir ? <ExperienceCard appearance={sidebarAppearance} /> : null}
+      {machine !== null && !gxAir ? (
         <JustPairedLine
           machineId={machine.id}
           name={machineDisplayLabel(machine)}
@@ -2064,7 +2172,7 @@ export default function SessionsScreen({ navigation }: Props) {
           <Text style={{ color: sidebarAppearance.muted, fontSize: 13, lineHeight: 18 }}>{DemoCopy.banner}</Text>
         </View>
       ) : null}
-      {noticeShown || statusLine.length > 0 ? (
+      {noticeShown || (statusLine.length > 0 && !gxAir) ? (
         <View style={styles.statusRow}>
           {noticeShown ? (
             <View style={styles.statusPressable}>
@@ -2090,7 +2198,7 @@ export default function SessionsScreen({ navigation }: Props) {
         A machine with no Spaces has nothing to switch between — Other alone
         would be every project — so the row appears only once it has one.
       */}
-      {extensionPanels.active || gbotsShown ? null : unified.on ? (
+      {extensionPanels.active || gbotsShown || gxAir ? null : unified.on ? (
         // The Unified list's header stands where the Workspace and Space tiles stand: its filter narrows by them.
         unified.header
       ) : machine !== null && (spaceItems.length > 0 || showWorkspaceTile || autopilotStatus !== null) ? (
@@ -2199,6 +2307,7 @@ export default function SessionsScreen({ navigation }: Props) {
       {machine !== null &&
       !extensionPanels.active &&
       !gbotsShown &&
+      !gxAir &&
       !hasHomeProject(inventoriesByMachineId[machine.id]?.summary) ? (
         <ChiefRow
           rows={chiefRowModels}
@@ -2285,12 +2394,27 @@ export default function SessionsScreen({ navigation }: Props) {
           if (machine !== null) selectSpace(machine.id, spaceId);
         }}
         // Only where the Space row shows above the list: the classic list of a computer with Spaces.
-        enabled={machine !== null && !extensionPanels.active && !gbotsShown && !unified.on && spaceItems.length > 0}
-        style={[styles.listArea, listAreaBottom]}
+        enabled={
+          machine !== null && !extensionPanels.active && !gbotsShown && !gxAir && !unified.on && spaceItems.length > 0
+        }
+        style={[styles.listArea, gxAir ? styles.airListArea : listAreaBottom]}
         onLayout={(event) => setListWidth(event.nativeEvent.layout.width)}
       >
         {/* A sidebar extension's own mode takes the list's place, as on the desktop. */}
-        {extensionPanels.active ? (
+        {airList !== null ? (
+          <AirList
+            list={airList}
+            gxAi={chiefRowModels[0]?.session ?? null}
+            big={(selectedSummary ?? gbotsSummary)?.gxAirShowBig ?? 'ghost'}
+            nowMs={sessionListNowMs}
+            selectedSessionKey={selectedSessionKey}
+            actions={airActions}
+            refreshControl={listRefreshControl}
+            footer={listFooter}
+            style={[styles.list, listEdges.scroll]}
+            contentContainerStyle={[styles.listContent, listEdges.content, airListBottom]}
+          />
+        ) : extensionPanels.active && !gxAir ? (
           extensionPanels.modeView(listRefreshControl)
         ) : gbotsShown && machine !== null ? (
           <GbotsList
@@ -2369,7 +2493,7 @@ export default function SessionsScreen({ navigation }: Props) {
         The bar floats over the list's bottom (SessionsBottomBar); its labels are one line and grow with the phone's
         text size only up to BOTTOM_BAR_LABEL_MAX_SCALE, so none touches the bar's edge on a 360 pt phone.
       */}
-      <SessionsBottomBar>
+      <SessionsBottomBar shown={!gxAir}>
         <VoiceButton
           machine={machine}
           alwaysShow={VOICE_SUPPORTED && machine !== null && !isDemoMachine(machine)}

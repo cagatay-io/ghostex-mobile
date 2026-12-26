@@ -158,7 +158,7 @@ function pillDotColor(tone: string): string {
 }
 
 /** A pill's status inside it, after its label: each dot followed by its count (desktop `inline_dots`). */
-function InlineDots({ dots }: { dots: readonly { tone: string; count: string }[] }) {
+export function InlineDots({ dots }: { dots: readonly { tone: string; count: string }[] }) {
   const styles = useStyles();
   return (
     <View style={styles.inlineDots}>
@@ -546,7 +546,7 @@ export function QualityPill({
 export const EXTENSIONS_PILL = 'chatExtensions';
 
 /** The glyph of a panel pill (desktop `chat_pills.rs` `pill_icon`). */
-function pillGlyph(id: string, running = false) {
+export function pillGlyph(id: string, running = false) {
   if (id === QUALITY_PILL) return 'alert-triangle';
   if (id === EXTENSIONS_PILL) return running ? 'loader' : 'puzzle';
   return id === 'tasks'
