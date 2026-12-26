@@ -11,6 +11,9 @@
  */
 export const MESH_CHANGE = 'meshChange';
 
+/** A step Autopilot held (server/src/autopilot/held.rs in the main repo): no live card, it stands in the Inbox. */
+export const AUTOPILOT_HELD_STEP = 'autopilotHeldStep';
+
 export type ApprovalRequester = {
   kind: string;
   label: string;
