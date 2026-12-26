@@ -447,8 +447,7 @@ export default function InboxScreen({ navigation }: Props) {
       items.push({ kind: 'separator', key: 'answers-line' });
     }
     const write = (writing: InboxWrite) => (): void => {
-      openInInboxRun({ item: inboxItemKey(project.machineId, item) }, writing);
-      navigation.navigate('InboxCatchUp');
+      if (openInInboxRun({ item: inboxItemKey(project.machineId, item) }, writing)) navigation.navigate('InboxCatchUp');
     };
     const does = (action: string): (() => void) => {
       const answer = menuAnswer(action, item);
@@ -596,8 +595,7 @@ export default function InboxScreen({ navigation }: Props) {
             style={styles.item}
             pressedFill={pressedFill}
             onPress={() => {
-              openInInboxRun({ item: entry.key });
-              navigation.navigate('InboxCatchUp');
+              if (openInInboxRun({ item: entry.key })) navigation.navigate('InboxCatchUp');
             }}
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >

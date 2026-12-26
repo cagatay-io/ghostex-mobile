@@ -77,21 +77,27 @@ export function takeInboxWrite(on: InboxStepId | null): InboxWrite | null {
   return wanted;
 }
 
-/** A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. */
-export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): void {
-  write = writing === null ? null : { on: id, with: writing };
+/**
+ * A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. False for
+ * one Catch up does not go through (an answer that was not sent) or that just left the list.
+ */
+export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): boolean {
   const fromList = inboxRun() === null;
   if (fromList) {
     const list = currentInbox();
     const finished = list.shown.some(({ machineId, finished }) =>
       finished.some((item) => inboxItemKey(machineId, item) === id.item),
     );
-    hold(InboxRun.over(list, finished ? 'finished' : 'main'));
+    const run = InboxRun.over(list, finished ? 'finished' : 'main');
+    if (!run.opens(id)) return false;
+    hold(run);
   }
   change((run) => {
     run.fromList ||= fromList;
     run.open(id);
   });
+  write = writing === null ? null : { on: id, with: writing };
+  return true;
 }
 
 export function stopInboxRun(): void {
