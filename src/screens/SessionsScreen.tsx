@@ -40,7 +40,7 @@ import { GhostexNative } from '../../modules/ghostex-native/src';
 import { reportMissingAgentError } from '../agents/missingAgent';
 import { logAppEvent } from '../app/appLog';
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import { setToastLift } from '../components/common/appToast';
+import { ToastPlace } from '../components/common/appToast';
 import NoticeToast, { type Notice } from '../components/common/NoticeToast';
 import ProgressOverlay from '../components/common/ProgressOverlay';
 import { measureInWindow } from '../components/common/measureInWindow';
@@ -226,6 +226,7 @@ import {
   BOTTOM_BAR_LABEL_MAX_SCALE,
   BOTTOM_BAR_OVER_LIST,
   SessionsBottomBar,
+  useAboveBottomBar,
   useSessionsListEnd,
 } from './sessions-screen/BottomBar';
 import {
@@ -1675,7 +1676,6 @@ export default function SessionsScreen({ navigation }: Props) {
   );
   // The Inbox card above the bar: the last row scrolls clear of it, and the toasts stand above it.
   const [triageHeight, setTriageHeight] = useState(0);
-  useEffect(() => setToastLift(triageHeight), [triageHeight]);
   // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a card's head opens
   // its session through the row's own `attach`.
   const triageDock =
@@ -1724,6 +1724,7 @@ export default function SessionsScreen({ navigation }: Props) {
   // The list ends behind the floating bottom bar (the screen pads 12 pt), so rows slide behind the bar but never show
   // below it; its last row and the toast stay above the bar.
   const listEnd = useSessionsListEnd();
+  const aboveBottomBar = useAboveBottomBar();
   const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
   const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + triageHeight }), [triageHeight]);
   // The app menu stays at its More options button while it is open, wherever that moves.
@@ -2350,9 +2351,10 @@ export default function SessionsScreen({ navigation }: Props) {
             }}
           />
         )}
-        <NoticeToast notice={notice} bottom={BOTTOM_BAR_OVER_LIST + 8 + triageHeight} />
+        <NoticeToast notice={notice} active={isFocused} />
       </SpaceSwipe>
       {triageDock}
+      <ToastPlace active={isFocused} bottom={aboveBottomBar + triageHeight} />
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.
