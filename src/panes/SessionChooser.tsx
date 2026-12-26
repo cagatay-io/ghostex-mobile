@@ -20,7 +20,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, type Li
 
 import { AGENT_ICONS } from '../assets/agentIcons.generated';
 import { useWasmMaskedText, useWasmMaskedTexts } from '../broadcast/wasmMask';
-import { PlusGlyph, TerminalGlyph } from '../components/sessions/icons';
+import { CoordinatorGlyph, PlusGlyph, TerminalGlyph } from '../components/sessions/icons';
 import { rowActivityIndicator } from '../components/sessions/sessionStatus';
 import { CloseIcon } from '../components/terminal/icons';
 import {
@@ -123,7 +123,11 @@ export const PaneSessionRow = memo(function PaneSessionRow({
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
       onPress={() => onPick(session)}
     >
-      <Icon size={20} color={agentIconColor(iconId, light, foreground)} />
+      {session.isCoordinator && !session.isChief ? (
+        <CoordinatorGlyph size={20} color={foreground} />
+      ) : (
+        <Icon size={20} color={agentIconColor(iconId, light, foreground)} />
+      )}
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={1}>
           {masked(title)}

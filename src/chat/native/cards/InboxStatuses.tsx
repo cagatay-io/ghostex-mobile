@@ -16,6 +16,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 
 import { coreText } from '../../../i18n/coreText';
 import { CountBadge } from '../../../components/common/CountBadge';
+import { InboxCopy } from '../../../copy';
 import type { ChatDocument } from '../../rust/document';
 import { FoldChevron } from '../transcript/foldChevron';
 import { animateNextFold } from '../transcript/foldMotion';
@@ -24,7 +25,7 @@ import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
 import { workActions } from './workActions';
-import { DOCK_HEADER_PAD_R, DockHeaderEnd, MarkAllReadButton } from './InboxPings';
+import { DOCK_HEADER_PAD_R, DockHeaderEnd, SectionButton } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { SESSION_REPLY_ROW, useReplyDraft, type ReplyDraftScope } from './replyDrafts';
 import { Sheet } from '../composer/Sheet';
@@ -57,7 +58,7 @@ export function StatusRowMark({ row, inFinished, size }: { row: JsonRecord; inFi
   // Finished's rows take its count's green (user: "color icons under finished with green pls").
   return (
     <Glyph
-      name={note ? (suggestion ? suggestionIcon(row) : 'checkbox') : 'file'}
+      name={note ? (suggestion ? suggestionIcon(obj(row.suggestionType) ?? {}) : 'checkbox') : 'file'}
       size={size}
       color={inFinished ? '#2fa865' : P.cardMuted}
     />
@@ -65,8 +66,8 @@ export function StatusRowMark({ row, inFinished, size }: { row: JsonRecord; inFi
 }
 
 /** A suggestion's mark by its type (gx-protocol suggestion_types.rs); one without a type has the bulb. */
-function suggestionIcon(row: JsonRecord): GlyphName {
-  switch (str(obj(row.suggestionType), 'icon')) {
+export function suggestionIcon(type: { icon?: unknown }): GlyphName {
+  switch (type.icon) {
     case 'clock':
       return 'clock';
     case 'bug':
@@ -146,6 +147,7 @@ export function StatusesSection({
   onShow,
   scope = null,
   part,
+  catchUp = null,
   openOverride,
   onToggle,
 }: {
@@ -155,6 +157,8 @@ export function StatusesSection({
   scope?: ReplyDraftScope | null;
   /** Only the header or only its rows, for the Inbox's sticky headers (WorkCards.tsx). */
   part?: 'header' | 'body';
+  /** The Catch up over what finished (`dockFinishedCatchUp`), for the Finished header's ▶. */
+  catchUp?: JsonRecord | null;
   openOverride?: boolean;
   onToggle?: () => void;
 }) {
@@ -219,8 +223,24 @@ export function StatusesSection({
       {/* Mark all as read is the header's own button, folded or not; no ⋯ is left here
           (CDXC:Coordinators 2026-12-12 in the main repo's gx-chat-core extras/inbox_pings.rs). */}
       <DockHeaderEnd open={open}>
+        {finished && catchUp !== null && obj(catchUp.command) !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={str(catchUp, 'label')}
+            testID="inbox-finished-catch-up"
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 2 }}
+            onPress={() => dispatch(obj(catchUp.command) as never)}
+            style={({ pressed }) => [styles.catchUp, pressed && { backgroundColor: P.neutralFillPressed }]}
+          >
+            <Glyph name="player-play" size={13} color={P.cardMuted} />
+          </Pressable>
+        ) : null}
         {markAllCommand !== null ? (
-          <MarkAllReadButton command={markAllCommand} dispatch={dispatch} label={str(markAll, 'label') || undefined} />
+          <SectionButton
+            command={markAllCommand}
+            dispatch={dispatch}
+            label={finished ? InboxCopy.clearAll : str(markAll, 'label') || undefined}
+          />
         ) : null}
       </DockHeaderEnd>
     </Pressable>
@@ -710,6 +730,7 @@ const useStyles = themedStyles((P) => ({
   },
   headMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
   headLabel: { flexShrink: 1, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE, color: P.muted },
+  catchUp: { width: 32, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   suggestionRow: { flexDirection: 'row', alignItems: 'center' },
   suggestionText: { flex: 1, paddingRight: 0 },
   row: {

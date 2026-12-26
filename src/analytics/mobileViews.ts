@@ -64,6 +64,7 @@ const VIEW_BY_ROUTE: Record<string, MobileView> = {
   LicenceNotice: 'mobile_settings',
   CrashReport: 'mobile_settings',
   AddProjectSource: 'mobile_add_project',
+  AddProjectAsk: 'mobile_add_project',
   AddProjectLocal: 'mobile_add_project',
   AddProjectRepository: 'mobile_add_project',
   AddProjectDestination: 'mobile_add_project',

@@ -9,9 +9,9 @@ import { randomUuid } from '../chat/rust/host-records';
 import { clearToast, showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
 import { ownerAnswer } from './approvals';
-import type { InboxItem } from './list';
+import { inboxItemKey, type InboxItem } from './list';
 import { onPageSent } from './pageSent';
-import { InboxRun, sameStep, type InboxMark, type InboxStepId } from './run';
+import { InboxRun, sameStep, type InboxMark, type InboxRunEntry, type InboxRunKind, type InboxStepId } from './run';
 import { UNDO_MS, currentInbox, onInboxListChange, sendInboxAnswer, takeBackInboxAnswer } from './store';
 
 /** `run` is replaced on every change, never changed in place. */
@@ -50,14 +50,19 @@ function change(change: (run: InboxRun) => void): void {
   useInboxRunStore.setState({ run });
 }
 
-/** Catch up: the start, or the item itself when there is only one. False with nothing to go through. */
-export function startInboxRun(): boolean {
+/**
+ * Catch up: the start, or the item itself when there is only one. What is finished has one of its own, over all of it
+ * or `within` one project, and opens its first item right away. False with nothing to go through.
+ */
+export function startInboxRun(kind: InboxRunKind = 'main', within: string | null = null): boolean {
   const list = currentInbox();
-  if (list.pings + list.review + list.finished === 0) {
+  const run = InboxRun.over(list, kind, within);
+  if (run.entries.length === 0) {
     showToast(InboxCopy.caughtUp);
     return false;
   }
-  hold(InboxRun.over(list));
+  hold(null);
+  hold(run);
   return true;
 }
 
@@ -72,15 +77,27 @@ export function takeInboxWrite(on: InboxStepId | null): InboxWrite | null {
   return wanted;
 }
 
-/** A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. */
-export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): void {
-  write = writing === null ? null : { on: id, with: writing };
+/**
+ * A row tapped in the Inbox: its item, with the box to write in for `writing`, and Catch up goes on from it. False for
+ * one Catch up does not go through (an answer that was not sent) or that just left the list.
+ */
+export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = null): boolean {
   const fromList = inboxRun() === null;
-  if (fromList) hold(InboxRun.over(currentInbox()));
+  if (fromList) {
+    const list = currentInbox();
+    const finished = list.shown.some(({ machineId, finished }) =>
+      finished.some((item) => inboxItemKey(machineId, item) === id.item),
+    );
+    const run = InboxRun.over(list, finished ? 'finished' : 'main');
+    if (!run.opens(id)) return false;
+    hold(run);
+  }
   change((run) => {
     run.fromList ||= fromList;
     run.open(id);
   });
+  write = writing === null ? null : { on: id, with: writing };
+  return true;
 }
 
 export function stopInboxRun(): void {
@@ -147,7 +164,26 @@ export function answerInInboxRun(
 ): void {
   const run = inboxRun();
   if (run === null || !sameStep(run.current, on)) return;
-  const taken = run.taken().flatMap((entry) => {
+  answerEach(run, run.taken(), commandOf, label, inChat, (next, name) => next.take(mark, label, name));
+}
+
+/** Clear all of the Catch up through what is finished: all of it is seen, behind one Undo. */
+export function clearInboxRun(): void {
+  const run = inboxRun();
+  if (run === null) return;
+  const label = InboxCopy.read;
+  answerEach(run, run.clearable(), (item) => item.read, label, false, (next, name) => next.clear(label, name));
+}
+
+function answerEach(
+  run: InboxRun,
+  entries: readonly InboxRunEntry[],
+  commandOf: (item: InboxItem) => unknown,
+  label: string,
+  inChat: boolean,
+  take: (next: InboxRun, name: string) => void,
+): void {
+  const taken = entries.flatMap((entry) => {
     const project = run.project(entry.project);
     const command = commandOf(entry.item);
     return project === undefined || typeof command !== 'object' || command === null
@@ -160,7 +196,7 @@ export function answerInInboxRun(
   const answers = taken.map(({ project, item, answerId }) => ({ machineId: project.machineId, item, answerId }));
   sent = atOnce ? null : { name, answers };
   change((next) => {
-    next.take(mark, label, name);
+    take(next, name);
     if (atOnce) next.undoable = null;
   });
   holdUndo();
