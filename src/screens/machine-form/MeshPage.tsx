@@ -13,7 +13,8 @@ import { NoticeCard } from '../../components/common/NoticeCard';
 import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
-import { MeshCopy, meshRefusal } from '../../copy/mesh';
+import { MeshCopy, meshRefusal, PhoneOnAllCopy } from '../../copy/mesh';
+import { askForAll, checkGroup, useGroupComputers } from '../../machines/groupComputers';
 import type { MachineRecord } from '../../machines/store';
 import {
   askMeshChange,
@@ -25,6 +26,7 @@ import {
   type MeshView,
 } from '../../security/meshRequests';
 import { ComputersEasySwitch } from './ComputersEasySwitch';
+import PhoneOnAllSection from './PhoneOnAllSection';
 import { useFormStyles } from './styles';
 
 const REFRESH_MS = 3_000;
@@ -32,6 +34,7 @@ const REFRESH_MS = 3_000;
 const TOLD_FOR_MS = 60 * 60 * 1000;
 /** The row of Fall back to Easy Connect, among the computers' ids. */
 const EASY_ROW = 'easy';
+const PHONE_ROW = 'phone';
 /** Answered changes the person hid. */
 const hidden = new Set<string>();
 
@@ -41,41 +44,35 @@ type Failure = { title: string; detail: string };
 function outcome(request: MeshRequest | null): Failure | null {
   if (request === null || hidden.has(request.id) || request.expiresAtMs + TOLD_FOR_MS < Date.now()) return null;
   const { name, change, on } = request;
+  // These two are about all of them, so they name none.
+  const unchanged =
+    change === 'easy' ? MeshCopy.easyUnchanged : change === 'phone' ? PhoneOnAllCopy.unchanged : undefined;
   switch (request.status) {
     case 'approved':
-      return {
-        title: MeshCopy.approved,
-        detail:
-          change === 'easy'
-            ? on === true
-              ? MeshCopy.easyOn
-              : MeshCopy.easyOff
-            : change === 'remove'
-              ? MeshCopy.removed(name)
-              : change === 'add'
-                ? MeshCopy.added(name)
-                : on === true
-                  ? MeshCopy.accessOn(name)
-                  : MeshCopy.accessOff(name),
-      };
-    // Fall back to Easy Connect is about all of them, so it names none.
+      return { title: MeshCopy.approved, detail: done(change, name, on === true) };
     case 'declined':
-      return {
-        title: MeshCopy.declined,
-        detail: change === 'easy' ? MeshCopy.easyUnchanged : MeshCopy.nothingChanged(name),
-      };
+      return { title: MeshCopy.declined, detail: unchanged ?? MeshCopy.nothingChanged(name) };
     case 'changed':
-      return {
-        title: MeshCopy.changed,
-        detail: change === 'easy' ? MeshCopy.easyUnchanged : MeshCopy.changedDetail(name),
-      };
+      return { title: MeshCopy.changed, detail: unchanged ?? MeshCopy.changedDetail(name) };
     case 'expired':
-      return {
-        title: MeshCopy.expired,
-        detail: change === 'easy' ? MeshCopy.easyUnchanged : MeshCopy.expiredDetail(name),
-      };
+      return { title: MeshCopy.expired, detail: unchanged ?? MeshCopy.expiredDetail(name) };
     default:
       return null;
+  }
+}
+
+function done(change: MeshRequest['change'], name: string, on: boolean): string {
+  switch (change) {
+    case 'easy':
+      return on ? MeshCopy.easyOn : MeshCopy.easyOff;
+    case 'phone':
+      return PhoneOnAllCopy.approved;
+    case 'remove':
+      return MeshCopy.removed(name);
+    case 'add':
+      return MeshCopy.added(name);
+    case 'access':
+      return on ? MeshCopy.accessOn(name) : MeshCopy.accessOff(name);
   }
 }
 
@@ -90,11 +87,13 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
   const [sending, setSending] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const [, setHides] = useState(0);
+  const group = useGroupComputers((state) => state.views[machine.id]?.state);
   /** Counts what was sent, so an answer that was overtaken doesn't put the older state back. */
   const turn = useRef(0);
 
   const refresh = useCallback(async (): Promise<void> => {
     const mine = turn.current;
+    void checkGroup(machine);
     try {
       const next = await readMesh(machine);
       if (mine !== turn.current) return;
@@ -122,6 +121,33 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
     };
   }, [isFocused, refresh]);
 
+  const askForPhone = (): void => {
+    if (view?.request) hidden.add(view.request.id);
+    turn.current += 1;
+    setFailure(null);
+    setSending(PHONE_ROW);
+    askForAll(machine)
+      .catch((error: unknown) => {
+        setFailure({ title: MeshCopy.notAsked, detail: meshRefusal(error instanceof Error ? error.message : '') });
+      })
+      .finally(() => {
+        turn.current += 1;
+        setSending(null);
+        void refresh();
+      });
+  };
+  // It only signs in there, so all it can do is ask to be let in.
+  if (group === 'unpaired') {
+    return (
+      <PhoneOnAllSection
+        machine={machine}
+        locked={sending !== null}
+        busy={sending !== null}
+        onAsk={askForPhone}
+        onCancel={null}
+      />
+    );
+  }
   if (view === null) {
     return unread ? (
       <NoticeCard
@@ -288,6 +314,17 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
         </View>
         <Text style={formStyles.fieldHint}>{MeshCopy.how}</Text>
       </View>
+      <PhoneOnAllSection
+        machine={machine}
+        locked={locked}
+        busy={sending === PHONE_ROW}
+        onAsk={askForPhone}
+        onCancel={
+          waiting?.change === 'phone'
+            ? () => send(PHONE_ROW, MeshCopy.notCancelled, () => cancelMeshChange(machine, waiting.id))
+            : null
+        }
+      />
       {view.easy !== null ? <View style={formStyles.rowsCard}>{easyRow(view.easy)}</View> : null}
       {adding !== null || others.length > 0 ? (
         <View style={{ gap: 8 }}>

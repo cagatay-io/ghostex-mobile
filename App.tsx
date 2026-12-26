@@ -121,6 +121,7 @@ import MeshScreen from './src/screens/MeshScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
+import GroupComputersAsk from './src/components/security/GroupComputersAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { ToastHost } from './src/components/common/appToast';
@@ -638,6 +639,7 @@ export default function App() {
         <SshPairingNotices />
         {/* Whether a Tailscale computer falls back to Easy Connect: asked once per computer. */}
         <EasyConnectFallbackAsk />
+        <GroupComputersAsk />
         {/* A connected computer's approval request, live (src/security/approvalAlerts.ts). */}
         <ApprovalAlerts />
         {/* Agent switch requests shown as clickable toasts instead of switching automatically. */}
