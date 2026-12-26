@@ -106,6 +106,7 @@ import {
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { HoldHint, workActions } from './workActions';
 import { STACK_GAP } from './NativeChatCards';
+import { closeReplyCard, useReplyCardStore } from '../transcript/replyCardStore';
 import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
@@ -531,6 +532,13 @@ export function WorkDock({
       setSheetKey(str(askRow, 'key'));
     }
   }, [dockSessionKey, sheetKey, rows, pendingDetailsTick]);
+  // A message's chip opened a card that still waits here (`ReplyChip.tsx`).
+  const chipKey = useReplyCardStore((state) => state.waiting);
+  useEffect(() => {
+    if (chipKey === null) return;
+    closeReplyCard();
+    setSheetKey(chipKey);
+  }, [chipKey]);
   const snoozed = dockSnoozed(document);
   const recent = dockRecent(document);
   // The Live pages the user asked for that are not shown yet (BeingBuilt.tsx).
