@@ -453,6 +453,7 @@ export default function CostView({
           },
           ...computers.map((computer) => ({
             key: computer.id,
+            machineId: computer.id,
             label: computer.name,
             selected: onlyComputer === computer.id,
             onPress: () => {

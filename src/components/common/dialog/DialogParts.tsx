@@ -25,6 +25,7 @@ import { colorOver, colorWithOpacity, GhostexPalette, GhostexRadii, SidebarPalet
 import { readableSecondaryText } from '../../../theme/sidebarAppearance';
 import { dialogSolidFill } from './DialogSheet';
 import { ComputerNameText } from '../../../broadcast/ComputerName';
+import { ComputerIcon } from '../computerSearch';
 
 export function useDialogStyles() {
   const appearance = useAppearance();
@@ -152,7 +153,7 @@ export function DialogRow({
   onPress,
 }: {
   label: string;
-  /** The saved computer a row names: its own name stays readable in Broadcast mode (src/broadcast/ComputerName.tsx). */
+  /** The saved computer a row names: its icon is drawn before it, and its own name stays readable in Broadcast mode (src/broadcast/ComputerName.tsx). */
   machineId?: string;
   detail?: string;
   /** Keeps the detail on one line, cut with an ellipsis (a name that can run long). */
@@ -174,6 +175,9 @@ export function DialogRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.buttonPressed, disabled && styles.disabled]}
     >
+      {machineId !== undefined ? (
+        <ComputerIcon machineId={machineId} size={18} color={styles.rowLabel.color} />
+      ) : null}
       <View style={styles.rowText}>
         {recommended ? (
           <View style={styles.rowLine}>
@@ -210,7 +214,7 @@ export function DialogRow({
 export function DialogRows({ children }: { children: ReactNode }) {
   const styles = useDialogStyles();
   return (
-    <ScrollView style={styles.rowsScroll} contentContainerStyle={styles.rows} bounces={false}>
+    <ScrollView style={styles.rowsScroll} contentContainerStyle={styles.rows} bounces={false} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   );

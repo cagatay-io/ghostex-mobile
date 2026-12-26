@@ -33,6 +33,7 @@ import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { Masked, MaskedPath } from '../../../broadcast/Masked';
 import { useWasmMaskedText } from '../../../broadcast/wasmMask';
 import { reportMissingAgentError } from '../../../agents/missingAgent';
+import { ComputerIcon, useComputerSearch } from '../../../components/common/computerSearch';
 import { SwitchRow } from '../../../components/common/SwitchRow';
 import { SLIDER_THUMB_SIZE, SLIDER_TOUCH_HEIGHT, useSliderTouch } from '../../../components/common/useSliderTouch';
 import type { GhostexAgentLauncher } from '../../../contract/mobileSummary';
@@ -174,6 +175,7 @@ export function HandoffSheet({
     () => (request === null ? [] : handoffComputersFor(machine.id, projectId)),
     [machine.id, projectId, request],
   );
+  const computerSearch = useComputerSearch(computers.length, picking === 'computer');
   const computer = handoffComputer(computers, selectedMachineId);
   const project = computer === null ? null : handoffProject(computer, selectedProjectId);
   const elsewhere = destinationOpen && computer !== null && project !== null && handoffIsElsewhere(computer, project);
@@ -472,10 +474,12 @@ export function HandoffSheet({
             />
             {picking === 'computer' ? (
               <View style={styles.agentList}>
-                {computers.map((candidate) => (
+                {computerSearch.field}
+                {computers.filter((candidate) => computerSearch.matches(candidate.label)).map((candidate) => (
                   <OptionRow
                     key={candidate.machineId}
                     label={candidate.label}
+                    leading={<ComputerIcon machineId={candidate.machineId} size={16} color={P.foreground} />}
                     checked={candidate.machineId === computer?.machineId}
                     onPress={() => {
                       setSelectedMachineId(candidate.machineId);
