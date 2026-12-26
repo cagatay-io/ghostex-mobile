@@ -4027,5 +4027,9 @@
  "{agent}'s service had a problem. Ghostex tried again once.": "{agent} のサービスに問題がありました。Ghostex が 1 回再試行しました。",
  "{agent}'s service had a problem. Ghostex tried again {count} times.": "{agent} のサービスに問題がありました。Ghostex が {count} 回再試行しました。",
  "{agent} couldn't answer. Ghostex tried again once.": "{agent} は応答できませんでした。Ghostex が 1 回再試行しました。",
- "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} は応答できませんでした。Ghostex が {count} 回再試行しました。"
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "{agent} は応答できませんでした。Ghostex が {count} 回再試行しました。",
+ "Save time": "時間の節約",
+ "Risk": "リスク",
+ "Save usage": "使用量の節約",
+ "Do it": "実行する"
 }

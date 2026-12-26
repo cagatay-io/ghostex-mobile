@@ -53,6 +53,8 @@ export type InboxItem = {
    */
   kind: string;
   finished: boolean;
+  /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
+  suggestion: { word: string; icon: string } | null;
   title: string;
   /** The name of the chat it is in. */
   chat: string;
@@ -209,11 +211,13 @@ function itemOf(row: Fields): InboxItem {
   const dismiss = fields(row.dismiss);
   const reply = fields(row.reply);
   const secret = fields(row.secret);
+  const suggestion = fields(row.suggestionType);
   return {
     id: text(row.id),
     sessionId: text(row.sessionId),
     kind: text(row.kind),
     finished: row.finished === true,
+    suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
     title: row.kind === 'savedAnswer' ? coreText(text(row.title)) : text(row.title),
     chat: text(row.chat),
     from: text(row.from),

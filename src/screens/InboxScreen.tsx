@@ -42,7 +42,7 @@ import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
   canClearFinished,
   clearFinished,
-  readSuggestions,
+  dismissSuggestions,
   removeAnswers,
   sectionActions,
   type SectionAction,
@@ -521,10 +521,10 @@ export default function InboxScreen({ navigation }: Props) {
             {urgent ? null : (
               <View style={[styles.atEnd, styles.wordsAtEnd]}>
                 <SmallButton
-                  label={InboxCopy.readAllSuggestions}
+                  label={InboxCopy.dismissSuggestions}
                   appearance={appearance}
                   testID="inbox-suggestions-read"
-                  onPress={() => readSuggestions(inbox.shown)}
+                  onPress={() => dismissSuggestions(inbox.shown)}
                 />
               </View>
             )}
@@ -602,6 +602,7 @@ export default function InboxScreen({ navigation }: Props) {
             <Glyph name={mark.name} size={18} color={mark.color} />
             <View style={styles.itemText}>
               <Text numberOfLines={1} style={[styles.itemTitle, { color: quiet ? muted : appearance.foreground }]}>
+                {item.suggestion !== null ? <Text style={{ color: muted }}>{`${coreText(item.suggestion.word)}  `}</Text> : null}
                 {title}
               </Text>
               {named ? (

@@ -448,7 +448,8 @@ export class InboxRun {
     if (this.kind !== 'finished') return [];
     const on = this.currentKeys();
     return this.entries.filter(
-      (entry) => canOpen(entry) && entry.item.read !== null && (entry.mark === null || on.includes(entry.key)),
+      (entry) =>
+        this.inScope(entry) && canOpen(entry) && entry.item.read !== null && (entry.mark === null || on.includes(entry.key)),
     );
   }
 

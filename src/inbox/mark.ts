@@ -3,7 +3,7 @@
 import { answeredColor, askColor } from '../chat/native/cards/askCard';
 import type { GlyphName } from '../chat/native/cards/icons';
 import { toneLook } from '../chat/native/cards/ToneCard';
-import { reviewColor, reviewIcon } from '../chat/native/cards/InboxStatuses';
+import { reviewColor, reviewIcon, suggestionIcon } from '../chat/native/cards/InboxStatuses';
 import { SidebarPalette } from '../theme/palette';
 import type { InboxItem } from './list';
 
@@ -24,7 +24,7 @@ export function inboxMark(item: InboxItem, light: boolean): { name: GlyphName; c
     case 'todo':
       return { name: 'checkbox', color: pink };
     case 'suggestion':
-      return { name: 'bulb', color: suggestionColor(light) };
+      return { name: suggestionIcon(item.suggestion ?? {}), color: suggestionColor(light) };
     case 'blocked':
       return { name: 'barrier-block', color: pink };
     case 'wait':

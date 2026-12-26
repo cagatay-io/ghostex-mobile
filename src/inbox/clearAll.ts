@@ -1,6 +1,6 @@
 /**
  * What a section of the Inbox does with all of its rows at once, beside Dismiss all for the pings (`dismissAll.ts`):
- * Clear all for what is finished, Approve all for what waits for a review, Mark all as read for the suggestions, and
+ * Clear all for what is finished, Approve all for what waits for a review, Dismiss all for the suggestions, and
  * Remove for answers to chats that were deleted. Every one takes its rows away behind one Undo (`takeMany.ts`). Which
  * ones a place offers is `sectionActions`, so the whole Inbox, a project and a group read the same everywhere.
  */
@@ -48,12 +48,12 @@ function approveAll(projects: readonly InboxProject[]): void {
   });
 }
 
-export function readSuggestions(projects: readonly InboxProject[]): void {
+export function dismissSuggestions(projects: readonly InboxProject[]): void {
   const going = suggested(projects);
   takeMany(going, {
     command: (item) => item.read,
-    words: InboxCopy.suggestionsRead(going.length),
-    failed: InboxCopy.suggestionsNotRead,
+    words: InboxCopy.suggestionsDismissed(going.length),
+    failed: InboxCopy.suggestionsNotDismissed,
   });
 }
 

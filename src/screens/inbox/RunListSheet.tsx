@@ -11,6 +11,7 @@ import { Glyph } from '../../chat/native/cards/icons';
 import { ageLabel } from '../../chat/native/cards/questionAge';
 import BottomSheet from '../../components/common/BottomSheet';
 import { InboxCopy } from '../../copy';
+import { coreText } from '../../i18n/coreText';
 import { inboxMark } from '../../inbox/mark';
 import { plainTitle } from '../../inbox/list';
 import { sameStep, type InboxRun, type InboxRunEntry, type InboxRunSection, type InboxStepId } from '../../inbox/run';
@@ -78,6 +79,9 @@ function List({
           <Glyph name={mark.name} size={17} color={mark.color} />
         )}
         <Text numberOfLines={1} style={[styles.title, { color: done ? muted : foreground }]}>
+          {entry.item.suggestion !== null ? (
+            <Text style={{ color: muted }}>{`${coreText(entry.item.suggestion.word)}  `}</Text>
+          ) : null}
           {title}
         </Text>
         <Text style={[styles.small, { color: muted }]}>

@@ -2348,16 +2348,16 @@ export const InboxCopy = localized({
   readAllPings: 'Mark All Pings as Read',
   readAllPingsNote: 'They stay here, but no longer count as new. Answer them later.',
   approveAll: 'Approve All in Review',
-  readAllSuggestions: 'Mark all as read',
+  dismissSuggestions: 'Dismiss all',
   removeAnswers: 'Remove All Answers Not Sent',
   removeAnswer: 'Remove',
   finishedCleared: (count: number) => `${count} finished cleared`,
   finishedNotCleared: (count: number) => `${count} finished could not be cleared`,
   allApproved: (count: number) => `${count} approved`,
   notApproved: (count: number) => (count === 1 ? '1 was not approved' : `${count} were not approved`),
-  suggestionsRead: (count: number) => plural(count, 'suggestion marked as read', 'suggestions marked as read'),
-  suggestionsNotRead: (count: number) =>
-    count === 1 ? '1 suggestion was not marked as read' : `${count} suggestions were not marked as read`,
+  suggestionsDismissed: (count: number) => plural(count, 'suggestion dismissed', 'suggestions dismissed'),
+  suggestionsNotDismissed: (count: number) =>
+    count === 1 ? '1 suggestion was not dismissed' : `${count} suggestions were not dismissed`,
   answersRemoved: (count: number) => plural(count, 'answer removed', 'answers removed'),
   answersNotRemoved: (count: number) =>
     count === 1 ? '1 answer was not removed' : `${count} answers were not removed`,
