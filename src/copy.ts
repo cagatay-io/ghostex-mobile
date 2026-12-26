@@ -2362,6 +2362,7 @@ export const InboxCopy = localized({
   pingsNotRead: 'Pings not marked as read',
   snoozed: (count: number) => `${count} snoozed`,
   queued: (count: number) => `${count} queued`,
+  queuedMark: 'Queued',
   muted: (count: number) => plural(count, 'muted project', 'muted projects'),
   projects: 'Projects',
   projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),

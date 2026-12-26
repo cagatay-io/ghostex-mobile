@@ -61,7 +61,14 @@ export default function RunFoot({
   const [first] = step.entries;
   if (first === undefined) return null;
   const only = step.entries.length === 1 ? first.item : null;
-  const undo = <RunUndo run={run} masked={masked} />;
+  // A suggestion's buttons stand where the next one's do, also before the first answer: its Undo line would push them
+  // up, and a second quick tap on Queue it would be a Dismiss.
+  const undo =
+    run.lastDone === null && only?.kind === 'suggestion' ? (
+      <View style={styles.undo} />
+    ) : (
+      <RunUndo run={run} masked={masked} />
+    );
 
   // A done item, opened again to look at (CDXC:Inbox 2026-12-26 on `look`, inbox/run.ts).
   if (run.looking()) {
@@ -69,7 +76,9 @@ export default function RunFoot({
     const answered = first.mark === 'answered';
     return (
       <View style={styles.bar}>
-        <Text style={[styles.gone, { color: muted }]}>{why ?? (answered ? InboxCopy.answeredPage : InboxCopy.done)}</Text>
+        <Text style={[styles.gone, { color: muted }]}>
+          {why ?? (answered ? InboxCopy.answeredPage : InboxCopy.done)}
+        </Text>
         <RunButton
           label={InboxCopy.back}
           grow={false}
@@ -117,10 +126,11 @@ export default function RunFoot({
   const several = only !== null && only.choices.length > 0 && only.reply !== null;
   const choices: InboxAnswer[] =
     only === null ? [] : several ? only.choices.map((choice) => ({ ...choice, command: null })) : (only.answers ?? []);
-  const inChat = only !== null && only.kind !== 'savedAnswer' && !only.finished && only.page === null && choices.length === 0;
+  const inChat =
+    only !== null && only.kind !== 'savedAnswer' && !only.finished && only.page === null && choices.length === 0;
   const pick = (answer: InboxAnswer, place: number): void => {
     if (!several) {
-      const { label, command, opensChat } = answer;
+      const { label, command, opensChat, queues } = answer;
       // A suggestion's Dismiss stands among its answers but sends its agent nothing: it is put away as the menu's
       // Dismiss does, so it keeps Undo and Restore (desktop native_inbox/run/mod.rs `pick_run_answer`).
       const dismisses =
@@ -128,7 +138,12 @@ export default function RunFoot({
       onAnswer(
         dismisses
           ? { mark: 'notNeeded', label: InboxCopy.dismissed, command: () => command }
-          : { mark: 'answered', label, command: () => command, opensChat },
+          : {
+              mark: 'answered',
+              label: queues === true ? InboxCopy.queuedMark : label,
+              command: () => command,
+              opensChat,
+            },
       );
       return;
     }
@@ -161,9 +176,7 @@ export default function RunFoot({
       <View style={styles.answerWords}>
         <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
         {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
-        {best === true && beside ? (
-          <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text>
-        ) : null}
+        {best === true && beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
       </View>
       {best === true && !beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
     </Pressable>
@@ -338,7 +351,15 @@ const styles = StyleSheet.create({
   answerWords: { flex: 1, minWidth: 0 },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   hint: { fontSize: 12.5, lineHeight: 17 },
-  undo: { ...column, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingLeft: 20, paddingRight: 10 },
+  undo: {
+    ...column,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minHeight: 46,
+    paddingLeft: 20,
+    paddingRight: 10,
+  },
   undoWords: { flex: 1, minWidth: 0, fontSize: 13 },
   undoButton: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: GhostexRadii.card },
   undoLabel: { fontSize: 14, fontWeight: '600' },
