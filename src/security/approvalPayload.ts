@@ -11,6 +11,9 @@
  */
 export const MESH_CHANGE = 'meshChange';
 
+/** A step Autopilot held (server/src/autopilot/held.rs in the main repo): no live card, it stands in the Inbox. */
+export const AUTOPILOT_HELD_STEP = 'autopilotHeldStep';
+
 export type ApprovalRequester = {
   kind: string;
   label: string;
@@ -26,8 +29,10 @@ export type ApprovalRequest = {
   /** One line written by the computer, never by the asking agent. */
   summary: string;
   detail?: string;
-  /** 4-character verification PIN when present (replaces word codes; not part of the signed payload). */
+  /** The PIN's first four characters, for older apps; not part of the signed payload. `shownPin` reads it. */
   pin?: string;
+  /** The whole PIN, when the device that asks shows six characters. */
+  fullPin?: string;
   paramsDigest: string;
   nonce: string;
   requestedBy: ApprovalRequester;
@@ -43,6 +48,12 @@ export type ApprovalRequest = {
   /** What Approve reads as where there are others. */
   approveLabel?: string;
 };
+
+/** The PIN its card shows, as the device that asks shows it. */
+export function shownPin(request: ApprovalRequest): string | undefined {
+  const pin = request.fullPin ?? request.pin;
+  return typeof pin === 'string' ? pin.trim().toUpperCase() : undefined;
+}
 
 /** Everyone who waits for its answer, as in "Checkout tests, Photo import". */
 export function askerNames(request: ApprovalRequest): string {
