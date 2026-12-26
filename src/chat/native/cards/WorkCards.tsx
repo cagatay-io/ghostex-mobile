@@ -136,6 +136,7 @@ import {
 import { animateNextFold } from '../transcript/foldMotion';
 import { useTranscriptBottomStore } from '../transcript/bottomStore';
 import { useChatViewSize } from '../chatPlacement';
+import { ComputerLine, ComputerMark, ComputerRow, computerLineWidth, computerRowOf } from './ComputerRow';
 import { IdleLine, WorkingLine } from './WorkingCard';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import {
@@ -790,6 +791,8 @@ export function WorkDock({
               working={document.workingCard?.working === true}
               collapsible={collapsible}
               open={!collapsed}
+              computer={collapsed ? computerRowOf(rows) : null}
+              dispatch={dispatch}
               onOpenGroup={(group) =>
                 group === 'blocked'
                   ? openBlocked()
@@ -865,9 +868,12 @@ export function WorkDock({
                       const rowSnooze = arr(row.snooze)
                         .map(obj)
                         .filter((choice): choice is JsonRecord => choice !== null);
-                      const rowContent = (
-                        <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
-                      );
+                      const rowContent =
+                        str(row, 'kind') === 'computer' ? (
+                          <ComputerRow row={row} dispatch={dispatch} onShow={() => setSheetKey(rowKey)} />
+                        ) : (
+                          <DockRow row={row} chat={chat} scope={scope} onShow={() => setSheetKey(rowKey)} />
+                        );
                       // The swipe says what the row's menu says (gx-chat-core `dismissLabel`, Q4918):
                       // Seen on a page, All seen on a group, Dismiss on the rest.
                       const rowDismissLabel = str(row, 'dismissLabel') || 'Dismiss';
@@ -1416,6 +1422,8 @@ function DockHeader({
   reviewCount = 0,
   status,
   working,
+  computer,
+  dispatch,
   collapsible,
   open,
   onOpenGroup,
@@ -1437,6 +1445,9 @@ function DockHeader({
   status: WorkingCardValue | null;
   /** The agent works while `status` is null: Status line in the chat draws its line in the transcript. */
   working: boolean;
+  /** The "Can't reach" row while the Inbox is folded: the bar says it instead of the status. */
+  computer: JsonRecord | null;
+  dispatch: RustChat['dispatch'];
   collapsible: boolean;
   open: boolean;
   onOpenGroup: (group: string) => void;
@@ -1483,7 +1494,9 @@ function DockHeader({
   // counts the unread statuses (the caller passes none); they still show in the open Inbox. Same as
   // the desktop's `work_dock_header`.
   const allStatuses = open ? 0 : statusCount;
-  const statusWidth = 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
+  // "Can't reach" and its Retry take their own room, so the words beside the counts go before the bar needs two lines.
+  const statusWidth =
+    computer !== null ? computerLineWidth(computer, fontScale) : 24 + 'Worked for 59m 59s'.length * 7.4 + 12;
   const room =
     width -
     24 -
@@ -1514,7 +1527,8 @@ function DockHeader({
   const jump = !collapsible && awayFromBottom && jumpToBottom !== null ? () => jumpToBottom() : undefined;
   // The room the status keeps beside the keys: its mark and "Idle" at the text size. With less left it stands on a line
   // of its own. Never the status's own words, so the keys stay where they are as it changes.
-  const leastStatus = 24 + 'Idle'.length * 7.4 * fontScale;
+  // The "Can't reach" words are the exception: they and Retry have to be read, so they keep their own width.
+  const leastStatus = computer !== null ? computerLineWidth(computer, fontScale) : 24 + 'Idle'.length * 7.4 * fontScale;
   return (
     <Pressable
       accessible={false}
@@ -1531,10 +1545,16 @@ function DockHeader({
       ]}
     >
       <View
-        accessibilityLabel={status?.ariaLabel ?? (working ? undefined : 'Idle')}
+        accessibilityLabel={computer !== null ? undefined : (status?.ariaLabel ?? (working ? undefined : 'Idle'))}
         style={[styles.dockStatus, { flexBasis: leastStatus }]}
       >
-        {status !== null ? <WorkingLine card={status} /> : working ? null : <IdleLine />}
+        {computer !== null ? (
+          <ComputerLine row={computer} dispatch={dispatch} />
+        ) : status !== null ? (
+          <WorkingLine card={status} />
+        ) : working ? null : (
+          <IdleLine />
+        )}
       </View>
       <View style={styles.dockKeys}>
         <Pressable
@@ -1952,7 +1972,9 @@ function DockRow({
       >
         <View style={inboxRow.line}>
           <InboxRowIcon>
-            {threadWaitSecret ? (
+            {kind === 'computer' ? (
+              <ComputerMark row={row} size={14} />
+            ) : threadWaitSecret ? (
               <Glyph name="lock" size={14} color={SidebarPalette.ROW_APPROVAL} />
             ) : kind === 'approval' || threadWaitApproval ? (
               <Glyph name="shield-alert" size={14} color={SidebarPalette.ROW_APPROVAL} />
