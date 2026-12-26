@@ -3,6 +3,7 @@
  * it, `run.ts` has its rules. An answer waits out its Undo on its computer, as in the list.
  */
 
+import { changePageAnswer } from './pageActions';
 import { create } from 'zustand';
 
 import { randomUuid } from '../chat/rust/host-records';
@@ -250,9 +251,12 @@ function comesBack(machineId: string, mark: InboxMark | null): boolean {
   return (mark === 'snoozed' || mark === 'notNeeded') && can.closed;
 }
 
-/** Why a done item cannot be open again, or null where Restore makes it so. An answer or an approval has reached its agent. */
+/** Why a done item cannot be open again, or null where Restore makes it so. An approval has reached its agent, and so has an answer without a page to change it on. */
 export function whyNotRestored(run: InboxRun, entry: InboxRunEntry): string | null {
-  if (comesBack(run.project(entry.project)?.machineId ?? '', entry.mark)) return null;
+  const machineId = run.project(entry.project)?.machineId ?? '';
+  if (comesBack(machineId, entry.mark)) return null;
+  // An answered page: its answer is taken back, to change it and send it again.
+  if (entry.mark === 'answered' && entry.item.pageMenu !== null && inboxRestores(machineId).answers) return null;
   switch (entry.mark) {
     case 'approved':
       return InboxCopy.staysApproved;
@@ -280,7 +284,13 @@ export function restoreInInboxRun(key: string): void {
     return answers.length === 0 ? [] : [{ ...one, answers }];
   });
   change((next) => next.restore(key));
-  void restoreInboxItem(project, item, answerId).then((went) => {
+  const back =
+    mark === 'answered' && item.pageMenu !== null
+      ? changePageAnswer(project.machineId, item.pageMenu.id, false, (put) => {
+          if (put) change((next) => next.restoreFailed(key, mark));
+        })
+      : restoreInboxItem(project, item, answerId);
+  void back.then((went) => {
     if (went) broughtBack();
     else change((next) => next.restoreFailed(key, mark));
   });
@@ -290,4 +300,5 @@ onPageSent(({ pageId, state }) => {
   if (inboxRun() === null) return;
   if (state === 'onItsWay') change((run) => run.pageSent(pageId));
   else if (state === 'notSent') change((run) => run.pageNotSent(pageId));
+  else if (state === 'unchanged') change((run) => run.pageUnchanged(pageId));
 });

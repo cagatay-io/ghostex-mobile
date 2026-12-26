@@ -66,9 +66,10 @@ export default function RunFoot({
   // A done item, opened again to look at (CDXC:Inbox 2026-12-26 on `look`, inbox/run.ts).
   if (run.looking()) {
     const why = whyNotRestored(run, first);
+    const answered = first.mark === 'answered';
     return (
       <View style={styles.bar}>
-        <Text style={[styles.gone, { color: muted }]}>{why ?? InboxCopy.done}</Text>
+        <Text style={[styles.gone, { color: muted }]}>{why ?? (answered ? InboxCopy.answeredPage : InboxCopy.done)}</Text>
         <RunButton
           label={InboxCopy.back}
           grow={false}
@@ -77,7 +78,7 @@ export default function RunFoot({
         />
         {why === null ? (
           <RunButton
-            label={InboxCopy.restore}
+            label={answered ? InboxCopy.takeBack : InboxCopy.restore}
             primary
             grow={false}
             appearance={appearance}

@@ -92,7 +92,7 @@ function List({
         {restores ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${InboxCopy.restore} ${title}`}
+            accessibilityLabel={`${entry.mark === 'answered' ? InboxCopy.takeBack : InboxCopy.restore} ${title}`}
             hitSlop={6}
             onPress={() => restoreInInboxRun(entry.key)}
             style={(press) => [
