@@ -12,7 +12,7 @@ import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { InboxCopy } from '../../copy';
 import type { InboxAnswer, InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
-import { undoInInboxRun } from '../../inbox/runStore';
+import { changeInboxRun, restoreInInboxRun, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
 import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance } from '../../theme/useAppearance';
@@ -61,6 +61,31 @@ export default function RunFoot({
   const only = step.entries.length === 1 ? first.item : null;
   const undo = <RunUndo run={run} masked={masked} />;
 
+  // A done item, opened again to look at (CDXC:Inbox 2026-12-26 on `look`, inbox/run.ts).
+  if (run.looking()) {
+    const why = whyNotRestored(run, first);
+    return (
+      <View style={styles.bar}>
+        <Text style={[styles.gone, { color: muted }]}>{why ?? InboxCopy.done}</Text>
+        <RunButton
+          label={InboxCopy.back}
+          grow={false}
+          appearance={appearance}
+          onPress={() => changeInboxRun((one) => one.lookBack())}
+        />
+        {why === null ? (
+          <RunButton
+            label={InboxCopy.restore}
+            primary
+            grow={false}
+            appearance={appearance}
+            testID="inbox-run-restore"
+            onPress={() => restoreInInboxRun(first.key)}
+          />
+        ) : null}
+      </View>
+    );
+  }
   if (run.answeredElsewhere()) {
     return (
       <>
@@ -249,25 +274,28 @@ export default function RunFoot({
   );
 }
 
-/** The last thing done, for as long as it can be taken back. */
+/** The last thing done, with Undo while it can be taken back. */
 export function RunUndo({ run, masked }: { run: InboxRun; masked: (text: string) => string }) {
   const appearance = useAppearance();
-  if (run.undoable === null) return null;
+  const last = run.lastDone;
+  if (last === null) return null;
   return (
     <View style={styles.undo}>
       <Glyph name="check" size={15} color={appearance.muted} />
       <Text numberOfLines={1} style={[styles.undoWords, { color: appearance.muted }]}>
-        {masked(run.undoable.words)}
+        {masked(last.words)}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        testID="inbox-run-undo"
-        hitSlop={6}
-        onPress={undoInInboxRun}
-        style={({ pressed }) => [styles.undoButton, pressed && { backgroundColor: appearance.neutralFill }]}
-      >
-        <Text style={[styles.undoLabel, { color: appearance.foreground }]}>{InboxCopy.undo}</Text>
-      </Pressable>
+      {last.over ? null : (
+        <Pressable
+          accessibilityRole="button"
+          testID="inbox-run-undo"
+          hitSlop={6}
+          onPress={undoInInboxRun}
+          style={({ pressed }) => [styles.undoButton, pressed && { backgroundColor: appearance.neutralFill }]}
+        >
+          <Text style={[styles.undoLabel, { color: appearance.foreground }]}>{InboxCopy.undo}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

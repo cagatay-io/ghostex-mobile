@@ -213,7 +213,7 @@ function CatchUpBody({
   const [bodyY, setBodyY] = useState(0);
   const [deckY, setDeckY] = useState(0);
   const phase = str(value, 'phase');
-  const undo = obj(value.undo);
+  const done = obj(value.done);
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? obj(value.ask) : null;
   const url = str(obj(obj(item?.open)?.page), 'url');
   const key = str(item, 'seq') || str(item, 'key') || phase;
@@ -270,9 +270,9 @@ function CatchUpBody({
             </ScrollView>
           )}
         </View>
-        {undo !== null ? (
+        {done !== null ? (
           <View style={styles.sides}>
-            <Undo undo={undo} dispatch={dispatch} />
+            <LastDone done={done} dispatch={dispatch} />
           </View>
         ) : null}
       </View>
@@ -822,17 +822,19 @@ function Done({ title, chips }: { title: string; chips: unknown[] }) {
   );
 }
 
-function Undo({ undo, dispatch }: { undo: JsonRecord; dispatch: Dispatch }) {
+/** What was done last, with Undo while it can be taken back: it stays as long as the run is open (CDXC:Coordinators
+ * 2026-12-26 in gx-chat-core `inbox_catch_up/steps.rs`). */
+function LastDone({ done, dispatch }: { done: JsonRecord; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const command = obj(undo.command);
+  const command = obj(done.undo);
   return (
     <View style={styles.undo}>
       <Glyph name="check" size={13} color={P.cardMuted} />
       <Text style={styles.undoText} numberOfLines={1}>
-        {str(undo, 'label')}
+        {[str(done, 'what'), str(done, 'title')].filter((part) => part.length > 0).join(': ')}
       </Text>
-      <TextButton label="Undo" onPress={() => command !== null && dispatch(command as never)} />
+      {command !== null ? <TextButton label="Undo" onPress={() => dispatch(command as never)} /> : null}
     </View>
   );
 }
