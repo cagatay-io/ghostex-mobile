@@ -390,6 +390,9 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
     const recommended = isTrue(answer, 'recommended');
     const busy = isTrue(answer, 'busy');
     const command = obj(answer.command);
+    // Always an icon, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
+    const queues = isTrue(answer, 'queues');
+    const press = queues ? guard.tapThrough : guard.press;
     return (
       <Pressable
         key={index}
@@ -397,18 +400,23 @@ function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispa
         accessibilityRole="button"
         accessibilityLabel={recommended ? `${label}, Recommended` : label}
         disabled={busy}
-        onPress={guard.press(() => command !== null && dispatch(command as never))}
+        onPress={press(() => command !== null && dispatch(command as never))}
         style={({ pressed }) => [
           styles.answer,
           beside && styles.beside,
+          queues && styles.queueAnswer,
           { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill, opacity: busy ? 0.5 : 1 },
         ]}
       >
-        <View style={styles.answerWords}>
-          <Text style={styles.answerLabel}>{label}</Text>
-          {description.length > 0 ? <Text style={styles.answerHint}>{description}</Text> : null}
-          {recommended && beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
-        </View>
+        {queues ? (
+          <Glyph name="playlist-add" size={20} color={P.foreground} />
+        ) : (
+          <View style={styles.answerWords}>
+            <Text style={styles.answerLabel}>{label}</Text>
+            {description.length > 0 ? <Text style={styles.answerHint}>{description}</Text> : null}
+            {recommended && beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
+          </View>
+        )}
         {recommended && !beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
       </Pressable>
     );
@@ -951,6 +959,7 @@ const useStyles = themedStyles((P) => ({
     paddingVertical: 10,
     borderRadius: 10,
   },
+  queueAnswer: { justifyContent: 'center' },
   answerWords: { flex: 1, minWidth: 0 },
   answerLabel: { fontSize: PROSE_SIZE, fontWeight: '500', color: P.foreground },
   answerHint: { fontSize: 12, lineHeight: 17, color: P.cardMuted },

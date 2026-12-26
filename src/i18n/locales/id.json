@@ -4062,6 +4062,10 @@
  "Save time": "Hemat waktu",
  "Risk": "Risiko",
  "Save usage": "Hemat pemakaian",
+ "Queue it": "Antrekan",
+ "Take back": "Tarik kembali",
+ "Queued": "Dalam antrean",
+ "They go out as one message about a minute after the last one, once the agent isn't busy.": "Semuanya dikirim sebagai satu pesan sekitar satu menit setelah yang terakhir, saat agen tidak sibuk.",
  "Do it": "Lakukan",
  "Remove {name} from all your computers?": "Hapus {name} dari semua komputer Anda?",
  "It can use none of them until you approve it again.": "Ponsel itu tidak dapat memakai satu pun sampai Anda menyetujuinya lagi.",
@@ -4079,5 +4083,9 @@
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} memakai Ghostex versi lama, jadi keduanya menampilkan kata. Perbarui Ghostex di sana untuk mendapat PIN.",
  "PIN hidden in Broadcast mode": "PIN disembunyikan dalam mode Broadcast",
  "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "Buka Ghostex di salah satu komputer Anda. Ghostex bertanya di sana, dengan PIN yang juga tampil di ponsel ini.",
- "Open Ghostex on one of your computers to see the PIN.": "Buka Ghostex di salah satu komputer Anda untuk melihat PIN."
+ "Open Ghostex on one of your computers to see the PIN.": "Buka Ghostex di salah satu komputer Anda untuk melihat PIN.",
+ "Queue All": "Antrekan semua",
+ "Dismiss All": "Abaikan semua",
+ "Why not? The next agent that finds this reads it…": "Mengapa tidak? Agen berikutnya yang menemukan ini akan membacanya…",
+ "1 suggestion was not queued": "1 saran tidak diantrekan"
 }
