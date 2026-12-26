@@ -30,7 +30,7 @@ export type AgentPageId = `agent-${NativeModeFamily}`;
 
 export type SettingsPageId =
   | 'updates'
-  | 'experience'
+  | 'general'
   | 'theme'
   | 'sessionsList'
   | 'chat'
@@ -57,7 +57,6 @@ export type SettingsPageId =
   | 'advanced'
   | 'about'
   | 'demo'
-  | 'experienceParts'
   | 'markedHandovers'
   | 'terminalButtons'
   | 'waitingMusicSong'
@@ -88,10 +87,7 @@ const AGENT_PAGES = Object.fromEntries(
 export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; description: string; badge?: string }>> =
   localized({
     updates: { title: 'Updates', description: 'The app, the update it runs, and what is waiting.' },
-    experience: {
-      title: 'Experience',
-      description: 'Pick how much the chat box, chat and sidebar show.',
-    },
+    general: { title: 'General', description: "The app's language, and Gx Air." },
     theme: { title: 'Themes', description: 'Looks, subtle colours, fine-tune roles, and copying from a computer.' },
     sessionsList: {
       title: 'Sessions',
@@ -146,8 +142,7 @@ export const SETTINGS_PAGES: Readonly<Record<SettingsPageId, { title: string; de
     about: { title: 'About', description: 'Usage analytics, starring Ghostex, and licences.' },
     demo: { title: DemoCopy.settingsTitle, description: DemoCopy.settingsDescription },
     licences: { title: LicencesCopy.pageTitle, description: LicencesCopy.pageDescription },
-    // Opened from Settings › Experience, Chat, Terminal and Voice Agent, not listed on the Settings home.
-    experienceParts: { title: 'Change one part', description: 'Each part follows Experience until you change it here.' },
+    // Opened from Settings › Chat, Terminal and Voice Agent, not listed on the Settings home.
     markedHandovers: { title: 'Marked handovers', description: 'How the chat draws the sections an agent marks.' },
     terminalButtons: {
       title: 'Buttons in the terminal',
@@ -194,7 +189,7 @@ export type SettingsSide = 'phone' | 'computer';
 /** The Settings home's lists: one card per group of pages. */
 export const SETTINGS_PAGE_GROUPS: Readonly<Record<SettingsSide, readonly (readonly SettingsPageId[])[]>> = {
   phone: [
-    ['experience', 'theme', 'sessionsList', 'chat'],
+    ['general', 'theme', 'sessionsList', 'chat'],
     ['terminal', 'keyboard', ...(VOICE_SUPPORTED ? (['phoneDictation', 'phoneVoiceAgent'] as const) : [])],
     ['notifications', 'broadcast'],
     [
@@ -240,7 +235,7 @@ export function settingsPageUsesComputer(page: SettingsPageId): boolean {
 }
 
 export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, SettingsIconName>>> = {
-  experience: 'sparkles',
+  general: 'settings',
   theme: 'palette',
   sessionsList: 'layout-sidebar',
   chat: 'message-circle',

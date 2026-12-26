@@ -46,6 +46,7 @@ import { clearDialBackoff } from '../remote/dialBackoff';
 import { beginLinkTransfer } from '../remote/linkActivity';
 import { dismissUntouchedDraft } from '../chat/native/untouchedDrafts';
 import { isShellWarningTitle } from '../sessions/sessionSearch';
+import { onlyChatView } from '../sessions/agentsInTerminalSwitch';
 
 const tabOpenRequests = new Map<string, Promise<unknown>>();
 /** Scrollback rows each warm native entry was opened with (the setting applies to new terminals only). */
@@ -438,7 +439,8 @@ type TerminalState = {
   clearFontSizeOverrides: () => void;
   /**
    * Effective view for one tab: its explicit choice when it has one,
-   * otherwise the global Default Agent View setting.
+   * otherwise the global Default Agent View setting. Always the chat for a Native chat of a
+   * computer that hides agents in the terminal (`onlyChatView`).
    */
   chatModeArmed: (sessionKey: string) => boolean;
   /** Pin one tab to an explicit chat or terminal view. */
@@ -1048,6 +1050,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => {
     },
 
     chatModeArmed: (sessionKey) => {
+      if (onlyChatView(sessionKey)) return true;
       const explicit = get().sessionViewModeBySessionKey[sessionKey];
       const mode = explicit ?? useSettingsStore.getState().settings.preferredAgentInterface;
       return mode === 'chat';

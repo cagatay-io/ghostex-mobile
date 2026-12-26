@@ -63,7 +63,7 @@ import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { compactionPlace } from '../../screens/settings/compactionPlace';
-import { offersSwitchToTerminalBased } from '../../settings/experience';
+import { agentsInTerminalShownFor, useAgentsInTerminalShown } from '../../sessions/agentsInTerminalSwitch';
 import type { AirDetailsProps } from '../../gxAir/AirDetails';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
@@ -538,6 +538,7 @@ export default function NativeChatScreen({
    * SEE-ALSO: apps/desktop/src/app/session_chat/drafts_and_attachments.rs (`ask_and_switch_non_cli_session_to_terminal`), server/src/acp/host_mode_switching.rs (`switchingHostMode`).
    */
   const [switchToTerminalAsked, setSwitchToTerminalAsked] = useState(false);
+  const terminalBasedShown = useAgentsInTerminalShown(machine.id);
   // This phone's own switch request is out.
   const [ownTerminalSwitch, setOwnTerminalSwitch] = useState(false);
   // gxserver's flag: any switch of this session, whoever asked (another device, the computer's bulk Turn on Native mode).
@@ -570,11 +571,11 @@ export default function NativeChatScreen({
 
   const openSwitchToTerminal = useCallback(() => {
     if (switchingHostMode) return;
-    // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
-    if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
+    // A computer that hides agents in the terminal offers no switch; the core already drops its rows.
+    if (!agentsInTerminalShownFor(machine.id)) return;
     if (Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
     else setSwitchToTerminalAsked(true);
-  }, [switchingHostMode]);
+  }, [machine.id, switchingHostMode]);
 
   const confirmSwitchToTerminal = useCallback(() => {
     setSwitchToTerminalAsked(false);
@@ -1173,6 +1174,7 @@ export default function NativeChatScreen({
                 />
                 <SwitchToNativeSheet
                   offer={switchToNativeOffer}
+                  terminalBasedShown={terminalBasedShown}
                   working={document?.working === true}
                   busy={switchToNativeBusy}
                   onCancel={() => setSwitchToNativeOffer(null)}

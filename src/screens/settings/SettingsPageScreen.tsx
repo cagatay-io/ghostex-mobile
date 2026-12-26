@@ -27,7 +27,6 @@ import MacPermissionsPage from './MacPermissionsPage';
 import LicencesPage from './LicencesPage';
 import AboutPage from './AboutPage';
 import BroadcastPage from './BroadcastPage';
-import ExperiencePartsPage from './ExperiencePartsPage';
 import MarkedHandoversPage from './MarkedHandoversPage';
 import TerminalButtonsPage from './TerminalButtonsPage';
 import WaitingMusicSongPage from './WaitingMusicSongPage';
@@ -42,7 +41,7 @@ import TerminalPage from './TerminalPage';
 import { SettingsPageBoundary } from './SectionBoundary';
 import TerminalPalettePage from './TerminalPalettePage';
 import ThemePage from './ThemePage';
-import ExperiencePage from './ExperiencePage';
+import GeneralPage from './GeneralPage';
 import UpdatesPage from './UpdatesPage';
 import DictationPage from './DictationPage';
 import PhoneDictationPage from './PhoneDictationPage';
@@ -96,8 +95,8 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
   switch (page) {
     case 'updates':
       return <UpdatesPage />;
-    case 'experience':
-      return <ExperiencePage />;
+    case 'general':
+      return <GeneralPage />;
     case 'theme':
       return <ThemePage />;
     case 'sessionsList':
@@ -146,8 +145,6 @@ function SettingsPageBody({ page }: { page: SettingsPageId }) {
       return <AboutPage />;
     case 'broadcast':
       return <BroadcastPage />;
-    case 'experienceParts':
-      return <ExperiencePartsPage />;
     case 'markedHandovers':
       return <MarkedHandoversPage />;
     case 'terminalButtons':

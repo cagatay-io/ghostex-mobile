@@ -56,6 +56,7 @@ import {
   prefetchCoordinatorPlaybook,
 } from '../../../coordinators/coordinatorCache';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
+import { useOnlyChatView } from '../../../sessions/agentsInTerminalSwitch';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
 import {
   COMPOSER_CONTROLS,
@@ -693,6 +694,9 @@ export function NativeComposer({
 
   // ---- the toolbar's overflow fit, measured like desktop's `composer_measurement` ----------------
 
+  // The core says "not Native" until it has read the chat, which showed Terminal View for a moment on a computer that hides
+  // it (CDXC:Experience 2026-12-27 in src/sessions/agentsInTerminalSwitch.ts). The phone's sessions list knows from the start.
+  const onlyChat = useOnlyChatView(chat.machine === null ? null : attachSessionKey(chat.machine.id, sessionId));
   const available = useCallback(
     (id: ComposerActionId): boolean => {
       if (document === null) return false;
@@ -700,10 +704,10 @@ export function NativeComposer({
       if (id === 'dictate') return dictation.available;
       const gate = document.composerActions?.[id];
       if (gate === false) return false;
-      if (id === 'terminal') return serves('terminalView');
+      if (id === 'terminal') return !onlyChat && serves('terminalView');
       return true;
     },
-    [dictation.available, document, serves],
+    [dictation.available, document, onlyChat, serves],
   );
   /*
    * CDXC:SessionChat 2026-11-12 DECISION:

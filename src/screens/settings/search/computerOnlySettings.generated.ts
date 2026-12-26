@@ -251,6 +251,7 @@ export const COMPUTER_ONLY_SETTINGS: readonly ComputerOnlySetting[] = [
   {"key":"workspaceAgentInstructions","title":"Agent instructions","page":"Workspaces","tab":"workspaces","words":[]},
   {"key":"workspaceClaudeAccount","title":"Claude accounts","page":"Workspaces","tab":"workspaces","words":[]},
   {"key":"workspaceClaudeConnectors","title":"claude.ai connectors","page":"Workspaces","tab":"workspaces","words":[]},
+  {"key":"workspaceCodexAccount","title":"Codex accounts","page":"Workspaces","tab":"workspaces","words":[]},
   {"key":"workspaceShowSpaces","title":"Show another workspace's Spaces","page":"Workspaces","tab":"workspaces","words":[]},
   {"key":"workspaceBrowserSignins","title":"Browser sign-ins","page":"Workspaces","tab":"workspaces","words":[]},
   {"key":"workspaceSitePermissions","title":"Site permissions","page":"Workspaces","tab":"workspaces","words":[]},

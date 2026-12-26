@@ -14,7 +14,7 @@
  * and timers answer later, each as a burst of its own. Bursts never interleave.
  */
 
-import { composerRowSettings } from '../../settings/experience';
+import { composerRowSettings } from '../composerRowSettings';
 import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native';
 
 import {
@@ -105,6 +105,7 @@ import {
 import { forgetRecording, requestEnded, wordsAsked, wordsAwaited } from '../../voice/dictation';
 import { readAloudSetAuto, readAloudSpeak, readAloudStopSpeaking, registerReadAloudChat } from '../../voice/readAloud';
 import { chatStatusLineOnFor, subscribeChatStatusLine } from '../statusLineSwitch';
+import { subscribeAgentsInTerminal } from '../../sessions/agentsInTerminalSwitch';
 import { chatHostsBlockReason, flushAllStrictly, noteAutoReloadEdit } from '../../updates/autoApplyGuard';
 
 /**
@@ -368,6 +369,7 @@ export class RustChatHost {
   private unsubscribeToolCards: (() => void) | null = null;
   private unsubscribeQueuePreference: (() => void) | null = null;
   private unsubscribeStatusLine: (() => void) | null = null;
+  private unsubscribeAgentsInTerminal: (() => void) | null = null;
   private unsubscribeBroadcastMode: (() => void) | null = null;
   private unsubscribeKnownValues: (() => void) | null = null;
   private unsubscribeMaskGeneration: (() => void) | null = null;
@@ -517,17 +519,17 @@ export class RustChatHost {
     // Tool call lines is a phone setting: the boot read carries it in (`boot.ts`), and a change
     // while the chat is open goes in here (gx-chat-core `tool_card.rs`). Default to Detailed view
     // rides along: the level a chat with no level of its own opens in.
-    // Settings › Experience's chat box switches and this phone's own Quiet View go in the same way
-    // (src/settings/experience.ts, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
+    // The chat box row's switches and this phone's own Quiet View go in the same way
+    // (`composerRowSettings.ts`, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
     const wantsCards = (settings: { chatToolCallLines: boolean }) => settings.chatToolCallLines;
     let toolCards = wantsCards(useSettingsStore.getState().settings);
     let detailedDefault = useSettingsStore.getState().settings.sessionChatDetailedView;
-    let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings));
+    let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings, machineId));
     let quietView = useSettingsStore.getState().settings.chatQuietView;
     this.unsubscribeToolCards = useSettingsStore.subscribe((store) => {
       const next = wantsCards(store.settings);
       const nextDetailed = store.settings.sessionChatDetailedView;
-      const nextRow = JSON.stringify(composerRowSettings(store.settings));
+      const nextRow = JSON.stringify(composerRowSettings(store.settings, machineId));
       const nextQuiet = store.settings.chatQuietView;
       if (
         next === toolCards &&
@@ -550,7 +552,7 @@ export class RustChatHost {
           title: this.title,
           toolCards: next,
           detailedDefault: nextDetailed,
-          composerRow: composerRowSettings(store.settings),
+          composerRow: composerRowSettings(store.settings, machineId),
           ...(nextQuiet === null ? {} : { quietView: nextQuiet }),
         },
       });
@@ -576,6 +578,19 @@ export class RustChatHost {
       this.enqueue({
         type: 'settingsChanged',
         settings: { hideAccountEmails: broadcastMode, screenshotMode: broadcastMode, title: this.title, statusLine },
+      });
+    });
+    // The computer's answer about agents in the terminal (`sessions/agentsInTerminalSwitch.ts`), in the same way.
+    this.unsubscribeAgentsInTerminal = subscribeAgentsInTerminal(machineId, () => {
+      const broadcastMode = isBroadcastModeOn();
+      this.enqueue({
+        type: 'settingsChanged',
+        settings: {
+          hideAccountEmails: broadcastMode,
+          screenshotMode: broadcastMode,
+          title: this.title,
+          composerRow: composerRowSettings(useSettingsStore.getState().settings, machineId),
+        },
       });
     });
     // CDXC:ScreenshotMode 2026-12-16 WHY: Push synced Broadcast mode flips live into open chat cores so transcripts update without reopening.
@@ -698,6 +713,8 @@ export class RustChatHost {
     this.unsubscribeQueuePreference = null;
     this.unsubscribeStatusLine?.();
     this.unsubscribeStatusLine = null;
+    this.unsubscribeAgentsInTerminal?.();
+    this.unsubscribeAgentsInTerminal = null;
     this.unsubscribeBroadcastMode?.();
     this.unsubscribeBroadcastMode = null;
     this.unsubscribeKnownValues?.();
@@ -1659,6 +1676,10 @@ export class RustChatHost {
         // Whether this computer has its Chat Status Line on: the boot read is this phone's storage,
         // so the computer's answer joins it here (`statusLineSwitch.ts`).
         read.chatSettings.statusLine = chatStatusLineOnFor(this.target.machine.id);
+        read.chatSettings.composerRow = composerRowSettings(
+          useSettingsStore.getState().settings,
+          this.target.machine.id,
+        );
         this.composer.init(read, this.target.sessionId, leftPictures.get(this.retainedKey));
         answers.push({ type: 'composerBootRead', read });
         this.draftRead = true;
