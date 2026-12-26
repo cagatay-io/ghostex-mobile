@@ -22,8 +22,7 @@ import {
 } from 'react-native';
 import { FlatList as GestureFlatList } from 'react-native-gesture-handler';
 
-import Animated, { FadeIn } from 'react-native-reanimated';
-
+import { FadeInView } from '../../../components/common/FadeInView';
 import { NestedVerticalScroll, useHorizontalSwipeGesture } from '../../../components/common/HorizontalSwipe';
 
 import { NO_BAR_INSETS } from '../../../components/common/verticalBar/layout';
@@ -192,6 +191,9 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
           document.finalIds,
           document.answeredPages,
           document.answersBelow,
+          document.pageAnsweredAt,
+          document.pageAnswer,
+          document.pageSentAt,
           document.withdrawnPages,
           document.pageOpenQuestions,
           document.laterQuestions,
@@ -667,15 +669,15 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
     const question = questionRetry.current;
     questionRetry.current = false;
     listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
-    setTimeout(
-      () =>
-        listRef.current?.scrollToIndex(
-          question
-            ? { index: info.index, viewPosition: 0, animated: false }
-            : { index: info.index, viewPosition: 0.5, animated: true },
-        ),
-      120,
-    );
+    setTimeout(() => {
+      // The transcript can get shorter in this wait, and scrollToIndex throws past its last row.
+      if (info.index >= dataRef.current.length) return;
+      listRef.current?.scrollToIndex(
+        question
+          ? { index: info.index, viewPosition: 0, animated: false }
+          : { index: info.index, viewPosition: 0.5, animated: true },
+      );
+    }, 120);
   }, []);
 
   let body: ReactNode;
@@ -911,10 +913,11 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
   if (quiet?.hidden === true) return null;
   const bottom = quiet?.bottom ?? rowGap;
   return (
-    <Animated.View
+    <FadeInView
       ref={newest?.ref}
       onLayout={newest?.onLayout}
-      entering={fadeIn ? FadeIn.duration(REPLY_FADE_MS) : undefined}
+      fade={fadeIn}
+      duration={REPLY_FADE_MS}
       style={[styles.rowOuter, first && styles.rowFirst]}
     >
       <View
@@ -929,7 +932,7 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
           )}
         </RowFindContext.Provider>
       </View>
-    </Animated.View>
+    </FadeInView>
   );
 });
 

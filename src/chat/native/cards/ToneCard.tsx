@@ -12,6 +12,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View, type LayoutChange
 import { Glyph, type GlyphName } from './icons';
 import { ApprovalSpansText, hasApprovalSpans } from './ApprovalText';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { GhostexUiScale } from '../../../theme/palette';
 
 /** `packages/gx-chat-core/visual/notice-tone.json`. */
 const TONES: Record<string, { icon: GlyphName; dark: string | null; light: string | null }> = {
@@ -154,7 +155,7 @@ export function ToneCard({
     </>
   );
   return (
-    <View style={[styles.card, pinFooter === true && styles.cardPinned, { backgroundColor: P.cardPanel }]}>
+    <View style={[styles.card, pinFooter === true && styles.cardPinned, { backgroundColor: P.panel }]}>
       {onPressHeader === undefined ? (
         <View style={styles.header}>{headerContent}</View>
       ) : (
@@ -321,9 +322,7 @@ export function isShellTool(tool: string): boolean {
 
 const useStyles = themedStyles((P) => ({
   card: {
-    borderWidth: 1,
-    borderColor: P.inputBorder,
-    borderRadius: SHELL.radius,
+    borderRadius: GhostexUiScale.chat,
     overflow: 'hidden',
   },
   header: {

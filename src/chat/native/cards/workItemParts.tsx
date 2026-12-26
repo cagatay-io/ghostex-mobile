@@ -17,6 +17,7 @@
  * into "Choose an answer", which opens them one per line under it.
  */
 
+import { pageRow, usePageRows, type PageRowLocal } from './pageRowMenu';
 import { plural } from '../../../plural';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Clipboard from 'expo-clipboard';
@@ -200,7 +201,13 @@ function replyLabel(replied: string): string {
 }
 
 /** Opens a work item's Reply sheet in `owner`'s chat, which keeps its draft for the chat (`replyDrafts.ts`). */
-export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope: ReplyDraftScope | null): void {
+export function openWorkReply(
+  reply: JsonRecord,
+  owner: ReplyOwner | null,
+  scope: ReplyDraftScope | null,
+  /** For a secret request: whether the words hold what is typed in its private field. */
+  holdsTyped?: (words: string) => boolean,
+): void {
   const name = str(reply, 'name');
   const realName = str(reply, 'realName') || name;
   const to = str(reply, 'realTo') || str(reply, 'to');
@@ -221,6 +228,8 @@ export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope
       ...(typeof reply.page === 'string' && reply.page.length > 0 ? { page: reply.page } : {}),
       ...(obj(reply.send) !== null ? { send: obj(reply.send) ?? undefined, key: str(reply, 'key') } : {}),
       ...(pill !== undefined ? { pill } : {}),
+      ...(isTrue(reply, 'sendOnly') ? { sendOnly: true } : {}),
+      ...(str(reply, 'refuseKeys').length > 0 ? { refuseKeys: str(reply, 'refuseKeys'), holdsTyped } : {}),
       scope,
       arrow: true,
     },
@@ -229,12 +238,12 @@ export function openWorkReply(reply: JsonRecord, owner: ReplyOwner | null, scope
 }
 
 /**
- * Whether a row's `dismissLabel` clears something that asks nothing (Seen on a page, Not needed on
- * a to-do, All seen on a group of pages), as against a question's Dismiss: it takes the check
- * (desktop native_chat/work_actions.rs `is_clear_label`).
+ * Whether a row's `dismissLabel` marks something that asks nothing as seen (Seen on a page, All seen
+ * on a group of pages), as against Dismiss: it takes the check (desktop native_chat/work_actions.rs
+ * `is_clear_label`).
  */
 export function isClearLabel(label: string): boolean {
-  return label === 'Seen' || label === 'Not needed' || label === 'All seen';
+  return label === 'Seen' || label === 'All seen';
 }
 
 /**
@@ -1107,165 +1116,129 @@ export function WorkAnswerLine({
   );
 }
 
-/** One row of an item's menu. */
+/** One row of an item's menu, or a heading over the rows after it. */
 export type WorkMenuRow = {
   label: string;
-  icon: GlyphName;
+  heading?: true;
+  icon?: GlyphName;
   command?: JsonRecord;
-  /** Target for the chat's ReplySheet (Ask for changes… on a Live page row). */
+  /** Target for the chat's ReplySheet (Reply… and Ask for changes…). */
   replyTarget?: JsonRecord;
   snooze?: JsonRecord[];
-  /** Words a pick copies to the clipboard (Copy as Markdown). */
+  /** A line between the rows. */
+  separator?: true;
+  /** The rows this one opens in place (More of a page's menu). */
+  rows?: WorkMenuRow[];
+  /** What the app itself runs (Share link, Import answers). */
+  local?: PageRowLocal;
+  /** Words a pick copies to the clipboard (Copy reference). */
   copy?: string;
   destructive?: boolean;
+  /** Changes only what the open card shows (For agents). */
+  run?: () => void;
+  checked?: boolean;
   /** A quiet line under the label saying what the pick does (the Inbox header's Clear Inbox). */
   hint?: string;
 };
 
-/** "Answers: A, B (recommended: A)" for a question's choices, "" for none. */
-function answersLine(choices: JsonRecord[]): string {
-  const labelOf = (choice: JsonRecord) => str(choice, 'realLabel') || str(choice, 'label');
-  const labels = choices.map(labelOf).filter((label) => label.length > 0);
-  if (labels.length === 0) return '';
-  const recommended = choices.filter((choice) => isTrue(choice, 'recommended')).map(labelOf);
-  return `Answers: ${labels.join(', ')}${recommended.length > 0 ? ` (recommended: ${recommended.join(', ')})` : ''}`;
+/** The rows a picked action draws and runs, by the row's own fields; none when it has nothing for it. */
+function menuAction(action: string, label: string, row: JsonRecord): WorkMenuRow[] {
+  const run = (icon: GlyphName, value: unknown): WorkMenuRow[] => {
+    const command = obj(value);
+    return command === null ? [] : [{ label, icon, command }];
+  };
+  switch (action) {
+    case 'approve':
+      return run('check', obj(obj(row.review)?.approve)?.command);
+    case 'reply':
+    case 'askForChanges': {
+      const replyTarget = obj(row[action]);
+      return replyTarget === null
+        ? []
+        : [{ label, icon: action === 'reply' ? 'arrow-back-up' : 'edit', replyTarget }];
+    }
+    case 'markAnswered':
+      return run('circle-check', row.markAnswered);
+    case 'unsnooze':
+      return run('alarm-off', row.unsnooze);
+    case 'snooze': {
+      const snooze = arr(row.snooze)
+        .map(obj)
+        .filter((choice): choice is JsonRecord => choice !== null);
+      return snooze.length > 0 ? [{ label, icon: 'moon', snooze }] : [];
+    }
+    case 'seen':
+    case 'dismiss':
+      return run(isClearLabel(label) ? 'check' : 'x', row[action]);
+    case 'copyCommand': {
+      // While Broadcast mode masks `command`, the real text rides beside it in `copyCommand`.
+      const command = (str(row, 'copyCommand') || str(row, 'command')).trim();
+      const rows: WorkMenuRow[] = [{ label, icon: 'copy', copy: command }];
+      // CDXC:SessionChat 2026-11-27 DECISION: User, of a to-do's command chip that offered only Copy:
+      // "when i hover on this i dont see the button i can click to put it in terminal pls fix". The
+      // desktop shows Paste in terminal beside the chip on hover (`dock_command_chip`); the phone has no
+      // hover, so it sits here beside Copy command, the transcript's own Paste in terminal: typed into a
+      // terminal on the computer with Enter left to the user, never run (`ghostex run-in-terminal
+      // --paste`). One line only, as Paste takes; a `! ` before it is for the agent.
+      const pasted = command.startsWith('!') && command.slice(1).trim().length > 0 ? command.slice(1).trim() : command;
+      if (pasted.length > 0 && !/[\u0000-\u001f\u007f]/.test(pasted)) {
+        rows.push({
+          label: 'Paste in terminal',
+          icon: 'terminal-2',
+          command: { type: 'pasteInTerminal', command: pasted },
+        });
+      }
+      return rows;
+    }
+    case 'showInChat':
+      return run('message-share', row.showInChat);
+    case 'markUnread':
+      return run('circle-dot', row.markUnread);
+    case 'copyReference':
+      return [{ label, icon: 'hash', copy: str(row, 'reference') || str(row, 'mention') }];
+    default:
+      return [];
+  }
 }
 
 /**
- * What a dock row's Copy as Markdown copies, "" for a row that has none (desktop `row_markdown`,
- * native_chat/work_cards.rs): a work item ask's or a one-click question's title as a heading, its
- * detail and its answers line; a form's title and each question it still asks (`forms` is the
- * document's `questionForms`, the waiting tags `reply.tag`), each with its detail and answers; a
- * page's title (a link to it when its mention carries one) and the tags it still asks.
- *
- * CDXC:Coordinators 2026-11-13 DECISION:
- * User: a work item ask in the dock needs "Copy as Markdown" in its menu, copying its title and full
- * detail as Markdown plus its answers; form and page rows copy their title and each open question.
+ * An Inbox row's long-press menu, in every section and on its opened card: the rows and headings
+ * gx-chat-core put on it (`menu`, the main repo's packages/gx-chat-core/src/extras/inbox_menu.rs,
+ * which holds the user's decision), as the desktop's `row_menu` draws them. For agents shows its text on the card, so
+ * only an open one has it (`forAgents`).
  */
-export function rowMarkdown(row: JsonRecord, forms: { [id: string]: unknown } | undefined): string {
-  const join = (parts: string[]) =>
-    parts
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-      .join('\n\n');
-  const records = (value: unknown) =>
-    arr(value)
-      .map(obj)
-      .filter((entry): entry is JsonRecord => entry !== null);
-  const title = (str(row, 'realTitle') || str(row, 'title')).trim();
-  const reply = obj(row.reply);
-  const tags = reply !== null ? str(reply, 'tag') : '';
-  const kind = str(row, 'kind');
-  if (kind === 'ask' || kind === 'question') {
-    return join([`## ${title}`, str(row, 'realBody') || str(row, 'body'), answersLine(records(row.buttons))]);
-  }
-  if (kind !== 'form') return '';
-  if (isTrue(row, 'page')) {
-    // Its `titleLink` is `[Name](url) (Q12 to Q14)` (gx-chat-core `questions_mention`), or the name in
-    // quotes when the page has no address: the heading is the link, else the title.
-    const mention = str(row, 'realTitleLink') || str(row, 'titleLink');
-    const link = (tags.length > 0 ? mention.replace(/ \([^()]*\)$/u, '') : mention).trimEnd();
-    const heading = link.startsWith('[') && link.endsWith(')') ? link : title;
-    return join([`## ${heading}`, tags.length > 0 ? `Open questions: ${tags}` : '']);
-  }
-  const form = obj(forms?.[reply !== null ? str(reply, 'questions') : '']);
-  const waiting = tags.split(/\s+/).filter((tag) => tag.length > 0);
-  const parts = [`## ${title}`];
-  for (const question of records(form?.questions)) {
-    const tag = str(question, 'tag');
-    if (waiting.length > 0 && !waiting.includes(tag)) continue;
-    const name = (str(question, 'realTitle') || str(question, 'title')).trim();
-    parts.push(
-      join([
-        `### ${tag.length > 0 ? `${tag} ${name}` : name}`,
-        str(question, 'realDetail') || str(question, 'detail'),
-        answersLine(records(question.choices)),
-      ]),
-    );
-  }
-  return join(parts);
+export function workMenuRows(row: JsonRecord | null, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  return rowsOf(row?.menu, row ?? {}, forAgents);
 }
 
-/**
- * An item's menu rows from its actions (desktop `row_menu`): Show in chat, Mark as unread (a Recent
- * row's), Mark answered, Dismiss (or Mark as read), Snooze with its
- * lengths, Copy as Markdown when `markdown` has words (`rowMarkdown`), then Copy reference, which
- * copies the row's `reference` (its `mention` when an older computer sends none), and Reference in
- * chat, which puts the row's `mention` (the item, form or page) in the chat box (gx-chat-core
- * `transcript/item_references.rs`, CDXC:SessionChat 2026-11-25 there).
- */
-export function workMenuRows(
-  actions: JsonRecord | null,
-  mention: string,
-  composerText: string,
-  markdown = '',
-  reference = '',
-): WorkMenuRow[] {
-  if (actions === null) return [];
-  const rows: WorkMenuRow[] = [];
-  // A snoozed row's Unsnooze (gx-chat-core `dock_with`'s `snoozed`): back under Needs you now.
-  const unsnooze = obj(actions.unsnooze);
-  if (unsnooze !== null) rows.push({ label: 'Unsnooze', icon: 'alarm-off', command: unsnooze });
-  // A Needs you to-do's command (gx-chat-core `extras::needs_you`), as its chip copies it.
-  // While Broadcast mode masks `command`, the real text rides beside it in `copyCommand`.
-  const command = (str(actions, 'copyCommand') || str(actions, 'command')).trim();
-  if (command.length > 0) rows.push({ label: 'Copy command', icon: 'copy', copy: command });
-  // CDXC:SessionChat 2026-11-27 DECISION: User, of a to-do's command chip that offered only Copy:
-  // "when i hover on this i dont see the button i can click to put it in terminal pls fix". The
-  // desktop shows Paste in terminal beside the chip on hover (`dock_command_chip`); the phone has no
-  // hover, so it sits here beside Copy command, the transcript's own Paste in terminal: typed into a
-  // terminal on the computer with Enter left to the user, never run (`ghostex run-in-terminal
-  // --paste`). One line only, as Paste takes; a `! ` before it is for the agent.
-  const pasted = command.startsWith('!') && command.slice(1).trim().length > 0 ? command.slice(1).trim() : command;
-  if (pasted.length > 0 && !/[\u0000-\u001f\u007f]/.test(pasted)) {
-    rows.push({
-      label: 'Paste in terminal',
-      icon: 'terminal-2',
-      command: { type: 'pasteInTerminal', command: pasted },
-    });
-  }
-  const show = obj(actions.showInChat);
-  if (show !== null) rows.push({ label: 'Show in chat', icon: 'message-share', command: show });
-  // A Recent row's Mark as unread: back where it came from, unread (gx-chat-core
-  // extras/recent_answers.rs, CDXC:Coordinators 2026-12-08 DECISION there).
-  const markUnread = obj(actions.markUnread);
-  if (markUnread !== null) rows.push({ label: 'Mark as unread', icon: 'circle-dot', command: markUnread });
-  // Mark answered, beside Dismiss: one answered in the chat box closes by hand (gx-chat-core
-  // `questions::later::mark_answered`, CDXC:Coordinators 2026-11-16 DECISION).
-  const markAnswered = obj(actions.markAnswered);
-  if (markAnswered !== null) rows.push({ label: 'Mark answered', icon: 'circle-check', command: markAnswered });
-  const dismiss = obj(actions.dismiss);
-  // Dismiss on a question, or on a row that asks nothing what clears it: Seen on a page that only
-  // waits to be seen, Not needed on a to-do with only Done, All seen on a group of pages
-  // (gx-chat-core's `dismissLabel`, CDXC:Coordinators 2026-11-25 Q4918). None sends the agent
-  // anything; gxserver tells it with its next message (server/src/session_chat_dismissed.rs).
-  if (dismiss !== null) {
-    const label = str(actions, 'dismissLabel') || 'Dismiss';
-    rows.push({ label, icon: isClearLabel(label) ? 'check' : 'x', command: dismiss });
-  }
-  const snooze = arr(actions.snooze)
+function rowsOf(menu: unknown, row: JsonRecord, forAgents?: { shown: boolean; toggle: () => void }): WorkMenuRow[] {
+  const page = obj(row.pageMenu);
+  return arr(menu)
     .map(obj)
-    .filter((choice): choice is JsonRecord => choice !== null);
-  if (snooze.length > 0) rows.push({ label: 'Snooze', icon: 'moon', snooze });
-  const askForChanges = obj(actions.askForChanges);
-  if (askForChanges !== null) {
-    rows.push({ label: 'Ask for changes\u2026', icon: 'edit', replyTarget: askForChanges });
-  }
-  const withdraw = obj(actions.withdraw);
-  if (withdraw !== null) {
-    rows.push({ label: 'Withdraw page', icon: 'file-minus', command: withdraw });
-  }
-  if (markdown.length > 0) rows.push({ label: 'Copy as Markdown', icon: 'markdown', copy: markdown });
-  const copied = reference.length > 0 ? reference : mention;
-  if (copied.length > 0) rows.push({ label: 'Copy reference', icon: 'hash', copy: copied });
-  if (mention.length > 0) {
-    rows.push({
-      label: 'Reference in chat',
-      icon: 'quote',
-      command: { type: 'insertBoardReference', reference: mention, text: composerText },
+    .filter((entry): entry is JsonRecord => entry !== null)
+    .flatMap((entry): WorkMenuRow[] => {
+      const [label, action] = [str(entry, 'label'), str(entry, 'action')];
+      if (isTrue(entry, 'heading')) return [{ label, heading: true }];
+      if (isTrue(entry, 'separator')) return [{ label: '', separator: true }];
+      if (action === 'forAgents') {
+        return forAgents === undefined ? [] : [{ label, icon: 'robot', run: forAgents.toggle, checked: forAgents.shown }];
+      }
+      if (page === null) return menuAction(action, label, row);
+      if (action === 'more') return [{ label, icon: 'dots', rows: rowsOf(entry.rows, row) }];
+      const own = pageRow(action, page);
+      return own === null ? menuAction(action, label, row) : [{ label, ...own }];
     });
-  }
-  return rows;
+}
+
+/** The dock's actions in an opened Work card's menu, over the board's own rows (desktop `board_menu_entries`). */
+export function boardActionRows(actions: JsonRecord | null): WorkMenuRow[] {
+  if (actions === null) return [];
+  return [
+    ...menuAction('markAnswered', 'Mark answered', actions),
+    ...menuAction('snooze', 'Snooze', actions),
+    ...menuAction('dismiss', str(actions, 'dismissLabel') || 'Dismiss', actions),
+    ...menuAction('showInChat', 'Show in chat', actions),
+  ];
 }
 
 /** What a screen reader says for one of Snooze's rows. */
@@ -1296,13 +1269,17 @@ export function WorkMenuList({
   onPick: (command: JsonRecord) => void;
   /** Opens the chat's ReplySheet for a row carrying `replyTarget` (Ask for changes…). */
   onReplyTarget?: (target: JsonRecord) => void;
-  /** After a row that copies (`copy`) put its words on the clipboard: the sheet closes. */
+  /** After a row that copies (`copy`) or changes the card (`run`) did so: the sheet closes. */
   onCopied?: () => void;
   header?: ReactNode;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [snoozing, setSnoozing] = useState<JsonRecord[] | null>(null);
+  const pageRows = usePageRows();
+  /** The row whose own rows show in place of the menu's (More). */
+  const [inside, setInside] = useState<WorkMenuRow | null>(null);
+  const shown = (inside?.rows ?? rows).filter((row) => row.local?.run !== 'shareLink' || pageRows.shares);
   if (snoozing !== null) {
     return (
       <View>
@@ -1336,22 +1313,43 @@ export function WorkMenuList({
   }
   return (
     <View>
-      {header}
-      {rows.map((row) => (
+      {inside === null ? (
+        header
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => setInside(null)} style={styles.menuRow}>
+          <Glyph name="chevron-left" size={15} color={P.cardMuted} />
+          <Text style={[styles.menuText, { color: P.cardMuted }]}>{inside.label}</Text>
+        </Pressable>
+      )}
+      {shown.map((row, index) => row.separator === true ? (
+        <SnoozeLine key={`line:${index}`} />
+      ) : row.heading === true ? (
+        <Text key={`heading:${row.label}`} accessibilityRole="header" style={styles.menuHeading}>
+          {row.label}
+        </Text>
+      ) : (
         <Pressable
           key={row.label}
           accessibilityRole="button"
           onPress={() => {
             if (row.snooze !== undefined) setSnoozing(row.snooze);
+            else if (row.rows !== undefined) setInside(row);
+            else if (row.local !== undefined) {
+              pageRows.run(row.local);
+              onCopied?.();
+            }
             else if (row.replyTarget !== undefined) onReplyTarget?.(row.replyTarget);
             else if (row.copy !== undefined) {
               void Clipboard.setStringAsync(row.copy);
+              onCopied?.();
+            } else if (row.run !== undefined) {
+              row.run();
               onCopied?.();
             } else if (row.command) onPick(row.command);
           }}
           style={({ pressed }) => [styles.menuRow, pressed && styles.menuRowPressed]}
         >
-          <Glyph name={row.icon} size={15} color={P.cardMuted} />
+          {row.icon !== undefined ? <Glyph name={row.icon} size={15} color={P.cardMuted} /> : null}
           {row.hint !== undefined && row.hint.length > 0 ? (
             <View style={[styles.flex, styles.menuWords]}>
               <Text style={styles.menuText}>{row.label}</Text>
@@ -1360,7 +1358,8 @@ export function WorkMenuList({
           ) : (
             <Text style={[styles.menuText, styles.flex]}>{row.label}</Text>
           )}
-          {row.snooze !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
+          {row.snooze !== undefined || row.rows !== undefined ? <Glyph name="chevron-right" size={14} color={P.cardMuted} /> : null}
+          {row.checked === true ? <Glyph name="check" size={14} color={P.cardMuted} /> : null}
         </Pressable>
       ))}
     </View>
@@ -1460,6 +1459,7 @@ const useStyles = themedStyles((P) => ({
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 16 },
   menuRowPressed: { backgroundColor: P.neutralFillPressed },
   menuText: { color: P.foreground, fontSize: PROSE_SIZE + 1 },
+  menuHeading: { color: P.cardMuted, fontSize: PROSE_SIZE - 3, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 2 },
   menuWords: { paddingVertical: 8, gap: 2 },
   menuHint: { color: P.cardMuted, fontSize: PROSE_SIZE - 1, lineHeight: PROSE_SIZE + 4 },
   flex: { flex: 1 },

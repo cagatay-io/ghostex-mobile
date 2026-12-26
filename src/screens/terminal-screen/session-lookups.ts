@@ -12,7 +12,7 @@ import { claudeCloudTakesTask } from '../../contract/claudeCloud';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { useMachinesStore, type MachineRecord } from '../../machines/store';
-import { useTerminalStore, type TerminalTab } from '../../terminal/sessions';
+import { attachSessionKey, useTerminalStore, type TerminalTab } from '../../terminal/sessions';
 
 /** Which Agent Actions surface (if any) is on top of the terminal screen. */
 export type AgentOverlay =
@@ -43,19 +43,12 @@ export function terminalSkillRows(output: unknown): TerminalSkillRow[] {
 export const AGENT_OVERLAY_NONE: AgentOverlay = { kind: 'none' };
 
 /**
- * A finished Export Transcript run, as the result sheet needs it. The markdown
- * file lives on the machine, so everything here describes where it landed and
- * what a follow-up conversation on that same machine would be started from.
+ * A finished Export run, as the result sheet needs it. The markdown file lives
+ * on the machine.
  */
 export type ExportedTranscript = {
-  machine: MachineRecord;
-  projectId: string;
   /** Session the transcript came from — the sheet's subtitle. */
   sessionTitle: string;
-  /** Launcher agent id for the follow-up session ('' hides that choice). */
-  agentId: string;
-  /** Human name of that agent, for the follow-up row's description. */
-  agentLabel: string;
   /** Absolute path of the exported markdown file on the machine. */
   path: string;
 };
@@ -182,8 +175,25 @@ export function sessionOpensInChatView(sessionKey: string, session: GhostexSessi
  */
 export function sessionProjectIdFor(tab: TerminalTab | null, summary: GhostexMobileSummary | null | undefined): string {
   if (tab === null || tab.ghostexSessionId === undefined) return '';
+  const held = heldProjects.get(attachSessionKey(tab.machineId, tab.ghostexSessionId));
+  if (held !== undefined) return held;
   const session = summary?.sessions.find((entry) => entry.sessionId === tab.ghostexSessionId);
   return session?.projectId ?? tab.ghostexProjectId ?? '';
+}
+
+const heldProjects = new Map<string, string>();
+
+/**
+ * Shows a chat in `projectId`, whatever its computer lists, until the returned function is called.
+ *
+ * CDXC:Drafts 2026-12-26 WHY: while a new chat's move is not known yet, the list can already have it in its new project. The screen then closed the chat that holds the message and opened an empty one, and the message went to the closed one.
+ */
+export function holdSessionProject(machineId: string, sessionId: string, projectId: string): () => void {
+  const key = attachSessionKey(machineId, sessionId);
+  heldProjects.set(key, projectId);
+  return () => {
+    heldProjects.delete(key);
+  };
 }
 
 /**

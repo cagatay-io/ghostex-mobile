@@ -44,18 +44,50 @@ export const PAGE_SCRIPT = `(() => {
   // The page's Send and Archive hand their answers to the app, which keeps and posts them while the
   // sheet closes on the tap (pageAnswers.ts; \`handOff\` in server/src/visual_pages/theme.rs). Answers
   // larger than gxserver takes (1 MiB) stay with the page, which posts them and shows the refusal.
-  Object.defineProperty(window, '__ghostexHostSubmit', {
+  // \`__ghostexHostChange\` takes "Ask for changes" the same way (\`requestChanges\` there); its body
+  // may bring pictures the page had not saved yet, so it has room for a few.
+  const offer = (name, limit, take) =>
+    Object.defineProperty(window, name, {
+      value: (message) => {
+        try {
+          const parsed = JSON.parse(message);
+          if (!parsed || typeof parsed.body !== 'string' || new Blob([parsed.body]).size > limit) return false;
+          take({ path: String(parsed.path || ''), body: parsed.body, title: String(parsed.title || '') }, parsed);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+    });
+  // What was typed last goes along, for the page when the send is cancelled (Cancel in PageAnswersWaiting.tsx).
+  offer('__ghostexHostSubmit', 1024 * 1024, (sent) => {
+    let draft = null;
+    let editedAt = null;
+    try {
+      draft = ghostex.__pending();
+      editedAt = ghostex.__pendingAt();
+    } catch (_) {}
+    send({ type: 'submit', ...sent, draft, editedAt });
+  });
+  offer('__ghostexHostChange', 24 * 1024 * 1024, (sent, parsed) =>
+    send({ type: 'change', ...sent, changeId: String(parsed.changeId || ''), note: String(parsed.note || '') }),
+  );
+  // "Ask for changes" opens the app's own chat box under the page (PageChangeBox.tsx). The page says it
+  // was asked for and brings the reader's answers so far; it hears nothing of the box but its state.
+  Object.defineProperty(window, '__ghostexHostChangeBox', {
     value: (message) => {
       try {
         const parsed = JSON.parse(message);
-        if (!parsed || typeof parsed.body !== 'string' || new Blob([parsed.body]).size > 1024 * 1024) return false;
-        send({ type: 'submit', path: String(parsed.path || ''), body: parsed.body, title: String(parsed.title || '') });
+        if (!parsed || (parsed.type !== 'askChanges' && parsed.type !== 'askChangesAnswers') || message.length > 24 * 1024 * 1024) return false;
+        send({ type: parsed.type, path: String(parsed.path || ''), title: String(parsed.title || ''), toggle: parsed.toggle === true, answers: parsed.answers });
         return true;
       } catch (_) {
         return false;
       }
     },
   });
+  // A page that was set up before this ran hears that the app has a box (visual_pages/kit/setup.js).
+  window.dispatchEvent(new Event('ghostexHostChangeBox'));
   // The page's theme for the sheet's ⋯ menu (Dark, Light), which holds the page's switch
   // (\`window.__ghostexTheme\`, server/src/visual_pages/kit.rs): sent once the kit is up and again
   // whenever the page's theme changes. A page from an older gxserver has no such call and sends nothing.
@@ -207,10 +239,29 @@ export type PageMessage =
   | { type: 'liveVideo'; action: 'browser' | 'player'; url: string; id: number }
   /** The reader tapped picture `index` of `images` (image values the chat's viewer reads). */
   | { type: 'images'; images: ChatImage[]; index: number }
+  /** The page as it stands was painted ({@link PAINTED_SCRIPT}). */
+  | { type: 'painted' }
   /** The page asked to close (`window.close()`). */
   | { type: 'close' }
   /** The page handed over its answers (`__ghostexHostSubmit`): `body` is what it would post to `/answers`. */
-  | { type: 'submit'; path: string; body: string; title: string }
+  | {
+      type: 'submit';
+      path: string;
+      body: string;
+      title: string;
+      /** What it had not saved on its computer yet, and the time of its last edit. */
+      draft: Record<string, unknown> | null;
+      editedAt: number | null;
+    }
+  /** The page handed over a request for a change (`__ghostexHostChange`): `body` is what it would post to `/request-changes`. */
+  | { type: 'change'; path: string; body: string; title: string; changeId: string; note: string }
+  /**
+   * "Ask for changes" was pressed (`toggle`: with the page's own button, which also closes the box), or the reader's
+   * answers changed since; `answers` is what goes along with the request.
+   */
+  | { type: 'askChanges' | 'askChangesAnswers'; path: string; title: string; toggle: boolean; answers: unknown }
+  /** Whether the page has Ask for changes beside its Submit (`askMenuScript`, PageSheet.tsx). */
+  | { type: 'askPlace'; inBar: boolean }
   /** The page started sending its answers (`body` is what it posts to `/answers`). */
   | { type: 'sending'; body: string }
   /** gxserver refused the answers (anything but stored, already stored, or a 5xx). */
@@ -221,7 +272,7 @@ export type PageMessage =
   | { type: 'dictate'; action: PageDictateAction }
   /** A softened JPEG of the active theme artwork generated once in the WebView (`pageArtBackdrop.ts`). */
   | ({ type: 'blurredArt' } & BlurredArtwork)
-  /** The page's theme and whether the reader may switch it (the ⋯ menu's Dark and Light). */
+  /** The page's theme and whether the reader may switch it (the ⋯ menu's theme row). */
   | { type: 'theme'; theme: 'dark' | 'light'; switchable: boolean };
 
 /**
@@ -258,6 +309,14 @@ export const RELOAD_SCRIPT = `(() => {
 true;`;
 
 /**
+ * {@link RELOAD_SCRIPT} while the page still shows itself `answered` or not: one that has followed by
+ * itself stays, and one sent again from here says what came of it ("Nothing changed").
+ */
+export const reloadShowingScript = (answered: boolean): string =>
+  `if (!!(window.ghostex && ghostex.answered) === ${answered}) { ${RELOAD_SCRIPT} }
+true;`;
+
+/**
  * Sends again the answers a page was still sending when it reloaded (the link dropped and the page
  * moved to a new phone port, or Refresh): `body` is what the page posted to `/answers`. Answers the
  * first try already stored come back as already sent (409), which a page in the sheet counts as
@@ -277,6 +336,14 @@ export function resendScript(body: string): string {
   } catch (_) {}
 })();
 true;`;
+}
+
+/**
+ * What the page hears of the app's "Ask for changes" box: whether it is open, that its request went, or that the
+ * page shows its own (`ChangeBoxState` in apps/desktop/src/app/page_change_box.rs in the Ghostex repo).
+ */
+export function changeBoxScript(state: 'open' | 'cancelled' | 'asked' | 'unavailable'): string {
+  return `window.__ghostexKit&&window.__ghostexKit.changeBox&&window.__ghostexKit.changeBox('${state}');true;`;
 }
 
 /** Sets the page's theme from the sheet's ⋯ menu (`window.__ghostexTheme`, server/src/visual_pages/kit.rs). */
@@ -340,8 +407,33 @@ export function readPageMessage(payload: string): PageMessage | null {
       path: message.path,
       body: message.body,
       title: typeof message.title === 'string' ? message.title : '',
+      draft: record(message.draft),
+      editedAt: typeof message.editedAt === 'number' && Number.isFinite(message.editedAt) ? message.editedAt : null,
     };
   }
+  if (message.type === 'change') {
+    if (typeof message.path !== 'string' || typeof message.body !== 'string') return null;
+    if (typeof message.changeId !== 'string' || message.changeId.length === 0) return null;
+    return {
+      type: 'change',
+      path: message.path,
+      body: message.body,
+      title: typeof message.title === 'string' ? message.title : '',
+      changeId: message.changeId,
+      note: typeof message.note === 'string' ? message.note : '',
+    };
+  }
+  if (message.type === 'askChanges' || message.type === 'askChangesAnswers') {
+    if (typeof message.path !== 'string') return null;
+    return {
+      type: message.type,
+      path: message.path,
+      title: typeof message.title === 'string' ? message.title : '',
+      toggle: message.toggle === true,
+      answers: message.answers,
+    };
+  }
+  if (message.type === 'askPlace') return { type: 'askPlace', inBar: message.inBar === true };
   if (message.type === 'dictate') {
     return message.action === 'toggle' || message.action === 'cancel' || message.action === 'restore'
       ? { type: 'dictate', action: message.action }
@@ -375,8 +467,41 @@ export function readPageMessage(payload: string): PageMessage | null {
       switchable: message.switchable === true,
     };
   }
+  if (message.type === 'painted') return { type: 'painted' };
   return message.type === 'close' ? { type: 'close' } : null;
 }
+
+/**
+ * Answers once the loaded page is painted. A load ends before that (Android even says so as it starts), and each changed
+ * frame is drawn only after the one before it was painted whole, hence the speck that changes a few times.
+ * A web view paints only what is on screen: a page loaded out of sight has nothing drawn yet.
+ */
+export const PAINTED_SCRIPT = `(() => {
+  if (location.protocol === 'about:') return;
+  const paint = () => {
+    const speck = document.createElement('i');
+    speck.setAttribute('aria-hidden', 'true');
+    speck.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none';
+    document.documentElement.appendChild(speck);
+    let frame = 0;
+    const next = () => {
+      speck.style.background = frame % 2 ? 'rgba(0,0,0,.01)' : 'rgba(0,0,0,.02)';
+      if (++frame === 4) speck.remove();
+      if (frame < 7) return requestAnimationFrame(next);
+      try { window.ReactNativeWebView.postMessage('{"type":"painted"}'); } catch (_) {}
+    };
+    // The artwork behind the page is decoded apart from the page's own drawing.
+    const art = /url\\("(.+)"\\)/.exec(document.documentElement.style.getPropertyValue('--gx-glass-picture'));
+    const start = () => requestAnimationFrame(next);
+    if (!art) return start();
+    const picture = new Image();
+    picture.src = art[1];
+    picture.decode().then(start, start);
+  };
+  if (document.readyState === 'complete') paint();
+  else addEventListener('load', paint, { once: true });
+})();
+true;`;
 
 /** The page's id when `path` is a page gxserver serves (`/visual/<32 hex>`). */
 export function pageIdOfPath(path: string): string | null {

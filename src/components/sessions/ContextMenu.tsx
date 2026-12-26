@@ -711,7 +711,7 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Up to two lines, so a longer name ("Search Conversation", "Files & Links") wraps instead of being cut.
+  // Up to two lines, so a longer name ("Files & Links") wraps instead of being cut.
   quickLabel: {
     color: appearance.foreground,
     fontSize: 11,
@@ -807,10 +807,8 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
   },
   sectionLabel: {
     color: appearance.muted,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
     paddingHorizontal: 10,
     paddingTop: 8,
     paddingBottom: 2,

@@ -8,10 +8,11 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppSwitch } from '../components/common/AppSwitch';
 import {
   EXTRA_KEYS_MAX_PER_ROW,
   EXTRA_KEY_LABEL_MAX_LENGTH,
@@ -24,7 +25,7 @@ import {
   type ExtraKeyStored,
   type ExtraKeysLayout,
 } from '../settings/extraKeys';
-import {
+import { GhostexUiScale,
   destructiveButtonFills,
   GhostexPalette,
   GhostexRadii,
@@ -44,6 +45,7 @@ import { AlertOutlet, closeOrCancelAlert } from '../components/common/dialog/Ale
 import { showAlert } from '../components/common/dialog/alert';
 import { useConfirmInPlace } from '../components/common/confirmInPlace';
 import SheetBackdrop from '../components/common/SheetBackdrop';
+import { DialogButton, DialogButtonPair } from '../components/common/dialog/DialogParts';
 
 const STATUS_LINE = SettingsCopy.extraKeysStatus;
 const EXAMPLES_LINE =
@@ -402,18 +404,9 @@ export default function ExtraKeysEditorScreen() {
                         {(['ctrl', 'alt', 'shift'] as const).map((modifier) => (
                           <View key={modifier} style={styles.modifierRow}>
                             <Text style={styles.modalRowLabel}>{modifier.toUpperCase()}</Text>
-                            <Switch
+                            <AppSwitch
                               value={customDraft[modifier]}
                               onValueChange={(value) => setCustomDraft({ ...customDraft, [modifier]: value })}
-                              trackColor={{ false: appearance.control, true: appearance.accent }}
-                              thumbColor={
-                                customDraft[modifier]
-                                  ? appearance.light
-                                    ? '#ffffff'
-                                    : appearance.foreground
-                                  : appearance.controlThumb
-                              }
-                              ios_backgroundColor={appearance.control}
                             />
                           </View>
                         ))}
@@ -435,17 +428,10 @@ export default function ExtraKeysEditorScreen() {
                         />
                       </>
                     )}
-                    <View style={styles.modalActions}>
-                      <Pressable
-                        style={({ pressed }) => [styles.secondaryButton, pressed && styles.secondaryButtonPressed]}
-                        onPress={() => setCustomDraft(null)}
-                      >
-                        <Text style={styles.secondaryButtonLabel}>Cancel</Text>
-                      </Pressable>
-                      <Pressable style={[styles.primaryButton, styles.modalPrimaryButton]} onPress={submitCustomDraft}>
-                        <Text style={styles.primaryButtonLabel}>Add key</Text>
-                      </Pressable>
-                    </View>
+                    <DialogButtonPair>
+                      <DialogButton label="Cancel" kind="neutral" onPress={() => setCustomDraft(null)} />
+                      <DialogButton label="Add key" kind="primary" onPress={submitCustomDraft} />
+                    </DialogButtonPair>
                   </KeyboardAwareScrollView>
                 )}
               </View>
@@ -465,7 +451,7 @@ function createStyles(appearance: Appearance) {
   return StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: appearance.background,
+      backgroundColor: appearance.page,
     },
     list: {
       padding: 12,
@@ -477,10 +463,8 @@ function createStyles(appearance: Appearance) {
     },
     rowHeader: {
       color: appearance.muted,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginTop: 8,
       marginBottom: 6,
       paddingHorizontal: 2,
@@ -490,10 +474,10 @@ function createStyles(appearance: Appearance) {
       flexWrap: 'wrap',
       gap: 6,
       padding: 10,
-      borderRadius: GhostexRadii.row,
-      backgroundColor: appearance.card,
+      borderRadius: GhostexUiScale.chat,
+      backgroundColor: appearance.panel,
       borderWidth: GhostexStrokeWidth,
-      borderColor: appearance.border,
+      borderColor: 'transparent',
     },
     chip: {
       minWidth: 52,
@@ -606,7 +590,7 @@ function createStyles(appearance: Appearance) {
     modalCard: {
       width: '100%',
       maxHeight: '80%',
-      borderRadius: 14,
+      borderRadius: GhostexUiScale.chat,
       padding: 16,
       gap: 8,
       backgroundColor: appearance.card,
@@ -627,10 +611,8 @@ function createStyles(appearance: Appearance) {
     },
     modalSection: {
       color: appearance.muted,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
       marginTop: 10,
       marginBottom: 4,
     },
@@ -669,15 +651,6 @@ function createStyles(appearance: Appearance) {
     inputMultiline: {
       minHeight: 70,
       textAlignVertical: 'top',
-    },
-    modalActions: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      gap: 8,
-      marginTop: 12,
-    },
-    modalPrimaryButton: {
-      paddingHorizontal: 16,
     },
   });
 }

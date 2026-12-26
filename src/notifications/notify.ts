@@ -54,6 +54,8 @@ export type NotificationData = {
   url: string;
   /** The feed row the tap marks read ('' when the event came without one). */
   notificationId: string;
+  /** The line of the Inbox a push's tap opens (`FeedRow.inboxItem`). */
+  inboxItem?: string;
   /** Optional waiting-window target attached by newer computers. */
   screenTarget?: PushScreenTarget | ScreenTarget;
 };
@@ -70,7 +72,7 @@ export type NotificationRequest = {
   data: NotificationData;
 };
 
-/** The system's notification centre (expo-notifications on iOS, a fake in tests). */
+/** The system's notification centre (expo-notifications, a fake in tests). */
 export type NotificationCentre = { post(request: NotificationRequest): Promise<void> };
 
 export type NotifyDeps = {
@@ -165,6 +167,7 @@ export function notificationRequestFor(
           machineId: event.machineId,
           sessionId: targetSessionId,
           ...(event.kind === 'question' ? { view: 'question' as const } : {}),
+          ...(event.inboxItem !== undefined ? { item: event.inboxItem } : {}),
         }),
       notificationId: event.eventId,
       ...(event.screenTarget !== undefined ? { screenTarget: event.screenTarget } : {}),
@@ -222,8 +225,8 @@ export function postNotification(
       ),
     )
     .catch(() => {
-    // iOS's own error text stays out of the app log, which can be exported.
-    deps.log(`Notification not shown (${event.kind}): iOS did not take it.`);
+    // The system's own error text stays out of the app log, which can be exported.
+    deps.log(`Notification not shown (${event.kind}): the phone did not take it.`);
   });
   return 'posted';
 }

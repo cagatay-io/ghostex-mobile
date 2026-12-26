@@ -24,6 +24,7 @@ import { isNewSidebarSession, isSidebarDraftSectionSession } from './sessionDraf
 import {
   displayStatus,
   hasQuestion,
+  NO_PROJECT_ICON,
   NO_SUMMARY_CAPABILITIES,
   type GhostexAgentLauncher,
   type GhostexMobileSummary,
@@ -525,7 +526,7 @@ function displayProjectName(session: GhostexSession): string {
   return 'Ungrouped';
 }
 
-function projectDisplayName(project: GhostexProject): string {
+export function projectDisplayName(project: GhostexProject): string {
   if (project.name !== undefined && project.name.length > 0) return project.name;
   if (project.path !== undefined && project.path.length > 0) return project.path;
   return 'Project';
@@ -1013,7 +1014,7 @@ function withOlderThreadRows(items: DrawerItem[]): DrawerItem[] {
       coordinatorKey: coordinatorRowKey(item.session),
       depth: nesting.depth,
       passingLines: nesting.passingLinesBelow,
-      label: SessionCopy.olderThreadsRow(nesting.olderThreads, nesting.finishedThreads, nesting.olderShown),
+      label: SessionCopy.olderThreadsRow(nesting.olderThreads, nesting.finishedThreads, nesting.olderShown, nesting.olderAreSubworkers),
       collectionColor: item.collectionColor,
       groupId: item.groupId,
       inSessionGroup: item.inSessionGroup,
@@ -1106,23 +1107,30 @@ function mergeRepositoryCopyBuckets(
  */
 function foldCrossProjectThreads(
   summary: GhostexMobileSummary,
-  projectById: ReadonlyMap<string, GhostexProject>,
   sessionsByProjectKey: Map<string, GhostexSession[]>,
 ): Set<string> {
   const moved = new Set<string>();
   if (summary.sidebarView === 'unified') return moved;
+  // A subworker follows its worker, which its coordinator may have moved first (gx-core thread_fold.rs `MAX_CHAIN`).
+  for (let step = 0; step < 4 && foldOnce(sessionsByProjectKey, moved); step += 1);
+  return moved;
+}
+
+function foldOnce(sessionsByProjectKey: Map<string, GhostexSession[]>, moved: Set<string>): boolean {
   const bucketOfCoordinator = new Map<string, string>();
   for (const [bucketKey, bucket] of sessionsByProjectKey) {
     for (const session of bucket) {
-      if (session.isCoordinator) bucketOfCoordinator.set(coordinatorRowKey(session), bucketKey);
+      if (session.isCoordinator || session.isLead) bucketOfCoordinator.set(coordinatorRowKey(session), bucketKey);
     }
   }
-  if (bucketOfCoordinator.size === 0) return moved;
+  if (bucketOfCoordinator.size === 0) return false;
   const moves: { from: string; to: string; session: GhostexSession }[] = [];
   for (const [bucketKey, bucket] of sessionsByProjectKey) {
     for (const session of bucket) {
-      const parentProjectId = session.coordinatorProjectId ?? '';
-      const parentSessionId = session.coordinatorSessionId ?? '';
+      const [parentProjectId, parentSessionId] =
+        session.isSubworker && (session.coordinatorSessionId ?? '').length === 0
+          ? [session.leadProjectId, session.leadSessionId]
+          : [session.coordinatorProjectId ?? '', session.coordinatorSessionId ?? ''];
       if (parentProjectId.length === 0 || parentSessionId.length === 0) continue;
       const target = bucketOfCoordinator.get(
         coordinatorRowKey({ projectId: parentProjectId, sessionId: parentSessionId }),
@@ -1141,7 +1149,7 @@ function foldCrossProjectThreads(
     sessionsByProjectKey.get(to)?.push(session);
     moved.add(coordinatorRowKey(session));
   }
-  return moved;
+  return moves.length > 0;
 }
 
 /**
@@ -1160,10 +1168,13 @@ function withMovedThreads(
     if (!moved.has(coordinatorRowKey(session)) && !staysUnderCoordinator(session)) continue;
     const coordinatorInBucket = sessions.some(
       (listed) =>
-        listed.projectId === session.coordinatorProjectId && listed.sessionId === session.coordinatorSessionId,
+        listed.projectId === (session.coordinatorProjectId || session.leadProjectId) &&
+        listed.sessionId === (session.coordinatorSessionId || session.leadSessionId),
     );
     if (!coordinatorInBucket) continue;
-    const group = groups.find((candidate) => candidate.sessionIds.includes(session.coordinatorSessionId));
+    const group = groups.find((candidate) => 
+      candidate.sessionIds.includes(session.coordinatorSessionId || session.leadSessionId),
+    );
     home.set(session.sessionId, group?.groupId ?? null);
   }
   if (home.size === 0) return groups;
@@ -1285,7 +1296,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
 
   const worktreeOf = foldWorktreeBuckets(summary, projectById, sessionsByProjectKey);
   const copiesOf = mergeRepositoryCopyBuckets(summary, projectById, sessionsByProjectKey);
-  const movedThreads = foldCrossProjectThreads(summary, projectById, sessionsByProjectKey);
+  const movedThreads = foldCrossProjectThreads(summary, sessionsByProjectKey);
 
   // Desktop display layout: the wire order (server sortOrder) is the stable
   // manual base; browser-first/pinned-first/autopilot/draft-first/activity sorting is applied on top
@@ -1341,17 +1352,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     const projectPath = project !== null ? (project.path ?? '') : first === null ? '' : first.projectPath;
     const legacyGroupId = first === null ? '' : first.groupId;
     const counts = countSessions(allProjectSessions, summary.capabilities);
-    const icon: GhostexProjectIcon =
-      project !== null
-        ? project.icon
-        : {
-            imageDataUrl: '',
-            discoveredIconDataUrl: '',
-            discoveredIconRef: '',
-            glyph: '',
-            glyphColor: '',
-            isWorktree: false,
-          };
+    const icon = project !== null ? project.icon : NO_PROJECT_ICON;
 
     const namedGroups = withMovedThreads(groupsForProject(summary, projectId), allProjectSessions, movedThreads);
     const groupedSessionIds = new Set(namedGroups.flatMap((group) => group.sessionIds));

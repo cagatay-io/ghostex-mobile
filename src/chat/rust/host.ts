@@ -40,7 +40,7 @@ import {
 import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { readComposerBoot, type ComposerBootRead } from './boot';
-import { ComposerModel, type ComposerModelState, type SubmitMode, type SubmitOptions } from './composer';
+import { ComposerModel, type ComposerModelState, type LeftPicture, type SubmitMode, type SubmitOptions } from './composer';
 import { createChatCoreBackend, type ChatCoreBackend } from './core-backend';
 import { formatFrameEventJson } from './wasm-core/bridgeEncoding';
 import {
@@ -88,6 +88,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { looksLikeSecret } from './secretLike';
 import { checkComputer, HELD_SEND_METHODS, heldSendRpc, sessionComputer, subscribeSessionComputer } from './computer';
 import { coreUnavailableMessage, PAGE_COPY_FAILED_CODE } from './wasm-core/pageLoad';
+import { answerOwnerAsk } from './ownerAsks';
 import { AttachmentCarrier } from './carryAttachments';
 import { SessionChatStream, sessionChatRpc, type RpcAnswer } from './transport';
 import { markSessionOpen } from '../../terminal/openTiming';
@@ -102,8 +103,28 @@ import { readAloudSetAuto, readAloudSpeak, readAloudStopSpeaking, registerReadAl
 import { chatStatusLineOnFor, subscribeChatStatusLine } from '../statusLineSwitch';
 import { chatHostsBlockReason, flushAllStrictly, noteAutoReloadEdit } from '../../updates/autoApplyGuard';
 
-/** Which chat a host serves. */
-export type RustChatTarget = { machine: MachineConnectionTarget; projectId: string; sessionId: string };
+/**
+ * Which chat a host serves. `pageBox`: this is not the chat itself but the "Ask for changes" box of the
+ * Live page with that id (`PageChangeBox.tsx`), which runs a core of its own beside the chat's, with a
+ * draft of its own, and hands its text to the phone instead of the agent
+ * (packages/gx-chat-core/src/composer/page_box.rs).
+ */
+export type RustChatTarget = {
+  machine: MachineConnectionTarget;
+  projectId: string;
+  sessionId: string;
+  pageBox?: string;
+};
+
+/** The chat's key among the hosts and the retained transcripts; a page box adds its page. */
+function targetKey({ machine, projectId, sessionId, pageBox }: RustChatTarget): string {
+  return JSON.stringify([machine.id, projectId, sessionId, ...(pageBox === undefined ? [] : [pageBox])]);
+}
+
+/** The key of what the phone keeps for the chat: the desktop's `storage_session_key` (gx_chat/identity.rs). */
+function storageKeyOf({ machine, projectId, sessionId, pageBox }: RustChatTarget): string {
+  return `remote-${machine.id}:${projectId}:${sessionId}${pageBox === undefined ? '' : `~${pageBox}`}`;
+}
 
 /** One image the transcript asked for (`loadImage`), as the viewer and thumbnails read it. */
 export type ChatImageState =
@@ -258,6 +279,16 @@ function fileName(uri: string): string {
 const UPLOAD_ATTEMPTS = 2;
 /** The wait before that second try, so a link that was waking up has come back. */
 const UPLOAD_RETRY_DELAY_MS = 1500;
+/** `submitHeld`: how often it looks whether it can go on. */
+const HELD_CHECK_MS = 100;
+/** `closeOnceSettled`: how often a left chat is looked at, and the longest it waits for its files and for what they left. */
+const LEFT_CHECK_MS = 250;
+const LEFT_UPLOAD_MAX_MS = 15 * 60_000;
+const LEFT_SETTLE_MAX_MS = 30_000;
+/** The core's Undo time (`UNDO_TOAST_MS`), and a moment to send. */
+const DISMISS_ALL_MS = 10_000;
+/** How long after a tap in it a left chat stays for the calls that tap leads to. */
+const LEFT_ACTED_MS = 5_000;
 
 /** The error card's words when a message's picture failed to upload twice: Send uploads it again. */
 function pictureFailedMessage(reason: string | null): string {
@@ -364,8 +395,8 @@ export class RustChatHost {
   constructor(private target: RustChatTarget) {
     this.carrier = new AttachmentCarrier(target, (name, args) => this.queryAsync(name, args));
     const { machine, projectId, sessionId } = target;
-    this.retainedKey = JSON.stringify([machine.id, projectId, sessionId]);
-    this.sessionKey = `remote-${machine.id}:${projectId}:${sessionId}`;
+    this.retainedKey = targetKey(target);
+    this.sessionKey = storageKeyOf(target);
     this.openTraceKey = `${machine.id}:${sessionId}`;
     this.composer = new ComposerModel({
       dispatch: (action) => this.dispatch(action),
@@ -418,7 +449,9 @@ export class RustChatHost {
     this.unsubscribeCoreLost = core.onLost(() => this.restartCore(core));
     const initialPresentation = presentationCache.get(this.retainedKey);
     const link = chatMachineLink(this.target.machine);
-    const socketRouteReady = link.socketUp() || link.current() === 'socket';
+    // Nothing brings a page's box the transcript but the seed read itself.
+    const socketRouteReady =
+      this.target.pageBox === undefined && (link.socketUp() || link.current() === 'socket');
     // Warm the chat WebSocket in parallel with boot storage + WASM start so the WS snapshot arrives
     // immediately and `lightSeed` avoids a duplicate 300-row HTTP `readSessionChat` on first open.
     if (link.current() === 'socket' && !link.socketUp()) link.warmSocket();
@@ -431,8 +464,13 @@ export class RustChatHost {
         projectId: this.target.projectId,
         sessionId: this.target.sessionId,
         retainedKey: this.retainedKey,
+        ...(this.target.pageBox !== undefined ? { pageBox: this.target.pageBox } : {}),
         // The phone's field has no Enter-to-send; the core then names the tap and hold gestures.
         touchComposer: true,
+        // For a computer that can't switch a chat's agent in place (`handsOff` in document.ts).
+        handoffSheet: true,
+        // A paired phone answers as its owner (`answerOwnerAsk` below).
+        answersOwnerAsks: true,
         // The warm socket is up (or its socket route is already established and warming in parallel),
         // so its WS snapshot brings the transcript once and the seed read asks for 1 row for metadata
         // (with automatic 2.5s core fallback to full seed if no WS frame arrives).
@@ -606,6 +644,12 @@ export class RustChatHost {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    // The failed pictures are nowhere but in this chat box: its next host puts them back (`readComposerBoot`).
+    if (this.composer.state.ready) {
+      const left = this.composer.leftPictures();
+      if (left.length > 0) leftPictures.set(this.retainedKey, left);
+      else leftPictures.delete(this.retainedKey);
+    }
     this.teardownCore();
     if (this.draftRetryTimer !== null) clearTimeout(this.draftRetryTimer);
     this.listeners.clear();
@@ -653,6 +697,7 @@ export class RustChatHost {
       // Already gone.
     }
     this.core = null;
+    this.draftRead = false;
     this.queryCache.clear();
     this.queryInflight.clear();
     this.pageThumbnailRequestedTheme.clear();
@@ -756,8 +801,8 @@ export class RustChatHost {
     this.target = next;
     this.carrier = new AttachmentCarrier(next, (name, args) => this.queryAsync(name, args));
     const { machine, projectId, sessionId } = next;
-    this.retainedKey = JSON.stringify([machine.id, projectId, sessionId]);
-    this.sessionKey = `remote-${machine.id}:${projectId}:${sessionId}`;
+    this.retainedKey = targetKey(next);
+    this.sessionKey = storageKeyOf(next);
     this.openTraceKey = `${machine.id}:${sessionId}`;
     this.poll = new SessionChatStream(machine, projectId, sessionId, {
       onFrame: (frame, rawJson) => {
@@ -827,8 +872,27 @@ export class RustChatHost {
     };
   }
 
+  /** When the reader last did something here (`Date.now()`). */
+  actedAt = 0;
+  /** When a Dismiss all pressed here has gone out: its core waits out the Undo before it sends (`inbox_dismiss_all.rs`). */
+  private dismissesAt = 0;
+
+  /**
+   * CDXC:Inbox 2026-12-25 WHY: an answer tapped in the chat's Inbox right before Back was lost: the chat ended before its
+   * core had sent it, and the item stood in the Inbox again. A chat left just after a tap stays until that went out.
+   */
+  finishing(): boolean {
+    const now = Date.now();
+    const busy = now - this.actedAt < LEFT_ACTED_MS || now < this.dismissesAt;
+    return busy && !this.disposed && this.core !== null;
+  }
+
   /** One user gesture, as desktop's view sends it. */
   dispatch(action: UserAction): void {
+    this.actedAt = Date.now();
+    // The core's own command, which `UserAction` does not list.
+    const { type, op } = action as { type: string; op?: unknown };
+    if (type === 'inboxPings' && op === 'dismissAll') this.dismissesAt = this.actedAt + DISMISS_ALL_MS;
     if (action.type === 'insertDictation') this.dictate(action);
     else if (action.type === 'dictationAnchor')
       this.dictationAnchor = action.clear === true ? null : this.composer.dictationPoint();
@@ -850,6 +914,10 @@ export class RustChatHost {
         this.update({ images });
       }
       this.enqueue({ type: 'action', action });
+      // The message left the box: the page closes on the tap, whatever the message still waits for.
+      if (this.target.pageBox !== undefined && action.type === 'send') {
+        this.view({ kind: 'hostAction', action: 'pageChangeSent', params: {} });
+      }
     }
   }
 
@@ -968,7 +1036,21 @@ export class RustChatHost {
     selected: (selection: { start: number; end: number }) => this.composer.selected(selection),
     focused: () => this.composer.focused(),
     blurred: () => this.composer.blurred(),
-    submit: (mode: SubmitMode, options?: SubmitOptions) => this.submitCarrying(mode, options),
+    submit: (mode: SubmitMode, options?: SubmitOptions) =>
+      this.held ? false : this.submitCarrying(mode, options),
+    /** Send was pressed on a chat that moves first; false when that message is still waiting. */
+    holdText: (): boolean => {
+      if (this.held) return false;
+      this.held = true;
+      this.composer.holdText();
+      return true;
+    },
+    /** The chat did not move: its message is the box's text again. */
+    letGo: () => {
+      this.held = false;
+    },
+    submitHeld: (build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions) =>
+      this.submitHeld(build, mode, options),
     hasDraftToSend: () => this.composer.hasDraftToSend(),
     dismissCompactPrompt: () => this.composer.dismissCompactPrompt(),
     clearCompactPromptGuard: () => this.composer.clearCompactPromptGuard(),
@@ -1016,6 +1098,74 @@ export class RustChatHost {
   }
 
   /**
+   * Sends the text as it was at Send (`ComposerModel.holdText`), made into a prompt by `build`, once its chat has
+   * moved; what was typed after it is the box's next text. A picture added after it lands first, or this message would
+   * take it along.
+   *
+   * CDXC:Drafts 2026-12-26 WHY: it waits for the moved chat's new core to have its draft read: a message handed over before that was dropped without a word when the next text followed it. The prompt is made only then, so a picture that landed during the move is in it. The box changes in one step at the end, so nothing typed meanwhile goes out with the message.
+   */
+  private async submitHeld(build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    try {
+      await this.sendHeld(build, mode, options);
+    } finally {
+      this.held = false;
+    }
+  }
+
+  /** A message waits for its chat's move, or is on its way out after it. Another Send would send the text twice. */
+  private held = false;
+
+  /** Whether a message still waits for its chat's move, so this chat must not end yet (`closeOnceSettled`). */
+  holdingMessage(): boolean {
+    return this.held && !this.disposed && this.state.status !== 'failed';
+  }
+
+  /** The core has the draft it reads as it starts. */
+  private draftRead = false;
+
+  private async sendHeld(build: (held: string) => string, mode: SubmitMode, options?: SubmitOptions): Promise<void> {
+    const ended = () => this.disposed || this.state.status === 'failed';
+    const held = () => this.composer.heldText() ?? '';
+    const waits = () =>
+      !this.draftRead ||
+      this.driving ||
+      this.queue.length > 0 ||
+      this.composer.takingUploads() ||
+      this.composer.uploadsIn(this.composer.typedSince(held()));
+    this.retryFailedPictures();
+    let sent: string;
+    let prompt: string;
+    // The first failed copy counts: a second round does not look at that picture again.
+    let error: string | null = null;
+    do {
+      while (!ended() && waits()) await new Promise((resolve) => setTimeout(resolve, HELD_CHECK_MS));
+      if (ended()) return;
+      sent = held();
+      const built = build(sent);
+      // Pictures on another computer than the chat's go along, as in `submitCarrying`.
+      const carried = this.carrier.mayCarry(built)
+        ? await this.carrier.carry(built).catch(() => ({ text: built, error: null }))
+        : { text: built, error: null };
+      prompt = carried.text;
+      error ??= carried.error;
+    } while (!ended() && (waits() || sent !== held()));
+    if (ended()) return;
+    const before = this.composer.state.text;
+    const rest = this.composer.typedSince(sent);
+    let kept = before;
+    if (before.startsWith(sent)) kept = prompt + before.slice(sent.length);
+    else if (build(sent) !== sent) kept = `${prompt}\n\n${before}`;
+    if (error !== null) {
+      if (kept !== before) this.composer.replace(kept, null, false);
+      this.view({ kind: 'toast', level: 'error', title: "Picture wasn't copied", message: error });
+      return;
+    }
+    if (before !== prompt) this.composer.replace(prompt, null, false);
+    const next = this.composer.submit(mode, options) ? rest : kept;
+    if (next !== this.composer.state.text) this.composer.replace(next, null, false);
+  }
+
+  /**
    * Files the phone picked (image picker, document picker, camera), pasted, dropped or got from the keyboard: each
    * one's reference goes in at the caret at once as a stand-in (`uploadTokens.ts`, `ComposerModel.placeUploads`),
    * then `attachmentsStarted`, the SFTP upload, and the stand-in becomes the reference to the machine path in place.
@@ -1041,7 +1191,40 @@ export class RustChatHost {
       this.dispatch({ type: 'attachmentsStarted', id });
       return { id, file, token };
     });
-    for (const { id, file, token } of started) await this.attachOne(id, file, token);
+    this.uploadsUnderway += started.length;
+    for (const { id, file, token } of started) {
+      try {
+        await this.attachOne(id, file, token);
+      } finally {
+        this.uploadsUnderway -= 1;
+      }
+    }
+  }
+
+  /** The chat box's files still on their way to the computer (`attachFiles`). */
+  private uploadsUnderway = 0;
+
+  /** Whether a file of the chat box is still going up, so this chat must not end yet (`closeOnceSettled`). */
+  uploading(): boolean {
+    return this.uploadsUnderway > 0 && !this.disposed && this.state.status !== 'failed';
+  }
+
+  /** Whether what an upload that ended left to do is still under way: the draft's save, or the message that waited. */
+  settlingUpload(): boolean {
+    if (this.disposed || this.core === null) return false;
+    const { pendingSend, heldSend } = this.composer.state;
+    const busy = this.queue.length > 0 || this.driving || this.driveScheduled || this.carryingSend;
+    return busy || pendingSend || heldSend !== null || (this.state.document?.unsending?.length ?? 0) > 0;
+  }
+
+  /**
+   * Mark up's Save: `file` takes the place of the chat box's picture `reference` (its whole `[label](path)`), and goes
+   * in at the caret when that picture has left the chat box meanwhile. The upload is any attached picture's, so one
+   * that fails stays marked failed and Send tries it again.
+   */
+  replacePicture(reference: string, file: { uri: string; name: string }): Promise<void> {
+    const token = this.composer.replaceWithUpload(reference, file.name);
+    return this.attachFiles([{ ...file, ...(token !== null ? { token } : {}) }]);
   }
 
   /**
@@ -1370,7 +1553,9 @@ export class RustChatHost {
         this.sendRpc(effect.requestId, effect.method, effect.params, answers);
         return;
       case 'subscribe': {
-        this.poll.start(effect.limit);
+        // A page's box shares the chat's one live read with nobody (`ChatMachineLink.follow` keeps one listener a
+        // chat): the core's own read of the chat brings its agent and its lists, and no transcript shows here.
+        if (this.target.pageBox === undefined) this.poll.start(effect.limit);
         const catalog = chatMachineLink(this.target.machine).currentModelCatalog();
         if (effect.catalog && catalog !== null) answers.push({ type: 'modelCatalogChanged', catalog });
         return;
@@ -1379,7 +1564,7 @@ export class RustChatHost {
         this.poll.stop();
         return;
       case 'reconnect':
-        this.poll.restart();
+        if (this.target.pageBox === undefined) this.poll.restart();
         return;
       case 'readStorage':
         answers.push({ type: 'storageLoaded', key: effect.key, value: await this.read(effect.key, nowMs) });
@@ -1423,8 +1608,9 @@ export class RustChatHost {
         // Whether this computer has its Chat Status Line on: the boot read is this phone's storage,
         // so the computer's answer joins it here (`statusLineSwitch.ts`).
         read.chatSettings.statusLine = chatStatusLineOnFor(this.target.machine.id);
-        this.composer.init(read, this.target.sessionId);
+        this.composer.init(read, this.target.sessionId, leftPictures.get(this.retainedKey));
         answers.push({ type: 'composerBootRead', read });
+        this.draftRead = true;
         markSessionOpen(this.openTraceKey, 'bootRead');
         // The boot read clears the core's title, and a retried read comes after `setTitle` already
         // pushed it, so the known title goes back in behind every read.
@@ -1529,7 +1715,7 @@ export class RustChatHost {
         void checkComputer(this.target.machine);
         return;
       case 'reconnectComputer': {
-        this.poll.restart();
+        if (this.target.pageBox === undefined) this.poll.restart();
         // The card's Retry rebuilds the link (forward, connection check, handshake) before it checks again, so a
         // forward that died under the chat is not what the check finds.
         const machine = this.target.machine;
@@ -1539,6 +1725,12 @@ export class RustChatHost {
           .then(() => checkComputer(machine));
         return;
       }
+      // What only the user may allow (gx-chat-core `extras/owner_asks.rs`), answered in the chat's Inbox.
+      case 'answerOwnerAsk':
+        void answerOwnerAsk(this.target.machine, fields).then((settled) =>
+          this.enqueue({ type: 'action', action: { type: 'ownerAskSettled', ...settled } }),
+        );
+        return;
       case 'attachmentReferences':
         this.composer.insertAttachments(fields.paths);
         return;
@@ -1596,6 +1788,7 @@ export class RustChatHost {
       }
       case 'submissionFailed':
         this.composer.failed(typeof fields.text === 'string' ? fields.text : '');
+        if (this.target.pageBox !== undefined) this.view({ kind: 'hostAction', action: 'pageChangeFailed', params: {} });
         return;
       case 'draftReceived':
         this.composer.received(fields);
@@ -2147,7 +2340,20 @@ export class RustChatHost {
 
 // ---- one host per chat ---------------------------------------------------------------------------
 
-const hosts = new Map<string, { host: RustChatHost; references: number; machineId: string }>();
+type HostEntry = {
+  host: RustChatHost;
+  references: number;
+  machineId: string;
+  pageBox: boolean;
+  /** Every screen left it while a file was going up or a message waited: `closeOnceSettled` ends it. */
+  closing?: boolean;
+  /** Its key in `hosts`; another one once its chat moved (`retargetRustChatHost`). */
+  key: string;
+};
+
+const hosts = new Map<string, HostEntry>();
+/** The failed pictures each closed chat still had in its chat box, for as long as the app runs. */
+const leftPictures = new Map<string, readonly LeftPicture[]>();
 const hostStartedListeners = new Set<(machineId: string, host: RustChatHost) => void>();
 
 /** Registers a listener invoked whenever a new `RustChatHost` starts (e.g. to replay in-flight Live page submits). */
@@ -2182,11 +2388,11 @@ export function flushOpenChatDrafts(): Promise<void> {
   return flushAllStrictly(pending);
 }
 
-/** Every open `RustChatHost` currently mounted for `machineId`. */
+/** Every open `RustChatHost` currently mounted for `machineId`; a page's "Ask for changes" box is none of them. */
 export function openRustChatHostsForMachine(machineId: string): RustChatHost[] {
   const result: RustChatHost[] = [];
   for (const entry of hosts.values()) {
-    if (entry.machineId === machineId) result.push(entry.host);
+    if (entry.machineId === machineId && !entry.pageBox) result.push(entry.host);
   }
   return result;
 }
@@ -2198,19 +2404,20 @@ function hostKey(machineId: string, projectId: string, sessionId: string): strin
 /**
  * The host for a chat, created and started on first use and shared by every caller until the last
  * one releases it (a dev shadow and the future native screen can hold the same chat at once). The last
- * release disposes it a microtask later, unless it was taken again by then: a chat screen that moves to
- * another place in one React commit (the terminal screen's chat into one of the iPhone Duo's panes and
+ * release disposes it a microtask later (once its uploads and what was just tapped ended, `closeOnceSettled`), unless it was taken
+ * again by then: a chat screen that moves to another place in one React commit (the terminal screen's chat into one of the iPhone Duo's panes and
  * back, `src/panes/`) releases its host and takes it again in the same effects pass, and keeps its
  * transcript, its composer and its live read rather than starting over.
  */
 export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHost; release: () => void } {
-  const key = hostKey(target.machine.id, target.projectId, target.sessionId);
+  const key = targetKey(target);
   let entry = hosts.get(key);
   if (entry === undefined) {
-    entry = { host: new RustChatHost(target), references: 0, machineId: target.machine.id };
+    const pageBox = target.pageBox !== undefined;
+    entry = { host: new RustChatHost(target), references: 0, machineId: target.machine.id, pageBox, key };
     hosts.set(key, entry);
     entry.host.start();
-    for (const listener of hostStartedListeners) {
+    for (const listener of pageBox ? [] : hostStartedListeners) {
       try {
         listener(target.machine.id, entry.host);
       } catch {
@@ -2219,6 +2426,7 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
     }
   }
   entry.references += 1;
+  if (entry.closing) entry.host.setShown(true);
   const held = entry;
   let released = false;
   return {
@@ -2229,13 +2437,45 @@ export function acquireRustChatHost(target: RustChatTarget): { host: RustChatHos
       held.references -= 1;
       if (held.references > 0) return;
       queueMicrotask(() => {
-        if (held.references === 0 && hosts.get(key) === held) {
-          hosts.delete(key);
-          held.host.dispose();
+        if (held.references > 0 || held.closing || hosts.get(held.key) !== held) return;
+        if (held.host.uploading() || held.host.holdingMessage() || held.host.finishing()) {
+          held.closing = true;
+          void closeOnceSettled(held);
+          return;
         }
+        hosts.delete(held.key);
+        held.host.dispose();
       });
     },
   };
+}
+
+/**
+ * CDXC:Clipboard 2026-12-24 WHY: a chat left while a photo was going up ended at once, and the photo with it: the draft
+ * kept only its stand-in, so the user came back to their words and a picture that was gone. The chat now stays, hidden,
+ * until its uploads ended and the draft (or the message that waited for them) is on its way, and a screen that opens it
+ * meanwhile gets it back as it is. The times bound a transfer or a send that never answers. A new chat's message that
+ * waits for its move (`holdText`) keeps it the same way: left meanwhile, it was not sent.
+ */
+async function closeOnceSettled(held: HostEntry): Promise<void> {
+  const leftAt = Date.now();
+  let endedAt: number | null = null;
+  while (held.references === 0 && hosts.get(held.key) === held) {
+    held.host.setShown(false);
+    const now = Date.now();
+    if ((held.host.uploading() || held.host.holdingMessage()) && now - leftAt < LEFT_UPLOAD_MAX_MS) {
+      endedAt = null;
+    } else {
+      endedAt ??= now;
+      if ((!held.host.settlingUpload() && !held.host.finishing()) || now - endedAt >= LEFT_SETTLE_MAX_MS) {
+        hosts.delete(held.key);
+        held.host.dispose();
+        break;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, LEFT_CHECK_MS));
+  }
+  held.closing = false;
 }
 
 /**
@@ -2264,6 +2504,7 @@ export function retargetRustChatHost(from: RustChatTarget, to: RustChatTarget): 
       existing.host.dispose();
     }
     entry.machineId = to.machine.id;
+    entry.key = newKey;
     hosts.set(newKey, entry);
   }
   entry.host.retarget(to);

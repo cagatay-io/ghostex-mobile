@@ -4,24 +4,25 @@
  * Finished, Errors and Workers, plus the older-computer notice when a push computer predates separate kinds,
  * the delivery text, test notification, quiet the phone while at a computer, hide project names and the attention
  * sound with the Agent finished and Agent needs you sounds. When the master switch is off, the per-kind controls
- * stay hidden (while keeping their stored choices). When iOS blocks notifications the page says so and leads to
- * iOS Settings, because iOS asks only once.
- * Agent notifications are iOS only; Android also controls which chats the ongoing notification lists.
+ * stay hidden (while keeping their stored choices). When the phone blocks notifications the page says so and leads to
+ * its settings, because the system asks only once (iOS) or twice (Android).
+ * Android says a few things in its own words (`AndroidNotificationsCopy`: no Live Activity, no widgets, Do Not Disturb
+ * instead of Focus) and also controls which chats the ongoing notification lists.
  *
  * The delivery text follows what the app knows: while an enabled computer confirmed it accepted this phone's push
  * registration, and while the stored record that says so is not read yet, it says a computer that accepted this
- * iPhone can also notify while Ghostex is closed, with no promise that a push arrives; otherwise the text for a
+ * phone can also notify while Ghostex is closed, with no promise that a push arrives; otherwise the text for a
  * running app.
  */
 
-import { useCallback, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { SwitchRow as RowToggle } from '../../components/common/SwitchRow';
 import type { RootStackParamList } from '../../navigation/types';
 import { NotificationChoicesCopy, NotificationSoundsCopy, NotificationsCopy } from '../../copy';
+import { AndroidNotificationsCopy } from '../../copy/androidNotifications';
 import { enabledMachines, machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import {
   askForNotificationsOnce,
@@ -38,10 +39,12 @@ import {
   testNotificationSound,
   withAlertChoices,
 } from '../../notifications/settings';
+import { LIVE_ACTIVITY_SUPPORTED } from '../../notifications/liveActivity';
 import { soundLabel } from '../../notifications/sounds';
 import { useSettingsStore } from '../../settings/store';
-import { GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
+import { SidebarPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
+import { LiveActivityRows } from './LiveActivityRows';
 import {
   Caption,
   LinkRow,
@@ -49,15 +52,20 @@ import {
   RowWithCard,
   SectionHeader,
   SegmentedRow,
-  SettingsScreenLayout,
   SettingBoolChoice,
+  SettingsGroup,
+  SettingsScreenLayout,
   SettingToggle,
-  useRowFrame,
+  ToggleRow,
   useRowStyle,
   useSettingsStyles,
-  type RowCards,
 } from './SettingsControls';
 import { SettingsSearchAnchor } from './search/SettingsSearchAnchor';
+
+const ANDROID = Platform.OS === 'android';
+/** The page's words that name the system or what only one of them has. */
+const SettingsWords = ANDROID ? AndroidNotificationsCopy : NotificationsCopy.settings;
+const ChoiceWords = ANDROID ? AndroidNotificationsCopy : NotificationChoicesCopy;
 
 type KindDot = 'approval' | 'question' | 'waiting' | 'error';
 
@@ -80,7 +88,7 @@ const KIND_ROWS: readonly { key: AlertKindKey; label: string; detail: string; do
   {
     key: 'approvals',
     label: NotificationChoicesCopy.approvals,
-    detail: NotificationChoicesCopy.approvalsDetail,
+    detail: ChoiceWords.approvalsDetail,
     dot: 'approval',
   },
   {
@@ -109,50 +117,64 @@ const KIND_ROWS: readonly { key: AlertKindKey; label: string; detail: string; do
   },
 ];
 
+const KINDS_HELP = [
+  'Silent shows a notice without a sound. A kind that is off stays quiet even when an agent waits; the bell still shows it.',
+  'Security notices always show. Nothing notifies for a session that is open on screen.',
+];
+
+/** When an alert can arrive: from a computer that took this phone's push registration, or only while the app runs. */
+const DELIVERY_HELP = ANDROID
+  ? {
+      pushing:
+        'A computer that accepted this phone also notifies you while Ghostex is closed. Android decides when a notification arrives, and one can come late or not at all, for example while battery saving limits Ghostex.',
+      running:
+        'Ghostex can notify you only while it runs. If you exit it or Android stops it, the bell on the Sessions screen shows what needs you when you open it again.',
+    }
+  : {
+      pushing:
+        'A computer that accepted this iPhone for push also notifies you while Ghostex is closed. iOS decides when a push arrives, and one can come late.',
+      running:
+        'Ghostex can notify you only while it runs. Once iOS pauses it, the bell on the Sessions screen shows what needs you when you open it again.',
+    };
+
 const CHOICE_OPTIONS: readonly { value: AlertChoice; label: string }[] = [
   { value: 'sound', label: NotificationChoicesCopy.choiceSound },
   { value: 'silent', label: NotificationChoicesCopy.choiceSilent },
   { value: 'off', label: NotificationChoicesCopy.choiceOff },
 ];
 
-/** One kind: its name (with optional status dot) and detail, over Sound, Silent and Off. Shown only while master is on. */
+/** One kind: its name (with optional status dot) over Sound, Silent and Off. Shown only while master is on. */
 function KindChoice({
   label,
   detail,
   dot,
   value,
   onChange,
-  children,
 }: {
   label: string;
   detail: string;
   dot?: KindDot;
   value: AlertChoice;
   onChange: (value: AlertChoice) => void;
-  children?: ReactNode;
 }) {
-  const styles = useSettingsStyles();
   const appearance = useAppearance();
   return (
-    <SettingsSearchAnchor label={label}>
-      <View style={styles.card}>
-        <View style={local.kindText}>
-          <View style={local.kindTitleRow}>
-            {dot !== undefined ? (
-              <View
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={[local.kindDot, { backgroundColor: kindDotColor(dot, appearance.light) }]}
-              />
-            ) : null}
-            <Text style={[styles.cardLabel, local.kindTitleText]}>{label}</Text>
-          </View>
-          <Text style={[local.detail, { color: appearance.muted }]}>{detail}</Text>
-        </View>
-        <SegmentedRow label={label} options={CHOICE_OPTIONS} value={value} onChange={onChange} />
-        {children}
-      </View>
-    </SettingsSearchAnchor>
+    <SegmentedRow
+      label={label}
+      help={detail}
+      lead={
+        dot !== undefined ? (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[local.kindDot, { backgroundColor: kindDotColor(dot, appearance.light) }]}
+          />
+        ) : null
+      }
+      options={CHOICE_OPTIONS}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 
@@ -171,19 +193,21 @@ function TestNotification({ settings }: { settings: NotificationSettings }) {
   };
   return (
     <>
-      <RowWithCard
-        card={
-          outcome === 'failed'
-            ? {
-                tone: 'error',
-                title: NotificationChoicesCopy.testFailedTitle,
-                detail: NotificationChoicesCopy.testFailed,
-              }
-            : null
-        }
-      >
-        <TestNotificationRow withSound={withSound} onPress={send} />
-      </RowWithCard>
+      <SettingsGroup>
+        <RowWithCard
+          card={
+            outcome === 'failed'
+              ? {
+                  tone: 'error',
+                  title: NotificationChoicesCopy.testFailedTitle,
+                  detail: ChoiceWords.testFailed,
+                }
+              : null
+          }
+        >
+          <TestNotificationRow withSound={withSound} onPress={send} />
+        </RowWithCard>
+      </SettingsGroup>
       {outcome === 'sent' ? <Caption>{NotificationChoicesCopy.testSent}</Caption> : null}
     </>
   );
@@ -208,71 +232,6 @@ function TestNotificationRow({ withSound, onPress }: { withSound: boolean; onPre
   );
 }
 
-type SwitchRowProps = {
-  label: string;
-  detail?: string;
-  value: boolean;
-  disabled?: boolean;
-  nested?: boolean;
-  onValueChange: (value: boolean) => void;
-  /** A warning about this switch, inside its row (the master switch's "Blocked in iOS Settings"). */
-  card?: RowCards;
-};
-
-/** A Settings switch row that dims while disabled, on the shared row so a tap anywhere on it toggles. */
-function SwitchRow({ card, ...props }: SwitchRowProps) {
-  return card === undefined ? (
-    <SwitchRowBody {...props} />
-  ) : (
-    <RowWithCard card={card}>
-      <SwitchRowBody {...props} />
-    </RowWithCard>
-  );
-}
-
-function SwitchRowBody({
-  label,
-  detail,
-  value,
-  disabled = false,
-  nested = false,
-  onValueChange,
-}: Omit<SwitchRowProps, 'card'>) {
-  const styles = useSettingsStyles();
-  const appearance = useAppearance();
-  const row = useRowStyle();
-  const { info } = useRowFrame();
-  return (
-    <SettingsSearchAnchor label={label}>
-      <RowToggle
-        value={value}
-        disabled={disabled}
-        onValueChange={onValueChange}
-        label={label}
-        style={[
-          nested ? [local.subSwitch, { borderTopColor: appearance.border }] : row,
-          disabled && styles.rowDisabled,
-        ]}
-        pressedStyle={styles.rowPressed}
-      >
-        <View style={local.label}>
-          <Text style={styles.cardLabel}>{label}</Text>
-          {detail !== undefined ? <Text style={[local.detail, { color: appearance.muted }]}>{detail}</Text> : null}
-        </View>
-        {info}
-        <Switch
-          value={value}
-          disabled={disabled}
-          onValueChange={onValueChange}
-          trackColor={{ false: appearance.control, true: appearance.accent }}
-          thumbColor={value ? (appearance.light ? '#ffffff' : appearance.foreground) : appearance.controlThumb}
-          ios_backgroundColor={appearance.control}
-        />
-      </RowToggle>
-    </SettingsSearchAnchor>
-  );
-}
-
 function AgentNotifications() {
   const notifications = useSettingsStore((state) => state.settings.notifications);
   const setSetting = useSettingsStore((state) => state.setSetting);
@@ -289,6 +248,8 @@ function AgentNotifications() {
     pushComputers,
   );
   const copy = NotificationsCopy.settings;
+  // On Android a permission taken away in its settings can read as one that can still be asked for.
+  const blocked = permission === 'denied' || (ANDROID && notifications.enabled && permission === 'undetermined');
 
   useFocusEffect(
     useCallback(() => {
@@ -311,58 +272,74 @@ function AgentNotifications() {
         <NoticeCard tone="info" title={olderComputers.title} detail={olderComputers.detail} />
       ) : null}
       <SectionHeader title={copy.sectionAgents} />
-      {/* iOS blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
+      {/* The phone blocking notifications is about this switch: its warning sits in the switch's row, with no Dismiss
           because the switches do nothing until it is fixed (CDXC:Settings 2026-12-09 on `RowCard`). */}
-      <SwitchRow
-        label={copy.master}
-        value={notifications.enabled}
-        onValueChange={setMaster}
-        card={
-          permission === 'denied'
-            ? {
-                tone: 'warning',
-                title: copy.blockedTitle,
-                detail: copy.blockedText,
-                action: { label: copy.openSettings, onPress: () => void Linking.openSettings() },
-              }
-            : null
-        }
-      />
-      <Caption>{pushing ? NotificationChoicesCopy.pushCaption : copy.limit}</Caption>
+      <SettingsGroup>
+        <ToggleRow
+          label={copy.master}
+          help={[pushing ? DELIVERY_HELP.pushing : DELIVERY_HELP.running, ChoiceWords.quietHours]}
+          value={notifications.enabled}
+          onValueChange={setMaster}
+          card={
+            blocked
+              ? {
+                  tone: 'warning',
+                  title: SettingsWords.blockedTitle,
+                  detail: SettingsWords.blockedText,
+                  action: { label: SettingsWords.openSettings, onPress: () => void Linking.openSettings() },
+                }
+              : null
+          }
+        />
+        <SettingToggle
+          settingKey="quietPhoneWhileActive"
+          label={copy.quietWhileAtComputerToggle}
+          help={SettingsWords.quietWhileAtComputerCaption}
+        />
+        {/* On the iPhone this switch is under Live Activity, which Android does not have. */}
+        {ANDROID ? (
+          <SettingToggle
+            settingKey="liveActivitySessionNames"
+            label={AndroidNotificationsCopy.sessionNamesToggle}
+            help={AndroidNotificationsCopy.sessionNamesCaption}
+          />
+        ) : null}
+        <SettingToggle
+          settingKey="hideProjectNames"
+          label={copy.hideProjectNamesToggle}
+          help={SettingsWords.hideProjectNamesCaption}
+        />
+      </SettingsGroup>
       {/* CDXC:Settings 2026-11-14 DECISION (AGENTS.md, Q3107): the kinds show only while the
           master switch is on, no longer dimmed. */}
       {notifications.enabled ? (
         <>
-          <SectionHeader title={NotificationChoicesCopy.sectionKinds} />
-          {KIND_ROWS.map((row) => (
-            <KindChoice
-              key={row.key}
-              label={row.label}
-              detail={row.detail}
-              dot={row.dot}
-              value={notifications.choices[row.key]}
-              onChange={(choice) => choose(row.key, choice)}
-            >
-              {row.key === 'questions' && notifications.choices.questions !== 'off' ? (
-                <SwitchRow
-                  nested
-                  label={NotificationChoicesCopy.workerQuestions}
-                  detail={NotificationChoicesCopy.workerQuestionsDetail}
-                  value={notifications.workerQuestions}
-                  onValueChange={(next) => set({ workerQuestions: next })}
+          <SectionHeader title={NotificationChoicesCopy.sectionKinds} help={KINDS_HELP} />
+          <SettingsGroup>
+            {KIND_ROWS.map((row) => (
+              <Fragment key={row.key}>
+                <KindChoice
+                  label={row.label}
+                  detail={row.detail}
+                  dot={row.dot}
+                  value={notifications.choices[row.key]}
+                  onChange={(choice) => choose(row.key, choice)}
                 />
-              ) : null}
-            </KindChoice>
-          ))}
-          <Caption>{NotificationChoicesCopy.kindsCaption}</Caption>
-          <Caption>{NotificationChoicesCopy.quietHours}</Caption>
+                {row.key === 'questions' && notifications.choices.questions !== 'off' ? (
+                  <ToggleRow
+                    label={NotificationChoicesCopy.workerQuestions}
+                    help={NotificationChoicesCopy.workerQuestionsDetail}
+                    dependent
+                    value={notifications.workerQuestions}
+                    onValueChange={(next) => set({ workerQuestions: next })}
+                  />
+                ) : null}
+              </Fragment>
+            ))}
+          </SettingsGroup>
           <TestNotification settings={notifications} />
         </>
       ) : null}
-      <SettingToggle settingKey="quietPhoneWhileActive" label={copy.quietWhileAtComputerToggle} />
-      <Caption>{copy.quietWhileAtComputerCaption}</Caption>
-      <SettingToggle settingKey="hideProjectNames" label={copy.hideProjectNamesToggle} />
-      <Caption>{copy.hideProjectNamesCaption}</Caption>
     </>
   );
 }
@@ -372,47 +349,48 @@ function AlertsFor() {
   const alertsFor = useSettingsStore((state) => state.settings.attentionAlertsFor);
   const setSetting = useSettingsStore((state) => state.setSetting);
   return (
-    <>
-      <SegmentedRow
-        label={copy.alertsFor}
-        options={[
-          { value: 'all', label: copy.alertsForAll },
-          { value: 'needsYou', label: copy.alertsForNeedsYou },
-        ]}
-        value={alertsFor}
-        onChange={(next) => setSetting('attentionAlertsFor', next)}
-      />
-      <Caption>{copy.alertsForDetail}</Caption>
-    </>
+    <SegmentedRow
+      label={copy.alertsFor}
+      help={[
+        'All: when any agent finishes. Needs you only: when one asks you something, waits for approval, or ends with Blocked or Needs you.',
+        "A coordinator's threads finishing stay quiet under both.",
+      ]}
+      options={[
+        { value: 'all', label: copy.alertsForAll },
+        { value: 'needsYou', label: copy.alertsForNeedsYou },
+      ]}
+      value={alertsFor}
+      onChange={(next) => setSetting('attentionAlertsFor', next)}
+    />
   );
 }
 
 /**
- * Agent finished sound and Agent needs you sound, each opening its list (Q5431). On Android they only choose the
- * attention sound, so they show only while that switch is on (CDXC:Settings 2026-11-14, dependent rows hidden); on
- * the iPhone they also choose the sound of notifications set to Sound, so they stay.
+ * Agent finished sound and Agent needs you sound, each opening its list (Q5431). They choose the attention sound and
+ * the sound of notifications set to Sound; on Android they show only while one of the two is on (CDXC:Settings
+ * 2026-11-14, dependent rows hidden).
  */
 function SoundRows() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const settings = useSettingsStore((state) => state.settings);
-  if (!NOTIFICATIONS_SUPPORTED && !settings.doneNotificationSound) {
-    return <Caption>{NotificationsCopy.settings.soundDetail}</Caption>;
-  }
+  const notifying = NOTIFICATIONS_SUPPORTED && (!ANDROID || settings.notifications.enabled);
+  if (!notifying && !settings.doneNotificationSound) return null;
+  const help = notifying ? NotificationSoundsCopy.caption : NotificationSoundsCopy.captionWithoutNotifications;
   return (
     <>
       <LinkRow
         title={NotificationSoundsCopy.finished}
-        description={soundLabel(settings.finishedSound)}
+        dependent={!notifying}
+        value={soundLabel(settings.finishedSound)}
         onPress={() => navigation.navigate('SettingsPage', { page: 'finishedSound' })}
       />
       <LinkRow
         title={NotificationSoundsCopy.needsYou}
-        description={soundLabel(settings.needsYouSound)}
+        help={help}
+        dependent={!notifying}
+        value={soundLabel(settings.needsYouSound)}
         onPress={() => navigation.navigate('SettingsPage', { page: 'needsYouSound' })}
       />
-      <Caption>
-        {NOTIFICATIONS_SUPPORTED ? NotificationSoundsCopy.caption : NotificationSoundsCopy.captionWithoutNotifications}
-      </Caption>
     </>
   );
 }
@@ -423,38 +401,27 @@ export default function NotificationsPage() {
     <SettingsScreenLayout>
       {NOTIFICATIONS_SUPPORTED ? <AgentNotifications /> : null}
       {NOTIFICATIONS_SUPPORTED ? <SectionHeader title={copy.sectionSound} /> : null}
-      <SettingToggle settingKey="doneNotificationSound" label={copy.sound} />
-      <SoundRows />
-      <AlertsFor />
-      {Platform.OS === 'android' ? (
-        <SettingBoolChoice
-          settingKey="ongoingNeedsYouOnly"
-          label={copy.ongoingNotification}
-          choices={[
-            [copy.fullList, false],
-            [copy.alertsForNeedsYou, true],
-          ]}
-        />
-      ) : null}
+      <SettingsGroup>
+        <SettingToggle settingKey="doneNotificationSound" label={copy.sound} help={copy.soundDetail} />
+        <SoundRows />
+        <AlertsFor />
+        {ANDROID ? (
+          <SettingBoolChoice
+            settingKey="ongoingNeedsYouOnly"
+            label={copy.ongoingNotification}
+            help="The notification Android keeps while Ghostex is connected. It lists every session, or only the ones that need you."
+            choices={[
+              [copy.fullList, false],
+              [copy.alertsForNeedsYou, true],
+            ]}
+          />
+        ) : null}
+      </SettingsGroup>
+      {LIVE_ACTIVITY_SUPPORTED ? <LiveActivityRows /> : null}
     </SettingsScreenLayout>
   );
 }
 
 const local = StyleSheet.create({
-  label: { flex: 1, gap: 2, paddingVertical: 4 },
-  detail: { fontSize: 12 },
-  kindText: { gap: 2 },
-  kindTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  kindTitleText: { fontWeight: '600' },
   kindDot: { width: 8, height: 8, borderRadius: 4 },
-  subSwitch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-    paddingTop: 10,
-    gap: 10,
-    borderTopWidth: GhostexStrokeWidth,
-    borderRadius: 6,
-  },
 });

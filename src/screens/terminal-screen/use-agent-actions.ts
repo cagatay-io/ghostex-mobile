@@ -5,12 +5,11 @@
  * relative order.
  */
 
-import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import { Platform } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { GhostexNative } from '../../../modules/ghostex-native/src';
-import { reportMissingAgentError } from '../../agents/missingAgent';
 import { createdSessionId, runGhostexCli } from '../../components/sessions/cli';
 import { type TerminalMenuActionId } from '../../components/terminal/TerminalMenu';
 import {
@@ -36,12 +35,7 @@ import {
 } from '../../chat/session-chat-helpers';
 import { loadHandoffPrefs } from '../../chat/native/composer/handoffPrefsStore';
 import { handoffLastTurns } from '../../contract/handoff/handoff';
-import {
-  createAgentWithFirstInputDraft,
-  machineAgents,
-  projectTitle,
-  stagedHandoffDraft,
-} from '../../chat/native/sessionShell';
+import { sessionRecord } from '../../chat/native/sessionShell';
 import type { GhostexSession } from '../../contract/mobileSummary';
 import { ProgressCopy, RenameCopy, SessionCopy } from '../../copy';
 import { NotSentCopy } from '../../copy/terminal';
@@ -63,6 +57,7 @@ import {
   type TerminalSkillRow,
   type ExportedTranscript,
 } from './session-lookups';
+import type { SessionMenuTarget } from './use-session-menu-runner';
 import { showAlert } from '../../components/common/dialog/alert';
 
 type TerminalNavigation = NativeStackScreenProps<RootStackParamList, 'Terminal'>['navigation'];
@@ -77,11 +72,7 @@ export type TerminalAgentActionsDeps = {
   setUploading: (uploading: boolean) => void;
   setAgentOverlay: Dispatch<SetStateAction<AgentOverlay>>;
   setAgentProgress: (progress: string | null) => void;
-  exportedTranscript: ExportedTranscript | null;
   setExportedTranscript: (exported: ExportedTranscript | null) => void;
-  startingTranscriptConversation: boolean;
-  setStartingTranscriptConversation: (starting: boolean) => void;
-  setExportedTranscriptError: (error: string | null) => void;
   setMenuVisible: (visible: boolean) => void;
   setChatSearchRequestId: Dispatch<SetStateAction<number>>;
   navigation: TerminalNavigation;
@@ -99,11 +90,7 @@ export function useTerminalAgentActions({
   setUploading,
   setAgentOverlay,
   setAgentProgress,
-  exportedTranscript,
   setExportedTranscript,
-  startingTranscriptConversation,
-  setStartingTranscriptConversation,
-  setExportedTranscriptError,
   setMenuVisible,
   setChatSearchRequestId,
   navigation,
@@ -337,70 +324,16 @@ export function useTerminalAgentActions({
       if (path.length === 0) {
         throw new Error('gxserver exported the transcript without reporting its path.');
       }
-      setStartingTranscriptConversation(false);
-      setExportedTranscriptError(null);
       setExportedTranscript({
-        machine,
-        projectId,
         sessionTitle: session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle,
-        agentId: session.agent.trim(),
-        agentLabel: session.agentName.length > 0 ? session.agentName : session.agent,
         path,
       });
     } catch (error) {
       setAgentProgress(null);
-      reportAgentFailure('Handoff / Export Failed', error);
+      reportAgentFailure('Export Failed', error);
     }
   }, [agentTarget, reportAgentFailure]);
 
-  /**
-   * "Start new conversation": launch the same agent again in the same project
-   * on the same machine, with the exported path staged as the new session's
-   * first input. `create-agent --first-input-draft` has gxserver type that
-   * mention into the agent's own input once the provider starts and stop
-   * there — the phone never sends anything for the user. A conversation that
-   * opens in chat gets the mention in its chat composer instead
-   * (`createAgentWithFirstInputDraft`).
-   */
-  const startTranscriptConversation = useCallback(async (): Promise<void> => {
-    if (exportedTranscript === null || startingTranscriptConversation) return;
-    const { machine, projectId, agentId, path, sessionTitle } = exportedTranscript;
-    if (agentId.length === 0) return;
-    setStartingTranscriptConversation(true);
-    setExportedTranscriptError(null);
-    try {
-      const sessionId = await createAgentWithFirstInputDraft(machine, {
-        projectId,
-        agent: machineAgents(machine.id).find((agent) => agent.agentId === agentId) ?? { agentId },
-        draft: await stagedHandoffDraft(machine, {
-          path,
-          sessionTitle,
-          projectTitle: projectTitle(machine.id, projectId),
-        }),
-      });
-      await useInventoryStore.getState().refreshMachine(machine);
-      // Creation-flow parity with Fork: the new conversation becomes the
-      // visible session instead of leaving the user on the exported one.
-      const record = useInventoryStore
-        .getState()
-        .inventoriesByMachineId[machine.id]?.summary?.sessions.find((entry) => entry.sessionId === sessionId);
-      const sessionKey = await useTerminalStore.getState().attachSession(machine, {
-        sessionId,
-        projectId,
-        title: record?.displayTitle,
-      });
-      useTerminalStore.getState().selectTab(sessionKey);
-      setStartingTranscriptConversation(false);
-      setExportedTranscript(null);
-    } catch (error) {
-      setStartingTranscriptConversation(false);
-      if (reportMissingAgentError(machine.id, error)) {
-        setExportedTranscript(null);
-        return;
-      }
-      setExportedTranscriptError(error instanceof Error ? error.message : String(error));
-    }
-  }, [exportedTranscript, startingTranscriptConversation]);
 
   /** Attach from the Files browser ('file') or the photo library ('image'). */
   const handleUpload = useCallback(
@@ -450,19 +383,21 @@ export function useTerminalAgentActions({
     void GhostexNative.refreshTerminalViewport(tab.sessionKey).catch(() => undefined);
   }, []);
 
-  /** Kill Session, which asked "Are you sure?" on its own menu row already (sessions-screen/confirm-commands.ts). */
-  const requestKillSession = useCallback((): void => {
-    if (activeTab === null || activeSession === null) return;
-    const machine = machineRecordFor(activeTab.machineId);
-    if (machine === null) return;
-    const session = activeSession;
+  /**
+   * Kill Session, which asked "Are you sure?" on its own menu row already (sessions-screen/confirm-commands.ts). It ends
+   * the session the row asked about, never the selected one, which can be another by the second tap.
+   */
+  const requestKillSession = useCallback((target: SessionMenuTarget): void => {
+    const machine = machineRecordFor(target.machineId);
+    const session = sessionRecord(target.machineId, target.sessionId);
+    if (machine === null || session === null) return;
     const projectId = session.projectId.length > 0 ? session.projectId : undefined;
     void runSessionCommand(machine, killSessionCommand(session.sessionId, projectId, 'phone.terminalKill'), {
       closeWarmSessionId: session.sessionId,
       optimisticChange: { kind: 'sessionClose', sessionId: session.sessionId },
       onError: (message) => showAlert('Kill Session Failed', message, [{ text: 'OK' }]),
     });
-  }, [activeSession, activeTab]);
+  }, []);
 
   /**
    * Work a menu row deferred until the menu modal has finished dismissing.
@@ -583,9 +518,6 @@ export function useTerminalAgentActions({
         case 'disconnect':
           if (activeTab !== null) requestCloseTab(activeTab);
           return;
-        case 'killSession':
-          requestKillSession();
-          return;
         case 'skills':
           // A second menu cannot present while the first is still dismissing on iOS (see attachPath).
           if (Platform.OS === 'ios') {
@@ -603,7 +535,6 @@ export function useTerminalAgentActions({
       navigation,
       promptAttachmentSource,
       requestCloseTab,
-      requestKillSession,
       runAgentFork,
       runAgentFullReload,
       runAgentSleep,
@@ -624,11 +555,11 @@ export function useTerminalAgentActions({
     runDelayedSend,
     cancelDelayedSend,
     toggleCloseAfterDone,
-    startTranscriptConversation,
     promptAttachmentSource,
     handleRefresh,
     handleMenuAction,
     handleMenuDismissed,
+    requestKillSession,
     pickSkill,
     configureSkills,
   };

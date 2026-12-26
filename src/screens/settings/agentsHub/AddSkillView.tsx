@@ -22,7 +22,15 @@ import {
 } from '../../../settings/agentsHub';
 import { useAppearance } from '../../../theme/useAppearance';
 import { SettingsSection } from '../SectionBoundary';
-import { Caption, LinkRow, NoticeCard, SectionHeader, SegmentedRow, useSettingsStyles } from '../SettingsControls';
+import {
+  Caption,
+  LinkRow,
+  NoticeCard,
+  SectionHeader,
+  SegmentedRow,
+  SettingsGroup,
+  useSettingsStyles,
+} from '../SettingsControls';
 import { HubButton, HubRow, SearchField, TextBox, useHub, ViewTitle } from './parts';
 
 /** Typing pauses this long before skills.sh is asked. */
@@ -110,33 +118,39 @@ export function AddSkillView() {
       {!searching && results?.kind === 'ok' ? (
         <SettingsSection name="settings:agentsHub:add:results">
           <SectionHeader title={AgentsHubCopy.onSkillsSh} />
-          {results.value.map((result) => (
-            <HubRow
-              key={result.id}
-              title={result.name}
-              description={
-                result.installs === null
-                  ? result.source
-                  : AgentsHubCopy.installs(result.source, installsText(result.installs))
-              }
-              chevron
-              onPress={() => open({ kind: 'preview', source: { kind: 'skillsSh', id: result.id } })}
-            />
-          ))}
+          {results.value.length > 0 ? (
+            <SettingsGroup>
+              {results.value.map((result) => (
+                <HubRow
+                  key={result.id}
+                  title={result.name}
+                  description={
+                    result.installs === null
+                      ? result.source
+                      : AgentsHubCopy.installs(result.source, installsText(result.installs))
+                  }
+                  chevron
+                  onPress={() => open({ kind: 'preview', source: { kind: 'skillsSh', id: result.id } })}
+                />
+              ))}
+            </SettingsGroup>
+          ) : null}
           {results.value.length === 0 ? <Caption>{AgentsHubCopy.noResults}</Caption> : null}
         </SettingsSection>
       ) : null}
       <SettingsSection name="settings:agentsHub:add:other">
-        <LinkRow
-          title={AgentsHubCopy.pasteLink}
-          description={AgentsHubCopy.pasteLinkDetail}
-          onPress={() => setPasting(true)}
-        />
-        <LinkRow
-          title={AgentsHubCopy.writeOwn}
-          description={AgentsHubCopy.writeOwnDetail}
-          onPress={() => open({ kind: 'write' })}
-        />
+        <SettingsGroup>
+          <LinkRow
+            title={AgentsHubCopy.pasteLink}
+            help={AgentsHubCopy.pasteLinkDetail}
+            onPress={() => setPasting(true)}
+          />
+          <LinkRow
+            title={AgentsHubCopy.writeOwn}
+            help={AgentsHubCopy.writeOwnDetail}
+            onPress={() => open({ kind: 'write' })}
+          />
+        </SettingsGroup>
       </SettingsSection>
       <PromptDialog
         visible={pasting}
@@ -227,7 +241,7 @@ export function PreviewView({ source }: { source: HubSkillSource }) {
       <SettingsSection name="settings:agentsHub:preview:inside">
         <SectionHeader title={AgentsHubCopy.whatsInside} />
         <Caption>{AgentsHubCopy.fileCount(chosen.fileCount)}</Caption>
-        <TextBox label="SKILL.md" text={skillBody(chosen.content)} maxHeight={360} />
+        <TextBox label="SKILL.md" text={skillBody(chosen.content)} maxHeight={360} markdown />
       </SettingsSection>
       <WhereChoice where={where} onChange={setWhere} />
       {addError !== null ? <NoticeCard tone="error" title={AgentsHubCopy.addFailed} detail={addError} /> : null}

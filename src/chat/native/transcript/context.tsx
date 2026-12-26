@@ -13,6 +13,7 @@ import type { RustChat } from '../../rust/useRustChat';
 import { ChatShownContext } from '../chatShown';
 import type { ChatDocument, ChatLook, Json } from '../../rust/document';
 import { arr, obj, str, type JsonRecord } from './json';
+import { OPEN_STATUSES } from '../cards/questionAge';
 import { relayedByReport } from '../cards/relayedApprovals';
 import { withoutHeldCards } from './quietLines';
 import { workCardIndex, type WorkCardIndex } from '../cards/WorkCards';
@@ -214,7 +215,10 @@ export function NativeChatUiProvider({
   return (
     <UiContext.Provider value={value}>
       <ChatShownContext.Provider value={shown}>
-        <InViewContext.Provider value={inView}>{children}</InViewContext.Provider>
+        <InViewContext.Provider value={inView}>
+          {/* For the pictures of the cards and sheets beside the transcript (an answer's tiles). */}
+          <ChatImagesProvider value={chat.state?.images ?? NO_IMAGES}>{children}</ChatImagesProvider>
+        </InViewContext.Provider>
       </ChatShownContext.Provider>
     </UiContext.Provider>
   );
@@ -424,6 +428,11 @@ export type TranscriptFlags = {
   answeredPages: ReadonlySet<string>;
   /** Forms and pages whose answers card sits right under them, so they draw nothing (Q2995). */
   answersBelow: ReadonlySet<string>;
+  /** When each answered page was answered, by page id, for the words left of its Answered chip. */
+  pageAnsweredAt: Readonly<Record<string, { label: string; title: string }>>;
+  /** Where the reader's answer is (`pageAnswer`): the card's menu offers to take it back or put it back. */
+  pageAnswer: Readonly<Record<string, 'sent' | 'takenBack'>>;
+  pageSentAt: Readonly<Record<string, { label: string; title: string }>>;
   /** Question pages whose questions were withdrawn, some or all (desktop `page_card.rs`). */
   withdrawnPages: {
     [pageId: string]: {
@@ -562,6 +571,9 @@ const EMPTY_FLAGS: TranscriptFlags = {
   finalIds: new Set(),
   answeredPages: new Set(),
   answersBelow: new Set(),
+  pageAnsweredAt: {},
+  pageAnswer: {},
+  pageSentAt: {},
   withdrawnPages: {},
   pageOpenQuestions: {},
   unansweredQuestions: new Set(),
@@ -630,14 +642,17 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
   return {
     finalIds: new Set(arr(document.finalIds).filter((id): id is string => typeof id === 'string')),
     answeredPages: new Set(arr(document.answeredPages).filter((id): id is string => typeof id === 'string')),
+    pageAnsweredAt: document.pageAnsweredAt ?? {},
+    pageAnswer: document.pageAnswer ?? {},
+    pageSentAt: document.pageSentAt ?? {},
     answersBelow: new Set(arr(document.answersBelow).filter((id): id is string => typeof id === 'string')),
     withdrawnPages: obj(document.withdrawnPages) === null ? {} : (document.withdrawnPages ?? {}),
     pageOpenQuestions: obj(document.pageOpenQuestions) === null ? {} : (document.pageOpenQuestions ?? {}),
     unansweredQuestions: new Set(
-      (document.openQuestions?.sections ?? [])
-        .filter((section) => section.id === 'unanswered')
-        // The Unanswered group also lists the For later ones (marked `later`); only the waiting offer For later.
-        .flatMap((section) => section.rows.filter((row) => row.status !== 'later').map((row) => row.id)),
+      // By status, not by group: a page that asks nothing sits under Earlier and can still be put off.
+      (document.openQuestions?.sections ?? []).flatMap((section) =>
+        section.rows.filter((row) => OPEN_STATUSES.has(row.status ?? '')).map((row) => row.id),
+      ),
     ),
     laterQuestions: new Set(arr(document.laterQuestions).filter((id): id is string => typeof id === 'string')),
     starredPages: new Set(arr(document.starredPages).filter((id): id is string => typeof id === 'string')),
@@ -710,6 +725,7 @@ export function useRowDetails(): { [key: string]: Json } {
 /** Loaded image bytes by machine path. */
 const ImagesContext = createContext<RustChatImages>({});
 export type RustChatImages = NonNullable<RustChat['state']>['images'];
+const NO_IMAGES: RustChatImages = {};
 export const ChatImagesProvider = ImagesContext.Provider;
 export function useChatImages(): RustChatImages {
   return useContext(ImagesContext);

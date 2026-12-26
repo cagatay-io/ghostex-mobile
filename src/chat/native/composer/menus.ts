@@ -7,7 +7,7 @@
 import type { ChatDocument } from '../../rust/document';
 import { arr, isTrue, obj, str } from './json';
 import { rowsOf, type MenuRow } from './MenuSheet';
-import { SWITCH_TO_NATIVE_INFO, SWITCH_TO_TERMINAL_BASED_INFO } from './switchInfo';
+import { SWITCH_TO_NATIVE_INFO } from './switchInfo';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
 import {
   assembleSessionMenu,
@@ -273,6 +273,11 @@ export const TRIGGER_ROWS: readonly MenuRow[] = [
   },
 ];
 
+/** The `/` `@` `+` pickers, each typing its character into the chat box. */
+export function triggerRows(ready: boolean): MenuRow[] {
+  return TRIGGER_ROWS.map((row) => ({ ...row, disabled: !ready }));
+}
+
 export function sendMenuRows({
   sendWillQueue,
   ready,
@@ -289,7 +294,7 @@ export function sendMenuRows({
   hasText: boolean;
   working: boolean;
 }): MenuRow[] {
-  const rows: MenuRow[] = TRIGGER_ROWS.map((row) => ({ ...row, disabled: !ready }));
+  const rows = triggerRows(ready);
   if (!hasDraft) return rows;
   rows.push({ separator: true });
   if (sendWillQueue) {
@@ -495,20 +500,22 @@ export function moreActionsRows({
           });
         }
         // Terminal View never folds for width on the phone's full chat box (`NativeComposer`), so it is a row only in a
-        // pane's, on Native sessions, or where Settings › Experience keeps it off the row; for Terminal sessions there
-        // a terminal problem shows under it, with Copy Report (CDXC:Experience 2026-11-15 in gx-chat-core composer/row.rs).
-        if ((allFolded || rowFolded(document, 'terminal')) && available('terminal')) {
+        // pane's, or where Settings › Experience keeps it off the row; a terminal problem shows under it, with Copy
+        // Report (CDXC:Experience 2026-11-15 in gx-chat-core composer/row.rs).
+        /*
+         * CDXC:SessionChat 2026-12-26 DECISION:
+         * User: "Please remove 'switch to terminal based [view]' here from the phone. I hate this. I don't like it."
+         * A Native chat has no terminal row or button on the phone; the desktop keeps its own. A chat already
+         * Terminal-based keeps Terminal View and Switch to Native, and the cards of a chat that can't go on keep their
+         * Terminal View button. Supersedes the More actions row of 2026-11-25 (`NativeChatScreen.tsx`).
+         */
+        if (document.nonCliMode !== true && (allFolded || rowFolded(document, 'terminal')) && available('terminal')) {
           const issue = terminalIssue(document);
           rows.push({
-            label: document.nonCliMode === true ? 'Switch to Terminal-based' : 'Terminal View',
+            label: 'Terminal View',
             iconPath: 'titlebar/terminal-2.svg',
             ...(issue === null ? {} : { description: issue }),
-            ...(document.nonCliMode === true ? { info: SWITCH_TO_TERMINAL_BASED_INFO } : {}),
-            // On a Native chat the row really switches, after the chat screen's sheet asks (`SwitchToTerminalSheet`).
-            command:
-              document.nonCliMode === true
-                ? { type: 'host', action: 'switchToTerminalBased', source: 'more_menu' }
-                : { type: 'composerHost', action: 'terminalView' },
+            command: { type: 'composerHost', action: 'terminalView' },
           });
           if (issue !== null) {
             rows.push({ label: 'Copy Report', iconPath: 'titlebar/copy.svg', command: { type: 'copyReport' } });
@@ -587,9 +594,16 @@ export function moreActionsRows({
         ];
       }
       case 'export':
-        // The chat's own Handoff / Export dialog (NativeChatScreen), on the sessions the long-press menu offers it for.
+        // The chat's own Export dialog (NativeChatScreen), on the sessions the long-press menu offers it for; the
+        // Handoff sheet on a computer that can't switch or move a chat (`handsOff` in chat/rust/document.ts).
         return (sessionRows === undefined || sessionRows('export').length > 0) && serves('exportTranscript')
-          ? [layoutRow(id, { type: 'host', action: 'exportTranscript' })]
+          ? [
+              layoutRow(
+                id,
+                { type: 'host', action: 'exportTranscript' },
+                document.handsOff === true ? { label: 'Handoff / Export' } : {},
+              ),
+            ]
           : [];
       case 'branches': {
         const branches = branchesRow(document);

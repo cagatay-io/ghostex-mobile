@@ -24,7 +24,7 @@
  * desktop. The card's ⋯, or a long press, opens its menu: Open Session, Mark as Read or Unread (the desktop's right
  * click) and Clear. A tap opens the session without marking the card read (rows become read when marked read manually
  * or when the list closes); an ended session's card opens the "Session ended" sheet
- * (Restore) instead of a dead terminal. Every change goes to the computer that owns the row, so it is the same on every
+ * (Restore) instead of a dead terminal, and a "Check this was you" card opens that computer's activity log. Every change goes to the computer that owns the row, so it is the same on every
  * device.
  *
  * Half folded like a laptop the list ends above the fold, so no row, section title, notice or empty state is drawn on
@@ -36,6 +36,8 @@
  * page colour itself, so in a pane its text stands on the colour its ink is made for.
  */
 
+import { coreText } from '../i18n/coreText';
+import { PLAIN_COMPUTER } from '../machines/computerLook';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
@@ -59,12 +61,13 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
-import { MoreGlyph } from '../components/sessions/icons';
+import { CoordinatorGlyph, MoreGlyph } from '../components/sessions/icons';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
-import { agentIconTint, resolveAgentIconId } from '../contract/mobileSummary';
+import { agentIconColor, resolveAgentIconId } from '../contract/mobileSummary';
 import { NotificationsCopy } from '../copy';
+import { ActivityLogCopy } from '../copy/activityLog';
 import { useInventoryStore } from '../inventory/store';
 import { useSessionComputerIcon } from '../machines/computerIcons';
 import { UpdateComputerCard } from '../machines/UpdateComputerCard';
@@ -72,6 +75,7 @@ import { enabledMachines, machineDisplayLabel, machineNameById, useMachinesStore
 import type { PaneBarInset } from '../panes/geometry';
 import { reconnectMachine } from '../remote/connection';
 import type { ClosedSession } from '../sessions/sessionSearch';
+import ActivityLogSheet from '../security/ActivityLogSheet';
 import { useSettingsStore } from '../settings/store';
 import {
   ATTENTION_ROW_WASH,
@@ -93,6 +97,7 @@ import {
   feedRowCanBeDone,
   feedRowMeta,
   feedRowOpensAccounts,
+  feedRowOpensActivityLog,
   feedRowOpensNothing,
   feedRowStartsFix,
   feedRowTitle,
@@ -200,12 +205,18 @@ function questionKeys(inbox: AttentionInbox): Set<string> {
   return new Set(inbox.needsYou.filter((row) => row.kind === 'question').map((row) => row.key));
 }
 
-/** The agent's own logo when the row names one the phone draws, else the kind's icon (as the desktop's tile). */
+/** The coordinator icon for a coordinator's row, the agent's own logo when the row names one the phone draws, else the kind's icon (as the desktop's tile). */
 function TileIcon({ row, appearance }: { row: PanelRow; appearance: Appearance }) {
+  const coordinator = useInventoryStore((state) =>
+    state.inventoriesByMachineId[row.machineId]?.summary?.sessions.some(
+      (session) => session.sessionId === row.sessionId && session.isCoordinator && !session.isChief,
+    ),
+  );
+  if (coordinator === true) return <CoordinatorGlyph size={18} color={appearance.foreground} />;
   const iconId = row.agentName.length > 0 ? resolveAgentIconId(undefined, row.agentName) : null;
   const Icon = iconId !== null && (iconId !== 'terminal' || row.agentName === 'terminal') ? AGENT_ICONS[iconId] : null;
   if (Icon !== undefined && Icon !== null && iconId !== null) {
-    return <Icon size={18} color={agentIconTint(iconId)} />;
+    return <Icon size={18} color={agentIconColor(iconId, appearance.light, appearance.foreground)} />;
   }
   return <PanelGlyph name={feedKindGlyph(row.kind)} size={18} color={colorWithOpacity(appearance.foreground, 84)} />;
 }
@@ -215,11 +226,11 @@ function TileIcon({ row, appearance }: { row: PanelRow; appearance: Appearance }
  * a computer whose icon is not known yet wears the plain computer, as on the desktop. None with one computer.
  */
 function RowComputerIcon({ row, color }: { row: PanelRow; color: string }) {
-  const drawing = useSessionComputerIcon(row.machineId);
+  const look = useSessionComputerIcon(row.machineId);
   if (row.machineLabel === null) return null;
   return (
     <View style={styles.computerIcon}>
-      <ComputerIconGlyph drawing={drawing ?? 'desktop'} size={13} color={color} />
+      <ComputerIconGlyph look={look ?? PLAIN_COMPUTER} size={13} color={color} />
     </View>
   );
 }
@@ -257,7 +268,7 @@ function RowContent({
       ? row.subtitle
       : null;
   const rawTitle = feedRowTitle(row);
-  const rawBody = row.body ?? '';
+  const rawBody = notificationBody(row);
   const rawSubtitle = subtitle ?? '';
   const maskInputs = useMemo(() => [rawTitle, rawBody, rawSubtitle], [rawBody, rawSubtitle, rawTitle]);
   const maskText = useWasmMaskedTexts(maskInputs, { chat: true });
@@ -330,10 +341,16 @@ function RowContent({
 }
 
 /** What the card shows, in its order, with the read state in words (VoiceOver hears no colour). */
+function notificationBody(row: PanelRow): string {
+  const body = row.body ?? '';
+  return row.kind === 'sendFailed' || body.startsWith('A message has waited ') ? coreText(body) : body;
+}
+
 function rowLabel(row: PanelRow, now: number, maskText: (value: string) => string = (value) => value): string {
   const parts = [row.read ? null : NotificationsCopy.rowUnread, `${maskText(feedRowTitle(row))}.`];
   if (row.machineLabel !== null) parts.push(`${row.machineLabel}.`);
-  if ((row.body ?? '').length > 0) parts.push(sentence(maskText(row.body ?? '')));
+  const body = notificationBody(row);
+  if (body.length > 0) parts.push(sentence(maskText(body)));
   parts.push(sentence(maskText(feedRowMeta(row))));
   const time = feedRelativeTime(row.createdAt, now);
   if (time.length > 0) parts.push(`${time}.`);
@@ -406,7 +423,7 @@ const Row = memo(function Row({
   const accent = accentOf(row);
   const check = feedRowCanBeDone(row);
   const labelInputs = useMemo(
-    () => [feedRowTitle(row), row.body ?? '', feedRowMeta(row), row.removeDevice?.name ?? ''],
+    () => [feedRowTitle(row), notificationBody(row), feedRowMeta(row), row.removeDevice?.name ?? ''],
     [row],
   );
   const maskText = useWasmMaskedTexts(labelInputs, { chat: true });
@@ -422,6 +439,8 @@ const Row = memo(function Row({
             ? NotificationsCopy.fixComputer
             : feedRowOpensAccounts(row)
             ? NotificationsCopy.openAccounts
+            : feedRowOpensActivityLog(row)
+              ? ActivityLogCopy.open
             : shouldRouteTapToRemoteScreen(row.screenTarget)
               ? SnapshotCopy.seeWindow
               : NotificationsCopy.openSession
@@ -436,7 +455,7 @@ const Row = memo(function Row({
               backgroundColor: colorWithOpacity(accent, ROW_WASH_OPACITY),
               borderColor: colorWithOpacity(accent, 30),
             }
-          : [styles.rowRead, { backgroundColor: appearance.card, borderColor: appearance.border }],
+          : [styles.rowRead, { backgroundColor: appearance.panel, borderColor: 'transparent' }],
         (pressed || held) && { backgroundColor: appearance.cardActive, opacity: 1 },
       ]}
     >
@@ -704,6 +723,7 @@ export default function AttentionList({
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState<{ row: PanelRow; frame: MenuAnchor } | null>(null);
   const [endedTarget, setEndedTarget] = useState<EndedTarget | null>(null);
+  const [logMachineId, setLogMachineId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
 
@@ -739,6 +759,10 @@ export default function AttentionList({
         return;
       }
       if (feedRowOpensNothing(row)) return;
+      if (feedRowOpensActivityLog(row)) {
+        setLogMachineId(row.machineId);
+        return;
+      }
       if (feedRowStartsFix(row)) {
         void activateComputerLoad(row.machineId);
         return;
@@ -884,6 +908,7 @@ export default function AttentionList({
     const items: ContextMenuItem[] = [];
     if (feedRowStartsFix(row)) items.push(item('open', NotificationsCopy.fixComputer, () => open(row)));
     else if (feedRowOpensAccounts(row)) items.push(item('open', NotificationsCopy.openAccounts, () => open(row)));
+    else if (feedRowOpensActivityLog(row)) items.push(item('open', ActivityLogCopy.open, () => open(row)));
     else if (shouldRouteTapToRemoteScreen(row.screenTarget)) {
       // The tap goes to the window, so the menu is the way to the chat.
       items.push(
@@ -1082,6 +1107,7 @@ export default function AttentionList({
         }
       />
       <EndedSheet target={endedTarget} onClose={() => setEndedTarget(null)} appearance={appearance} />
+      <ActivityLogSheet machineId={logMachineId} onClose={() => setLogMachineId(null)} />
     </View>
   );
 }
@@ -1104,12 +1130,10 @@ const styles = StyleSheet.create({
     borderRadius: GhostexRadii.card,
     borderWidth: GhostexStrokeWidth,
   },
-  // The desktop's UNREAD / READ headings: small, bold, capitals.
+  // The desktop's Unread / Read headings, without its capitals (SectionKindLabelRow.tsx).
   sectionTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
     marginTop: 6,
     marginBottom: 9,
     paddingHorizontal: 4,

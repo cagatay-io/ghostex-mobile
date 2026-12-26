@@ -1,9 +1,9 @@
 /**
  * Runs the rows the chat's ⋯ and the terminal's ⋯ share with the long-press session menu (Coordinator, Mark Thread
- * Done, Copy, Tag As, Close After Done, Handoff / Export, Link to, Make Coordinator, Postpone By, Close), which
+ * Done, Copy, Tag As, Close After Done, Export, Link to, Make Coordinator, Postpone By, Close), which
  * screens/sessions-screen/sidebar-menus.ts builds for one session (`sessionMenuPlaces`). Each row carries the computer
  * and session it was built for, and acts on that session even when another tab is selected by then; the rows the
- * screen performs for its selected session (Edit Delayed Send, Handoff / Export, Close After Done) refuse when that
+ * screen performs for its selected session (Edit Delayed Send, Export, Close After Done) refuse when that
  * session is no longer the selected one. The words a row answers with are the long-press menu's
  * (../sessions-screen/session-menu-actions.ts), shown in this hook's own notice.
  *
@@ -13,10 +13,7 @@
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { chatMachineLink } from '../../chat/rust/machine-link';
 import {
-  coordinatorEditCommand,
-  coordinatorStatusCommand,
   setSessionWorkLinksCommand,
   workLinkCandidatesCommand,
   type WorkLinkKind,
@@ -25,11 +22,15 @@ import NoticeToast, { type Notice } from '../../components/common/NoticeToast';
 import { runGhostexCli } from '../../components/sessions/cli';
 import { resolveGitHostProvider } from '../../contract/gitProvider';
 import type { GhostexSession } from '../../contract/mobileSummary';
+import {
+  fetchCoordinatorDetails,
+  getCachedCoordinatorDetails,
+  saveCoordinatorDetailsRpc,
+} from '../../coordinators/coordinatorCache';
 import { useInventoryStore } from '../../inventory/store';
-import type { MachineRecord } from '../../machines/store';
+import { machineName, type MachineRecord } from '../../machines/store';
 import { runSessionCommand } from '../../sessions/sessionCommands';
 import CoordinatorDetailsSheet, {
-  parseCoordinatorDetails,
   type CoordinatorDetailsMode,
 } from '../sessions-screen/CoordinatorDetailsSheet';
 import {
@@ -72,7 +73,7 @@ export type SessionMenuRunnerDeps = {
   isSelected: (target: SessionMenuTarget) => boolean;
   /** Delayed Send's dialog for the selected session (Postpone By › Edit Delayed Send). */
   editDelayedSend: () => void;
-  /** Handoff / Export for the selected session. */
+  /** Export for the selected session. */
   exportTranscript: () => void;
   /** Close After Done for the selected session. */
   toggleCloseAfterDone: () => void;
@@ -228,30 +229,23 @@ export function useSessionMenuRunner({
 
   let sheetView: ReactNode = null;
   if (sheet.kind === 'coordinatorDetails') {
-    const { machine, session } = sheet;
+    const { machine, session, mode } = sheet;
+    const target = {
+      projectId: session.projectId,
+      sessionId: session.sessionId,
+      globalRef: session.globalRef,
+      title: sessionTitle(session),
+    };
     sheetView = (
       <CoordinatorDetailsSheet
-        mode={sheet.mode}
-        load={async () =>
-          parseCoordinatorDetails((await runGhostexCli(machine, coordinatorStatusCommand(session.globalRef))).json)
-        }
+        key={`${machine.id}:${session.projectId}:${session.sessionId}:${mode}`}
+        mode={mode}
+        knownTitle={target.title}
+        initialDetails={getCachedCoordinatorDetails(machine.id, session.projectId, session.sessionId)}
+        computerName={machineName(machine)}
+        load={() => fetchCoordinatorDetails(machine, target, { includeStandingRules: mode === 'memory' })}
         onSave={async (edit) => {
-          await runGhostexCli(machine, coordinatorEditCommand(session.globalRef, edit));
-          if (edit.standingRules !== undefined) {
-            const answer = await chatMachineLink(machine).rpc(
-              'coordinatorControlPanel',
-              {
-                projectId: session.projectId,
-                sessionId: session.sessionId,
-                op: 'ruleSave',
-                rules: edit.standingRules,
-              },
-              15_000,
-            );
-            if (answer.error !== null) {
-              throw new Error(answer.error.message);
-            }
-          }
+          await saveCoordinatorDetailsRpc(machine, target, edit);
           close();
           notify(COORDINATOR_UPDATED_NOTICE, false);
         }}

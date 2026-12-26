@@ -11,6 +11,7 @@
  * a message sent to several sessions lists each of them in the opened message, each name opening its session.
  */
 
+import { coreText } from '../../../i18n/coreText';
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -86,7 +87,7 @@ function Mark({ card }: { card: JsonRecord }) {
 }
 
 /** The other session's mark: a coordinator's crown, else its agent's logo. */
-function AgentLogo({ card, size }: { card: JsonRecord; size: number }) {
+export function AgentLogo({ card, size }: { card: JsonRecord; size: number }) {
   const { theme } = useTranscriptEnv();
   const icon = str(card, 'agentIcon');
   return card.coordinator === true ? (
@@ -257,7 +258,7 @@ const AgentCard = memo(function AgentCard({
 function DeliveryFooter({ card, style }: { card: JsonRecord; style: object | object[] }) {
   const { theme, dispatch } = useTranscriptEnv();
   const failure = str(card, 'failure');
-  const footer = failure.length > 0 ? failure : str(card, 'waitReason');
+  const footer = coreText(failure.length > 0 ? failure : str(card, 'waitReason'));
   const retry = typeof card.retryPromptId === 'string' ? card.retryPromptId : null;
   const remove = typeof card.removePromptId === 'string' ? card.removePromptId : null;
   if (footer.length === 0) return null;

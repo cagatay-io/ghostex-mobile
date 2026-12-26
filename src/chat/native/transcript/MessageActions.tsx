@@ -20,7 +20,6 @@ import { messageCommands } from './markdown/runCommands';
 import { rememberSaveMarkdown } from './saveMarkdownStore';
 import { WorkButton, type HiddenWork } from './hiddenWorkButton';
 import { compactSpacing, FOOTER_DIM, FOOTER_HEIGHT } from './messageSpacing';
-import { PROSE_COLUMN } from './theme';
 import type { MessageMenuAction } from './transcriptMenuStore';
 import { t } from '../../../i18n';
 import { turnOffUnsend, UnsendControls } from './UnsendControls';
@@ -53,14 +52,6 @@ function MessageTime({ message, footer = false }: { message: ProjectedMessage; f
   );
 }
 
-/**
- * A turn's final answer with no tool calls of its own: drawn flush with the chat column, without
- * the reply dot (desktop `is_flush_reply` in native_chat/message_actions.rs).
- */
-export function isFlushReply(message: ProjectedMessage, finalIds: ReadonlySet<string>): boolean {
-  return message.role === 'assistant' && arr(message.tools).length === 0 && finalIds.has(message.id);
-}
-
 /** Whether a reply gets its actions: a copyable assistant row whose turn is final. */
 export function hasReplyActions(message: ProjectedMessage, finalIds: ReadonlySet<string>): boolean {
   return message.role === 'assistant' && obj(message.actionContent)?.copyable === true && finalIds.has(message.id);
@@ -76,17 +67,15 @@ export function hasReplyActions(message: ProjectedMessage, finalIds: ReadonlySet
  */
 export const ReplyActions = memo(function ReplyActions({
   message,
-  flush,
   work = null,
 }: {
   message: ProjectedMessage;
-  flush: boolean;
   work?: HiddenWork | null;
 }) {
   const compact = compactSpacing(useChatLook());
   if (compact) {
     return (
-      <View style={[styles.footer, { paddingLeft: flush ? 0 : PROSE_COLUMN }]}>
+      <View style={styles.footer}>
         {work !== null ? <WorkButton work={work} height={FOOTER_HEIGHT} /> : null}
         <View style={styles.footerEnd}>
           <MessageTime message={message} footer />
@@ -97,7 +86,7 @@ export const ReplyActions = memo(function ReplyActions({
   // Only the time shows; Save to md is in the message's menu (see the file doc).
   if (str(message.time, 'label').length === 0 && work === null) return null;
   return (
-    <View style={[styles.row, { paddingLeft: flush ? 0 : PROSE_COLUMN }]}>
+    <View style={styles.row}>
       {work !== null ? <WorkButton work={work} height={WORK_ROW_HEIGHT} /> : null}
       <MessageTime message={message} />
     </View>
@@ -198,7 +187,16 @@ export function AttachingLine({ message, end = true }: { message: ProjectedMessa
  * the queued prompt now; Unsend, left of it where the agent can give the message back,
  * takes it out of the agent's queue into the composer and spins while it does.
  */
-export function DeliveryIndicator({ message, inline = false }: { message: ProjectedMessage; inline?: boolean }) {
+export function DeliveryIndicator({
+  message,
+  inline = false,
+  start = false,
+}: {
+  message: ProjectedMessage;
+  inline?: boolean;
+  /** Beside a message on the left, so on its right. */
+  start?: boolean;
+}) {
   const { dispatch, main, theme } = useTranscriptEnv();
   const flags = useTranscriptFlags();
   const delivery = message.startupDelivery;
@@ -212,7 +210,7 @@ export function DeliveryIndicator({ message, inline = false }: { message: Projec
   const attaching = flags.attaching.get(message.id)?.status === true;
   const unsending = main ? flags.unsending.get(message.id) : undefined;
   if (unsending !== undefined)
-    return <UnsendControls waiting={unsending} style={inline ? styles.inlineIndicator : styles.indicator} />;
+    return <UnsendControls waiting={unsending} start={start} style={inline ? styles.inlineIndicator : styles.indicator} />;
   if (attaching) {
     return (
       <View style={[styles.indicatorRow, inline ? styles.inlineIndicator : styles.indicator]}>

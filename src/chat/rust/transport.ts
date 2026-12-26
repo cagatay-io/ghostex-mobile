@@ -25,6 +25,7 @@
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { machineNameById } from '../../machines/store';
 import { execRemoteCommand } from '../../remote/commands';
+import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
 import type { ChatRpcError } from './events';
 import { chatMachineLink, unreachableMessage, type ChatMachineLink, type ChatRoute } from './machine-link';
@@ -100,24 +101,6 @@ export function sessionChatRpcCommand(method: string, params: unknown): string {
   return `ghostex session-chat-rpc ${method} --params-base64 ${btoa(utf8Binary(JSON.stringify(params ?? {})))}`;
 }
 
-/** The last line of stdout that parses as a JSON object: the verb prints exactly one. */
-function lastJsonLine(stdout: string): Record<string, unknown> | null {
-  const lines = stdout.split(/\r?\n/u);
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const line = lines[index]?.trim() ?? '';
-    if (!line.startsWith('{')) continue;
-    try {
-      const parsed = JSON.parse(line) as unknown;
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      // A shell banner line; keep looking.
-    }
-  }
-  return null;
-}
-
 /**
  * What a chat request answered `approvalRequired` becomes (GitHub #495): pairing over SSH
  * (`machines/sshPairing.ts`) registers it, so this module stays free of it. `send` sends the same
@@ -149,10 +132,10 @@ function linkOnlyButton(method: string, params: unknown): string | null {
     return operation === 'setupInput' ? 'Send' : null;
   }
   if (method !== 'answerSecretRequest') return null;
-  // Decline and dismiss carry no value (gx-chat-core extras/secret_requests.rs `answer`).
+  // Decline, dismiss and a reply carry no value (gx-chat-core extras/secret_requests.rs `answer`).
   const answer = typeof params === 'object' && params !== null ? (params as { answer?: unknown }).answer : undefined;
   const type = typeof answer === 'object' && answer !== null ? (answer as { type?: unknown }).type : undefined;
-  return type === 'dismiss' || type === 'decline' ? null : 'Save privately';
+  return type === 'dismiss' || type === 'decline' || type === 'reply' ? null : 'Save privately';
 }
 
 /**
@@ -233,7 +216,7 @@ async function sessionChatRpcOverSsh(
   try {
     await ensureConnected(machine);
     const exec = await execRemoteCommand(machine.id, sessionChatRpcCommand(method, params), timeoutMs);
-    const outcome = lastJsonLine(exec.stdout);
+    const outcome = lastJsonObjectLine(exec.stdout);
     if (outcome?.ok === true) {
       // The SSH command route puts params on argv. Hide the attachment option
       // even when the daemon itself supports saving a private file.
@@ -445,7 +428,7 @@ export class SessionChatLongPoll {
   /**
    * `snapshotEventFromRead` in the WebView page, with a position the core can order.
    *
-   * The three draft-agent keys are always own properties, `null` when the read omits them: a read
+   * The draft-agent keys and `chatAgents` are always own properties, `null` when the read omits them: a read
    * drops them once a draft session's first prompt promotes it, and the core clears them only on
    * an explicit `null` (absent means "this frame does not own them", which is every gxserver
    * socket frame). JSON has no `undefined`, so the WebView's own-property trick has to be a `null`.
@@ -458,6 +441,7 @@ export class SessionChatLongPoll {
       sessionAgentId: rest.sessionAgentId ?? null,
       availableAgents: rest.availableAgents ?? null,
       switchableAgents: rest.switchableAgents ?? null,
+      chatAgents: rest.chatAgents ?? null,
       type: 'sessionChatSnapshot',
       projectId: this.projectId,
       sessionId: this.sessionId,

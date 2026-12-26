@@ -32,6 +32,7 @@ import { saveTerminalView } from '../../terminal/terminalHold';
 import { useInventoryStore } from '../../inventory/store';
 import type { MachineConnectionTarget } from '../../machines/credentials';
 import { execRemoteScript } from '../../remote/commands';
+import { afterMarker } from '../../remote/loginText';
 import { powershellQuote } from '../../remote/powershell';
 import { machineRecordFor } from '../../screens/terminal-screen/session-lookups';
 import { useSettingsStore } from '../../settings/store';
@@ -339,6 +340,9 @@ export async function stagedHandoffDraft(
   return computerStagesLineBreaks(version) ? draft : singleLineHandoffDraft(draft);
 }
 
+/** Printed right before the branch (src/remote/loginText.ts). */
+const BRANCH_MARKER = '__GHOSTEX_BRANCH__';
+
 /** The branch a project's folder is on, or null when it can't be read. */
 export async function projectBranch(machine: MachineConnectionTarget, path: string): Promise<string | null> {
   try {
@@ -346,12 +350,12 @@ export async function projectBranch(machine: MachineConnectionTarget, path: stri
     const answer = await execRemoteScript(
       machine.id,
       {
-        posix: `git -C ${shellQuote(path)} rev-parse --abbrev-ref HEAD`,
-        powershell: `git -C ${powershellQuote(path)} rev-parse --abbrev-ref HEAD`,
+        posix: `printf '${BRANCH_MARKER}'; git -C ${shellQuote(path)} rev-parse --abbrev-ref HEAD`,
+        powershell: `[Console]::Out.Write('${BRANCH_MARKER}'); git -C ${powershellQuote(path)} rev-parse --abbrev-ref HEAD`,
       },
       BRANCH_READ_TIMEOUT_MS,
     );
-    const branch = answer.stdout.trim().split(/\r?\n/u).pop()?.trim() ?? '';
+    const branch = afterMarker(answer.stdout, BRANCH_MARKER, /^[^\s'"]+$/u) ?? '';
     return answer.exitCode === 0 && branch.length > 0 && branch !== 'HEAD' ? branch : null;
   } catch {
     return null;
@@ -482,22 +486,38 @@ export function onComposerInsert(listener: () => void): () => void {
   return () => composerInsertListeners.delete(listener);
 }
 
-/** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
-const pendingChatSearches = new Map<string, string>();
+/** What the search over everything found in a chat: its words and, when known, the message they are in ('' if not). */
+export type PendingChatSearch = { query: string; messageId: string };
 
-/** Arms Find on `query` for the next time this session's chat opens (desktop's `request_open_chat_search`). */
-export function armSessionChatSearch(machineId: string, projectId: string, sessionId: string, query: string): void {
+/** Pending Find queries armed by session search, by `[machineId, projectId, sessionId]`. */
+const pendingChatSearches = new Map<string, PendingChatSearch>();
+
+/**
+ * Arms Find on `query` for the next time this session's chat opens, at the message `messageId` when it is known
+ * (desktop's `request_open_chat_search`).
+ */
+export function armSessionChatSearch(
+  machineId: string,
+  projectId: string,
+  sessionId: string,
+  query: string,
+  messageId = '',
+): void {
   const trimmed = query.trim();
   if (trimmed.length === 0) return;
-  pendingChatSearches.set(launchDraftKey(machineId, projectId, sessionId), trimmed);
+  pendingChatSearches.set(launchDraftKey(machineId, projectId, sessionId), { query: trimmed, messageId });
 }
 
 /** Takes the pending Find query armed for this chat, if any. */
-export function takeSessionChatSearch(machineId: string, projectId: string, sessionId: string): string | null {
+export function takeSessionChatSearch(
+  machineId: string,
+  projectId: string,
+  sessionId: string,
+): PendingChatSearch | null {
   const key = launchDraftKey(machineId, projectId, sessionId);
-  const query = pendingChatSearches.get(key) ?? null;
+  const pending = pendingChatSearches.get(key) ?? null;
   pendingChatSearches.delete(key);
-  return query;
+  return pending;
 }
 
 /** Whether a new session of `agent` opens in Chat: the phone's Default Agent View, for an agent that has a chat. */

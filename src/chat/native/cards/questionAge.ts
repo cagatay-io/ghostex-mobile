@@ -1,6 +1,6 @@
 /**
- * How long ago a Chat Resources row was asked: "now" under a minute, "4m" and "2h" within the day,
- * "yesterday" for the day before, then "3d". Elapsed time like the core's `age_label`
+ * How long ago a Chat Resources row was asked: "now" under a minute, "4m", hours up to 48
+ * ("26h"), then "3d". Elapsed time like the core's `age_label`
  * (packages/gx-chat-core/src/transcript/message_time.rs; the user's words are there), so the list can
  * recompute it as the clock moves. A row with no stamp keeps the core's own `age`.
  */
@@ -10,8 +10,7 @@ export function ageLabel(nowMs: number, atMs: number): string {
   const minutes = Math.floor(Math.max(0, nowMs - atMs) / 60_000);
   if (minutes < 1) return 'now';
   if (minutes < 60) return `${minutes}m`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
-  if (minutes < 2880) return 'yesterday';
+  if (minutes < 2880) return `${Math.floor(minutes / 60)}h`;
   return `${Math.floor(minutes / 1440)}d`;
 }
 
@@ -20,8 +19,14 @@ export function rowAge(row: Pick<QuestionListRow, 'atMs' | 'age'>, nowMs: number
 }
 
 /**
+ * The statuses of a form or page that can be put off: one waiting for an answer, and a page that asks
+ * nothing (`unread` until it is opened, then `opened`: gx-chat-core `UNREAD_STATUS`, `OPENED_STATUS`).
+ */
+export const OPEN_STATUSES: ReadonlySet<string> = new Set(['waiting', 'unread', 'opened']);
+
+/**
  * The action a row's For later button sends (the question cards' own `questionForLater`, so cards
- * and list agree): "For later" on a waiting form or page, "Back to open" on one put off (the row's
+ * and list agree): "For later" on an open form or page (`OPEN_STATUSES`), "Back to open" on one put off (the row's
  * `status`, gx-chat-core `QuestionListRow`); none for any other row. Desktop: `questions_list.rs` `later_action`.
  */
 export function laterAction(
@@ -30,7 +35,7 @@ export function laterAction(
   id: string,
 ): { label: string; glyph: 'clock' | 'arrow-back-up'; action: { type: 'questionForLater'; id: string; later: boolean } } | null {
   if (kind === 'chart') return null;
-  if (status === 'waiting') {
+  if (status !== undefined && OPEN_STATUSES.has(status)) {
     return { label: 'For later', glyph: 'clock', action: { type: 'questionForLater', id, later: true } };
   }
   if (status === 'later') {
