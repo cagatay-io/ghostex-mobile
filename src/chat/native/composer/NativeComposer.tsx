@@ -98,7 +98,7 @@ import {
   takeCarryCoordinatorDraft,
   type PendingDraftTarget,
 } from './draftProjectChoices';
-import { FIRST_LINE, NEW_ORCHESTRATOR_BENEFITS } from '../../../screens/sessions-screen/NewCoordinatorSheet';
+import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
 import { attachSessionKey } from '../../../terminal/sessions';
 import { CoordinatorControl, type CoordinatorDraft } from './CoordinatorControl';
 import { sessionChatRpc } from '../../rust/transport';
@@ -137,9 +137,6 @@ import { useChatPlacement } from '../chatPlacement';
 import { useVoiceStore, voiceActive } from '../../../voice/conversation';
 import { showAlert } from '../../../components/common/dialog/alert';
 import { GhostexUiScale } from '../../../theme/palette';
-
-/** The words after "Coordinator" on the new chat's one line (the desktop's `DRAFT_COORDINATOR_LINE`). */
-const DRAFT_COORDINATOR_LINE = '· you talk to it, it hands the work to threads';
 
 export type NativeComposerProps = {
   /** The draft's own place, which the tray's project chip moves it from. */
@@ -1773,24 +1770,6 @@ export function NativeComposer({
                   {document !== null ? (
                     <FirstMessageCard document={document} dispatch={dispatch} />
                   ) : null}
-                  {document?.worktreeTray && document.firstMessageCard == null && draftCoordinatorMode ? (
-                    /* CDXC:Coordinators 2026-12-08 DECISION: User (Coordinator start card options, Q2 "A"): one line, "Coordinator · you talk to it, it hands the work to threads", with an ⓘ that shows the four Recommended points (hover on the desktop, tap here). The hidden first line (FIRST_LINE) is still sent but no longer shown: "the user doesn't need to know about the 1st message we're attaching". SEE-ALSO: apps/desktop/src/app/native_chat/first_message_card.rs `render_draft_coordinator_card`. */
-                    <View style={styles.coordinatorDraftLine} accessibilityLabel={`Coordinator ${DRAFT_COORDINATOR_LINE}`}>
-                      <Glyph name="coordinator-crown-points" size={13} color={P.muted} />
-                      <Text style={styles.coordinatorDraftTitle}>Coordinator</Text>
-                      <Text style={styles.coordinatorDraftWords} numberOfLines={1}>
-                        {DRAFT_COORDINATOR_LINE}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={NEW_ORCHESTRATOR_BENEFITS}
-                        hitSlop={10}
-                        onPress={() => showAlert('Coordinator', NEW_ORCHESTRATOR_BENEFITS)}
-                      >
-                        <Glyph name="info-circle" size={14} color={P.muted} />
-                      </Pressable>
-                    </View>
-                  ) : null}
                   {document !== null ? (
                     <AttachmentPreviews
                       references={references}
@@ -2167,7 +2146,4 @@ const useStyles = themedStyles((P) => ({
   /** The field's own text (`ComposerInput`). */
   measureText: { position: 'absolute', color: P.foreground, fontSize: 15, lineHeight: 21 },
   measurePills: { position: 'absolute', left: 0, top: 0, width: 'auto', flexDirection: 'row' },
-  coordinatorDraftLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, paddingHorizontal: 4 },
-  coordinatorDraftTitle: { color: P.foreground, fontSize: 12.5, lineHeight: 18, fontWeight: '600' },
-  coordinatorDraftWords: { flexShrink: 1, color: P.muted, fontSize: 12.5, lineHeight: 18 },
 }));
