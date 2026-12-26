@@ -430,6 +430,8 @@ export type TranscriptFlags = {
   answersBelow: ReadonlySet<string>;
   /** When each answered page was answered, by page id, for the words left of its Answered chip. */
   pageAnsweredAt: Readonly<Record<string, { label: string; title: string }>>;
+  /** Where the reader's answer is (`pageAnswer`): the card's menu offers to take it back or put it back. */
+  pageAnswer: Readonly<Record<string, 'sent' | 'takenBack'>>;
   pageSentAt: Readonly<Record<string, { label: string; title: string }>>;
   /** Question pages whose questions were withdrawn, some or all (desktop `page_card.rs`). */
   withdrawnPages: {
@@ -570,6 +572,7 @@ const EMPTY_FLAGS: TranscriptFlags = {
   answeredPages: new Set(),
   answersBelow: new Set(),
   pageAnsweredAt: {},
+  pageAnswer: {},
   pageSentAt: {},
   withdrawnPages: {},
   pageOpenQuestions: {},
@@ -640,6 +643,7 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
     finalIds: new Set(arr(document.finalIds).filter((id): id is string => typeof id === 'string')),
     answeredPages: new Set(arr(document.answeredPages).filter((id): id is string => typeof id === 'string')),
     pageAnsweredAt: document.pageAnsweredAt ?? {},
+    pageAnswer: document.pageAnswer ?? {},
     pageSentAt: document.pageSentAt ?? {},
     answersBelow: new Set(arr(document.answersBelow).filter((id): id is string => typeof id === 'string')),
     withdrawnPages: obj(document.withdrawnPages) === null ? {} : (document.withdrawnPages ?? {}),

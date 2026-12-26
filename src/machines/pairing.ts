@@ -42,6 +42,7 @@ import { saveEasyConnectAddresses } from './easyConnectDial';
 import { saveEasyConnectRoute, setFallbackChoice } from './easyConnectRoute';
 import type { EasyConnectCode } from './pairingCodes';
 import { matchPin, matchWords, pairingStatusPayload, samePin, sameWords } from './pairingWords';
+import { notePhonePaired } from './phonePaired';
 import { loadProvenServerKeys } from './provenComputer';
 import { tailcatSyntheticHost, useMachinesStore, type MachineRecord } from './store';
 import { forgetEasyConnectLinkKey } from './easyConnectLinkKeyState';
@@ -582,6 +583,7 @@ export async function pairEasyConnect(
         if (matched.disabled === true) useMachinesStore.getState().setMachineDisabled(matched.id, false);
         const updated =
           useMachinesStore.getState().machines.find((entry) => entry.id === matched.id) ?? matched;
+        notePhonePaired(matched.id);
         return { ok: true, machine: updated };
       }
       const machine = await saveEasyConnectMachine(code, registration, matchedId);
@@ -601,6 +603,7 @@ export async function pairEasyConnect(
       if (!(await saveEasyConnectAddresses(machine.id, registration.easyConnectAddresses, code.address))) {
         await setEasyConnectAddresses(machine.id, '');
       }
+      notePhonePaired(machine.id);
       return { ok: true, machine };
     } finally {
       // The machine's own forward (keyed on its id) starts on first connect;

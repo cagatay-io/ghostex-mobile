@@ -30,9 +30,11 @@ const RPC_TIMEOUT_MS = 15_000;
 /** Removing can wait on a Windows administrator prompt on the computer. */
 const REMOVE_TIMEOUT_MS = 180_000;
 
-type ListedDevice = { id: string; name: string; legacy: boolean };
+type ListedDevice = { id: string; name: string; legacy: boolean; outEverywhere: boolean; overSsh: boolean };
 type PendingDevice = { id: string; name: string; pin?: string; words: string[]; approvalId: string; phone: boolean };
-export type PairedDevicesList = { devices: ListedDevice[]; pending: PendingDevice[] };
+/** A phone that was removed, and the computers it can still use. `sure`: the computer said so itself. */
+type StillOpen = { phone: string; at: { name: string; why: string; sure: boolean }[] };
+export type PairedDevicesList = { devices: ListedDevice[]; pending: PendingDevice[]; stillOpen: StillOpen[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -40,15 +42,22 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** `/api/pairedDevices`'s answer; `pending` is empty from a computer older than pairing v2. */
 export function readPairedDevicesList(result: unknown): PairedDevicesList | null {
   if (!isRecord(result) || !Array.isArray(result.devices)) return null;
-  const devices = result.devices
-    .filter(isRecord)
-    .flatMap((device) =>
-      typeof device.id === 'string' && typeof device.name === 'string'
-        ? [{ id: device.id, name: device.name, legacy: device.status === 'legacy' }]
-        : [],
-    );
+  const devices = result.devices.filter(isRecord).flatMap((device) =>
+    typeof device.id === 'string' && typeof device.name === 'string'
+      ? [
+          {
+            id: device.id,
+            name: device.name,
+            legacy: device.status === 'legacy',
+            outEverywhere: device.outEverywhere === true,
+            overSsh: device.overSsh === true,
+          },
+        ]
+      : [],
+  );
   const pending = (Array.isArray(result.pending) ? result.pending : []).filter(isRecord).flatMap((device) => {
-    const pin = typeof device.pin === 'string' && device.pin.trim().length > 0 ? device.pin.trim().toUpperCase() : undefined;
+    const pin =
+      typeof device.pin === 'string' && device.pin.trim().length > 0 ? device.pin.trim().toUpperCase() : undefined;
     const words = Array.isArray(device.words) ? device.words.filter((word) => typeof word === 'string') : [];
     return typeof device.id === 'string' && typeof device.name === 'string' && (pin !== undefined || words.length > 0)
       ? [
@@ -63,7 +72,29 @@ export function readPairedDevicesList(result: unknown): PairedDevicesList | null
         ]
       : [];
   });
-  return { devices, pending };
+  const stillOpen = (Array.isArray(result.stillOpen) ? result.stillOpen : []).filter(isRecord).map((phone) => ({
+    phone: String(phone.phone ?? ''),
+    at: (Array.isArray(phone.at) ? phone.at : [])
+      .filter(isRecord)
+      .map((one) => ({ name: String(one.name ?? ''), why: String(one.why ?? ''), sure: one.sure === true })),
+  }));
+  return { devices, pending, stillOpen };
+}
+
+/** One line for each phone, as the desktop says it. */
+function stillOpenLine({ phone, at }: StillOpen): string | null {
+  const copy = EditMachineCopy.pairedDevices;
+  const named = (sure: boolean): string =>
+    at
+      .filter((one) => one.sure === sure)
+      .map(({ name, why }) => {
+        if (why === 'click' || why === 'offline' || why === 'update' || why === 'there') return copy.openWhy[why](name);
+        return copy.openWhy.soon(name);
+      })
+      .join(', ');
+  const [sure, maybe] = [named(true), named(false)];
+  if (sure === '') return maybe === '' ? null : copy.maybeOpen(phone, maybe);
+  return maybe === '' ? copy.stillOpen(phone, sure) : `${copy.stillOpen(phone, sure)} ${copy.maybeAlso(maybe)}`;
 }
 
 export default function PairedDevicesSection({ machine, reachable }: { machine: MachineRecord; reachable: boolean }) {
@@ -133,17 +164,30 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
   );
 
   // Remove asks "Are you sure?" on its own button first (components/common/confirmInPlace.ts). Removing this phone
-  // keeps its sheet: it says the phone loses its own access and must pair again.
+  // keeps its sheet: it says the phone loses its own access and must pair again. So does a phone that goes from all
+  // of the computers.
   const confirm = useConfirmInPlace();
   const confirmRemove = (device: ListedDevice): void => {
     const computer = machineName(machine);
-    if (device.id !== machine.deviceId) {
+    const self = device.id === machine.deviceId;
+    const shown = broadcastMode ? (self ? 'This phone' : 'Device') : device.name;
+    if (device.outEverywhere) {
+      confirm.disarm();
+      const detail = self ? copy.removeSelfFromAllDetail : copy.removeFromAllDetail;
+      const all = device.overSsh ? `${detail} ${copy.ownSshStays}` : detail;
+      showAlert(copy.removeFromAllTitle(shown), all, [
+        { text: copy.cancel, style: 'cancel' },
+        { text: copy.remove, style: 'destructive', onPress: () => void remove(device.id) },
+      ]);
+      return;
+    }
+    if (!self) {
       confirm.press(`remove:${device.id}`, () => void remove(device.id));
       return;
     }
     confirm.disarm();
     // In Broadcast mode the phone's own name stays hidden here too, as in its row (`This phone`).
-    showAlert(copy.removeTitle(broadcastMode ? 'This phone' : device.name), copy.removeSelfDetail(computer), [
+    showAlert(copy.removeTitle(shown), copy.removeSelfDetail(computer), [
       { text: copy.cancel, style: 'cancel' },
       { text: copy.remove, style: 'destructive', onPress: () => void remove(device.id) },
     ]);
@@ -177,7 +221,12 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
               </View>
               <View style={{ gap: 6 }}>
                 {hasApproverKey() && device.approvalId ? (
-                  <SetupButton small label={copy.approve} disabled={busy !== null} onPress={() => void approve(device)} />
+                  <SetupButton
+                    small
+                    label={copy.approve}
+                    disabled={busy !== null}
+                    onPress={() => void approve(device)}
+                  />
                 ) : null}
                 <SetupButton small label={copy.deny} disabled={busy !== null} onPress={() => void remove(device.id)} />
               </View>
@@ -185,7 +234,11 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
           );
         })}
         {list.devices.map((device, index) => {
-          const shownName = broadcastMode ? (device.id === machine.deviceId ? 'This phone' : `Device ${index + 1}`) : device.name;
+          const shownName = broadcastMode
+            ? device.id === machine.deviceId
+              ? 'This phone'
+              : `Device ${index + 1}`
+            : device.name;
           return (
             <View
               key={device.id}
@@ -193,7 +246,11 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
             >
               <View style={formStyles.rowMain}>
                 <Text style={formStyles.rowLabel}>
-                  {device.id === machine.deviceId ? (broadcastMode ? `This phone (${MASK_DOTS})` : copy.thisPhone(device.name)) : shownName}
+                  {device.id === machine.deviceId
+                    ? broadcastMode
+                      ? `This phone (${MASK_DOTS})`
+                      : copy.thisPhone(device.name)
+                    : shownName}
                 </Text>
                 {device.legacy ? <Text style={formStyles.rowDetail}>{copy.legacy}</Text> : null}
               </View>
@@ -203,6 +260,16 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
                 disabled={busy !== null}
                 onPress={() => confirmRemove(device)}
               />
+            </View>
+          );
+        })}
+        {(broadcastMode ? [] : list.stillOpen).map((one, index) => {
+          const line = stillOpenLine(one);
+          return line === null ? null : (
+            <View key={`open:${index}`} style={formStyles.row}>
+              <View style={formStyles.rowMain}>
+                <Text style={formStyles.rowDetail}>{line}</Text>
+              </View>
             </View>
           );
         })}
