@@ -1,8 +1,7 @@
 /**
  * What this phone brings to every computer of its owner's: who it is and the keys it signs in with, signed with its
  * device key. It keeps the same SSH key for good, apart from the one each pairing makes.
- * SEE-ALSO: `Card` in packages/pair-route/src/phones.rs and `phone_card_pin_input` in packages/gx-protocol/src/pairing.rs
- * in the Ghostex repo.
+ * SEE-ALSO: `Card` in packages/pair-route/src/phones.rs in the Ghostex repo.
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,11 +12,8 @@ import { APPROVER_KEY_ALGORITHM, approverKeyPublic, hasApproverKey } from '../se
 import { readPublicKey, readSshKey, setPublicKey, setSshKey } from './credentials';
 import { deviceKeyPublic, deviceKeySign } from './deviceKey';
 import { pairingDeviceName } from './pairing';
-import { pairingMatchPin } from './pairingWords';
-import { sha256 } from './sha256';
 
 const CARD_DOMAIN = 'ghostex-phone-card-v1';
-const PIN_DOMAIN = 'ghostex-phone-card-pin-v1';
 const STORAGE_KEY = 'phoneCard.v1';
 /** Where the secure store keeps the card's SSH key, in place of a computer's id. */
 const KEY_OWNER = 'all-computers';
@@ -90,9 +86,4 @@ async function make(): Promise<SignedCard> {
   const card = { body, signature: await deviceKeySign(`${CARD_DOMAIN}\n${body}`) };
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(card)).catch(() => undefined);
   return card;
-}
-
-/** The PIN the computer's Approve card shows for `card`. */
-export function phoneCardPin(card: SignedCard): string {
-  return pairingMatchPin(sha256(new TextEncoder().encode(`${PIN_DOMAIN}\n${card.body}`)));
 }

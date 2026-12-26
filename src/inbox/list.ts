@@ -56,6 +56,8 @@ export type InboxItem = {
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
   title: string;
+  /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
+  notice: string;
   /** The name of the chat it is in. */
   chat: string;
   /** "To-do from Checkout": what it is and who asks. */
@@ -243,6 +245,7 @@ function itemOf(row: Fields): InboxItem {
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
     title: text(row.title),
+    notice: text(row.notice),
     chat: text(row.chat),
     from: text(row.from),
     at: typeof row.at === 'number' ? row.at : null,
