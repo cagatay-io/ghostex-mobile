@@ -48,6 +48,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
+import { hasBusyThreads } from './inactive-sessions';
 import type { PinnedMove } from './pinned-move';
 import {
   assembleSessionMenu,
@@ -251,12 +252,21 @@ export function isRunningSession(session: GhostexSession): boolean {
 
 /**
  * A running terminal the agent is not busy in: what the project menu's Sleep Inactive and Close
- * Inactive act on. The desktop also skips rows with background work, a fact the phone's summary
- * does not carry.
+ * Inactive act on, with nothing waiting on the user and no background process (gx-core `is_inactive`). What
+ * runs under it is `hasBusyThreads` (./inactive-sessions.ts).
  */
 export function isInactiveSession(session: GhostexSession): boolean {
   const status = displayStatus(session);
-  return !isBrowserSession(session) && isRunningSession(session) && status !== 'working' && status !== 'attention';
+  return (
+    !isBrowserSession(session) &&
+    isRunningSession(session) &&
+    status !== 'working' &&
+    status !== 'attention' &&
+    !hasQuestion(session.pendingQuestionCount, session.awaitingAnswer) &&
+    !session.awaitingApproval &&
+    !hasBackgroundWork(session) &&
+    session.coordinatorThreadState !== 'working'
+  );
 }
 
 /** A session a Sleep or Wake menu row may act on: never a Native chat, which Ghostex stops and starts by itself (`canSleep` above). */
@@ -1349,6 +1359,8 @@ export type ProjectMenuInput = {
   isHome: boolean;
   /** The rows the project draws. */
   sessions: readonly GhostexSession[];
+  /** Every session of the computer: a coordinator's threads may be in any project. */
+  allSessions: readonly GhostexSession[];
   /** The collection the project belongs to, or null. */
   collectionId: string | null;
   collections: readonly GhostexProjectCollection[];
@@ -1493,7 +1505,9 @@ export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLay
   const sleeping = sleepable.some(isSleepingSession);
   const running = sleepable.some(isRunningSession);
   const allSleeping = sleeping && !running;
-  const hasInactive = sleepable.some(isInactiveSession);
+  const isTaken = (session: GhostexSession) =>
+    isInactiveSession(session) && !hasBusyThreads(session, input.allSessions);
+  const hasInactive = sleepable.some(isTaken);
   const fill = (id: string): SidebarMenuItem[] => {
     switch (id) {
       case 'projectDetails': {
