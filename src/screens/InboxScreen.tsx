@@ -389,7 +389,7 @@ export default function InboxScreen({ navigation }: Props) {
     const doing = (actions: readonly SectionAction[]): ContextMenuItem[] =>
       actions.flatMap(({ key, label, icon, note, run }) => [
         row(key, label, run, icon),
-        { kind: 'note', key: `${key}-note`, label: note },
+        ...(note === undefined ? [] : [{ kind: 'note', key: `${key}-note`, label: note } as const]),
       ]);
     if (menu.kind === 'all') return doing(sectionActions(inbox.shown));
     if (menu.kind === 'projects') {
