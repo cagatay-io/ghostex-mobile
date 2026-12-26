@@ -461,6 +461,29 @@ export function WorkButton({
 }
 
 /**
+ * An answer's words in the Choices sheet: its name, the recommended one's star right beside it, and its
+ * description whole under them.
+ * SEE-ALSO: apps/desktop/src/app/native_chat/answers_menu.rs (the desktop's menu and the user's words; it moves long
+ * descriptions behind an "i", which this full-width sheet has no need to).
+ */
+function ChoiceWords({ answer }: { answer: JsonRecord }) {
+  const styles = useStyles();
+  const P = useTranscriptTheme();
+  const description = answerDescription(answer);
+  return (
+    <View style={styles.choiceWords}>
+      <View style={styles.choiceName}>
+        <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
+        {isTrue(answer, 'recommended') ? <Star /> : null}
+      </View>
+      {description.length > 0 ? (
+        <Text style={[styles.choiceDescription, { color: P.cardMuted }]}>{description}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * The answers of a folded ask, one a row, each whole: a long one wraps to more lines, never cut; the
  * recommended one keeps its star and the one given its check (desktop `answer_menu_rows`).
  */
@@ -501,15 +524,7 @@ function AnswerChoices({
             ]}
           >
             {picked ? <Glyph name="check" size={15} color={P.foreground} /> : null}
-            {answerDescription(answer).length > 0 ? (
-              <View style={styles.choiceWords}>
-                <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
-                <Text style={[styles.choiceDescription, { color: P.cardMuted }]}>{answerDescription(answer)}</Text>
-              </View>
-            ) : (
-              <Text style={styles.choiceText}>{str(answer, 'label')}</Text>
-            )}
-            {recommended ? <Star /> : null}
+            <ChoiceWords answer={answer} />
           </Pressable>
         );
       })}
@@ -605,8 +620,7 @@ function PickChoices({
             >
               {on ? <Glyph name="check" size={13} color={P.background} /> : null}
             </View>
-            <Text style={styles.choiceText}>{label}</Text>
-            {recommended ? <Star /> : null}
+            <ChoiceWords answer={answer} />
           </Pressable>
         );
       })}
@@ -1509,6 +1523,7 @@ const useStyles = themedStyles((P) => ({
   },
   choiceText: { flexShrink: 1, color: P.foreground, fontSize: PROSE_SIZE + 1, lineHeight: 21 },
   choiceWords: { flexShrink: 1, gap: 2 },
+  choiceName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   choiceDescription: { fontSize: PROSE_SIZE - 1, lineHeight: 18 },
   // An answer's description, opened from its "i" (`AnswerInfo`), under the answers.
   answerInfo: { marginTop: 6, fontSize: PROSE_SIZE, lineHeight: 19 },

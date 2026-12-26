@@ -45,6 +45,8 @@ export type CloudBoxCard = { title: string; message: string | null; boxName: str
 
 export type WorktreeTray = {
   mode: WorktreeTrayMode;
+  /** `mode` was picked in this chat, not only remembered from the last one. Absent from an older core. */
+  picked?: boolean;
   /** The project the draft is in; its chip moves the draft. Null from an older computer. */
   projectName: string | null;
   segments: { mode: WorktreeTrayMode; label: string; icon?: string }[];
