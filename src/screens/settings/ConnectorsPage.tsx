@@ -25,6 +25,7 @@ import {
   startConnect,
   useConnectorsComputer,
   type ConnectorGuide,
+  type ConnectorRule,
   type ConnectorsHub,
   type ConnectorsMapAgent,
   type ConnectorsMapRow,
@@ -53,7 +54,7 @@ const RECHECK_AFTER_RETURN_MS = 4_000;
 const NAMES_SHOWN = 4;
 
 type ConnectorsView =
-  { kind: 'home' } | { kind: 'app'; service: string } | { kind: 'agent'; agentId: string } | { kind: 'connect' };
+  { kind: 'home' } | { kind: 'app'; service: string } | { kind: 'agent'; agentId: string } | { kind: 'connect' } | { kind: 'rules' };
 
 export default function ConnectorsPage() {
   const { machine, machines } = useConnectorsComputer();
@@ -582,6 +583,39 @@ function WorkspaceConnectors({
     );
   }
 
+  const ruleWord = (rule: ConnectorRule | undefined) =>
+    rule === 'allow'
+      ? ConnectorsCopy.ruleAllow
+      : rule === 'never'
+        ? ConnectorsCopy.ruleNever
+        : ConnectorsCopy.ruleAsk;
+
+  if (view.kind === 'rules') {
+    return (
+      <>
+        <BackRow onPress={home} />
+        <Caption>{ConnectorsCopy.changeOnComputer}</Caption>
+        {(hub?.rules[id]?.apps ?? []).map((app) => (
+          <SettingsSection key={app.key} name={`settings:connectors:rules:${app.key}`}>
+            <SectionHeader title={app.name} />
+            <SettingsGroup>
+              {app.everything ? (
+                <ValueRow
+                  label={ConnectorsCopy.allowedEverything}
+                  help={ConnectorsCopy.allowedEverythingDetail}
+                  value={ConnectorsCopy.allowedOn}
+                />
+              ) : null}
+              {app.tools.map((tool) => (
+                <ValueRow key={tool.key} label={tool.name} value={ruleWord(tool.rule)} />
+              ))}
+            </SettingsGroup>
+          </SettingsSection>
+        ))}
+      </>
+    );
+  }
+
   // Home.
   const failures = hub?.codexMcpFailures ?? [];
   const waiting = (hub?.servers[id] ?? []).filter((connection) => !connection.signedIn);
@@ -602,12 +636,7 @@ function WorkspaceConnectors({
     cli?.gh?.installed ? (cli.gh.signedIn ? ConnectorsCopy.ghOn : ConnectorsCopy.ghOff) : null,
     cli?.gws?.signedIn ? ConnectorsCopy.gwsOn : null,
   ].filter((part): part is string => part !== null);
-  const ruleName =
-    rules?.default === 'allow'
-      ? ConnectorsCopy.ruleAllow
-      : rules?.default === 'never'
-        ? ConnectorsCopy.ruleNever
-        : ConnectorsCopy.ruleAsk;
+  const allowedApps = rules?.apps ?? [];
   const ruleExplain =
     rules?.default === 'allow'
       ? ConnectorsCopy.explainAllow
@@ -683,9 +712,20 @@ function WorkspaceConnectors({
         <SettingsGroup>
           <ValueRow
             label={ConnectorsCopy.whenChanges}
-            help={rules && rules.toolRules > 0 ? [ruleExplain, ConnectorsCopy.toolRules(rules.toolRules)] : ruleExplain}
-            value={ruleName}
+            help={
+              rules && rules.toolRules > 0 && allowedApps.length === 0
+                ? [ruleExplain, ConnectorsCopy.toolRules(rules.toolRules)]
+                : ruleExplain
+            }
+            value={ruleWord(rules?.default)}
           />
+          {allowedApps.length > 0 ? (
+            <LinkRow
+              title={ConnectorsCopy.allowedTitle}
+              description={joinedNames(allowedApps.map((app) => app.name))}
+              onPress={() => onView({ kind: 'rules' })}
+            />
+          ) : null}
           {signIns.length ? <InfoRow title={ConnectorsCopy.signIns} detail={signIns.join(' · ')} /> : null}
         </SettingsGroup>
       </SettingsSection>
