@@ -2,9 +2,9 @@
  * The Inbox on a card right above the Sessions screen's bottom bar, one item at a time: everything the Inbox of every
  * project shows, in Catch up's order (`inbox/list.ts` `inboxInOrder`, `InboxItemCard.tsx`), then the sessions that wait
  * without anything in it (`model.ts`, `TriageCard.tsx`). A swipe sideways brings the next or the one before (`deck.ts`),
- * and See all opens the Inbox. The list runs behind it and scrolls clear of it. What is finished never comes as a card:
- * once nothing else waits, one quiet line offers its own Catch up. Nothing shows while nothing waits and nothing is
- * finished.
+ * which stands behind the front one as it goes (`DeckSlot.tsx`), and See all opens the Inbox. The list runs behind it and
+ * scrolls clear of it. What is finished never comes as a card: once nothing else waits, one quiet line offers its own
+ * Catch up. Nothing shows while nothing waits and nothing is finished.
  *
  * Dragged down, the whole stack folds into one line right above the bar: its top follows the finger while its foot stays
  * where it is, so nothing goes behind the bar. A tap on the line or a drag up opens it again. However a drag ends, the
@@ -29,10 +29,12 @@ import { GestureDetector, GestureStateManager, usePanGesture } from 'react-nativ
 import Animated, {
   Easing,
   runOnJS,
+  runOnUI,
   useAnimatedStyle,
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -57,13 +59,13 @@ import { useInbox, useInboxStore } from '../../inbox/store';
 import { machineDisplayLabel, useMachinesStore, type MachineRecord } from '../../machines/store';
 import { attachSessionKey } from '../../terminal/sessions';
 import { useScreenGlassFills } from '../../chat/native/transcript/glassFills';
-import { GhostexUiScale } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { useAppearanceIsLight } from '../../theme/useAppearance';
 import { FloatingGlass, SIDE_GAP, useAboveBottomBar, useFloatingFrame } from '../sessions-screen/BottomBar';
 import { sessionTitle } from '../sessions-screen/session-actions';
 import { sessionHasChatView } from '../terminal-screen/session-lookups';
-import { cardAfter, isFolded, isPassed, openDeck, settleDeck, swipeBack, swipeOn, type DeckCard } from './deck';
+import { cardAfter, cardBefore, isFolded, isPassed, openDeck, settleDeck, swipeBack, swipeOn, type DeckCard } from './deck';
+import DeckSlot, { DECK_RADIUS as RADIUS, madeWay, type DeckMotion } from './DeckSlot';
 import { cardPlace, foldInSection } from './layout';
 import { triageEntry, waitSignature, withoutInbox, type TriageEntry, type TriageWait } from './model';
 import InboxItemCard from './InboxItemCard';
@@ -88,8 +90,6 @@ const STACK_INSET = 12;
 const STACK_SHOWN = 2;
 /** The most of the screen's height a card takes; a longer one scrolls. */
 const MAX_HEIGHT_SHARE = 0.6;
-/** The corners of your sent messages, whose look the cards take. */
-const RADIUS = GhostexUiScale.chat;
 /** How strong the fill of each card behind is: the farther back, the fainter. */
 const BEHIND_STRENGTH = [0.62, 0.34];
 /** The height of the line and of a card before they were measured, and the border around both: none. */
@@ -220,6 +220,8 @@ export default function TriageDock({
   });
   const order = cardsShown.map(({ key }) => key);
   const folded = isFolded(deck);
+  const next = folded ? null : cardAfter(deck, cardsShown);
+  const previous = folded ? null : cardBefore(deck, cardsShown);
   // While every card was swiped past, the first one stands behind the line: opening it starts there.
   const shownKey = deck.front ?? order[0] ?? null;
   const index = shownKey === null ? 0 : order.indexOf(shownKey);
@@ -289,8 +291,16 @@ export default function TriageDock({
   );
 
   const reduceMotion = useReducedMotion();
+  const dragged = useSharedValue<string | null>(null);
   const dragX = useSharedValue(0);
-  const opacity = useSharedValue(1);
+  const toLeft = useSharedValue<string | null>(null);
+  const toRight = useSharedValue<string | null>(null);
+  const sent = useSharedValue<string | null>(null);
+  /** A finger is moving a card sideways. */
+  const held = useSharedValue(false);
+  const arrive = useSharedValue(1);
+  /** The drawn tops of the pile come back once the card swiped out is gone. */
+  const pile = useSharedValue(1);
   /** 0 for the whole card, 1 for the line; between them while a finger or the way there moves it. */
   const fold = useSharedValue(folded ? 1 : 0);
   /** Where `fold` is going, and where it was going and stood as the finger took it. */
@@ -305,10 +315,23 @@ export default function TriageDock({
   const headHeight = useSharedValue(0);
   const bodyScrolls = useSharedValue(false);
   const bodyAtTop = useSharedValue(true);
-  // The heights of the card and of the line, borders included; the card's own moves there when another card comes.
-  const [cardHeight, setCardHeight] = useState(0);
+  // The heights of the cards by key and of the line, borders included; the stack's own moves there when another card comes.
+  const [heights, setHeights] = useState<Readonly<Record<string, number>>>({});
+  const measured = shownKey === null ? undefined : heights[shownKey];
+  const lastHeight = useRef(0);
+  if (measured !== undefined) lastHeight.current = measured;
+  const cardHeight = lastHeight.current;
+  const nextHeight = next === null ? undefined : heights[next];
+  const previousHeight = previous === null ? undefined : heights[previous];
+  const heads = useRef<Record<string, number>>({});
   const [lineHeight, setLineHeight] = useState(LINE_HEIGHT + BORDERS);
   const tall = useSharedValue(0);
+  /** The card a swipe sent out, kept until it is out of sight. */
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const motion = useMemo<DeckMotion>(
+    () => ({ dragged, dragX, toLeft, toRight, sent, tall, fold, arrive }),
+    [arrive, dragX, dragged, fold, sent, tall, toLeft, toRight],
+  );
   // Where the card stands in the window, for the page that grows out of it.
   const cardX = useSharedValue(0);
   const cardWidthNow = useSharedValue(0);
@@ -337,23 +360,70 @@ export default function TriageDock({
     if (frontKey !== null) openPage({ ...page, key: frontKey, card: stageCard });
   };
 
-  /** Brings the next card (1), swiping past the one in front, or the one before (-1), sliding in from its side. */
+  /**
+   * A card that is gone from its place can stand there again, unless it was taken or sent out anew since: this comes
+   * from the render of an earlier swipe, which quick fingers are ahead of. `was` is the card whose way out that render took in.
+   */
+  const land = useCallback(
+    (was: string | null, key: string | null): void =>
+      runOnUI((taken: string | null, back: string | null) => {
+        'worklet';
+        if (sent.value === taken) sent.value = null;
+        if (held.value || dragged.value !== back || sent.value === back) return;
+        dragged.value = null;
+        dragX.value = 0;
+      })(was, key),
+    [dragX, dragged, held, sent],
+  );
+  /** Brings the next card (1), swiping past the one in front, or the one before (-1). `flies` when a swipe sends it out. */
   const step = useCallback(
-    (delta: -1 | 1): void => {
+    (delta: -1 | 1, flies = false): void => {
       const { deck: now, cards: all } = latest.current;
-      const next = delta === 1 ? swipeOn(now, all) : swipeBack(now, all);
+      const then = delta === 1 ? swipeOn(now, all) : swipeBack(now, all);
       // What an Undo brought back was seen by now: the list read again no longer brings it to the front.
       useInboxStore.setState({ returned: null });
-      useWaitingCard.setState(next);
-      if (next.front !== null && next.front !== now.front && !reduceMotion) {
-        dragX.value = delta * place.width * STEP_SHARE;
-        opacity.value = 0.25;
-      }
-      dragX.value = reduceMotion ? 0 : withTiming(0, { duration: SLIDE_MS, easing: EASE });
-      opacity.value = reduceMotion ? 1 : withTiming(1, { duration: SLIDE_MS });
+      useWaitingCard.setState(then);
+      if (!flies) return;
+      // The list changed as it left: with nothing to bring it stands there again.
+      if (then.front === now.front) land(now.front, now.front);
+      else setLeaving(now.front);
     },
-    [dragX, opacity, place.width, reduceMotion],
+    [land],
   );
+  /** The last card is out and the line stands in its place, or the one that came just then opens from it. */
+  const stepToLine = useCallback((): void => {
+    step(1);
+    // It shows once it stands at its own height, which the phone draws a frame later than how clear it is.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        arrive.value = reduceMotion ? 1 : withTiming(1, { duration: SLIDE_MS });
+      }),
+    );
+    if (useWaitingCard.getState().front === null) return;
+    foldsTo.value = 0;
+    fold.value = reduceMotion ? 0 : withTiming(0, { duration: SLIDE_MS, easing: EASE });
+  }, [arrive, fold, foldsTo, reduceMotion, step]);
+  useEffect(() => {
+    if (leaving === null) return undefined;
+    const timer = setTimeout(() => {
+      land(leaving, leaving);
+      setLeaving(null);
+    }, SLIDE_MS + 60);
+    return () => clearTimeout(timer);
+  }, [land, leaving]);
+  const stood = useRef<string | null>(shownKey);
+  useLayoutEffect(() => {
+    // No visible jump: what a swipe sent out is not this card, or the line stands in its place.
+    runOnUI((key: string | null) => {
+      'worklet';
+      // The card under the finger left the front some other way: that drag has nothing to move.
+      if (dragged.value === key || dragged.value === sent.value) return;
+      held.value = false;
+      dragged.value = null;
+    })(shownKey);
+    land(stood.current, shownKey);
+    stood.current = shownKey;
+  }, [dragged, folded, held, land, sent, shownKey]);
   const tuck = useCallback((next: boolean): void => {
     const { deck: now, cards: all } = latest.current;
     useWaitingCard.setState(next ? { ...now, tucked: true } : openDeck(now, all));
@@ -369,30 +439,46 @@ export default function TriageDock({
   useEffect(() => {
     // The last card can go under a finger, whose drag then never ends.
     if (!gone) return;
+    dragged.value = null;
     dragX.value = 0;
-    opacity.value = 1;
+    sent.value = null;
+    held.value = false;
+    arrive.value = 1;
+    pile.value = 1;
     fold.value = foldsTo.value;
     tall.value = 0;
-  }, [dragX, fold, foldsTo, gone, opacity, tall]);
+    setHeights({});
+  }, [arrive, dragX, dragged, fold, foldsTo, gone, held, pile, sent, tall]);
   const onCardHeight = useCallback(
-    (height: number): void => {
-      if (height <= BORDERS) return;
-      setCardHeight(height);
-      tall.value = reduceMotion || tall.value === 0 ? height : withTiming(height, { duration: SLIDE_MS, easing: EASE });
-    },
-    [reduceMotion, tall],
+    (key: string, height: number): void =>
+      setHeights((current) => (current[key] === height ? current : { ...current, [key]: height })),
+    [],
   );
+  // A swipe already gave the stack this height as it let go, or gives it now to a card that was not measured by then.
+  useLayoutEffect(() => {
+    if (measured === undefined) return;
+    runOnUI((height: number, still: boolean) => {
+      'worklet';
+      if (tall.value === height) return;
+      tall.value = still || tall.value === 0 ? height : withTiming(height, { duration: SLIDE_MS, easing: EASE });
+    })(measured, reduceMotion || leaving !== null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `leaving` only says whether this card came by a swipe.
+  }, [measured, reduceMotion, shownKey, tall]);
   const onScrolls = useCallback((scrolls: boolean) => (bodyScrolls.value = scrolls), [bodyScrolls]);
   const onAtTop = useCallback((atTop: boolean) => (bodyAtTop.value = atTop), [bodyAtTop]);
-  const onHeadHeight = useCallback(
-    (height: number) => {
-      if (height > 0) headHeight.value = height;
-    },
-    [headHeight],
-  );
+  const onHeadHeight = (key: string, height: number): void => {
+    if (height <= 0) return;
+    heads.current[key] = height;
+    if (key === shownKey) headHeight.value = height;
+  };
+  useEffect(() => {
+    const height = shownKey === null ? undefined : heads.current[shownKey];
+    if (height !== undefined) headHeight.value = height;
+  }, [headHeight, shownKey]);
 
-  const canPrev = !folded && index > 0;
+  const canPrev = previous !== null;
   const cardWidth = place.width;
+  const wayOut = windowSize.width;
   // It decides by the first few points of travel: sideways and up or down are the dock's, except where a body that
   // scrolls has a way to go under the finger. A drag it takes cancels the press on the button under the finger.
   const pan = usePanGesture({
@@ -414,7 +500,8 @@ export default function TriageDock({
     onTouchesMove: (event) => {
       'worklet';
       const touch = event.changedTouches[0] ?? event.allTouches[0];
-      if (touch === undefined || decided.value) return;
+      // The card a swipe just sent out no longer takes the finger; the next one does as soon as it is in front.
+      if (touch === undefined || decided.value || sent.value === shownKey) return;
       const dx = touch.absoluteX - startX.value;
       const dy = touch.absoluteY - startY.value;
       if (dx * dx + dy * dy < SWIPE_ACTIVATE_SLOP * SWIPE_ACTIVATE_SLOP) return;
@@ -424,12 +511,21 @@ export default function TriageDock({
       foldStart.value = fold.value;
       foldFrom.value = foldsTo.value;
       if (across ? foldsTo.value === 0 : !overBody.value || (dy > 0 && bodyAtTop.value)) {
+        if (across) {
+          dragged.value = shownKey;
+          dragX.value = 0;
+          toLeft.value = next;
+          toRight.value = previous;
+          held.value = true;
+        }
         GestureStateManager.activate(event.handlerTag);
       } else GestureStateManager.fail(event.handlerTag);
     },
     onUpdate: (event) => {
       'worklet';
       if (sideways.value) {
+        // Another card took its place under the finger.
+        if (dragged.value !== shownKey) return;
         const free = event.translationX < 0 || canPrev;
         dragX.value = free ? event.translationX : event.translationX * 0.2;
         return;
@@ -439,15 +535,41 @@ export default function TriageDock({
     },
     onDeactivate: (event) => {
       'worklet';
+      held.value = false;
       const flick = (speed: number, travel: number): boolean =>
         Math.abs(speed) >= SWIPE_FLICK_VELOCITY &&
         Math.abs(travel) >= SWIPE_FLICK_MIN_DISTANCE &&
         Math.sign(speed) === Math.sign(travel);
       if (sideways.value) {
+        if (dragged.value !== shownKey) return;
         const dx = event.translationX;
         const free = dx < 0 || canPrev;
         if (!event.canceled && free && (Math.abs(dx) >= cardWidth * STEP_SHARE || flick(event.velocityX, dx))) {
-          runOnJS(step)(dx < 0 ? 1 : -1);
+          const delta = dx < 0 ? 1 : -1;
+          const out = -delta * wayOut;
+          const slide = { duration: SLIDE_MS, easing: EASE };
+          sent.value = shownKey;
+          pile.value = 0;
+          pile.value = withDelay(reduceMotion ? 0 : SLIDE_MS + 60, withTiming(1, { duration: reduceMotion ? 0 : SLIDE_MS }));
+          if (delta === -1 || next !== null) {
+            const height = delta === 1 ? nextHeight : previousHeight;
+            if (height !== undefined) tall.value = height;
+            dragX.value = reduceMotion ? out : withTiming(out, slide);
+            runOnJS(step)(delta, true);
+            return;
+          }
+          // The last one: once it is out, the line comes in its place.
+          const toLine = (): void => {
+            'worklet';
+            dragged.value = null;
+            dragX.value = 0;
+            foldsTo.value = 1;
+            fold.value = 1;
+            arrive.value = 0;
+            runOnJS(stepToLine)();
+          };
+          if (reduceMotion) toLine();
+          else dragX.value = withTiming(out, slide, () => toLine());
           return;
         }
         dragX.value = withSpring(0, SETTLE);
@@ -466,30 +588,21 @@ export default function TriageDock({
       if (changes) runOnJS(tuck)(to === 1);
     },
   });
-  const moved = useAnimatedStyle(() => ({
-    opacity: tall.value === 0 ? 0 : opacity.value,
-    height: tall.value + (lineHeight - tall.value) * fold.value,
-    transform: [{ translateX: dragX.value }],
-  }));
-  /** The artwork stays with the screen's while the card moves over it. */
-  const glassSlide = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: -dragX.value },
-      { translateY: tall.value + (lineHeight - tall.value) * fold.value - cardHeight },
-    ],
-  }));
+  /** The box of the card in front, which takes the finger. */
+  const box = useAnimatedStyle(() => ({ height: tall.value + (lineHeight - tall.value) * fold.value }));
   const behindSlide = useAnimatedStyle(() => ({
     transform: [{ translateY: tall.value + (lineHeight - tall.value) * fold.value - cardHeight }],
   }));
-  // The cards behind go before the line stands alone, and the card's words give way to the line's.
-  const behindFade = useAnimatedStyle(() => ({ opacity: tall.value === 0 ? 0 : Math.max(0, 1 - fold.value * 1.25) }));
-  const cardFade = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - fold.value * 1.5) }));
-  const lineFade = useAnimatedStyle(() => ({ opacity: Math.max(0, fold.value * 3 - 2) }));
+  // The pile's tops go before the line stands alone and as soon as the front card makes way.
+  const behindFade = useAnimatedStyle(() => {
+    const away = dragged.value === null ? 0 : madeWay(dragX.value);
+    return { opacity: tall.value === 0 ? 0 : Math.max(0, 1 - fold.value * 1.25) * (1 - away) * pile.value };
+  });
 
   // The frame of the stack's foot, right above the bar, and from it those of the card and of the cards behind it.
   const { frame, onLayout } = useFloatingFrame(bottom);
   const cardTop = (frame?.y ?? 0) - cardHeight;
-  const cardFrame = frame === null ? null : { ...frame, x: frame.x + place.left, y: cardTop };
+  const footFrame = frame === null ? null : { ...frame, x: frame.x + place.left };
   const report = useRef(onHeight);
   report.current = onHeight;
   const onlyFinished = gone && inbox.loaded && inbox.finished > 0;
@@ -498,26 +611,25 @@ export default function TriageDock({
   useEffect(() => () => report.current(0), []);
 
   const actions = [
-    ...(cardAfter(deck, cardsShown) !== null ? [{ name: 'next', label: TriageCopy.next }] : []),
+    ...(next !== null ? [{ name: 'next', label: TriageCopy.next }] : []),
     ...(canPrev ? [{ name: 'previous', label: TriageCopy.previous }] : []),
     { name: 'tuck', label: TriageCopy.tuck },
   ];
   const act = (name: string): void => (name === 'tuck' ? tuck(true) : step(name === 'next' ? 1 : -1));
-  const inFront = cardsShown[index];
   const summary = [
     InboxCopy.summary(inbox.pings, inbox.review, inbox.suggestions),
     shown.length > 0 ? TriageCopy.more(shown.length, items.length > 0) : '',
   ]
     .filter((part) => part.length > 0)
     .join(', ');
-  const heading = (
+  const heading = (at: number): ReactNode => (
     <View style={styles.heading}>
       <Glyph name="inbox" size={15} color={appearance.foreground} />
       <Text accessibilityRole="header" style={[styles.headingText, { color: appearance.foreground }]}>
         {inbox.loaded ? InboxCopy.title : TriageCopy.section}
       </Text>
       {count > 1 ? (
-        <Text style={[styles.place, { color: appearance.muted }]}>{TriageCopy.place(index + 1, count)}</Text>
+        <Text style={[styles.place, { color: appearance.muted }]}>{TriageCopy.place(at + 1, count)}</Text>
       ) : null}
       {inbox.loaded ? (
         <Pressable
@@ -536,16 +648,86 @@ export default function TriageDock({
   );
   const shell = {
     appearance,
-    heading,
     actions,
     onAction: act,
     maxHeight: windowSize.height * MAX_HEIGHT_SHARE,
     onScrolls,
     onAtTop,
-    onHeadHeight,
   };
   const surface = { backgroundColor: solid };
 
+  // The one in front and the ones a swipe brings. A session's card always stays mounted, so an answer on its way from one
+  // is followed while another is in front.
+  const slots = cardsShown.filter(
+    ({ kind, key }) => kind === 'wait' || key === shownKey || key === next || key === previous || key === leaving,
+  );
+  const cardOf = (slot: DockCard): ReactNode => {
+    const { key } = slot;
+    const stands = key === shownKey;
+    const own = {
+      ...shell,
+      heading: heading(order.indexOf(key)),
+      onHeadHeight: (height: number) => onHeadHeight(key, height),
+      front: stands && !folded,
+      opening: stands && opening === frontKey,
+    };
+    if (slot.kind === 'item')
+      return (
+        <InboxItemCard
+          project={slot.project}
+          item={slot.item}
+          nowMs={nowMs}
+          onOpenPage={(target, page, title, onOpened) => stage({ target, page, title, onOpened })}
+          {...own}
+        />
+      );
+    const { machine, session, capabilities, signature, chat, entry, request } = slot.wait;
+    return (
+      <TriageCard
+        computer={severalComputers ? machineDisplayLabel(machine) : ''}
+        session={session}
+        capabilities={capabilities}
+        request={request}
+        entry={entry}
+        chat={chat}
+        waited={elapsedLabel(session.attentionEnteredAt, nowMs)}
+        onOpen={() => onOpen(machine, session)}
+        onAnswered={(title) => sentTo(key, signature, session, title)}
+        onOpenQuestion={() => openQuestion(machine, session)}
+        onOpenPage={(page, title) => {
+          const { projectId, sessionId } = session;
+          stage({
+            target: { key, machine, projectId, sessionId },
+            page: { id: page },
+            title,
+            // Once its answers are out the card goes, before the computer's list follows.
+            onOpened: () => setAnswered((current) => ({ ...current, [key]: signature })),
+          });
+        }}
+        {...own}
+      />
+    );
+  };
+  const line = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${inbox.loaded ? InboxCopy.title : TriageCopy.section}, ${summary}`}
+      accessibilityState={{ expanded: false }}
+      testID="inbox-card-line"
+      onPress={() => tuck(false)}
+      onLayout={(event) => setLineHeight(event.nativeEvent.layout.height + BORDERS)}
+      style={({ pressed }) => [styles.line, pressed ? { backgroundColor: appearance.cardActive } : null]}
+    >
+      <Glyph name="inbox" size={18} color={appearance.foreground} />
+      <Text numberOfLines={1} style={[styles.lineText, { color: appearance.foreground }]}>
+        {inbox.loaded ? InboxCopy.title : TriageCopy.section}
+      </Text>
+      <Text numberOfLines={1} style={[styles.lineCount, { color: appearance.muted }]}>
+        {summary}
+      </Text>
+      <ChevronDownGlyph size={16} color={appearance.mutedGlyph} rotated />
+    </Pressable>
+  );
   const card = (): ReactNode => (
     <View pointerEvents="box-none" testID="waiting-for-you" style={[styles.dock, { bottom }]}>
       {Array.from({ length: behind }, (_, layer) => {
@@ -574,95 +756,30 @@ export default function TriageDock({
         );
       })}
       <GestureDetector gesture={pan}>
-        <Animated.View
-          style={[
-            styles.card,
-            surface,
-            { marginLeft: place.left, width: place.width, marginTop: behind * STACK_STEP },
-            moved,
-          ]}
-        >
-          <View style={styles.clip}>
-            <FloatingGlass frame={cardFrame} slide={glassSlide} />
-            <Animated.View
-              pointerEvents={folded ? 'none' : 'auto'}
-              accessibilityElementsHidden={folded}
-              importantForAccessibility={folded ? 'no-hide-descendants' : 'auto'}
-              style={[styles.layer, cardFade]}
-              onLayout={(event) => onCardHeight(event.nativeEvent.layout.height + BORDERS)}
-            >
-              {inFront?.kind === 'item' ? (
-                <InboxItemCard
-                  key={inFront.key}
-                  project={inFront.project}
-                  item={inFront.item}
-                  nowMs={nowMs}
-                  front={!folded}
-                  opening={opening === frontKey}
-                  onOpenPage={(target, page, title, onOpened) => stage({ target, page, title, onOpened })}
-                  {...shell}
-                />
-              ) : null}
-              {/* A session's card stays mounted, so an answer on its way from one is followed while another is in front. */}
-              {shown.map(({ key, machine, session, capabilities, signature, chat, entry, request }) => {
-                const stands = key === shownKey;
-                return (
-                  <View key={key} style={stands ? null : styles.hidden}>
-                    <TriageCard
-                      front={stands && !folded}
-                      computer={severalComputers ? machineDisplayLabel(machine) : ''}
-                      session={session}
-                      capabilities={capabilities}
-                      request={request}
-                      entry={entry}
-                      chat={chat}
-                      waited={elapsedLabel(session.attentionEnteredAt, nowMs)}
-                      onOpen={() => onOpen(machine, session)}
-                      onAnswered={(title) => sentTo(key, signature, session, title)}
-                      onOpenQuestion={() => openQuestion(machine, session)}
-                      opening={stands && opening === frontKey}
-                      onOpenPage={(page, title) => {
-                        const { projectId, sessionId } = session;
-                        stage({
-                          target: { key, machine, projectId, sessionId },
-                          page: { id: page },
-                          title,
-                          // Once its answers are out the card goes, before the computer's list follows.
-                          onOpened: () => setAnswered((current) => ({ ...current, [key]: signature })),
-                        });
-                      }}
-                      {...shell}
-                    />
-                  </View>
-                );
-              })}
-            </Animated.View>
-            <Animated.View
-              pointerEvents={folded ? 'auto' : 'none'}
-              accessibilityElementsHidden={!folded}
-              importantForAccessibility={folded ? 'auto' : 'no-hide-descendants'}
-              style={[styles.layer, lineFade]}
-              onLayout={(event) => setLineHeight(event.nativeEvent.layout.height + BORDERS)}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${inbox.loaded ? InboxCopy.title : TriageCopy.section}, ${summary}`}
-                accessibilityState={{ expanded: false }}
-                testID="inbox-card-line"
-                onPress={() => tuck(false)}
-                style={({ pressed }) => [styles.line, pressed ? { backgroundColor: appearance.cardActive } : null]}
+        <Animated.View style={[{ marginLeft: place.left, width: place.width, marginTop: behind * STACK_STEP }, box]}>
+          {slots.map((slot) => {
+            const { key } = slot;
+            return (
+              <DeckSlot
+                key={key}
+                id={key}
+                front={shownKey ?? ''}
+                left={key === next}
+                right={key === previous}
+                leaving={key === leaving && key !== shownKey}
+                folded={folded}
+                motion={motion}
+                lineHeight={lineHeight}
+                frame={footFrame}
+                surface={surface}
+                borderColor={appearance.border}
+                line={line}
+                onHeight={onCardHeight}
               >
-                <Glyph name="inbox" size={18} color={appearance.foreground} />
-                <Text numberOfLines={1} style={[styles.lineText, { color: appearance.foreground }]}>
-                  {inbox.loaded ? InboxCopy.title : TriageCopy.section}
-                </Text>
-                <Text numberOfLines={1} style={[styles.lineCount, { color: appearance.muted }]}>
-                  {summary}
-                </Text>
-                <ChevronDownGlyph size={16} color={appearance.mutedGlyph} rotated />
-              </Pressable>
-            </Animated.View>
-          </View>
+                {cardOf(slot)}
+              </DeckSlot>
+            );
+          })}
         </Animated.View>
       </GestureDetector>
     </View>
@@ -741,18 +858,7 @@ const stageKey = ({ key, asks }: DeckCard): string => `${key}\t${asks}`;
 const styles = StyleSheet.create({
   dock: { position: 'absolute', left: SIDE_GAP, right: SIDE_GAP },
   behind: { position: 'absolute', height: 2 * RADIUS, borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
-  card: {
-    borderRadius: RADIUS,
-    shadowColor: '#000000',
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
   finishedDock: { borderRadius: RADIUS, borderWidth: 1, overflow: 'hidden' },
-  clip: { flex: 1, borderRadius: RADIUS, overflow: 'hidden' },
-  layer: { position: 'absolute', top: 0, left: 0, right: 0 },
-  hidden: { display: 'none' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: LINE_HEIGHT, paddingHorizontal: 14 },
   lineText: { marginLeft: 4, fontSize: 15, fontWeight: '500' },
   lineCount: { flex: 1, minWidth: 0, fontSize: 13, textAlign: 'right' },
