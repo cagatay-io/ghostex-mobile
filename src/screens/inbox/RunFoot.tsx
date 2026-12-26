@@ -12,7 +12,7 @@ import { Glyph } from '../../chat/native/cards/icons';
 import { answerLines, answersPerLine, ReadOn, useLowWindow } from '../../chat/native/cards/ReadOn';
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { InboxCopy } from '../../copy';
-import type { InboxAnswer, InboxItem } from '../../inbox/list';
+import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
@@ -121,8 +121,7 @@ export default function RunFoot({
   // A suggestion's Dismiss stands among its answers but sends its agent nothing: it has the bar's fourth seat, and is
   // put away as the menu's Dismiss is, so it keeps Undo and Restore (desktop native_inbox/run/bar.rs `run_dismiss`).
   const own = only?.answers ?? [];
-  const drops =
-    only?.kind === 'suggestion' ? own.find(({ command }) => typeOf(command) === 'markAllInboxRead') : undefined;
+  const drops = only === null ? undefined : suggestionDismiss(only);
   const choices: InboxAnswer[] =
     only === null
       ? []
@@ -148,7 +147,16 @@ export default function RunFoot({
     ? answersPerLine(choices.map(({ label, description }) => ({ label, more: description ?? '' })))
     : 1;
   const beside = perLine > 1;
-  const answerRow = (key: string, label: string, more: string, press: () => void, ticked?: boolean, best?: boolean) => (
+  const answerRow = (
+    key: string,
+    label: string,
+    more: string,
+    press: () => void,
+    ticked?: boolean,
+    best?: boolean,
+    // Queue it is always an icon (desktop native_inbox/run/item.rs `run_queue_line`).
+    queues?: boolean,
+  ) => (
     <Pressable
       key={key}
       accessibilityRole={ticked === undefined ? 'button' : 'checkbox'}
@@ -158,17 +166,22 @@ export default function RunFoot({
       style={({ pressed }) => [
         styles.answer,
         beside && styles.beside,
+        queues === true && styles.queueAnswer,
         { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
       ]}
     >
       {ticked === undefined ? null : (
         <Glyph name={ticked ? 'circle-check-filled' : 'circle'} size={19} color={ticked ? foreground : muted} />
       )}
-      <View style={styles.answerWords}>
-        <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
-        {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
-        {best === true && beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
-      </View>
+      {queues === true ? (
+        <Glyph name="playlist-add" size={20} color={foreground} />
+      ) : (
+        <View style={styles.answerWords}>
+          <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
+          {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
+          {best === true && beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
+        </View>
+      )}
       {best === true && !beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
     </Pressable>
   );
@@ -182,6 +195,7 @@ export default function RunFoot({
           () => pick(answer, place),
           several ? ticks.has(place) : undefined,
           answer.recommended === true && choices.length > 1,
+          answer.queues === true,
         ),
       );
 
@@ -313,7 +327,6 @@ export default function RunFoot({
   );
 }
 
-const typeOf = (command: unknown): unknown => (command as { type?: unknown } | null)?.type;
 
 type Seats = Partial<Record<'later' | 'snooze' | 'reply' | 'fourth', CatchUpSeat>> & { next: CatchUpSeat };
 
@@ -384,6 +397,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: GhostexRadii.card,
   },
+  queueAnswer: { justifyContent: 'center' },
   answerWords: { flex: 1, minWidth: 0 },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   hint: { fontSize: 12.5, lineHeight: 17 },

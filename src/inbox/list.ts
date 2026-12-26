@@ -404,6 +404,12 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 export const snoozedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
   `snoozed:${inboxItemKey(machineId, item)}`;
 
+/** A suggestion's Dismiss: it stands among its answers but sends its agent nothing. */
+export function suggestionDismiss({ kind, answers }: InboxItem): InboxAnswer | undefined {
+  if (kind !== 'suggestion') return undefined;
+  return answers?.find(({ command }) => (command as { type?: unknown } | null)?.type === 'markAllInboxRead');
+}
+
 /** The same suggestion in the queue: Queue it takes only its open row away. */
 export const queuedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
   `queued:${inboxItemKey(machineId, item)}`;

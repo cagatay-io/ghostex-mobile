@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useAnswerGuard } from '../chat/native/cards/AnswerGuard';
 import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
@@ -66,6 +67,8 @@ import {
   type InboxProject,
   type InboxQueued,
   type InboxSnoozed,
+  suggestionDismiss,
+  type InboxAnswer,
 } from '../inbox/list';
 import type { InboxPart } from '../inbox/run';
 import {
@@ -305,6 +308,48 @@ function HeldRow({
     >
       {children}
     </Pressable>
+  );
+}
+
+/**
+ * A suggestion's Queue it and Dismiss at its row's end, as in the chat's Inbox (chat/native/cards/InboxStatuses.tsx).
+ *
+ * CDXC:Inbox 2026-12-26 DECISION: User: "i dont want queue it as a word button it should be icon button always pls and
+ * dismiss also should be there" (main repo, apps/desktop/src/app/native_chat/suggestion_queue.rs).
+ */
+function SuggestionButtons({
+  project,
+  item,
+  title,
+  appearance,
+}: {
+  project: InboxProject;
+  item: InboxItem;
+  title: string;
+  appearance: Appearance;
+}) {
+  const queue = item.busy ? undefined : item.answers?.find((answer) => answer.queues === true);
+  if (queue === undefined) return null;
+  const dismiss = suggestionDismiss(item);
+  const button = (icon: GlyphName, answer: InboxAnswer, undo: string | null) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${answer.label}: ${title}`}
+      hitSlop={{ top: 6, bottom: 6 }}
+      onPress={() => void answerInboxItem(project, item, answer.command, answer.label, undo)}
+      style={({ pressed }) => [
+        styles.rowButton,
+        { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+      ]}
+    >
+      <Glyph name={icon} size={16} color={appearance.foreground} />
+    </Pressable>
+  );
+  return (
+    <View style={styles.rowButtons}>
+      {button('playlist-add', queue, null)}
+      {dismiss === undefined ? null : button('x', dismiss, `${dismiss.label}: ${title}`)}
+    </View>
   );
 }
 
@@ -574,6 +619,12 @@ export default function InboxScreen({ navigation }: Props) {
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
   }, [flipped, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
+  // Approve and a ping's answers wait from when they show in the open menu, also again; its other rows answer nothing.
+  const answers = (entry: ContextMenuItem) => menu?.kind === 'item' && /^(approve$|answer-)/u.test(entry.key);
+  const guard = useAnswerGuard(JSON.stringify(menuItems.filter(answers).map((one) => one.key)), [], menu !== null);
+  const guardedItems = menuItems.map((entry) =>
+    entry.kind === 'item' && answers(entry) ? { ...entry, onPress: guard.press(entry.onPress) } : entry,
+  );
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -724,6 +775,7 @@ export default function InboxScreen({ navigation }: Props) {
             <Text style={[styles.age, { color: muted }]}>
               {item.busy ? InboxCopy.sending : item.count || age(item.at)}
             </Text>
+            <SuggestionButtons project={project} item={item} title={title} appearance={appearance} />
           </HeldRow>
         );
       }
@@ -964,7 +1016,7 @@ export default function InboxScreen({ navigation }: Props) {
         visible={menu !== null}
         title={menuTitle}
         subtitle={menuSubtitle}
-        items={menuItems}
+        items={guardedItems}
         onClose={() => {
           setMenu(null);
           setMore(null);
@@ -1043,6 +1095,8 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
   age: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowButton: { width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   fold: {
     flexDirection: 'row',
     alignItems: 'center',
