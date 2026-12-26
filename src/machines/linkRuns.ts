@@ -5,7 +5,7 @@
 
 import { create } from 'zustand';
 
-import { askToBringIn, type BringIn } from './bringIn';
+import { askToBringIn, type BringIn, type EasyTurn } from './bringIn';
 import {
   identifyComputer,
   linkComputers,
@@ -66,7 +66,13 @@ export function runningLink(runs: Readonly<Record<string, LinkRun>>): LinkRun | 
   return Object.values(runs).find((run) => run.state.kind === 'running') ?? null;
 }
 
-export function startLink(first: LinkComputer, second: LinkComputer, direction: LinkDirection): void {
+/** `easy` is Fall back to Easy Connect as the person turned it; null when they left it as it was. */
+export function startLink(
+  first: LinkComputer,
+  second: LinkComputer,
+  direction: LinkDirection,
+  easy: EasyTurn | null = null,
+): void {
   if (runningLink(useLinkRuns.getState().runs) !== null) return;
   const key = linkPairKey(first.id, second.id);
   // What the last try between them already made still stands.
@@ -99,7 +105,7 @@ export function startLink(first: LinkComputer, second: LinkComputer, direction: 
       setRun(key, (now) => ({ ...now, state: { kind: 'done' } }));
       // The two are connected either way, and Your computers lists what is left to connect.
       if (direction !== 'one') {
-        askToBringIn(first, second)
+        askToBringIn(first, second, easy)
           .then((asked) => setRun(key, (now) => ({ ...now, asked })))
           .catch(() => undefined);
       }

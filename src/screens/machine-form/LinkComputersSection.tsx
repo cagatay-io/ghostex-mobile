@@ -21,6 +21,7 @@ import { NoticeCard } from '../../components/common/NoticeCard';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
 import { LinkComputersCopy } from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
+import { easyForBoth, type EasyTurn } from '../../machines/bringIn';
 import { sameComputer, type LinkDirection } from '../../machines/linkComputers';
 import { linkRow } from '../../machines/linkRow';
 import {
@@ -34,8 +35,10 @@ import {
   type LinkRun,
 } from '../../machines/linkRuns';
 import { isMachineEnabled, useMachinesStore, type MachineRecord } from '../../machines/store';
+import { readMesh, type MeshView } from '../../security/meshRequests';
 import { machineCardTitle } from '../machines-screen/machineCardModel';
 import { openAddComputer } from '../settings/openAddComputer';
+import { ComputersEasySwitch } from './ComputersEasySwitch';
 import { useFormStyles } from './styles';
 
 /** The computers `machine` can be connected to: this phone's other shown computers, none for the demo computer. */
@@ -56,12 +59,21 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
   const [info, setInfo] = useState(false);
   const [both, setBoth] = useState(true);
   const [asking, setAsking] = useState<{ other: MachineRecord; direction: LinkDirection } | null>(null);
+  /** What each computer says about the ones it is with, for the switch in the question. */
+  const [meshes, setMeshes] = useState<Readonly<Record<string, MeshView>>>({});
+  /** Fall back to Easy Connect, once the person flipped it in the question. */
+  const [easyPick, setEasyPick] = useState<boolean | null>(null);
   // Who each computer is and what it has saved, read as the page opens: a double and a direction made earlier show.
   const shownIds = [machine.id, ...others.map((other) => other.id)].join('|');
   useEffect(() => {
     const { machines: saved } = useMachinesStore.getState();
     const shown = saved.filter((entry) => shownIds.split('|').includes(entry.id));
     if (shown.length > 1) void readLinkIdentities(shown.map((entry) => ({ ...entry, name: machineCardTitle(entry) })));
+    for (const entry of shown) {
+      readMesh(entry)
+        .then((view) => setMeshes((now) => ({ ...now, [entry.id]: view })))
+        .catch(() => undefined);
+    }
   }, [shownIds]);
   if (others.length === 0) {
     return (
@@ -83,13 +95,20 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
         ? { opener: undoing.second.name, opened: undoing.first.name }
         : { opener: undoing.first.name, opened: undoing.second.name };
 
-  const start = (other: MachineRecord, direction: LinkDirection) => {
+  const start = (other: MachineRecord, direction: LinkDirection, easy: EasyTurn | null) => {
     setUndoError(null);
-    startLink({ ...machine, name }, { ...other, name: machineCardTitle(other) }, direction);
+    startLink({ ...machine, name }, { ...other, name: machineCardTitle(other) }, direction, easy);
   };
   const otherName = asking ? machineCardTitle(asking.other) : '';
   const back = asking?.direction === 'return';
   const one = asking?.direction === 'one';
+  // Connecting one way brings no computer in, so there is nothing to choose.
+  const easyIs = asking !== null && !one ? easyForBoth(meshes[machine.id], meshes[asking.other.id]) : null;
+  const easy = easyIs === null ? null : (easyPick ?? easyIs);
+  const ask = (question: typeof asking) => {
+    setEasyPick(null);
+    setAsking(question);
+  };
   const why = one
     ? `Only ${name} will add ${otherName}. Existing connections stay as they are.`
     : back
@@ -205,7 +224,7 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
                 <SetupButton
                   small
                   label={row.action.label}
-                  onPress={() => row.action && setAsking({ other, direction: row.action.direction })}
+                  onPress={() => row.action && ask({ other, direction: row.action.direction })}
                 />
               ) : null}
               {row.canUndo && !running && run !== undefined ? (
@@ -219,7 +238,7 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
                   <SetupButton
                     small
                     label={LinkComputersCopy.returnOnlyLabel}
-                    onPress={() => setAsking({ other, direction: 'return' })}
+                    onPress={() => ask({ other, direction: 'return' })}
                   />
                 </>
               ) : null}
@@ -247,10 +266,16 @@ export default function LinkComputersSection({ machine, name }: { machine: Machi
         onConfirm={() => {
           const request = asking;
           setAsking(null);
-          if (request && !running) start(request.other, request.direction);
+          const turned = easyIs !== null && easyPick !== null && easyPick !== easyIs;
+          if (request && !running)
+            start(request.other, request.direction, turned ? { on: easyPick, was: easyIs } : null);
         }}
         onCancel={() => setAsking(null)}
-      />
+      >
+        {easy !== null ? (
+          <ComputersEasySwitch inQuestion value={easy} onValueChange={setEasyPick} style={{ marginTop: 16 }} />
+        ) : null}
+      </ConfirmDialog>
       <ConfirmDialog
         visible={undoNames !== null}
         title={undoNames === null ? '' : LinkComputersCopy.undoTitle(undoNames.opener, undoNames.opened)}

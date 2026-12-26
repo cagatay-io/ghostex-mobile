@@ -108,7 +108,15 @@ export function mainHubMachineChoice(): UnifiedProjectChoice | null {
 }
 
 export function draftProjectChoices(currentMachineId: string): UnifiedProjectChoice[] {
-  return projectChoicesNow(currentMachineId);
+  const { inventoriesByMachineId } = useInventoryStore.getState();
+  // Its folder is called "no-project"; the list says what the bar and the sessions list say.
+  return projectChoicesNow(currentMachineId).map((choice) =>
+    choice.machines.some(
+      (machine) => noProjectIdIn(inventoriesByMachineId[machine.machineId]?.summary ?? null) === machine.projectId,
+    )
+      ? { ...choice, label: NO_PROJECT_NAME }
+      : choice,
+  );
 }
 
 // CDXC:Drafts 2026-12-21 WHY: Only a missing method on an older computer needs create + close.
