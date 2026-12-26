@@ -22,12 +22,13 @@ import { Glyph } from './icons';
 import { arr, isTrue, obj, realOf, realStr, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { AskCard, AskHead, AskOption, PrimaryButton, ProgressDots } from './askCard';
-import { SingleLineTile } from '../transcript/singleLineCard';
+import { SINGLE_LINE_CARD, SingleLineTile, SingleLineTileBox } from '../transcript/singleLineCard';
 import { CardButton, CardHeader, StatusCard, useCardText } from './primitives';
 import { ApprovalCard } from './ApprovalCard';
 import { useEchoedText } from './useEchoedText';
 import { ErrorLine } from './ErrorLine';
 import { AutopilotLine } from './AutopilotLine';
+import { SidebarPalette } from '../../../theme/palette';
 
 /**
  * The share of the window (of a chat in a pane: the chat's own height, `chatPlacement`) the cards band above the
@@ -84,6 +85,8 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
   const draft = card.drafts[index] ?? { indices: [], other: '' };
   const multi = isTrue(question, 'multiSelect');
   const header = str(question, 'header');
+  // It asks for permission: the approvals' red shield, never the questions' pink (desktop question.rs).
+  const permission = card.permission === true;
   const promptKey = useMemo(() => JSON.stringify(prompt), [prompt]);
   const options = arr(obj(question)?.options);
   const realPrompt = useMemo(() => JSON.stringify(realOf(prompt)), [prompt]);
@@ -132,8 +135,16 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
       : header;
   const head = (
     <AskHead
-      lead={<SingleLineTile glyph="checklist" badge="ask" ring={P.cardPanel} />}
-      title="Needs your answer"
+      lead={
+        permission ? (
+          <SingleLineTileBox>
+            <Glyph name="shield-alert" size={SINGLE_LINE_CARD.tile.glyphSize} color={SidebarPalette.ROW_APPROVAL} />
+          </SingleLineTileBox>
+        ) : (
+          <SingleLineTile glyph="checklist" badge="ask" ring={P.cardPanel} />
+        )
+      }
+      title={permission ? 'Needs your approval' : 'Needs your answer'}
       detail={detail}
       trailing={count > 1 && !collapsed ? <ProgressDots index={index} count={count} /> : undefined}
       chevron={collapsed ? 'closed' : 'open'}
@@ -232,6 +243,7 @@ function QuestionPromptCard({ chat, document }: { chat: RustChat; document: Chat
                     picked={selected}
                     multiple={multi}
                     enabled={!busy}
+                    permission={permission}
                     onPress={guard.press(() => dispatch(questionOptionAnswer(optionIndex)))}
                   />
                   {/* The mockup Claude shows beside the option, under the row that picks it (desktop question.rs):

@@ -9,7 +9,7 @@ import { Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWin
 
 import { CatchUpSeats, type CatchUpSeat, type SeatColors } from '../../chat/native/cards/CatchUpSeats';
 import { Glyph } from '../../chat/native/cards/icons';
-import { answerLines, answersPerLine, ReadOn, useLowWindow } from '../../chat/native/cards/ReadOn';
+import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from '../../chat/native/cards/ReadOn';
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { InboxCopy } from '../../copy';
 import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
@@ -53,7 +53,7 @@ export default function RunFoot({
   onOpenChat: (item: InboxItem) => void;
 }) {
   const appearance = useAppearance();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const { foreground, muted, border } = appearance;
   /** The answers ticked where several go together. */
@@ -143,9 +143,8 @@ export default function RunFoot({
       return next;
     });
   };
-  const perLine = low
-    ? answersPerLine(choices.map(({ label, description }) => ({ label, more: description ?? '' })))
-    : 1;
+  const short = choices.map(({ label, description }) => ({ label, more: description ?? '' }));
+  const perLine = low ? answersPerLine(short) : shortAnswersPerLine(short, fontScale);
   const beside = perLine > 1;
   const answerRow = (
     key: string,

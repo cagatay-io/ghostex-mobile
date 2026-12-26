@@ -51,6 +51,7 @@ import {
 import { attachSessionKey } from '../../../terminal/sessions';
 import { useMachinesStore } from '../../../machines/store';
 import { SidebarPalette, GhostexUiScale } from '../../../theme/palette';
+import { permissionMark } from './permissionMark';
 import { ApprovalCommand } from './ApprovalCommand';
 import { Glyph, type GlyphName } from './icons';
 import { useAnswerGuard } from './AnswerGuard';
@@ -1774,7 +1775,7 @@ function plainNotice(row: JsonRecord): JsonRecord {
 }
 
 /**
- * One dock row (desktop `dock_row`): its mark, its question (two lines at most), its age and a long press
+ * One dock row (desktop `dock_row`): its mark, its question on one line (user, 2026-12-26: "i want every item in the inbox to just be 1 line item"), its age and a long press
  * for actions, then its answers and Reply on one line; a tap shows it in its sheet
  * (`onShow`). In the sheet (`onClose`, desktop `dock_ask_modal`): the title whole, the work it
  * belongs to, its whole description, where it stands, its links, then its answers with Reply after
@@ -1930,11 +1931,9 @@ function DockRow({
   // pink color)"); a page its page, everything else its status's mark.
   const questionForm = !page && kind === 'form' && str(row, 'status') === 'needs';
   const markStatus = page && str(row, 'status') === 'needs' ? 'page' : questionForm ? 'form' : str(row, 'status');
+  const permission = permissionMark(row);
   const threadWaitSecret = isThreadWait && waitKind === 'secret';
-  const threadWaitApproval =
-    isThreadWait &&
-    (waitKind === 'approval' ||
-      (waitKind !== 'secret' && waitKind !== 'signIn' && waitKind !== 'usageLimit' && isTrue(row, 'needsApproval')));
+  const threadWaitApproval = isThreadWait && permission !== null && !threadWaitSecret;
   const threadWaitWarn = isThreadWait && (waitKind === 'signIn' || waitKind === 'usageLimit');
   const openLabel =
     str(row, 'openLabel') ||
@@ -2058,13 +2057,13 @@ function DockRow({
         <ApprovalSpansText
           display={row.titleDisplay}
           fallback={str(row, 'title')}
-          numberOfLines={opened ? undefined : 2}
+          numberOfLines={opened ? undefined : 1}
           style={[styles.dockTitle, { color: titleColor }]}
         />
       ) : opened ? (
         <LinkWords text={str(row, 'title')} runs={row.titleRuns} color={body} style={styles.dockTitle} />
       ) : (
-        <Text numberOfLines={notice ? 1 : 2} style={[styles.dockTitle, { color: titleColor }]}>
+        <Text numberOfLines={1} style={[styles.dockTitle, { color: titleColor }]}>
           {str(row, 'title')}
         </Text>
       )}
@@ -2087,10 +2086,8 @@ function DockRow({
           <InboxRowIcon>
             {kind === 'computer' ? (
               <ComputerMark row={row} size={14} />
-            ) : threadWaitSecret ? (
-              <Glyph name="lock" size={14} color={SidebarPalette.ROW_APPROVAL} />
-            ) : kind === 'approval' || threadWaitApproval ? (
-              <Glyph name="shield-alert" size={14} color={SidebarPalette.ROW_APPROVAL} />
+            ) : permission !== null ? (
+              <Glyph name={permission.name} size={14} color={permission.color} />
             ) : kind === 'approvalSettled' ? (
               str(row, 'status') === 'denied' || str(row, 'status') === 'dropped' ? (
                 <Glyph name="shield-x" size={14} color={SidebarPalette.ROW_APPROVAL} />
