@@ -260,6 +260,8 @@ export type PageMessage =
    * answers changed since; `answers` is what goes along with the request.
    */
   | { type: 'askChanges' | 'askChangesAnswers'; path: string; title: string; toggle: boolean; answers: unknown }
+  /** Whether the page has Ask for changes beside its Submit (`askMenuScript`, PageSheet.tsx). */
+  | { type: 'askPlace'; inBar: boolean }
   /** The page started sending its answers (`body` is what it posts to `/answers`). */
   | { type: 'sending'; body: string }
   /** gxserver refused the answers (anything but stored, already stored, or a 5xx). */
@@ -431,6 +433,7 @@ export function readPageMessage(payload: string): PageMessage | null {
       answers: message.answers,
     };
   }
+  if (message.type === 'askPlace') return { type: 'askPlace', inBar: message.inBar === true };
   if (message.type === 'dictate') {
     return message.action === 'toggle' || message.action === 'cancel' || message.action === 'restore'
       ? { type: 'dictate', action: message.action }
