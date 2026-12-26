@@ -217,6 +217,20 @@ export class InboxRun {
     this.projects = this.projects.filter((project) => this.entries.some((entry) => entry.project === project.key));
     // Everything was answered elsewhere before Start was pressed.
     if (this.phase === 'start' && this.entries.length === 0) this.phase = 'end';
+    else if (this.phase === 'end') this.showNew();
+  }
+
+  /**
+   * CDXC:Inbox 2026-12-26 DECISION: User: "if all is done already and a new one comes in, it shows it instead of
+   * staying on the finished screen".
+   */
+  private showNew(): void {
+    const next = this.steps().find(({ entries }) => entries.some((entry) => entry.fresh && this.isLeft(entry)));
+    if (next === undefined) return;
+    this.phase = 'item';
+    this.current = next.id;
+    this.back = this.below;
+    for (const entry of next.entries) entry.fresh = false;
   }
 
   project(key: string): InboxRunProject | undefined {
