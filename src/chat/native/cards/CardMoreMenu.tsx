@@ -128,19 +128,20 @@ export function pageMenuRows(
   const section = (label: string, rows: MenuRow[]): MenuRow[] =>
     rows.length > 0 ? [{ heading: true, label }, ...rows] : [];
   return [
+    // It puts the page back on the list, so it stands over the headings rather than under "Off my list".
+    ...(unread
+      ? [
+          {
+            label: 'Mark as unread',
+            iconPath: 'titlebar/arrow-back-up.svg',
+            command: { type: 'markInboxUnread', pageId },
+          },
+        ]
+      : []),
     ...section('Off my list', [
       ...(snooze ? [snoozeRow(pageId)] : []),
       ...(dismiss
         ? [{ label: 'Dismiss', iconPath: 'titlebar/x.svg', command: { type: 'cancelQuestion', id: pageId } }]
-        : []),
-      ...(unread
-        ? [
-            {
-              label: 'Mark as unread',
-              iconPath: 'titlebar/arrow-back-up.svg',
-              command: { type: 'markInboxUnread', pageId },
-            },
-          ]
         : []),
     ]),
     ...section(
