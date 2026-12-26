@@ -10,10 +10,9 @@
  * `pushRelayAlerts` over its warm link (`POST /api/registerPushToken` on the computer's gxserver, with the link's
  * bearer token like every other request of that link), and nowhere else; a computer that does not list the first gets
  * no registration, counts as one whose pushes the app does not count on (Settings says so) and is looked at again at
- * the next occasion, while a removal of the token still goes to it. One that lists only the first cannot send through
- * Apple and is asked to remove what it holds, also while it is hidden, the permission is missing or Apple gives no
- * token; it counts the same way, and the app remembers it as too old (`noteOlderPush`), for the card that asks to
- * update it. A hidden computer that still holds the registration of an app version from before
+ * the next occasion, while a removal of the token still goes to it; the app remembers it as too old
+ * (`noteOlderPush`), for the card that asks to update it. One that lists only the first cannot send through Apple and
+ * gets the phone's Expo push token instead (`expoPushToken.ts`). A hidden computer that still holds the registration of an app version from before
  * Apple's token gets the new one once in its place. An entry that means another computer now (`pairingEpoch.ts`) keeps neither the key
  * nor what the computer before confirmed, and is registered anew, a hidden one once it is shown again.
  * The registration (with the finished, waiting and error switches and a QR-paired computer's pairing device id) runs
@@ -43,6 +42,7 @@ import { enabledMachines, isMachineEnabled, machineDisplayLabel, useMachinesStor
 import { useSettingsStore } from '../settings/store';
 import { ensureSettingsSyncLoaded } from '../settingsSync/settingsSync';
 import { handleBackgroundPush } from './backgroundPush';
+import { obtainExpoPushToken } from './expoPushToken';
 import {
   noteOlderPush,
   pushAccepted,
@@ -161,8 +161,8 @@ function offersSessionNames(machineId: string): boolean {
  * sent when it no longer holds (`superseded`), to no computer and from neither phone: the pass that follows builds
  * the registration anew. A registration goes
  * only to a computer whose endpoint lists `pushNotifications` (`noPush` otherwise) and, for an iPhone,
- * `pushRelayAlerts` (`superseded` when the link reads now that it does not: the pass that follows asks for the
- * removal); a removal goes
+ * `pushRelayAlerts` when it carries Apple's token (`superseded` when the link reads now that it does not: the pass
+ * that follows sends the Expo push token); a removal goes
  * to any, since an earlier registration may still be there. Any saved computer can be asked, a hidden one as well:
  * whom a pass asks is `pushToken.ts`'s to say.
  */
@@ -183,8 +183,8 @@ async function sendPushToken(
     const offers = offersPush(machineId);
     if (offers === null) return 'unreachable';
     if (!offers) return 'noPush';
-    // Only the iPhone's needs the relay: Android's goes through Expo, which every computer that offers push takes.
-    if (PUSH_SERVICE === 'apple' && offersRelay(machineId) !== true) return 'superseded';
+    // Only Apple's token needs the relay: an Expo push token goes to every computer that offers push.
+    if (params.apnsToken !== undefined && offersRelay(machineId) !== true) return 'superseded';
   }
   let answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, params, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
   if (
@@ -196,11 +196,7 @@ async function sendPushToken(
     // Older gxserver builds reject unknown registerPushToken fields with badRequest; retry without quietWhileActive first.
     const { quietWhileActive: _quietOmitted, ...withoutQuiet } = params;
     answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, withoutQuiet, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
-    if (
-      answer.error !== null &&
-      answer.error.code === 'badRequest' &&
-      withoutQuiet.hideProjectNames !== undefined
-    ) {
+    if (answer.error !== null && answer.error.code === 'badRequest' && withoutQuiet.hideProjectNames !== undefined) {
       // Even older gxserver builds also reject hideProjectNames; retry without both newer fields.
       const { hideProjectNames: _hideOmitted, ...legacyParams } = withoutQuiet;
       answer = await link.rpc(REGISTER_PUSH_TOKEN_METHOD, legacyParams, PUSH_TOKEN_REQUEST_TIMEOUT_MS);
@@ -234,6 +230,7 @@ const registration = new PushTokenRegistration({
   },
   settings: () => useSettingsStore.getState().settings.notifications,
   obtainToken: () => obtainDeviceToken(startTimer),
+  obtainExpoToken: obtainExpoPushToken,
   pairingKey,
   hasPairingKey,
   forgetPairingKey,
@@ -404,9 +401,9 @@ export function initPushNotifications(): void {
   });
   // A link's handshake settles what its computer offers (also after Ghostex there was updated): a pass registers by
   // it now instead of at the next occasion, so a computer that takes separate choices gets them. It also says whether
-  // that Ghostex is too old to push through Apple.
+  // that Ghostex is too old to push at all.
   onChatLinkHandshake((machine, capabilities) => {
-    noteOlderPush(machine.id, !capabilities.includes(PUSH_RELAY_ALERTS_CAPABILITY));
+    noteOlderPush(machine.id, !capabilities.includes(PUSH_NOTIFICATIONS_CAPABILITY));
     sync();
   });
   sync();

@@ -16,14 +16,16 @@
  * follows about Apple, keys and registrations from an earlier app version is the iPhone's alone; the rest holds for
  * both.
  *
- * A computer that offers push but not through Apple (an older Ghostex) is asked to remove what it holds, so nothing
- * goes on through another service once it did; also while it is hidden, the permission is missing or Apple gives no
- * token. Once its Ghostex sends through Apple, the next pass registers it when it is shown.
+ * A computer that offers push but not through Apple (an older Ghostex) is registered with the iPhone's Expo push token
+ * instead (`obtainExpoToken`), as app versions before Apple's token did, so it goes on notifying a closed app: no key,
+ * and names and text go through Expo readable. While Expo gives no token, and while the computer is hidden, it keeps
+ * what it holds. Once its Ghostex sends through Apple, the next pass registers it with Apple's token, which replaces
+ * the other one.
  *
  * A hidden computer that confirmed a registration and has no key holds the one of an app version from before Apple's
- * token. What happens to it depends on that computer's Ghostex: the registration with Apple replaces it, so nothing is
- * missed, or an older Ghostex removes it. Until the computer confirmed that, the key made for it is deleted again, so
- * the next occasion or launch tries anew; afterwards a hidden computer is not even dialed.
+ * token. The registration with Apple replaces it, so nothing is missed; an older Ghostex keeps it. Until the computer
+ * confirmed that, the key made for it is deleted again, so the next occasion or launch tries anew; afterwards a hidden
+ * computer is not even dialed.
  *
  * An entry paired with another computer, or whose address was edited, may mean another computer (`pairingChanged`):
  * the key shared with the one before is deleted, nothing it confirmed or still answers counts, and the entry is
@@ -184,13 +186,7 @@ export type PushTokenParams =
  * `ghostex server endpoint` does not list `pushNotifications` (`noPush`).
  */
 export type PushTokenSendOutcome =
-  | 'done'
-  | 'unsupported'
-  | 'legacy'
-  | 'unreachable'
-  | 'refused'
-  | 'superseded'
-  | 'noPush';
+  'done' | 'unsupported' | 'legacy' | 'unreachable' | 'refused' | 'superseded' | 'noPush';
 
 export type PushTokenDeps = {
   /** Who carries this phone's pushes. */
@@ -200,6 +196,11 @@ export type PushTokenDeps = {
   settings(): NotificationSettings;
   /** Asks for the phone's push token; null when this build has no push project (Expo), rejects when there is none. */
   obtainToken(): Promise<PushAddress | null>;
+  /**
+   * The Expo push token that delivers to Apple's device token, for a computer that cannot send through Apple yet;
+   * rejects when there is none. Asked only for an iPhone (`service` `apple`).
+   */
+  obtainExpoToken?(apple: PushAddress): Promise<PushAddress>;
   /** The key the phone shares with a computer, made when there is none; null when it cannot be saved or read now. */
   pairingKey(machineId: string): Promise<string | null>;
   /** Whether there is a key shared with a computer, also one that cannot be read now; makes none. */
@@ -338,6 +339,8 @@ function holdsAlready(taken: PushTokenParams, wanted: PushTokenParams): boolean 
 
 export class PushTokenRegistration {
   private token: PushAddress | null = null;
+  /** The Expo push token for computers that cannot send through Apple yet, with the Apple token it delivers to. */
+  private expo: { delivers: PushAddress; address: PushAddress } | null = null;
   /** Whether the log said that this build has no push project (it cannot change while the app runs). */
   private toldNoProject = false;
   /** How often iOS issued a new token: a fetch that began before the latest issue is stale. */
@@ -504,8 +507,8 @@ export class PushTokenRegistration {
     for (const machine of machines) {
       if (this.removed.has(machine.id)) continue;
       const samePairing = (): boolean => this.pairings.get(machine.id) === pairings.get(machine.id);
-      // With notifications on, an older Ghostex is asked to drop its registration whatever Apple or the permission
-      // say, and a hidden computer that holds one from an earlier app version is treated like a shown one.
+      // An older Ghostex gets the Expo push token. A hidden computer that holds a registration from an earlier app
+      // version is treated like a shown one, unless its Ghostex is older: then it keeps that one.
       const older = wanted !== null && this.sendsThroughOtherService(machine.id);
       const earlier = wanted !== null && (await this.holdsEarlierRegistration(machine));
       if (machine.hidden && earlier && this.deps.offersPush(machine.id) === null) {
@@ -513,7 +516,7 @@ export class PushTokenRegistration {
         this.deps.lookUp(machine.id);
         continue;
       }
-      if (wanted !== null && !older && (wanted === undefined || (machine.hidden && !earlier))) continue;
+      if (wanted !== null && (wanted === undefined || (machine.hidden && (older || !earlier)))) continue;
       // Before the caches below: they would keep a computer that took the token before its endpoint stopped listing
       // the flag. Read locally, so a computer on the exec route is not asked again.
       if (wanted !== null && this.deps.offersPush(machine.id) === false) {
@@ -523,10 +526,14 @@ export class PushTokenRegistration {
       if (this.stillBlocked(machine.id)) continue;
       const knowsOffer = (): boolean => this.deps.offersPush(machine.id) !== null;
       const knewOffer = knowsOffer();
+      const address = older && wanted !== null ? await this.expoAddress(wanted) : wanted;
+      if (older && address === null) {
+        // Asking it to drop what it holds would silence it: it keeps that until Expo names a token.
+        notTaken ??= machine.label;
+        continue;
+      }
       const params: PushTokenParams =
-        older || wanted === null || wanted === undefined
-          ? { action: 'unregister', machineId: machine.id }
-          : await this.request(machine, wanted);
+        address === null ? { action: 'unregister', machineId: machine.id } : await this.request(machine, address);
       // Built without knowing what the computer offers, a registration lacks the person's choices, on both phones, also
       // when the link learns or loses it meanwhile. It only makes the link look; the next pass builds the whole one.
       const incomplete = params.action === 'register' && !(knewOffer && knowsOffer());
@@ -538,7 +545,8 @@ export class PushTokenRegistration {
         !this.removed.has(machine.id) &&
         samePairing() &&
         !(incomplete && knowsOffer()) &&
-        (older ? this.sendsThroughOtherService(machine.id) : this.stillWanted(wanted));
+        this.stillWanted(wanted) &&
+        (wanted === null || this.sendsThroughOtherService(machine.id) === older);
       const answer: Promise<PushTokenSendOutcome> = current()
         ? this.deps.send(machine.id, params, current).catch((): PushTokenSendOutcome => 'unreachable')
         : Promise.resolve('superseded');
@@ -574,11 +582,10 @@ export class PushTokenRegistration {
           `${machine.label}: pairing id left out of the push token registration (not one the computer takes)`,
         );
       }
-      // By the request that was sent: a computer that cannot send through Apple is asked for a removal, too.
       const what = params.action === 'unregister' ? 'removal' : 'registration';
       if (outcome === 'done') {
         this.taken.set(machine.id, params);
-        if (params.action === 'register') this.registeredWithApple.add(machine.id);
+        if (params.action === 'register' && params.apnsToken !== undefined) this.registeredWithApple.add(machine.id);
         this.deps.accepted(machine.id, params.action === 'register');
         // Only a registration that sent one Needs you choice for the three bundles them. A computer that takes only
         // the switches (`kinds`) gets them as before and has no choices to bundle.
@@ -784,6 +791,23 @@ export class PushTokenRegistration {
       apnsEnvironment: wanted.environment,
       ...(key === null ? {} : { pairingKey: key }),
     };
+  }
+
+  /** The Expo push token that delivers to `apple`, asked for once per token; null when Expo gives none now. */
+  private async expoAddress(apple: PushAddress): Promise<PushAddress | null> {
+    if (this.expo?.delivers === apple) return this.expo.address;
+    if (this.deps.obtainExpoToken === undefined) return null;
+    try {
+      const address = await this.deps.obtainExpoToken(apple);
+      if (!EXPO_PUSH_TOKEN.test(address.token)) throw new TokenFetchError('notAnExpoPushToken');
+      this.expo = { delivers: apple, address };
+      return address;
+    } catch (error) {
+      this.deps.log(
+        `Push: no Expo push token for computers with an older Ghostex (${tokenFetchFailure(error)}); they keep what they hold`,
+      );
+      return null;
+    }
   }
 
   /** Whether the master switch and the phone's token still ask each computer to hold `wanted`. */

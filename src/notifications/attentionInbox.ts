@@ -33,8 +33,7 @@ export type Notice = { key: string; text: string };
 /**
  * The computers whose update card says that they can't notify this iPhone while Ghostex is closed, in their order:
  * the shown ones that answered as too old for it (`olderPushComputers`). None while notifications are off or iOS
- * does not let Ghostex notify, since an update would bring none then, and none on Android, whose pushes these computers
- * send through Expo. The one rule for the bell's list and Settings › Notifications.
+ * does not let Ghostex notify, since an update would bring none then, and none on Android. The one rule for the bell's list and Settings › Notifications.
  */
 export function computersToUpdateForPush(inputs: {
   machines: readonly MachineRecord[];

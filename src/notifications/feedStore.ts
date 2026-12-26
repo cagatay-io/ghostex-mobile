@@ -141,8 +141,8 @@ type AttentionFeedState = {
    */
   pushComputers: readonly string[] | null;
   /**
-   * The saved computers whose last answer in this launch came from a Ghostex that cannot push through Apple
-   * (`noteOlderPush`): their endpoint does not list `pushRelayAlerts`, or they are too old for the feed itself. A
+   * The saved computers whose last answer in this launch came from a Ghostex that cannot push at all
+   * (`noteOlderPush`): their endpoint does not list `pushNotifications`, or they are too old for the feed itself. A
    * computer that has not answered yet is not here, one that answered stays while it cannot be reached or is hidden.
    */
   olderPushComputers: readonly string[];
@@ -518,7 +518,7 @@ export function pushAccepted(machineId: string, holds: boolean): void {
 }
 
 /**
- * What a computer's answer said about its Ghostex: too old to push through Apple (`olderPushComputers`), or not. An
+ * What a computer's answer said about its Ghostex: too old to push (`olderPushComputers`), or not. An
  * answer that comes after the computer was removed is not kept.
  */
 export function noteOlderPush(machineId: string, older: boolean): void {
