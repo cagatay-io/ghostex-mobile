@@ -116,8 +116,7 @@ import {
   StatusActionButton,
   StatusAvailabilityPill,
   StatusCount,
-  StatusDetailsBox,
-  StatusDetailsFold,
+  ForAgentsBox,
   StatusesSection,
   statusRowInFinished,
   StatusRowMark,
@@ -1767,16 +1766,12 @@ function DockRow({
   // `details_fields`) showed. So a row with any detail (`hasDetail`) gets Details too, its answers
   // staying beside it. A computer too old to send `hasDetail` keeps today's row. `DockRow` is only
   // the Inbox: the Work sheet's cards (`CoordinatorBoard`) still draw the short detail as text.
-  // CDXC:Coordinators 2026-12-15 DECISION:
-  // Details stays in the footer beside Seen and Reply (Q1636).
-  const [statusDetailsOpen, setStatusDetailsOpen] = useState(false);
-  const statusDetails = opened ? str(row, 'detailsBody') : '';
   const details =
-    statusDetails.trim().length > 0
-      ? () => setStatusDetailsOpen((was) => !was)
-      : !opened && (isTrue(row, 'details') || isTrue(row, 'hasDetail')) && onShow !== undefined
-        ? onShow
-        : null;
+    !opened && (isTrue(row, 'details') || isTrue(row, 'hasDetail')) && onShow !== undefined ? onShow : null;
+  // The opened card's links and numbers, which its ⋯ shows (For agents; it took the place of the
+  // footer's Details, Q1636).
+  const [agentsShown, setAgentsShown] = useState(false);
+  const hasAgentsText = opened && str(row, 'detailsBody').trim().length > 0;
   // An approval row's answers take no tap for a moment after it appears, so a tap meant for the row
   // that was there before lands on nothing (desktop `approval_armed`).
   const shownAt = useRef<{ key: string; at: number }>({ key: '', at: 0 });
@@ -1811,7 +1806,10 @@ function DockRow({
     : rawButtons;
   const reply = obj(row.reply);
   const needs = isTrue(row, 'needs');
-  const menuRows = workMenuRows(row);
+  const menuRows = workMenuRows(
+    row,
+    hasAgentsText ? { shown: agentsShown, toggle: () => setAgentsShown((was) => !was) } : undefined,
+  );
   const chips = arr(row.chips)
     .map(obj)
     .filter((chip): chip is JsonRecord => chip !== null);
@@ -2090,6 +2088,11 @@ function DockRow({
               the right side of the row, not after the title). */}
           {direct && count.length > 0 ? <Text style={styles.pageCount}>{count}</Text> : null}
           {age.length > 0 ? <Text style={styles.dockAge}>{age}</Text> : null}
+          {hasAgentsText && showMenu !== undefined ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="More" hitSlop={12} onPress={showMenu}>
+              <Glyph name="dots" size={18} color={P.cardMuted} />
+            </Pressable>
+          ) : null}
         </View>
         {opened ? titleLine : null}
         {/* CDXC:Coordinators 2026-11-25 DECISION:
@@ -2135,24 +2138,11 @@ function DockRow({
             ) : null}
             <SuggestionFoundBy row={row} />
             <WhatToCheck row={row} dispatch={dispatch} />
-            {opened ? (
-              statusDetailsOpen ? (
-                <StatusDetailsBox
-                  details={statusDetails}
-                  realDetails={str(row, 'realDetailsBody') || undefined}
-                  title={str(row, 'title')}
-                  dispatch={dispatch}
-                />
-              ) : null
-            ) : (
-              <StatusDetailsFold
-                rowKey={str(row, 'key')}
-                details={str(row, 'detailsBody')}
-                realDetails={str(row, 'realDetailsBody') || undefined}
-                title={str(row, 'title')}
-                dispatch={dispatch}
-              />
-            )}
+            {hasAgentsText && agentsShown ? (
+              <View style={{ marginTop: 8 }}>
+                <ForAgentsBox row={row} dispatch={dispatch} />
+              </View>
+            ) : null}
             {arr(row.detail)
               .map((line) => (typeof line === 'string' ? line : ''))
               .filter((line) => line.length > 0)

@@ -16,7 +16,7 @@ import MarkdownBox from '../../components/common/MarkdownBox';
 import { InboxCopy } from '../../copy';
 import { plainTitle, type InboxItem } from '../../inbox/list';
 import type { InboxRunStep } from '../../inbox/run';
-import { GhostexRadii } from '../../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 
 /** The widest an item's words and answers run, on a tablet or a phone on its side. */
@@ -79,6 +79,7 @@ export default function RunItem({
   tools,
   nowMs,
   masked,
+  forAgents,
 }: {
   step: InboxRunStep;
   /** How many cards are still to come. */
@@ -87,9 +88,11 @@ export default function RunItem({
   tools: ReactNode;
   nowMs: number;
   masked: (text: string) => string;
+  /** The item's links and numbers show too, picked in its ⋯. */
+  forAgents: boolean;
 }) {
   const appearance = useAppearance();
-  const { foreground, muted } = appearance;
+  const { foreground, muted, border } = appearance;
   const [first] = step.entries;
   if (first === undefined) return null;
   const { item } = first;
@@ -136,6 +139,12 @@ export default function RunItem({
           </Pressable>
         </View>
       ) : null}
+      {forAgents && item.forAgents.length > 0 ? (
+        <View style={[styles.agents, { borderColor: border }]}>
+          <Text style={[styles.small, { color: muted }]}>{InboxCopy.forAgents}</Text>
+          <MarkdownBox text={item.forAgents} />
+        </View>
+      ) : null}
       {why !== null ? (
         <View style={styles.why}>
           <Text style={[styles.small, { color: muted }]}>{why.label}</Text>
@@ -167,4 +176,5 @@ const styles = StyleSheet.create({
   },
   commandText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' },
   why: { paddingTop: 4 },
+  agents: { gap: 2, paddingHorizontal: 12, paddingVertical: 9, borderWidth: GhostexStrokeWidth, borderRadius: GhostexRadii.card },
 });

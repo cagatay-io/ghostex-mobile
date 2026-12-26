@@ -2330,6 +2330,8 @@ export const InboxCopy = localized({
   /** On the card above the bottom bar. */
   seeAll: 'See all',
   seeAllLabel: 'See the whole Inbox',
+  /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
+  forAgents: 'For agents',
   summary: (pings: number, review: number, suggestions: number) =>
     [
       pings > 0 ? plural(pings, 'needs you', 'need you') : '',
@@ -2350,13 +2352,14 @@ export const InboxCopy = localized({
   /** The ⋯ of the whole Inbox and of a project. */
   allActions: 'More for the whole Inbox',
   projectActions: (name: string) => `More for ${name}`,
-  /** The words of a section's button and of the rows of its ⋯ (`inbox/clearAll.ts`). */
+  suggestionActions: 'More for Suggestions',
+  /** What the two check marks of Finished say to a screen reader, and the rows of a section's ⋯ (`inbox/clearAll.ts`). */
   clearAll: 'Clear all',
   clearFinished: 'Clear All Finished',
   readAllPings: 'Mark All Pings as Read',
   readAllPingsNote: 'They stay here, but no longer count as new. Answer them later.',
   approveAll: 'Approve All in Review',
-  dismissSuggestions: 'Dismiss all',
+  dismissSuggestions: 'Dismiss All',
   removeAnswers: 'Remove All Answers Not Sent',
   removeAnswer: 'Remove',
   finishedCleared: (count: number) => `${count} finished cleared`,
