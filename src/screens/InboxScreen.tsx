@@ -1,12 +1,14 @@
 /**
  * The Inbox of every project (`inbox/list.ts`): what waits for the user in every chat on every computer, grouped by
- * project, with what an agent has stopped for on top (Urgent), the finished work folded under a project's pings and
- * what is snoozed or muted at the end. Drawn as the desktop's Inbox page (`apps/desktop/src/app/native_inbox/` in the
+ * project, with what an agent has stopped for on top (Urgent) and the suggestions at the end, the finished work folded
+ * under a project's pings and what is snoozed or muted at the end. Drawn as the desktop's Inbox page (`apps/desktop/src/app/native_inbox/` in the
  * main repo; the user's decisions are there), with touch in place of its buttons: a tap opens the item and Catch up
  * goes on from it (`inbox/`), a long press on an item or a project opens what else can be done with it. An approval's
- * menu shows what it would allow above Allow and Deny.
+ * menu shows what it would allow above Allow and Deny. What takes all of a section's rows at once (`inbox/clearAll.ts`)
+ * stands at the right of its heading: the one action a section has as a button, several of them under one ⋯.
  */
 
+import { coreText } from '../i18n/coreText';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -19,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
+import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
 import { answeredColor } from '../chat/native/cards/askCard';
 import { Glyph, type GlyphName } from '../chat/native/cards/icons';
 import { PageAnswersWaitingNotices } from '../chat/native/cards/PageAnswersWaiting';
@@ -30,13 +33,29 @@ import { measureInWindow } from '../components/common/measureInWindow';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
 import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../components/sessions/ContextMenu';
-import { ChevronDownGlyph, ChevronRightGlyph, FilterGlyph } from '../components/sessions/icons';
+import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../components/sessions/icons';
 import { InboxCopy } from '../copy';
+import { BellOffGlyph } from '../notifications/icons';
 import { inboxMark } from '../inbox/mark';
-import { inboxMenu, menuAnswer } from '../inbox/menu';
+import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
+import { runPageAction } from '../inbox/pageActions';
+import { supportsShareLinks } from '../sharing/api';
 import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
+  canClearFinished,
+  clearFinished,
+  removeAnswers,
+  sectionActions,
+  suggestionActions,
+  type SectionAction,
+} from '../inbox/clearAll';
+import {
   inboxItemKey,
+  itemsOf,
+  mainCount,
+  needsReply,
+  plainTitle,
+  suggestionsIn,
   urgentIn,
   type InboxEntry,
   type InboxItem,
@@ -57,11 +76,11 @@ import {
 } from '../inbox/runStore';
 import { machineNameById, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { GhostexRadii, GhostexStrokeWidth, SidebarPalette, colorWithOpacity } from '../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, GhostexUiScale, SidebarPalette, colorWithOpacity } from '../theme/palette';
 import { ScreenArtBackdrop, useHasScreenArtBackdrop } from '../theme/ScreenArtBackdrop';
 import { readableSecondaryText } from '../theme/sidebarAppearance';
 import { useAppearance, useAppearanceIsLight, type Appearance } from '../theme/useAppearance';
-import { InboxCounts, InboxProjectIcon, UrgentTile } from './inbox/parts';
+import { InboxCounts, InboxProjectIcon, SuggestionsTile, UrgentTile } from './inbox/parts';
 import StartSheet from './inbox/StartSheet';
 import { useAppearanceHeader } from './settings/useAppearanceHeader';
 
@@ -71,25 +90,37 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 const CLOCK_TICK_MS = 30_000;
 
 type Entry =
-  | { type: 'urgent'; key: string; count: number; folded: boolean }
+  | { type: 'urgent' | 'suggestions'; key: string; count: number; folded: boolean }
   | { type: 'project'; key: string; project: InboxProject; pings: number; folded: boolean }
-  | { type: 'item'; key: string; project: InboxProject; item: InboxItem; urgent: boolean }
-  | { type: 'fold'; key: string; label: string; icon: GlyphName; finished: boolean; open: boolean }
+  | { type: 'item'; key: string; project: InboxProject; item: InboxItem; named: boolean }
+  | { type: 'fold'; key: string; label: string; icon: GlyphName; finished: InboxProject | null; open: boolean }
   | { type: 'snoozed'; key: string; project: InboxProject; item: InboxSnoozed }
   | { type: 'muted'; key: string; project: InboxProject }
   | { type: 'line'; key: string };
 
+/** The rows of a page's own menu that this list runs itself. */
+const PAGE_ICONS: Partial<Record<string, GlyphName>> = {
+  takeBack: 'arrow-back-up',
+  putBack: 'circle-check',
+  shareLink: 'link',
+  star: 'star-outline',
+  exportPage: 'file-down',
+  importAnswers: 'file-up',
+};
+
 type Menu =
   | { kind: 'projects'; frame: MenuAnchor }
+  | { kind: 'all'; frame: MenuAnchor }
+  | { kind: 'suggestions'; frame: MenuAnchor }
   | { kind: 'project'; project: InboxProject; frame: MenuAnchor }
   | { kind: 'item'; project: InboxProject; item: InboxItem; frame: MenuAnchor };
 
 /** The list as rows; `flipped` holds the folds that are not as they start (projects open, the rest folded). */
 function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
   const entries: Entry[] = [];
-  const rows = (project: InboxProject, items: readonly InboxItem[], urgent = false): void => {
+  const rows = (project: InboxProject, items: readonly InboxItem[], named = false): void => {
     for (const item of items) {
-      entries.push({ type: 'item', key: inboxItemKey(project.machineId, item), project, item, urgent });
+      entries.push({ type: 'item', key: inboxItemKey(project.machineId, item), project, item, named });
     }
   };
   const urgent = urgentIn(inbox);
@@ -104,7 +135,7 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     if (pings.length + project.review.length + project.finished.length === 0) continue;
     if (entries.length > 0) entries.push({ type: 'line', key: `line:${project.key}` });
     const folded = flipped.has(project.key);
-    entries.push({ type: 'project', key: project.key, project, pings: pings.length, folded });
+    entries.push({ type: 'project', key: project.key, project, pings: pings.filter(needsReply).length, folded });
     if (folded) continue;
     rows(project, pings);
     // Never folded away with the finished work.
@@ -113,8 +144,15 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     const key = `finished:${project.key}`;
     const open = flipped.has(key);
     const label = InboxCopy.finished(project.finished.length);
-    entries.push({ type: 'fold', key, label, icon: 'circle-check', finished: true, open });
+    entries.push({ type: 'fold', key, label, icon: 'circle-check', finished: project, open });
     if (open) rows(project, project.finished);
+  }
+  const suggestions = suggestionsIn(inbox);
+  if (suggestions.length > 0) {
+    if (entries.length > 0) entries.push({ type: 'line', key: 'line:suggestions' });
+    const folded = flipped.has('suggestions');
+    entries.push({ type: 'suggestions', key: 'suggestions', count: suggestions.length, folded });
+    if (!folded) for (const { project, item } of suggestions) rows(project, [item], true);
   }
   const snoozed = inbox.projects
     .filter((project) => !project.muted && !project.leftOut)
@@ -124,7 +162,7 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
   if (snoozed.length > 0) {
     const open = flipped.has('snoozed');
     const label = InboxCopy.snoozed(snoozed.length);
-    entries.push({ type: 'fold', key: 'snoozed', label, icon: 'clock', finished: false, open });
+    entries.push({ type: 'fold', key: 'snoozed', label, icon: 'clock', finished: null, open });
     if (open) {
       for (const { project, item } of snoozed) {
         entries.push({ type: 'snoozed', key: `snoozed:${inboxItemKey(project.machineId, item)}`, project, item });
@@ -134,7 +172,7 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
   if (muted.length > 0) {
     const open = flipped.has('muted');
     const label = InboxCopy.muted(muted.length);
-    entries.push({ type: 'fold', key: 'muted', label, icon: 'alarm-off', finished: false, open });
+    entries.push({ type: 'fold', key: 'muted', label, icon: 'alarm-off', finished: null, open });
     if (open) for (const project of muted) entries.push({ type: 'muted', key: `muted:${project.key}`, project });
   }
   return entries;
@@ -175,6 +213,38 @@ function SmallButton({
   );
 }
 
+/** A round button at the end of a heading, wide enough for a thumb. */
+function IconButton({
+  label,
+  appearance,
+  onPress,
+  children,
+  testID,
+}: {
+  label: string;
+  appearance: Appearance;
+  onPress: (frame: MenuAnchor) => void;
+  children: ReactNode;
+  testID?: string;
+}) {
+  const ref = useRef<ViewInstance | null>(null);
+  return (
+    <Pressable
+      ref={ref}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      onPress={() => measureInWindow(ref, onPress)}
+      style={({ pressed }) => [
+        styles.iconButton,
+        pressed && { backgroundColor: colorWithOpacity(appearance.foreground, 12) },
+      ]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 /** A row that opens a menu where it stands when held. */
 function HeldRow({
   label,
@@ -183,6 +253,7 @@ function HeldRow({
   style,
   onPress,
   onHold,
+  pressOpensMenu = false,
   pressedFill,
   children,
 }: {
@@ -192,6 +263,8 @@ function HeldRow({
   style: object;
   onPress: () => void;
   onHold: (frame: MenuAnchor) => void;
+  /** A tap does what holding does: the row has nothing else to open. */
+  pressOpensMenu?: boolean;
   pressedFill: string;
   children: ReactNode;
 }) {
@@ -203,7 +276,7 @@ function HeldRow({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
-      onPress={onPress}
+      onPress={pressOpensMenu ? () => measureInWindow(ref, onHold) : onPress}
       onLongPress={() => measureInWindow(ref, onHold)}
       style={({ pressed }) => [style, pressed && { backgroundColor: pressedFill }]}
     >
@@ -226,11 +299,16 @@ export default function InboxScreen({ navigation }: Props) {
   const edges = useScrollToBarEdges(styles.content);
   const laptopFold = useLaptopFold();
   const inbox = useInbox();
-  const severalComputers = useMachinesStore((state) => state.machines.length > 1);
+  const machines = useMachinesStore((state) => state.machines);
+  const severalComputers = machines.length > 1;
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<Menu | null>(null);
   const [snoozing, setSnoozing] = useState<InboxEntry | null>(null);
   const snoozeNext = useRef<InboxEntry | null>(null);
+  /** What waits for the menu to be gone, on an iPhone. */
+  const afterMenu = useRef<(() => void) | null>(null);
+  /** The item whose menu shows More's rows. */
+  const [more, setMore] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const projectsButton = useRef<ViewInstance | null>(null);
@@ -258,6 +336,10 @@ export default function InboxScreen({ navigation }: Props) {
     // One thing to go through opens right away; more show the start first.
     if (startInboxRun() && inboxRun()?.phase === 'item') navigation.navigate('InboxCatchUp');
   };
+  /** The quieter Catch up over what is finished: of one project from its heading, else of all of them. */
+  const catchUpFinished = (project: InboxProject | null): void => {
+    if (startInboxRun('finished', project?.key ?? null)) navigation.navigate('InboxCatchUp');
+  };
   const begin = (part: InboxPart | null): void => {
     changeInboxRun((next) => next.begin(part));
     navigation.navigate('InboxCatchUp');
@@ -280,10 +362,12 @@ export default function InboxScreen({ navigation }: Props) {
       () =>
         inbox.projects.flatMap((project) => [
           project.name,
-          ...[...project.pings, ...project.review, ...project.finished].flatMap((item) => [
+          ...itemsOf(project).flatMap((item) => [
             item.title,
+            item.notice,
             item.from,
             item.detail,
+            item.copies,
             item.refused,
             item.allows?.code ?? '',
             item.allows?.path ?? '',
@@ -303,23 +387,36 @@ export default function InboxScreen({ navigation }: Props) {
     [appearance],
   );
   const green = answeredColor(appearance.light);
+  const screenFills = useScreenGlassFills(appearance.light);
+  const panelFill = (overArt ? screenFills.glass : screenFills.solid).userBubble;
   const pressedFill = colorWithOpacity(appearance.foreground, 7);
 
   /** The menu, from the list as it is now: a row that left closes it, a changed one shows what it offers now. */
   const menuItems = useMemo((): ContextMenuItem[] => {
     if (menu === null) return [];
-    const row = (key: string, label: string, run: () => void, more: { suffix?: string } = {}): ContextMenuItem => ({
-      kind: 'item',
-      key,
-      label,
-      ...more,
-      onPress: () => {
+    const row = (
+      key: string,
+      label: string,
+      run: () => void,
+      icon: GlyphName | null = null,
+      more: { suffix?: string } = {},
+    ): ContextMenuItem => {
+      const onPress = (): void => {
         setMenu(null);
         run();
-      },
-    });
+      };
+      const item = { kind: 'item', key, label, ...more, onPress } as const;
+      return icon === null ? item : { ...item, icon: <Glyph name={icon} size={14} color={muted} /> };
+    };
+    const doing = (actions: readonly SectionAction[]): ContextMenuItem[] =>
+      actions.flatMap(({ key, label, icon, note, run }) => [
+        row(key, label, run, icon),
+        ...(note === undefined ? [] : [{ kind: 'note', key: `${key}-note`, label: note } as const]),
+      ]);
+    if (menu.kind === 'all') return doing(sectionActions(inbox.shown));
+    if (menu.kind === 'suggestions') return doing(suggestionActions(inbox.shown));
     if (menu.kind === 'projects') {
-      return inbox.projects.map((project) => ({
+      return inbox.projects.map((project): ContextMenuItem => ({
         kind: 'item',
         key: project.key,
         label: masked(project.name),
@@ -330,13 +427,28 @@ export default function InboxScreen({ navigation }: Props) {
       }));
     }
     if (menu.kind === 'project') {
+      const project = inbox.shown.find((shown) => shown.key === menu.project.key);
+      // Its Finished line has the two check marks, unless it is folded away with the project.
+      const actions = (project === undefined ? [] : sectionActions([project])).filter(
+        ({ key }) => key !== 'clear-finished' || flipped.has(menu.project.key),
+      );
       return [
-        row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
-        { kind: 'note', key: 'mute-note', label: InboxCopy.muteNote },
+        ...doing(actions),
+        ...(actions.length > 0 ? [{ kind: 'separator', key: 'mute-line' } as const] : []),
+        {
+          ...row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
+          icon: <BellOffGlyph size={14} color={muted} />,
+        } as ContextMenuItem,
       ];
     }
     const { project, item } = menu;
     const items: ContextMenuItem[] = [];
+    if (item.kind === 'savedAnswer') {
+      // The whole answer, which its one line may cut.
+      items.push({ kind: 'note', key: 'answer', label: masked(item.copies) });
+      items.push({ kind: 'note', key: 'why', label: masked(item.detail) });
+      items.push({ kind: 'separator', key: 'answer-line' });
+    }
     if (item.allows !== null) {
       const { code, path, more, why } = item.allows;
       for (const [key, words] of Object.entries({ path, code, more, why })) {
@@ -353,24 +465,28 @@ export default function InboxScreen({ navigation }: Props) {
             answer.label,
             () => {
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-              void answerInboxItem(project, item, answer.command, answer.opensChat === true ? null : words);
+              void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
+            null,
             answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
           ),
         );
+        // What an approval's answer covers, so it is never picked by its name alone.
+        if (item.kind === 'approval' && (answer.description ?? '').length > 0) {
+          items.push({ kind: 'note', key: `answer-${index}-note`, label: masked(answer.description ?? '') });
+        }
       });
       items.push({ kind: 'separator', key: 'answers-line' });
     }
     const write = (writing: InboxWrite) => (): void => {
-      openInInboxRun({ item: inboxItemKey(project.machineId, item) }, writing);
-      navigation.navigate('InboxCatchUp');
+      if (openInInboxRun({ item: inboxItemKey(project.machineId, item) }, writing)) navigation.navigate('InboxCatchUp');
     };
     const does = (action: string): (() => void) => {
       const answer = menuAnswer(action, item);
       if (answer !== null) {
         const words = `${answer.label}: ${masked(item.title)}`;
-        return () => void answerInboxItem(project, item, answer.command(item), words);
+        return () => void answerInboxItem(project, item, answer.command(item), answer.label, words);
       }
       switch (action) {
         case 'reply':
@@ -384,8 +500,40 @@ export default function InboxScreen({ navigation }: Props) {
           return () => openInboxItem(project, item);
       }
     };
-    for (const { action, label } of inboxMenu(item, { onScreen: false })) {
-      if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+    const { pageMenu } = item;
+    const machine = machines.find((one) => one.id === project.machineId);
+    const shares = supportsShareLinks(machine);
+    /** A row of the page's own menu; its sheet or picker waits for this one to be gone. */
+    const pageRow = (action: string, label: string): ContextMenuItem | null => {
+      const icon = PAGE_ICONS[action];
+      if (pageMenu === null || icon === undefined) return null;
+      const from = { projectId: project.projectId, sessionId: item.sessionId };
+      const run = (): void => void runPageAction(action, project.machineId, from, pageMenu);
+      const starred = action === 'star' && pageMenu.starred;
+      return row(
+        action,
+        label,
+        () => {
+          if (Platform.OS === 'ios') afterMenu.current = run;
+          else run();
+        },
+        starred ? 'star' : icon,
+      );
+    };
+    const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
+    if (under !== null && under !== undefined) {
+      const back = row('back', under.label, () => setMore(null), 'chevron-left');
+      const own = onThisPhone(under.rows ?? [], shares).map(({ action, label }) => pageRow(action ?? '', label));
+      return [back, ...own.filter((one) => one !== null)];
+    }
+    for (const { action, label, rows } of onThisPhone(inboxMenu(item, { onScreen: false }), shares)) {
+      if (action === null && label.length === 0) items.push({ kind: 'separator', key: 'page-line' });
+      else if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+      else if (rows !== undefined) {
+        items.push({ ...row(action, label, () => setMore(item.id), 'dots'), submenu: true } as ContextMenuItem);
+      } else if (action !== 'copyReference' && pageRow(action, label) !== null) {
+        items.push(pageRow(action, label) as ContextMenuItem);
+      }
       else if (action === 'snooze') {
         const more = row(action, label, () => {
           // Two sheets at once can't be up on an iPhone: the second waits for the first to be gone.
@@ -395,13 +543,22 @@ export default function InboxScreen({ navigation }: Props) {
         items.push({ ...more, submenu: true } as ContextMenuItem);
       } else items.push(row(action, label, does(action)));
     }
+    // CDXC:Inbox 2026-12-26 DECISION: Q2982, an answer whose chat was deleted is one row like the others, with Copy and
+    // Remove in its menu and no buttons of its own (the computer's gxserver, inbox_list/read.rs).
+    if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
-  }, [menu, inbox, masked, navigation, severalComputers]);
+  }, [flipped, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
       ? InboxCopy.projects
-      : masked(menu.kind === 'project' ? menu.project.name : menu.item.title);
+      : menu.kind === 'all'
+        ? InboxCopy.title
+        : menu.kind === 'suggestions'
+          ? InboxCopy.suggestions
+          : menu.kind === 'item' && menu.item.kind === 'savedAnswer'
+            ? coreText('Answer not sent')
+            : masked(menu.kind === 'project' ? menu.project.name : menu.item.title);
   const menuSubtitle = menu?.kind === 'item' && menu.item.from.length > 0 ? masked(menu.item.from) : undefined;
 
   const age = (at: number | null): string => (at === null ? '' : ageLabel(now, at));
@@ -409,24 +566,41 @@ export default function InboxScreen({ navigation }: Props) {
   const renderEntry = ({ item: entry }: { item: Entry }) => {
     switch (entry.type) {
       case 'line':
-        return <View style={[styles.line, { backgroundColor: appearance.border }]} />;
-      case 'urgent': {
+        return <View style={styles.line} />;
+      case 'urgent':
+      case 'suggestions': {
+        const urgent = entry.type === 'urgent';
+        const name = urgent ? InboxCopy.urgent : InboxCopy.suggestions;
         const Chevron = entry.folded ? ChevronRightGlyph : ChevronDownGlyph;
         return (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${InboxCopy.urgent}, ${entry.count}`}
+            accessibilityLabel={`${name}, ${entry.count}`}
             accessibilityState={{ expanded: !entry.folded }}
-            testID="inbox-urgent"
+            testID={`inbox-${entry.type}`}
             onPress={() => flip(entry.key)}
-            style={({ pressed }) => [styles.project, pressed && { backgroundColor: pressedFill }]}
+            style={({ pressed }) => [styles.project, styles.heading, pressed && { backgroundColor: pressedFill }]}
           >
             <Chevron size={16} color={muted} />
-            <UrgentTile light={appearance.light} />
-            <Text style={[styles.projectName, { color: appearance.foreground }]}>{InboxCopy.urgent}</Text>
-            {entry.folded ? (
+            {urgent ? <UrgentTile light={appearance.light} /> : <SuggestionsTile light={appearance.light} />}
+            <Text style={[styles.projectName, { color: appearance.foreground }]}>{name}</Text>
+            {entry.folded && urgent ? (
               <InboxCounts pings={entry.count} review={0} finished={0} light={appearance.light} />
+            ) : entry.folded ? (
+              <Text style={[styles.age, { color: muted }]}>{entry.count}</Text>
             ) : null}
+            {urgent || suggestionActions(inbox.shown).length === 0 ? null : (
+              <View style={styles.atEnd}>
+                <IconButton
+                  label={InboxCopy.suggestionActions}
+                  appearance={appearance}
+                  testID="inbox-suggestions-more"
+                  onPress={(frame) => setMenu({ kind: 'suggestions', frame })}
+                >
+                  <DotsGlyph size={18} color={muted} />
+                </IconButton>
+              </View>
+            )}
           </Pressable>
         );
       }
@@ -438,7 +612,7 @@ export default function InboxScreen({ navigation }: Props) {
           <HeldRow
             label={InboxCopy.projectLabel(name, pings, project.finished.length, project.review.length)}
             expanded={!folded}
-            style={styles.project}
+            style={[styles.project, styles.heading]}
             pressedFill={pressedFill}
             onPress={() => flip(entry.key)}
             onHold={(frame) => setMenu({ kind: 'project', project, frame })}
@@ -462,39 +636,55 @@ export default function InboxScreen({ navigation }: Props) {
                 light={appearance.light}
               />
             ) : null}
+            <View style={styles.atEnd}>
+              <IconButton
+                label={InboxCopy.projectActions(name)}
+                appearance={appearance}
+                testID={`inbox-project-more-${project.projectId}`}
+                onPress={(frame) => setMenu({ kind: 'project', project, frame })}
+              >
+                <DotsGlyph size={18} color={muted} />
+              </IconButton>
+            </View>
           </HeldRow>
         );
       }
       case 'item': {
-        const { project, item, urgent } = entry;
+        const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
-        const title = masked(item.title);
+        const title = masked(item.notice || plainTitle(item));
         // What is to review reads like a ping until it was opened.
-        const quiet = item.finished && item.review?.opened !== false;
+        const quiet =
+          item.kind === 'suggestion' || item.kind === 'savedAnswer'
+            ? false
+            : item.finished
+              ? item.review?.opened !== false
+              : !item.unread;
         return (
           <HeldRow
-            label={[title, item.review?.pill ?? '', masked(item.from), urgent ? masked(project.name) : '', age(item.at)]
+            label={[title, item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
             pressedFill={pressedFill}
+            pressOpensMenu={item.kind === 'savedAnswer'}
             onPress={() => {
-              openInInboxRun({ item: entry.key });
-              navigation.navigate('InboxCatchUp');
+              if (openInInboxRun({ item: entry.key })) navigation.navigate('InboxCatchUp');
             }}
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
             <View style={styles.itemText}>
               <Text numberOfLines={1} style={[styles.itemTitle, { color: quiet ? muted : appearance.foreground }]}>
+                {item.suggestion !== null ? <Text style={{ color: muted }}>{`${coreText(item.suggestion.word)}  `}</Text> : null}
                 {title}
               </Text>
-              {urgent ? (
+              {named ? (
                 <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
                   {masked(project.name)}
                 </Text>
               ) : null}
-              {item.review !== null ? (
+              {item.review !== null && item.review.pill.length > 0 ? (
                 <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
                   {item.review.pill}
                 </Text>
@@ -517,13 +707,35 @@ export default function InboxScreen({ navigation }: Props) {
             onPress={() => flip(entry.key)}
             style={({ pressed }) => [
               styles.fold,
-              entry.finished && styles.foldInProject,
+              entry.finished !== null && styles.foldInProject,
               pressed && { backgroundColor: pressedFill },
             ]}
           >
-            <Glyph name={entry.icon} size={18} color={entry.finished ? green : muted} />
+            <Glyph name={entry.icon} size={18} color={entry.finished !== null ? green : muted} />
             <Text style={[styles.itemTitle, { color: muted }]}>{entry.label}</Text>
             <ChevronDownGlyph size={16} color={muted} rotated={entry.open} />
+            {entry.finished !== null ? (
+              <View style={styles.atEnd}>
+                <IconButton
+                  label={InboxCopy.catchUpFinished}
+                  appearance={appearance}
+                  testID="inbox-finished-catch-up"
+                  onPress={() => catchUpFinished(entry.finished)}
+                >
+                  <Glyph name="player-play" size={15} color={muted} />
+                </IconButton>
+                {canClearFinished([entry.finished]) ? (
+                  <IconButton
+                    label={InboxCopy.clearAll}
+                    appearance={appearance}
+                    testID="inbox-finished-clear"
+                    onPress={() => entry.finished !== null && clearFinished([entry.finished])}
+                  >
+                    <Glyph name="checks" size={18} color={muted} />
+                  </IconButton>
+                ) : null}
+              </View>
+            ) : null}
           </Pressable>
         );
       case 'snoozed': {
@@ -542,7 +754,7 @@ export default function InboxScreen({ navigation }: Props) {
               <SmallButton
                 label={InboxCopy.bringBack}
                 appearance={appearance}
-                onPress={() => void answerInboxItem(project, item, item.unsnooze, null)}
+                onPress={() => void answerInboxItem(project, item, item.unsnooze, InboxCopy.bringBack, null)}
               />
             ) : null}
           </View>
@@ -550,7 +762,7 @@ export default function InboxScreen({ navigation }: Props) {
       }
       case 'muted': {
         const { project } = entry;
-        const waits = InboxCopy.notCounted(project.pings.length, project.finished.length, project.review.length);
+        const waits = InboxCopy.notCounted(project.pings.filter(needsReply).length, project.finished.length, project.review.length);
         return (
           <View style={styles.foot}>
             <View style={styles.itemText}>
@@ -583,7 +795,17 @@ export default function InboxScreen({ navigation }: Props) {
         <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: appearance.foreground }]}>
           {InboxCopy.title}
         </Text>
-        {inbox.shown.length > 0 ? (
+        {sectionActions(inbox.shown).length > 0 ? (
+          <IconButton
+            label={InboxCopy.allActions}
+            appearance={appearance}
+            testID="inbox-more"
+            onPress={(frame) => setMenu({ kind: 'all', frame })}
+          >
+            <DotsGlyph size={18} color={appearance.foreground} />
+          </IconButton>
+        ) : null}
+        {mainCount(inbox) > 0 ? (
           <SmallButton
             label={InboxCopy.catchUp}
             appearance={appearance}
@@ -606,6 +828,20 @@ export default function InboxScreen({ navigation }: Props) {
           </View>
         ) : null}
       </View>
+      {mainCount(inbox) === 0 && inbox.finished > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          testID="inbox-only-finished"
+          onPress={() => catchUpFinished(null)}
+          style={({ pressed }) => [styles.onlyFinished, pressed && { backgroundColor: pressedFill }]}
+        >
+          <Text style={[styles.itemTitle, { color: appearance.foreground }]}>{InboxCopy.emptyTitle}</Text>
+          <Text numberOfLines={1} style={[styles.small, styles.itemText, { color: muted }]}>
+            {InboxCopy.finishedToSee(inbox.finished)}
+          </Text>
+          <ChevronRightGlyph size={16} color={muted} />
+        </Pressable>
+      ) : null}
       <PageAnswersWaitingNotices />
       {inbox.offline.length > 0 ? (
         <Text style={[styles.offline, { color: muted }]}>{InboxCopy.offline(inbox.offline)}</Text>
@@ -628,7 +864,22 @@ export default function InboxScreen({ navigation }: Props) {
           <FlatList
             data={entries}
             keyExtractor={(entry) => `${entry.type}:${entry.key}`}
-            renderItem={renderEntry}
+            renderItem={(row) => {
+              const drawn = renderEntry(row);
+              if (row.item.type === 'line') return drawn;
+              const { index } = row;
+              return (
+                <View
+                  style={[
+                    { backgroundColor: panelFill },
+                    entries[index - 1]?.type === 'line' || index === 0 ? styles.panelTop : null,
+                    entries[index + 1]?.type === 'line' || index === entries.length - 1 ? styles.panelBottom : null,
+                  ]}
+                >
+                  {drawn}
+                </View>
+              );
+            }}
             initialNumToRender={24}
             ListHeaderComponent={top}
             style={[styles.container, edges.scroll]}
@@ -643,10 +894,15 @@ export default function InboxScreen({ navigation }: Props) {
         title={menuTitle}
         subtitle={menuSubtitle}
         items={menuItems}
-        onClose={() => setMenu(null)}
+        onClose={() => {
+          setMenu(null);
+          setMore(null);
+        }}
         onDismissed={() => {
           if (snoozeNext.current !== null) setSnoozing(snoozeNext.current);
           snoozeNext.current = null;
+          afterMenu.current?.();
+          afterMenu.current = null;
         }}
         rowAnchor={menu?.frame}
       />
@@ -658,7 +914,7 @@ export default function InboxScreen({ navigation }: Props) {
           setSnoozing(null);
           if (snoozing === null) return;
           const words = `${InboxCopy.snoozedMark}: ${masked(snoozing.item.title)}`;
-          void answerInboxItem(snoozing.project, snoozing.item, command, words);
+          void answerInboxItem(snoozing.project, snoozing.item, command, InboxCopy.snooze, words);
         }}
       />
     </SafeAreaView>
@@ -671,11 +927,30 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingLeft: 8, paddingRight: 4 },
   title: { flex: 1, fontSize: 22, fontWeight: '700' },
   offline: { fontSize: 13, lineHeight: 18, paddingHorizontal: 8, paddingBottom: 10 },
-  line: { height: StyleSheet.hairlineWidth, marginHorizontal: 8, marginVertical: 6 },
+  // Each project, Urgent and the foot stand on a panel of their own, with the look of a sent message (`glassFills.ts`).
+  line: { height: 10 },
+  panelTop: { paddingTop: 4, borderTopLeftRadius: GhostexUiScale.chat, borderTopRightRadius: GhostexUiScale.chat },
+  panelBottom: {
+    paddingBottom: 6,
+    borderBottomLeftRadius: GhostexUiScale.chat,
+    borderBottomRightRadius: GhostexUiScale.chat,
+  },
   project: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderRadius: GhostexRadii.card,
+  },
+  heading: { paddingRight: 0 },
+  /** What a heading does, at its right end. */
+  atEnd: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  onlyFinished: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
     minHeight: 44,
     paddingHorizontal: 8,
     borderRadius: GhostexRadii.card,
@@ -710,6 +985,7 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     height: 32,
     paddingHorizontal: 11,

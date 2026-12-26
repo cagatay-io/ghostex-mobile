@@ -67,9 +67,10 @@ import { LOOPBACK_HOST, localPreviewUrl, parseHttpUrl } from '../../../webPrevie
 import { chatMachineLink } from '../../rust/machine-link';
 import type { RustChat } from '../../rust/useRustChat';
 import { chatIsLightNow, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { animateNextFold } from '../transcript/foldMotion';
 import { Glyph } from './icons';
 import { ImageViewerModal, type ImageViewerList } from './ImageViewer';
-import { CardMoreMenu, pageMenuRows } from './CardMoreMenu';
+import { CardMoreMenu, joinMenus, pageMenuRows } from './CardMoreMenu';
 import type { MenuRow } from '../composer/MenuSheet';
 import { useMachineShares, useShareLinksSupported } from '../../../sharing/api';
 import { ShareLinkSheet } from '../../../sharing/ShareLinkSheet';
@@ -79,12 +80,15 @@ import { queuePageAnswers, queuePageChange, type PageSentFrom, type PageTyped } 
 import { PageChangeBox, answersOf, pageChangePlace, type PageChangeAnswers, type PageChangePlace } from './PageChangeBox';
 import { forgetUnsavedDraft, keepUnsavedDraft, sendUnsavedDraft } from './pageDrafts';
 import { PAGE_DICTATION_SCRIPT, usePageDictation } from './pageDictation';
+import { SHEET_BAR_MIN_HEIGHT, SHEET_BAR_PADDING_LEFT, SHEET_TITLE_SIZE } from './pageSheetSize';
 import { PageArtBackdropView } from './PageArtBackdropView';
 import { usePageArtBackdrop, type PageOrigin, type SheetSize } from './pageArtBackdrop';
 import {
   PAGE_SCRIPT,
+  PAINTED_SCRIPT,
   PENDING_DRAFT_SCRIPT,
   RELOAD_SCRIPT,
+  reloadShowingScript,
   changeBoxScript,
   pageIdOfPath,
   readPageMessage,
@@ -105,6 +109,8 @@ const CLOSE_ARMED_FOR_MS = 2_000;
  */
 const SOURCE_CHECK_FAST_MS = 2_000;
 const SOURCE_CHECK_MEDIUM_MS = 5_000;
+/** How soon after Take back answer the page asks whether it went through. */
+const ANSWER_MOVES_MS = 700;
 const SOURCE_CHECK_SLOW_MS = 10_000;
 const SOURCE_CHECK_FAST_CHECKS = 5;
 const SOURCE_CHECK_MEDIUM_CHECKS = 15;
@@ -116,8 +122,8 @@ const PENDING_DRAFT_TIMEOUT_MS = 800;
 type PendingDraft = { draft: Record<string, unknown> | null; editedAt: number | null };
 /** Cap on waiting for a first-time artwork blur pass before revealing the loaded page. */
 const FIRST_BLUR_WAIT_MS = 350;
-/** Minimum height of the sheet's top bar (`styles.bar.minHeight`), used before its first `onLayout`. */
-const SHEET_BAR_MIN_HEIGHT = 48;
+/** Cap on waiting for a loaded page to say it is painted. */
+const PAINTED_WAIT_MS = 6000;
 /** Right padding of the sheet's top bar (`styles.bar.paddingRight`). */
 const SHEET_BAR_PADDING_RIGHT = 8;
 /** Touch target width of the sheet's Close button (`styles.close.width`). */
@@ -168,15 +174,23 @@ const withoutFragment = (url: string): string => url.split('#')[0] ?? url;
 const PAGE_LINK_PATH = /^\/visual\/[0-9a-f]{32}\/link\?/u;
 
 /**
- * Tells the page that this sheet's ⋯ menu has Ask for changes, so the page's bar at the bottom edge
- * does not show it a second time. A page that is never told keeps it.
+ * Asks the page for Ask for changes left of its Submit (`data-gx-ask-bar`), and hears whether it has it there
+ * (`askPlace`); this sheet's ⋯ menu offers it only when it does not. A page of an older computer, which would put it
+ * in a ⋯ menu of its own, is told that this sheet's menu has it, so it does not show a second time.
  *
  * CDXC:SessionChat 2026-12-23 SEE-ALSO: server/src/visual_pages/kit/send_bar.js in the Ghostex repo
- * (`data-gx-ask-menu`; the user's choice of "Flat on the bottom" for the phone is the DECISION there).
+ * (`askInMenu`, `askInBar`; the user's choices are the DECISIONs there and in kit/setup.js).
  */
 function askMenuScript(inMenu: boolean): string {
   const change = inMenu ? 'setAttribute("data-gx-ask-menu","")' : 'removeAttribute("data-gx-ask-menu")';
-  return `document.documentElement.${change};true;`;
+  return `(() => {
+  const page = document.documentElement;
+  page.${change};
+  page.setAttribute("data-gx-ask-bar","");
+  const kit = window.__ghostexKit;
+  const inBar = !!(kit && typeof kit.askInBar === "function" && kit.askInBar());
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: "askPlace", inBar }));
+})();true;`;
 }
 
 /**
@@ -257,8 +271,6 @@ export type PageSheetProps = {
   onOpenLink: (url: string) => void;
   /** The pages starred in this chat (the document's `starredPages`), for the ⋯ menu's Star or Unstar. */
   starredPages?: readonly string[];
-  /** False for a page opened outside its chat, from the waiting card on the Sessions screen. */
-  inChat?: boolean;
   /** Draws the page in its parent's room instead of over the whole screen. */
   inside?: PagePlace;
   inline?: InlinePage;
@@ -288,7 +300,6 @@ export function PageSheet({
   page,
   sentFrom,
   starredPages,
-  inChat,
   inside,
   inline,
   onClose,
@@ -334,6 +345,9 @@ export function PageSheet({
   const localPortRef = useRef<number | null>(null);
   const [failure, setFailure] = useState<WebPreviewFailure | null>(null);
   const [pageLoaded, setPageLoaded] = useState(false);
+  /** The page itself is on screen, not only loaded: until then the sheet's own surface covers it. */
+  const [painted, setPainted] = useState(false);
+  const [loadEnds, setLoadEnds] = useState(0);
   const [blurWaitExpired, setBlurWaitExpired] = useState(false);
   const [title, setTitle] = useState('');
   const [pictures, setPictures] = useState<ImageViewerList | null>(null);
@@ -341,11 +355,17 @@ export function PageSheet({
   const [changed, setChanged] = useState(false);
   const [canSnooze, setCanSnooze] = useState(true);
   const [canAskForChanges, setCanAskForChanges] = useState(false);
+  /** The page has Ask for changes beside its Submit, so the ⋯ menu does not. */
+  const [askInPage, setAskInPage] = useState(false);
   const [canWithdraw, setCanWithdraw] = useState(false);
+  /** Where the reader's answer is, for the menu's Take back answer; null while none was given. */
+  const [answer, setAnswer] = useState<'sent' | 'takenBack' | null>(null);
+  const answerRef = useRef<'sent' | 'takenBack' | null>(null);
   const [sourceCheckEpoch, setSourceCheckEpoch] = useState(0);
-  /** The page's theme while the reader may switch it (the ⋯ menu's Dark and Light), as the page says. */
+  /** The page's theme while the reader may switch it (the ⋯ menu's theme row), as the page says. */
   const [pageTheme, setPageTheme] = useState<'dark' | 'light' | null>(null);
   useEffect(() => setPageTheme(null), [pageId]);
+  useEffect(() => setAskInPage(false), [pageId]);
   /** The page's "Ask for changes" box, under it (`PageChangeBox.tsx`). */
   const [changeBox, setChangeBox] = useState<PageChangePlace | null>(null);
   const [changeAnswers, setChangeAnswers] = useState<PageChangeAnswers>({});
@@ -379,7 +399,8 @@ export function PageSheet({
     const timer = setTimeout(() => setBlurWaitExpired(true), FIRST_BLUR_WAIT_MS);
     return () => clearTimeout(timer);
   }, [pageLoaded, artBackdrop.active, artBackdrop.blurred, blurWaitExpired]);
-  const loading = !pageLoaded || (artBackdrop.active && artBackdrop.blurred === null && !blurWaitExpired);
+  const artReady = !artBackdrop.active || artBackdrop.blurred !== null || blurWaitExpired;
+  const loading = !pageLoaded || !painted || !artReady;
   const onReady = inside?.onReady;
   useEffect(() => {
     if (!loading || failure !== null) onReady?.();
@@ -389,6 +410,13 @@ export function PageSheet({
     if (uri === null) return;
     webviewRef.current?.injectJavaScript(artBackdrop.glassScript);
   }, [uri, artBackdrop.glassKey, artBackdrop.glassScript]);
+  // Asked after the artwork went into the page (the effect above), so that it is part of what is painted.
+  useEffect(() => {
+    if (!pageLoaded || !artReady || painted) return undefined;
+    webviewRef.current?.injectJavaScript(PAINTED_SCRIPT);
+    const timer = setTimeout(() => setPainted(true), PAINTED_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [pageLoaded, artReady, painted, loadEnds]);
   // The page's text boxes dictate only while the reader sees the page (`pageDictation.ts`).
   const dictation = usePageDictation(machine, webviewRef, page !== null && uri !== null && appActive && pictures === null);
   const askDictation = dictation.asked;
@@ -421,6 +449,7 @@ export function PageSheet({
     localPortRef.current = null;
     setFailure(null);
     setPageLoaded(false);
+    setPainted(false);
     setBlurWaitExpired(false);
     setTitle('');
     setPictures(null);
@@ -508,10 +537,18 @@ export function PageSheet({
             questionsLeft?: unknown;
             canAskForChanges?: unknown;
             canWithdraw?: unknown;
+            answerState?: unknown;
           };
           if (typeof status.questionsLeft === 'boolean') setCanSnooze(status.questionsLeft);
           if (typeof status.canAskForChanges === 'boolean') setCanAskForChanges(status.canAskForChanges);
           if (typeof status.canWithdraw === 'boolean') setCanWithdraw(status.canWithdraw);
+          const now = status.answerState === 'sent' || status.answerState === 'takenBack' ? status.answerState : null;
+          // Taken back or put back, here or on another device: the page shows it at once.
+          if (answerRef.current !== null && now !== null && answerRef.current !== now) {
+            webviewRef.current?.injectJavaScript(reloadShowingScript(now === 'takenBack'));
+          }
+          answerRef.current = now;
+          setAnswer(now);
           // A page published without its file's path (an older `ghostex show`) never changes.
           if (status.refreshable !== true && typeof status.questionsLeft !== 'boolean') return;
           alreadyChanged = status.refreshable === true && status.changed === true;
@@ -633,7 +670,8 @@ export function PageSheet({
       };
       if (change === null) queuePageAnswers(machineRef.current, page, pageId, body, shown, kept);
       else queuePageChange(machineRef.current, page, pageId, body, shown, change, kept);
-      onClose();
+      // The Inbox card behind the sheet has gone on to the next item by the time the sheet moves.
+      requestAnimationFrame(onClose);
     },
     [onClose, page, pageId, title],
   );
@@ -651,6 +689,7 @@ export function PageSheet({
   }, [keepPendingDraft, onHide, pageId, title]);
 
   const closeChangeBox = useCallback(() => {
+    animateNextFold();
     setChangeBox(null);
     webviewRef.current?.injectJavaScript(changeBoxScript('cancelled'));
   }, []);
@@ -695,6 +734,7 @@ export function PageSheet({
           openingBox.current = false;
           webviewRef.current?.injectJavaScript(changeBoxScript(place === null ? 'unavailable' : 'open'));
           if (place === null) return;
+          animateNextFold();
           setChangeBox(place);
           setChangeFocus((count) => count + 1);
         });
@@ -817,6 +857,9 @@ export function PageSheet({
         return;
       }
       if (message.type === 'images') setPictures({ images: message.images, index: message.index });
+      else if (message.type === 'painted') {
+        setPainted(true);
+      }
       else if (message.type === 'draft') draftReplyRef.current?.({ draft: message.draft, editedAt: message.editedAt });
       else if (message.type === 'sending') sendingRef.current = message.body;
       else if (message.type === 'sendEnded') sendingRef.current = null;
@@ -826,10 +869,13 @@ export function PageSheet({
       } else if (message.type === 'change')
         handOff(message.path, message.body, message.title, { id: message.changeId, note: message.note }, null);
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
+      else if (message.type === 'askPlace') setAskInPage(message.inBar);
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
       else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
-      else close();
+      else {
+        close();
+      }
     },
     [askDictation, changeBoxAsked, close, handOff, heldLinkMenu, receiveBlurredArt],
   );
@@ -882,24 +928,22 @@ export function PageSheet({
         </Pressable>
       ) : null}
       {pageId !== null ? (
-        // This page: Snooze, Star, Copy reference and Reference in chat; Share: optional Share link,
-        // Export page and Import answers (`CardMoreMenu.tsx` `pageMenuRows`); a snoozed page's
-        // sheet closes, and so does one put in the chat box, which then shows its pill.
+        // The rows are `CardMoreMenu.tsx` `pageMenuRows`; a snoozed or dismissed page's sheet closes.
         <CardMoreMenu
-          rows={[
-            ...(inline?.rows ?? []),
-            ...pageMenuRows(pageId, {
-            // Inline the screen has its own Snooze.
-            snooze: canSnooze && inline === undefined,
-            starred: starredPages?.includes(pageId) ?? false,
-            shared: canShare ? sharedPages.has(pageId) : null,
-            title,
-            theme: pageTheme,
-            askForChanges: canAskForChanges,
-            dismiss: canWithdraw,
-            inChat,
-          }),
-          ]}
+          rows={joinMenus(
+            inline?.rows ?? [],
+            pageMenuRows(pageId, {
+              // Inline the screen has its own Snooze, and Dismiss is one of the item's rows.
+              snooze: canSnooze && inline === undefined,
+              dismiss: canWithdraw && inline === undefined,
+              starred: starredPages?.includes(pageId) ?? false,
+              shared: canShare ? sharedPages.has(pageId) : null,
+              title,
+              theme: pageTheme,
+              askForChanges: canAskForChanges && !askInPage,
+              answer,
+            }),
+          )}
           onTheme={(theme) => {
             webviewRef.current?.injectJavaScript(setThemeScript(theme));
             setPageTheme(theme);
@@ -910,12 +954,13 @@ export function PageSheet({
             );
           }}
           onDismissed={close}
+          // Its computer says where the answer is a moment later.
+          onAnswerMoved={() => setTimeout(() => setSourceCheckEpoch((epoch) => epoch + 1), ANSWER_MOVES_MS)}
           dispatch={(action) =>
             inline?.rows.some((row) => row.command === action) ? inline.onRow(action) : chat.dispatch(action)
           }
           color={P.primary}
           onSnoozed={close}
-          onReferenced={close}
           onShare={canShare ? () => setShareOpen(true) : undefined}
         />
       ) : null}
@@ -949,13 +994,16 @@ export function PageSheet({
             onLoadStart={() => setFailure(null)}
             onLoadEnd={() => {
               setPageLoaded(true);
+              setLoadEnds((count) => count + 1);
               // A Send still on its way when the page reloaded goes again, so the sheet closes
               // once the computer has the answers.
               const sending = sendingRef.current;
               if (sending !== null) webviewRef.current?.injectJavaScript(resendScript(sending));
             }}
             onNavigationStateChange={(state) => {
-              setTitle(state.title?.startsWith('http') ? '' : (state.title ?? ''));
+              // Until the page has said its title, it is the page's address (Android leaves the `http://` off).
+              const pageTitle = state.title ?? '';
+              setTitle(pageTitle.includes(state.url.replace(/^https?:\/\/|[?#].*$/gu, '')) ? '' : pageTitle);
               followLinkedPage(state.url);
             }}
             onError={(event) => {
@@ -972,6 +1020,8 @@ export function PageSheet({
             // CDXC:SessionChat 2026-12-12 DECISION: User (Live pages Q1413): a Live page's videos play inside the page on the phone, as on the computer; without these iOS opens its fullscreen player on Play and Android's fullscreen button does nothing.
             allowsInlineMediaPlayback
             allowsFullscreenVideo
+            // CDXC:SessionChat 2026-12-26 WHY: Android's web view otherwise zooms a page out until everything on it fits. A page whose viewport line lacks `initial-scale`, with a wide table the page kit has not fitted yet, stood as a thin column on the left for seconds and then jumped to full width. gxserver completes that line too (server/src/visual_pages/fit.rs); this keeps pages right from a computer without that.
+            scalesPageToFit={false}
             // Links the page opens leave through `onOpenLink`, never as a window of their own.
             setSupportMultipleWindows={false}
             allowsLinkPreview={false}
@@ -1043,6 +1093,65 @@ export function PageSheet({
       </KeyboardAvoidingContainer>
     );
   }
+  const sheet = (
+    <KeyboardAvoidingContainer
+      // The chat box under the page keeps the bottom inset, and on iPhone the keyboard's lift, itself.
+      enabled={changeBox !== null && Platform.OS === 'android'}
+      style={[styles.sheet, safe.page, changeBox !== null && { paddingBottom: 0 }]}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setMeasuredSheetSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
+      }}
+    >
+      <PageArtBackdropView art={artBackdrop} />
+      <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
+        <View style={styles.heading}>
+          {title.length > 0 ? (
+            <Text numberOfLines={1} style={styles.title}>
+              {/* The page's own title, read from the WebView, not from the masked chat document. */}
+              <Masked text={title} />
+            </Text>
+          ) : null}
+          {armed ? (
+            <Text numberOfLines={1} style={styles.detail}>
+              Press back again to close
+            </Text>
+          ) : null}
+        </View>
+        {tools}
+        {onHide !== undefined ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hide page"
+            accessibilityHint="Keeps the page as a pill above the chat box"
+            onPress={hide}
+            hitSlop={6}
+            style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
+          >
+            <Glyph name="window-minimize" size={18} color={P.primary} />
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close page"
+          onPress={close}
+          hitSlop={6}
+          style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
+        >
+          <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
+        </Pressable>
+      </View>
+      {pageArea}
+      {changeBoxUnder}
+    </KeyboardAvoidingContainer>
+  );
+  const over = (
+    <>
+      <ImageViewerModal chat={chat} viewer={pictures} onChange={setPictures} />
+      {shareSheet}
+      {heldLinkMenu.menu}
+    </>
+  );
   return (
     <Modal
       visible
@@ -1052,60 +1161,9 @@ export function PageSheet({
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <KeyboardAvoidingContainer
-        // The chat box under the page keeps the bottom inset, and on iPhone the keyboard's lift, itself.
-        enabled={changeBox !== null && Platform.OS === 'android'}
-        style={[styles.sheet, safe.page, changeBox !== null && { paddingBottom: 0 }]}
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setMeasuredSheetSize((prev) => (prev?.width === width && prev.height === height ? prev : { width, height }));
-        }}
-      >
-        <PageArtBackdropView art={artBackdrop} />
-        <View style={[styles.bar, artBackdrop.active && { borderBottomColor: P.ink(0.09) }]}>
-          <View style={styles.heading}>
-            {title.length > 0 ? (
-              <Text numberOfLines={1} style={styles.title}>
-                {/* The page's own title, read from the WebView, not from the masked chat document. */}
-                <Masked text={title} />
-              </Text>
-            ) : null}
-            {armed ? (
-              <Text numberOfLines={1} style={styles.detail}>
-                Press back again to close
-              </Text>
-            ) : null}
-          </View>
-          {tools}
-          {onHide !== undefined ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Hide page"
-              accessibilityHint="Keeps the page as a pill above the chat box"
-              onPress={hide}
-              hitSlop={6}
-              style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
-            >
-              <Glyph name="window-minimize" size={18} color={P.primary} />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close page"
-            onPress={close}
-            hitSlop={6}
-            style={({ pressed }) => [styles.close, pressed && { backgroundColor: P.input }]}
-          >
-            <Glyph name="x" size={CLOSE_GLYPH_SIZE} color={P.primary} />
-          </Pressable>
-        </View>
-        {pageArea}
-        {changeBoxUnder}
-      </KeyboardAvoidingContainer>
+      {sheet}
       {/* Inside the sheet's modal so it opens over the page, which stays open underneath. */}
-      <ImageViewerModal chat={chat} viewer={pictures} onChange={setPictures} />
-      {shareSheet}
-      {heldLinkMenu.menu}
+      {over}
       <AlertOutlet active />
     </Modal>
   );
@@ -1118,13 +1176,13 @@ const useStyles = themedStyles((P) => ({
     alignItems: 'center',
     gap: 10,
     minHeight: SHEET_BAR_MIN_HEIGHT,
-    paddingLeft: 16,
+    paddingLeft: SHEET_BAR_PADDING_LEFT,
     paddingRight: SHEET_BAR_PADDING_RIGHT,
     borderBottomWidth: 1,
     borderBottomColor: P.border,
   },
   heading: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  title: { color: P.foreground, fontSize: 14, fontWeight: '600', includeFontPadding: false },
+  title: { color: P.foreground, fontSize: SHEET_TITLE_SIZE, fontWeight: '600', includeFontPadding: false },
   detail: { color: P.foreground, fontSize: 12, includeFontPadding: false },
   refresh: {
     flexDirection: 'row',

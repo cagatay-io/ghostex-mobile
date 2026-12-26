@@ -7,7 +7,7 @@
 
 import { createdLaunchOptions } from '../../components/sessions/launchOptions';
 import { useCallback } from 'react';
-import { Linking } from 'react-native';
+import { Keyboard, Linking } from 'react-native';
 import { StackActions } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
@@ -23,7 +23,6 @@ import type { QuickActionEntry } from '../../actions/quickActions';
 import {
   answerWorkCleanupCommand,
   renameCommandCommand,
-  renameProjectCommand,
   restoreRecentProjectCommand,
   sessionNoteSaveCommand,
 } from '../../commands/ghostexCli';
@@ -37,7 +36,6 @@ import {
   ActionCopy,
   NewSessionCopy,
   ProgressCopy,
-  ProjectRenameCopy,
   RenameCopy,
   SessionCopy,
   StartingChatCopy,
@@ -58,7 +56,8 @@ import { acknowledgeSessionAttention } from '../../terminal/attention';
 import { markSessionOpen, markSessionOpenTap } from '../../terminal/openTiming';
 import { attachSessionKey, TerminalOpenTimedOut, useTerminalStore } from '../../terminal/sessions';
 import { holdTerminal } from '../../terminal/terminalHold';
-import { handOverFirstMessage } from '../../chat/native/firstMessage';
+import { handOverFirstMessage, handOverTyping, putFirstMessage, whenChatTakesText } from '../../chat/native/firstMessage';
+import type { RustChatHost } from '../../chat/rust/host';
 import { armSessionChatSearch } from '../../chat/native/sessionShell';
 import { forgetStartingChatRetry, onStartingChatRetry } from '../../chat/native/startingChatRetry';
 import { useStartingChats } from '../../chat/native/startingChats';
@@ -72,11 +71,11 @@ import {
   NONE,
   sessionTitle,
   type BulkSessionAction,
-  refusedProjectNames,
   type Overlay,
   type ProjectContext,
   type SessionContext,
 } from './session-actions';
+import type { ChatFind } from '../../search/rows';
 import { noteStarted } from './unified-list-store';
 
 type SessionsNavigation = NativeStackScreenProps<RootStackParamList, 'Sessions'>['navigation'];
@@ -113,7 +112,7 @@ export function useSessionsScreenActions({
     async (
       listTarget: MachineRecord,
       listSession: GhostexSession,
-      options?: { terminal?: boolean; chatSearchQuery?: string | null },
+      options?: { terminal?: boolean; chatSearch?: ChatFind | null },
     ): Promise<void> => {
       setOverlay(NONE);
       // A Cloud Box session is listed in its home project but runs on its box's hidden machine.
@@ -131,16 +130,17 @@ export function useSessionsScreenActions({
       // The tap is an opening of the session, also where it opens the Chat View: an earlier opening's attach no
       // longer navigates or holds its tab, and a held terminal is held no longer (`currentOpening.ts`).
       const opening = beginOpening(openKey);
-      const chatSearchQuery = options?.chatSearchQuery?.trim() ?? '';
+      const chatSearch = options?.chatSearch ?? null;
       if (options?.terminal === true) {
         // Long-press Open Terminal: the terminal, even where a tap opens claude.ai or the chat.
         useTerminalStore.getState().setSessionViewMode(openKey, 'terminal');
       } else {
         if (
-          chatSearchQuery.length > 0 &&
+          chatSearch !== null &&
           isSessionChatSupportedAgent(resolveAgentIconId(session.agentIcon, session.agentName || session.agent))
         ) {
-          armSessionChatSearch(target.id, session.projectId, session.sessionId, chatSearchQuery);
+          const { query, messageId } = chatSearch;
+          armSessionChatSearch(target.id, session.projectId, session.sessionId, query, messageId);
           useTerminalStore.getState().setSessionViewMode(openKey, 'chat');
         }
         // A Claude cloud session running on claude.ai opens its page there (claudeCloud.ts).
@@ -215,7 +215,7 @@ export function useSessionsScreenActions({
         trackUntouchedDraft?: boolean;
       },
       options?: {
-        chatSearchQuery?: string | null;
+        chatSearch?: ChatFind | null;
         projectId?: string;
         launchOptions?: unknown;
         /** Opens the chat another way than over the list: in the place of the screen that waited for it. */
@@ -225,13 +225,13 @@ export function useSessionsScreenActions({
       const summary = useInventoryStore.getState().inventoriesByMachineId[target.id]?.summary;
       const created = summary?.sessions.find((session) => session.sessionId === sessionId);
       const sessionKey = attachSessionKey(target.id, sessionId);
-      const searchQuery = options?.chatSearchQuery?.trim() ?? '';
+      const chatSearch = options?.chatSearch ?? null;
       const resolvedProjectId =
         chatLaunch?.projectId ??
         options?.projectId ??
         (created !== undefined && created.projectId.length > 0 ? created.projectId : undefined);
-      if (searchQuery.length > 0 && resolvedProjectId !== undefined) {
-        armSessionChatSearch(target.id, resolvedProjectId, sessionId, searchQuery);
+      if (chatSearch !== null && resolvedProjectId !== undefined) {
+        armSessionChatSearch(target.id, resolvedProjectId, sessionId, chatSearch.query, chatSearch.messageId);
         useTerminalStore.getState().setSessionViewMode(sessionKey, 'chat');
       }
       if (chatLaunch) {
@@ -572,19 +572,46 @@ export function useSessionsScreenActions({
         }
         if (!isDemoMachine(target)) recordOnboardingStep('first_session', target);
         forgetStartingChatRetry(startingId);
-        const attached = attachCreated(target, sessionId, chatLaunch, {
-          launchOptions: createdLaunchOptions(result.json),
-          open: (params) => {
-            if (onScreen()) navigationRef.dispatch(StackActions.replace('Terminal', params));
-          },
-        });
-        const message = starting.settle(startingId);
-        if (message !== null) {
-          handOverFirstMessage({ machine: target, projectId: chatLaunch.projectId, sessionId }, message, () => {
+        const created = { machine: target, projectId: chatLaunch.projectId, sessionId };
+        const settle = (host: RustChatHost | null): void => {
+          const message = starting.settle(startingId);
+          if (message === null) return;
+          if (host !== null) {
+            putFirstMessage(host, message);
+            return;
+          }
+          handOverFirstMessage(created, message, () => {
             void Clipboard.setStringAsync(message.text);
             setTransientStatus(StartingChatCopy.late, { error: true, title: StartingChatCopy.lateTitle });
           });
-        }
+        };
+        let settlesLater = false;
+        const attached = attachCreated(target, sessionId, chatLaunch, {
+          launchOptions: createdLaunchOptions(result.json),
+          open: (params) => {
+            if (!onScreen()) return;
+            const show = (typing: boolean): void => {
+              if (!onScreen()) return;
+              if (typing) handOverTyping(target.id, sessionId);
+              navigationRef.dispatch(StackActions.replace('Terminal', params));
+            };
+            // Asked of the chat, not of the field: a computer that answers at once is faster than the field's focus.
+            const now = useStartingChats.getState().chats[startingId];
+            if (now === undefined || !now.typing || now.text === '') {
+              show(now?.typing === true);
+              return;
+            }
+            // In the middle of the typing: the screen goes on taking it until the chat can.
+            settlesLater = true;
+            whenChatTakesText(created, startingId, (host) => {
+              const typing = useStartingChats.getState().chats[startingId]?.typing === true;
+              settle(host);
+              if (host === null) Keyboard.dismiss();
+              show(host !== null && typing);
+            });
+          },
+        });
+        if (!settlesLater) settle(null);
         try {
           await attached;
           await refreshMachine(target);
@@ -728,47 +755,6 @@ export function useSessionsScreenActions({
     [setTransientStatus],
   );
 
-  /**
-   * Rename Project: the project's name in Ghostex, on the computer it is on (`ghostex rename-project`), as the
-   * desktop's Rename Project saves it. The new name shows on the tap; when it could not be saved the old one is back and
-   * the next Rename opens with the name that was typed. The list is read again after an error too, for the reason `closeProject` gives.
-   */
-  const submitProjectRename = useCallback(
-    async (ctx: ProjectContext, value: string): Promise<void> => {
-      const name = value.trim();
-      if (name.length === 0) {
-        setOverlay({ kind: 'projectRename', ctx, error: ProjectRenameCopy.emptyNameError });
-        return;
-      }
-      setOverlay(NONE);
-      if (name === ctx.header.title) return;
-      const inventory = useInventoryStore.getState();
-      const { projectId } = ctx.header;
-      const mutationIds = inventory
-        .beginOptimisticMutations(ctx.machine.id, [{ kind: 'projectRename', projectId, name }])
-        .filter((id) => id !== null);
-      const refusedKey = `${ctx.machine.id}:${projectId}`;
-      refusedProjectNames.delete(refusedKey);
-      try {
-        await runGhostexCli(ctx.machine, renameProjectCommand(projectId, name));
-        inventory.commitOptimisticMutations(ctx.machine.id, mutationIds);
-      } catch (error) {
-        inventory.rollbackOptimisticMutations(ctx.machine.id, mutationIds);
-        refusedProjectNames.set(refusedKey, name);
-        const reason = error instanceof Error ? error.message : String(error);
-        // A Ghostex from before the command answers that it does not know it.
-        const raw = error instanceof GhostexCliFailure ? error.raw : reason;
-        const tooOld = /Unknown command: rename-project/u.test(raw);
-        setTransientStatus(tooOld ? ProjectRenameCopy.tooOld : reason, {
-          error: true,
-          title: ProjectRenameCopy.failed,
-        });
-      }
-      await useInventoryStore.getState().refreshMachineFresh(ctx.machine);
-    },
-    [setTransientStatus],
-  );
-
   const sessionsForProject = useCallback((target: MachineRecord, header: ProjectHeaderItem): GhostexSession[] => {
     const summary = useInventoryStore.getState().inventoriesByMachineId[target.id]?.summary;
     if (summary === null || summary === undefined) return [];
@@ -789,7 +775,6 @@ export function useSessionsScreenActions({
     runQuickAction,
     restoreRecentProject,
     closeProject,
-    submitProjectRename,
     sessionsForProject,
   };
 }

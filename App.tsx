@@ -78,6 +78,7 @@ import AgentHotkeysEditorScreen from './src/screens/AgentHotkeysEditorScreen';
 import CommandPadKeysEditorScreen from './src/screens/CommandPadKeysEditorScreen';
 import LicenceNoticeScreen from './src/screens/LicenceNoticeScreen';
 import CrashReportScreen, { crashReportScreenTitle } from './src/screens/settings/CrashReportScreen';
+import AddProjectAskScreen from './src/screens/AddProjectAskScreen';
 import AddProjectDestinationScreen from './src/screens/AddProjectDestinationScreen';
 import AddProjectLocalScreen from './src/screens/AddProjectLocalScreen';
 import AddProjectRepositoryScreen from './src/screens/AddProjectRepositoryScreen';
@@ -116,14 +117,16 @@ import CliProxyStatusScreen from './src/accounts/CliProxyStatusScreen';
 import ApprovalsScreen from './src/screens/ApprovalsScreen';
 import ImportChatsScreen from './src/screens/ImportChatsScreen';
 import LinkComputersScreen from './src/screens/LinkComputersScreen';
+import MeshScreen from './src/screens/MeshScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
+import GroupComputersAsk from './src/components/security/GroupComputersAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
-import SwitchRequestToast from './src/components/common/SwitchRequestToast';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { ToastHost } from './src/components/common/appToast';
 import { AlertHost } from './src/components/common/dialog/AlertHost';
+import { PageShareHost } from './src/sharing/pageShare';
 import { HexSetupSheet } from './src/components/machines/HexSetupSheet';
 import { ComputerResourcesSheet } from './src/components/sessions/ComputerResourcesSheet';
 import TestFlightNotice from './src/components/common/TestFlightNotice';
@@ -150,8 +153,12 @@ import {
   SettingsCopy,
   WebPreviewCopy,
 } from './src/copy';
+import { MeshCopy } from './src/copy/mesh';
 import { MachinesCopy, SshAccessCopy, TailscaleFormCopy, SshDetailsFormCopy } from './src/copy/machines';
 import { isSettingsRoute } from './src/screens/settings/columnRules';
+import { ArtPage } from './src/theme/ArtPage';
+import { ART_HEADER, isArtPage } from './src/theme/artPages';
+import { useHasScreenArtBackdrop } from './src/theme/ScreenArtBackdrop';
 import { useAppearance } from './src/theme/useAppearance';
 import { useTerminalColours } from './src/theme/useTerminalColours';
 
@@ -193,12 +200,23 @@ function DuoStackNavigator({
   const duoOptions = useStackHeaderOptions();
   const twoColumns = useTwoColumns();
   const broadcastMode = useBroadcastMode();
+  const art = useHasScreenArtBackdrop();
   const options = useMemo(() => {
     const merged = { ...screenOptions, ...(broadcastMode ? BROADCAST_HEADER : null), ...duoOptions };
     return ({ route }: { route: { name: string } }): NativeStackNavigationOptions =>
-      twoColumns && isSettingsRoute(route.name) ? { ...merged, animation: 'none' } : merged;
-  }, [screenOptions, duoOptions, twoColumns, broadcastMode]);
-  return <Stack.Navigator screenOptions={options}>{children}</Stack.Navigator>;
+{
+      const page = art && isArtPage(route.name) ? { ...merged, ...ART_HEADER } : merged;
+      return twoColumns && isSettingsRoute(route.name) ? { ...page, animation: 'none' } : page;
+    };
+  }, [screenOptions, duoOptions, twoColumns, broadcastMode, art]);
+  return (
+    <Stack.Navigator
+      screenOptions={options}
+      screenLayout={({ route, children: page }) => <ArtPage route={route.name}>{page}</ArtPage>}
+    >
+      {children}
+    </Stack.Navigator>
+  );
 }
 
 export default function App() {
@@ -495,9 +513,24 @@ export default function App() {
                     options={{ title: '' }}
                   />
                   <Stack.Screen
+                    name="ProjectEditor"
+                    getComponent={() => require('./src/screens/ProjectEditorScreen').default}
+                    options={{ title: '' }}
+                  />
+                  <Stack.Screen
+                    name="SpaceEditor"
+                    getComponent={() => require('./src/screens/SpaceEditorScreen').default}
+                    options={{ title: '' }}
+                  />
+                  <Stack.Screen
                     name="Automations"
                     component={AutomationsScreen}
                     options={{ title: AutomationsCopy.title }}
+                  />
+                  <Stack.Screen
+                    name="AutomationEditor"
+                    getComponent={() => require('./src/screens/AutomationEditorScreen').default}
+                    options={{ title: '' }}
                   />
                   <Stack.Screen
                     name="MediaGen"
@@ -526,10 +559,13 @@ export default function App() {
                     component={LinkComputersScreen}
                     options={{ title: LinkComputersCopy.sectionLabel }}
                   />
+                  <Stack.Screen name="Mesh" component={MeshScreen} options={{ title: MeshCopy.title }} />
                   <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: SettingsCopy.title }} />
                   <Stack.Screen
                     name="SettingsPage"
                     component={SettingsPageScreen}
+                    // A page opened from another one is a screen of its own, so Back returns to the page it came from.
+                    getId={({ params }) => params.page}
                     options={({ route }) => ({ title: SETTINGS_PAGES[route.params.page].title })}
                   />
                   <Stack.Screen
@@ -563,6 +599,11 @@ export default function App() {
                     options={{ title: AddProjectCopy.sourceTitle }}
                   />
                   <Stack.Screen
+                    name="AddProjectAsk"
+                    component={AddProjectAskScreen}
+                    options={{ title: AddProjectCopy.askRowTitle }}
+                  />
+                  <Stack.Screen
                     name="AddProjectLocal"
                     component={AddProjectLocalScreen}
                     options={{ title: AddProjectCopy.localTitle }}
@@ -588,19 +629,21 @@ export default function App() {
         <SshPairingNotices />
         {/* Whether a Tailscale computer falls back to Easy Connect: asked once per computer. */}
         <EasyConnectFallbackAsk />
+        <GroupComputersAsk />
         {/* A connected computer's approval request, live (src/security/approvalAlerts.ts). */}
         <ApprovalAlerts />
         {/* Agent switch requests shown as clickable toasts instead of switching automatically. */}
-        <SwitchRequestToast />
         {/* TestFlight installs only: switch to the App Store version (src/updates/testFlightNotice.ts). */}
         <TestFlightNotice />
         {/* Live computer memory breakdown and relief actions (src/components/sessions/ComputerResourcesSheet.tsx). */}
         <ComputerResourcesSheet />
         {/* Setting up Hex on a computer (src/voice/hexSetup.ts). */}
         <HexSetupSheet />
+        {/* Share link picked in a page's row (src/sharing/pageShare.tsx). */}
+        <PageShareHost />
         {/* Always-visible indicator while Broadcast mode is active (never masked). */}
         <BroadcastIndicator />
-        {/* Short notices (src/components/common/appToast.tsx). */}
+        {/* Short notices and switch requests (src/components/common/appToast.tsx). */}
         <ToastHost />
             {/* `alert()` questions while no sheet is open (src/components/common/dialog/AlertHost.tsx). */}
             <AlertHost />

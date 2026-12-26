@@ -12,6 +12,7 @@ import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph } from './icons';
+import { GhostexUiScale } from '../../../theme/palette';
 
 export function ClearArmedLine({
   line,
@@ -46,18 +47,13 @@ const useStyles = themedStyles((P) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginHorizontal: 22,
-    marginBottom: -8,
+    marginHorizontal: 2,
     paddingLeft: 12,
     paddingRight: 6,
     paddingTop: 5,
     paddingBottom: 6,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: P.composerBorder,
-    backgroundColor: P.composerBackground,
+    borderRadius: GhostexUiScale.chat,
+    backgroundColor: P.panel,
   },
   text: { flex: 1, minWidth: 0, color: P.muted, fontSize: 13, lineHeight: 18 },
   keep: { minHeight: 32, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 6 },

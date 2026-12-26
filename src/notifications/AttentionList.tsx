@@ -36,6 +36,7 @@
  * page colour itself, so in a pane its text stands on the colour its ink is made for.
  */
 
+import { coreText } from '../i18n/coreText';
 import { PLAIN_COMPUTER } from '../machines/computerLook';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -60,11 +61,11 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { FoldListFrame } from '../components/common/foldGap';
 import { measureInWindow } from '../components/common/measureInWindow';
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
-import { MoreGlyph } from '../components/sessions/icons';
+import { CoordinatorGlyph, MoreGlyph } from '../components/sessions/icons';
 import { useLaptopFold } from '../components/common/verticalBar/laptopFold';
 import { NO_BAR_INSETS } from '../components/common/verticalBar/layout';
 import { useScrollToBarEdges } from '../components/common/verticalBar/VerticalBarArea';
-import { agentIconTint, resolveAgentIconId } from '../contract/mobileSummary';
+import { agentIconColor, resolveAgentIconId } from '../contract/mobileSummary';
 import { NotificationsCopy } from '../copy';
 import { ActivityLogCopy } from '../copy/activityLog';
 import { useInventoryStore } from '../inventory/store';
@@ -204,12 +205,18 @@ function questionKeys(inbox: AttentionInbox): Set<string> {
   return new Set(inbox.needsYou.filter((row) => row.kind === 'question').map((row) => row.key));
 }
 
-/** The agent's own logo when the row names one the phone draws, else the kind's icon (as the desktop's tile). */
+/** The coordinator icon for a coordinator's row, the agent's own logo when the row names one the phone draws, else the kind's icon (as the desktop's tile). */
 function TileIcon({ row, appearance }: { row: PanelRow; appearance: Appearance }) {
+  const coordinator = useInventoryStore((state) =>
+    state.inventoriesByMachineId[row.machineId]?.summary?.sessions.some(
+      (session) => session.sessionId === row.sessionId && session.isCoordinator && !session.isChief,
+    ),
+  );
+  if (coordinator === true) return <CoordinatorGlyph size={18} color={appearance.foreground} />;
   const iconId = row.agentName.length > 0 ? resolveAgentIconId(undefined, row.agentName) : null;
   const Icon = iconId !== null && (iconId !== 'terminal' || row.agentName === 'terminal') ? AGENT_ICONS[iconId] : null;
   if (Icon !== undefined && Icon !== null && iconId !== null) {
-    return <Icon size={18} color={agentIconTint(iconId)} />;
+    return <Icon size={18} color={agentIconColor(iconId, appearance.light, appearance.foreground)} />;
   }
   return <PanelGlyph name={feedKindGlyph(row.kind)} size={18} color={colorWithOpacity(appearance.foreground, 84)} />;
 }
@@ -261,7 +268,7 @@ function RowContent({
       ? row.subtitle
       : null;
   const rawTitle = feedRowTitle(row);
-  const rawBody = row.body ?? '';
+  const rawBody = notificationBody(row);
   const rawSubtitle = subtitle ?? '';
   const maskInputs = useMemo(() => [rawTitle, rawBody, rawSubtitle], [rawBody, rawSubtitle, rawTitle]);
   const maskText = useWasmMaskedTexts(maskInputs, { chat: true });
@@ -334,10 +341,16 @@ function RowContent({
 }
 
 /** What the card shows, in its order, with the read state in words (VoiceOver hears no colour). */
+function notificationBody(row: PanelRow): string {
+  const body = row.body ?? '';
+  return row.kind === 'sendFailed' || body.startsWith('A message has waited ') ? coreText(body) : body;
+}
+
 function rowLabel(row: PanelRow, now: number, maskText: (value: string) => string = (value) => value): string {
   const parts = [row.read ? null : NotificationsCopy.rowUnread, `${maskText(feedRowTitle(row))}.`];
   if (row.machineLabel !== null) parts.push(`${row.machineLabel}.`);
-  if ((row.body ?? '').length > 0) parts.push(sentence(maskText(row.body ?? '')));
+  const body = notificationBody(row);
+  if (body.length > 0) parts.push(sentence(maskText(body)));
   parts.push(sentence(maskText(feedRowMeta(row))));
   const time = feedRelativeTime(row.createdAt, now);
   if (time.length > 0) parts.push(`${time}.`);
@@ -410,7 +423,7 @@ const Row = memo(function Row({
   const accent = accentOf(row);
   const check = feedRowCanBeDone(row);
   const labelInputs = useMemo(
-    () => [feedRowTitle(row), row.body ?? '', feedRowMeta(row), row.removeDevice?.name ?? ''],
+    () => [feedRowTitle(row), notificationBody(row), feedRowMeta(row), row.removeDevice?.name ?? ''],
     [row],
   );
   const maskText = useWasmMaskedTexts(labelInputs, { chat: true });
@@ -442,7 +455,7 @@ const Row = memo(function Row({
               backgroundColor: colorWithOpacity(accent, ROW_WASH_OPACITY),
               borderColor: colorWithOpacity(accent, 30),
             }
-          : [styles.rowRead, { backgroundColor: appearance.card, borderColor: appearance.border }],
+          : [styles.rowRead, { backgroundColor: appearance.panel, borderColor: 'transparent' }],
         (pressed || held) && { backgroundColor: appearance.cardActive, opacity: 1 },
       ]}
     >

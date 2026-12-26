@@ -20,7 +20,6 @@
 
 import { useNavigation } from '@react-navigation/native';
 import { useMachinesStore } from '../../machines/store';
-import { chooseVoiceComputer } from '../../voice/dictateSettings';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -61,10 +60,11 @@ import { useGbotOfChat } from '../../voice/gbotCall';
 import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
+import { compactionPlace } from '../../screens/settings/compactionPlace';
 import { offersSwitchToTerminalBased } from '../../settings/experience';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
-import { pickCompactionComputer } from '../../settings/compactionComputer';
+import { pickSettingsComputer } from '../../settings/settingsComputer';
 import { pickConnectorsComputer } from '../../settings/connectors';
 import GbotSettingsHost from '../../screens/sessions-screen/GbotSettingsHost';
 import type { GbotSettingsTab } from '../../screens/sessions-screen/GbotSettingsSheet';
@@ -74,12 +74,13 @@ import { NativeChatCards, NativeChatOverlays, PageHostContext, PageSheet, Resour
 import { ErrorLine } from './cards/ErrorLine';
 import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
 import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
+import { SUGGESTED_PROMPTS_ON_PHONE } from './cards/suggestedPromptsOnPhone';
 import { useChatColumn } from './chatColumn';
 import { ChatPlacementProvider, type ChatPlacement } from './chatPlacement';
 import { PillMenuSheet } from './cards/ChatPills';
 import { SessionDetailsSheet } from './cards/SessionDetailsSheet';
 import { readExportedPage, shareExportedPage } from './cards/pageExport';
-import { openNamedSession, usePageLinks } from './cards/pageLinks';
+import { openNamedSession, showNamedProject, usePageLinks } from './cards/pageLinks';
 import { keepReplyDraft, SESSION_REPLY_ROW } from './cards/replyDrafts';
 import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
@@ -172,7 +173,7 @@ export type NativeChatScreenProps = {
    * leaves the chat mounted and `visible`, but out of the reader's sight, so it shows no question Reply.
    */
   screenFocused?: boolean;
-  /** Bumped by the terminal header's Search Conversation; each new value opens the search bar. */
+  /** Bumped by the terminal header's Find; each new value opens the search bar. */
   openSearchRequestId?: number;
   /** Bumped by the header's Session Note; each new value opens the note. */
   openSessionNoteRequestId?: number;
@@ -522,11 +523,11 @@ export default function NativeChatScreen({
 
   /*
    * CDXC:SessionChat 2026-11-25 DECISION:
-   * User (option A of the phone's Switch to Terminal-based page): the phone's Switch to Terminal-based (its More
-   * actions row and the chat box's Terminal View button on a Native chat) really switches, as the computer does,
-   * asking first in the Switch to Native sheet with the computer's words. After the confirm the chat stays on screen
-   * with its draft, "Switching to Terminal-based" sits above the chat box while the agent reopens and Send waits; it
-   * used to only show the terminal screen while the agent stayed Native.
+   * User (option A of the phone's Switch to Terminal-based page): the phone's Switch to Terminal-based really
+   * switches, as the computer does, asking first in the Switch to Native sheet with the computer's words. After the
+   * confirm the chat stays on screen with its draft, "Switching to Terminal-based" sits above the chat box while the
+   * agent reopens and Send waits; it used to only show the terminal screen while the agent stayed Native. Since
+   * 2026-12-26 only the chat core and its cards ask for it: the More actions row is gone (menus.ts).
    * SEE-ALSO: apps/desktop/src/app/session_chat/drafts_and_attachments.rs (`ask_and_switch_non_cli_session_to_terminal`), server/src/acp/host_mode_switching.rs (`switchingHostMode`).
    */
   const [switchToTerminalAsked, setSwitchToTerminalAsked] = useState(false);
@@ -560,16 +561,13 @@ export default function NativeChatScreen({
   }, [nativeNow, ownTerminalSwitch, switchingHostMode]);
   const switchingToTerminal = switchingTo === 'terminal';
 
-  const openSwitchToTerminal = useCallback(
-    (fromSheet: boolean) => {
-      if (switchingHostMode) return;
-      // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
-      if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
-      if (fromSheet && Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
-      else setSwitchToTerminalAsked(true);
-    },
-    [switchingHostMode],
-  );
+  const openSwitchToTerminal = useCallback(() => {
+    if (switchingHostMode) return;
+    // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
+    if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
+    if (Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
+    else setSwitchToTerminalAsked(true);
+  }, [switchingHostMode]);
 
   const confirmSwitchToTerminal = useCallback(() => {
     setSwitchToTerminalAsked(false);
@@ -594,7 +592,7 @@ export default function NativeChatScreen({
   }, [machine, projectId, sessionId, show]);
   // A request to work in the terminal: on a Native chat it is the switch, asked first; otherwise the terminal shows.
   const askOrShowTerminal = useCallback(() => {
-    if (nativeNow) openSwitchToTerminal(true);
+    if (nativeNow) openSwitchToTerminal();
     else onSwitchToTerminal();
   }, [nativeNow, onSwitchToTerminal, openSwitchToTerminal]);
   coreSwitchToTerminal.current = askOrShowTerminal;
@@ -604,7 +602,6 @@ export default function NativeChatScreen({
     (action: string, params: Record<string, unknown> = {}) => {
       if (action === 'terminalView') onSwitchToTerminal();
       else if (action === 'switchToTerminal') askOrShowTerminal();
-      else if (action === 'switchToTerminalBased') openSwitchToTerminal(params.source === 'more_menu');
       else if (action === 'pickModel') setModelRequestId((current) => current + 1);
       else if (action === 'openAgentSettings') {
         openAgentClisScreen(machine.id);
@@ -627,15 +624,16 @@ export default function NativeChatScreen({
       else if (action === 'autopilotSettings') {
         // The Autopilot pill's "Autopilot settings…": Settings › Autopilot, on this chat's computer.
         useMachinesStore.getState().selectMachine(machine.id);
+        pickSettingsComputer(machine.id);
         voiceNavigation.navigate('SettingsPage', { page: 'autopilot' });
       } else if (action === 'openAgentsHub') {
         // The Skills menu's Manage skills: Settings › Agents Hub on this chat's computer and project.
         openAgentsHubAt(machine.id, agentsHubProjectPath(machine.id, projectId));
         voiceNavigation.navigate('SettingsPage', { page: 'agentsHub' });
       } else if (action === 'voiceSettings') {
-        // The Dictate menu's Voice settings: Settings › Voice, already on this chat's computer.
-        chooseVoiceComputer(machine.id);
-        voiceNavigation.navigate('SettingsPage', { page: 'voice' });
+        // The Dictate menu's Voice settings: Settings › Dictation, already on this chat's computer.
+        pickSettingsComputer(machine.id);
+        voiceNavigation.navigate('SettingsPage', { page: 'dictation' });
       } else if (action === 'voiceCall') {
         callVoiceAbout(
           machine,
@@ -675,11 +673,13 @@ export default function NativeChatScreen({
       } else if (action === 'cancelSwitchToNative') {
         cancelSwitchToNative();
       } else if (hostActions.includes(action)) {
+        // Kill Session names this chat's session: the screen can have another one selected, also by the end of the wait.
+        const asked = action === 'killSession' ? { machineId: machine.id, sessionId } : params;
         // A dialog or an alert from a More actions row waits for that sheet to finish closing on iOS, which drops a
         // presentation made during another's dismissal (Export's wait).
         if (Platform.OS === 'ios' && OPENS_OVER_SHEET.has(action))
-          setTimeout(() => onHostAction?.(action, params), SHEET_OPEN_DELAY_MS);
-        else onHostAction?.(action, params);
+          setTimeout(() => onHostAction?.(action, asked), SHEET_OPEN_DELAY_MS);
+        else onHostAction?.(action, asked);
       }
     },
     [
@@ -694,7 +694,6 @@ export default function NativeChatScreen({
       openExport,
       openHandoff,
       openSwitchToNative,
-      openSwitchToTerminal,
       cancelSwitchToNative,
       document?.nativeSwitch,
       projectId,
@@ -727,7 +726,9 @@ export default function NativeChatScreen({
   useEffect(() => {
     if (!visible || !screenFocused || chat.state === null) return;
     const pending = takeSessionChatSearch(machine.id, projectId, sessionId);
-    if (pending !== null) chat.dispatch({ type: 'searchOpen', query: pending });
+    if (pending === null) return;
+    const { query, messageId } = pending;
+    chat.dispatch({ type: 'searchOpen', query, ...(messageId.length > 0 ? { messageId } : {}) });
   }, [chat, machine.id, projectId, screenFocused, sessionId, visible]);
   const handledNote = useRef(openSessionNoteRequestId);
   useEffect(() => {
@@ -971,7 +972,7 @@ export default function NativeChatScreen({
                     {document === null ? null : <LoneScrollBottom />}
                   </TabSwipeView>
                   {/* The chat's toast, just above its controls (ChatToast.tsx). */}
-                  <ChatToast toast={toast} />
+                  <ChatToast toast={toast} active={visible && !parked && screenFocused} />
                 </View>
                 {/* Error and connection banners sit above the Inbox dock and collapse it to its header
                   row while shown (`NativeChatErrorCards`, `ConnectionLostNotice`). The offline computer
@@ -996,8 +997,8 @@ export default function NativeChatScreen({
                   gapBelow={belowErrorsPresent ? 0 : STACK_GAP - COMPOSER_TOP_PADDING}
                 />
                 {/* Claude's guess at the next message, above the Inbox dock and the chat box
-                  (`SuggestedPromptPill.tsx`). */}
-                {composerShown ? (
+                  (`SuggestedPromptPill.tsx`). Off for now (`suggestedPromptsOnPhone.ts`). */}
+                {SUGGESTED_PROMPTS_ON_PHONE && composerShown ? (
                   <SuggestedPromptPill
                     document={document}
                     dispatch={chat.dispatch}
@@ -1039,6 +1040,7 @@ export default function NativeChatScreen({
                     onUndoToast={showUndo}
                     typing={composerShown && ((composerFocused && keyboardUp) || composerLong)}
                     errorShown={errorBannerShown}
+                    artFrame={column}
                     {...(dockCap !== undefined ? { maxHeight: dockCap } : {})}
                     gapBelow={
                       document === null
@@ -1320,7 +1322,7 @@ function useChatViewRequests(
 ): {
   toast: Toast;
   show: (message: string, error: boolean, title?: string) => void;
-  showUndo: (message: string, durationMs: number, undo: () => void) => void;
+  showUndo: (message: string, durationMs: number, undo: () => void, detail?: string) => void;
 } {
   const machineId = machine.id;
   const openMachineLink = useOpenMachineLink();
@@ -1342,10 +1344,16 @@ function useChatViewRequests(
       ...(kind !== undefined ? { kind } : {}),
     });
   }, []);
-  // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo.
-  const showUndo = useCallback((message: string, durationMs: number, undo: () => void) => {
+  // The Inbox's Undo toast (WorkCards.tsx `onUndoToast`): what was marked, with Undo, and what stayed (`detail`).
+  const showUndo = useCallback((message: string, durationMs: number, undo: () => void, detail = '') => {
     counter.current += 1;
-    setToast({ id: counter.current, message, error: false, durationMs, action: { label: 'Undo', onPress: undo } });
+    setToast({
+      id: counter.current,
+      ...(detail.length > 0 ? { title: message, message: detail } : { message }),
+      error: false,
+      durationMs,
+      action: { label: 'Undo', onPress: undo },
+    });
   }, []);
   useEffect(
     () =>
@@ -1476,15 +1484,8 @@ function useChatViewRequests(
             ) {
               // The compact card's Settings (the row that says when it asks) and an automatic compaction's
               // Open this setting: the row the core names, on this chat's computer.
-              pickCompactionComputer(machineId);
-              navigation.navigate('SettingsPage', {
-                page: 'chat',
-                focus: {
-                  section: 'settings:chat:claude-code',
-                  target: { kind: 'row', label: searchOf(request.params) },
-                  at: Date.now(),
-                },
-              });
+              pickSettingsComputer(machineId);
+              navigation.navigate('SettingsPage', compactionPlace(searchOf(request.params)));
             } else if (request.action === 'openSettingsPage' && pageOf(request.params) === 'agents') {
               // The model picker's "+": this computer's Agent CLIs, where agents are installed.
               navigation.navigate('MachineSection', { machineId, section: 'tools' });
@@ -1523,6 +1524,9 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
+            } else if (request.action === 'openProject') {
+              if (showNamedProject(request.params)) navigation.navigate('Sessions');
+              else show("It's on a computer this phone isn't connected to.", true, "Couldn't open that project");
             } else if (request.action === 'openCoordinatorThread') {
               // A worker on another computer (`serverId`) cannot be opened from here: say where it runs
               // (cards/remoteWorker.ts). The sheet's row says so before asking; this covers any other way in.
@@ -1598,13 +1602,16 @@ function useChatViewRequests(
               // The where pill's project or computer list (chatMove.ts). The core says why when it did not go.
               const go = chatMoveRequest(request.params);
               if (go === null) return;
-              void moveChat(machine, { projectId, sessionId }, go).catch((error: unknown) =>
-                chat.dispatch({
-                  type: 'wherePill',
-                  do: 'moveStopped',
-                  code: error instanceof ChatMoveStopped ? error.code : '',
-                  message: error instanceof Error ? error.message : '',
-                } as unknown as UserAction),
+              void moveChat(machine, { projectId, sessionId }, go).then(
+                () => chat.dispatch({ type: 'wherePill', do: 'moved' } as unknown as UserAction),
+                (error: unknown) =>
+                  chat.dispatch({
+                    type: 'wherePill',
+                    do: 'moveStopped',
+                    code: error instanceof ChatMoveStopped ? error.code : '',
+                    message: error instanceof Error ? error.message : '',
+                    question: error instanceof ChatMoveStopped ? error.question : null,
+                  } as unknown as UserAction),
               );
             }
             return;

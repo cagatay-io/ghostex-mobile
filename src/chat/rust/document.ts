@@ -713,6 +713,14 @@ export type ChatDocument = {
   /** Forms and pages whose answers card is the next row after the reply asking them, so their own
    * Answered line is left out (gx-chat-core `page_answers.rs` `answers_below`, Q2995). */
   answersBelow?: string[];
+  /** When each answered page was answered, worded like the time under a message, by page id
+   * (gx-chat-core `page_answers.rs` `answered_times`). Absent from cores before 2026-12-26. */
+  pageAnsweredAt?: Record<string, { label: string; title: string }>;
+  /** Where the reader's answer to a page is, by page id, for its card's menu (gx-chat-core
+   * `page_menu.rs` `answers_of`). */
+  pageAnswer?: Record<string, 'sent' | 'takenBack'>;
+  /** When each page not yet answered was sent, the same way (gx-chat-core `sent_times`). */
+  pageSentAt?: Record<string, { label: string; title: string }>;
   /** Question pages not answered whose questions were withdrawn, some or all, by page id
    * (gx-chat-core `open_questions.rs` `withdrawn_pages`). */
   withdrawnPages?: {
@@ -837,7 +845,7 @@ export type ChatDocument = {
    * Desktop: `where_pill.rs`; phone: `cards/WherePill.tsx`. */
   wherePill?: WherePill | null;
   /** The Boosts (gx-chat-core `extras/boosts.rs`): the strip's Boost pill and its menu, every Boost
-   * with its prompt, the open prompt editor and the one-time hint; null while the computer has none
+   * with its prompt, and the open prompt editor; null while the computer has none
    * (older, or not answered yet). Absent from an older core. Phone: `cards/Boosts.tsx`. */
   boosts?: BoostsDocument | null;
   /** The Ask-on-Enter compact-before-sending offer (`composer/compact_prompt.rs`), present when
@@ -869,6 +877,8 @@ export type ChatDocument = {
 
   /** The blocking question card. Desktop: `question.rs`, `approval.rs`. */
   questionCard: QuestionCard;
+  /** The card a safety check stop leaves above the chat box, or null. Desktop: `safety_stop.rs`. */
+  safetyStop?: SafetyStop | null;
   /** The async question strip a working agent shows. Desktop: `async_questions.rs`. */
   asyncQuestions: AsyncQuestions;
   /** Whether the terminal notice card shows. Desktop: `notice.rs`. */
@@ -1430,7 +1440,7 @@ export type QuestionListRow = {
   tags: string[];
   /** "14:03", "yesterday at 09:12"; empty when unknown. */
   time: string;
-  /** How long ago ("now", "4m", "yesterday", "3d") as of the document; `atMs` lets the list keep it current. */
+  /** How long ago ("now", "4m", "26h", "3d") as of the document; `atMs` lets the list keep it current. */
   age?: string;
   /** Epoch milliseconds it was asked at, when the transcript says. */
   atMs?: number | null;
@@ -1626,6 +1636,15 @@ export type ApprovalCardDisplay = {
   reason?: ApprovalDisplay;
   /** What the computer left out of the command before it reached the card, said under it. */
   commandCut?: string;
+};
+
+export type SafetyStop = {
+  title: string;
+  text: string;
+  /** Empty while the summary for a new chat is being written. A press sends `questionOption` with its index. */
+  options: { label: string; primary: boolean }[];
+  busy: boolean;
+  reconnecting: boolean;
 };
 
 export type QuestionCard = {
@@ -1847,7 +1866,7 @@ export type BoostRow = {
 };
 
 /** `boosts` (gx-chat-core `extras/boosts.rs` `document`). Actions: `toggleBoost {id}`,
- * `setBoostTab {tab}`, `refreshBoosts`, `dismissBoostHint`, `saveAsBoost {text}`. */
+ * `setBoostTab {tab}`, `refreshBoosts`, `saveAsBoost {text}`. */
 export type BoostsDocument = {
   /** `hint`: what Boosts are, the sheet's line under its title (absent from an older core). */
   pill: { id: string; label: string; ariaLabel: string; hint?: string; active: boolean };
@@ -1856,8 +1875,6 @@ export type BoostsDocument = {
   /** The open tab. */
   tab: string;
   list: BoostRow[];
-  /** The one-time callout while it has not been seen, or null. */
-  hint: { title: string; text: string } | null;
 };
 
 /** A prompt Ask Ghostex AI's welcome card offers: a tap fills the chat box with `fill`. */

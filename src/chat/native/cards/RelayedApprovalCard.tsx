@@ -20,7 +20,8 @@ import type { RustChat } from '../../rust/useRustChat';
 import { GhostexUiScale, SidebarPalette } from '../../../theme/palette';
 import { Glyph, type GlyphName } from './icons';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
-import { relayedCards } from './relayedApprovals';
+import { noticeOfCard, relayedCards } from './relayedApprovals';
+import { ApprovalAnswers } from './ApprovalAnswers';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { CARD_TEXT_SIZE } from './primitives';
 import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
@@ -59,7 +60,9 @@ export function RelayedApprovalCard({
   const busy = isTrue(card, 'busy');
   // A usage limit's pick list (the chat core's `pick_list`) says why in its own wrapped line under
   // the title, not cut off at the end of this one.
-  const pickList = isTrue(card, 'pickList');
+  // Every answer as a row with what it covers; the footer then has none.
+  const rows = isTrue(card, 'answerRows');
+  const pickList = !rows && (isTrue(card, 'pickList'));
   const source = str(card, 'source');
   const detail = [str(card, 'header'), str(card, 'threadTitle'), pickList ? '' : source]
     .filter((part) => part.length > 0)
@@ -68,8 +71,10 @@ export function RelayedApprovalCard({
     .map(obj)
     .filter((choice): choice is JsonRecord => choice !== null);
   const pick = picked < choices.length ? picked : 0;
-  const lasting = choices.map((choice) => str(choice, 'tooltip')).filter((tip) => tip.length > 0);
-  const buttons = pickList
+  const lasting = rows ? [] : choices.map((choice) => str(choice, 'tooltip')).filter((tip) => tip.length > 0);
+  const buttons = rows
+    ? []
+    : pickList
     ? [
       <ToneButton
         key="continue"
@@ -116,6 +121,7 @@ export function RelayedApprovalCard({
             </Text>
           )),
           <RelayedAskEnd key="end" card={card} />,
+          rows ? <ApprovalAnswers key="answers" card={card} dispatch={dispatch} /> : null,
           pickList ? (
             <PickList key="picks" choices={choices} picked={pick} busy={busy} onPick={setPicked} />
           ) : null,
@@ -332,8 +338,20 @@ function RelayedSettledRow({ card }: { card: JsonRecord }) {
 }
 
 /** The Approvals pill's sheet: every card that waits on the user. */
-export function RelayedApprovalsMenu({ chat, document }: { chat: RustChat; document: ChatDocument }) {
+export function RelayedApprovalsMenu({
+  chat,
+  document,
+  onDone,
+  afterSheet,
+}: {
+  chat: RustChat;
+  document: ChatDocument;
+  onDone: () => void;
+  /** Runs once this sheet has gone: the floating card is a sheet of its own. */
+  afterSheet: (open: () => void) => void;
+}) {
   const styles = useStyles();
+  const P = useTranscriptTheme();
   const { height } = useWindowDimensions();
   const open = relayedCards(document).filter((card) => isTrue(card, 'open'));
   // CDXC:SessionChat 2026-11-16 DECISION: User: a card's Yes / No stay pinned at its bottom and
@@ -343,11 +361,36 @@ export function RelayedApprovalsMenu({ chat, document }: { chat: RustChat; docum
   const cardMax = Math.max(240, Math.round(height * 0.55));
   return (
     <ScrollView style={styles.menu} contentContainerStyle={styles.menuList} nestedScrollEnabled>
-      {open.map((card) => (
-        <View key={str(card, 'key')} style={{ maxHeight: cardMax }}>
-          <RelayedApprovalCard card={card} dispatch={chat.dispatch} pinned />
-        </View>
-      ))}
+      {open.map((card) => {
+        // One line that opens its card, as in the Inbox (`plainNotice` in WorkCards.tsx); whole only while the Inbox has
+        // no row for it (a snoozed one).
+        const notice = noticeOfCard(document, card);
+        return notice !== null ? (
+          <Pressable
+            key={str(card, 'key')}
+            accessibilityRole="button"
+            onPress={() => {
+              onDone();
+              afterSheet(() => chat.dispatch(notice.open as never));
+            }}
+            style={({ pressed }) => [styles.noticeRow, pressed && { backgroundColor: P.ink(0.06) }]}
+          >
+            <Glyph name="shield-alert" size={16} color={SidebarPalette.ROW_APPROVAL} />
+            <View style={styles.noticeWords}>
+              <Text style={styles.noticeTitle} numberOfLines={1}>
+                {str(notice, 'title')}
+              </Text>
+              <Text style={styles.tip} numberOfLines={1}>
+                {str(card, 'threadTitle')}
+              </Text>
+            </View>
+          </Pressable>
+        ) : (
+          <View key={str(card, 'key')} style={{ maxHeight: cardMax }}>
+            <RelayedApprovalCard card={card} dispatch={chat.dispatch} pinned />
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -516,6 +559,9 @@ const useStyles = themedStyles((P) => ({
     gap: 8,
     paddingBottom: 8,
   },
+  noticeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 10 },
+  noticeWords: { flex: 1, minWidth: 0 },
+  noticeTitle: { color: P.foreground, fontSize: CARD_TEXT_SIZE, fontWeight: '500' },
   relayLine: {
     flexDirection: 'row',
     flexWrap: 'wrap',

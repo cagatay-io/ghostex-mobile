@@ -1,5 +1,5 @@
 /**
- * A Live page's answers (Send answers, Send to agent, Skip all, Archive) and its "Ask for changes"
+ * A Live page's answers (Send answers, Send to agent, Archive) and its "Ask for changes"
  * that the page sheet took from the page so the sheet closes on the tap: kept in the phone's storage
  * until gxserver took them, posted to the page's `/visual/<id>/answers` or `/request-changes` right
  * away, tried again while the computer is unreachable or busy, and again whenever the link to that
@@ -35,9 +35,9 @@ import { create } from 'zustand';
 import { GhostexNative } from '../../../../modules/ghostex-native/src';
 import { showToast } from '../../../components/common/appToast';
 import { showAlert } from '../../../components/common/dialog/alert';
-import { PageAnswersCopy } from '../../../copy';
-import { pageSent } from '../../../inbox/pageSent';
-import { noteAskedPage } from '../../../inbox/store';
+import { InboxCopy, PageAnswersCopy } from '../../../copy';
+import { pageSent, type PageSend } from '../../../inbox/pageSent';
+import { notePage } from '../../../inbox/store';
 import type { MachineConnectionTarget } from '../../../machines/credentials';
 import { machineNameById } from '../../../machines/store';
 import { openComputerForward, type ComputerAddress } from '../../../webPreview/machineLinks';
@@ -170,9 +170,20 @@ function notifyPageSubmit(
   }
 }
 
+/** The page's item leaves the Inbox, and Catch up goes on, on the tap; or both have it back. */
+function noteInbox(
+  machineId: string,
+  pageId: string,
+  state: Exclude<PageSend['state'], 'unchanged'>,
+  change: boolean,
+  line: string | null = null,
+): void {
+  pageSent({ machineId, pageId, state });
+  notePage(machineId, pageId, state, !change, line);
+}
+
 function notifyPending(entry: PendingAnswers): void {
-  if (entry.change) noteAskedPage(entry.pageId, 'onItsWay');
-  pageSent({ machineId: entry.machine.id, pageId: entry.pageId, state: 'onItsWay' });
+  noteInbox(entry.machine.id, entry.pageId, 'onItsWay', entry.change !== undefined);
   notifyPageSubmit(entry.machine.id, pendingAction(entry));
 }
 
@@ -197,17 +208,16 @@ const anotherChangeWaits = ({ machine, pageId, change }: PendingAnswers): boolea
 function notifySettled(entry: PendingAnswers): void {
   if (anotherChangeWaits(entry)) return;
   const { machine, pageId, body, change } = entry;
-  if (change) noteAskedPage(pageId, 'taken');
-  pageSent({ machineId: machine.id, pageId, state: 'taken' });
+  noteInbox(machine.id, pageId, 'taken', change !== undefined);
   if (change) notifyPageSubmit(machine.id, { type: 'pageChangeSettled', pageId });
   else notifyPageSubmit(machine.id, { type: 'pageSubmitSettled', pageId, seenOnly: isSeenOnlyBody(body) });
 }
 
-function notifyFailed(entry: PendingAnswers): void {
+/** `line` says it on the page's item in the Inbox; null when the reader took it back or a card already says it. */
+function notifyFailed(entry: PendingAnswers, line: string | null = null): void {
   if (anotherChangeWaits(entry)) return;
   const { machine, pageId, change } = entry;
-  if (change) noteAskedPage(pageId, 'notSent');
-  pageSent({ machineId: machine.id, pageId, state: 'notSent' });
+  noteInbox(machine.id, pageId, 'notSent', change !== undefined, line);
   notifyPageSubmit(machine.id, { type: change ? 'pageChangeFailed' : 'pageSubmitFailed', pageId, error: '' });
 }
 
@@ -351,6 +361,7 @@ async function deliver(id: string): Promise<void> {
       let status: number | null = null;
       let error = '';
       let kept = false;
+      let unchanged = false;
       try {
         const { localPort } = await openComputerForward(entry.machine, entry.page);
         const route = entry.change ? 'request-changes' : 'answers';
@@ -360,6 +371,7 @@ async function deliver(id: string): Promise<void> {
         const answer: unknown = await response.json().catch(() => null);
         if (isRecord(answer) && typeof answer.error === 'string') error = answer.error;
         kept = isRecord(answer) && answer.kept === true;
+        unchanged = isRecord(answer) && answer.unchanged === true;
       } catch {
         status = null;
       }
@@ -383,13 +395,23 @@ async function deliver(id: string): Promise<void> {
       if (taken) {
         remove(entry);
         notifySettled(entry);
+        if (unchanged) {
+          // Its answer was taken back and sent again as it was: the agent was told nothing.
+          pageSent({ machineId: entry.machine.id, pageId: entry.pageId, state: 'unchanged' });
+          showToast(PageAnswersCopy.unchanged(entry.title.trim() || PageAnswersCopy.untitled), {
+            title: PageAnswersCopy.unchangedTitle,
+            kind: 'info',
+          });
+        }
         return;
       }
       if (status !== null && status < 500 && status !== 408 && status !== 429) {
         remove(entry);
-        notifyFailed(entry);
+        giveBack(entry, kept);
         const again = entry.change ? 'Ghostex did not take it.' : 'Open the page again to send them.';
-        sayRefused(entry, status === 404 ? 'The page is no longer on its computer.' : error || again, kept);
+        const why = status === 404 ? 'The page is no longer on its computer.' : error || again;
+        notifyFailed(entry, entry.change ? InboxCopy.changeNotSent(why) : InboxCopy.pageNotSent(why));
+        sayRefused(entry, why, kept);
         return;
       }
       await waitOrWake(id, retryDelay(tries));
@@ -450,8 +472,7 @@ export function queuePageAnswers(
  * for its files (`PageChangeBox.tsx`), or (`asked` false) take that back.
  */
 export function notePageChange(machine: MachineConnectionTarget, pageId: string, title: string, asked: boolean): void {
-  noteAskedPage(pageId, asked ? 'onItsWay' : 'notSent');
-  pageSent({ machineId: machine.id, pageId, state: asked ? 'onItsWay' : 'notSent' });
+  noteInbox(machine.id, pageId, asked ? 'onItsWay' : 'notSent', true);
   notifyPageSubmit(
     machine.id,
     asked
@@ -484,16 +505,20 @@ export function sendPageAnswersAgain(id: string): void {
 export function cancelPageAnswers(id: string): void {
   const entry = pending.get(id);
   if (entry === undefined) return;
-  const { machine, page, pageId, typed, change } = entry;
   remove(entry);
   wakers.get(id)?.();
+  giveBack(entry, false);
+  notifyFailed(entry);
+  showToast(PageAnswersCopy.cancelled, { title: PageAnswersCopy.cancelledTitle, kind: 'info' });
+}
+
+/** The page opens again with what was typed on it and asked for; `kept` when gxserver has the request's words. */
+function giveBack({ machine, page, pageId, typed, change }: PendingAnswers, kept: boolean): void {
   if (typed !== undefined) {
     keepUnsavedDraft(machine, page, pageId, typed.draft, typed.editedAt);
     void sendUnsavedDraft(machine.id, pageId);
   }
-  if (change !== undefined) keepCancelledChange(machine.id, pageId, change.note);
-  notifyFailed(entry);
-  showToast(PageAnswersCopy.cancelled, { title: PageAnswersCopy.cancelledTitle, kind: 'info' });
+  if (change !== undefined && !kept) keepCancelledChange(machine.id, pageId, change.note);
 }
 
 /** The words of a cancelled change request, for the page's box when it opens again (`PageChangeBox.tsx`). */
