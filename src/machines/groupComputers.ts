@@ -223,24 +223,19 @@ async function keepUp(entry: GroupEntry, machine: MachineRecord, { online }: Gro
     if (!ran) return;
     chatMachineLink(machine).forgetEndpoint();
     entry.deviceId = reach.deviceId;
-  } else if (machine.deviceId !== reach.deviceId) {
-    // Let in again since.
-    if (!online || !(await goOn(machine, reach.deviceId, { key: true }))) return;
-    entry.deviceId = reach.deviceId;
   } else {
-    entry.deviceId = reach.deviceId;
+    // Only while the address is still the one it was added with, not one the person typed.
+    const moved = entry.host !== null && machine.host === entry.host && reach.tailscale !== entry.host;
+    const to = moved && reach.tailscale !== null ? { host: reach.tailscale, port: reach.sshPort } : undefined;
+    // Let in again since.
+    const key = machine.deviceId !== reach.deviceId;
+    if ((key || to !== undefined) && !online) return;
+    // Both at once: at the new address, or still at the old one.
+    if (to !== undefined && (await goOn(machine.id, reach.deviceId, { key, to }))) entry.host = to.host;
+    else if (key && !(await goOn(machine.id, reach.deviceId, { key }))) return;
     if (entry.host !== null && machine.host === reach.tailscale) entry.host = reach.tailscale;
   }
-  // Only while the address is still the one it was added with, not one the person typed.
-  if (
-    entry.host !== null &&
-    reach.tailscale !== null &&
-    reach.tailscale !== entry.host &&
-    machine.host === entry.host
-  ) {
-    const to = { host: reach.tailscale, port: reach.sshPort };
-    if (online && (await goOn(machine, reach.deviceId, { key: false, to }))) entry.host = to.host;
-  }
+  entry.deviceId = reach.deviceId;
 }
 
 /**
@@ -252,7 +247,7 @@ async function takeOver(own: MachineRecord, { serverId, online, reach }: GroupCo
   if (Date.now() - Date.parse(own.pairedAt ?? '') < JUST_PAIRED_MS) return;
   // One that signs in with a key or password of the person's own keeps it.
   const key = own.gxserverPort !== undefined && own.username === reach.user;
-  if (!(await goOn(own, reach.deviceId, { key }))) return;
+  if (!(await goOn(own.id, reach.deviceId, { key }))) return;
   if (key) {
     const host = own.host === reach.tailscale ? reach.tailscale : null;
     (await groupEntries()).set(serverId, { machineId: own.id, deviceId: reach.deviceId, host, toldBy: [] });

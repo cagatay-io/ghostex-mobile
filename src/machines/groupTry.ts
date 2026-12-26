@@ -109,36 +109,47 @@ async function endTry(id: string, given: boolean): Promise<void> {
 
 async function putBack(id: string, { deviceId, token, expires, key, address }: Before): Promise<void> {
   const { setMachineDeviceId, setEasyConnectRoute } = useMachinesStore.getState();
-  // The address first: a new one takes the Easy Connect route away. One the person typed since stays.
-  if (address !== undefined && saved(id)?.host === address.tried && (await move(id, address))) {
-    await Promise.all([
-      setEasyConnectSshKey(id, address.easyPrivateKey ?? ''),
-      setEasyConnectPublicKey(id, address.easyPublicKey ?? ''),
-      setEasyConnectAddresses(id, address.easyAddresses ?? ''),
-    ]);
-    setEasyConnectRoute(id, address.easyPairedAt ?? null);
+  // What the person changed since stays: the address, the key and Easy Connect.
+  if (address !== undefined) {
+    // The address first: a new one takes the Easy Connect route away.
+    if (saved(id)?.host === address.tried) await move(id, address);
+    const { host, easyConnectPairedAt: pairedAt } = saved(id) ?? {};
+    if (host === address.host && (pairedAt === undefined || pairedAt === address.easyPairedAt)) {
+      await Promise.all([
+        setEasyConnectSshKey(id, address.easyPrivateKey ?? ''),
+        setEasyConnectPublicKey(id, address.easyPublicKey ?? ''),
+        setEasyConnectAddresses(id, address.easyAddresses ?? ''),
+      ]);
+      setEasyConnectRoute(id, address.easyPairedAt ?? null);
+    }
   }
   if (key !== undefined) {
-    await Promise.all([
-      setSshKey(id, key.privateKey ?? ''),
-      setPublicKey(id, key.publicKey ?? ''),
-      setPassphrase(id, key.passphrase ?? ''),
-    ]);
+    const now = await readSshKey(id);
+    if (now === key.privateKey || now === (await cardSshKey()).privateKey) {
+      await Promise.all([
+        setSshKey(id, key.privateKey ?? ''),
+        setPublicKey(id, key.publicKey ?? ''),
+        setPassphrase(id, key.passphrase ?? ''),
+      ]);
+    }
   }
+  // The token is for the computer at the address before.
+  if (address !== undefined && saved(id)?.host === address.tried) return;
   await Promise.all([setDeviceApiToken(id, token ?? ''), setDeviceTokenExpiresAt(id, expires ?? '')]);
   setMachineDeviceId(id, deviceId);
 }
 
 /**
- * Goes on with `machine` as `deviceId`, with the key of this phone's card when `key`, and at the address `to`. Returns
+ * Goes on with the computer `id` as `deviceId`, with the key of this phone's card when `key`, and at the address `to`. Returns
  * whether that computer took it.
  */
 export async function goOn(
-  machine: MachineRecord,
+  id: string,
   deviceId: string,
   { key, to }: { key: boolean; to?: Address },
 ): Promise<boolean> {
-  const { id } = machine;
+  const machine = saved(id);
+  if (machine === undefined) return false;
   const card = key ? await cardSshKey() : null;
   let given = false;
   try {
