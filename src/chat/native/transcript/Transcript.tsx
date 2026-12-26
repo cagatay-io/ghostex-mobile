@@ -32,7 +32,7 @@ import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
 import { columnPercentStyle, useTranscriptColumnPercent } from './rowWidth';
 import { transcriptItemKey, type ChatDocument, type TranscriptItem } from '../../rust/document';
 import type { RustChat } from '../../rust/useRustChat';
-import { EmptyTranscript } from '../cards';
+import { EmptyTranscript, LoadingNotice } from '../cards';
 import { holdForAnswer, holdsTranscript, releaseAnswerHold, useAnswerHold } from './answerHold';
 import { useReaderPlace } from './readerPlace';
 import { QuestionReplyHost } from './QuestionReply';
@@ -108,6 +108,7 @@ const ROW_MAX_WIDTH = 768;
 const EMPTY_DETAILS = {};
 const EMPTY_IMAGES = {};
 const EMPTY_FORMS = {};
+const NO_ROWS: readonly TranscriptItem[] = [];
 
 export type NativeTranscriptProps = {
   chat: RustChat;
@@ -136,7 +137,7 @@ export function TranscriptScope({ chat, main, children }: { chat: RustChat; main
   const mutedThinking = useSettingsStore((store) => store.settings.sessionChatMutedThinking);
   const toolLines = useSettingsStore((store) => store.settings.chatToolCallLines);
   const state = chat.state;
-  const document = state?.document ?? null;
+  const document = (main ? chat.painted?.document : null) ?? state?.document ?? null;
   // A subagent's transcript uses the normal display, whatever the main chat's mode (desktop DECISION).
   // The chat's one view level (gx-chat-core `transcript/view_level.rs`): only Detailed drops the
   // Normal look and opens the work under each reply; Summary shows the Normal look too.
@@ -268,8 +269,12 @@ const QUESTION_SETTLE_TRIES = 15;
 export function NativeTranscript({ chat, items, main = true, active = true, sessionKey }: NativeTranscriptProps) {
   const theme = useTranscriptTheme();
   const state = chat.state;
-  const document = state?.document ?? null;
-  const rows = items ?? state?.items ?? [];
+  // The rows it last showed stand in until the core has its own (`paintedChat.ts`).
+  const painted = main && items === undefined ? chat.painted : null;
+  const document = painted?.document ?? state?.document ?? null;
+  const rows = items ?? painted?.items ?? state?.items ?? NO_ROWS;
+  const firstRow = painted?.from ?? 0;
+  const inert = painted !== null;
   const { dispatch } = chat;
 
   const horizontalSwipe = useHorizontalSwipeGesture();
@@ -294,9 +299,9 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
   );
   const data = useMemo(() => {
     const reversed: Row[] = [];
-    for (let index = rows.length - 1; index >= 0; index -= 1) reversed.push({ item: rows[index]!, index });
+    for (let at = rows.length - 1; at >= 0; at -= 1) reversed.push({ item: rows[at]!, index: firstRow + at });
     return reversed;
-  }, [rows]);
+  }, [firstRow, rows]);
 
   // Transcript search: highlight the words that matched in the rows that hold them, and bring the
   // selected one into view once per explicit navigation (`search.rs`).
@@ -450,7 +455,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
   const answerHeld = useAnswerHold((hold) => hold.held);
   const { fadeKey, newestKey, newestRowRef, onNewestLayout, releaseReplyHold, replyHeld } = useReplyArrival({
     rows,
-    enabled: main,
+    enabled: main && painted === null,
     listRef,
     listOffset,
     rootRef,
@@ -527,7 +532,8 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
     }
   }, [place]);
   useEffect(() => {
-    if (!main || !active || !sessionKey || rows.length === 0) return;
+    // The rows drawn first are too few to hold the saved place.
+    if (!main || !active || !sessionKey || rows.length === 0 || inert) return;
     if (restoredScrollFor.current === sessionKey) return;
     const saved = takePendingRestoreScroll(sessionKey);
     if (saved === null) return;
@@ -552,7 +558,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
       clearTimeout(t3);
       clearTimeout(t4);
     };
-  }, [active, applyPendingRestoreScroll, main, rows.length, sessionKey]);
+  }, [active, applyPendingRestoreScroll, inert, main, rows.length, sessionKey]);
   useEffect(() => {
     if (!main || !sessionKey) return undefined;
     return () => {
@@ -642,6 +648,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         findActiveLabelOccurrence={activeLabelOccurrence ?? 0}
         widthPercent={rowWidth}
         rowGap={rowGap}
+        inert={inert}
         placeRef={place.rowRef(transcriptItemKey(row.item))}
       />
     ),
@@ -651,6 +658,7 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
       activeLabelKey,
       activeLabelOccurrence,
       fadeKey,
+      inert,
       main,
       newestKey,
       newestRowRef,
@@ -734,7 +742,8 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         extraData={renderItem}
         onScroll={onScroll}
         scrollEventThrottle={32}
-        onEndReached={loadEarlier}
+        // Not on the rows drawn first: the list asks once for each length of its content.
+        onEndReached={inert ? undefined : loadEarlier}
         onEndReachedThreshold={0.6}
         onScrollToIndexFailed={onScrollToIndexFailed}
         // Near the bottom new rows scroll into view; after an answer sent from a row they do not,
@@ -763,7 +772,9 @@ export function NativeTranscript({ chat, items, main = true, active = true, sess
         // Status line in the chat: the working line is the list's last row while the agent works
         // (`StatusTail` in `cards/WorkingCard.tsx`); an inverted list draws its header at the bottom.
         ListHeaderComponent={
-          main && document !== null && statusTailShown(document, rows.length) ? (
+          inert ? (
+            <LoadingNotice chat={chat} />
+          ) : main && document !== null && statusTailShown(document, rows.length) ? (
             <StatusTailFrame document={document} widthPercent={rowWidth} rowGap={rowGap} />
           ) : undefined
         }
@@ -869,6 +880,7 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
   findActiveLabelOccurrence,
   widthPercent,
   rowGap,
+  inert,
   placeRef,
 }: {
   item: TranscriptItem;
@@ -890,6 +902,8 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
   widthPercent: number | null;
   /** The space the row ends with (Message spacing, `messageSpacing.ts`). */
   rowGap: number;
+  /** Drawn before the core is there: it takes no taps, as what it asks may be answered already. */
+  inert: boolean;
   /** Where the row sits, for keeping a reader's place (`readerPlace.ts`). */
   placeRef: (view: ViewInstance | null) => void;
 }) {
@@ -922,6 +936,7 @@ const TranscriptRowFrame = memo(function TranscriptRowFrame({
     >
       <View
         ref={placeRef}
+        pointerEvents={inert ? 'none' : 'auto'}
         style={[styles.rowInner, bottom !== ROW_GAP && { paddingBottom: bottom }, columnPercentStyle(widthPercent)]}
       >
         <RowFindContext.Provider value={find}>

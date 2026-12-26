@@ -40,6 +40,8 @@ const SwipeRevealRow = forwardRef<SwipeRevealRowMethods, Props>(function SwipeRe
   const reveal = useSharedValue(0);
   const startReveal = useSharedValue(0);
   const [open, setOpen] = useState(false);
+  /** Drawn from the first touch on: most rows of a list are never swiped, and each panel is a few buttons. */
+  const [touched, setTouched] = useState(false);
 
   const settle = (nextOpen: boolean): void => {
     'worklet';
@@ -54,6 +56,9 @@ const SwipeRevealRow = forwardRef<SwipeRevealRowMethods, Props>(function SwipeRe
     // A mostly-horizontal drag; vertical movement stays with the ScrollView.
     activeOffsetX: [-12, 12],
     failOffsetY: [-10, 10],
+    onBegin: () => {
+      if (!touched) runOnJS(setTouched)(true);
+    },
     onActivate: () => {
       startReveal.value = reveal.value;
     },
@@ -87,9 +92,9 @@ const SwipeRevealRow = forwardRef<SwipeRevealRowMethods, Props>(function SwipeRe
           accessibilityElementsHidden={!open}
           importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
           pointerEvents={open ? 'auto' : 'none'}
-          style={[styles.actions, actionsStyle]}
+          style={[styles.actions, { width: revealWidth }, actionsStyle]}
         >
-          {actions}
+          {touched ? actions : null}
         </Animated.View>
         <Animated.View style={[styles.card, cardStyle]}>{children}</Animated.View>
       </Animated.View>

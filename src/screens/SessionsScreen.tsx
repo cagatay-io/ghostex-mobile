@@ -246,7 +246,8 @@ import { useSessionsScreenActions } from './sessions-screen/use-sessions-screen-
 import { useSessionsScreenMenus } from './sessions-screen/use-sessions-screen-menus';
 import { makeSnoozeSession, useUnifiedList } from './sessions-screen/use-unified-list';
 import { machineTabsVisible } from './sessions-screen/machineStripPolicy';
-import { useListInventories } from '../cloudBoxes/listInventories';
+import { useListInventories, withoutSessions } from '../cloudBoxes/listInventories';
+import { useSidebarOrganization } from '../settingsSync/sidebarOrganization';
 import { useCloudWhere } from '../cloudBoxes/whereMenu';
 import type { PhoneBoxStart } from '../cloudBoxes/phoneStartFlow';
 import { wallColumns } from './wall/layout';
@@ -258,6 +259,7 @@ import { changeInboxRun, startInboxRun } from '../inbox/runStore';
 import InboxLine from './triage/InboxLine';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
+const NO_ENTRIES: DrawerBlock[] = [];
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
 /** What Main Hub is, at the top of its menus (the desktop's hover card). */
@@ -539,15 +541,27 @@ export default function SessionsScreen({ navigation }: Props) {
    * The one list of every computer while Separate by machine is off (components/sessions/drawerModel.ts): its Space
    * row is every computer's Spaces added together, and its dots count every computer's sessions.
    */
+  // Under the Unified list only the computers' Spaces are read from it, which no session decides.
+  const unifiedShown = useSidebarOrganization(selectedInventory?.summary ?? null).sidebarView === 'unified';
+  const spaceInventories = useMemo(
+    () => (unifiedShown ? withoutSessions(inventoriesByMachineId) : inventoriesByMachineId),
+    [unifiedShown, inventoriesByMachineId],
+  );
   const everyComputer = useMemo(
     () =>
       machine === null
         ? null
         : everyComputerList(
-            { machines, inventoriesByMachineId, selectedWorkspaceId, workspaceIdOf, selectedSpaceId: '' },
+            {
+              machines,
+              inventoriesByMachineId: spaceInventories,
+              selectedWorkspaceId,
+              workspaceIdOf,
+              selectedSpaceId: '',
+            },
             machine,
           ),
-    [machine, machines, inventoriesByMachineId, selectedWorkspaceId, workspaceIdOf],
+    [machine, machines, spaceInventories, selectedWorkspaceId, workspaceIdOf],
   );
   const listSummary = everyComputer?.summary ?? selectedSummary;
   const machineSpaces = listSummary?.sidebarSpaces ?? EMPTY_SIDEBAR_SPACES;
@@ -587,14 +601,14 @@ export default function SessionsScreen({ navigation }: Props) {
   const spaceProjectIcons = useMemo(() => {
     if (machine === null || !machineSpaces.order.some((spaceId) => followsFirstProject(listSummary, spaceId))) return {};
     const connected = Object.fromEntries(
-      Object.entries(inventoriesByMachineId).map(([id, inventory]) => [id, { ...inventory, lastError: null }]),
+      Object.entries(spaceInventories).map(([id, inventory]) => [id, { ...inventory, lastError: null }]),
     );
     const every = everyComputerList(
       { machines, inventoriesByMachineId: connected, selectedWorkspaceId, workspaceIdOf, selectedSpaceId: '' },
       machine,
     );
     return firstProjectIcons(every?.summary ?? selectedSummary);
-  }, [machine, machines, machineSpaces, listSummary, selectedSummary, inventoriesByMachineId, selectedWorkspaceId, workspaceIdOf]);
+  }, [machine, machines, machineSpaces, listSummary, selectedSummary, spaceInventories, selectedWorkspaceId, workspaceIdOf]);
   const spaceItems = useMemo(() => spaceRowItems(machineSpaces, spaceProjectIcons), [machineSpaces, spaceProjectIcons]);
   const hideProjectIcons = followsFirstProject(listSummary, selectedSpaceId);
   /** The Space row's ids in its order, for the list's swipe between Spaces. */
@@ -635,9 +649,10 @@ export default function SessionsScreen({ navigation }: Props) {
     },
     [machine?.id, inventoriesByMachineId, selectedSpaceId, selectedSpaceIdByMachine, selectedWorkspaceIdByMachine],
   );
+  // The Project list's clocks and the Space row's counts: neither shows over the Unified list.
   const everySession = useMemo(
-    () => Object.values(inventoriesByMachineId).flatMap((inventory) => inventory.summary?.sessions ?? []),
-    [inventoriesByMachineId],
+    () => Object.values(spaceInventories).flatMap((inventory) => inventory.summary?.sessions ?? []),
+    [spaceInventories],
   );
   const spaceCountsNowMs = useActiveProjectsClock(everySession, activeProjects);
   const spaceCounts = useMemo(() => {
@@ -647,7 +662,7 @@ export default function SessionsScreen({ navigation }: Props) {
     );
     if (!activeProjects) return counts;
     // The star's dots count every connected computer's active projects, as its list does.
-    const sessions = Object.values(inventoriesByMachineId).flatMap((inventory) => {
+    const sessions = Object.values(spaceInventories).flatMap((inventory) => {
       const summary = inventory.summary;
       if (summary == null) return [];
       const collections = collectionIdByProjectId(summary);
@@ -660,7 +675,7 @@ export default function SessionsScreen({ navigation }: Props) {
       ...counts,
       [ACTIVE_SPACE_ID]: countTileStatus(sessions, selectedSummary?.capabilities ?? NO_SUMMARY_CAPABILITIES),
     };
-  }, [selectedSummary, listSummary, spaceItems, activeProjects, inventoriesByMachineId, spaceCountsNowMs]);
+  }, [selectedSummary, listSummary, spaceItems, activeProjects, spaceInventories, spaceCountsNowMs]);
   /** The star's long-press menu: Remove Active projects, which turns the computer's switch off. */
   const [activeProjectsMenuOpen, setActiveProjectsMenuOpen] = useState(false);
   /**
@@ -693,11 +708,7 @@ export default function SessionsScreen({ navigation }: Props) {
     return [{ kind: 'item', key, label, icon, onPress }];
   };
 
-  const clockSessions = useMemo(
-    () => Object.values(inventoriesByMachineId).flatMap((inventory) => inventory.summary?.sessions ?? []),
-    [inventoriesByMachineId],
-  );
-  const sessionListNowMs = useSessionListClock(clockSessions);
+  const sessionListNowMs = useSessionListClock(everySession, gxAir || !unifiedShown);
   /*
    * The tag filter (Sort & Filter › Show only tagged), pruned to the tags the synced Session Tags list
    * offers, as the desktop prunes it (gx-core sidebar_ui/store.rs `retain_tag_filters`). The Project list's only.
@@ -741,11 +752,12 @@ export default function SessionsScreen({ navigation }: Props) {
     () => Object.fromEntries(Object.entries(computerIconFacts).map(([id, facts]) => [id, facts.shortName ?? null])),
     [computerIconFacts],
   );
-  const entries = useMemo(
-    () =>
-      buildDrawerList({
+  const buildEntries = useMemo(() => {
+    let built: DrawerBlock[] | null = null;
+    return (): DrawerBlock[] =>
+      (built ??= buildDrawerList({
         // Active projects moves on its own clock too (a project's 8 hours running out).
-        nowMs: Math.max(sessionListNowMs, spaceCountsNowMs),
+        nowMs: unifiedShown ? Date.now() : Math.max(sessionListNowMs, spaceCountsNowMs),
         selectedSessionKey,
         machines,
         selectedMachineId: machine === null ? null : machine.id,
@@ -767,8 +779,9 @@ export default function SessionsScreen({ navigation }: Props) {
           expandedParkedSessionKeysByMachine: collapse.expandedParkedSessionKeysByMachine,
           expandedDraftSessionKeysByMachine: collapse.expandedDraftSessionKeysByMachine,
         },
-      }),
-    [
+      }));
+  }, [
+      unifiedShown,
       machines,
       machine,
       inventoriesByMachineId,
@@ -790,8 +803,9 @@ export default function SessionsScreen({ navigation }: Props) {
       selectedSessionKey,
       autopilotOn,
       pickedShortNames,
-    ],
-  );
+    ]);
+  // Built for the Unified list only when a menu asks where a project or session stands in it.
+  const entries = unifiedShown ? NO_ENTRIES : buildEntries();
 
   /*
    * The session wall: where the window has the fold's divisions (the iPhone Duo's inner display, flat or half
@@ -1087,7 +1101,7 @@ export default function SessionsScreen({ navigation }: Props) {
 
   const menus = useSessionsScreenMenus({
     snoozeSession,
-    entries,
+    entriesOf: buildEntries,
     collapse,
     lastActionByProject,
     navigation,
