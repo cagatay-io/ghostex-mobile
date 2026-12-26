@@ -364,6 +364,7 @@ export default function InboxScreen({ navigation }: Props) {
           project.name,
           ...itemsOf(project).flatMap((item) => [
             item.title,
+            item.notice,
             item.from,
             item.detail,
             item.copies,
@@ -471,6 +472,10 @@ export default function InboxScreen({ navigation }: Props) {
             answer.recommended === true ? { suffix: InboxCopy.recommended } : {},
           ),
         );
+        // What an approval's answer covers, so it is never picked by its name alone.
+        if (item.kind === 'approval' && (answer.description ?? '').length > 0) {
+          items.push({ kind: 'note', key: `answer-${index}-note`, label: masked(answer.description ?? '') });
+        }
       });
       items.push({ kind: 'separator', key: 'answers-line' });
     }
@@ -647,7 +652,7 @@ export default function InboxScreen({ navigation }: Props) {
       case 'item': {
         const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
-        const title = masked(plainTitle(item));
+        const title = masked(item.notice || plainTitle(item));
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'

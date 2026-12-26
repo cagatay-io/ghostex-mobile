@@ -102,7 +102,6 @@ import {
 import { runSnoozeChoice } from '../../../components/common/dialog/pickSnoozeEnd';
 import { HoldHint, workActions } from './workActions';
 import { STACK_GAP } from './NativeChatCards';
-import { SecretPing, secretOfRow } from './SecretRequestCard';
 import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView } from './RecentAnswers';
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
@@ -274,15 +273,9 @@ const DOCK_MIN_ROWS = 44;
  * off it: "The composer should always be visible whenever I have my caret focused on it, so I can
  * type on the phone app."
  */
-export function dockHeightCap(space: number, keyboardUp: boolean, secretWaits = false): number {
-  // A secret request is a form: with the keyboard down its field and its buttons show at once.
-  const share = keyboardUp ? 0.5 : secretWaits ? 0.6 : 0.45;
+export function dockHeightCap(space: number, keyboardUp: boolean): number {
+  const share = keyboardUp ? 0.5 : 0.45;
   return Math.min(DOCK_MAX_HEIGHT, Math.max(0, space) * share);
-}
-
-/** Whether a secret request leads the Pings. */
-export function secretPingWaits(document: ChatDocument | null): boolean {
-  return document !== null && arr(obj(document.workDock)?.rows).some((row) => secretOfRow(obj(row)).length > 0);
 }
 
 /**
@@ -717,18 +710,15 @@ export function WorkDock({
   // An approval the agent waits on (or one just answered) keeps the dock open while typing: it is
   // drawn nowhere else (gx-chat-core extras/dock_approvals.rs; desktop `render_work_dock`).
   const stays = rows.some((row) => isTrue(row, 'stays'));
-  // A secret request's card stands in the pings, open whatever else folds: what is typed in it would be lost.
-  const secretRows = rows.filter((row) => secretOfRow(row).length > 0);
-  const catchUpOn = str(obj(catchUp?.ask), 'key');
   const collapsed =
     !collapsible ||
     hiddenInCore ||
-    (errorShown && !errorPeek && secretRows.length === 0) ||
+    (errorShown && !errorPeek) ||
     (typing && !peek && !stays);
   if (shownCollapsed.current !== null && shownCollapsed.current !== collapsed) animateNextFold();
   shownCollapsed.current = collapsed;
   const limit = typeof dock?.phoneLimit === 'number' ? dock.phoneLimit : 3;
-  const listRows = heldPings.rows.filter((row) => secretOfRow(row).length === 0);
+  const listRows = heldPings.rows;
   const hidden = Math.max(0, listRows.length - limit);
   const shown = all && hidden > 0 ? listRows : listRows.slice(0, limit);
   const unfoldInbox = () => {
@@ -760,7 +750,8 @@ export function WorkDock({
     const blocked = rows.filter((row) => str(row, 'status') === 'blocked' && !isTrue(row, 'settled'));
     if (blocked.length === 1) {
       const only = blocked[0];
-      if (dockRowOpensDirectly(only)) dispatch(only.open as never);
+      if (noticeOpen(only) !== null) dispatch(noticeOpen(only) as never);
+      else if (dockRowOpensDirectly(only)) dispatch(only.open as never);
       else setSheetKey(str(only, 'key'));
       return;
     }
@@ -861,14 +852,6 @@ export function WorkDock({
                       />
                     </DockStick>
                   ) : null}
-                  {/* Before every other ping and outside "N more"; Catch up draws the one it is on. */}
-                  {secretRows
-                    .filter((row) => str(row, 'key') !== catchUpOn)
-                    .map((row) => (
-                      <View key={str(row, 'key')} style={styles.dockSecret}>
-                        <SecretPing chat={chat} row={row} />
-                      </View>
-                    ))}
                   <QuestionFlashProvider value={blockedFlash ?? outerFlash}>
                     {(showPings ? shown : []).map((row) => {
                       const rowKey = str(row, 'key');
@@ -1698,6 +1681,40 @@ function dockRowOpensDirectly(row: JsonRecord): boolean {
   );
 }
 
+/** What opens a notice's card over the app (gx-chat-core extras/notice_rows.rs), or null for a row with none. */
+function noticeOpen(row: JsonRecord): JsonRecord | null {
+  return obj(obj(row.notice)?.open);
+}
+
+/**
+ * A notice's row (a secret request, an approval, a pairing, a held message) as the Inbox draws it: what is asked,
+ * and nothing to answer it with. A tap opens its card. Every other row stays as it is.
+ *
+ * CDXC:Inbox 2026-12-26 DECISION:
+ * User: "this kind of notice and ALL kinds of notices should NEVER appear INSIDE the inbox / they should appear as a item in the inbox top of pings / and if i click u show me this floating basically". Supersedes an approval's buttons on its row (2026-12-05, Q479) and the secret request's card on top of the pings (2026-12-25).
+ * SEE-ALSO: packages/gx-chat-core/src/extras/notice_rows.rs, apps/desktop/src/app/native_chat/work_cards/row.rs `plain_notice`.
+ */
+function plainNotice(row: JsonRecord): JsonRecord {
+  const title = str(obj(row.notice), 'title');
+  if (title.length === 0) return row;
+  return {
+    ...row,
+    title,
+    needs: true,
+    buttons: [],
+    titleDisplay: null,
+    titleRuns: null,
+    open: null,
+    note: null,
+    path: null,
+    command: null,
+    commandLines: null,
+    autopilot: null,
+    reply: null,
+    error: null,
+  };
+}
+
 /**
  * One dock row (desktop `dock_row`): its mark, its question (two lines at most), its age and a long press
  * for actions, then its answers and Reply on one line; a tap shows it in its sheet
@@ -1707,7 +1724,7 @@ function dockRowOpensDirectly(row: JsonRecord): boolean {
  * opens: a tap opens the page.
  */
 function DockRow({
-  row,
+  row: listed,
   chat,
   scope,
   onShow,
@@ -1728,6 +1745,8 @@ function DockRow({
   const styles = useStyles();
   const P = useTranscriptTheme();
   const body = useBodyColor();
+  const notice = onClose === undefined && obj(listed.notice) !== null;
+  const row = notice ? plainNotice(listed) : listed;
   const machineId = chat.machine?.id ?? '';
   const computerName = useMachinesStore((state) => {
     if (machineId.length === 0) return '';
@@ -1868,7 +1887,8 @@ function DockRow({
   // User (Q479): a thread-wait row answers in the coordinator's chat instead of opening the thread:
   // while the thread's relayed card waits, its own buttons take "Open approval"'s place, as on the
   // Work sheet's Needs you card (`CoordinatorBoard`, desktop work_cards.rs `dock_row`).
-  const relayed = isThreadWait
+  // A row with a `notice` answers on its card; this is a row of an older chat core.
+  const relayed = isThreadWait && !notice
     ? openRelayedCardForThread(chat.state?.document ?? null, str(obj(row.open), 'sessionId'))
     : null;
   /*
@@ -1947,7 +1967,16 @@ function DockRow({
       </View>
     ) : null;
   const showMenu = !settled && menuRows.length > 0 ? () => setMenu(true) : undefined;
-  const tapRow = settled ? undefined : opened ? onClose : direct ? () => dispatch(row.open as never) : onShow;
+  const card = notice ? noticeOpen(listed) : null;
+  const tapRow = settled
+    ? undefined
+    : card !== null
+      ? () => chat.dispatch(card as never)
+      : opened
+        ? onClose
+        : direct
+          ? () => dispatch(row.open as never)
+          : onShow;
   // The opened sheet keeps its full-width title. In the list, chips go below
   // the title so neither a source count nor an answer can displace it.
   // A snoozed row with buttons says when it is back beside them instead (`snoozedAge`).
@@ -1969,7 +1998,7 @@ function DockRow({
       ) : opened ? (
         <LinkWords text={str(row, 'title')} runs={row.titleRuns} color={body} style={styles.dockTitle} />
       ) : (
-        <Text numberOfLines={2} style={[styles.dockTitle, { color: titleColor }]}>
+        <Text numberOfLines={notice ? 1 : 2} style={[styles.dockTitle, { color: titleColor }]}>
           {str(row, 'title')}
         </Text>
       )}
@@ -3560,7 +3589,6 @@ const useStyles = themedStyles((P) => ({
   itemWords: { flexShrink: 0, fontSize: PROSE_SIZE, lineHeight: 20, color: P.cardMuted },
   dockCaughtUp: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8 },
   dockCaughtUpText: { flexShrink: 1, minWidth: 0, fontSize: PROSE_SIZE, color: P.muted },
-  dockSecret: { paddingHorizontal: 4, paddingBottom: 8 },
   dockMore: { paddingLeft: 31, paddingRight: 8, paddingTop: 2, paddingBottom: 6, fontSize: PROSE_SIZE, color: P.muted },
   dockFoot: {
     flexDirection: 'row',

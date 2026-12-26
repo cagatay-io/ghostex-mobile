@@ -249,8 +249,8 @@ import { wallTargets } from './wall/previews';
 import { useWallPreviews } from './wall/useWallPreviews';
 import WallSwitch, { WALL_SWITCH_WIDTH } from './wall/WallSwitch';
 import { mergedTriageWaits, triageSessions, unifiedTriageWaits, type TriageWait } from './triage/model';
-import { startInboxRun } from '../inbox/runStore';
-import TriageDock from './triage/TriageDock';
+import { changeInboxRun, startInboxRun } from '../inbox/runStore';
+import InboxLine from './triage/InboxLine';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
@@ -1000,12 +1000,10 @@ export default function SessionsScreen({ navigation }: Props) {
   useWallPreviews(tilesShown && isFocused, unified.on ? unified.wallTargets : classicWallTargets);
 
   /*
-   * The Inbox card above the bottom bar, on every phone and in every pose of the iPhone Duo, goes through the Inbox of
-   * every project (`inbox/`); after it come the sessions that wait for the user without anything in it, from the list's own scope: the shown workspace and Space as the Project list's tag filter leaves them (the
-   * Autopilot list has no tag filter), of every computer while it is one list and of the selected one with a tab each,
-   * or every computer of the Unified list as its filter and search leave them (`triage/model.ts`). Half folded as a
-   * book the card keeps off the fold (`triage/layout.ts`). Only while the screen is in front: it holds the waiting
-   * sessions' chats open (`triage/useTriageData.ts`).
+   * The sessions that wait for the user, for the Inbox line above the bottom bar (`triage/InboxLine.tsx`), from the list's
+   * own scope: the shown workspace and Space as the Project list's tag filter leaves them (the Autopilot list has no tag
+   * filter), of every computer while it is one list and of the selected one with a tab each, or every computer of the
+   * Unified list as its filter and search leave them (`triage/model.ts`).
    */
   const triageWaits = useMemo((): TriageWait<MachineRecord>[] | null => {
     if (machine === null || selectedSummary === null) return null;
@@ -1677,23 +1675,30 @@ export default function SessionsScreen({ navigation }: Props) {
       </Text>
     </>
   );
-  // The Inbox card above the bar: the last row scrolls clear of it, and the toasts stand above it.
-  const [triageHeight, setTriageHeight] = useState(0);
-  // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a card's head opens
-  // its session through the row's own `attach`.
-  const triageDock =
-    triageWaits !== null && isFocused && !gbotsShown && !extensionPanels.active ? (
-      <TriageDock
+  // The Inbox line above the bar: the last row scrolls clear of it, and the toasts stand above it.
+  const [inboxLineHeight, setInboxLineHeight] = useState(0);
+  // Over the classic and the Unified list alike, not over the GBots list or an extension's own mode; a waiting session
+  // opens through the row's own `attach`.
+  const inboxLine =
+    triageWaits !== null && !gbotsShown && !extensionPanels.active ? (
+      <InboxLine
         waiting={triageWaits}
         appearance={sidebarAppearance}
         divisions={foldDivisions}
-        onOpen={(target, session) => withMachine(target.id, (saved) => void attach(saved, session))}
-        onNotice={showNotice}
-        onHeight={setTriageHeight}
-        onSeeAll={() => navigation.navigate('Inbox')}
+        onCatchUp={() => {
+          if (!startInboxRun()) return;
+          changeInboxRun((run) => {
+            if (run.phase === 'start') run.begin(null);
+          });
+          navigation.navigate('InboxCatchUp');
+        }}
+        onInbox={() => navigation.navigate('Inbox')}
         onFinished={() => {
           if (startInboxRun('finished')) navigation.navigate('InboxCatchUp');
         }}
+        onOpen={(target, session) => withMachine(target.id, (saved) => void attach(saved, session))}
+        onWaiting={() => navigation.navigate('AttentionList')}
+        onHeight={setInboxLineHeight}
       />
     ) : null;
 
@@ -1729,7 +1734,7 @@ export default function SessionsScreen({ navigation }: Props) {
   const listEnd = useSessionsListEnd();
   const aboveBottomBar = useAboveBottomBar();
   const listAreaBottom = useMemo(() => ({ marginBottom: listEnd - 12 }), [listEnd]);
-  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + triageHeight }), [triageHeight]);
+  const listBottom = useMemo(() => ({ paddingBottom: BOTTOM_BAR_OVER_LIST + 24 + inboxLineHeight }), [inboxLineHeight]);
   // The app menu stays at its More options button while it is open, wherever that moves.
   const appMenuAnchor = useLiveMenuAnchor(
     overlay.kind === 'appMenu' || overlay.kind === 'appMenuMore' ? { key: 'more', pressed: overlay.anchor } : null,
@@ -2356,8 +2361,8 @@ export default function SessionsScreen({ navigation }: Props) {
         )}
         <NoticeToast notice={notice} active={isFocused} />
       </SpaceSwipe>
-      {triageDock}
-      <ToastPlace active={isFocused} bottom={aboveBottomBar + triageHeight} />
+      {inboxLine}
+      <ToastPlace active={isFocused} bottom={aboveBottomBar + inboxLineHeight} />
       {/*
         CDXC:Sessions 2026-10-27 DECISION:
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.

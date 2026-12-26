@@ -72,7 +72,7 @@ import { useKeyboardTop } from '../../components/common/keyboard/keyboardFrame';
 import { useArmedActions } from './armedActions';
 import { NativeChatCards, NativeChatOverlays, PageHostContext, PageSheet, ResourceSheet, questionReplacesComposer } from './cards';
 import { ErrorLine } from './cards/ErrorLine';
-import { WorkDock, dockHeightCap, secretPingWaits, workDockShown } from './cards/WorkCards';
+import { WorkDock, dockHeightCap, workDockShown } from './cards/WorkCards';
 import { SuggestedPromptPill, suggestedPromptGapBelow } from './cards/SuggestedPromptPill';
 import { SUGGESTED_PROMPTS_ON_PHONE } from './cards/suggestedPromptsOnPhone';
 import { useChatColumn } from './chatColumn';
@@ -894,7 +894,6 @@ export default function NativeChatScreen({
       : dockHeightCap(
           columnFrame.height - columnFrame.transcriptTop - Math.max(0, columnFrame.composerHeight),
           keyboardUp,
-          secretPingWaits(document),
         );
   // The working status rides on the dock's bar while the dock shows (desktop `composer.rs`: with a
   // dock the status has no bar of its own); a finished turn's Worked line goes after its minute.
