@@ -12,17 +12,25 @@ import { ownerAnswer } from './approvals';
 import { inboxItemKey, type InboxItem } from './list';
 import { onPageSent } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxRunEntry, type InboxRunKind, type InboxStepId } from './run';
-import { UNDO_MS, currentInbox, onInboxListChange, sendInboxAnswer, takeBackInboxAnswer } from './store';
+import {
+  UNDO_MS,
+  currentInbox,
+  inboxRestores,
+  onInboxListChange,
+  restoreInboxItem,
+  sendInboxAnswer,
+  takeBackInboxAnswer,
+} from './store';
 
 /** `run` is replaced on every change, never changed in place. */
 export const useInboxRunStore = create<{ run: InboxRun | null }>()(() => ({ run: null }));
 
 export const inboxRun = (): InboxRun | null => useInboxRunStore.getState().run;
 
-type Sent = { machineId: string; item: InboxItem; answerId: string };
-/** What the last Undo takes back on its computers, under the name the run has for it. */
-let sent: { name: string; answers: Sent[] } | null = null;
-let undoTimer: ReturnType<typeof setTimeout> | undefined;
+type Sent = { machineId: string; projectId: string; item: InboxItem; answerId: string };
+/** What an Undo takes back on its computers, under the name the run has for it; `until` is when it goes out. */
+type Held = { name: string; answers: Sent[]; until: number };
+let held: Held[] = [];
 let stopFollowing: (() => void) | null = null;
 /** While answers leave the list one by one: an item still in it would read as one that did not go through. */
 let sending = false;
@@ -32,8 +40,7 @@ function hold(run: InboxRun | null): void {
   if (run === null) {
     stopFollowing?.();
     stopFollowing = null;
-    clearTimeout(undoTimer);
-    sent = null;
+    held = [];
   } else {
     stopFollowing ??= onInboxListChange(follow);
   }
@@ -107,11 +114,12 @@ export function stopInboxRun(): void {
 /** Nothing is left below the row it was opened from: the Inbox is back, with the last answer's Undo in a notice. */
 export function endInboxRunAtList(masked: (text: string) => string): void {
   const undo = inboxRun()?.undoable ?? null;
-  const last = sent;
+  const last = held.find(({ name }) => name === undo?.sent);
+  const durationMs = (last?.until ?? 0) - Date.now();
   stopInboxRun();
-  if (undo === null || last === null || last.name !== undo.sent) return;
+  if (undo === null || last === undefined || durationMs <= 0) return;
   const toast = showToast(masked(undo.words), {
-    durationMs: UNDO_MS,
+    durationMs,
     action: {
       label: InboxCopy.undo,
       onPress: () => {
@@ -126,28 +134,14 @@ export function changeInboxRun(run: (run: InboxRun) => void): void {
   change(run);
 }
 
-/** The Undo of the last thing done stays for a moment. */
-function holdUndo(): void {
-  clearTimeout(undoTimer);
-  const held = inboxRun()?.undoable ?? null;
-  if (held === null) return;
-  undoTimer = setTimeout(() => {
-    if (inboxRun()?.undoable === held) change((run) => (run.undoable = null));
-  }, UNDO_MS);
-}
-
 /** Later: the item stays in the Inbox and the run goes on. */
 export function putOffInboxItem(on: InboxStepId): void {
   if (!sameStep(inboxRun()?.current ?? null, on)) return;
   change((run) => run.take('later', InboxCopy.later, null));
-  sent = null;
-  holdUndo();
 }
 
 export function skipInboxProject(project: string): void {
   change((run) => run.skip(project));
-  sent = null;
-  holdUndo();
 }
 
 /**
@@ -193,39 +187,98 @@ function answerEach(
   if (taken.length === 0) return;
   const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
-  const answers = taken.map(({ project, item, answerId }) => ({ machineId: project.machineId, item, answerId }));
-  sent = atOnce ? null : { name, answers };
+  const answers = taken.map(({ project: { machineId, projectId }, item, answerId }) => ({
+    machineId,
+    projectId,
+    item,
+    answerId,
+  }));
+  if (!atOnce) held.push({ name, answers, until: Date.now() + UNDO_MS });
   change((next) => {
     take(next, name);
-    if (atOnce) next.undoable = null;
+    if (atOnce) next.undoOver(name, false);
   });
-  holdUndo();
+  if (!atOnce) {
+    // It goes out now; what was seen can be marked unread again after that.
+    setTimeout(() => {
+      const restores = answers.every(({ machineId }) => inboxRestores(machineId).seen);
+      change((next) => next.undoOver(name, restores));
+    }, UNDO_MS);
+  }
   sending = true;
   for (const { project, item, command, answerId } of taken) {
     const reply = (command as { text?: unknown }).text;
     const words = typeof reply === 'string' ? { label, reply } : { label };
-    void sendInboxAnswer(project, item, command, words, answerId, atOnce ? 0 : UNDO_MS);
+    void sendInboxAnswer(project, item, command, words, answerId, atOnce ? 0 : UNDO_MS).then((went) => {
+      if (!went) change((next) => next.undoFailed(name));
+    });
   }
   sending = false;
   follow();
 }
 
+/** The run after its computers brought items back. */
+function broughtBack(): void {
+  change((run) => {
+    run.undoLanded();
+    run.sync(currentInbox());
+  });
+}
+
 /** Takes the last thing back, and brings the reader back to it. */
 export function undoInInboxRun(): void {
-  clearTimeout(undoTimer);
-  const last = sent;
-  sent = null;
   let name: string | null = null;
   change((run) => (name = run.undo()));
-  if (last === null || last.name !== name) return;
+  const last = held.find((one) => one.name === name);
+  if (last === undefined) return;
+  held = held.filter((one) => one !== last);
+  const waits = last.until > Date.now();
   void Promise.all(
-    last.answers.map(({ machineId, item, answerId }) => takeBackInboxAnswer(machineId, item, answerId)),
-  ).then(() =>
-    change((run) => {
-      run.undoLanded();
-      run.sync(currentInbox());
-    }),
-  );
+    last.answers.map(({ machineId, projectId, item, answerId }) =>
+      waits
+        ? takeBackInboxAnswer(machineId, item, answerId)
+        : restoreInboxItem({ machineId, projectId }, item, null),
+    ),
+  ).then(broughtBack);
+}
+
+/** Why a done item cannot be open again, or null where Restore makes it so. An answer or an approval has reached its agent. */
+export function whyNotRestored(run: InboxRun, entry: InboxRunEntry): string | null {
+  const can = inboxRestores(run.project(entry.project)?.machineId ?? '');
+  switch (entry.mark) {
+    case 'read':
+      return can.seen ? null : InboxCopy.staysClosed;
+    case 'snoozed':
+    case 'notNeeded':
+      return can.closed ? null : InboxCopy.staysClosed;
+    case 'approved':
+      return InboxCopy.staysApproved;
+    default:
+      return InboxCopy.staysAnswered;
+  }
+}
+
+/** Restore on a done item: it is open and counted again, on every device. */
+export function restoreInInboxRun(key: string): void {
+  const run = inboxRun();
+  const entry = run?.entry(key);
+  const project = entry === undefined ? undefined : run?.project(entry.project);
+  if (run === null || entry === undefined || project === undefined) return;
+  const { mark, item } = entry;
+  if (mark === null || whyNotRestored(run, entry) !== null) return;
+  let answerId: string | null = null;
+  held = held.flatMap((one) => {
+    const own = one.answers.find((sent) => inboxItemKey(sent.machineId, sent.item) === key);
+    if (own === undefined) return [one];
+    if (one.until > Date.now()) answerId = own.answerId;
+    const answers = one.answers.filter((sent) => sent !== own);
+    return answers.length === 0 ? [] : [{ ...one, answers }];
+  });
+  change((next) => next.restore(key));
+  void restoreInboxItem(project, item, answerId).then((went) => {
+    if (went) broughtBack();
+    else change((next) => next.restoreFailed(key, mark));
+  });
 }
 
 onPageSent(({ pageId, state }) => {

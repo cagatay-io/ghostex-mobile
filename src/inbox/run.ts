@@ -70,15 +70,30 @@ type Before = {
   only: InboxPart | null;
   below: boolean;
   back: boolean;
+  /** What was never on screen yet. */
+  fresh: readonly string[];
 };
 
+/**
+ * Something done in the run. The newest stays named under the item as long as the run is open.
+ *
+ * CDXC:Inbox 2026-12-26 DECISION: User (W1076), of the Undo that went away: "it should be always there. Shouldn't go
+ * away, basically, so I can undo". No countdown, and after an Undo the one before it is offered. What went out for good
+ * is only named.
+ */
 export type InboxRunUndo = {
   /** "Allow: Send the test order". */
   words: string;
   /** The host's name for what it sent, if it sent something. */
   sent: string | null;
+  mark: InboxMark | null;
+  /** It went out and cannot be taken back. */
+  over: boolean;
   before: Before;
 };
+
+/** Where the reader was before they opened a done item to look at it. */
+type LookedFrom = { phase: InboxRunPhase; current: InboxStepId | null; below: boolean; back: boolean };
 
 export type InboxTally = Record<InboxMark | 'skipped', number>;
 
@@ -105,7 +120,9 @@ export class InboxRun {
   projects: InboxRunProject[] = [];
   entries: InboxRunEntry[] = [];
   current: InboxStepId | null = null;
-  undoable: InboxRunUndo | null = null;
+  /** What was done, newest last. */
+  private done: InboxRunUndo[] = [];
+  private lookedFrom: LookedFrom | null = null;
   readonly kind: InboxRunKind;
   /** The one project it goes through, by key; null for all of them. */
   readonly within: string | null;
@@ -141,7 +158,8 @@ export class InboxRun {
     run.projects = [...this.projects];
     run.entries = this.entries.map((entry) => ({ ...entry }));
     run.current = this.current;
-    run.undoable = this.undoable;
+    run.done = this.done.map((one) => ({ ...one }));
+    run.lookedFrom = this.lookedFrom;
     run.fromList = this.fromList;
     run.off = new Set(this.off);
     run.only = this.only;
@@ -217,8 +235,10 @@ export class InboxRun {
       if (settles(entry.mark)) return true;
       entry.mark = null;
       entry.gone = true;
-      return current.includes(entry.key);
+      return current.includes(entry.key) || this.lookedFrom?.current?.item === entry.key;
     });
+    // The done one being looked at is open again: Restore, or an answer that did not go through.
+    if (this.lookedFrom !== null && this.step()?.entries.some(canOpen) === true) this.lookedFrom = null;
     for (const { key } of this.entries) this.known.add(key);
     this.projects = this.projects.filter((project) => this.entries.some((entry) => entry.project === project.key));
     // Everything was answered elsewhere before Start was pressed.
@@ -352,6 +372,72 @@ export class InboxRun {
     return this.step()?.entries.map((entry) => entry.key) ?? [];
   }
 
+  /** Whether the entry is done, so tapping its row shows it as it was. */
+  isDone(id: InboxStepId): boolean {
+    return this.entriesOf(id).some(({ mark }) => settles(mark));
+  }
+
+  /** Whether the item on screen is a done one that is only looked at. */
+  looking(): boolean {
+    return this.lookedFrom !== null;
+  }
+
+  /**
+   * Shows a done item again: it stays done, and the reader keeps their place.
+   *
+   * CDXC:Inbox 2026-12-26 DECISION: User (W1073), of the done rows: "I should see a button to restore them. And if I
+   * click on them, it doesn't restore, it just shows them". SEE-ALSO: packages/gx-core/src/inbox_run.rs in the main
+   * repo.
+   */
+  look(id: InboxStepId): void {
+    if (!this.isDone(id)) return;
+    this.lookedFrom ??= { phase: this.phase, current: this.current, below: this.below, back: this.back };
+    this.phase = 'item';
+    this.current = id;
+  }
+
+  /** Back from a done item to where the reader was. */
+  lookBack(): void {
+    const from = this.lookedFrom;
+    if (from === null) return;
+    this.lookedFrom = null;
+    this.phase = from.phase;
+    this.current = from.current;
+    this.below = from.below;
+    this.back = from.back;
+    if (this.phase === 'end') this.showNew();
+    this.forgetGone();
+  }
+
+  /** Makes a done item open again. The reader stays where they are, or on the item when they were looking at it. */
+  restore(key: string): void {
+    const entry = this.entry(key);
+    if (entry === undefined || entry.mark === null) return;
+    entry.returning = settles(entry.mark);
+    entry.mark = null;
+    if (this.current?.item === key) {
+      this.lookedFrom = null;
+      this.below = true;
+      this.back = false;
+    }
+    // Undo has nothing left to take back of it.
+    this.done = this.done.flatMap((one) => {
+      if (!one.before.marks.has(key)) return [one];
+      const marks = new Map(one.before.marks);
+      marks.delete(key);
+      return marks.size === 0 ? [] : [{ ...one, before: { ...one.before, marks } }];
+    });
+  }
+
+  /** The computer did not make it open again. */
+  restoreFailed(key: string, mark: InboxMark): void {
+    const entry = this.entry(key);
+    if (entry === undefined) return;
+    entry.returning = false;
+    entry.mark ??= mark;
+    if (this.current?.item === key) this.advance();
+  }
+
   /** What is on screen was answered, or taken back, somewhere else. */
   answeredElsewhere(): boolean {
     return this.step()?.entries.every((entry) => entry.gone) ?? false;
@@ -385,6 +471,7 @@ export class InboxRun {
     this.current = null;
     this.below = false;
     this.back = false;
+    this.lookedFrom = null;
   }
 
   /** Opens the item of a row, wherever it is, and goes on below it. */
@@ -398,6 +485,7 @@ export class InboxRun {
     }
     this.below = true;
     this.back = false;
+    this.lookedFrom = null;
     this.phase = 'item';
     this.current = id;
     this.forgetGone();
@@ -418,7 +506,8 @@ export class InboxRun {
   /** An item answered elsewhere leaves the list once the reader has moved on. */
   private forgetGone(): void {
     const on = this.currentKeys();
-    this.entries = this.entries.filter((entry) => !entry.gone || on.includes(entry.key));
+    const from = this.lookedFrom?.current?.item;
+    this.entries = this.entries.filter((entry) => !entry.gone || on.includes(entry.key) || entry.key === from);
   }
 
   private before(entries: readonly InboxRunEntry[]): Before {
@@ -430,7 +519,19 @@ export class InboxRun {
       only: this.only,
       below: this.below,
       back: this.back,
+      fresh: this.entries.filter(({ fresh }) => fresh).map(({ key }) => key),
     };
+  }
+
+  /** The newest thing done. */
+  get lastDone(): InboxRunUndo | null {
+    return this.done[this.done.length - 1] ?? null;
+  }
+
+  /** The newest thing done, when it can be taken back. */
+  get undoable(): InboxRunUndo | null {
+    const last = this.lastDone;
+    return last === null || last.over ? null : last;
   }
 
   /** The entries of what is on screen that a press on it is for. */
@@ -455,6 +556,7 @@ export class InboxRun {
 
   /** Clear all: everything left is seen at once, behind one Undo. */
   clear(label: string, sent: string | null): void {
+    this.lookBack();
     this.takeEach(this.clearable(), 'read', label, sent);
   }
 
@@ -464,7 +566,7 @@ export class InboxRun {
     const words = `${label}: ${taken.length === 1 ? only.item.title : `${taken.length} finished`}`;
     const before = this.before(taken);
     for (const entry of taken) entry.mark = mark;
-    this.undoable = { words, sent, before };
+    this.done.push({ words, sent, mark, over: false, before });
     this.advance();
   }
 
@@ -474,7 +576,7 @@ export class InboxRun {
     if (project === undefined) return;
     const before = this.before([]);
     this.off.add(key);
-    this.undoable = { words: `Skipped ${project.name}`, sent: null, before };
+    this.done.push({ words: `Skipped ${project.name}`, sent: null, mark: null, over: false, before });
     const here = this.step()?.entries.some((entry) => entry.project === key) ?? false;
     if (here || this.phase === 'end') this.advance();
   }
@@ -494,23 +596,39 @@ export class InboxRun {
   canSkip(): InboxRunProject | null {
     const step = this.step();
     const first = step?.entries[0];
-    if (step === null || first === undefined || step.urgent || this.answeredElsewhere()) return null;
+    if (step === null || first === undefined || step.urgent || this.looking() || this.answeredElsewhere()) return null;
     return this.projectsLeft().length > 1 ? (this.project(first.project) ?? null) : null;
   }
 
   /** A Live page was sent, or a change to it was asked for: it goes at once and has no Undo. */
   pageSent(pageId: string): void {
     const on = this.currentKeys();
-    let here = false;
+    const before = this.before([]);
+    let here: string | null = null;
     for (const entry of this.entries) {
       if (entry.item.page?.id !== pageId || !canOpen(entry)) continue;
-      here ||= on.includes(entry.key);
+      if (on.includes(entry.key)) here = entry.item.title;
       entry.mark = entry.part === 'finished' ? 'read' : 'answered';
       entry.leaving = true;
     }
-    if (!here) return;
-    this.undoable = null;
+    if (here === null) return;
+    this.noteSent(`Sent: ${here}`, before);
     this.advance();
+  }
+
+  /** Something that went at once, for good. */
+  private noteSent(words: string, before: Before): void {
+    this.done.push({ words, sent: null, mark: null, over: true, before });
+  }
+
+  /** What was sent as `sent` is past its Undo. Seen can still be taken back where the computer can mark it unread again. */
+  undoOver(sent: string, restores: boolean): void {
+    for (const one of this.done) if (one.sent === sent && !(restores && one.mark === 'read')) one.over = true;
+  }
+
+  /** `sent` did not go through: its item is open again and there is nothing to take back. */
+  undoFailed(sent: string): void {
+    this.done = this.done.filter((one) => one.sent !== sent);
   }
 
   /** A secret request was saved or declined: for good, so it has no Undo. */
@@ -519,11 +637,12 @@ export class InboxRun {
     // Later can have been pressed while it was on its way.
     if (entry === undefined || settles(entry.mark)) return;
     const here = this.currentKeys().includes(key);
+    const before = this.before([]);
     entry.mark = 'answered';
     entry.gone = false;
     entry.leaving = true;
     if (!here) return;
-    this.undoable = null;
+    this.noteSent(`Answered: ${entry.item.title}`, before);
     this.advance();
   }
 
@@ -536,12 +655,18 @@ export class InboxRun {
     }
   }
 
-  /** Takes the last thing back, and gives what the host has to take back with it. */
+  /**
+   * Takes the newest thing back, and gives what the host has to take back with it. The one before it is offered next;
+   * when that one is past taking back, nothing is.
+   */
   undo(): string | null {
     const undo = this.undoable;
     if (undo === null) return null;
-    this.undoable = null;
+    this.done.pop();
+    if (this.lastDone?.over === true) this.done = [];
+    this.lookBack();
     for (const entry of this.entries) {
+      entry.fresh ||= undo.before.fresh.includes(entry.key);
       const mark = undo.before.marks.get(entry.key);
       if (mark === undefined) continue;
       entry.mark = mark;

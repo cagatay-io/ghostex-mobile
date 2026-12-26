@@ -88,7 +88,7 @@ export function useRunMask(run: InboxRun): (text: string) => string {
     useMemo(
       () => [
         run.startTitle(),
-        run.undoable?.words ?? '',
+        run.lastDone?.words ?? '',
         ...run.projects.map((project) => project.name),
         ...run.entries.flatMap(({ item }) => [
           item.title,

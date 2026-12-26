@@ -2480,6 +2480,15 @@ export const InboxCopy = localized({
   sending: 'Sending…',
   undo: 'Undo',
   tooLate: 'Too late to undo',
+  /** On a done item of Catch up: it is open again. */
+  restore: 'Restore',
+  notRestored: 'Not restored',
+  /** Back from a done item to where the reader was. */
+  back: 'Back',
+  /** Why a done item has no Restore. */
+  staysApproved: 'You approved this. The agent was told, so it stays done.',
+  staysAnswered: 'You answered this. The answer was sent, so it stays done.',
+  staysClosed: 'This stays done here.',
   answerNotSent: 'Your answer was not sent',
   /** Why an answer was not sent, once its item is back with it. */
   notReached: 'The computer couldn’t be reached.',
