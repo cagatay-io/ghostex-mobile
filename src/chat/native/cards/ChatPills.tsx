@@ -33,7 +33,7 @@
  * The list now opens from the Resources pill (`chatPills`, right after the ? pill, with its own stack
  * glyph) and the ? pill only steps through the questions (`previousQuestion`); the user's words are on
  * gx-chat-core questions/open_questions.rs. Rows say how long ago (`questionAge.ts`) and offer a For
- * later / Back to open button (`laterAction`).
+ * later / Not for later button (`laterAction`).
  *
  * CDXC:SessionChat 2026-10-28 SEE-ALSO:
  * The ? pill shows only while a question is unanswered and not put off For later (`count`), and a tap
