@@ -146,7 +146,6 @@ export function pageMenuRows(
   const section = (label: string, rows: MenuRow[]): MenuRow[] =>
     rows.length > 0 ? [{ heading: true, label }, ...rows] : [];
   return [
-    ...section('Your answer', answer === null || id.length === 0 ? [] : [answerRow(id, answer)]),
     // It puts the page back on the list, so it stands over the headings rather than under "Off my list".
     ...(unread
       ? [
@@ -157,6 +156,7 @@ export function pageMenuRows(
           },
         ]
       : []),
+    ...section('Your answer', answer === null || id.length === 0 ? [] : [answerRow(id, answer)]),
     ...section('Off my list', [
       ...(snooze ? [snoozeRow(pageId)] : []),
       ...(dismiss
