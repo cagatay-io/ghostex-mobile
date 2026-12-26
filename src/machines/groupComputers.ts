@@ -20,7 +20,7 @@ import { create } from 'zustand';
 import { logAppEvent } from '../app/appLog';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import { isDemoMachine } from '../demo/identity';
-import { askMeshChange, readMesh } from '../security/meshRequests';
+import { askMeshChange, cancelMeshChange, readMesh, revealToMesh, type MeshRequest, type MeshView } from '../security/meshRequests';
 import { useComputerIconsStore } from './computerIcons';
 import { getDeviceApiToken, setPassphrase, setPublicKey, setSshKey, type MachineConnectionTarget } from './credentials';
 import { hasDeviceKey } from './deviceKey';
@@ -31,7 +31,8 @@ import { fallbackChoice, saveEasyConnectRoute } from './easyConnectRoute';
 import { groupEntries, saveGroupEntries, type GroupEntry } from './groupEntries';
 import { endOpenTry, goOn, restsUntil } from './groupTry';
 import { runMachineWrites } from './machineWrites';
-import { cardSshKey, phoneCard, phoneCardPin } from './phoneCard';
+import { newPhoneAsk, phoneAskPin, type PhoneAsk } from './phoneAsk';
+import { cardSshKey, phoneCard } from './phoneCard';
 import { onPhonePaired } from './phonePaired';
 import { removeComputerFromPhone } from './removeComputer';
 import { sshPairingRunning, startSshPairing } from './sshPairing';
@@ -42,8 +43,11 @@ const CAPABILITY = 'computerPhones';
 const RPC_TIMEOUT_MS = 15_000;
 /** While a click or another computer is waited for. */
 const SOON_MS = 4_000;
+/** While the PIN isn't there yet. */
+const PIN_MS = 1_000;
 /** An ask waits ten minutes for its Approve. */
 const SOON_TIMES = 160;
+const ASK_TIMES = 600;
 const AGAIN_MS = 5 * 60 * 1000;
 /** For so long after a pairing a computer may still say what was before it. */
 const JUST_PAIRED_MS = 2 * 60 * 1000;
@@ -87,8 +91,11 @@ export type GroupView = {
  */
 export type GroupPlace = 'saved' | 'removed' | 'soon' | 'needsClick' | 'pick' | 'noSsh' | 'noWay';
 
-/** This phone's ask at `machineId`, until somebody answers it. */
-export type GroupAsk = { machineId: string; pin: string; since: number };
+/**
+ * This phone's ask at `machineId`, until somebody answers it. The PIN is there once an app on one of the computers took
+ * it; `app` is that computer's name.
+ */
+export type GroupAsk = { machineId: string; pin: string | null; app: string; since: number };
 
 type GroupState = {
   views: Record<string, GroupView>;
@@ -403,10 +410,13 @@ function again(machineId: string, left = (timers.get(machineId)?.left ?? SOON_TI
     const machine = saved(machineId);
     if (machine === undefined) return stopTimer(machineId);
     void (async () => {
-      if (useGroupComputers.getState().ask?.machineId === machineId) await stillWaits(machine);
+      const asks = useGroupComputers.getState().ask?.machineId === machineId;
+      if (asks) await stillWaits(machine);
+      // Nothing else changes before somebody could compare the PIN.
+      if (asks && waitsForPin(machineId)) return again(machineId);
       if ((await checkGroup(machine)) === null) again(machineId);
     })();
-  }, SOON_MS);
+  }, waitsForPin(machineId) ? PIN_MS : SOON_MS);
   timers.set(machineId, { timer, left });
 }
 
@@ -415,18 +425,63 @@ function stopTimer(machineId: string): void {
   timers.delete(machineId);
 }
 
+function waitsForPin(machineId: string): boolean {
+  const { ask } = useGroupComputers.getState();
+  return ask?.machineId === machineId && ask.pin === null;
+}
+
 function endAsk(machineId: string): void {
+  myAsks.delete(machineId);
   if (useGroupComputers.getState().ask?.machineId === machineId) useGroupComputers.setState({ ask: null });
 }
 
 /** Puts the ask away once it was declined, cancelled or over. */
 async function stillWaits(machine: MachineConnectionTarget): Promise<void> {
+  const mine = myAsks.get(machine.id);
   const mesh = await readMesh(machine).catch(() => null);
-  if (mesh === null) return;
+  // Another ask took its place meanwhile.
+  if (mesh === null || myAsks.get(machine.id) !== mine) return;
   const { request } = mesh;
   if (request?.change !== 'phone' || request.status !== 'waiting') {
     if (request?.status !== 'approved') endAsk(machine.id);
+    return;
   }
+  await showPin(machine, request);
+}
+
+/** This phone's side of the PIN, by computer: kept in memory only, so an ask from before a restart is asked again. */
+const myAsks = new Map<string, { id: string; ask: PhoneAsk }>();
+
+/** Shows the PIN once an app gave its value, and says this phone's then. Only the first value counts. */
+async function showPin(machine: MachineConnectionTarget, { id, check }: MeshRequest): Promise<void> {
+  const mine = myAsks.get(machine.id);
+  if (mine?.id !== id || check === null) return;
+  const { ask } = useGroupComputers.getState();
+  if (ask?.machineId !== machine.id || ask.pin !== null) return;
+  const pin = phoneAskPin(mine.ask, check.random);
+  useGroupComputers.setState({ ask: { ...ask, pin, app: check.app } });
+  for (let left = 5; left > 0; left--) {
+    if (left < 5) await new Promise((done) => setTimeout(done, PIN_MS));
+    const told = await revealToMesh(machine, id, mine.ask.random).then(
+      () => true,
+      () => false,
+    );
+    if (told) return;
+  }
+  // The app can't show the PIN then.
+  await cancelMeshChange(machine, id).catch(() => undefined);
+  if (myAsks.get(machine.id) === mine) endAsk(machine.id);
+}
+
+/**
+ * Ends the ask of this phone that `machine` still holds from before the app was closed: this phone has no PIN for it any
+ * more. Returns the view without it.
+ */
+export async function dropLostAsk(machine: MachineConnectionTarget, mesh: MeshView): Promise<MeshView> {
+  const { request } = mesh;
+  if (request?.change !== 'phone' || request.status !== 'waiting' || asking.has(machine.id)) return mesh;
+  if (myAsks.get(machine.id)?.id === request.id) return mesh;
+  return cancelMeshChange(machine, request.id).catch(() => mesh);
 }
 
 const asking = new Map<string, Promise<void>>();
@@ -452,12 +507,17 @@ async function askNow(machine: MachineConnectionTarget): Promise<void> {
   if (view === null || (view.state !== 'ask' && view.state !== 'out')) return;
   const mesh = await readMesh(machine);
   if (mesh.meshVersion === null) return;
-  if (mesh.request?.change !== 'phone' || mesh.request.status !== 'waiting') {
-    await askMeshChange(machine, mesh.meshVersion, { change: 'phone' });
+  const { request } = mesh;
+  if (request?.change === 'phone' && request.status === 'waiting') {
+    if (myAsks.get(machine.id)?.id === request.id && useGroupComputers.getState().ask?.machineId === machine.id) return;
+    await cancelMeshChange(machine, request.id);
   }
-  const pin = phoneCardPin(await phoneCard());
-  useGroupComputers.setState({ ask: { machineId: machine.id, pin, since: Date.now() } });
-  again(machine.id, SOON_TIMES);
+  const ask = await newPhoneAsk(await phoneCard());
+  const asked = await askMeshChange(machine, mesh.meshVersion, { change: 'phone', commit: ask.commit });
+  if (asked.request === null) return;
+  myAsks.set(machine.id, { id: asked.request.id, ask });
+  useGroupComputers.setState({ ask: { machineId: machine.id, pin: null, app: '', since: Date.now() } });
+  again(machine.id, ASK_TIMES);
 }
 
 /** The person's answer to the offer; "Not now" is kept, and the button on its page stays. */

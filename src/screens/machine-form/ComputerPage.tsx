@@ -45,7 +45,7 @@ import {
   useEasyConnectOn,
   useMachineRoutes,
 } from '../../machines/easyConnectRoute';
-import { checkGroup, useGroupComputers } from '../../machines/groupComputers';
+import { dropLostAsk, checkGroup, useGroupComputers } from '../../machines/groupComputers';
 import { refreshMachineTools, useMachineToolsStore } from '../../machines/machineTools';
 import { agentCliRow, toolRow } from '../../machines/machineToolsView';
 import { removeComputerFromPhone } from '../../machines/removeComputer';
@@ -289,6 +289,7 @@ function ComputerPageBody({
     let live = true;
     void checkGroup(machine);
     readMesh(machine)
+      .then((view) => dropLostAsk(machine, view))
       .then((view) => {
         if (live) setMesh(view);
       })
