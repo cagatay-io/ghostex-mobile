@@ -300,4 +300,5 @@ onPageSent(({ pageId, state }) => {
   if (inboxRun() === null) return;
   if (state === 'onItsWay') change((run) => run.pageSent(pageId));
   else if (state === 'notSent') change((run) => run.pageNotSent(pageId));
+  else if (state === 'unchanged') change((run) => run.pageUnchanged(pageId));
 });

@@ -617,6 +617,12 @@ export class InboxRun {
     this.advance();
   }
 
+  /** The page was sent as it was before, so nothing went out: its "Sent" goes. */
+  pageUnchanged(pageId: string): void {
+    const ofPage = (key: string) => this.entry(key)?.item.page?.id === pageId;
+    this.done = this.done.filter((one) => !(one.over && [...one.before.marks.keys()].some(ofPage)));
+  }
+
   /** Something that went at once, for good. */
   private noteSent(words: string, before: Before): void {
     this.done.push({ words, sent: null, mark: null, over: true, before });
