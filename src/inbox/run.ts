@@ -118,6 +118,8 @@ export class InboxRun {
   private below = false;
   /** It is through with what was below, and back at what came in above. */
   private back = false;
+  /** Every item it ever had, by key: one that comes back is not new. */
+  private known = new Set<string>();
 
   constructor(kind: InboxRunKind = 'main', within: string | null = null) {
     this.kind = kind;
@@ -145,6 +147,7 @@ export class InboxRun {
     run.only = this.only;
     run.below = this.below;
     run.back = this.back;
+    run.known = new Set(this.known);
     return run;
   }
 
@@ -192,7 +195,7 @@ export class InboxRun {
             urgent: item.urgent,
             mark: null,
             gone: false,
-            fresh: going,
+            fresh: going && !this.known.has(id),
             leaving: false,
             returning: false,
           });
@@ -208,12 +211,15 @@ export class InboxRun {
     // The sections keep this order, so what just came stands first in its own.
     this.entries = [...came, ...this.entries].filter((entry) => {
       if (listed.has(entry.key) || entry.returning) return true;
+      // Its computer is out of reach for now, which says nothing about the item.
+      if (!list.machines.includes(this.project(entry.project)?.machineId ?? '')) return true;
       entry.leaving = false;
       if (settles(entry.mark)) return true;
       entry.mark = null;
       entry.gone = true;
       return current.includes(entry.key);
     });
+    for (const { key } of this.entries) this.known.add(key);
     this.projects = this.projects.filter((project) => this.entries.some((entry) => entry.project === project.key));
     // Everything was answered elsewhere before Start was pressed.
     if (this.phase === 'start' && this.entries.length === 0) this.phase = 'end';
