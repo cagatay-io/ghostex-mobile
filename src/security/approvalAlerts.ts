@@ -26,7 +26,7 @@
  */
 import { create } from 'zustand';
 
-import { MESH_CHANGE, type ApprovalRequest } from './approvalPayload';
+import { AUTOPILOT_HELD_STEP, MESH_CHANGE, type ApprovalRequest } from './approvalPayload';
 
 /** `shownAtMs`: when this phone added the card (its own clock), which a catch-up read compares with its own start. */
 export type ApprovalAlert = { machineId: string; request: ApprovalRequest; shownAtMs?: number };
@@ -40,6 +40,8 @@ function isRequest(value: unknown): value is ApprovalRequest {
   const request = value as Partial<ApprovalRequest>;
   // Only a computer answers those.
   if (request.action === MESH_CHANGE) return false;
+  // Nothing waits for the answer: it stands first in the Inbox instead.
+  if (request.action === AUTOPILOT_HELD_STEP) return false;
   return typeof request.id === 'string' && typeof request.action === 'string' && typeof request.summary === 'string';
 }
 

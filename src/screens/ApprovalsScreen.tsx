@@ -18,7 +18,7 @@ import PairingCode from '../components/security/PairingCode';
 import { ApprovalsCopy } from '../copy';
 import { machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
-import { askerNames, type ApprovalRequest } from '../security/approvalPayload';
+import { askerNames, shownPin, type ApprovalRequest } from '../security/approvalPayload';
 import { approveRequest, denyRequest, listApprovals } from '../security/approvals';
 import { hasApproverKey } from '../security/approverKey';
 import { plainAsk } from '../security/plainAsk';
@@ -150,7 +150,7 @@ export default function ApprovalsScreen({ navigation, route }: Props) {
           // The question the computer's own card asks (`security/plainAsk.ts`); a request it
           // doesn't know keeps gxserver's sentence, who asked and its words.
           const ask = plainAsk(request, computer);
-          const pin = ask?.pin ?? (typeof request.pin === 'string' ? request.pin : undefined);
+          const pin = ask?.pin ?? shownPin(request);
           const words = ask !== null ? ask.words : (pairingWords(request.detail) ?? []);
           return (
           <View key={request.id} style={styles.card}>
