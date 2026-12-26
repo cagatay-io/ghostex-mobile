@@ -50,6 +50,8 @@ export type SubmitMode = 'send' | 'sendNow' | 'queue' | 'compact' | 'handoff' | 
 export type SubmitOptions = {
   /** Skip the Ask-on-Enter compact-before-sending hold (used by the card's "Send now" button). */
   bypassCompactPrompt?: boolean;
+  /** The first message of a chat that just moved to another project: where it starts there (`draftWhere.ts`). */
+  worktree?: { mode?: string };
 };
 
 export type ComposerModelState = {
@@ -379,6 +381,7 @@ export class ComposerModel {
       // This chat box draws the line a waiting `/clear` shows (`native/composer/ClearArmedLine.tsx`).
       ...(mode === 'send' ? { clearArm: true } : {}),
       ...(sendNow ? { sendNow } : {}),
+      ...(options?.worktree ? { worktree: options.worktree } : {}),
       ...(interrupt ? { interrupt } : {}),
       ...(uploading ? { caret: firstAt ?? utf16Caret(sent, this.state.selection.end) } : {}),
     } as UserAction;

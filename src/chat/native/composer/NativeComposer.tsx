@@ -99,6 +99,7 @@ import {
   takeCarryCoordinatorDraft,
   type PendingDraftTarget,
 } from './draftProjectChoices';
+import { carriedWhere, draftWhere, wherePart, type DraftWhere } from './draftWhere';
 import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
 import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
 import { attachSessionKey } from '../../../terminal/sessions';
@@ -394,7 +395,11 @@ export function NativeComposer({
     currentBranch: string | null;
     /** The target is a worktree: its own name (the computer's `worktreeName`), for the where part. */
     worktreeName: string | null;
+    /** What that project starts a new chat in, or null when it has no Git to make a worktree with. */
+    where: DraftWhere | null;
   } | null>(null);
+  /** Where the chat starts in `pendingTarget`, once picked. */
+  const [pendingWhere, setPendingWhere] = useState<DraftWhere | null>(null);
   const [pendingMoveInFlight, setPendingMoveInFlight] = useState(false);
   const pendingTrayGen = useRef(0);
   const rememberedProject = useRef<PendingDraftTarget | null>(null);
@@ -411,6 +416,7 @@ export function NativeComposer({
       setDraftCoordinatorMode(takeCarryCoordinatorDraft());
       setPendingTarget(null);
       setPendingTrayAnswer(null);
+      setPendingWhere(null);
       setPendingMoveInFlight(false);
       pendingTrayGen.current += 1;
     }
@@ -438,8 +444,12 @@ export function NativeComposer({
       pendingTrayGen.current += 1;
       const gen = pendingTrayGen.current;
       setPendingTrayAnswer(null);
+      const tray = document?.worktreeTray ?? null;
+      const where = carriedWhere(pendingTarget !== null, pendingWhere, tray);
+      setPendingWhere(where);
       if (target.machineId === from.id && target.projectId === projectId) {
         setPendingTarget(null);
+        if (where !== null && tray?.mode !== where) dispatch({ type: 'setDraftWorktree', mode: where });
         return;
       }
       setPendingTarget(target);
@@ -468,13 +478,21 @@ export function NativeComposer({
               projectId: target.projectId,
               currentBranch: branch.length > 0 ? branch : null,
               worktreeName: worktreeName.length > 0 ? worktreeName : null,
+              where:
+                payload.available === true ? (draftWhere(obj(payload.remembered)?.mode) ?? 'folder') : null,
             });
           })
           .catch(() => undefined);
       }
     },
-    [chat.machine, pendingMoveInFlight, projectId, sessionId],
+    [chat.machine, dispatch, document?.worktreeTray, pendingMoveInFlight, pendingTarget, pendingWhere, projectId, sessionId],
   );
+  /** The where part for the project aimed at: what was picked, else what that project starts in. */
+  const targetTray =
+    pendingTarget !== null && !pendingTarget.isMainHub && pendingTrayAnswer?.projectId === pendingTarget.projectId
+      ? pendingTrayAnswer
+      : null;
+  const targetWhere = pendingTarget === null || pendingTarget.isMainHub ? null : (pendingWhere ?? targetTray?.where ?? null);
   const toggleNoProject = (): void => {
     if (pendingMoveInFlight) return;
     const from = chat.machine;
@@ -910,6 +928,12 @@ export function NativeComposer({
       if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
       const type = str(command, 'type');
       switch (type) {
+        case 'setDraftWorktree': {
+          const where = pendingTarget === null ? null : draftWhere(command.mode);
+          if (where === null) dispatch(command as UserAction);
+          else setPendingWhere(where);
+          return false;
+        }
         case 'pickAttachments': {
           pendingPick.current = str(command, 'source') as AttachSource;
           return false;
@@ -979,7 +1003,7 @@ export function NativeComposer({
           return false;
       }
     },
-    [chat, dispatch, holdSend, host, input, model, openAttach, performComposerAction, serves],
+    [chat, dispatch, holdSend, host, input, model, openAttach, pendingTarget, performComposerAction, serves],
   );
 
   /** A quote pill held in the chat box: Go to message and Expand text (core `composer/quote_pills.rs`). */
@@ -1252,6 +1276,9 @@ export function NativeComposer({
         const selectedOptions = obj(document?.selectedOptions);
         const agentModel = str(obj(selectedOptions?.model), 'value').trim() || null;
         const agentEffort = str(obj(selectedOptions?.effort), 'value').trim() || null;
+        // Only a place other than the folder is asked for: that project may remember another of its own.
+        const mode = pendingWhere ?? (targetWhere === 'newWorktree' ? targetWhere : null);
+        const worktree = mode === null || pendingTarget.isMainHub ? {} : { mode };
         if (!input.holdText()) return false;
         setPendingMoveInFlight(true);
         if (startingCoordinator) setDraftCoordinatorMode(false);
@@ -1272,9 +1299,10 @@ export function NativeComposer({
             });
             setPendingTarget(null);
             setPendingTrayAnswer(null);
+            setPendingWhere(null);
             setPendingMoveInFlight(false);
             const targetInput = committed.host?.composerInput ?? input;
-            await targetInput.submitHeld(fullPrompt, requested, options);
+            await targetInput.submitHeld(fullPrompt, requested, { ...options, worktree });
           } catch (error: unknown) {
             input.letGo();
             setPendingMoveInFlight(false);
@@ -1335,8 +1363,10 @@ export function NativeComposer({
       onHostAction,
       pendingMoveInFlight,
       pendingTarget,
+      pendingWhere,
       projectId,
       sessionId,
+      targetWhere,
     ],
   );
 
@@ -1697,19 +1727,17 @@ export function NativeComposer({
                       busy: pendingMoveInFlight,
                       status: null,
                       where:
-                        !pendingTarget.isMainHub &&
-                        pendingTrayAnswer?.projectId === pendingTarget.projectId &&
-                        pendingTrayAnswer.worktreeName !== null
-                          ? { label: pendingTrayAnswer.worktreeName, glyph: 'stack', menu: [] }
-                          : null,
+                        targetTray !== null && targetTray.worktreeName !== null && targetWhere !== 'newWorktree'
+                          ? { ...wherePart('folder'), label: targetTray.worktreeName, glyph: 'stack' }
+                          : targetWhere !== null
+                            ? wherePart(targetWhere)
+                            : null,
                       detail:
-                        !pendingTarget.isMainHub &&
-                        pendingTrayAnswer?.projectId === pendingTarget.projectId &&
-                        pendingTrayAnswer.currentBranch !== null
+                        targetTray !== null && targetTray.currentBranch !== null && targetWhere !== 'newWorktree'
                           ? {
                               kind: 'branch',
                               glyph: 'git-branch',
-                              label: pendingTrayAnswer.currentBranch,
+                              label: targetTray.currentBranch,
                               menu: null,
                               placeholder: false,
                             }
