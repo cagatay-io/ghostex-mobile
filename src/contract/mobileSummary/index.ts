@@ -8,7 +8,7 @@
  */
 
 export type { MobileSummaryWireRoot, MobileSummaryWireSession } from './wire';
-export { EMPTY_CUSTOM_SESSION_TAGS, EMPTY_SIDEBAR_SPACES, isChosenIcon } from './model';
+export { EMPTY_CUSTOM_SESSION_TAGS, EMPTY_SIDEBAR_SPACES, isChosenIcon, NO_PROJECT_ICON } from './model';
 export type {
   GhostexAgentLauncher,
   GhostexCustomSessionTag,
@@ -34,7 +34,13 @@ export type {
   GhostexWorkspaces,
   QuickActionScope,
 } from './model';
-export { NO_SUMMARY_CAPABILITIES, hasQuestion, isCoordinatorWorker, visibleSessions } from './session';
+export {
+  NO_SUMMARY_CAPABILITIES,
+  hasQuestion,
+  isCoordinatorWorker,
+  isLeftOutOfSearch,
+  visibleSessions,
+} from './session';
 export type {
   GhostexAttentionKind,
   GhostexMobileSummary,

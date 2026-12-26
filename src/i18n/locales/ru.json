@@ -4027,5 +4027,9 @@
  "{agent}'s service had a problem. Ghostex tried again once.": "В сервисе {agent} произошёл сбой. Ghostex повторил попытку один раз.",
  "{agent}'s service had a problem. Ghostex tried again {count} times.": "В сервисе {agent} произошёл сбой. Повторных попыток Ghostex: {count}.",
  "{agent} couldn't answer. Ghostex tried again once.": "Не удалось получить ответ от {agent}. Ghostex повторил попытку один раз.",
- "{agent} couldn't answer. Ghostex tried again {count} times.": "Не удалось получить ответ от {agent}. Повторных попыток Ghostex: {count}."
+ "{agent} couldn't answer. Ghostex tried again {count} times.": "Не удалось получить ответ от {agent}. Повторных попыток Ghostex: {count}.",
+ "Save time": "Экономия времени",
+ "Risk": "Риск",
+ "Save usage": "Экономия лимита",
+ "Do it": "Сделать"
 }

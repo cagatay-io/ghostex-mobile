@@ -31,7 +31,7 @@ import { Glyph } from '../../chat/native/cards/icons';
 import { askColor, tint } from '../../chat/native/cards/askCard';
 import { isShellTool, toneLook } from '../../chat/native/cards/ToneCard';
 import { ApprovalCommandBox } from '../../chat/native/cards/ApprovalText';
-import { ChevronRightGlyph } from '../../components/sessions/icons';
+import { ChevronRightGlyph, CoordinatorGlyph } from '../../components/sessions/icons';
 import { STATUS_DOT_SIZE, useSidebarInk } from '../../components/sessions/rows';
 import { OverlappedDots } from '../../components/sessions/StatusDotStack';
 import {
@@ -241,7 +241,11 @@ export default function TriageCard({
             onPress={onOpen}
             style={({ pressed }) => [styles.head, pressed ? { backgroundColor: appearance.cardActive } : null]}
           >
-            <Icon size={18} color={agentIconColor(iconId, ink.light, ink.text)} />
+            {session.isCoordinator && !session.isChief ? (
+              <CoordinatorGlyph size={18} color={ink.text} />
+            ) : (
+              <Icon size={18} color={agentIconColor(iconId, ink.light, ink.text)} />
+            )}
             <View style={styles.name}>
               <Text style={[styles.title, { color: appearance.foreground }]} numberOfLines={1}>
                 {shownTitle}
