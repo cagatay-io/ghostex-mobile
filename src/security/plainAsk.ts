@@ -11,7 +11,7 @@
  * this reads them. A request it doesn't know shows as gxserver wrote it.
  */
 import { PairingCodeCopy } from '../copy';
-import type { ApprovalRequest } from './approvalPayload';
+import { shownPin, type ApprovalRequest } from './approvalPayload';
 
 /** How gxserver ends a server link's summary (`SERVER_LINK_SUMMARY_TAIL` in plain_ask.rs). */
 export const SERVER_LINK_SUMMARY_TAIL = '" link its agents with this computer through Easy Connect';
@@ -30,10 +30,9 @@ export type PlainAsk = {
 /** `request` as one plain question, for the computer it waits on, named `computer`. */
 export function plainAsk(request: ApprovalRequest, computer: string): PlainAsk | null {
   const summary = request.summary.trim();
-  const pin =
-    typeof request.pin === 'string' && /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/.test(request.pin.trim().toUpperCase())
-      ? request.pin.trim().toUpperCase()
-      : undefined;
+  const shown = shownPin(request);
+  // Six characters, or the four of a Ghostex from before those.
+  const pin = shown !== undefined && /^(?:[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{2}){2,3}$/.test(shown) ? shown : undefined;
   switch (request.action) {
     case 'pairingApproveDevice': {
       const name = quotedName(summary);
