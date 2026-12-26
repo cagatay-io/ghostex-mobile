@@ -275,6 +275,7 @@ function PageCardBody({
       />
     ) : null;
   if (resolved) {
+    const answeredAt = answered ? flags.pageAnsweredAt[pageId] : undefined;
     const label = answered ? (seenOnly ? 'Seen' : 'Answered') : withdrawn?.label;
     const color = answered || label === 'Seen' ? good : theme.muted;
     const shared = canShare && sharedPages.has(pageId);
@@ -285,7 +286,7 @@ function PageCardBody({
       >
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={[`Open page ${title}`, label, starred && 'Starred', shared && 'Shared']
+          accessibilityLabel={[`Open page ${title}`, label, answeredAt?.title, starred && 'Starred', shared && 'Shared']
             .filter(Boolean)
             .join(', ')}
           accessibilityHint={withdrawn?.hint}
@@ -310,6 +311,11 @@ function PageCardBody({
           {menu}
           {starred ? <ComposerGlyph name="star-filled" size={12} color={STAR_YELLOW} /> : null}
           {shared ? <Glyph name="world" size={12} color={good} /> : null}
+          {answeredAt !== undefined ? (
+            <Text numberOfLines={1} style={[styles.answeredAt, { color: theme.muted }]}>
+              {answeredAt.label}
+            </Text>
+          ) : null}
           <View style={[styles.answered, { backgroundColor: `${color}24` }]}>
             <Text numberOfLines={1} style={[styles.answeredText, { color }]}>
               {label}
@@ -548,6 +554,8 @@ const styles = chatTextSheet({
     paddingVertical: 2,
     borderRadius: 999,
   },
+  /** When it was answered, left of the chip (desktop `page_card.rs`). */
+  answeredAt: { fontSize: 11, flexShrink: 0 },
   answeredText: { fontSize: 11, fontWeight: '600' },
   open: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 11, borderRadius: 8 },
   openText: { fontSize: 12.5, fontWeight: '600' },
