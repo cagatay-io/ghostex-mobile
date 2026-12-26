@@ -2322,7 +2322,7 @@ export const PageAnswersCopy = localized({
     t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
   unchangedTitle: 'Nothing changed',
   unchanged: (page: string) =>
-    t('“{page}” has the same answers as before, so nothing was sent.').replace('{page}', () => page),
+    t('Nothing was sent. “{page}” has the same answers as before.').replace('{page}', () => page),
   /** Why the words of a change request are back in the page’s box. */
   youCancelled: 'You cancelled it.',
 } as const);
