@@ -23,7 +23,7 @@ import { SetupButton, StatusDot } from '../../components/onboarding/SetupPrimiti
 import { ApprovalsCopy, RemoteScreenCopy, SshPairingCopy } from '../../copy';
 import { ComputerPageRowsCopy } from '../../copy/computerPage';
 import { ComputerPageCopy, EditMachineCopy } from '../../copy/machines';
-import { MeshCopy } from '../../copy/mesh';
+import { MeshCopy, PhoneOnAllCopy } from '../../copy/mesh';
 import DemoMachineForm from '../../demo/DemoMachineForm';
 import { isDemoMachine } from '../../demo/identity';
 import { useInventoryStore } from '../../inventory/store';
@@ -45,6 +45,7 @@ import {
   useEasyConnectOn,
   useMachineRoutes,
 } from '../../machines/easyConnectRoute';
+import { checkGroup, useGroupComputers } from '../../machines/groupComputers';
 import { refreshMachineTools, useMachineToolsStore } from '../../machines/machineTools';
 import { agentCliRow, toolRow } from '../../machines/machineToolsView';
 import { removeComputerFromPhone } from '../../machines/removeComputer';
@@ -210,6 +211,7 @@ function ComputerPageBody({
   const [neverStopError, setNeverStopError] = useState<string | null>(null);
   const [neverStopConfirm, setNeverStopConfirm] = useState(false);
   const [mesh, setMesh] = useState<MeshView | null>(null);
+  const group = useGroupComputers((state) => state.views[machine.id]?.state);
   const name = machineCardTitle(machine);
   const linkable = useMachinesStore((state) => linkableComputers(state.machines, machine).length);
 
@@ -285,6 +287,7 @@ function ComputerPageBody({
   useEffect(() => {
     if (!reachable || !isFocused) return;
     let live = true;
+    void checkGroup(machine);
     readMesh(machine)
       .then((view) => {
         if (live) setMesh(view);
@@ -415,7 +418,17 @@ function ComputerPageBody({
       detail: easyConnect ? copy.rows.advancedEasyConnect : copy.rows.advancedTailscale,
       onPress: () => navigation.navigate('MachineSection', { machineId: machine.id, section: 'advanced' }),
     },
-    ...(mesh !== null && mesh.meshVersion !== null
+    ...(group === 'unpaired'
+      ? [
+          {
+            key: 'mesh',
+            label: MeshCopy.title,
+            detail: PhoneOnAllCopy.onlyThis(name),
+            onPress: () => navigation.navigate('Mesh', { machineId: machine.id }),
+          },
+        ]
+      : []),
+    ...(group !== 'unpaired' && mesh !== null && mesh.meshVersion !== null
       ? [
           {
             key: 'mesh',

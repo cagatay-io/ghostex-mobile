@@ -153,6 +153,17 @@ export const ScanCopy = localized({
   },
 } as const);
 
+/** Under a pairing PIN, and why words show instead while one of the two is older (`PairingCode.tsx`). */
+export const PairingCodeCopy = localized({
+  hidden: 'PIN hidden in Broadcast mode',
+  older: 'One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.',
+  olderThere: (computer: string) =>
+    t('{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.').replace(
+      '{name}',
+      () => computer,
+    ),
+});
+
 /**
  * After a code is scanned: the screen that waits for Approve on the computer, and the screen a failed pairing
  * stays on until the person acts. Each failure names what really happened, in the computer's own words for the
@@ -162,7 +173,8 @@ export const PairingCopy = localized({
   checkTitle: 'Check your computer',
   checkPinLede: (computer: string) =>
     `${computer} shows a 4-character PIN. If it matches this one, click Approve there.`,
-  checkLede: (computer: string) => `${computer} shows three words. If they are the same as these, click Approve there.`,
+  checkLede: (computer: string) =>
+    `${computer} shows words. If they are the same as these, click Approve there. ${PairingCodeCopy.olderThere(computer)}`,
   waiting: 'Waiting for Approve on the computer…',
   minutesLeft: (minutes: number) => (minutes <= 1 ? 'Less than a minute left' : `${minutes} minutes left`),
   showsNothing: 'The computer shows nothing',
@@ -2320,6 +2332,9 @@ export const PageAnswersCopy = localized({
   alreadySentTitle: 'Already sent',
   alreadySent: (computer: string) =>
     t('It reached {computer} before you cancelled.').replace('{computer}', () => computer),
+  unchangedTitle: 'Nothing changed',
+  unchanged: (page: string) =>
+    t('Nothing was sent. “{page}” has the same answers as before.').replace('{page}', () => page),
   /** Why the words of a change request are back in the page’s box. */
   youCancelled: 'You cancelled it.',
 } as const);
@@ -2480,6 +2495,8 @@ export const InboxCopy = localized({
   /** Before a reviewed item's title while it can be taken back. */
   approved: 'Approved',
   recommended: 'Recommended',
+  /** At the end of a text that goes on below. */
+  more: 'More',
   bringBack: 'Bring back',
   sending: 'Sending…',
   undo: 'Undo',
@@ -2487,6 +2504,22 @@ export const InboxCopy = localized({
   /** On a done item of Catch up: it is open again. */
   restore: 'Restore',
   notRestored: 'Not restored',
+  /** On an answered page: it is open again with the answers still filled in, and its agent is told nothing. */
+  takeBack: 'Take back answer',
+  putBack: 'Put answer back',
+  takenBack: 'Answer taken back',
+  takenBackWords: 'The agent wasn’t told.',
+  notTakenBack: 'Answer not taken back',
+  notPutBack: 'Answer not put back',
+  /** On a done page that can be taken back. */
+  answeredPage: 'You answered this. Take your answer back to change it.',
+  updateThatComputer: 'Update Ghostex on that computer first.',
+  pageStarNotSaved: 'The page’s star was not changed',
+  pageNotExported: 'Page not exported',
+  pageExported: 'Page exported',
+  answersImported: 'Answers imported',
+  answersImportedWords: 'The agent has them now.',
+  answersNotImported: 'Answers not imported',
   /** Back from a done item to where the reader was. */
   back: 'Back',
   /** Why a done item has no Restore. */
@@ -2850,7 +2883,7 @@ export const LicencesCopy = localized({
  */
 /**
  * GitHub #495, 11.1.0: pairing this phone with a computer it signs in to over SSH (Tailscale, the
- * local network), with three matching words (`machines/sshPairing.ts`).
+ * local network), with a PIN both show (`machines/sshPairing.ts`).
  */
 /*
 CDXC:RemotePairing 2026-11-09 WHY:

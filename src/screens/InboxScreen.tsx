@@ -37,7 +37,9 @@ import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../
 import { InboxCopy } from '../copy';
 import { BellOffGlyph } from '../notifications/icons';
 import { inboxMark } from '../inbox/mark';
-import { inboxMenu, menuAnswer } from '../inbox/menu';
+import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
+import { runPageAction } from '../inbox/pageActions';
+import { supportsShareLinks } from '../sharing/api';
 import { openInboxChat, openInboxItem } from '../inbox/open';
 import {
   canClearFinished,
@@ -95,6 +97,16 @@ type Entry =
   | { type: 'snoozed'; key: string; project: InboxProject; item: InboxSnoozed }
   | { type: 'muted'; key: string; project: InboxProject }
   | { type: 'line'; key: string };
+
+/** The rows of a page's own menu that this list runs itself. */
+const PAGE_ICONS: Partial<Record<string, GlyphName>> = {
+  takeBack: 'arrow-back-up',
+  putBack: 'circle-check',
+  shareLink: 'link',
+  star: 'star-outline',
+  exportPage: 'file-down',
+  importAnswers: 'file-up',
+};
 
 type Menu =
   | { kind: 'projects'; frame: MenuAnchor }
@@ -241,6 +253,7 @@ function HeldRow({
   style,
   onPress,
   onHold,
+  pressOpensMenu = false,
   pressedFill,
   children,
 }: {
@@ -250,6 +263,8 @@ function HeldRow({
   style: object;
   onPress: () => void;
   onHold: (frame: MenuAnchor) => void;
+  /** A tap does what holding does: the row has nothing else to open. */
+  pressOpensMenu?: boolean;
   pressedFill: string;
   children: ReactNode;
 }) {
@@ -261,7 +276,7 @@ function HeldRow({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
-      onPress={onPress}
+      onPress={pressOpensMenu ? () => measureInWindow(ref, onHold) : onPress}
       onLongPress={() => measureInWindow(ref, onHold)}
       style={({ pressed }) => [style, pressed && { backgroundColor: pressedFill }]}
     >
@@ -284,11 +299,16 @@ export default function InboxScreen({ navigation }: Props) {
   const edges = useScrollToBarEdges(styles.content);
   const laptopFold = useLaptopFold();
   const inbox = useInbox();
-  const severalComputers = useMachinesStore((state) => state.machines.length > 1);
+  const machines = useMachinesStore((state) => state.machines);
+  const severalComputers = machines.length > 1;
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [menu, setMenu] = useState<Menu | null>(null);
   const [snoozing, setSnoozing] = useState<InboxEntry | null>(null);
   const snoozeNext = useRef<InboxEntry | null>(null);
+  /** What waits for the menu to be gone, on an iPhone. */
+  const afterMenu = useRef<(() => void) | null>(null);
+  /** The item whose menu shows More's rows. */
+  const [more, setMore] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const projectsButton = useRef<ViewInstance | null>(null);
@@ -422,6 +442,12 @@ export default function InboxScreen({ navigation }: Props) {
     }
     const { project, item } = menu;
     const items: ContextMenuItem[] = [];
+    if (item.kind === 'savedAnswer') {
+      // The whole answer, which its one line may cut.
+      items.push({ kind: 'note', key: 'answer', label: masked(item.copies) });
+      items.push({ kind: 'note', key: 'why', label: masked(item.detail) });
+      items.push({ kind: 'separator', key: 'answer-line' });
+    }
     if (item.allows !== null) {
       const { code, path, more, why } = item.allows;
       for (const [key, words] of Object.entries({ path, code, more, why })) {
@@ -469,8 +495,40 @@ export default function InboxScreen({ navigation }: Props) {
           return () => openInboxItem(project, item);
       }
     };
-    for (const { action, label } of inboxMenu(item, { onScreen: false })) {
-      if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+    const { pageMenu } = item;
+    const machine = machines.find((one) => one.id === project.machineId);
+    const shares = supportsShareLinks(machine);
+    /** A row of the page's own menu; its sheet or picker waits for this one to be gone. */
+    const pageRow = (action: string, label: string): ContextMenuItem | null => {
+      const icon = PAGE_ICONS[action];
+      if (pageMenu === null || icon === undefined) return null;
+      const from = { projectId: project.projectId, sessionId: item.sessionId };
+      const run = (): void => void runPageAction(action, project.machineId, from, pageMenu);
+      const starred = action === 'star' && pageMenu.starred;
+      return row(
+        action,
+        label,
+        () => {
+          if (Platform.OS === 'ios') afterMenu.current = run;
+          else run();
+        },
+        starred ? 'star' : icon,
+      );
+    };
+    const under = more === null ? null : inboxMenu(item, { onScreen: false }).find(({ rows }) => rows !== undefined);
+    if (under !== null && under !== undefined) {
+      const back = row('back', under.label, () => setMore(null), 'chevron-left');
+      const own = onThisPhone(under.rows ?? [], shares).map(({ action, label }) => pageRow(action ?? '', label));
+      return [back, ...own.filter((one) => one !== null)];
+    }
+    for (const { action, label, rows } of onThisPhone(inboxMenu(item, { onScreen: false }), shares)) {
+      if (action === null && label.length === 0) items.push({ kind: 'separator', key: 'page-line' });
+      else if (action === null) items.push({ kind: 'heading', key: `heading-${label}`, label });
+      else if (rows !== undefined) {
+        items.push({ ...row(action, label, () => setMore(item.id), 'dots'), submenu: true } as ContextMenuItem);
+      } else if (action !== 'copyReference' && pageRow(action, label) !== null) {
+        items.push(pageRow(action, label) as ContextMenuItem);
+      }
       else if (action === 'snooze') {
         const more = row(action, label, () => {
           // Two sheets at once can't be up on an iPhone: the second waits for the first to be gone.
@@ -480,9 +538,11 @@ export default function InboxScreen({ navigation }: Props) {
         items.push({ ...more, submenu: true } as ContextMenuItem);
       } else items.push(row(action, label, does(action)));
     }
+    // CDXC:Inbox 2026-12-26 DECISION: Q2982, an answer whose chat was deleted is one row like the others, with Copy and
+    // Remove in its menu and no buttons of its own (the computer's gxserver, inbox_list/read.rs).
     if (item.removable) items.push(row('remove', InboxCopy.removeAnswer, () => removeAnswers([{ project, item }])));
     return items;
-  }, [flipped, menu, inbox, masked, muted, navigation, severalComputers]);
+  }, [flipped, machines, menu, more, inbox, masked, muted, navigation, severalComputers]);
 
   const menuTitle =
     menu === null || menu.kind === 'projects'
@@ -491,7 +551,9 @@ export default function InboxScreen({ navigation }: Props) {
         ? InboxCopy.title
         : menu.kind === 'suggestions'
           ? InboxCopy.suggestions
-          : masked(menu.kind === 'project' ? menu.project.name : menu.item.title);
+          : menu.kind === 'item' && menu.item.kind === 'savedAnswer'
+            ? coreText('Answer not sent')
+            : masked(menu.kind === 'project' ? menu.project.name : menu.item.title);
   const menuSubtitle = menu?.kind === 'item' && menu.item.from.length > 0 ? masked(menu.item.from) : undefined;
 
   const age = (at: number | null): string => (at === null ? '' : ageLabel(now, at));
@@ -600,6 +662,7 @@ export default function InboxScreen({ navigation }: Props) {
               .join('. ')}
             style={styles.item}
             pressedFill={pressedFill}
+            pressOpensMenu={item.kind === 'savedAnswer'}
             onPress={() => {
               if (openInInboxRun({ item: entry.key })) navigation.navigate('InboxCatchUp');
             }}
@@ -621,41 +684,13 @@ export default function InboxScreen({ navigation }: Props) {
                   {item.review.pill}
                 </Text>
               ) : null}
-              {item.kind === 'savedAnswer' ? (
-                <Text numberOfLines={3} style={[styles.small, { color: muted }]}>
-                  {masked(item.detail)}{'\n'}{masked(item.copies)}
-                </Text>
-              ) : null}
               {item.refused.length > 0 ? (
                 <Text numberOfLines={2} style={[styles.small, { color: danger }]}>
                   {masked(item.refused)}
                 </Text>
               ) : null}
             </View>
-            {item.kind === 'savedAnswer' ? (
-              <View style={styles.savedButtons}>
-                <IconButton
-                  label={coreText('Copy answer')}
-                  appearance={appearance}
-                  testID="inbox-copy-answer"
-                  onPress={() => void Clipboard.setStringAsync(item.copies)}
-                >
-                  <Glyph name="copy" size={17} color={muted} />
-                </IconButton>
-                {item.removable ? (
-                  <IconButton
-                    label={InboxCopy.removeAnswer}
-                    appearance={appearance}
-                    testID="inbox-remove-answer"
-                    onPress={() => removeAnswers([{ project, item }])}
-                  >
-                    <Glyph name="trash" size={17} color={muted} />
-                  </IconButton>
-                ) : null}
-              </View>
-            ) : (
-              <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
-            )}
+            <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
           </HeldRow>
         );
       }
@@ -854,10 +889,15 @@ export default function InboxScreen({ navigation }: Props) {
         title={menuTitle}
         subtitle={menuSubtitle}
         items={menuItems}
-        onClose={() => setMenu(null)}
+        onClose={() => {
+          setMenu(null);
+          setMore(null);
+        }}
         onDismissed={() => {
           if (snoozeNext.current !== null) setSnoozing(snoozeNext.current);
           snoozeNext.current = null;
+          afterMenu.current?.();
+          afterMenu.current = null;
         }}
         rowAnchor={menu?.frame}
       />
@@ -902,7 +942,6 @@ const styles = StyleSheet.create({
   /** What a heading does, at its right end. */
   atEnd: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 },
   iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  savedButtons: { flexDirection: 'row', marginRight: -8 },
   onlyFinished: {
     flexDirection: 'row',
     alignItems: 'center',

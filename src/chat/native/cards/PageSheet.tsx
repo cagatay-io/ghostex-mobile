@@ -67,6 +67,7 @@ import { LOOPBACK_HOST, localPreviewUrl, parseHttpUrl } from '../../../webPrevie
 import { chatMachineLink } from '../../rust/machine-link';
 import type { RustChat } from '../../rust/useRustChat';
 import { chatIsLightNow, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { animateNextFold } from '../transcript/foldMotion';
 import { Glyph } from './icons';
 import { ImageViewerModal, type ImageViewerList } from './ImageViewer';
 import { CardMoreMenu, joinMenus, pageMenuRows } from './CardMoreMenu';
@@ -89,6 +90,7 @@ import {
   PUT_AWAY_SCRIPT,
   REFRESH_SCRIPT,
   RELOAD_SCRIPT,
+  reloadShowingScript,
   changeBoxScript,
   pageIdOfPath,
   readPageMessage,
@@ -109,6 +111,8 @@ const CLOSE_ARMED_FOR_MS = 2_000;
  */
 const SOURCE_CHECK_FAST_MS = 2_000;
 const SOURCE_CHECK_MEDIUM_MS = 5_000;
+/** How soon after Take back answer the page asks whether it went through. */
+const ANSWER_MOVES_MS = 700;
 const SOURCE_CHECK_SLOW_MS = 10_000;
 const SOURCE_CHECK_FAST_CHECKS = 5;
 const SOURCE_CHECK_MEDIUM_CHECKS = 15;
@@ -172,15 +176,23 @@ const withoutFragment = (url: string): string => url.split('#')[0] ?? url;
 const PAGE_LINK_PATH = /^\/visual\/[0-9a-f]{32}\/link\?/u;
 
 /**
- * Tells the page that this sheet's ⋯ menu has Ask for changes, so the page's bar at the bottom edge
- * does not show it a second time. A page that is never told keeps it.
+ * Asks the page for Ask for changes left of its Submit (`data-gx-ask-bar`), and hears whether it has it there
+ * (`askPlace`); this sheet's ⋯ menu offers it only when it does not. A page of an older computer, which would put it
+ * in a ⋯ menu of its own, is told that this sheet's menu has it, so it does not show a second time.
  *
  * CDXC:SessionChat 2026-12-23 SEE-ALSO: server/src/visual_pages/kit/send_bar.js in the Ghostex repo
- * (`data-gx-ask-menu`; the user's choice of "Flat on the bottom" for the phone is the DECISION there).
+ * (`askInMenu`, `askInBar`; the user's choices are the DECISIONs there and in kit/setup.js).
  */
 function askMenuScript(inMenu: boolean): string {
   const change = inMenu ? 'setAttribute("data-gx-ask-menu","")' : 'removeAttribute("data-gx-ask-menu")';
-  return `document.documentElement.${change};true;`;
+  return `(() => {
+  const page = document.documentElement;
+  page.${change};
+  page.setAttribute("data-gx-ask-bar","");
+  const kit = window.__ghostexKit;
+  const inBar = !!(kit && typeof kit.askInBar === "function" && kit.askInBar());
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: "askPlace", inBar }));
+})();true;`;
 }
 
 /**
@@ -380,11 +392,17 @@ export function PageSheet({
   const [changed, setChanged] = useState(false);
   const [canSnooze, setCanSnooze] = useState(true);
   const [canAskForChanges, setCanAskForChanges] = useState(false);
+  /** The page has Ask for changes beside its Submit, so the ⋯ menu does not. */
+  const [askInPage, setAskInPage] = useState(false);
   const [canWithdraw, setCanWithdraw] = useState(false);
+  /** Where the reader's answer is, for the menu's Take back answer; null while none was given. */
+  const [answer, setAnswer] = useState<'sent' | 'takenBack' | null>(null);
+  const answerRef = useRef<'sent' | 'takenBack' | null>(null);
   const [sourceCheckEpoch, setSourceCheckEpoch] = useState(0);
   /** The page's theme while the reader may switch it (the ⋯ menu's theme row), as the page says. */
   const [pageTheme, setPageTheme] = useState<'dark' | 'light' | null>(null);
   useEffect(() => setPageTheme(null), [pageId]);
+  useEffect(() => setAskInPage(false), [pageId]);
   /** The page's "Ask for changes" box, under it (`PageChangeBox.tsx`). */
   const [changeBox, setChangeBox] = useState<PageChangePlace | null>(null);
   const [changeAnswers, setChangeAnswers] = useState<PageChangeAnswers>({});
@@ -557,10 +575,18 @@ export function PageSheet({
             questionsLeft?: unknown;
             canAskForChanges?: unknown;
             canWithdraw?: unknown;
+            answerState?: unknown;
           };
           if (typeof status.questionsLeft === 'boolean') setCanSnooze(status.questionsLeft);
           if (typeof status.canAskForChanges === 'boolean') setCanAskForChanges(status.canAskForChanges);
           if (typeof status.canWithdraw === 'boolean') setCanWithdraw(status.canWithdraw);
+          const now = status.answerState === 'sent' || status.answerState === 'takenBack' ? status.answerState : null;
+          // Taken back or put back, here or on another device: the page shows it at once.
+          if (answerRef.current !== null && now !== null && answerRef.current !== now) {
+            webviewRef.current?.injectJavaScript(reloadShowingScript(now === 'takenBack'));
+          }
+          answerRef.current = now;
+          setAnswer(now);
           // A page published without its file's path (an older `ghostex show`) never changes.
           if (status.refreshable !== true && typeof status.questionsLeft !== 'boolean') return;
           alreadyChanged = status.refreshable === true && status.changed === true;
@@ -713,6 +739,7 @@ export function PageSheet({
   }, [keepPendingDraft, onHide, pageId, title]);
 
   const closeChangeBox = useCallback(() => {
+    animateNextFold();
     setChangeBox(null);
     webviewRef.current?.injectJavaScript(changeBoxScript('cancelled'));
   }, []);
@@ -757,6 +784,7 @@ export function PageSheet({
           openingBox.current = false;
           webviewRef.current?.injectJavaScript(changeBoxScript(place === null ? 'unavailable' : 'open'));
           if (place === null) return;
+          animateNextFold();
           setChangeBox(place);
           setChangeFocus((count) => count + 1);
         });
@@ -925,6 +953,7 @@ export function PageSheet({
       } else if (message.type === 'change')
         handOff(message.path, message.body, message.title, { id: message.changeId, note: message.note }, null);
       else if (message.type === 'askChanges' || message.type === 'askChangesAnswers') changeBoxAsked(message);
+      else if (message.type === 'askPlace') setAskInPage(message.inBar);
       else if (message.type === 'dictate') askDictation(message.action);
       else if (message.type === 'blurredArt') receiveBlurredArt(message);
       else if (message.type === 'theme') setPageTheme(message.switchable ? message.theme : null);
@@ -996,7 +1025,8 @@ export function PageSheet({
               shared: canShare ? sharedPages.has(pageId) : null,
               title,
               theme: pageTheme,
-              askForChanges: canAskForChanges,
+              askForChanges: canAskForChanges && !askInPage,
+              answer,
             }),
           )}
           onTheme={(theme) => {
@@ -1009,6 +1039,8 @@ export function PageSheet({
             );
           }}
           onDismissed={close}
+          // Its computer says where the answer is a moment later.
+          onAnswerMoved={() => setTimeout(() => setSourceCheckEpoch((epoch) => epoch + 1), ANSWER_MOVES_MS)}
           dispatch={(action) =>
             inline?.rows.some((row) => row.command === action) ? inline.onRow(action) : chat.dispatch(action)
           }

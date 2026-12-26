@@ -33,7 +33,8 @@ export type MeshRequest = {
   id: string;
   /** Anything this phone doesn't know reads as `expired`: over, and nothing was changed. */
   status: 'waiting' | 'approved' | 'declined' | 'cancelled' | 'changed' | 'expired';
-  change: 'access' | 'remove' | 'add' | 'easy';
+  /** `phone`: this phone wants to use all of the computers itself. */
+  change: 'access' | 'remove' | 'add' | 'easy' | 'phone';
   name: string;
   /** The changed computer's id in the mesh; null for one that isn't in it yet. */
   computer: string | null;
@@ -57,7 +58,9 @@ export type MeshAsk =
   | { change: 'remove'; computer: string }
   | { change: 'add'; serverId: string; easy?: boolean; easyWas?: boolean }
   /** `easyWas` is how the switch was shown: the computer refuses the ask when it isn't that any more. */
-  | { change: 'easy'; on: boolean; easyWas: boolean };
+  | { change: 'easy'; on: boolean; easyWas: boolean }
+  /** With the card it showed the computer before (src/machines/groupComputers.ts). */
+  | { change: 'phone' };
 
 /** `code` is `notFound` from a computer whose Ghostex is older than this. */
 export class MeshRequestError extends Error {
@@ -81,7 +84,9 @@ const STATUSES = ['waiting', 'approved', 'declined', 'cancelled', 'changed'] as 
 function readRequest(value: unknown): MeshRequest | null {
   if (!isRecord(value) || text(value.id) === '') return null;
   const change = value.change;
-  if (change !== 'access' && change !== 'remove' && change !== 'add' && change !== 'easy') return null;
+  if (change !== 'access' && change !== 'remove' && change !== 'add' && change !== 'easy' && change !== 'phone') {
+    return null;
+  }
   return {
     id: text(value.id),
     status: STATUSES.find((status) => status === value.status) ?? 'expired',

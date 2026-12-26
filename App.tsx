@@ -121,10 +121,12 @@ import MeshScreen from './src/screens/MeshScreen';
 import AutomationsScreen from './src/screens/AutomationsScreen';
 import SshPairingNotices from './src/components/security/SshPairingNotices';
 import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbackAsk';
+import GroupComputersAsk from './src/components/security/GroupComputersAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
 import { ToastHost } from './src/components/common/appToast';
 import { AlertHost } from './src/components/common/dialog/AlertHost';
+import { PageShareHost } from './src/sharing/pageShare';
 import { HexSetupSheet } from './src/components/machines/HexSetupSheet';
 import { ComputerResourcesSheet } from './src/components/sessions/ComputerResourcesSheet';
 import TestFlightNotice from './src/components/common/TestFlightNotice';
@@ -637,6 +639,7 @@ export default function App() {
         <SshPairingNotices />
         {/* Whether a Tailscale computer falls back to Easy Connect: asked once per computer. */}
         <EasyConnectFallbackAsk />
+        <GroupComputersAsk />
         {/* A connected computer's approval request, live (src/security/approvalAlerts.ts). */}
         <ApprovalAlerts />
         {/* Agent switch requests shown as clickable toasts instead of switching automatically. */}
@@ -646,6 +649,8 @@ export default function App() {
         <ComputerResourcesSheet />
         {/* Setting up Hex on a computer (src/voice/hexSetup.ts). */}
         <HexSetupSheet />
+        {/* Share link picked in a page's row (src/sharing/pageShare.tsx). */}
+        <PageShareHost />
         {/* Always-visible indicator while Broadcast mode is active (never masked). */}
         <BroadcastIndicator />
         {/* Short notices and switch requests (src/components/common/appToast.tsx). */}
