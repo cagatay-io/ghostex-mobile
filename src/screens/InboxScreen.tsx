@@ -37,6 +37,7 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../components/sessions/icons';
 import { InboxCopy } from '../copy';
 import { BellOffGlyph } from '../notifications/icons';
+import { suggestionIcon } from '../chat/native/cards/InboxStatuses';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
@@ -56,16 +57,28 @@ import {
   mainCount,
   needsReply,
   plainTitle,
+  queuedIn,
+  queuedKey,
   suggestionsIn,
   urgentIn,
   type InboxEntry,
   type InboxItem,
   type InboxList,
   type InboxProject,
+  type InboxQueued,
   type InboxSnoozed,
+  suggestionDismiss,
+  type InboxAnswer,
 } from '../inbox/list';
 import type { InboxPart } from '../inbox/run';
-import { answerInboxItem, leaveOutInboxProject, muteInboxProject, refreshEveryInbox, useInbox } from '../inbox/store';
+import {
+  answerInboxItem,
+  leaveOutInboxProject,
+  muteInboxProject,
+  refreshEveryInbox,
+  sendQueuedSuggestions,
+  useInbox,
+} from '../inbox/store';
 import {
   changeInboxRun,
   inboxRun,
@@ -95,6 +108,8 @@ type Entry =
   | { type: 'project'; key: string; project: InboxProject; pings: number; folded: boolean }
   | { type: 'item'; key: string; project: InboxProject; item: InboxItem; named: boolean }
   | { type: 'fold'; key: string; label: string; icon: GlyphName; finished: InboxProject | null; open: boolean }
+  | { type: 'queue'; key: string; count: number; sendNow: string; open: boolean }
+  | { type: 'queued'; key: string; project: InboxProject; item: InboxQueued }
   | { type: 'snoozed'; key: string; project: InboxProject; item: InboxSnoozed }
   | { type: 'muted'; key: string; project: InboxProject }
   | { type: 'line'; key: string };
@@ -159,7 +174,17 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     .filter((project) => !project.muted && !project.leftOut)
     .flatMap((project) => project.snoozed.map((item) => ({ project, item })));
   const muted = inbox.projects.filter((project) => project.muted);
-  if (snoozed.length + muted.length > 0) entries.push({ type: 'line', key: 'line:foot' });
+  const queued = queuedIn(inbox);
+  if (queued.length + snoozed.length + muted.length > 0) entries.push({ type: 'line', key: 'line:foot' });
+  if (queued.length > 0) {
+    const open = flipped.has('queued');
+    entries.push({ type: 'queue', key: 'queued', count: queued.length, sendNow: queued[0].item.sendNow.label, open });
+    if (open) {
+      for (const { project, item } of queued) {
+        entries.push({ type: 'queued', key: queuedKey(project.machineId, item), project, item });
+      }
+    }
+  }
   if (snoozed.length > 0) {
     const open = flipped.has('snoozed');
     const label = InboxCopy.snoozed(snoozed.length);
@@ -286,6 +311,48 @@ function HeldRow({
   );
 }
 
+/**
+ * A suggestion's Queue it and Dismiss at its row's end, as in the chat's Inbox (chat/native/cards/InboxStatuses.tsx).
+ *
+ * CDXC:Inbox 2026-12-26 DECISION: User: "i dont want queue it as a word button it should be icon button always pls and
+ * dismiss also should be there" (main repo, apps/desktop/src/app/native_chat/suggestion_queue.rs).
+ */
+function SuggestionButtons({
+  project,
+  item,
+  title,
+  appearance,
+}: {
+  project: InboxProject;
+  item: InboxItem;
+  title: string;
+  appearance: Appearance;
+}) {
+  const queue = item.busy ? undefined : item.answers?.find((answer) => answer.queues === true);
+  if (queue === undefined) return null;
+  const dismiss = suggestionDismiss(item);
+  const button = (icon: GlyphName, answer: InboxAnswer, undo: string | null) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${answer.label}: ${title}`}
+      hitSlop={{ top: 6, bottom: 6 }}
+      onPress={() => void answerInboxItem(project, item, answer.command, answer.label, undo)}
+      style={({ pressed }) => [
+        styles.rowButton,
+        { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
+      ]}
+    >
+      <Glyph name={icon} size={16} color={appearance.foreground} />
+    </Pressable>
+  );
+  return (
+    <View style={styles.rowButtons}>
+      {button('playlist-add', queue, null)}
+      {dismiss === undefined ? null : button('x', dismiss, `${InboxCopy.dismissed}: ${title}`)}
+    </View>
+  );
+}
+
 /** The computer's own icon before its name, as the desktop's Inbox draws it. */
 function InboxComputerIcon({ machineId, color }: { machineId: string; color: string }) {
   return <ComputerIconGlyph look={useComputerLook(machineId)} size={13} color={color} />;
@@ -375,6 +442,7 @@ export default function InboxScreen({ navigation }: Props) {
             item.allows?.why ?? '',
           ]),
           ...project.snoozed.map((item) => item.title),
+          ...project.queued.map((item) => item.title),
         ]),
       [inbox],
     ),
@@ -466,7 +534,9 @@ export default function InboxScreen({ navigation }: Props) {
             answer.label,
             () => {
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-              void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
+              // Queue it needs none either: Take back is on the Queued line.
+              const undo = answer.opensChat === true || answer.queues === true ? null : words;
+              void answerInboxItem(project, item, answer.command, answer.label, undo);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             null,
@@ -660,6 +730,8 @@ export default function InboxScreen({ navigation }: Props) {
         const { project, item, named } = entry;
         const mark = inboxMark(item, appearance.light);
         const title = masked(item.notice || plainTitle(item));
+        // CDXC:Inbox 2026-12-26 DECISION: User: "i want every item in the inbox to just be 1 line item pls". So its project and what is to review stand beside the title, never under it (desktop native_inbox/rows.rs).
+        const beside = [item.review?.pill ?? '', named ? masked(project.name) : ''].filter((part) => part.length > 0).join(' · ');
         // What is to review reads like a ping until it was opened.
         const quiet =
           item.kind === 'suggestion' || item.kind === 'savedAnswer'
@@ -669,7 +741,7 @@ export default function InboxScreen({ navigation }: Props) {
               : !item.unread;
         return (
           <HeldRow
-            label={[title, item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
+            label={[title, masked(item.refused), item.review?.pill ?? '', masked(item.from), named ? masked(project.name) : '', age(item.at)]
               .filter((part) => part.length > 0)
               .join('. ')}
             style={styles.item}
@@ -681,28 +753,25 @@ export default function InboxScreen({ navigation }: Props) {
             onHold={(frame) => setMenu({ kind: 'item', project, item, frame })}
           >
             <Glyph name={mark.name} size={18} color={mark.color} />
-            <View style={styles.itemText}>
-              <Text numberOfLines={1} style={[styles.itemTitle, { color: quiet ? muted : appearance.foreground }]}>
+            <View style={styles.itemLine}>
+              <Text
+                numberOfLines={1}
+                style={[styles.itemTitle, styles.itemWords, { color: quiet ? muted : appearance.foreground }]}
+              >
                 {item.suggestion !== null ? <Text style={{ color: muted }}>{`${coreText(item.suggestion.word)}  `}</Text> : null}
                 {title}
+                {item.refused.length > 0 ? <Text style={{ color: danger }}>{`  ${masked(item.refused)}`}</Text> : null}
               </Text>
-              {named ? (
-                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
-                  {masked(project.name)}
-                </Text>
-              ) : null}
-              {item.review !== null && item.review.pill.length > 0 ? (
-                <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
-                  {item.review.pill}
-                </Text>
-              ) : null}
-              {item.refused.length > 0 ? (
-                <Text numberOfLines={2} style={[styles.small, { color: danger }]}>
-                  {masked(item.refused)}
+              {beside.length > 0 ? (
+                <Text numberOfLines={1} style={[styles.small, styles.beside, { color: muted }]}>
+                  {beside}
                 </Text>
               ) : null}
             </View>
-            <Text style={[styles.age, { color: muted }]}>{item.busy ? InboxCopy.sending : age(item.at)}</Text>
+            <Text style={[styles.age, { color: muted }]}>
+              {item.busy ? InboxCopy.sending : item.count || age(item.at)}
+            </Text>
+            <SuggestionButtons project={project} item={item} title={title} appearance={appearance} />
           </HeldRow>
         );
       }
@@ -745,6 +814,49 @@ export default function InboxScreen({ navigation }: Props) {
             ) : null}
           </Pressable>
         );
+      case 'queue':
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: entry.open }}
+            testID="inbox-queued"
+            onPress={() => flip(entry.key)}
+            style={({ pressed }) => [styles.fold, pressed && { backgroundColor: pressedFill }]}
+          >
+            <Glyph name="playlist-add" size={18} color={muted} />
+            <Text style={[styles.itemTitle, { color: muted }]}>{InboxCopy.queued(entry.count)}</Text>
+            <ChevronDownGlyph size={16} color={muted} rotated={entry.open} />
+            <View style={styles.atEnd}>
+              <SmallButton
+                label={coreText(entry.sendNow)}
+                appearance={appearance}
+                testID="inbox-send-queued"
+                onPress={() => sendQueuedSuggestions(inbox)}
+              />
+            </View>
+          </Pressable>
+        );
+      case 'queued': {
+        const { project, item } = entry;
+        return (
+          <View style={styles.foot}>
+            <Glyph name={suggestionIcon(item)} size={18} color={muted} />
+            <View style={styles.itemText}>
+              <Text numberOfLines={1} style={[styles.itemTitle, { color: appearance.foreground }]}>
+                {masked(item.title)}
+              </Text>
+              <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
+                {masked(project.name)}
+              </Text>
+            </View>
+            <SmallButton
+              label={coreText(item.takeBack.label)}
+              appearance={appearance}
+              onPress={() => void answerInboxItem(project, item, item.takeBack.command, item.takeBack.label, null)}
+            />
+          </View>
+        );
+      }
       case 'snoozed': {
         const { project, item } = entry;
         return (
@@ -975,10 +1087,15 @@ const styles = StyleSheet.create({
     paddingRight: 8,
     borderRadius: GhostexRadii.card,
   },
+  itemLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  itemWords: { flex: 1, minWidth: 0 },
+  beside: { flexShrink: 0, maxWidth: '38%' },
   itemText: { flex: 1, minWidth: 0, gap: 2 },
   itemTitle: { fontSize: 15.5 },
   small: { fontSize: 13, lineHeight: 18 },
   age: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  rowButtons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowButton: { width: 34, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   fold: {
     flexDirection: 'row',
     alignItems: 'center',

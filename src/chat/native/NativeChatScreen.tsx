@@ -64,6 +64,7 @@ import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { compactionPlace } from '../../screens/settings/compactionPlace';
 import { offersSwitchToTerminalBased } from '../../settings/experience';
+import type { AirDetailsProps } from '../../gxAir/AirDetails';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
 import { pickSettingsComputer } from '../../settings/settingsComputer';
@@ -177,6 +178,8 @@ export type NativeChatScreenProps = {
   screenFocused?: boolean;
   /** Bumped by the terminal header's Find; each new value opens the search bar. */
   openSearchRequestId?: number;
+  /** Gx Air: whose chat this is, and whether its details are open (`TerminalScreen`'s header opens them). */
+  air?: AirDetailsProps | null;
   /** Bumped by the header's Session Note; each new value opens the note. */
   openSessionNoteRequestId?: number;
   /** The Ghostex queue's length, for the terminal view's "Queued: N" button. Never called before
@@ -212,6 +215,7 @@ export default function NativeChatScreen({
   parked = false,
   screenFocused = true,
   openSearchRequestId = 0,
+  air = null,
   openSessionNoteRequestId = 0,
   onQueueCountChange,
   onComposerShownChange,
@@ -1093,22 +1097,24 @@ export default function NativeChatScreen({
                       voiceAgent={voiceAgent}
                       holdSend={switchingToTerminal}
                       expanded={composerExpanded}
+                      air={air === null ? null : { color: air.owner?.color ?? null }}
                       onExpandedChange={setComposerExpanded}
                       {...(composerRoom !== undefined ? { room: composerRoom } : {})}
                       {...(document !== null
                         ? {
-                            renderStrip: (draftToggles, controlPanel) => (
+                            renderStrip: (draftToggles, controlPanel, box) => (
                               <PillsStrip
                                 chat={chat}
                                 document={document}
                                 draftToggles={draftToggles}
                                 controlPanel={controlPanel}
+                                air={air === null ? null : { ...air, box }}
                                 menu={pillMenu}
                                 onMenuChange={setPillMenu}
                                 armed={armed}
                                 links={links}
                                 hiddenPages={hiddenPages}
-                                {...(dockShown ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
+                                {...(dockShown && air === null ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
                                 onShowPage={showHiddenPage}
                                 onClosePage={closeHiddenPage}
                                 onSessionDetailsPress={openDetails}

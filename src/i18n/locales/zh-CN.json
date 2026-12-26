@@ -4062,6 +4062,10 @@
  "Save time": "节省时间",
  "Risk": "风险",
  "Save usage": "节省用量",
+ "Queue it": "加入队列",
+ "Take back": "撤回",
+ "Queued": "已排队",
+ "They go out as one message about a minute after the last one, once the agent isn't busy.": "在最后一条加入约一分钟后，等智能体空闲时合并为一条消息发送。",
  "Do it": "执行",
  "Remove {name} from all your computers?": "从你的所有电脑中移除 {name}？",
  "It can use none of them until you approve it again.": "在你再次批准之前，它无法使用其中任何一台。",
@@ -4079,5 +4083,9 @@
  "{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.": "{name} 的 Ghostex 版本较旧，所以两边都显示单词。更新那台上的 Ghostex 后会改为显示 PIN。",
  "PIN hidden in Broadcast mode": "直播模式下 PIN 已隐藏",
  "Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.": "在你的任意一台电脑上打开 Ghostex。它会在那里询问，并显示与此手机相同的 PIN。",
- "Open Ghostex on one of your computers to see the PIN.": "在你的任意一台电脑上打开 Ghostex 即可查看 PIN。"
+ "Open Ghostex on one of your computers to see the PIN.": "在你的任意一台电脑上打开 Ghostex 即可查看 PIN。",
+ "Queue All": "全部加入队列",
+ "Dismiss All": "全部忽略",
+ "Why not? The next agent that finds this reads it…": "为什么不做？下一个发现它的智能体会读到…",
+ "1 suggestion was not queued": "1 条建议未加入队列"
 }
