@@ -132,5 +132,9 @@
  "Idea",
  "Dismiss",
  "Later",
- "Do it"
+ "Do it",
+ "Queue it",
+ "Take back",
+ "Queued",
+ "They go out as one message about a minute after the last one, once the agent isn't busy."
 ]

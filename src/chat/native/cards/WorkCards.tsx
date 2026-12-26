@@ -107,6 +107,7 @@ import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView }
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
+import { QueuedGroup, dockQueued, nextSuggestion } from './SuggestionQueue';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -471,7 +472,7 @@ export function WorkDock({
     rowKeys: string[];
   } | null>(null);
   const [sectionOverrides, setSectionOverrides] = useState<
-    Partial<Record<'pings' | 'statuses' | 'beingBuilt', OptimisticToggle>>
+    Partial<Record<DockSection, OptimisticToggle>>
   >({});
   const env = useMemo<TranscriptEnv>(
     () => ({
@@ -549,6 +550,10 @@ export function WorkDock({
   const showStatuses = sectionOverrides.statuses?.target ?? coreStatusesOpen;
   const coreBeingBuiltOpen = beingBuilt !== null && isTrue(beingBuilt, 'open');
   const showBeingBuilt = sectionOverrides.beingBuilt?.target ?? coreBeingBuiltOpen;
+  // What the user queued from the suggestions, until it goes to the agent (SuggestionQueue.tsx).
+  const queued = dockQueued(document);
+  const coreQueuedOpen = queued !== null && isTrue(queued, 'open');
+  const showQueued = sectionOverrides.queued?.target ?? coreQueuedOpen;
   const coreHidden = isTrue(dock, 'hidden');
   useEffect(() => {
     setDockHiddenOverride((prev) => {
@@ -564,11 +569,12 @@ export function WorkDock({
     setSectionOverrides((prev) => {
       if (Object.keys(prev).length === 0) return prev;
       let changed = false;
-      const next: Partial<Record<'pings' | 'statuses' | 'beingBuilt', OptimisticToggle>> = {};
-      const entries: Array<['pings' | 'statuses' | 'beingBuilt', boolean, boolean]> = [
+      const next: Partial<Record<DockSection, OptimisticToggle>> = {};
+      const entries: Array<[DockSection, boolean, boolean]> = [
         ['pings', pings !== null, corePingsOpen],
         ['statuses', statuses !== null, coreStatusesOpen],
         ['beingBuilt', beingBuilt !== null, coreBeingBuiltOpen],
+        ['queued', queued !== null, coreQueuedOpen],
       ];
       for (const [key, present, coreVal] of entries) {
         const cur = prev[key];
@@ -579,7 +585,19 @@ export function WorkDock({
       }
       return changed ? next : prev;
     });
-  }, [coreHidden, corePingsOpen, coreStatusesOpen, coreBeingBuiltOpen, dockValue, pings, statuses, beingBuilt, rows]);
+  }, [
+    coreHidden,
+    corePingsOpen,
+    coreStatusesOpen,
+    coreBeingBuiltOpen,
+    coreQueuedOpen,
+    dockValue,
+    pings,
+    statuses,
+    beingBuilt,
+    queued,
+    rows,
+  ]);
   // Catch up: its ▶ in the Inbox bar and the run it starts (InboxCatchUp.tsx); every ask shows in its sheet.
   const catchUp = dockCatchUp(document);
   useCatchUpRun(catchUp, chat.dispatch);
@@ -678,7 +696,12 @@ export function WorkDock({
   }
   // With nothing docked the bar has no chevron and nothing to open.
   const collapsible =
-    rows.length > 0 || statuses !== null || snoozed.length > 0 || recent.length > 0 || beingBuilt !== null;
+    rows.length > 0 ||
+    statuses !== null ||
+    snoozed.length > 0 ||
+    recent.length > 0 ||
+    beingBuilt !== null ||
+    queued !== null;
   const hiddenInCore = dockHiddenOverride?.toggle.target ?? coreHidden;
   const setOptimisticDockHidden = (targetHidden: boolean) => {
     if (targetHidden && rows.some(stopsAgent)) {
@@ -702,7 +725,7 @@ export function WorkDock({
     dispatch({ type: targetHidden ? 'hideWorkDock' : 'showWorkDock' } as never);
   };
   const toggleSection = (
-    section: 'pings' | 'statuses' | 'beingBuilt',
+    section: DockSection,
     coreOpen: boolean,
     actionFor: (nextOpen: boolean) => JsonRecord,
   ) => {
@@ -993,6 +1016,25 @@ export function WorkDock({
                       openOverride={showStatuses}
                     />
                   ) : null}
+                  {queued !== null ? (
+                    <DockStick>
+                      <QueuedGroup
+                        value={queued}
+                        dispatch={dispatch}
+                        part="header"
+                        open={showQueued}
+                        onToggle={() =>
+                          toggleSection('queued', coreQueuedOpen, (nextOpen) => ({
+                            type: 'inboxStatuses',
+                            op: nextOpen ? 'openQueue' : 'closeQueue',
+                          }))
+                        }
+                      />
+                    </DockStick>
+                  ) : null}
+                  {queued !== null ? (
+                    <QueuedGroup value={queued} dispatch={dispatch} part="body" open={showQueued} />
+                  ) : null}
                   {beingBuilt !== null ? (
                     <DockStick>
                       <BeingBuiltGroup
@@ -1132,6 +1174,10 @@ export function WorkDock({
                 }
                 onClose={() => setSheetKey(null)}
                 afterSheet={replyAfterSheet}
+                onQueue={(command) => {
+                  setSheetKey(nextSuggestion(statusRows, str(sheetRow, 'key')));
+                  dispatch(command as never);
+                }}
               />
             </ScrollView>
           ) : null}
@@ -1314,6 +1360,7 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
     dockSnoozed(document).length > 0 ||
     dockRecent(document).length > 0 ||
     dockBeingBuilt(document) !== null ||
+    dockQueued(document) !== null ||
     dockCatchUp(document) !== null
   ) {
     return true;
@@ -1322,6 +1369,9 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
   if (board === null) return false;
   return status !== null || dockCounts([], board).length > 0;
 }
+
+/** The Inbox sections whose fold answers a tap at once. */
+type DockSection = 'pings' | 'statuses' | 'beingBuilt' | 'queued';
 
 /** How far an Inbox row can be dragged to either side. */
 const SWIPE_MAX_DRAG = 104;
@@ -1714,6 +1764,7 @@ function DockRow({
   onShow,
   onClose,
   afterSheet,
+  onQueue,
   grayIcon,
 }: {
   row: JsonRecord;
@@ -1725,6 +1776,8 @@ function DockRow({
   onClose?: () => void;
   /** In the sheet: takes its Reply's opening to run once the sheet has gone (`WorkAnswerLine`'s `afterSheet`). */
   afterSheet?: (open: () => void) => void;
+  /** In the sheet: a suggestion's Queue it, which shows the next one there. */
+  onQueue?: (command: JsonRecord) => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
@@ -1927,7 +1980,7 @@ function DockRow({
   const answerButtons = answerButtonsFor();
   // An approval Autopilot has a line on takes its buttons on that line's row, at the row's bottom (`AutopilotLine`).
   const autopilotButtons = answerButtons !== null && hasAutopilotLine(row.autopilot);
-  // A suggestion: Dismiss, Later, Reply and Do it (InboxStatuses.tsx).
+  // A suggestion: Dismiss, Later, Reply and Queue it (InboxStatuses.tsx).
   const suggestion = opened ? obj(row.suggestion) : null;
   const answerLine =
     suggestion !== null ? (
@@ -1938,6 +1991,7 @@ function DockRow({
         scope={scope}
         before={onClose}
         afterSheet={afterSheet}
+        onQueue={onQueue}
       />
     ) : answerButtons !== null && !autopilotButtons ? (
       <View style={opened ? styles.dockAnswersOpen : styles.dockAnswers}>{answerButtons}</View>

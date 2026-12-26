@@ -36,6 +36,7 @@ import ContextMenu, { type ContextMenuItem, type MenuAnchor } from '../component
 import { ChevronDownGlyph, ChevronRightGlyph, DotsGlyph, FilterGlyph } from '../components/sessions/icons';
 import { InboxCopy } from '../copy';
 import { BellOffGlyph } from '../notifications/icons';
+import { suggestionIcon } from '../chat/native/cards/InboxStatuses';
 import { inboxMark } from '../inbox/mark';
 import { inboxMenu, menuAnswer, onThisPhone } from '../inbox/menu';
 import { runPageAction } from '../inbox/pageActions';
@@ -55,16 +56,26 @@ import {
   mainCount,
   needsReply,
   plainTitle,
+  queuedIn,
+  queuedKey,
   suggestionsIn,
   urgentIn,
   type InboxEntry,
   type InboxItem,
   type InboxList,
   type InboxProject,
+  type InboxQueued,
   type InboxSnoozed,
 } from '../inbox/list';
 import type { InboxPart } from '../inbox/run';
-import { answerInboxItem, leaveOutInboxProject, muteInboxProject, refreshEveryInbox, useInbox } from '../inbox/store';
+import {
+  answerInboxItem,
+  leaveOutInboxProject,
+  muteInboxProject,
+  refreshEveryInbox,
+  sendQueuedSuggestions,
+  useInbox,
+} from '../inbox/store';
 import {
   changeInboxRun,
   inboxRun,
@@ -94,6 +105,8 @@ type Entry =
   | { type: 'project'; key: string; project: InboxProject; pings: number; folded: boolean }
   | { type: 'item'; key: string; project: InboxProject; item: InboxItem; named: boolean }
   | { type: 'fold'; key: string; label: string; icon: GlyphName; finished: InboxProject | null; open: boolean }
+  | { type: 'queue'; key: string; count: number; sendNow: string; open: boolean }
+  | { type: 'queued'; key: string; project: InboxProject; item: InboxQueued }
   | { type: 'snoozed'; key: string; project: InboxProject; item: InboxSnoozed }
   | { type: 'muted'; key: string; project: InboxProject }
   | { type: 'line'; key: string };
@@ -158,7 +171,17 @@ function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
     .filter((project) => !project.muted && !project.leftOut)
     .flatMap((project) => project.snoozed.map((item) => ({ project, item })));
   const muted = inbox.projects.filter((project) => project.muted);
-  if (snoozed.length + muted.length > 0) entries.push({ type: 'line', key: 'line:foot' });
+  const queued = queuedIn(inbox);
+  if (queued.length + snoozed.length + muted.length > 0) entries.push({ type: 'line', key: 'line:foot' });
+  if (queued.length > 0) {
+    const open = flipped.has('queued');
+    entries.push({ type: 'queue', key: 'queued', count: queued.length, sendNow: queued[0].item.sendNow.label, open });
+    if (open) {
+      for (const { project, item } of queued) {
+        entries.push({ type: 'queued', key: queuedKey(project.machineId, item), project, item });
+      }
+    }
+  }
   if (snoozed.length > 0) {
     const open = flipped.has('snoozed');
     const label = InboxCopy.snoozed(snoozed.length);
@@ -373,6 +396,7 @@ export default function InboxScreen({ navigation }: Props) {
             item.allows?.why ?? '',
           ]),
           ...project.snoozed.map((item) => item.title),
+          ...project.queued.map((item) => item.title),
         ]),
       [inbox],
     ),
@@ -464,7 +488,9 @@ export default function InboxScreen({ navigation }: Props) {
             answer.label,
             () => {
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-              void answerInboxItem(project, item, answer.command, answer.label, answer.opensChat === true ? null : words);
+              // Queue it needs none either: Take back is on the Queued line.
+              const undo = answer.opensChat === true || answer.queues === true ? null : words;
+              void answerInboxItem(project, item, answer.command, answer.label, undo);
               if (answer.opensChat === true) openInboxChat(project, item);
             },
             null,
@@ -735,6 +761,49 @@ export default function InboxScreen({ navigation }: Props) {
             ) : null}
           </Pressable>
         );
+      case 'queue':
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: entry.open }}
+            testID="inbox-queued"
+            onPress={() => flip(entry.key)}
+            style={({ pressed }) => [styles.fold, pressed && { backgroundColor: pressedFill }]}
+          >
+            <Glyph name="playlist-add" size={18} color={muted} />
+            <Text style={[styles.itemTitle, { color: muted }]}>{InboxCopy.queued(entry.count)}</Text>
+            <ChevronDownGlyph size={16} color={muted} rotated={entry.open} />
+            <View style={styles.atEnd}>
+              <SmallButton
+                label={coreText(entry.sendNow)}
+                appearance={appearance}
+                testID="inbox-send-queued"
+                onPress={() => sendQueuedSuggestions(inbox)}
+              />
+            </View>
+          </Pressable>
+        );
+      case 'queued': {
+        const { project, item } = entry;
+        return (
+          <View style={styles.foot}>
+            <Glyph name={suggestionIcon(item)} size={18} color={muted} />
+            <View style={styles.itemText}>
+              <Text numberOfLines={1} style={[styles.itemTitle, { color: appearance.foreground }]}>
+                {masked(item.title)}
+              </Text>
+              <Text numberOfLines={1} style={[styles.small, { color: muted }]}>
+                {masked(project.name)}
+              </Text>
+            </View>
+            <SmallButton
+              label={coreText(item.takeBack.label)}
+              appearance={appearance}
+              onPress={() => void answerInboxItem(project, item, item.takeBack.command, item.takeBack.label, null)}
+            />
+          </View>
+        );
+      }
       case 'snoozed': {
         const { project, item } = entry;
         return (

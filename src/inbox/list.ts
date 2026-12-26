@@ -20,6 +20,8 @@ export type InboxAnswer = {
   opensChat?: boolean;
   /** `primary` for the one that goes ahead (Allow). */
   tone?: string;
+  /** Queue it: it waits with the others on the list's Queued line, where it can be taken back. */
+  queues?: boolean;
   command: unknown;
 };
 
@@ -136,6 +138,18 @@ export type InboxSnoozed = {
   offer: string;
 };
 
+/** A suggestion the reader queued, until it goes to its agent with the others (gx-chat-core `suggestion_queue`). */
+export type InboxQueued = {
+  id: string;
+  sessionId: string;
+  title: string;
+  icon: string;
+  takeBack: InboxAnswer;
+  /** Sends everything queued in its chat. */
+  sendNow: InboxAnswer;
+  offer: string;
+};
+
 export type InboxProject = {
   /** Its place in a list that holds several computers' projects. */
   key: string;
@@ -152,6 +166,8 @@ export type InboxProject = {
   finished: InboxItem[];
   /** What an agent suggests; none from a Ghostex that lists none yet. */
   suggestions: InboxItem[];
+  /** Those of them the reader queued. */
+  queued: InboxQueued[];
   snoozed: InboxSnoozed[];
   /** Whether its computer marks all of its pings read at once. */
   marksPingsRead: boolean;
@@ -228,6 +244,7 @@ function itemOf(row: Fields): InboxItem {
           recommended: answer.recommended === true,
           opensChat: answer.opensChat === true,
           tone: text(answer.tone),
+          queues: answer.queues === true,
           command: answer.command,
         }))
       : null;
@@ -344,6 +361,21 @@ export function parseInbox(machineId: string, answer: unknown): InboxProject[] {
       finished: finished.filter((item) => item.review === null),
       suggestions: list(project.suggestions).map(itemOf),
       marksPingsRead: project.marksPingsRead === true,
+      queued: list(project.queued).flatMap((row) => {
+        const [takeBack, sendNow] = list(row.answers).map(({ label, command }) => ({ label: text(label), command }));
+        if (takeBack === undefined || sendNow === undefined) return [];
+        return [
+          {
+            id: text(row.id),
+            sessionId: text(row.sessionId),
+            title: text(row.title),
+            icon: text(fields(row.suggestionType).icon),
+            takeBack,
+            sendNow,
+            offer: text(row.offer),
+          },
+        ];
+      }),
       snoozed: list(project.snoozed).map((row) => ({
         id: text(row.id),
         sessionId: text(row.sessionId),
@@ -364,6 +396,10 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 /** The same item put off: snoozing it takes only its open row away. */
 export const snoozedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
   `snoozed:${inboxItemKey(machineId, item)}`;
+
+/** The same suggestion in the queue: Queue it takes only its open row away. */
+export const queuedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
+  `queued:${inboxItemKey(machineId, item)}`;
 
 /** Every item about this Live page. */
 export const pageKey = (pageId: string): string => `page:${pageId}`;
@@ -409,6 +445,12 @@ export function urgentIn(inbox: InboxList): InboxEntry[] {
     .sort((left, right) => secretsFirst(left.item, right.item));
 }
 
+/** What the reader queued in the projects shown. */
+export const queuedIn = (inbox: InboxList): { project: InboxProject; item: InboxQueued }[] =>
+  inbox.projects
+    .filter((project) => !project.muted && !project.leftOut)
+    .flatMap((project) => project.queued.map((item) => ({ project, item })));
+
 /** What the agents of the projects shown suggest, for the group under the projects. */
 export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
   inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
@@ -452,7 +494,7 @@ export type MachineInbox = {
 
 /** What was just answered on this phone (`gone.ts`), and what of that did not go through. */
 export type Answered = {
-  /** By `inboxItemKey`, `snoozedKey` or `pageKey`. */
+  /** By `inboxItemKey`, `snoozedKey`, `queuedKey` or `pageKey`. */
   gone: Readonly<Record<string, Gone>>;
   /** By `inboxItemKey`. */
   notSent: Readonly<Record<string, { line: string; unsent?: string }>>;
@@ -512,16 +554,18 @@ function withoutAnswered(project: InboxProject, { gone, notSent }: Answered): In
   const finished = open(project.finished);
   const suggestions = open(project.suggestions);
   const snoozed = project.snoozed.filter((row) => gone[snoozedKey(machineId, row)] === undefined);
+  const queued = project.queued.filter((row) => gone[queuedKey(machineId, row)] === undefined);
   if (
     pings === project.pings &&
     review === project.review &&
     finished === project.finished &&
     suggestions === project.suggestions &&
+    queued.length === project.queued.length &&
     snoozed.length === project.snoozed.length
   ) {
     return project;
   }
   const unreadIn = (items: readonly InboxItem[]): number => items.filter((item) => item.unread).length;
   const unread = Math.max(0, project.unread - (unreadIn(project.pings) - unreadIn(pings)));
-  return { ...project, unread, pings, review, finished, suggestions, snoozed };
+  return { ...project, unread, pings, review, finished, suggestions, queued, snoozed };
 }

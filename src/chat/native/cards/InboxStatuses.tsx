@@ -306,6 +306,10 @@ export function StatusesSection({
             const seenLabel = str(row, 'seenLabel') || 'Seen';
             const rowLabel = [word, str(row, 'title'), thread, sent].filter((part) => part.length > 0).join(', ');
             const hasLongPressMenu = arr(row.menu).length > 0;
+            // Queue it beside the check, so many can be queued one after the other (SuggestionQueue.tsx).
+            const queueIt = obj(obj(row.suggestion)?.doIt);
+            const queueCommand = queueIt !== null && isTrue(queueIt, 'queues') ? obj(queueIt.command) : null;
+            const queueLabel = coreText(str(queueIt, 'label'));
             return (
               <View key={key} style={!finished && styles.suggestionRow}>
                 <Pressable
@@ -347,6 +351,21 @@ export function StatusesSection({
                     </View>
                   ) : null}
                 </Pressable>
+                {queueCommand !== null ? (
+                  <View style={[styles.seen, styles.queue]}>
+                    <WorkButton
+                      iconOnly
+                      icon="playlist-add"
+                      label={queueLabel}
+                      accessibilityLabel={`${queueLabel}: ${str(row, 'title')}`}
+                      hitSlop={7}
+                      onPress={() => {
+                        animateNextFold();
+                        dispatch(queueCommand as never);
+                      }}
+                    />
+                  </View>
+                ) : null}
                 {/* CDXC:Coordinators 2026-12-21 DECISION: Match Pings' 30-point buttons, with
                     a separate 44-point tap area. Finished puts Seen below the age (Q2168, Q2169). */}
                 {seenCommand !== null ? (
@@ -526,7 +545,8 @@ export function SuggestionFoundBy({ row }: { row: JsonRecord }) {
 
 /**
  * A suggestion's foot in the dock's sheet (gx-chat-core `suggestion_actions`): Dismiss and Later
- * as plain text at the left, Reply and Do it at the right in the dock's neutral buttons. Reply is
+ * as plain text at the left, Reply and Queue it at the right in the dock's neutral buttons. Queue it shows the next
+ * suggestion in the same sheet (`onQueue`). Reply is
  * every ping's Reply: it opens the usual Reply sheet (`openWorkReply`, QuestionReply.tsx) on the
  * session's one Reply draft, which sends the words through the suggestion's `send` (the user's
  * 2026-12-08 decision in the main repo's packages/gx-chat-core/src/extras/inbox_statuses.rs). The
@@ -539,6 +559,7 @@ export function SuggestionFoot({
   scope,
   before,
   afterSheet,
+  onQueue,
 }: {
   actions: JsonRecord;
   busy: boolean;
@@ -548,6 +569,8 @@ export function SuggestionFoot({
   before?: () => void;
   /** Runs the Reply's opening once that sheet has gone (iOS cannot present over a closing sheet). */
   afterSheet?: (open: () => void) => void;
+  /** Takes Queue it's command where the sheet stays up for the next one. */
+  onQueue?: (command: JsonRecord) => void;
 }) {
   const styles = useStyles();
   const owner = useQuestionReplyOwner();
@@ -591,7 +614,11 @@ export function SuggestionFoot({
           <WorkButton
             label={coreText(str(doIt, 'label'))}
             disabled={busy}
-            onPress={() => dispatch(doIt.command as never)}
+            onPress={() => {
+              const command = obj(doIt.command);
+              if (command !== null && onQueue !== undefined && isTrue(doIt, 'queues')) onQueue(command);
+              else dispatch(doIt.command as never);
+            }}
           />
         ) : null}
       </View>
@@ -747,6 +774,7 @@ const useStyles = themedStyles((P) => ({
     borderRadius: 8,
   },
   seen: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: 1 },
+  queue: { width: 40, marginRight: 0 },
   finishedSeen: { position: 'absolute', bottom: 3, right: 0 },
   withFooter: { paddingBottom: 3 },
   footer: { paddingLeft: inboxRow.icon.width + inboxRow.line.gap },

@@ -98,10 +98,11 @@ export default function InboxItemCard({
   const title = item.kind === 'savedAnswer' ? coreText('Answer not sent') : masked(item.title);
   const place = [masked(item.chat), masked(computer)].filter((part) => part.length > 0).join(' · ');
   const age = item.at === null ? '' : ageLabel(nowMs, item.at);
-  const answer = ({ label, command, opensChat }: InboxAnswer): void => {
+  const answer = ({ label, command, opensChat, queues }: InboxAnswer): void => {
     if (!takes()) return;
-    // An answer that goes on in its chat opens it, so there is no Undo to wait out.
-    void answerInboxItem(project, item, command, label, opensChat === true ? null : `${label}: ${title}`);
+    // An answer that goes on in its chat opens it, so there is no Undo to wait out; what is queued is taken back in the
+    // Inbox's Queued line.
+    void answerInboxItem(project, item, command, label, opensChat === true || queues === true ? null : `${label}: ${title}`);
     if (opensChat === true) openInboxChat(project, item);
   };
   const { review } = item;
