@@ -191,7 +191,7 @@ export function CoordinatorsV2AnnounceSheet({
           ))}
         </View>
         <Text style={styles.hint}>
-          Existing coordinators stay on v1 until you convert them from your computer's chat toolbar.
+          New coordinators start on v2. The ones you have keep working on v1 until you migrate them on your computer.
         </Text>
         <DialogButtonPair style={styles.actions}>
           <DialogButton label="Look at the numbers" kind="neutral" busy={busy} onPress={lookAtNumbers} />
