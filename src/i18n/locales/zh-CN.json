@@ -4791,5 +4791,11 @@
  "Dismiss All Pings": "清除所有 ping",
  "Why not? The next agent that finds this reads it…": "为什么不做？下一个发现它的智能体会读到…",
  "1 suggestion was not queued": "1 条建议未加入队列",
- "General": "通用"
+ "General": "通用",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude 不会说明令牌属于哪个账户，请确认它属于这个账户。",
+ "Day it was made": "创建日期",
+ "Day it was made (optional)": "创建日期（可选）",
+ "It lasts a year from that day.": "自该日起一年内有效。",
+ "Paste a token": "粘贴令牌",
+ "Paste another": "粘贴另一个"
 }

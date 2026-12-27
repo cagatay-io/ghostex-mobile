@@ -4791,5 +4791,11 @@
  "Dismiss All Pings": "Abaikan Semua Ping",
  "Why not? The next agent that finds this reads it…": "Mengapa tidak? Agen berikutnya yang menemukan ini akan membacanya…",
  "1 suggestion was not queued": "1 saran tidak diantrekan",
- "General": "Umum"
+ "General": "Umum",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude tidak memberi tahu token itu milik akun mana, jadi pastikan memang akun ini.",
+ "Day it was made": "Hari token dibuat",
+ "Day it was made (optional)": "Hari token dibuat (opsional)",
+ "It lasts a year from that day.": "Berlaku setahun sejak hari itu.",
+ "Paste a token": "Tempel token",
+ "Paste another": "Tempel yang lain"
 }

@@ -4791,5 +4791,11 @@
  "Dismiss All Pings": "Скрыть все пинги",
  "Why not? The next agent that finds this reads it…": "Почему нет? Это прочитает следующий агент, который это найдёт…",
  "1 suggestion was not queued": "1 предложение не добавлено в очередь",
- "General": "Основные"
+ "General": "Основные",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude не сообщает, к какому аккаунту относится токен, поэтому проверьте, что он от этого.",
+ "Day it was made": "День создания",
+ "Day it was made (optional)": "День создания (необязательно)",
+ "It lasts a year from that day.": "Он действует год с этого дня.",
+ "Paste a token": "Вставить токен",
+ "Paste another": "Вставить другой"
 }

@@ -4791,5 +4791,11 @@
  "Dismiss All Pings": "ping をすべて消去",
  "Why not? The next agent that finds this reads it…": "見送る理由は？次にこれを見つけたエージェントが読みます…",
  "1 suggestion was not queued": "1 件の提案をキューに追加できませんでした",
- "General": "一般"
+ "General": "一般",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude はトークンがどのアカウントのものかを示さないため、このアカウントのものか確認してください。",
+ "Day it was made": "作成日",
+ "Day it was made (optional)": "作成日（任意）",
+ "It lasts a year from that day.": "その日から 1 年間有効です。",
+ "Paste a token": "トークンを貼り付け",
+ "Paste another": "別のものを貼り付け"
 }

@@ -4791,5 +4791,11 @@
  "Dismiss All Pings": "Tüm ping'leri kapat",
  "Why not? The next agent that finds this reads it…": "Neden olmasın? Bunu bulan sonraki ajan okur…",
  "1 suggestion was not queued": "1 öneri sıraya eklenmedi",
- "General": "Genel"
+ "General": "Genel",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude bir belirtecin hangi hesaba ait olduğunu söylemez, bu yüzden bu hesaba ait olduğunu kontrol edin.",
+ "Day it was made": "Oluşturulduğu gün",
+ "Day it was made (optional)": "Oluşturulduğu gün (isteğe bağlı)",
+ "It lasts a year from that day.": "O günden itibaren bir yıl geçerlidir.",
+ "Paste a token": "Belirteç yapıştır",
+ "Paste another": "Başka birini yapıştır"
 }

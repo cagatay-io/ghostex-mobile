@@ -4789,5 +4789,11 @@
  "Dismiss All Pings": "Ignorer tous les pings",
  "Why not? The next agent that finds this reads it…": "Pourquoi pas ? Le prochain agent qui trouve ceci le lira…",
  "1 suggestion was not queued": "1 suggestion n’a pas été mise en file",
- "General": "Général"
+ "General": "Général",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude n'indique pas à quel compte appartient un jeton : vérifiez que c'est bien celui-ci.",
+ "Day it was made": "Jour de création",
+ "Day it was made (optional)": "Jour de création (facultatif)",
+ "It lasts a year from that day.": "Il est valable un an à partir de ce jour.",
+ "Paste a token": "Coller un jeton",
+ "Paste another": "En coller un autre"
 }
