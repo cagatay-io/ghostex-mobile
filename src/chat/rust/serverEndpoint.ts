@@ -18,7 +18,7 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { execRemoteCommand } from '../../remote/commands';
 import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
-import { gxserverPort, gxserverPortFailed } from '../../remote/gxserverPort';
+import { gxserverPort, gxserverPortFailed, isDirectPort } from '../../remote/gxserverPort';
 import { getDeviceApiToken, type MachineConnectionTarget } from '../../machines/credentials';
 import { freshDeviceToken } from '../../machines/deviceToken';
 import { onPairingChanged } from '../../machines/pairingEpoch';
@@ -29,6 +29,11 @@ export const ENDPOINT_TIMEOUT_MS = 20_000;
 const FAST_PATH_PROBE_TIMEOUT_MS = 3_000;
 /** The waits for a kept endpoint's confirmation: on a slow link it shares the way with the list and the open chat. */
 const CONFIRM_TIMEOUTS_MS = [5_000, 10_000];
+/**
+ * How long a port straight through the Easy Connect tunnel (remote/gxserverPort.ts) may stay silent once SSH is up
+ * beside it. A port the computer does not serve there (its gxserver moved) is never refused, only never answered.
+ */
+const SILENT_DIRECT_MS = 4_000;
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
@@ -282,7 +287,7 @@ export async function tryFastPathServerEndpoint(
     protocolVersion: PROTOCOL_VERSION,
     capabilities: [...cached.capabilities],
     localPort,
-    confirmed: confirmEndpoint(machine.id, cached, authToken, localPort, startGen),
+    confirmed: confirmEndpoint(machine.id, cached, authToken, localPort, startGen, connecting),
   };
 }
 
@@ -293,9 +298,19 @@ async function confirmEndpoint(
   authToken: string,
   localPort: number,
   startGen: number,
+  connecting: Promise<void>,
 ): Promise<boolean> {
   let health: Awaited<ReturnType<typeof probeServerHealth>> = null;
-  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) health ??= await probeServerHealth(localPort, authToken, timeoutMs);
+  const silent = new Promise<null>((resolve) => {
+    if (!isDirectPort(machineId, localPort)) return;
+    connecting.then(
+      () => setTimeout(() => resolve(null), SILENT_DIRECT_MS),
+      () => undefined,
+    );
+  });
+  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) {
+    health ??= await Promise.race([probeServerHealth(localPort, authToken, timeoutMs), silent]);
+  }
   if (health === null) gxserverPortFailed(machineId, localPort);
   if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
   // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
