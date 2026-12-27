@@ -216,6 +216,8 @@ mockModule('./InboxPings', () => ({
   ClearButton: () => null,
   HeaderMenu: () => null,
   HeaderMore: () => null,
+  HeaderSnooze: () => null,
+  snoozeAllRow: () => [],
 }));
 mockModule('./InboxRow', () => ({ InboxRowIcon: () => null, inboxRow: {} }));
 mockModule('./replyDrafts', () => ({ SESSION_REPLY_ROW: 'session', useReplyDraft: () => '' }));

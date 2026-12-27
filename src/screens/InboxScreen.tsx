@@ -67,6 +67,7 @@ import {
   suggestionDismiss,
   type InboxAnswer,
 } from '../inbox/list';
+import { snoozable, snoozeAll, snoozeAllRows } from '../inbox/snoozeAll';
 import type { InboxPart } from '../inbox/run';
 import {
   answerInboxItem,
@@ -124,6 +125,13 @@ type Menu =
   | { kind: 'suggestions'; frame: MenuAnchor }
   | { kind: 'project'; project: InboxProject; frame: MenuAnchor }
   | { kind: 'item'; project: InboxProject; item: InboxItem; frame: MenuAnchor };
+
+/** What stands under a project's own heading: its pings, without those in Urgent on top, and what is to review. */
+function projectEntries(inbox: InboxList, project: InboxProject): InboxEntry[] {
+  const led = urgentIn(inbox).length > 0;
+  const pings = led ? project.pings.filter((item) => !item.urgent) : project.pings;
+  return [...pings, ...project.review].map((item) => ({ project, item }));
+}
 
 /** The list as rows; `flipped` holds the folds that are not as they start (projects open, the rest folded). */
 function entriesOf(inbox: InboxList, flipped: ReadonlySet<string>): Entry[] {
@@ -360,6 +368,8 @@ export default function InboxScreen({ navigation }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [snoozing, setSnoozing] = useState<InboxEntry | null>(null);
   const snoozeNext = useRef<InboxEntry | null>(null);
+  /** What Snooze all's sheet is open over. */
+  const [snoozingAll, setSnoozingAll] = useState<InboxEntry[] | null>(null);
   /** What waits for the menu to be gone, on an iPhone. */
   const afterMenu = useRef<(() => void) | null>(null);
   /** The item whose menu shows More's rows. */
@@ -488,9 +498,16 @@ export default function InboxScreen({ navigation }: Props) {
       const actions = (project === undefined ? [] : sectionActions([project])).filter(
         ({ key }) => key !== 'clear-finished' || flipped.has(menu.project.key),
       );
+      const own = project === undefined ? [] : snoozable(projectEntries(inbox, project));
+      const snoozeRow = row('snooze-all', InboxCopy.snoozeAll, () => {
+        // Two sheets at once can't be up on an iPhone: the second waits for the first to be gone.
+        if (Platform.OS === 'ios') afterMenu.current = () => setSnoozingAll(own);
+        else setSnoozingAll(own);
+      }, 'moon');
       return [
+        ...(own.length > 0 ? [{ ...snoozeRow, submenu: true } as ContextMenuItem] : []),
         ...doing(actions),
-        ...(actions.length > 0 ? [{ kind: 'separator', key: 'mute-line' } as const] : []),
+        ...(actions.length + own.length > 0 ? [{ kind: 'separator', key: 'mute-line' } as const] : []),
         {
           ...row('mute', InboxCopy.mute, () => muteInboxProject(menu.project, true)),
           icon: <BellOffGlyph size={14} color={muted} />,
@@ -627,6 +644,19 @@ export default function InboxScreen({ navigation }: Props) {
 
   const age = (at: number | null): string => (at === null ? '' : ageLabel(now, at));
 
+  /** Snooze all on a heading, folded or not: a clock that opens the lengths; null with nothing to snooze. */
+  const snoozeAllButton = (entries: readonly InboxEntry[], testID: string) =>
+    snoozable(entries).length === 0 ? null : (
+      <IconButton
+        label={InboxCopy.snoozeAll}
+        appearance={appearance}
+        testID={testID}
+        onPress={() => setSnoozingAll([...entries])}
+      >
+        <Glyph name="clock" size={17} color={muted} />
+      </IconButton>
+    );
+
   const renderEntry = ({ item: entry }: { item: Entry }) => {
     switch (entry.type) {
       case 'line':
@@ -652,6 +682,9 @@ export default function InboxScreen({ navigation }: Props) {
               <InboxCounts pings={entry.count} review={0} finished={0} light={appearance.light} />
             ) : entry.folded ? (
               <Text style={[styles.age, { color: muted }]}>{entry.count}</Text>
+            ) : null}
+            {urgent && snoozable(urgentIn(inbox)).length > 0 ? (
+              <View style={styles.atEnd}>{snoozeAllButton(urgentIn(inbox), 'inbox-urgent-snooze')}</View>
             ) : null}
             {urgent || suggestionActions(inbox.shown).length === 0 ? null : (
               <View style={styles.atEnd}>
@@ -701,6 +734,7 @@ export default function InboxScreen({ navigation }: Props) {
               />
             ) : null}
             <View style={styles.atEnd}>
+              {snoozeAllButton(projectEntries(inbox, project), `inbox-project-snooze-${project.projectId}`)}
               <IconButton
                 label={InboxCopy.projectActions(name)}
                 appearance={appearance}
@@ -984,6 +1018,15 @@ export default function InboxScreen({ navigation }: Props) {
           if (snoozing === null) return;
           const words = `${InboxCopy.snoozedMark}: ${masked(snoozing.item.title)}`;
           void answerInboxItem(snoozing.project, snoozing.item, command, InboxCopy.snooze, words);
+        }}
+      />
+      <MenuSheet
+        title={InboxCopy.snoozeAllFor(snoozable(snoozingAll ?? []).length)}
+        rows={snoozingAll === null ? null : snoozeAllRows(snoozingAll)}
+        onClose={() => setSnoozingAll(null)}
+        onCommand={(command) => {
+          setSnoozingAll(null);
+          if (snoozingAll !== null) snoozeAll(snoozingAll, command);
         }}
       />
     </SafeAreaView>

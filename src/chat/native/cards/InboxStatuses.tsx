@@ -25,7 +25,7 @@ import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
 import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
 import { workActions } from './workActions';
-import { ClearButton, DOCK_HEADER_PAD_R, DockHeaderEnd, HeaderMenu, HeaderMore } from './InboxPings';
+import { ClearButton, DOCK_HEADER_PAD_R, DockHeaderEnd, HeaderMenu, HeaderMore, HeaderSnooze, snoozeAllRow } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { SESSION_REPLY_ROW, useReplyDraft, type ReplyDraftScope } from './replyDrafts';
 import type { MenuRow } from '../composer/MenuSheet';
@@ -184,7 +184,8 @@ export function StatusesSection({
   const toggle = obj(value.toggle);
   const markAll = obj(value.markAllRead);
   const markAllCommand = obj(markAll?.command);
-  const allRows = [
+  const snoozeAll = obj(value.snoozeAll);
+  const bulkRows = [
     { all: obj(value.queueAll), icon: 'playlist-add' as const },
     { all: markAll, icon: review ? ('checks' as const) : ('x' as const) },
   ].flatMap(({ all, icon }): WorkMenuRow[] => {
@@ -193,6 +194,7 @@ export function StatusesSection({
       ? []
       : [{ label: str(all, 'label'), hint: str(all, 'hint'), icon, command }];
   });
+  const allRows = [...snoozeAllRow(snoozeAll), ...bulkRows];
   const more = obj(value.more);
   const moreCommand = obj(more?.command);
   const shown = typeof value.shown === 'number' ? value.shown : Number.POSITIVE_INFINITY;
@@ -252,14 +254,15 @@ export function StatusesSection({
             <Glyph name="player-play" size={13} color={P.cardMuted} />
           </Pressable>
         ) : null}
-        {markAllCommand === null ? null : finished ? (
+        <HeaderSnooze all={snoozeAll} testID={`inbox-${str(value, 'id')}-snooze`} dispatch={dispatch} />
+        {finished ? markAllCommand === null ? null : (
           <ClearButton
             label={InboxCopy.clearAll}
             testID="inbox-finished-clear"
             onPress={() => dispatch(markAllCommand as never)}
           />
-        ) : (
-          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} onPress={() => setMenu(allRows)} />
+        ) : allRows.length === 0 ? null : (
+          <HeaderMore label={label} testID={`inbox-${str(value, 'id')}-more`} beside={snoozeAll !== null} onPress={() => setMenu(allRows)} />
         )}
       </DockHeaderEnd>
     </Pressable>
@@ -267,7 +270,7 @@ export function StatusesSection({
   const headerWithMenu = (
     <>
       {header}
-      {markAllCommand !== null && !finished ? (
+      {(allRows.length > 0 || menu !== null) && !finished ? (
         <HeaderMenu
           label={label}
           rows={menu ?? allRows}

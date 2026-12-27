@@ -2476,6 +2476,17 @@ export const InboxCopy = localized({
   later: 'Later',
   snooze: 'Snooze',
   snoozedMark: 'Snoozed',
+  /** A section's clock and the row of its ⋯ (`inbox/snoozeAll.ts`). */
+  snoozeAll: 'Snooze all',
+  snoozeAllFor: (count: number) => (count === 1 ? 'Snooze 1 item for' : `Snooze all ${count} for`),
+  allSnoozed: (count: number, stayed: number) =>
+    [
+      plural(count, 'item snoozed', 'items snoozed'),
+      ...(stayed === 0
+        ? []
+        : [stayed === 1 ? "1 can't be snoozed: only you can allow it." : `${stayed} can't be snoozed: only you can allow them.`]),
+    ].join('. '),
+  notSnoozed: (count: number) => (count === 1 ? '1 item was not snoozed' : `${count} items were not snoozed`),
   reply: 'Reply',
   replied: 'Replied',
   answered: 'Answered',
