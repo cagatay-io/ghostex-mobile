@@ -37,6 +37,9 @@ const KIND_ICON: Record<ResourceRow['kind'], GlyphName> = {
   orphan: 'terminal-2',
 };
 
+/** Its icons are 40 high in their row and 44 to the finger. */
+const ICON_SLOP = { top: 2, bottom: 2 };
+
 export function ComputerResourcesSheet() {
   const machineId = useComputerResourcesSheetStore((state) => state.machineId);
   const computerName = useComputerResourcesSheetStore((state) => state.computerName);
@@ -287,6 +290,7 @@ export function ComputerResourcesSheet() {
                     <Pressable
                       accessibilityLabel="Clean safe files"
                       onPress={() => void handleCleanTmp(row)}
+                      hitSlop={ICON_SLOP}
                       style={styles.iconBtn}
                     >
                       <Glyph name="trash" size={18} color={appearance.foreground} />
@@ -296,6 +300,7 @@ export function ComputerResourcesSheet() {
                     <Pressable
                       accessibilityLabel="Stop build"
                       onPress={() => void handleStopBuild(row)}
+                      hitSlop={ICON_SLOP}
                       style={styles.iconBtn}
                     >
                       <Glyph name="player-stop" size={18} color={appearance.danger} />
@@ -305,6 +310,7 @@ export function ComputerResourcesSheet() {
                     <Pressable
                       accessibilityLabel="Restart agent"
                       onPress={() => void handleRestartAgent(row)}
+                      hitSlop={ICON_SLOP}
                       style={styles.iconBtn}
                     >
                       <Glyph name="refresh" size={18} color={appearance.foreground} />
@@ -325,6 +331,7 @@ export function ComputerResourcesSheet() {
                     <Pressable
                       accessibilityLabel="Sleep agent"
                       onPress={() => void handleSleepSession(row)}
+                      hitSlop={ICON_SLOP}
                       style={styles.iconBtn}
                     >
                       <Glyph name="moon" size={18} color={appearance.foreground} />
@@ -546,9 +553,9 @@ const createStyles = (a: Appearance) =>
     rowTitle: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 19, fontWeight: '600', color: a.foreground },
     rowSub: { flex: 1, minWidth: 0, fontSize: 12, lineHeight: 16, color: a.muted },
     // Bare icons, their outer edge in line with the size above them.
-    actionRail: { flexDirection: 'row', alignItems: 'center', marginRight: -9 },
+    actionRail: { flexDirection: 'row', alignItems: 'center', marginRight: -11 },
     sleepAnyway: {
-      marginRight: 9,
+      marginRight: 11,
       marginVertical: 6,
       paddingHorizontal: 12,
       paddingVertical: 8,
@@ -557,7 +564,7 @@ const createStyles = (a: Appearance) =>
     },
     sleepAnywayLabel: { fontSize: 13, lineHeight: 18, fontWeight: '600', color: a.foreground },
     iconBtn: {
-      width: 40,
+      width: 44,
       height: 40,
       borderRadius: GhostexRadii.control,
       alignItems: 'center',

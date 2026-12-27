@@ -1257,10 +1257,10 @@ function AccountRow({
           : AccountsCopy.reconnectOnComputer(computer);
   const state =
     signInState ??
-    (onManage === undefined
-      ? null
-      : account.disabled
-        ? 'Paused'
+    (account.disabled
+      ? 'Paused'
+      : onManage === undefined
+        ? null
         : account.usageOnly
           ? 'Usage only'
           : account.automatic
@@ -1318,7 +1318,10 @@ function AccountRow({
               : 'Hidden from the sidebar. New chats, switches and usage checks skip this account. Open chats keep running.'}
           </Text>
         ) : null}
-        {!account.disabled && account.usageError.length > 0 ? (
+        {/* A login that ended is said by the line above; any other reason is worth its own words. */}
+        {!account.disabled &&
+        account.usageError.length > 0 &&
+        (signInState === null || account.status !== 'loginRequired') ? (
           <Text style={styles.paragraph}>{shownUsageError}</Text>
         ) : null}
         {!account.disabled && broadcastMode ? (

@@ -30,14 +30,24 @@ export function approvalMenuItems(allows: Allows, masked: (words: string) => str
   ];
 }
 
+/** `path` is where a command runs or the file it changes; for a permission card it is the agent's whole sentence. */
+const isPlace = (path: string): boolean => /^(?:~|\/|\\|[A-Za-z]:[\\/])/u.test(path) || !/\s/u.test(path);
+
 function WhatItAllows({ code, path, more, why }: Allows) {
   const appearance = useAppearance();
+  const place = path.length > 0 && isPlace(path);
   return (
     <View style={styles.column}>
-      {why.length > 0 ? <Text style={[styles.why, { color: appearance.foreground }]}>{why}</Text> : null}
+      {[why, place ? '' : path].map((words, index) =>
+        words.length > 0 ? (
+          <Text key={index} selectable style={[styles.why, { color: appearance.foreground }]}>
+            {words}
+          </Text>
+        ) : null,
+      )}
       {/* `compact`: no scroll box of its own, so no end of a long command is out of sight above Allow. */}
       {code.length > 0 ? <ApprovalCommandBox display={null} command={code} shell={false} cut={more} compact /> : null}
-      {path.length > 0 ? (
+      {place ? (
         <Text style={[styles.path, { color: appearance.muted }]}>
           {InboxCopy.inFolder.replace('{path}', nameWithBreaks(path))}
         </Text>
