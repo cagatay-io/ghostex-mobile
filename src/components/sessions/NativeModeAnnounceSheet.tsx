@@ -16,6 +16,7 @@ import { Glyph as ComposerGlyph } from '../../chat/native/composer/icons';
 import { chatMachineLink, onChatLinkHandshake } from '../../chat/rust/machine-link';
 import { isDemoMachine } from '../../demo/identity';
 import type { MachineConnectionTarget } from '../../machines/credentials';
+import { AGENTS_IN_TERMINAL } from '../../sessions/agentsInTerminalSwitch';
 import { extractAgentSessionModes } from '../../settings/agentSessionMode';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 import BottomSheet from '../common/BottomSheet';
@@ -160,7 +161,12 @@ export function NativeModeAnnounceSheet({
         }
         const settings = (read.result as { settings?: unknown })?.settings;
         const modes = extractAgentSessionModes(settings);
-        const alreadyOn = NATIVE_FAMILIES.some((family) => modes[family] === 'non-cli');
+        // A computer that hides agents in the terminal runs them all Native already (sessions/agentsInTerminalSwitch.ts).
+        const answer = (settings as Record<string, unknown> | null | undefined)?.[AGENTS_IN_TERMINAL];
+        const alreadyOn =
+          answer === 'rarely' ||
+          answer === 'sometimes' ||
+          NATIVE_FAMILIES.some((family) => modes[family] === 'non-cli');
         if (alreadyOn) {
           await markMachineSeen(machine.id);
           return;
