@@ -256,12 +256,16 @@ export async function tryFastPathServerEndpoint(
   const candidateToken = storedDeviceToken ?? mem?.authToken ?? null;
   if (candidateToken === null || candidateToken.length === 0) return null;
 
+  const connecting = ensureConnected(machine);
+  let unconnected = false;
+  connecting.catch(() => (unconnected = true));
   let localPort: number;
   try {
-    localPort = await gxserverPort(machine, cached.port);
+    localPort = await gxserverPort(machine, cached.port, connecting);
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
-    if (code === 'E_FORWARDING_PROHIBITED') throw error;
+    // Not connected: asking the computer for its endpoint instead would only dial it once more.
+    if (unconnected || code === 'E_FORWARDING_PROHIBITED') throw error;
     return null;
   }
 

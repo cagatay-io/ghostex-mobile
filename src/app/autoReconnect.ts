@@ -144,7 +144,10 @@ function recoverMachine(machineId: string, verify = false, reason = 'retry'): Pr
   // Global Actions are shown and run only from a summary read over the recovered connection.
   // When `onConnectionState('connected')` fires because an in-flight refresh initiated this
   // connect, keep that refresh alive instead of discarding it and downloading a second summary.
-  useInventoryStore.getState().dropGlobalQuickActions(machineId, { keepInFlight: reason === 'connected' });
+  // Straight through the tunnel the summary can be here before the connection is (remote/gxserverPort.ts).
+  if (reason !== 'connected' || !useInventoryStore.getState().loadedOnCurrentConnection(machineId)) {
+    useInventoryStore.getState().dropGlobalQuickActions(machineId, { keepInFlight: reason === 'connected' });
+  }
   const request = (async () => {
     try {
       await ensureConnected(target, { verify, reason });

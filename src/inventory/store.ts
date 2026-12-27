@@ -355,6 +355,13 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
       const startedAt = Date.now();
       const meta = { connecting: true, execGeneration: connectionGeneration(machine.id) };
 
+      const showRefusal = async (error: unknown): Promise<void> => {
+        const failure = summarizeFailureDetailed(error, await hasPassword(machine.id).catch(() => false));
+        if (pairedAgain()) return;
+        logAppEvent(`${machineDisplayLabel(machine)}: ${failure.message}`);
+        patchMachine(machine.id, { lastError: failure.message, lastErrorCode: failure.reasonCode });
+        dropGlobalQuickActions(machine.id);
+      };
       const refresh = (async (): Promise<void> => {
         try {
           const fresh = freshReads.delete(machine.id);
@@ -364,6 +371,8 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
               meta.connecting = false;
               meta.execGeneration = connectionGeneration(machine.id);
             },
+            // Shown once this read is done, whose list would clear it.
+            onRefused: (error) => void refresh.then(() => showRefusal(error)),
           });
           if (refreshRevisions.get(machine.id) !== refreshRevision) return;
           if (pairedAgain()) return;

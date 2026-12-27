@@ -786,7 +786,9 @@ class ChatMachineLink {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const forward = GhostexNative.startPortForward(this.machine.id, state.endpoint.port, GXSERVER_FORWARD_HOST)
       .then(({ localPort }) => {
-        if (this.state === state) state.endpoint.localPort = localPort;
+        if (this.state === state && !isDirectPort(this.machine.id, state.endpoint.localPort)) {
+          state.endpoint.localPort = localPort;
+        }
         return localPort;
       })
       .catch(() => null);

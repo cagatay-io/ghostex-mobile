@@ -15,15 +15,20 @@ import { AppState, Platform } from 'react-native';
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { GXSERVER_FORWARD_HOST } from '../chat/rust/serverEndpoint';
 import type { MachineConnectionTarget } from '../machines/credentials';
+import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
 import { ensureConnected } from '../inventory/client';
+import { onSignInRefused } from './signInRefusal';
 
 /** How often a port on the tunnel is asked for while the connection attempt has not begun the tunnel yet. */
 const TUNNEL_POLL_MS = 100;
 /** How long the tunnel's port is still waited for once SSH is up: it answers in a few ms, or is not there. */
 const AFTER_CONNECT_MS = 300;
 
-const direct = new Map<string, { remotePort: number; localPort: number }>();
-/** Computers whose direct port carried nothing: they use SSH until their next connection. */
+type DirectPort = { remotePort: number; localPort: number; epoch: number };
+const direct = new Map<string, DirectPort>();
+/** The port being opened, by computer: everyone who asks meanwhile gets the same one, as each new one ends the last. */
+const opening = new Map<string, { remotePort: number; port: Promise<number | null> }>();
+/** Computers whose direct port carried nothing, or that refused the sign-in: SSH only until they are connected. */
 const overSsh = new Set<string>();
 
 let listening = false;
@@ -33,7 +38,15 @@ function listen(): void {
   listening = true;
   GhostexNative.addListener('onConnectionState', ({ machineId, state }) => {
     if (state === 'connected') overSsh.delete(machineId);
-    else if (state !== 'connecting') direct.delete(machineId);
+    // A new dial may build another tunnel.
+    else direct.delete(machineId);
+  });
+  // A computer that turns the phone away over SSH (its key taken out, another host key) gets nothing around it either:
+  // the tunnel ends, and with it every list, chat and feed that went straight through it.
+  onSignInRefused((machineId) => {
+    direct.delete(machineId);
+    overSsh.add(machineId);
+    void GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
   });
   AppState.addEventListener('change', (next) => {
     // iOS takes a suspended app's idle listeners away; the port is asked for again after.
@@ -43,17 +56,37 @@ function listen(): void {
 
 async function openDirect(machine: MachineConnectionTarget, remotePort: number): Promise<number | null> {
   if (machine.transport !== 'tailcat' || overSsh.has(machine.id)) return null;
-  const kept = direct.get(machine.id);
+  const kept = keptPort(machine.id);
   if (kept?.remotePort === remotePort) return kept.localPort;
-  const opened = await GhostexNative.openTailcatPort?.(machine.id, remotePort).catch(() => null);
-  if (!opened || overSsh.has(machine.id)) return null;
-  direct.set(machine.id, { remotePort, localPort: opened.localPort });
-  return opened.localPort;
+  const underWay = opening.get(machine.id);
+  if (underWay?.remotePort === remotePort) return underWay.port;
+  const epoch = pairingEpoch(machine.id);
+  const port = (async () => {
+    const opened = await GhostexNative.openTailcatPort?.(machine.id, remotePort).catch(() => null);
+    if (!opened || overSsh.has(machine.id) || !samePairing(machine.id, epoch)) return null;
+    direct.set(machine.id, { remotePort, localPort: opened.localPort, epoch });
+    return opened.localPort;
+  })();
+  const entry = { remotePort, port };
+  opening.set(machine.id, entry);
+  void port.then(() => {
+    if (opening.get(machine.id) === entry) opening.delete(machine.id);
+  });
+  return port;
+}
+
+/** The computer's direct port, unless its entry was paired again since. */
+function keptPort(machineId: string): DirectPort | undefined {
+  const kept = direct.get(machineId);
+  return kept !== undefined && samePairing(machineId, kept.epoch) ? kept : undefined;
 }
 
 /** The port, over what is up already or comes up first: the computer's tunnel, or its SSH connection. */
-export async function gxserverPort(machine: MachineConnectionTarget, remotePort: number): Promise<number> {
-  const connecting = ensureConnected(machine);
+export async function gxserverPort(
+  machine: MachineConnectionTarget,
+  remotePort: number,
+  connecting: Promise<void> = ensureConnected(machine),
+): Promise<number> {
   if (machine.transport === 'tailcat' && typeof GhostexNative.openTailcatPort === 'function') {
     listen();
     let attempting = true;
@@ -75,7 +108,7 @@ export async function gxserverPort(machine: MachineConnectionTarget, remotePort:
 
 /** Whether `localPort` goes straight through the computer's tunnel. */
 export function isDirectPort(machineId: string, localPort: number | undefined): boolean {
-  return localPort !== undefined && direct.get(machineId)?.localPort === localPort;
+  return localPort !== undefined && keptPort(machineId)?.localPort === localPort;
 }
 
 /** Nothing came through `localPort`: a direct one is given up for SSH until the computer connects again. */

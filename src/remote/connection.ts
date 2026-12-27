@@ -63,6 +63,7 @@ import {
   forgetEarlyConnect,
   keepEarlyConnect,
 } from './earlyConnect';
+import { noteAttemptFailed } from './signInRefusal';
 import { reachedOverTailscale, refuseWhileTailscaleOff, tailscaleOffFor, tailscaleOffNote } from './tailscaleOff';
 import { whereTheAppIs } from '../app/foregroundClock';
 
@@ -363,6 +364,7 @@ export function ensureConnected(
       // Refused before it dialled (Tailscale is off): the connect made at the start is not left running.
       void dropEarlyConnect(machine.id);
       const code = unansweredDialCode(error);
+      noteAttemptFailed(machine.id, error);
       const unnoticed = attempt.withinWait && dialWaitMs(machine.id) > 0;
       if (code !== null && !unnoticed && samePairing(machine.id, epoch)) {
         noteDialFailure(
