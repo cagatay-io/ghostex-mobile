@@ -1,11 +1,7 @@
 /**
- * Chief's row under the Spaces tabs, drawn like a project header (rows.tsx `SidebarHeaderBox`): no
- * border, the header's box, insets and light title. The flower sits in the project-icon column and
- * "Chief" where project names start (Q1882); the chevron gutter holds the project's chevron, dimmed
- * and doing nothing while only this computer has a Chief, and the normal fold chevron once other
- * computers have one, whose Chiefs fold under it like a project's sessions
- * (contract/chief.ts). A
- * tap on the row opens the chat; a tap on the chevron folds. The desktop draws the same row
+ * Ghostex AI's row above the project list, drawn like a project's header there (ProjectList.tsx): the flower on the
+ * list's margin, the name beside it. Once other computers have one too, a chevron at its right folds theirs under it
+ * (contract/chief.ts). A tap on the row opens the chat. The desktop draws the same row
  * (apps/desktop/src/app/native_sidebar/chief_row_view.rs, CDXC:Chief 2026-11-08 there).
  */
 
@@ -18,7 +14,8 @@ import type { GhostexSession } from '../../contract/mobileSummary';
 import { ChevronRightGlyph, FlowerGlyph } from './icons';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import { useComputerShortName, useComputerTabIcon } from '../../machines/computerIcons';
-import { HEADER_CHEVRON_INSET, ROW_RADIUS, TOUCH_ROW_HEIGHT, ds, inkStyleSheets, inkWash, useSidebarInk } from './rows';
+import { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN } from './ChatRow';
+import { inkStyleSheets, inkWash, useSidebarInk } from './rows';
 import StatusDotStack from './StatusDotStack';
 
 export { CHIEF_LABEL, CHIEF_NAME } from '../../contract/chief';
@@ -56,6 +53,14 @@ export default function ChiefRow({
         onLongPress={() => onMenu(main)}
         style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
       >
+        <View style={styles.icon}>
+          <FlowerGlyph size={LIST_ICON} color={ink.muted} />
+        </View>
+        <Text numberOfLines={1} style={styles.title}>
+          {CHIEF_LABEL}
+        </Text>
+        {mainSession === null ? <Text style={styles.hint}>Ask anything</Text> : null}
+        {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
         {folds ? (
           <Pressable
             accessibilityRole="button"
@@ -63,26 +68,12 @@ export default function ChiefRow({
               unfolded ? `Fold ${CHIEF_NAME} on the other computers` : `Show ${CHIEF_NAME} on the other computers`
             }
             accessibilityState={{ expanded: unfolded }}
-            hitSlop={{ top: 12, bottom: 12, left: 8, right: 4 }}
             onPress={() => setExpanded((value) => !value)}
-            style={styles.gutter}
+            style={styles.fold}
           >
-            <ChevronRightGlyph size={ds(16)} color={ink.muted} rotated={unfolded} />
+            <ChevronRightGlyph size={16} color={ink.muted} rotated={unfolded} />
           </Pressable>
-        ) : (
-          // One Chief: the project's chevron dimmed, doing nothing, so the gutter is not empty.
-          <View pointerEvents="none" style={[styles.gutter, styles.dimmed]}>
-            <ChevronRightGlyph size={ds(16)} color={ink.muted} />
-          </View>
-        )}
-        <View style={styles.icon}>
-          <FlowerGlyph size={ds(16)} color={ink.muted} />
-        </View>
-        <Text numberOfLines={1} style={styles.title}>
-          {CHIEF_LABEL}
-        </Text>
-        {mainSession === null ? <Text style={styles.hint}>Ask anything</Text> : null}
-        {counts !== null && hasDot(counts) ? <StatusDotStack {...counts} ringColor={ink.chipCard} /> : null}
+        ) : null}
       </Pressable>
       {unfolded
         ? others.map((row) => {
@@ -96,9 +87,11 @@ export default function ChiefRow({
                 key={row.machineId}
                 onPress={() => onOpen({ ...row, session })}
                 onLongPress={() => onMenu({ ...row, session })}
-                style={({ pressed }) => [styles.other, pressed ? styles.pressed : null]}
+                style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
               >
-                <FlowerGlyph size={ds(14)} color={ink.muted} />
+                <View style={styles.icon}>
+                  <FlowerGlyph size={17} color={ink.muted} />
+                </View>
                 <ComputerShortName machineId={row.machineId} fullName={row.machineLabel} style={styles.otherTitle} />
                 {hasDot(otherCounts) ? <StatusDotStack {...otherCounts} ringColor={ink.chipCard} /> : null}
               </Pressable>
@@ -111,76 +104,22 @@ export default function ChiefRow({
 
 const chiefStyles = inkStyleSheets((ink) =>
   StyleSheet.create({
-    /** A top-level project block's padding (DrawerBlockView.tsx `projectTopLevel`). */
-    block: {
-      marginTop: ds(8),
-      paddingLeft: ds(18),
-      marginRight: ds(5),
-      marginBottom: ds(10),
-    },
-    /** rows.tsx `SidebarHeaderBox`'s row. */
+    /** From edge to edge, like the project list under it (the page pads 12). */
+    block: { marginTop: 6, marginHorizontal: -12 },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      height: TOUCH_ROW_HEIGHT,
-      marginLeft: -HEADER_CHEVRON_INSET,
-      marginRight: ds(3),
-      paddingLeft: ds(5 + 18),
-      paddingRight: ds(6),
-      gap: ds(10),
-      borderRadius: ds(ROW_RADIUS),
+      minHeight: CHAT_ROW_HEIGHT,
+      paddingHorizontal: LIST_MARGIN,
+      gap: LIST_GAP,
     },
-    pressed: {
-      backgroundColor: inkWash(ink, 0.06),
-    },
-    /** The chevron while nothing can unfold under it (desktop chief_row_view.rs `DIMMED_CHEVRON`). */
-    dimmed: {
-      opacity: 0.35,
-    },
-    /** Where a project header draws its chevron. */
-    gutter: {
-      position: 'absolute',
-      left: 0,
-      top: (TOUCH_ROW_HEIGHT - ds(16)) / 2,
-    },
-    /** rows.tsx `SidebarHeaderBox`'s project-icon column. */
-    icon: {
-      width: ds(16),
-      height: ds(16),
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    title: {
-      flex: 1,
-      minWidth: 0,
-      color: ink.text,
-      fontSize: ds(15.55),
-      fontWeight: '300',
-      lineHeight: ds(20),
-    },
-    hint: {
-      color: ink.muted,
-      fontSize: ds(12),
-    },
-    /** Like a session card under its project. */
-    other: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      height: TOUCH_ROW_HEIGHT,
-      marginRight: ds(3),
-      paddingLeft: ds(8),
-      paddingRight: ds(6),
-      gap: ds(8),
-      borderRadius: ds(ROW_RADIUS),
-    },
-    otherTitle: {
-      flex: 1,
-      minWidth: 0,
-      color: ink.text,
-      fontSize: ds(15.55),
-      fontWeight: '300',
-      lineHeight: ds(20),
-    },
+    pressed: { backgroundColor: inkWash(ink, 0.06) },
+    fold: { width: 44, height: 46, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+    icon: { width: LIST_ICON, alignItems: 'center' },
+    title: { flex: 1, minWidth: 0, color: ink.selectedText, fontSize: 17, lineHeight: 22, fontWeight: '600' },
+    hint: { color: ink.muted, fontSize: 14, lineHeight: 19 },
+    /** Another computer's, under the first. */
+    otherTitle: { flex: 1, minWidth: 0, color: ink.text, fontSize: 17, lineHeight: 22 },
   }),
 );
 
@@ -216,13 +155,15 @@ export function ChiefPlaceholderRow({
       accessibilityLabel={`${CHIEF_LABEL}: ask anything`}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [styles.other, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [styles.header, pressed ? styles.pressed : null]}
     >
-      {named ? (
-        <ComputerIconGlyph look={computerIcon ?? PLAIN_COMPUTER} size={ds(13)} color={ink.muted} />
-      ) : (
-        <FlowerGlyph size={ds(14)} color={ink.muted} />
-      )}
+      <View style={styles.icon}>
+        {named ? (
+          <ComputerIconGlyph look={computerIcon ?? PLAIN_COMPUTER} size={17} color={ink.muted} />
+        ) : (
+          <FlowerGlyph size={17} color={ink.muted} />
+        )}
+      </View>
       <Text numberOfLines={1} style={styles.otherTitle}>
         {named ? shortName : CHIEF_LABEL}
       </Text>
