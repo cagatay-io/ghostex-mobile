@@ -63,6 +63,12 @@ export async function noteSameComputer(
   }
 }
 
+/** Whether this start hides an entry, so whatever is saved by entry must be read after the computers. */
+export async function movesSavedData(): Promise<boolean> {
+  const text = await AsyncStorage.getItem(SAME_COMPUTER_STORAGE_KEY).catch(() => null);
+  return Object.keys(parse(text).hide).length > 0;
+}
+
 /** At the start, before anything connects or reads its data: hides what was noted and moves its data over. */
 export async function hideSameComputers(
   machines: MachineRecord[],
@@ -111,7 +117,8 @@ export async function hideSameComputers(
   }
   setHiddenDoubles({ ...saved.hidden, ...Object.fromEntries(moved) });
   for (const [hideId, keepId] of moved) {
-    logAppEvent(`Your computers: ${hideId} is hidden, ${keepId} is the same computer`);
+    // Without the ids: the log knows no computer yet and would only redact them.
+    logAppEvent('Your computers: the extra entry of a computer that was saved twice is hidden');
     await noteDuplicateEntries(keepId, 'same', [hideId]);
   }
   return next;

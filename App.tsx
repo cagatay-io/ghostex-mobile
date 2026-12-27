@@ -37,6 +37,7 @@ import { initLiveActivityPush } from './src/notifications/liveActivityPushStore'
 import { initWidgets } from './src/notifications/widgets';
 import { initPersistentNotification } from './src/app/persistentNotification';
 import { securityNoticeTarget } from './src/app/securityNotice';
+import { movesSavedData } from './src/machines/sameServerHeal';
 import { useMachinesStore } from './src/machines/store';
 import { useInventoryStore } from './src/inventory/store';
 import { initAttentionNotifications } from './src/notifications/feedStore';
@@ -320,14 +321,22 @@ function AppContent() {
     useInventoryStore.getState().hydrateFromCache();
     void hydrateRemoteEnvironments();
     void hydrateServerEndpointCache();
-    const localUiLoaded = Promise.allSettled([
-      useCollapseStore.getState().hydrate(),
-      useLauncherStore.getState().hydrate(),
-      useSpacesStore.getState().hydrate(),
-      useWorkspacesStore.getState().hydrate(),
-      useUnifiedListStore.getState().hydrateAsync(),
-      hydrateVoiceCapabilities(),
-    ]);
+    const moving = movesSavedData();
+    const computersLoaded = useMachinesStore.getState().hydrate();
+    // Folds, Spaces and workspaces are saved by computer: a start that moves them to another entry reads them after.
+    const localUiLoaded = moving
+      .then((moves) => (moves ? computersLoaded : undefined))
+      .catch(() => undefined)
+      .then(() =>
+        Promise.allSettled([
+          useCollapseStore.getState().hydrate(),
+          useLauncherStore.getState().hydrate(),
+          useSpacesStore.getState().hydrate(),
+          useWorkspacesStore.getState().hydrate(),
+          useUnifiedListStore.getState().hydrateAsync(),
+          hydrateVoiceCapabilities(),
+        ]),
+      );
     // Cap splash hold at 500 ms so slow storage never blocks startup.
     let settled = false;
     const finishUi = () => {
@@ -342,14 +351,11 @@ function AppContent() {
     });
     // Stores keyed by machine id load after the machine list, whose load may merge duplicate
     // records and move their saved data to the record it keeps (healDuplicateComputers).
-    const terminalsLoaded = useMachinesStore
-      .getState()
-      .hydrate()
-      .finally(() => {
-        useInventoryStore.getState().pruneCachedMachines(useMachinesStore.getState().machines.map((m) => m.id));
-        void useWebPreviewStore.getState().hydrate();
-        return useTerminalStore.getState().hydrate();
-      });
+    const terminalsLoaded = computersLoaded.finally(() => {
+      useInventoryStore.getState().pruneCachedMachines(useMachinesStore.getState().machines.map((m) => m.id));
+      void useWebPreviewStore.getState().hydrate();
+      return useTerminalStore.getState().hydrate();
+    });
     void useExtraKeysStore.getState().hydrate();
     void useAgentHotkeysStore.getState().hydrate();
     void useBarGeometryStore.getState().hydrate();

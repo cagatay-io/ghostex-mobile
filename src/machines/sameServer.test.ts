@@ -20,7 +20,8 @@ const { normalizeMobileSummary } = await import('../contract/mobileSummary');
 const { buildDrawerList } = await import('../components/sessions/drawerModel');
 const { listsOfOneComputer, oneEntryPerComputer } = await import('./sameServer');
 const { pushMachineId } = await import('../notifications/pushMessage');
-const { hideSameComputers, noteSameComputer, SAME_COMPUTER_STORAGE_KEY } = await import('./sameServerHeal');
+const { hideSameComputers, movesSavedData, noteSameComputer, SAME_COMPUTER_STORAGE_KEY } =
+  await import('./sameServerHeal');
 type MachineRecord = import('./store').MachineRecord;
 
 const entry = (id: string, more: Partial<MachineRecord> = {}): MachineRecord => ({
@@ -121,7 +122,9 @@ test('at the next start the extra entry is hidden, keeps its login and hands its
   stored.set('machines.selectedId', 'old');
   stored.set('drafts:old:G1', 'half a sentence');
   await noteSameComputer('old', machines, lists, () => true);
+  expect(await movesSavedData()).toBe(true);
   const next = await hideSameComputers(machines, 'machines.v1', new Set());
+  expect(await movesSavedData()).toBe(false);
   expect(next.map(({ id, disabled }) => [id, disabled === true])).toEqual([
     ['old', true],
     ['new', false],
