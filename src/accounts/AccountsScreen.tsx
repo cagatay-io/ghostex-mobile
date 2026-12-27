@@ -26,7 +26,7 @@ import { useBroadcastMode } from '../settingsSync/broadcastMode';
 import Chevron from '../components/common/Chevron';
 import ActionSheet from '../components/common/ActionSheet';
 import { NoticeCard } from '../components/common/NoticeCard';
-import { AccountsCopy, UsageCopy } from '../copy';
+import { AccountsCopy, LongTokenCopy, UsageCopy } from '../copy';
 import { readComputerIcon, useComputerIconsStore } from '../machines/computerIcons';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -220,7 +220,11 @@ export default function AccountsScreen({ navigation, route }: Props) {
     if (reconnectId.current === null || reading.kind !== 'accounts' || job !== null) return;
     const account = reading.accounts.find((entry) => entry.id === reconnectId.current);
     reconnectId.current = null;
-    if (account?.needsSignIn && !account.usageOnly && isManagedProvider(account.provider)) {
+    if (
+      (account?.needsSignIn || account?.longToken?.coverSince) &&
+      !account.usageOnly &&
+      isManagedProvider(account.provider)
+    ) {
       start(account.provider, account.id);
     }
   }, [reading, job, start]);
@@ -1228,12 +1232,17 @@ function AccountRow({
       ? account.details.map((entry) => `${entry.label} ${entry.value}`).join(' · ')
       : '';
   const shownUsageError = useWasmMaskedText(account.usageError);
+  // The sign-in ended and the token took over: the line says so and Sign in again stays offered.
+  const onToken = !account.disabled && !!account.longToken?.coverSince;
   const signInLabel = account.usageOnly
     ? AccountsCopy.signIn
-    : account.signInEndsSoon
+    : account.signInEndsSoon || onToken
       ? AccountsCopy.signInAgain
       : AccountsCopy.reconnect;
-  const signInEnds = AccountsCopy.signInEnds(account.signInEndsAt, account.signInEndsSoon, Date.now());
+  const signInEnds =
+    onToken && account.longToken !== null
+      ? LongTokenCopy.coverSince(account.longToken.coverSince)
+      : AccountsCopy.signInEnds(account.signInEndsAt, account.signInEndsSoon, Date.now());
   return (
     <View style={styles.account}>
       <View style={styles.nameLine}>
@@ -1248,7 +1257,9 @@ function AccountRow({
         <Text style={styles.email} numberOfLines={1}>
           {subtitle}
         </Text>
-        {(account.signInEndsSoon || (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
+        {(account.signInEndsSoon ||
+          onToken ||
+          (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
         onReconnect !== null ? (
           <Pressable
             accessibilityRole="button"

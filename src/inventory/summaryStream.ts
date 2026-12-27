@@ -51,7 +51,10 @@ const HANDSHAKE_WAIT_MS = 4_000;
  * this long is given up on.
  */
 const OPENING_STREAM_WAIT_MS = 12_000;
-/** The same wait once a stream here sent nothing in time, and what is left of it when the user acts. */
+/**
+ * The same wait once a stream here sent nothing in time, and what is left of it when a newer list is wanted. Not for a
+ * stream whose socket is open: the computer is making its list, and a copy over SSH only asks it for the same again.
+ */
 const HURRIED_WAIT_MS = 2_000;
 /** After a stream closed, it is opened again no sooner than this (the SSH poll covers the gap). */
 const REOPEN_AFTER_MS = 5_000;
@@ -82,6 +85,8 @@ type Stream = {
   closed: boolean;
   /** Resolves once the stream delivers its first snapshot (`true`) or closes (`false`). */
   firstReady: Promise<boolean>;
+  /** The computer took the socket, so its first list is on the way. */
+  opened: boolean;
   resolveFirstReady: (ready: boolean) => void;
   /** The latest `cloudBoxesList` answer, when the computer pushes it. */
   cloudBoxes: unknown;
@@ -158,7 +163,11 @@ export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Pro
   const immediate = pushedSummary(machine);
   if (immediate !== null) return immediate;
   const hurried = new Promise<void>((resolve) => {
-    hurry.set(machine.id, () => setTimeout(resolve, HURRIED_WAIT_MS));
+    hurry.set(machine.id, () =>
+      setTimeout(() => {
+        if (streams.get(machine.id)?.opened !== true) resolve();
+      }, HURRIED_WAIT_MS),
+    );
   });
   const handshake = pendingHandshakes.get(machine.id);
   if (handshake !== undefined) await within(Promise.race([handshake, hurried]), HANDSHAKE_WAIT_MS);
@@ -177,6 +186,17 @@ export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Pro
   const latest = streams.get(machine.id);
   if (!live(latest)) return null;
   return { summary: latest.state.summary, fingerprint: latest.fingerprint, heardAt: latest.heardAt };
+}
+
+/** The first list of the computer's stream that is still opening, whenever it comes; never settles when none does. */
+export function firstPushedSummary(machineId: string): Promise<PushedSummary> {
+  return new Promise((resolve) => {
+    const stream = streams.get(machineId);
+    if (stream === undefined || stream.state !== null) return;
+    void stream.firstReady.then(() => {
+      if (live(stream)) resolve({ summary: stream.state.summary, fingerprint: stream.fingerprint, heardAt: stream.heardAt });
+    });
+  });
 }
 
 /** The user did something whose result this computer's read under way has to show: it waits for a pushed list no longer. */
@@ -203,6 +223,10 @@ async function within(promise: Promise<unknown>, ms: number): Promise<void> {
  */
 export async function pushedSummaryFresh(machine: MachineConnectionTarget): Promise<PushedSummary | null> {
   const stream = streams.get(machine.id);
+  if (stream !== undefined && stream.opened && stream.state === null) {
+    await within(stream.firstReady, silent.has(machine.id) ? HURRIED_WAIT_MS : OPENING_STREAM_WAIT_MS);
+    if (!stream.closed && stream.state === null) silent.add(machine.id);
+  }
   if (!live(stream)) return pushedSummary(machine);
   readCounter += 1;
   const requestId = `r${readCounter}`;
@@ -293,6 +317,7 @@ function ensureStream(machine: MachineConnectionTarget): void {
     closed: false,
     firstReady,
     resolveFirstReady,
+    opened: false,
     cloudBoxes: undefined,
     pushesCloudBoxes: capabilities.includes(CLOUD_BOXES_PUSH_CAPABILITY),
   };
@@ -338,6 +363,7 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
   const inflater = deflate ? new FrameInflater() : null;
   if (deflate) socket.binaryType = 'arraybuffer';
   stream.socket = socket;
+  socket.onopen = () => (stream.opened = true);
   socket.onmessage = (event: WebSocketMessageEvent) => {
     if (stream.closed) return;
     const text = frameText(event.data, inflater);
