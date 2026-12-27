@@ -29,6 +29,18 @@ export function remoteWorkerNotice(computer: string): { title: string; message: 
 }
 
 /**
+ * The toast Sign in again shows for a worker on a computer this phone isn't connected to (`sign_in_there` in
+ * packages/gx-chat-core/src/extras/relayed_approvals.rs has the same words for the desktop).
+ */
+export function signInThereNotice(name: string): { title: string; message: string } {
+  const computer = name.trim().length > 0 ? name.trim() : 'that computer';
+  return {
+    title: `Sign in on ${computer}`,
+    message: `This worker runs on ${computer}, which isn't connected here. Connect to it, or sign in from Ghostex there.`,
+  };
+}
+
+/**
  * The computer a host action to open a worker names, from the Workers sheet's rows: `null` when it
  * names none (a worker on the coordinator's computer), the row's computer when its server id
  * matches, else "another computer".
