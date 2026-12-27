@@ -82,6 +82,10 @@ export type CoordinatorDetails = {
   notes: string[];
   standingRules: StandingRule[];
   hasStandingRules: boolean;
+  sharedNotes: string[];
+  hasSharedMemory: boolean;
+  sharedStandingRules: StandingRule[];
+  hasSharedStandingRules: boolean;
 };
 
 export type CachedCoordinatorDetails = CoordinatorDetails & {
@@ -99,6 +103,8 @@ export type CoordinatorDetailsEdit = {
   instructions?: string;
   notes?: string[];
   standingRules?: StandingRule[];
+  sharedNotes?: string[];
+  sharedStandingRules?: StandingRule[];
 };
 
 export type CoordinatorDetailsTarget = {
@@ -122,6 +128,8 @@ export type ControlPanelDraftLike = {
   instructions: string;
   memory: string[];
   standingRules?: StandingRule[];
+  sharedMemory?: string[];
+  sharedStandingRules?: StandingRule[];
   [key: string]: unknown;
 };
 
@@ -280,16 +288,27 @@ export function parseCoordinatorDetails(json: unknown): CoordinatorDetails {
   const memory = Array.isArray(coordinator.memory) ? coordinator.memory : [];
   const hasStandingRules = Array.isArray(coordinator.standingRules);
   const standingRules = hasStandingRules ? parseStandingRules(coordinator.standingRules) : [];
+  const hasSharedMemory = Array.isArray(coordinator.sharedMemory);
+  const sharedMemory = hasSharedMemory ? (coordinator.sharedMemory as unknown[]) : [];
+  const hasSharedStandingRules = Array.isArray(coordinator.sharedStandingRules);
+  const sharedStandingRules = hasSharedStandingRules ? parseStandingRules(coordinator.sharedStandingRules) : [];
+  const extractNotes = (list: unknown[]): string[] =>
+    list.flatMap((note) => {
+      if (typeof note === 'string') return [note];
+      const value = typeof note === 'object' && note !== null ? (note as Record<string, unknown>).text : undefined;
+      return typeof value === 'string' ? [value] : [];
+    });
   return {
     title: text('title'),
     goal: text('goal'),
     instructions: text('instructions'),
-    notes: memory.flatMap((note) => {
-      const value = typeof note === 'object' && note !== null ? (note as Record<string, unknown>).text : undefined;
-      return typeof value === 'string' ? [value] : [];
-    }),
+    notes: extractNotes(memory),
     standingRules,
     hasStandingRules,
+    sharedNotes: extractNotes(sharedMemory),
+    hasSharedMemory,
+    sharedStandingRules,
+    hasSharedStandingRules,
   };
 }
 
@@ -304,6 +323,12 @@ function storeDetails(key: string, parsed: CoordinatorDetails, standingRulesKnow
           title: parsed.title.trim().length > 0 ? parsed.title : existing.title,
           standingRules: existing.standingRules,
           hasStandingRules: existing.hasStandingRules,
+          sharedNotes: parsed.hasSharedMemory ? parsed.sharedNotes : existing.sharedNotes,
+          hasSharedMemory: parsed.hasSharedMemory || existing.hasSharedMemory,
+          sharedStandingRules: parsed.hasSharedStandingRules
+            ? parsed.sharedStandingRules
+            : existing.sharedStandingRules,
+          hasSharedStandingRules: parsed.hasSharedStandingRules || existing.hasSharedStandingRules,
           standingRulesKnown: true,
           fetchedAt: Date.now(),
         }
@@ -368,6 +393,8 @@ export function recordSavedCoordinatorDetails(
     instructions?: string;
     notes?: string[];
     standingRules?: StandingRule[];
+    sharedNotes?: string[];
+    sharedStandingRules?: StandingRule[];
   },
 ): void {
   const key = coordinatorCacheKey(machineId, projectId, sessionId);
@@ -385,7 +412,16 @@ export function recordSavedCoordinatorDetails(
       notes: update.notes !== undefined ? update.notes : existing.notes,
       standingRules: update.standingRules !== undefined ? update.standingRules : existing.standingRules,
       hasStandingRules: update.standingRules !== undefined ? true : existing.hasStandingRules,
-      standingRulesKnown: update.standingRules !== undefined ? true : existing.standingRulesKnown,
+      sharedNotes: update.sharedNotes !== undefined ? update.sharedNotes : existing.sharedNotes,
+      hasSharedMemory: update.sharedNotes !== undefined ? true : existing.hasSharedMemory,
+      sharedStandingRules:
+        update.sharedStandingRules !== undefined ? update.sharedStandingRules : existing.sharedStandingRules,
+      hasSharedStandingRules:
+        update.sharedStandingRules !== undefined ? true : existing.hasSharedStandingRules,
+      standingRulesKnown:
+        update.standingRules !== undefined || update.sharedStandingRules !== undefined
+          ? true
+          : existing.standingRulesKnown,
       fetchedAt: now,
     });
   }
@@ -397,6 +433,10 @@ export function recordSavedCoordinatorDetails(
       ...(update.instructions !== undefined ? { instructions: update.instructions } : {}),
       ...(update.notes !== undefined ? { memory: [...update.notes] } : {}),
       ...(update.standingRules !== undefined ? { standingRules: [...update.standingRules] } : {}),
+      ...(update.sharedNotes !== undefined ? { sharedMemory: [...update.sharedNotes] } : {}),
+      ...(update.sharedStandingRules !== undefined
+        ? { sharedStandingRules: [...update.sharedStandingRules] }
+        : {}),
     };
     controlPanelCache.set(key, {
       data: {
@@ -451,6 +491,15 @@ export function recordControlPanelSnapshot(
     const notes = hasNotes ? draft.memory.filter((entry): entry is string => typeof entry === 'string') : [];
     const hasStandingRules = Array.isArray(draft.standingRules);
     const standingRules = hasStandingRules ? parseStandingRules(draft.standingRules) : [];
+    const sharedMemoryRaw = Array.isArray(draft.sharedMemory) ? draft.sharedMemory : null;
+    const hasSharedMemory = sharedMemoryRaw !== null;
+    const sharedNotes = sharedMemoryRaw
+      ? sharedMemoryRaw.filter((entry): entry is string => typeof entry === 'string')
+      : [];
+    const hasSharedStandingRules = Array.isArray(draft.sharedStandingRules);
+    const sharedStandingRules = hasSharedStandingRules
+      ? parseStandingRules(draft.sharedStandingRules)
+      : [];
     const existing = detailsCache.get(key);
     if (existing !== undefined) {
       detailsCache.set(key, {
@@ -460,6 +509,10 @@ export function recordControlPanelSnapshot(
         notes: hasNotes ? notes : existing.notes,
         standingRules: hasStandingRules ? standingRules : existing.standingRules,
         hasStandingRules: hasStandingRules ? true : existing.hasStandingRules,
+        sharedNotes: hasSharedMemory ? sharedNotes : existing.sharedNotes,
+        hasSharedMemory: hasSharedMemory ? true : existing.hasSharedMemory,
+        sharedStandingRules: hasSharedStandingRules ? sharedStandingRules : existing.sharedStandingRules,
+        hasSharedStandingRules: hasSharedStandingRules ? true : existing.hasSharedStandingRules,
         standingRulesKnown: hasStandingRules ? true : existing.standingRulesKnown,
         fetchedAt: options.fromSave ? Date.now() : existing.fetchedAt,
       });
@@ -472,6 +525,10 @@ export function recordControlPanelSnapshot(
         notes,
         standingRules,
         hasStandingRules,
+        sharedNotes,
+        hasSharedMemory,
+        sharedStandingRules,
+        hasSharedStandingRules,
         standingRulesKnown: hasStandingRules,
         fetchedAt: Date.now(),
       });
@@ -847,7 +904,10 @@ export async function saveCoordinatorDetailsRpc(
   bumpDetailsMutationGenByKey(key);
 
   const hasCoordinatorFields =
-    edit.goal !== undefined || edit.instructions !== undefined || edit.notes !== undefined;
+    edit.goal !== undefined ||
+    edit.instructions !== undefined ||
+    edit.notes !== undefined ||
+    edit.sharedNotes !== undefined;
   if (hasCoordinatorFields) {
     const params: Record<string, unknown> = {
       projectId: target.projectId,
@@ -855,6 +915,7 @@ export async function saveCoordinatorDetailsRpc(
       ...(edit.goal !== undefined ? { goal: edit.goal } : {}),
       ...(edit.instructions !== undefined ? { instructions: edit.instructions } : {}),
       ...(edit.notes !== undefined ? { memory: edit.notes } : {}),
+      ...(edit.sharedNotes !== undefined ? { sharedMemory: edit.sharedNotes } : {}),
     };
     const outcome = await httpCoordinatorRpc(machine, 'updateCoordinator', params, EXPLICIT_RPC_TIMEOUT_MS, {
       allowDial: true,
@@ -874,6 +935,7 @@ export async function saveCoordinatorDetailsRpc(
         goal: edit.goal,
         instructions: edit.instructions,
         notes: edit.notes,
+        sharedNotes: edit.sharedNotes,
       });
     }
   }
@@ -908,6 +970,41 @@ export async function saveCoordinatorDetailsRpc(
       recordSavedCoordinatorDetails(machine.id, target.projectId, target.sessionId, {
         title: target.title,
         standingRules: savedRules,
+      });
+    }
+  }
+
+  if (edit.sharedStandingRules !== undefined) {
+    if (!samePairing(machine.id, startedPairing)) {
+      throw new Error('This computer was re-paired. Open this sheet again.');
+    }
+    const answer = await sessionChatRpc(
+      machine,
+      'coordinatorControlPanel',
+      {
+        projectId: target.projectId,
+        sessionId: target.sessionId,
+        op: 'ruleSave',
+        shared: true,
+        rules: edit.sharedStandingRules,
+      },
+      15_000,
+    );
+    if (answer.error !== null) {
+      throw new Error(answer.error.message);
+    }
+    const resultObj =
+      typeof answer.result === 'object' && answer.result !== null
+        ? (answer.result as Record<string, unknown>)
+        : null;
+    const savedSharedRules =
+      resultObj !== null && Array.isArray(resultObj.rules)
+        ? parseStandingRules(resultObj.rules)
+        : edit.sharedStandingRules;
+    if (samePairing(machine.id, startedPairing)) {
+      recordSavedCoordinatorDetails(machine.id, target.projectId, target.sessionId, {
+        title: target.title,
+        sharedStandingRules: savedSharedRules,
       });
     }
   }
