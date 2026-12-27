@@ -16,7 +16,8 @@ export function errorWords(title: string, message: string): { shown: string; mor
   for (const sentence of rest.split(/\n+|(?<=[.!?])\s+/u)) {
     if (LONG_ID.test(sentence)) continue;
     const longer = shown.length > 0 ? `${shown} ${sentence}` : sentence;
-    if (shown.length > 0 && longer.length > SHOWN_MAX) break;
+    // A first sentence may be longer, but raw output without an end to its sentence is no reading.
+    if (longer.length > (shown.length > 0 ? SHOWN_MAX : 2 * SHOWN_MAX)) break;
     shown = longer;
   }
   const said = shown.replace(/\s+/gu, ' ') === rest.replace(/\s+/gu, ' ');
