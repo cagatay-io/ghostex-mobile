@@ -115,6 +115,11 @@ export async function reconcileDuplicateComputers(
     }
   }
 
+  // A No to syncing settings holds for the computer, whichever of its entries is kept.
+  if (staleRecords.some((record) => record.syncsSettings === false)) {
+    useMachinesStore.getState().setMachineSyncsSettings(survivor.id, false);
+  }
+
   // Never leave both records hidden: if a stale visible entry is hidden, the kept entry becomes visible.
   if (survivor.disabled === true) {
     useMachinesStore.getState().setMachineDisabled(survivor.id, false);

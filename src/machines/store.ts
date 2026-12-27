@@ -145,6 +145,11 @@ export type MachineRecord = {
    * (`easyConnectRoute.ts`). Absent means Tailscale only.
    */
   easyConnectPairedAt?: string;
+  /**
+   * Whether this phone trades synced settings with the computer (settingsSync/settingsSync.ts). Absent means yes:
+   * every computer saved before the question existed. A computer added since always has it, from the person's answer.
+   */
+  syncsSettings?: boolean;
 };
 
 /** Pairing metadata written by Easy Connect registration; never edited by hand. */
@@ -166,6 +171,8 @@ export type MachineInput = MachinePairingFields & {
   tailcatToken?: string;
   /** Tailscale SSH flag; absent leaves the stored value untouched. */
   tailscaleSsh?: boolean;
+  /** The answer to "Sync settings with this computer?"; absent is no for a new computer and no change for a saved one. */
+  syncsSettings?: boolean;
 };
 
 export type MachineValidationErrors = {
@@ -225,6 +232,11 @@ export function machineName(machine: MachineRecord): string {
 /** Records written before the machine tab strip existed have no flag at all. */
 export function isMachineEnabled(machine: MachineRecord): boolean {
   return machine.disabled !== true;
+}
+
+/** Whether this phone trades synced settings with the computer (`MachineRecord.syncsSettings`). */
+export function machineSyncsSettings(machine: Pick<MachineRecord, 'syncsSettings'>): boolean {
+  return machine.syncsSettings !== false;
 }
 
 /** Machines the Sessions screen shows tabs, content, and connections for. */
@@ -397,6 +409,8 @@ type MachinesState = {
   setMachineDeviceId: (id: string, deviceId: string | undefined) => void;
   /** Marks a Tailscale or SSH computer as also reachable through Easy Connect, or not (`null`). */
   setEasyConnectRoute: (id: string, pairedAt: string | null) => void;
+  /** Whether this phone trades synced settings with the computer (Settings › Sync, or the answer when it is paired). */
+  setMachineSyncsSettings: (id: string, syncs: boolean) => void;
 };
 
 /** The pairing fields present on an input, so an edit never clears them by omission. */
@@ -435,7 +449,8 @@ function isMachineRecord(value: unknown): value is MachineRecord {
     (record.computerName === undefined || typeof record.computerName === 'string') &&
     (record.gxserverPort === undefined || typeof record.gxserverPort === 'number') &&
     (record.tailscaleSsh === undefined || typeof record.tailscaleSsh === 'boolean') &&
-    (record.easyConnectPairedAt === undefined || typeof record.easyConnectPairedAt === 'string')
+    (record.easyConnectPairedAt === undefined || typeof record.easyConnectPairedAt === 'string') &&
+    (record.syncsSettings === undefined || typeof record.syncsSettings === 'boolean')
   );
 }
 
@@ -538,7 +553,12 @@ async function healDuplicateComputers(
     const deduped = [...dedupedRaw];
     for (const merge of merges) {
       const survivorIndex = deduped.findIndex((machine) => machine.id === merge.survivorId);
-      const survivor = survivorIndex >= 0 ? deduped[survivorIndex] : undefined;
+      let survivor = survivorIndex >= 0 ? deduped[survivorIndex] : undefined;
+      // A No to syncing settings holds for the computer, whichever of its entries is kept.
+      if (survivor !== undefined && merge.staleIds.some((id) => byId.get(id)?.syncsSettings === false)) {
+        survivor = { ...survivor, syncsSettings: false };
+        deduped[survivorIndex] = survivor;
+      }
       if (survivor === undefined || survivor.transport === 'tailcat') continue;
       const staleRecords = merge.staleIds
         .map((id) => byId.get(id))
@@ -674,6 +694,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
       savePassword: normalized.savePassword,
       transport: normalized.transport,
       lastConnectedAt: null,
+      syncsSettings: input.syncsSettings === true,
       ...pairingFieldsOf(input),
       ...tailscaleSshOf(input),
     };
@@ -710,6 +731,7 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
       port: normalized.port as number,
       savePassword: normalized.savePassword,
       transport: normalized.transport,
+      ...(input.syncsSettings === undefined ? {} : { syncsSettings: input.syncsSettings }),
       ...pairingFieldsOf(input),
       ...tailscaleSshOf(input),
     };
@@ -761,6 +783,8 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
     // First of all: a connect still running under the address before is ended, and nothing it
     // brings back is saved onto this entry any more (machines/pairingEpoch.ts).
     if (computerMayDiffer) notePairingChanged(machine.id);
+    // Asked about the computer at the new address: nothing syncs with it while the entry changes over.
+    if (computerMayDiffer && input.syncsSettings !== undefined) get().setMachineSyncsSettings(id, false);
     if (computerMayDiffer) await setEasyConnectAddresses(machine.id, '');
     await persistTailcatToken(machine.id, normalized.transport, normalized.tailcatToken);
     if (computerMayDiffer) await forgetProvenServerKeys([machine.id]);
@@ -885,6 +909,13 @@ export const useMachinesStore = create<MachinesState>()((set, get) => ({
       const { easyConnectPairedAt: _old, ...rest } = machine;
       return pairedAt === null ? rest : { ...rest, easyConnectPairedAt: pairedAt };
     });
+    set({ machines: nextMachines });
+    persistMachines(nextMachines);
+  },
+  setMachineSyncsSettings: (id, syncs) => {
+    const nextMachines = get().machines.map((machine) =>
+      machine.id === id ? { ...machine, syncsSettings: syncs } : machine,
+    );
     set({ machines: nextMachines });
     persistMachines(nextMachines);
   },
