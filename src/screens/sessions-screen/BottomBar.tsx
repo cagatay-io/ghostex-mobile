@@ -1,5 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Image, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import {
+  Image,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type ViewStyle,
+} from 'react-native';
 import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
@@ -9,16 +17,57 @@ import { isKnownArtworkId, useArtworkSource } from '../../theme/artworks';
 import { useScreenGlassFills, type ChatGlassFills } from '../../chat/native/transcript/glassFills';
 import { combineArtTint } from '../../theme/ScreenArtBackdrop';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
+import { styles as sessionsStyles } from './styles';
 
 /** The height of the bar's items (58 pt). */
 export const BOTTOM_BAR_ITEMS_HEIGHT = 58;
 
 /**
- * How far a bar label may grow with the phone's text size. Five labels share a 336 pt bar on a 360 pt phone, so the
- * longest ("Devices", about 41 pt at 11 pt) still fits its 67 pt slot with room at 1.4 times; past that a label would
- * touch the bar's edge, as tab bars on both platforms keep their labels near their own size.
+ * How far a bar label may grow with the phone's text size, as tab bars on both platforms keep their labels near their
+ * own size. Where the words of a language don't fit the bar at that size, they grow less (`barLayout`).
  */
 export const BOTTOM_BAR_LABEL_MAX_SCALE = 1.4;
+
+/** The least room of a button, what it keeps free beside its word, and what the bar keeps free at its rounded ends. */
+const MIN_ITEM_WIDTH = 44;
+const LABEL_ROOM = 8;
+const END_ROOM = 4;
+
+/** How the bar's buttons share its width: `share` is a button's part of it, by its word. */
+export type BarLayout = { labelScale: number; endRoom: number; share: (label: string) => ViewStyle };
+
+/**
+ * Every button as wide as the others while each word fits its share; else each takes the room its word needs and an
+ * equal part of what is left, and the words grow with the phone's text size only as far as all of them fit.
+ *
+ * CDXC:Sessions 2026-12-27 DECISION: The user wants no cut text on the Sessions page. Equal shares cut the Russian
+ * "Usage" (13 letters) beside words with room to spare.
+ *
+ * CDXC:Sessions 2026-12-27 WHY: The shares are worked out here, always as `flexGrow` over a zero basis. With
+ * `flexBasis: 'auto'` the buttons kept the widths of the language before when the words changed to ones that fit.
+ */
+function barLayout(labels: readonly string[], barWidth: number, fontScale: number): BarLayout {
+  const width = (label: string, scale: number) => Math.ceil((labelWidths.get(label) ?? 0) * scale) + LABEL_ROOM;
+  const wanted = Math.min(fontScale, BOTTOM_BAR_LABEL_MAX_SCALE);
+  if (labels.every((label) => width(label, wanted) <= barWidth / labels.length)) {
+    return { labelScale: BOTTOM_BAR_LABEL_MAX_SCALE, endRoom: 0, share: () => ({ flexGrow: 1, flexBasis: 0 }) };
+  }
+  const room = barWidth - 2 * END_ROOM;
+  const need = (label: string, scale: number) => Math.max(MIN_ITEM_WIDTH, width(label, scale));
+  const left = (scale: number) => room - labels.reduce((sum, label) => sum + need(label, scale), 0);
+  let labelScale = BOTTOM_BAR_LABEL_MAX_SCALE;
+  while (labelScale > 1 && left(labelScale) < 0) labelScale = Math.max(1, labelScale - 0.05);
+  const scale = Math.min(fontScale, labelScale);
+  const spare = Math.max(0, left(scale)) / labels.length;
+  return {
+    labelScale,
+    endRoom: END_ROOM,
+    share: (label) => ({ flexGrow: need(label, scale) + spare, flexBasis: 0 }),
+  };
+}
+
+/** Each word's width at the unscaled size, kept so a language is measured once. */
+const labelWidths = new Map<string, number>();
 
 /** The bar's gap to the screen's sides. */
 export const SIDE_GAP = 12;
@@ -54,18 +103,53 @@ export const BOTTOM_BAR_OVER_LIST = BOTTOM_BAR_ITEMS_HEIGHT - RADIUS;
  * With the note "computers is too long ... let's make it shorter so doesn't touch", the Computers button reads
  * "Devices".
  */
-export function SessionsBottomBar({ shown, children }: { shown: boolean; children: ReactNode }) {
+export function SessionsBottomBar({
+  shown,
+  labels,
+  children,
+}: {
+  shown: boolean;
+  /** The words of the buttons shown. */
+  labels: readonly string[];
+  children: (layout: BarLayout) => ReactNode;
+}) {
   const appearance = useAppearance();
   const solid = useScreenGlassFills(appearance.light).solid.composerBackground;
   const styles = useMemo(() => createStyles(appearance, solid), [appearance, solid]);
   const bottom = barBottom(useSafeAreaInsets().bottom);
   const { frame, onLayout } = useFloatingFrame(bottom);
+  const window = useWindowDimensions();
+  const [, setMeasured] = useState(0);
+  const barWidth = (frame?.screenWidth ?? window.width) - (frame?.x ?? SIDE_GAP) - SIDE_GAP - 2;
+  const layout = barLayout(labels, barWidth, window.fontScale);
   if (!shown) return null;
   return (
     <View testID="sessions-bottom-bar" style={[styles.bar, { bottom }]} onLayout={onLayout}>
-      <View style={styles.clip}>
+      <View style={[styles.clip, { paddingHorizontal: layout.endRoom }]}>
         <FloatingGlass frame={frame} fill="composerBackground" border={1} />
-        {children}
+        {children(layout)}
+        {labels.some((label) => !labelWidths.has(label)) ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.measure}
+          >
+            {labels.map((label) => (
+              <Text
+                key={label}
+                allowFontScaling={false}
+                style={sessionsStyles.bottomLabel}
+                onLayout={(event) => {
+                  labelWidths.set(label, event.nativeEvent.layout.width);
+                  setMeasured((count) => count + 1);
+                }}
+              >
+                {label}
+              </Text>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -182,6 +266,8 @@ const createStyles = (appearance: Appearance, solid: string) =>
       shadowOffset: { width: 0, height: 6 },
       elevation: 8,
     },
+    /** The words laid out unseen with all the room they want. */
+    measure: { position: 'absolute', width: 2000, flexDirection: 'row', opacity: 0 },
     clip: {
       flex: 1,
       flexDirection: 'row',
