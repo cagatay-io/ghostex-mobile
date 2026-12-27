@@ -6,7 +6,7 @@
  * frame continues only React Native's own `FlatList` below the band and this is Gesture Handler's.
  */
 
-import type { ReactElement } from 'react';
+import { useLayoutEffect, useRef, type ComponentRef, type ReactElement } from 'react';
 import type { FlatListProps } from 'react-native';
 import { FlatList as GestureFlatList } from 'react-native-gesture-handler';
 
@@ -19,18 +19,28 @@ export type SessionListProps<ItemT> = Omit<FlatListProps<ItemT>, 'renderScrollCo
 export function SessionList<U, C>({
   unified,
   classic,
+  classicShows,
 }: {
   /** The Unified list's props while it is on, else null. */
   unified: SessionListProps<U> | null;
   classic: SessionListProps<C>;
+  /** What the classic list is of (the open Space); another one starts at its top. */
+  classicShows: string;
 }): ReactElement {
   const swipePan = useHorizontalSwipeGesture();
+  const classicList = useRef<ComponentRef<typeof GestureFlatList<C>>>(null);
+  const shown = useRef(classicShows);
+  useLayoutEffect(() => {
+    if (shown.current === classicShows) return;
+    shown.current = classicShows;
+    classicList.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [classicShows]);
   return (
     <FoldListFrame fold={useLaptopFold()} endAboveFold={unified !== null}>
       {unified !== null ? (
         <GestureFlatList key="unified" {...unified} requireToFail={swipePan ?? undefined} />
       ) : (
-        <GestureFlatList key="classic" {...classic} requireToFail={swipePan ?? undefined} />
+        <GestureFlatList key="classic" ref={classicList} {...classic} requireToFail={swipePan ?? undefined} />
       )}
     </FoldListFrame>
   );
