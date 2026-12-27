@@ -72,7 +72,7 @@ export type GhostexProject = {
   isHome?: boolean;
   /**
    * The No project project (`isNoProject`, server/src/no_project/project.rs): every chat started without a project,
-   * run in the home folder. Always drawn, with a New Chat row; the New session sheet lists it first as New Chat.
+   * run in the home folder. Listed only while it holds a session; the New session sheet lists it first as New Chat.
    * Not sent by a computer from before it.
    */
   isNoProject?: boolean;

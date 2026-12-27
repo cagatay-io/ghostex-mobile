@@ -2,7 +2,7 @@
  * What Settings › Agents and its page per agent show of one computer: the default agent, each agent's model and
  * session mode, and when long chats are compacted. All of it is read at once, so a computer that does not answer is one
  * error with one Try again, and an agent's page opens with what the list already read. Saves go through
- * `updateSettingsPatch`, like any settings write.
+ * `updateSettingsPatch`, like any settings write, except an agent's model (screens/settings/AgentDefaultModelRow.tsx).
  *
  * SEE-ALSO: server/src/agents/claude_idle_compaction.rs (`/api/readClaudeCompaction`),
  * server/src/feedback/agent_choice.rs (`/api/feedbackAgentOptions`: the agents with their names, logos and the model a
@@ -39,6 +39,11 @@ export type AgentSettings = {
   defaultAgentId: string | null;
   /** The computer's agents; empty when it can't list them. */
   agents: readonly FeedbackAgentOption[];
+  /** `agentDefaultModels` and `agentDefaultEfforts`, by agent. */
+  models: Record<string, string>;
+  efforts: Record<string, string>;
+  /** The computer takes an agent's Default model from the phone (`agentDefaultModelWrites` in server/src/cli.rs). */
+  canSetModels: boolean;
   /** `readAloudHidden`, the other way round; null on a computer from before 10.31.0. */
   readAloud: boolean | null;
   /** `agentsInTerminal`; null on a computer from before the question, which shows agents in the terminal. */
@@ -64,6 +69,13 @@ function put(machineId: string, entry: Partial<Entry>): void {
   useAgentSettingsStore.setState((state) => ({
     byMachineId: { ...state.byMachineId, [machineId]: { ...(state.byMachineId[machineId] ?? LOADING), ...entry } },
   }));
+}
+
+function textMap(value: unknown): Record<string, string> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  );
 }
 
 /** An unknown or missing answer is Daily, as on the computer. */
@@ -108,6 +120,9 @@ async function readAgentSettings(machine: MachineRecord): Promise<LoadedAgentSet
           ? saved.defaultAgentId.trim()
           : '',
       agents: options.error === null ? (parseFeedbackAgentOptions(options.result)?.agents ?? []) : [],
+      models: textMap(saved.agentDefaultModels),
+      efforts: textMap(saved.agentDefaultEfforts),
+      canSetModels: link.capabilities()?.includes('agentDefaultModelWrites') === true,
       // Off by default (packages/settings-catalog `readAloudHidden`).
       readAloud: knows('readAloudHidden', '10.31.0') ? saved.readAloudHidden === false : null,
       agentsInTerminal: readAgentsInTerminal(machine.id, saved[AGENTS_IN_TERMINAL]),
