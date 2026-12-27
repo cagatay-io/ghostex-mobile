@@ -308,10 +308,6 @@ export function parseSession(value: unknown): GhostexSession | null {
     leadSessionId: workerSubworker ? '' : trimmedValue(value, 'leadSessionId'),
     ...(value.isSubworker === true ? { isSubworker: true as const } : {}),
     isLead: value.isLead === true,
-    leadLinkCount:
-      typeof value.leadLinkCount === 'number' && Number.isFinite(value.leadLinkCount)
-        ? Math.max(0, Math.floor(value.leadLinkCount))
-        : 0,
     stuckSince: trimmedValue(value, 'stuckSince'),
     sideChatParentSessionId: trimmedValue(value, 'sideChatParentSessionId'),
     agentSessionId: trimmedValue(value, 'agentSessionId'),
