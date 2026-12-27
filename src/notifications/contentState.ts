@@ -312,9 +312,8 @@ function rowBase(
   capabilities: GhostexSummaryCapabilities,
   agentName: string,
 ) {
-  const agentIcon = resolveAgentArtId(
-    session.agentIcon,
-    session.agentName.length > 0 ? session.agentName : session.agent,
+  const agentIcon = liveActivityArt(
+    resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent),
   );
   return {
     target: { machineId, sessionId: session.sessionId },
@@ -382,6 +381,14 @@ export function computersNeedingUpdate(sources: readonly ActivitySource[]): stri
       ),
     )
     .map((source) => source.machineId);
+}
+
+/**
+ * The marks are images inside the installed iOS extension, which has none for Neon Hub, so its rows draw the logo of
+ * OpenCode, the agent it runs, as the computer's own Live Activity pushes do (server/src/live_activity/content.rs).
+ */
+function liveActivityArt(icon: AgentArtId): AgentArtId {
+  return icon === 'neon' ? 'opencode' : icon;
 }
 
 export function candidateFor(

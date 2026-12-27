@@ -37,7 +37,7 @@ import {
 import { COMMAND_ICONS } from '../../assets/tablerIcons.generated';
 import { MORE_DETAILS_LINE, sessionLinkText, sessionMentionText } from './sessionMention';
 import { claudeCloudPageUrl } from '../../contract/claudeCloud';
-import { sessionAgentName } from '../../contract/mobileSummary/agentIcons';
+import { agentFamilyIcon, sessionAgentName } from '../../contract/mobileSummary/agentIcons';
 import { t } from '../../i18n';
 import { hasBackgroundWork } from '../../components/sessions/sessionStatus';
 import type { SessionWorkLinks, WorkLinkKind } from '../../commands/ghostexCli';
@@ -48,6 +48,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
+import { hasBusyThreads } from './inactive-sessions';
 import type { PinnedMove } from './pinned-move';
 import {
   assembleSessionMenu,
@@ -105,7 +106,7 @@ export type SidebarMenuCommand =
   | { type: 'sessionAction'; sessionId: string; action: 'linkWork'; kind: WorkLinkKind }
   /** The phone's own row: a voice call about this session (`src/voice/callAbout.ts`). */
   | { type: 'voiceCall'; sessionId: string }
-  /** Move to project: a chat in No project's project sheet (./move-to-project.ts). */
+  /** Move to Project: a chat in No project's project sheet (./move-to-project.ts). */
   | { type: 'moveToProject'; sessionId: string }
   /** A pinned session's Move to Top / Up / Down / to Bottom among the pinned rows drawn with it (./pinned-move.ts). */
   | { type: 'movePinned'; sessionId: string; move: PinnedMove }
@@ -144,6 +145,8 @@ export type SidebarMenuCommand =
       action: 'createCollection' | 'moveCollection';
       collectionId?: string;
     }
+  /** The terminal ⋯'s Kill Session. It names the session its row asked about, which need not be the selected one. */
+  | { type: 'killSession'; target: { machineId: string; sessionId: string } }
   /** A row the screen drawing the menu performs itself (the terminal ⋯'s own rows, components/terminal/TerminalMenu.tsx). */
   | { type: 'host'; action: string };
 
@@ -249,12 +252,21 @@ export function isRunningSession(session: GhostexSession): boolean {
 
 /**
  * A running terminal the agent is not busy in: what the project menu's Sleep Inactive and Close
- * Inactive act on. The desktop also skips rows with background work, a fact the phone's summary
- * does not carry.
+ * Inactive act on, with nothing waiting on the user and no background process (gx-core `is_inactive`). What
+ * runs under it is `hasBusyThreads` (./inactive-sessions.ts).
  */
 export function isInactiveSession(session: GhostexSession): boolean {
   const status = displayStatus(session);
-  return !isBrowserSession(session) && isRunningSession(session) && status !== 'working' && status !== 'attention';
+  return (
+    !isBrowserSession(session) &&
+    isRunningSession(session) &&
+    status !== 'working' &&
+    status !== 'attention' &&
+    !hasQuestion(session.pendingQuestionCount, session.awaitingAnswer) &&
+    !session.awaitingApproval &&
+    !hasBackgroundWork(session) &&
+    session.coordinatorThreadState !== 'working'
+  );
 }
 
 /** A session a Sleep or Wake menu row may act on: never a Native chat, which Ghostex stops and starts by itself (`canSleep` above). */
@@ -303,6 +315,8 @@ function transcriptAgent(candidates: readonly string[]): string | null {
       case 'hermes agent':
         return 'hermes';
       case 'opencode':
+      case 'neon-hub':
+      case 'neon hub':
         return 'opencode';
       case 'pi':
       case 'omp':
@@ -347,7 +361,7 @@ function isLocalAcpAgentLabel(label: string): boolean {
 /** gx-core `supports_full_reload`, the rule this computer's own rows use. */
 function supportsFullReload(session: GhostexSession, agentIcon: string): boolean {
   if (agentIcon === 'antigravity-cli') return session.agentSessionId.trim().length > 0;
-  return ['codex', 'claude', 'copilot', 'opencode', 'pi', 'cursor-cli'].includes(agentIcon);
+  return ['codex', 'claude', 'copilot', 'opencode', 'pi', 'cursor-cli'].includes(agentFamilyIcon(agentIcon));
 }
 
 type SessionCapabilities = {
@@ -386,7 +400,7 @@ function sessionCapabilities(session: GhostexSession): SessionCapabilities {
       terminal &&
       !draft &&
       hasProject &&
-      transcriptAgent([session.agentName, session.agentIcon, session.agent]) !== null,
+      transcriptAgent([session.agentName, agentFamilyIcon(agentIcon), session.agent]) !== null,
     canFork: terminal && !draft && canForkAgentSession(agentIcon, session.nonCliMode),
     canFullReload: terminal && !draft && supportsFullReload(session, agentIcon),
     // gx-core `full_menu` shows Make Coordinator on the same sessions gxserver can promote: an
@@ -600,6 +614,7 @@ function formatIdentifier(value: string): string {
     codex: 'Codex',
     copilot: 'Copilot',
     'cursor-cli': 'Cursor CLI',
+    neon: 'Neon Hub',
     opencode: 'OpenCode',
     pi: 'Pi',
     terminal: 'Terminal',
@@ -1347,6 +1362,8 @@ export type ProjectMenuInput = {
   isHome: boolean;
   /** The rows the project draws. */
   sessions: readonly GhostexSession[];
+  /** Every session of the computer: a coordinator's threads may be in any project. */
+  allSessions: readonly GhostexSession[];
   /** The collection the project belongs to, or null. */
   collectionId: string | null;
   collections: readonly GhostexProjectCollection[];
@@ -1491,7 +1508,9 @@ export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLay
   const sleeping = sleepable.some(isSleepingSession);
   const running = sleepable.some(isRunningSession);
   const allSleeping = sleeping && !running;
-  const hasInactive = sleepable.some(isInactiveSession);
+  const isTaken = (session: GhostexSession) =>
+    isInactiveSession(session) && !hasBusyThreads(session, input.allSessions);
+  const hasInactive = sleepable.some(isTaken);
   const fill = (id: string): SidebarMenuItem[] => {
     switch (id) {
       case 'projectDetails': {

@@ -50,6 +50,8 @@ export type SubmitMode = 'send' | 'sendNow' | 'queue' | 'compact' | 'handoff' | 
 export type SubmitOptions = {
   /** Skip the Ask-on-Enter compact-before-sending hold (used by the card's "Send now" button). */
   bypassCompactPrompt?: boolean;
+  /** The first message of a chat that just moved to another project: where it starts there (`draftWhere.ts`). */
+  worktree?: { mode?: string };
 };
 
 export type ComposerModelState = {
@@ -166,6 +168,13 @@ export class ComposerModel {
   /** The field has the keyboard (`focused`, `blurred`). */
   private hasKeyboard = false;
 
+  /**
+   * The text as it was when Send was pressed on a new chat that moves first (`holdText`), kept up with its pictures.
+   *
+   * CDXC:Drafts 2026-12-26 WHY: the move can take half a minute when its answer is lost, and the box stays open meanwhile, so a half-typed edit went out with the message. What was there at Send goes; the rest stays as the next message, as on the computer.
+   */
+  private held: string | null = null;
+
   constructor(private readonly hooks: ComposerHooks) {}
 
   private set(next: Partial<ComposerModelState>): void {
@@ -228,6 +237,45 @@ export class ComposerModel {
     if (!this.hasKeyboard) return { text, start: text.length, end: text.length };
     const start = Math.min(selection.start, selection.end, text.length);
     return { text, start, end: Math.min(Math.max(selection.start, selection.end), text.length) };
+  }
+
+  holdText(): void {
+    this.held = this.state.text;
+  }
+
+  /**
+   * Where a chat that just moved to another project starts there, for its first message. It stays until a Send really
+   * leaves (one can stop at a warning, or at a picture that wasn't copied), or until a place is picked in the new
+   * chat's own bar, which is the newer word.
+   */
+  private startsIn: { mode?: string } | null = null;
+
+  startIn(place: { mode?: string } | null): void {
+    this.startsIn = place;
+  }
+
+  keptPlace(): { mode?: string } | null {
+    return this.startsIn;
+  }
+
+  heldText(): string | null {
+    return this.held;
+  }
+
+  /** What the box holds besides `sent`: what was typed after it, or all of it when `sent` itself was edited. */
+  typedSince(sent: string): string {
+    const { text } = this.state;
+    return text.startsWith(sent) ? text.slice(sent.length).trimStart() : text;
+  }
+
+  /** Whether an upload's pills are on their way into the field. */
+  takingUploads(): boolean {
+    return this.uploads.inserting > 0;
+  }
+
+  /** Whether a picture of `text` is still going up. */
+  uploadsIn(text: string): boolean {
+    return findUploadTokens(text).some(({ token }) => this.state.uploadTokens[token] === 'uploading');
   }
 
   /** Whether the composer currently has non-empty text or attachments that can be sent. */
@@ -348,6 +396,7 @@ export class ComposerModel {
       // This chat box draws the line a waiting `/clear` shows (`native/composer/ClearArmedLine.tsx`).
       ...(mode === 'send' ? { clearArm: true } : {}),
       ...(sendNow ? { sendNow } : {}),
+      ...(mode === 'send' && this.startsIn !== null ? { worktree: this.startsIn } : {}),
       ...(interrupt ? { interrupt } : {}),
       ...(uploading ? { caret: firstAt ?? utf16Caret(sent, this.state.selection.end) } : {}),
     } as UserAction;
@@ -375,6 +424,7 @@ export class ComposerModel {
     if (mode === 'send' && (sendNow || interrupt || !document?.sendWillQueue) && !endAnswerHoldForSend()) {
       useTranscriptBottomStore.getState().jumpToBottom?.();
     }
+    if (mode === 'send') this.startsIn = null;
     this.hooks.dispatch(submission);
     return true;
   }
@@ -534,6 +584,11 @@ export class ComposerModel {
    * the stand-in was still there; one the user deleted keeps the upload out of the text.
    */
   landUpload(token: number, paths: readonly string[]): boolean {
+    if (this.held !== null) {
+      const inHeld = findUploadTokens(this.held).find((entry) => entry.token === token);
+      const references = inHeld !== undefined && paths.length > 0 ? landedReferences(this.held, inHeld, paths) : '';
+      this.held = replaceUploadToken(this.held, token, references)?.text ?? this.held;
+    }
     const text = this.state.text;
     const standIn = findUploadTokens(text).find((entry) => entry.token === token);
     const states = { ...this.state.uploadTokens };

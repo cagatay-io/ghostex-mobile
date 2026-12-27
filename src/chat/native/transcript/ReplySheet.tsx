@@ -51,6 +51,7 @@ import { SidebarPalette } from '../../../theme/palette';
 import { forgetRecording, saveAndTranscribe, startRecording, stopRecording } from '../../../voice/dictation';
 import type { RustChat } from '../../rust/useRustChat';
 import { AgentMark } from '../cards/agentMark';
+import { ANSWER_TOUCH, useAnswerGuard } from '../cards/AnswerGuard';
 import { pickAttachments, type PickedFile } from '../composer/attachments';
 import { Glyph } from '../composer/icons';
 import { imagesFromIntake } from '../composer/imageIntake';
@@ -124,6 +125,9 @@ export function ReplySheet({
   onReply,
   initialText = '',
   onChangeText,
+  sendOnly = false,
+  sendLabel,
+  refuse,
   extras,
 }: {
   /** The Reply row's `quote` (Add to Chat's text); null closes the sheet. */
@@ -146,6 +150,12 @@ export function ReplySheet({
   initialText?: string;
   /** Every edit, so a work item Reply keeps its draft however the sheet closes. */
   onChangeText?: (text: string) => void;
+  /** Without Reply in chat box. */
+  sendOnly?: boolean;
+  /** The button's words when what is written is no answer ("Dismiss"): a text button, as its name is what it does. */
+  sendLabel?: string;
+  /** Why these words can't be sent, shown in place of sending them; null when they can. */
+  refuse?: (words: string) => string | null;
   /** Voice and pictures, for a question's Reply. */
   extras?: ReplyExtras;
 }) {
@@ -342,18 +352,26 @@ export function ReplySheet({
       setVoice('idle');
       return;
     }
-    const result = await saveAndTranscribe(machine, { kind: 'local', recording }, () => false, () => undefined);
+    const result = await saveAndTranscribe(
+      machine,
+      { kind: 'local', recording },
+      () => false,
+      () => undefined,
+    );
     setVoice('idle');
     if (result?.kind === 'text' && result.text.trim().length > 0) {
       // Closed meanwhile: the words go at the end of the kept draft.
-      const { start, end } = open.current ? selection.current : { start: textRef.current.length, end: textRef.current.length };
+      const { start, end } = open.current
+        ? selection.current
+        : { start: textRef.current.length, end: textRef.current.length };
       const typed = typedIn(textRef.current, start, end, result.text);
       write(typed.text, typed.caret);
       await forgetRecording(recording.id);
       return;
     }
     if (result?.kind === 'nothing') setStatus({ text: 'Nothing was heard.', error: true });
-    else if (result?.kind === 'failed') setStatus({ text: `${result.message} The chat box's microphone offers it again.`, error: true });
+    else if (result?.kind === 'failed')
+      setStatus({ text: `${result.message} The chat box's microphone offers it again.`, error: true });
   };
 
   // The quoted words as the reader selected them, without the `> ` markers.
@@ -389,6 +407,8 @@ export function ReplySheet({
   // Masked whole, then cut (`cutReplyName`), so a cut never splits a value before the mask sees it.
   const shownQuestion =
     question === undefined ? question : cutReplyName(!broadcastMode ? question : masksHeld ? '' : maskedQuestion);
+  // For Send answer: the sheet can open with a draft of earlier, which the next tap would send.
+  const guard = useAnswerGuard(question ?? '', [], quote !== null);
   const saving = pictures.some((picture) => picture.path === null);
   const button = (label: string, action: ReplyAction, primary: boolean) => (
     <Pressable
@@ -415,17 +435,22 @@ export function ReplySheet({
   const answerButton = (label: string, action: ReplyAction) => {
     const send = action === 'send';
     const off = saving || voice !== 'idle';
+    const press = () => {
+      if (off || quote === null) return;
+      const refused = refuse?.(text) ?? null;
+      if (refused !== null) setStatus({ text: refused, error: true });
+      else onReply(quote, withPictures(text, pictures), action);
+    };
     return (
       <Pressable
+        {...ANSWER_TOUCH}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled: off }}
         // Not `disabled`: a dimmed button still tells its name on a hold; only the tap waits.
         delayLongPress={400}
         onLongPress={() => showHoldHint(action)}
-        onPress={() => {
-          if (!off && quote !== null) onReply(quote, withPictures(text, pictures), action);
-        }}
+        onPress={send ? guard.press(press) : press}
         style={({ pressed }) => [
           styles.icon,
           send ? { backgroundColor: P.send.fill } : null,
@@ -441,7 +466,12 @@ export function ReplySheet({
       </Pressable>
     );
   };
-  const iconButton = (label: string, glyph: 'microphone' | 'player-stop' | 'photo', onPress: () => void, live = false) => (
+  const iconButton = (
+    label: string,
+    glyph: 'microphone' | 'player-stop' | 'photo',
+    onPress: () => void,
+    live = false,
+  ) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -472,7 +502,11 @@ export function ReplySheet({
       placeholder={placeholder ?? (question !== undefined ? 'Your answer…' : 'Reply…')}
       placeholderTextColor={P.placeholder}
       accessibilityLabel={
-        shownQuestion === undefined ? 'Reply' : shownQuestion.length > 0 ? `Your answer about ${shownQuestion}` : 'Your answer'
+        shownQuestion === undefined
+          ? 'Reply'
+          : shownQuestion.length > 0
+            ? `Your answer about ${shownQuestion}`
+            : 'Your answer'
       }
       style={styles.input}
     />
@@ -489,7 +523,11 @@ export function ReplySheet({
   ]);
   const shownStatus = useWasmMaskedText(status?.text ?? '');
   return (
-    <Sheet visible={quote !== null} onClose={onClose} title={shownQuestion === undefined ? 'Reply' : shownQuestion.length > 0 ? shownQuestion : 'Your answer'}>
+    <Sheet
+      visible={quote !== null}
+      onClose={onClose}
+      title={shownQuestion === undefined ? 'Reply' : shownQuestion.length > 0 ? shownQuestion : 'Your answer'}
+    >
       <View style={styles.body}>
         {shownPreview.length > 0 ? (
           <Text style={styles.quote} numberOfLines={3}>
@@ -531,7 +569,11 @@ export function ReplySheet({
                 <Glyph name="x" size={13} color={P.muted} />
               </Pressable>
             </View>
-            <ScrollView keyboardShouldPersistTaps="always" style={styles.mentionScroll} contentContainerStyle={styles.mentionContent}>
+            <ScrollView
+              keyboardShouldPersistTaps="always"
+              style={styles.mentionScroll}
+              contentContainerStyle={styles.mentionContent}
+            >
               {mentionStatus.length > 0 && mentionRows.length === 0 ? (
                 <Text style={styles.mentionStatus}>{maskMention(mentionStatus)}</Text>
               ) : null}
@@ -629,8 +671,8 @@ export function ReplySheet({
           ) : null}
           {question !== undefined ? (
             <View style={styles.actions}>
-              {extras !== undefined ? answerButton('Reply in chat box', 'add') : null}
-              {answerButton('Send answer', 'send')}
+              {extras !== undefined && !sendOnly ? answerButton('Reply in chat box', 'add') : null}
+              {sendLabel !== undefined ? button(sendLabel, 'send', true) : answerButton('Send answer', 'send')}
               {holdHint !== null ? (
                 <View
                   pointerEvents="none"

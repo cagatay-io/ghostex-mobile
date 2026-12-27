@@ -257,7 +257,7 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   about: 'info-circle',
   agents: 'code-dots',
   agentsHub: 'book',
-  coordinators: 'sitemap',
+  coordinators: 'coordinator-crown-points',
   mediaGen: 'photo',
   connectors: 'plug-connected',
   permissions: 'barrier-block',

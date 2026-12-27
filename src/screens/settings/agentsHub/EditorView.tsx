@@ -236,7 +236,7 @@ export function EditorView({ path, title, strip }: { path: string; title: string
               accessibilityLabel={title}
               style={[
                 styles.editor,
-                { color: appearance.foreground, backgroundColor: appearance.input, borderColor: appearance.border },
+                { color: appearance.foreground, backgroundColor: appearance.field, borderColor: appearance.border },
               ]}
             />
           )}

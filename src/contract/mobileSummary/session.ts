@@ -168,6 +168,10 @@ export type GhostexSession = {
    * runs (server/src/session_native_release.rs).
    */
   nonCliMode?: true;
+  /** What a coordinator said last, as one line; only while Gx Air is on there (server/src/coordinators/last_line.rs). */
+  lastMessage?: { text: string; at: number | null };
+  /** When the user wrote in it last (ISO); absent from an older computer. */
+  lastUserMessageAt?: string;
   /** A GBot's chat (`gbotsChat`), while GBots are on: drawn under its bot's row (contract/gbots.ts). */
   gbotsChat?: GhostexGbotsChat;
   /**
@@ -471,6 +475,10 @@ export type GhostexMobileSummary = {
   chiefShowOnAllSpaces?: boolean;
   /** New Chat and Change Agent ask first; on unless the computer sends `false`. */
   chiefConfirmNewChat?: boolean;
+  /** Gx Air's big picture, the ghost or the icon, for all projects (absent from an older computer: the ghost). */
+  gxAirShowBig?: 'ghost' | 'icon';
+  /** After how many days Gx Air archives a quiet project, or `never`. */
+  gxAirArchiveAfter?: string;
   /** The computer's Enable session parking; on unless the computer sends `false`. */
   enableSessionParking?: boolean;
   /** The computer's Active projects star (`sidebarActiveProjects`); on unless the computer sends `false`. */
@@ -565,4 +573,16 @@ export function isCoordinatorWorker(session: {
   if (session.isCoordinator) return false;
   if (session.isSubworker) return true;
   return session.coordinatorSessionId.length > 0 || session.startedByCoordinator === true;
+}
+
+/**
+ * Whether the search leaves an open session out: every worker, and a coordinator that is another coordinator's thread.
+ *
+ * CDXC:QuickAccess 2026-12-26 DECISION: User: "We need to take out workers from command K search. Workers should never
+ * appear there ... also sub-workers ... Only top-level coordinators and sessions."
+ * SEE-ALSO: server/src/coordinators/user_lists.rs in the main repo (`left_out_of_search`), which leaves the closed ones
+ * and their messages out; packages/gx-core/src/sidebar_view/view.rs (`SessionRow::is_users_own`), the desktop's twin.
+ */
+export function isLeftOutOfSearch(session: Parameters<typeof isCoordinatorWorker>[0]): boolean {
+  return isCoordinatorWorker(session) || (session.isCoordinator && session.coordinatorSessionId.length > 0);
 }

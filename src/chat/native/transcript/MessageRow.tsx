@@ -7,10 +7,10 @@
 import { memo, useContext, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
+import { FadeInView } from '../../../components/common/FadeInView';
 import { NestedVerticalScroll } from '../../../components/common/HorizontalSwipe';
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -23,6 +23,7 @@ import { spokenMessageText } from '../../../broadcast/markup';
 import { ApiErrorCard, ApiErrorNote, QuestionExchangeCards } from '../cards';
 import { GhostexUiScale } from '../../../theme/palette';
 import { cardStackMargin } from './cardSpacing';
+import { WORDS_BLEED } from './wordsArrow';
 import {
   quietStyle,
   useChatLook,
@@ -32,7 +33,7 @@ import {
   useTranscriptFlags,
 } from './context';
 import { WorkCardStack } from '../cards/WorkCards';
-import { Chevron, DisclosureBody, DisclosureHeading, LaneMarker, useFoldPlace } from './Disclosure';
+import { Chevron, DisclosureBody, DisclosureHeading, useFoldPlace } from './Disclosure';
 import { FileChangeStack, FilesFold } from './FileChanges';
 import { FOLDED_CALLS_INSET, ImageRow, ReadImageStrip, WithLoadingPictures } from './Images';
 import { arr, obj, str } from './json';
@@ -46,13 +47,13 @@ import {
   AttachingLine,
   DeliveryIndicator,
   hasReplyActions,
-  isFlushReply,
   ReplyActions,
   UserActions,
   useReplyMenuActions,
   useUserMenuActions,
 } from './MessageActions';
 import { PageAnswersCard } from './PageAnswersCard';
+import { ReplyChip, useReplyChipLabel } from './ReplyChip';
 import { openTranscriptMenu, type MessageMenuAction } from './transcriptMenuStore';
 import { highlightLabel, useRowFind } from './searchHighlight';
 import { useDisclosure } from './state';
@@ -156,49 +157,6 @@ function ApiErrorRow({ message }: { message: ProjectedMessage }) {
 }
 
 /**
- * Quiet page chip inside a user bubble sent via Live page "Ask for changes…"
- * (`pageChange`, gx-chat-core `transcript/page_change.rs`; desktop `transcript.rs` `page_change_chip`).
- */
-function PageChangeChip({ change }: { change: Record<string, unknown> }) {
-  const { dispatch, theme } = useTranscriptEnv();
-  const label = str(change, 'label') || str(change, 'title');
-  if (label.length === 0) return null;
-  const pageId = str(change, 'pageId');
-  const page = obj(change.page);
-  const pageUrl = str(page, 'url');
-  const clickable = pageUrl.length > 0 || pageId.length > 0;
-  const fill = theme.ink(theme.light ? 0.05 : 0.08);
-  const pressedFill = theme.ink(theme.light ? 0.1 : 0.15);
-  const inner = (
-    <>
-      <Glyph name="file-text" size={12} color={theme.muted} />
-      <Text numberOfLines={1} style={[styles.pageChangeText, { color: theme.muted }]}>
-        {label}
-      </Text>
-    </>
-  );
-  if (!clickable) {
-    return <View style={[styles.pageChangeChip, { backgroundColor: fill }]}>{inner}</View>;
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => {
-        if (pageUrl.length > 0) {
-          dispatch({ type: 'openMarkdownLink', href: pageUrl, external: false });
-        } else if (pageId.length > 0) {
-          dispatch({ type: 'openResource', id: pageId });
-        }
-      }}
-      style={({ pressed }) => [styles.pageChangeChip, { backgroundColor: pressed ? pressedFill : fill }]}
-    >
-      {inner}
-    </Pressable>
-  );
-}
-
-/**
  * The transcript menu of a message (desktop's right press): a hold beside the words opens the
  * message's own rows (Copy for its whole text, then `actions`), the selection menu's More the
  * selection rows for the selected words (`messageSelection.tsx`, `TranscriptMenu.tsx`). The
@@ -296,12 +254,22 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
   const loading = attaching.get(message.id)?.pictures ?? 0;
   const secrets = message.secretAttachments ?? [];
   const pageChange = obj(message.pageChange);
-  const pageChangeChip = pageChange !== null ? <PageChangeChip change={pageChange} /> : null;
+  const chip = useReplyChipLabel(pageChange).length > 0 && pageChange !== null ? <ReplyChip change={pageChange} /> : null;
+  // The words of a button the user pressed ("Do it", "Approved") read apart from typed ones.
+  const words =
+    pageChange?.pressed === true ? (
+      <View style={styles.pressedWords}>
+        <Glyph name="check" size={14} color={theme.muted} />
+        <View style={styles.pressedText}>{bubble}</View>
+      </View>
+    ) : (
+      bubble
+    );
   const content = (
     <>
-      {pageChangeChip}
+      {chip}
       {body.length > 0 || loading > 0 ? (
-        <WithLoadingPictures count={loading}>{body.length > 0 ? bubble : null}</WithLoadingPictures>
+        <WithLoadingPictures count={loading}>{body.length > 0 ? words : null}</WithLoadingPictures>
       ) : null}
       {secrets.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: body.length > 0 ? 6 : 0,
@@ -311,7 +279,7 @@ function UserMessage({ message }: { message: ProjectedMessage }) {
       ) : null}
     </>
   );
-  const hasBody = body.length > 0 || loading > 0 || secrets.length > 0 || pageChangeChip !== null;
+  const hasBody = body.length > 0 || loading > 0 || secrets.length > 0 || chip !== null;
   // Show who sent each message: "You" above your message, on its side (`senderLine.tsx`).
   const you = chatLook.senderNames === true;
   // Message layout Left aligned, or any Your messages style (`userMessageLook.tsx`).
@@ -377,7 +345,6 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
   // none of them (`ToolCard.tsx`).
   const toolCard = obj(message.toolCard) !== null;
   const hasTools = message.toolsFlat !== true && !toolCard && arr(message.tools).length > 0;
-  const flush = isFlushReply(message, flags.finalIds);
   const toolsKey = reasoning ? `reasoning:${id}` : `tools:${id}`;
   // A running summary turn's newest row opens its tools (gx-chat-core `summary_mode_turns`).
   const [toolsOpen, toggleTools] = useDisclosure(disclosures, toolsKey, workOpen || message.toolsOpen === true);
@@ -411,7 +378,7 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
             color={thought}
           />
           {toolsOpen ? (
-            <DisclosureBody onCollapse={toggleTools} label="Collapse thinking">
+            <DisclosureBody onCollapse={toggleTools} label="Collapse thinking" rail="words">
               {detail.length > 0 ? (
                 <Markdown
                   text={detail}
@@ -425,7 +392,7 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
             </DisclosureBody>
           ) : (
             // The closed headline keeps the pictures its calls read in view (gx-chat-core `read_images.rs`).
-            <ReadImageStrip images={message.readImages} inset={FOLDED_CALLS_INSET} />
+            <ReadImageStrip images={message.readImages} inset={0} />
           )}
         </>
       );
@@ -442,6 +409,7 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
           color={strengthened(proseColor)}
           codeColor={strengthened(theme.primary)}
           selectable={openMenu === undefined || MESSAGE_TEXT_SELECTABLE}
+          arrow={hasTools ? { open: toolsOpen, color: theme.primary } : undefined}
         />
       );
       // Agent replies in a bubble: a turn's final reply wears one (`agentReplyBubble.tsx`).
@@ -451,31 +419,18 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
       const sender = finalReply ? flags.replySender : null;
       const headingContent = (
         <>
-          {hasTools ? (
-            <Chevron open={toolsOpen} color={theme.primary} />
-          ) : flush ? null : (
-            <LaneMarker color={theme.primary} />
-          )}
-          <View style={styles.headingBody}>
-            {sender !== null ? <ReplySenderLine sender={sender} theme={theme} /> : null}
-            {inBubble ? <AgentReplyBubble theme={theme}>{words}</AgentReplyBubble> : words}
-          </View>
+          {sender !== null ? <ReplySenderLine sender={sender} theme={theme} /> : null}
+          {inBubble ? <AgentReplyBubble theme={theme}>{words}</AgentReplyBubble> : words}
         </>
       );
       const heading = (
         <MessageLongPressContext.Provider value={openMenu}>
           {openMenu !== undefined ? (
-            // Without tools no press wraps the heading, so it keeps that press's room on the right.
-            <MessageSelection
-              openMenu={openMenu}
-              scope={message}
-              style={[styles.heading, !hasTools && styles.headingPress]}
-              accessible={!hasTools}
-            >
+            <MessageSelection openMenu={openMenu} scope={message} accessible={!hasTools}>
               {headingContent}
             </MessageSelection>
           ) : (
-            <View style={styles.heading}>{headingContent}</View>
+            <View>{headingContent}</View>
           )}
         </MessageLongPressContext.Provider>
       );
@@ -492,12 +447,12 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
             {heading}
           </Pressable>
           {toolsOpen ? (
-            <DisclosureBody onCollapse={toggleTools} label="Collapse tool calls">
+            <DisclosureBody onCollapse={toggleTools} label="Collapse tool calls" rail="words">
               <ToolRows message={message} />
             </DisclosureBody>
           ) : (
             // The sentence's closed calls keep the pictures they read in view (gx-chat-core `read_images.rs`).
-            <ReadImageStrip images={message.readImages} inset={FOLDED_CALLS_INSET} />
+            <ReadImageStrip images={message.readImages} inset={0} />
           )}
         </>
       ) : (
@@ -613,7 +568,7 @@ function AgentMessage({ message, proseColor }: { message: ProjectedMessage; pros
           <PlanCards plans={message.plans} />
         </View>
       ) : null}
-      {hasReplyActions(message, flags.finalIds) ? <ReplyActions message={message} flush={flush} work={work} /> : null}
+      {hasReplyActions(message, flags.finalIds) ? <ReplyActions message={message} work={work} /> : null}
       {/* Agent work Quiet: the opened work sits right under the reply's time row. */}
       {work !== null && work.open ? work.steps : null}
     </View>
@@ -687,24 +642,21 @@ function ThinkingRow({
   const gapBelow = useInnerGap(THINKING_GAP);
   return (
     <View style={[styles.thinking, gapBelow !== THINKING_GAP && { paddingBottom: gapBelow }]}>
-      <LaneMarker color={lane} />
-      <View style={styles.thinkingColumn}>
-        <View style={capped && !open ? styles.capped : null}>
-          <Markdown
-            text={body}
-            realText={realBody}
-            references={references}
-            color={lane}
-            headingColor={mutedThinking ? lane : undefined}
-          />
-        </View>
-        {capped ? (
-          <Pressable onPress={toggle} style={styles.showMore} accessibilityRole="button">
-            <Chevron open={!open} color={theme.muted} />
-            <Text style={[styles.showMoreText, { color: theme.muted }]}>{open ? 'Show less' : 'Show more'}</Text>
-          </Pressable>
-        ) : null}
+      <View style={capped && !open ? styles.capped : null}>
+        <Markdown
+          text={body}
+          realText={realBody}
+          references={references}
+          color={lane}
+          headingColor={mutedThinking ? lane : undefined}
+        />
       </View>
+      {capped ? (
+        <Pressable onPress={toggle} style={styles.showMore} accessibilityRole="button">
+          <Chevron open={!open} color={theme.muted} />
+          <Text style={[styles.showMoreText, { color: theme.muted }]}>{open ? 'Show less' : 'Show more'}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -781,7 +733,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
         {calls !== undefined ? <SingleLinePill label={calls} color={theme.muted} /> : null}
       </Pressable>
       {open ? (
-        <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(FOLD_MS)}>
+        <FadeInView duration={FOLD_MS}>
           <SingleLineOpenBody foldKey={`thinking-card:${id}`} onClose={toggle} style={styles.boxedThoughtBody}>
             <View style={styles.boxedThoughtProse}>
               <NestedVerticalScroll
@@ -807,7 +759,7 @@ function BoxedThinkingCard({ id, body, message }: { id: string; body: string; me
             </View>
             {calls !== undefined ? <BoxedCardToolRows message={message} /> : null}
           </SingleLineOpenBody>
-        </Animated.View>
+        </FadeInView>
       ) : calls !== undefined && (message.readImages ?? []).length > 0 ? (
         <View style={styles.boxedThoughtPictures}>
           <ReadImageStrip images={message.readImages} inset={FOLDED_CALLS_INSET} />
@@ -933,11 +885,8 @@ const styles = chatTextSheet({
   userColumn: { alignItems: 'flex-end', gap: 4 },
   bubbleRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 6 },
   bubble: { maxWidth: '80%', flexShrink: 1, borderRadius: GhostexUiScale.chat, padding: 12 },
-  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  headingBody: { flex: 1, minWidth: 0 },
-  headingPress: { borderRadius: 4, paddingRight: 5 },
-  thinking: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingBottom: THINKING_GAP },
-  thinkingColumn: { flex: 1, minWidth: 0, gap: 4 },
+  headingPress: { borderRadius: 4, marginHorizontal: -WORDS_BLEED, paddingHorizontal: WORDS_BLEED },
+  thinking: { gap: 4, paddingBottom: THINKING_GAP },
   capped: { maxHeight: THINKING_CAP, overflow: 'hidden' },
   // The tool row's shape (`ToolRows.tsx`: ROW_PAD_X 8, TILE 22).
   thinkingLine: { gap: 4, minWidth: 0 },
@@ -987,18 +936,8 @@ const styles = chatTextSheet({
   boxedThoughtProse: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingTop: 10, paddingBottom: 11, minWidth: 0 },
   boxedThoughtPictures: { paddingHorizontal: SINGLE_LINE_CARD.paddingX, paddingBottom: 8 },
   promptColumn: { gap: 8 },
-  pageChangeChip: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    marginBottom: 5,
-  },
-  pageChangeText: { fontSize: PROSE_SIZE - 2.5, lineHeight: 16, flexShrink: 1 },
+  pressedWords: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pressedText: { flexShrink: 1, minWidth: 0 },
   slashCommand: { fontFamily: MONO_FONT, fontSize: PROSE_SIZE, lineHeight: PROSE_LINE },
   showMore: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   showMoreText: { fontSize: PROSE_SIZE },

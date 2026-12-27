@@ -9,6 +9,7 @@ import { Glyph, type GlyphName } from '../../chat/native/cards/icons';
 import { reviewColor } from '../../chat/native/cards/InboxStatuses';
 import { CountBadge } from '../../components/common/CountBadge';
 import { LetterTile, ProjectIcon } from '../../components/sessions/rows';
+import { suggestionColor } from '../../inbox/mark';
 import type { InboxRun } from '../../inbox/run';
 import { useInventoryStore } from '../../inventory/store';
 import { GhostexRadii } from '../../theme/palette';
@@ -47,6 +48,16 @@ export function UrgentTile({ light }: { light: boolean }) {
   );
 }
 
+/** The suggestions' mark, in the same tile. */
+export function SuggestionsTile({ light }: { light: boolean }) {
+  const color = suggestionColor(light);
+  return (
+    <View style={[styles.tile, { backgroundColor: tint(color, 0.16) }]}>
+      <Glyph name="bulb" size={14} color={color} />
+    </View>
+  );
+}
+
 /** How much a folded project, or Urgent, holds of each: what asks, what waits for a review, what finished. */
 export function InboxCounts({
   pings,
@@ -77,7 +88,7 @@ export function useRunMask(run: InboxRun): (text: string) => string {
     useMemo(
       () => [
         run.startTitle(),
-        run.undoable?.words ?? '',
+        run.lastDone?.words ?? '',
         ...run.projects.map((project) => project.name),
         ...run.entries.flatMap(({ item }) => [
           item.title,
@@ -86,6 +97,7 @@ export function useRunMask(run: InboxRun): (text: string) => string {
           item.refused,
           item.copies,
           item.why?.text ?? '',
+          item.secret?.replied ?? '',
           item.review?.what ?? '',
           ...Object.values(item.allows ?? {}),
           ...[...(item.answers ?? []), ...item.choices].flatMap((answer) => [answer.label, answer.description ?? '']),

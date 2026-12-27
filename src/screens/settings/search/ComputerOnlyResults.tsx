@@ -9,20 +9,18 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Masked } from '../../../broadcast/Masked';
-import { chatMachineLink } from '../../../chat/rust/machine-link';
 import { SettingsSearchCopy } from '../../../copy';
 import { useComputerReachable } from '../../../inventory/useComputerReachable';
 import { machineName, type MachineRecord } from '../../../machines/store';
+import { openOnComputer, type OpenedOnComputer } from '../../../settings/openOnComputer';
 import { useSettingsComputer } from '../../../settings/settingsComputer';
 import { LinkRow, SectionHeader, SettingsGroup, useRowStyle, useSettingsStyles } from '../SettingsControls';
 import type { ComputerOnlySetting } from './computerOnlySettings';
 
-/** Over the 15 seconds the computer gives its window to answer. */
-const CALL_TIMEOUT_MS = 20_000;
 /** How many show before "Show more": the phone's own settings are what most searches are for. */
 const FIRST = 6;
 
-type Opened = { key: string; state: 'opening' | 'opened' | 'unreached' | 'old' | 'closed' };
+type Opened = { key: string; state: 'opening' | OpenedOnComputer };
 
 function OpenRow({
   setting,
@@ -82,30 +80,7 @@ export function ComputerOnlyResults({ settings }: { settings: readonly ComputerO
 
   const open = async (target: MachineRecord, setting: ComputerOnlySetting): Promise<void> => {
     setOpened({ key: setting.key, state: 'opening' });
-    const answer = await chatMachineLink(target)
-      .rpc(
-        'dispatchRendererCommand',
-        {
-          action: 'openSettings',
-          // Its page, narrowed to the row by the row's name; a page's own entry opens the whole page.
-          payload: setting.key.startsWith('page:')
-            ? { tab: setting.tab }
-            : { tab: setting.tab, searchQuery: setting.title },
-        },
-        CALL_TIMEOUT_MS,
-      )
-      .catch(() => null);
-    // The window's own refusal comes inside an answered call: `{ ok: false, error }`.
-    const result = (answer?.result ?? {}) as { ok?: boolean; error?: string };
-    const refusal = answer?.error?.message ?? (result.ok === false ? (result.error ?? '') : null);
-    const state =
-      answer === null || answer.error?.code === 'unreachable'
-        ? 'unreached'
-        : refusal === null
-          ? 'opened'
-          : /^(unsupported|invalid)/iu.test(refusal)
-            ? 'old'
-            : 'closed';
+    const state = await openOnComputer(target, setting);
     setOpened({ key: setting.key, state });
   };
 

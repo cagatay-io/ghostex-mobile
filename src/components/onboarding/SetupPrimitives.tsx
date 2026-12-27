@@ -8,6 +8,7 @@
  */
 
 import { useMemo, type ReactNode } from 'react';
+import { ANSWER_TOUCH } from '../../chat/native/cards/AnswerGuard';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 import {
@@ -22,7 +23,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexUiScale, GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
 
 export const SETUP_MONOSPACE = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -63,6 +64,7 @@ export function SetupButton({
   const labelColor = appearance.foreground;
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: disabled || busy, busy }}
@@ -102,8 +104,11 @@ export function SetupButton({
 }
 
 const createButtonStyles = (appearance: Appearance) => StyleSheet.create({
+  /** The heights are the least a button has: a long label or large system text wraps and it grows. */
   base: {
-    height: 40,
+    minHeight: 40,
+    maxWidth: '100%',
+    paddingVertical: 5,
     paddingHorizontal: 14,
     borderRadius: GhostexRadii.control,
     borderWidth: GhostexStrokeWidth,
@@ -127,10 +132,10 @@ const createButtonStyles = (appearance: Appearance) => StyleSheet.create({
     backgroundColor: appearance.neutralFillPressed,
   },
   large: {
-    height: 48,
+    minHeight: 48,
   },
   small: {
-    height: 32,
+    minHeight: 32,
     paddingHorizontal: 12,
   },
   pressed: {
@@ -140,8 +145,10 @@ const createButtonStyles = (appearance: Appearance) => StyleSheet.create({
     opacity: 0.45,
   },
   label: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
+    textAlign: 'center',
   },
   labelLarge: {
     fontSize: 16,
@@ -203,14 +210,14 @@ export function SetupRow({
 
 const createRowStyles = (appearance: Appearance) => StyleSheet.create({
   group: {
-    backgroundColor: appearance.card,
+    backgroundColor: appearance.panel,
     borderWidth: GhostexStrokeWidth,
-    borderColor: appearance.border,
-    borderRadius: GhostexRadii.section,
+    borderColor: 'transparent',
+    borderRadius: GhostexUiScale.chat,
     overflow: 'hidden',
   },
   groupPanel: {
-    backgroundColor: appearance.input,
+    backgroundColor: appearance.field,
   },
   row: {
     minHeight: 44,
@@ -292,7 +299,7 @@ const createCalloutStyles = (appearance: Appearance) => StyleSheet.create({
     borderRadius: GhostexRadii.section,
     borderWidth: GhostexStrokeWidth,
     borderColor: appearance.border,
-    backgroundColor: appearance.input,
+    backgroundColor: appearance.field,
   },
   icon: {
     marginTop: 1,

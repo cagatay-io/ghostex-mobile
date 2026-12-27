@@ -20,7 +20,7 @@
 
 import { useAppearance } from '../theme/useAppearance';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, Switch, Text, View } from 'react-native';
+import { Keyboard, Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -81,6 +81,7 @@ import ComputerPage from './machine-form/ComputerPage';
 import MachineToolsSection from './machine-form/MachineToolsSection';
 import { FormSection } from './machine-form/SectionBoundary';
 import EasyConnectSummary from './machine-form/EasyConnectSummary';
+import { AppSwitch } from '../components/common/AppSwitch';
 import { SwitchRow } from '../components/common/SwitchRow';
 import PrecheckList from './machine-form/PrecheckList';
 import { useFormStyles } from './machine-form/styles';
@@ -718,11 +719,9 @@ function MachineFormBody({ navigation, route }: Props) {
           <Text style={formStyles.rowLabel}>{EditMachineCopy.showInSessions}</Text>
           <Text style={formStyles.rowDetail}>{EditMachineCopy.showInSessionsDetail(machineName(existing))}</Text>
         </View>
-        <Switch
+        <AppSwitch
           value={isMachineEnabled(existing)}
           onValueChange={(shown) => setMachineDisabled(existing.id, !shown)}
-          trackColor={{ false: appearance.cardActive, true: appearance.accent }}
-          thumbColor={appearance.foreground}
         />
       </SwitchRow>
     );

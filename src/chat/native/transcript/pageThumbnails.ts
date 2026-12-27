@@ -12,6 +12,8 @@ import { create } from 'zustand';
 export type PageThumbnailTheme = 'dark' | 'light';
 export type PageThumbnailFormat = 'png' | 'webp';
 
+export type MissingPicture = 'loading' | 'none' | 'gone';
+
 export type PageThumbnail = {
   /** Base64 image data (PNG or WebP), or null while there is none yet. */
   png: string | null;
@@ -25,6 +27,8 @@ export type PageThumbnail = {
   settled: boolean;
   /** How long to wait before asking again, when not settled. */
   retryInMs: number | null;
+  /** What a card without a picture shows: nothing yet, the page icon, or that the page was deleted. */
+  missing: MissingPicture;
   /** Bumped on every answer, so a card waiting on the same page wakes for each one. */
   revision: number;
 };
@@ -46,7 +50,7 @@ function thumbnailFormat(rawFormat: unknown, data: string | null): PageThumbnail
   return 'png';
 }
 
-/** The host's arm for `pageThumbnail` (`{pageId, png, format?, settled, retryInMs, theme?, transparent?}`). */
+/** The host's arm for `pageThumbnail` (`{pageId, png, format?, settled, retryInMs, missing, theme?, transparent?}`). */
 export function receivePageThumbnail(fields: Record<string, unknown>): void {
   const pageId = typeof fields.pageId === 'string' ? fields.pageId.toLowerCase() : '';
   if (pageId.length === 0) return;
@@ -57,6 +61,8 @@ export function receivePageThumbnail(fields: Record<string, unknown>): void {
   const transparent = fields.transparent === true;
   const settled = fields.settled !== false;
   const retryInMs = typeof fields.retryInMs === 'number' ? fields.retryInMs : null;
+  const missing: MissingPicture =
+    fields.missing === 'loading' || fields.missing === 'gone' ? fields.missing : 'none';
 
   usePageThumbnailStore.setState((state) => {
     const targetThemes: readonly PageThumbnailTheme[] = responseTheme !== null ? [responseTheme] : ['dark', 'light'];
@@ -81,6 +87,7 @@ export function receivePageThumbnail(fields: Record<string, unknown>): void {
         transparent: png !== null ? transparent : (previous?.transparent ?? false),
         settled,
         retryInMs,
+        missing,
         revision: (previous?.revision ?? 0) + 1,
       };
     }
@@ -91,10 +98,13 @@ export function receivePageThumbnail(fields: Record<string, unknown>): void {
 /** The `(pageId, answered, theme)` keys already asked for (cards remount as the list scrolls). */
 const asked = new Set<string>();
 
-/** Whether a card should ask for `pageId`'s picture now: never asked for this `(answered, theme)`. */
-export function askedPageThumbnail(pageId: string, answered: boolean, theme: PageThumbnailTheme): boolean {
+/**
+ * Whether a card that comes on screen should ask for `pageId`'s picture now: no answer has come for
+ * this `(answered, theme)` yet. A chat left before its answer came asks again; the core drops an
+ * ask while one is out.
+ */
+export function askForPageThumbnail(pageId: string, answered: boolean, theme: PageThumbnailTheme): boolean {
   const key = pageThumbnailKey(pageId, answered, theme);
-  if (asked.has(key)) return false;
   asked.add(key);
-  return true;
+  return usePageThumbnailStore.getState().pages[key] === undefined;
 }

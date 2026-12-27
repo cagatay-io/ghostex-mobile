@@ -15,14 +15,14 @@
  * menu.
  */
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 
 import { AGENT_ICONS } from '../../../assets/agentIcons.generated';
 import { useWasmMaskedText, useWasmMaskedTexts } from '../../../broadcast/wasmMask';
 import type { UnifiedRow, UnifiedShelf, UnifiedStatus } from '../../../contract/unified/build';
 import {
-  agentIconTint,
+  agentIconColor,
   resolveAgentArtId,
   type GhostexProjectIcon,
   type GhostexSession,
@@ -33,6 +33,7 @@ import { SessionCopy } from '../../../copy';
 import { SidebarPalette } from '../../../theme/palette';
 import { useHasScreenArtBackdrop } from '../../../theme/ScreenArtBackdrop';
 import { useSettingsStore } from '../../../settings/store';
+import { jsonValuesEqual } from '../../../inventory/keepUnchanged';
 import SwipeRevealRow from '../../../screens/machines-screen/SwipeRevealRow';
 import type { MenuAnchor } from '../ContextMenu';
 import { ChevronDownGlyph, ChevronRightGlyph, GitPullRequestGlyph, PencilGlyph, PlusGlyph } from '../icons';
@@ -195,7 +196,7 @@ export function RepoTile({ icon, label, dim = false }: { icon: GhostexProjectIco
   const styles = unifiedStyles(useSidebarInk());
   if (!useSettingsStore((state) => state.settings.sessionsShowProjectIcons)) return null;
   const tile =
-    icon === null ? <LetterTile title={label} size={ds(16)} /> : <ProjectIcon icon={{ ...icon, glyph: '' }} title={label} size={ds(16)} />;
+    icon === null ? <LetterTile title={label} size={ds(16)} /> : <ProjectIcon icon={icon} title={label} size={ds(16)} />;
   return <View style={dim ? styles.dim : null}>{tile}</View>;
 }
 
@@ -206,7 +207,7 @@ export function AgentIcon({ session }: { session: GhostexSession }) {
   if (!showAgentIcon) return null;
   const iconId = resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent);
   const Icon = AGENT_ICONS[iconId] ?? AGENT_ICONS.terminal;
-  return <Icon size={iconId === 'terminal' || iconId === 'browser' ? ds(15) : ds(13)} color={agentIconTint(iconId)} />;
+  return <Icon size={iconId === 'terminal' || iconId === 'browser' ? ds(15) : ds(13)} color={agentIconColor(iconId, ink.light, ink.text)} />;
 }
 
 function pullRequestColor(state: string, ink: SidebarInk): string {
@@ -293,7 +294,36 @@ export type UnifiedCardProps = {
 };
 
 /** A card: three lines, or one with One-line cards on (`sessionsUnifiedOneLineCards`). */
-export function UnifiedCard({
+/** The words on a card that the time alone changes: its age, its working time, its wait and its wake. */
+function clockWords(row: UnifiedRow<GhostexSession>, nowMs: number): string {
+  const session = row.session.source;
+  const started = row.session.workingStartedMs;
+  const wake = row.session.snoozedUntilMs;
+  return [
+    session === undefined ? '' : (lastInteractionLabel(session, nowMs) ?? ''),
+    session === undefined ? '' : (quotaCountdownBadge(session, nowMs)?.label ?? ''),
+    row.status === 'Working' && started !== null ? elapsedLabel(nowMs - started) : '',
+    wake === null ? '' : wakeLabel(wake, nowMs),
+  ].join('|');
+}
+
+/**
+ * Whether a card or shelf row draws the same. Its handlers are not compared, so the caller's must do the current thing
+ * whenever they were made (`useUnifiedList`'s `press`).
+ *
+ * CDXC:Sidebar 2026-12-27 WHY: the screen draws again for many reasons that change no card (a connection's state, a
+ * list read again, the clock), and each time drew every card on screen again, gestures and icons included: most of the
+ * second or more that a tap waited while the lists came in.
+ */
+function sameCard<P extends { row: UnifiedRow<GhostexSession>; nowMs: number }>(before: P, after: P): boolean {
+  for (const key of Object.keys(after) as (keyof P)[]) {
+    if (key === 'nowMs' || typeof after[key] === 'function') continue;
+    if (!jsonValuesEqual(before[key], after[key])) return false;
+  }
+  return before.nowMs === after.nowMs || clockWords(before.row, before.nowMs) === clockWords(after.row, after.nowMs);
+}
+
+export const UnifiedCard = memo(function UnifiedCard({
   row,
   repoIcon,
   active: open,
@@ -482,7 +512,7 @@ export function UnifiedCard({
       </SwipeRevealRow>
     </View>
   );
-}
+}, sameCard<UnifiedCardProps>);
 
 export type UnifiedSlimRowProps = {
   row: UnifiedRow<GhostexSession>;
@@ -500,7 +530,7 @@ export type UnifiedSlimRowProps = {
 };
 
 /** One line on the Snoozed and Parked shelves: the greyed tile, the title, and when it wakes or was last active. */
-export function UnifiedSlimRow({
+export const UnifiedSlimRow = memo(function UnifiedSlimRow({
   row,
   shelf,
   repoIcon,
@@ -583,7 +613,7 @@ export function UnifiedSlimRow({
       </SwipeRevealRow>
     </View>
   );
-}
+}, sameCard<UnifiedSlimRowProps>);
 
 const SHELF_LABEL: Record<UnifiedShelf, string> = {
   drafts: 'Drafts',

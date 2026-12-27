@@ -12,6 +12,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
+import { ANSWER_TOUCH } from './AnswerGuard';
 import { Glyph } from './icons';
 import {
   SINGLE_LINE_CARD,
@@ -24,6 +25,7 @@ import {
   singleLineShell,
 } from '../transcript/singleLineCard';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { GhostexUiScale, SidebarPalette } from '../../../theme/palette';
 
 /** Whether an answered exchange got an answer. */
 export type AskTone = 'answered' | 'quiet';
@@ -215,6 +217,7 @@ export function AskOption({
   recommended,
   enabled,
   answered,
+  permission,
   onPress,
   renderDetail,
 }: {
@@ -229,18 +232,21 @@ export function AskOption({
   enabled: boolean;
   /** The question was answered and sent: a pick reads green, like the answers card. */
   answered?: boolean;
+  /** It answers a card that asks for permission: a pick takes the approvals' red. */
+  permission?: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   // A pick waiting to be sent is a light pink tint; once sent it reads green at full strength (desktop ask_card.rs).
   const sent = answered === true;
-  const hue = sent ? answeredColor(P.light) : askColor(P.light);
+  const hue = sent ? answeredColor(P.light) : permission === true ? SidebarPalette.ROW_APPROVAL : askColor(P.light);
   const [edge, wash] = sent ? [0.55, 0.08] : [0.32, 0.04];
   const markHue = sent ? hue : tint(hue, 0.85);
   const showDetail = detail !== undefined && detail.length > 0 && detail !== label;
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityLabel={label}
       accessibilityState={{ checked: picked, disabled: !enabled }}
@@ -268,9 +274,7 @@ export function AskOption({
       </View>
       <View style={styles.optionBody}>
         <View style={styles.optionLine}>
-          <Text style={[styles.optionLabel, { color: P.foreground }]}>
-            {label}
-          </Text>
+          <Text style={[styles.optionLabel, { color: P.foreground }]}>{label}</Text>
           {recommended === true ? <RecommendedMark /> : null}
         </View>
         {showDetail ? (
@@ -322,6 +326,7 @@ export function PrimaryButton({
   const styles = useStyles();
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: disabled === true }}
@@ -428,10 +433,8 @@ export function ReceiptRow({
 const useStyles = themedStyles((P) => ({
   card: {
     width: '100%',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: P.inputBorder,
-    backgroundColor: P.cardPanel,
+    borderRadius: GhostexUiScale.chat,
+    backgroundColor: P.panel,
     overflow: 'hidden',
   },
   head: {

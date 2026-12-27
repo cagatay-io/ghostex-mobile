@@ -17,7 +17,7 @@ import { OPEN_STATUSES } from '../cards/questionAge';
 import { relayedByReport } from '../cards/relayedApprovals';
 import { withoutHeldCards } from './quietLines';
 import { workCardIndex, type WorkCardIndex } from '../cards/WorkCards';
-import { openChatImageViewer } from '../cards/overlayStore';
+import { openChatImageViewer, type openChatDiagramPreview, type openChatTablePreview } from '../cards/overlayStore';
 import { dictationInserted, DictationTargets } from '../composer/dictationTarget';
 import { DisclosureStore, RowDetailDemand } from './state';
 import { currentTranscriptTheme, type TranscriptTheme } from './theme';
@@ -178,7 +178,7 @@ export function NativeChatUiProvider({
         else openChatImageViewer(fallback, index);
       });
   }, []);
-  const issueLinkBase = chat.state?.document?.issueLinkBase ?? null;
+  const issueLinkBase = (chat.painted?.document ?? chat.state?.document)?.issueLinkBase ?? null;
   const homeMachineId = chat.machine?.id ?? null;
   const value = useMemo<NativeChatUi>(
     () => ({
@@ -360,6 +360,13 @@ export type TranscriptEnv = {
   uploadFiles?: RustChat['uploadFiles'];
   /** The core's pure helpers, for the reference a pasted image writes into a form's box. */
   queryAsync?: RustChat['queryAsync'];
+  /** Where a table's and a diagram's larger view open when no chat draws them (`MarkdownBox`); else the chat's own. */
+  previews?: TranscriptPreviews;
+};
+
+export type TranscriptPreviews = {
+  openTable: typeof openChatTablePreview;
+  openDiagram: typeof openChatDiagramPreview;
 };
 
 /**
@@ -428,6 +435,11 @@ export type TranscriptFlags = {
   answeredPages: ReadonlySet<string>;
   /** Forms and pages whose answers card sits right under them, so they draw nothing (Q2995). */
   answersBelow: ReadonlySet<string>;
+  /** When each answered page was answered, by page id, for the words left of its Answered chip. */
+  pageAnsweredAt: Readonly<Record<string, { label: string; title: string }>>;
+  /** Where the reader's answer is (`pageAnswer`): the card's menu offers to take it back or put it back. */
+  pageAnswer: Readonly<Record<string, 'sent' | 'takenBack'>>;
+  pageSentAt: Readonly<Record<string, { label: string; title: string }>>;
   /** Question pages whose questions were withdrawn, some or all (desktop `page_card.rs`). */
   withdrawnPages: {
     [pageId: string]: {
@@ -445,7 +457,7 @@ export type TranscriptFlags = {
   pageOpenQuestions: { [pageId: string]: number };
   /** Question pages and forms still unanswered, which offer For later (gx-chat-core `questions/later.rs`). */
   unansweredQuestions: ReadonlySet<string>;
-  /** Question pages and forms put off For later, which offer Back to unanswered. */
+  /** Question pages and forms put off For later, which offer Not for later. */
   laterQuestions: ReadonlySet<string>;
   /** The pages the reader starred (`starredPages`): their cards' ⋯ offers Unstar. */
   starredPages: ReadonlySet<string>;
@@ -494,6 +506,8 @@ export type TranscriptFlags = {
   workCards: WorkCardIndex;
   /** The question tags work items ask, uppercased (`workAskTags`): a one-click question asking one is not drawn. */
   workAskTags: ReadonlySet<string>;
+  /** The cards the user's messages answered, by their chip's `ref` (`replyCards`, `ReplyChip.tsx`). */
+  replyCards: { [ref: string]: Json };
   /**
    * Every card on the chat's board by ref (`B4`) with its title now (`coordinatorBoard.itemTitles`,
    * gx-chat-core `board_reference`): a board mention reads its label from it and draws dimmed when
@@ -566,6 +580,9 @@ const EMPTY_FLAGS: TranscriptFlags = {
   finalIds: new Set(),
   answeredPages: new Set(),
   answersBelow: new Set(),
+  pageAnsweredAt: {},
+  pageAnswer: {},
+  pageSentAt: {},
   withdrawnPages: {},
   pageOpenQuestions: {},
   unansweredQuestions: new Set(),
@@ -596,6 +613,7 @@ const EMPTY_FLAGS: TranscriptFlags = {
   relayedApprovals: {},
   workCards: { byAnchor: {}, byTurn: {} },
   workAskTags: new Set(),
+  replyCards: {},
   boardItemTitles: null,
   chatLook: DEFAULT_CHAT_LOOK,
   agentMessageBubbles: false,
@@ -634,6 +652,9 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
   return {
     finalIds: new Set(arr(document.finalIds).filter((id): id is string => typeof id === 'string')),
     answeredPages: new Set(arr(document.answeredPages).filter((id): id is string => typeof id === 'string')),
+    pageAnsweredAt: document.pageAnsweredAt ?? {},
+    pageAnswer: document.pageAnswer ?? {},
+    pageSentAt: document.pageSentAt ?? {},
     answersBelow: new Set(arr(document.answersBelow).filter((id): id is string => typeof id === 'string')),
     withdrawnPages: obj(document.withdrawnPages) === null ? {} : (document.withdrawnPages ?? {}),
     pageOpenQuestions: obj(document.pageOpenQuestions) === null ? {} : (document.pageOpenQuestions ?? {}),
@@ -689,6 +710,7 @@ export function transcriptFlags(document: ChatDocument | null): TranscriptFlags 
         .filter((tag): tag is string => typeof tag === 'string')
         .map((tag) => tag.toUpperCase()),
     ),
+    replyCards: obj(document.replyCards) === null ? {} : (document.replyCards ?? {}),
     boardItemTitles: boardItemTitles(document),
     chatLook: chatLookOf(document),
     agentMessageBubbles: document.agentMessageBubbles === true,

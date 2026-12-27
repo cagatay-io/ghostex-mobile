@@ -65,6 +65,15 @@ export type ManagedAccount = UsageAccount & {
    * entry since 2026-12-01). An older computer doesn't send it, and the row keeps "Sign in again in Ghostex on …".
    */
   readonly signInFromPhone: boolean;
+  /**
+   * RFC 3339: when this Claude sign-in ends and needs a new one (gxserver's `signInEndsAt`), or '' when it is not
+   * known: an older computer or Claude Swap doesn't say.
+   */
+  readonly signInEndsAt: string;
+  /** This computer runs the account on a one-year token (gxserver's `longToken`), and where it came from. */
+  readonly longToken: { readonly from: string; readonly endsAt: string } | null;
+  /** It ends within a week (`signInEndsSoon`): the row offers Sign in again before it does. */
+  readonly signInEndsSoon: boolean;
 };
 
 /**
@@ -222,6 +231,11 @@ export async function readManagedAccounts(
         ? !disabled && status === 'loginRequired'
         : !disabled && status !== 'ready' && status !== 'loading' && status.length > 0,
       signInFromPhone: usageOnly && provider === 'antigravity' && isTrue(row, 'signInFromPhone'),
+      signInEndsAt: !usageOnly && !disabled && status === 'ready' ? str(row, 'signInEndsAt') : '',
+      longToken: obj(obj(row)?.longToken)
+        ? { from: str(obj(row)?.longToken, 'from'), endsAt: str(obj(row)?.longToken, 'endsAt') }
+        : null,
+      signInEndsSoon: !usageOnly && !disabled && status === 'ready' && isTrue(row, 'signInEndsSoon'),
     };
   };
   const managed = managedRows.map(toManaged);

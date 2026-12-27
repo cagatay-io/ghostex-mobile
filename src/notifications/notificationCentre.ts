@@ -222,6 +222,7 @@ function tapData(response: Notifications.NotificationResponse): Partial<Notifica
     ...(kind !== undefined ? { kind } : {}),
     ...(typeof data.url === 'string' ? { url: data.url } : {}),
     ...(typeof data.notificationId === 'string' ? { notificationId: data.notificationId } : {}),
+    ...(typeof data.inboxItem === 'string' && data.inboxItem.length > 0 ? { inboxItem: data.inboxItem } : {}),
     ...(screenTarget !== undefined ? { screenTarget } : {}),
   };
 }

@@ -103,8 +103,20 @@ export type ServerConnection = {
   error: string;
 };
 
-/** A workspace's rule for calls that change something, and how many tools have their own. */
-export type ConnectorRules = { default: 'ask' | 'allow' | 'never'; toolRules: number };
+export type ConnectorRule = 'ask' | 'allow' | 'never';
+
+/** What a workspace set for one app: everything in it, and its tools with a rule of their own. */
+export type ConnectorAppRules = {
+  key: string;
+  name: string;
+  through: string;
+  everything: boolean;
+  tools: { key: string; name: string; rule: ConnectorRule }[];
+};
+
+/** A workspace's rule for calls that change something, how many tools have their own, and the same by app (`apps`,
+ *  empty from a computer older than 2026-12-26, which sends only the tools). */
+export type ConnectorRules = { default: ConnectorRule; toolRules: number; apps: ConnectorAppRules[] };
 
 /** A command-line tool's sign-in for a workspace (`cli.gh`, `cli.gws`). */
 export type CliSignIn = { installed: boolean; signedIn: boolean };
@@ -151,6 +163,10 @@ function list(value: unknown): JsonRecord[] {
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+function ruleOf(value: unknown): ConnectorRule {
+  return value === 'allow' || value === 'never' ? value : 'ask';
 }
 
 const WAYS: readonly ConnectorWay[] = ['hub', 'claudeAi', 'own'];
@@ -261,10 +277,20 @@ export async function readConnectorsHub(
         .filter((connection) => connection.id.length > 0);
       const workspaceRules = record(workspace.rules);
       if (workspaceRules !== null) {
-        const rule = text(workspaceRules.default);
         rules[id] = {
-          default: rule === 'allow' || rule === 'never' ? rule : 'ask',
+          default: ruleOf(workspaceRules.default),
           toolRules: Object.keys(record(workspaceRules.tools) ?? {}).length,
+          apps: list(workspaceRules.apps).map((app) => ({
+            key: text(app.key),
+            name: text(app.name),
+            through: text(app.through),
+            everything: app.everything === true,
+            tools: list(app.tools).map((tool) => ({
+              key: text(tool.key),
+              name: text(tool.name),
+              rule: ruleOf(tool.rule),
+            })),
+          })),
         };
       }
       const tools = record(workspace.cli);

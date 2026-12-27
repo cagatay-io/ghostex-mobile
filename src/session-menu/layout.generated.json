@@ -4,6 +4,11 @@
       "icon": "git-branch",
       "label": "Add Worktree"
     },
+    "attach": {
+      "icon": "paperclip",
+      "label": "Attach a file or folder",
+      "tileLabel": "Attach"
+    },
     "attachFile": {
       "icon": "paperclip",
       "label": "Send & Attach File"
@@ -170,7 +175,7 @@
       "label": "Links"
     },
     "makeCoordinator": {
-      "icon": "users-group",
+      "icon": "coordinator-crown-points",
       "label": "Make Coordinator"
     },
     "markThreadDone": {
@@ -203,9 +208,13 @@
       "icon": "layout-sidebar-right-expand",
       "label": "Move to Group"
     },
+    "moveToOtherProject": {
+      "icon": "folders",
+      "label": "Move to Project"
+    },
     "moveToProject": {
       "icon": "folders",
-      "label": "Move to project"
+      "label": "Move to Project"
     },
     "moveToTop": {
       "icon": "arrow-bar-to-up",
@@ -304,7 +313,7 @@
     },
     "renameProject": {
       "icon": "pencil",
-      "label": "Rename Project"
+      "label": "Edit Project"
     },
     "searchConversation": {
       "icon": "search",
@@ -496,7 +505,16 @@
         "tiles": [
           "rename",
           "filesLinks",
-          "sideChat"
+          "sideChat",
+          "attach"
+        ]
+      },
+      {
+        "tiles": [
+          "files",
+          "changes",
+          "newTerminal",
+          "searchConversation"
         ]
       },
       {
@@ -510,9 +528,6 @@
       },
       {
         "row": "stopReading"
-      },
-      {
-        "row": "searchConversation"
       },
       {
         "separator": true
@@ -555,27 +570,13 @@
             ]
           },
           {
-            "group": "Files and code",
-            "rows": [
-              {
-                "row": "files"
-              },
-              {
-                "row": "changes"
-              },
-              {
-                "row": "newTerminal"
-              },
-              {
-                "row": "branches"
-              }
-            ]
-          },
-          {
             "group": "Chat",
             "rows": [
               {
                 "row": "fork"
+              },
+              {
+                "row": "branches"
               },
               {
                 "row": "switchAccount"
@@ -606,6 +607,9 @@
               },
               {
                 "row": "chatOptions"
+              },
+              {
+                "row": "beads"
               }
             ]
           },
@@ -642,22 +646,10 @@
             "separator": true
           },
           {
-            "row": "files"
-          },
-          {
-            "row": "changes"
-          },
-          {
-            "row": "newTerminal"
+            "row": "fork"
           },
           {
             "row": "branches"
-          },
-          {
-            "separator": true
-          },
-          {
-            "row": "fork"
           },
           {
             "row": "switchAccount"
@@ -688,6 +680,9 @@
           },
           {
             "row": "chatOptions"
+          },
+          {
+            "row": "beads"
           },
           {
             "separator": true
@@ -1194,6 +1189,9 @@
           },
           {
             "row": "moveToGroup"
+          },
+          {
+            "row": "moveToOtherProject"
           },
           {
             "row": "sleepBelow"

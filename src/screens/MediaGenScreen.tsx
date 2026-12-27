@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glyph } from '../chat/native/cards/icons';
 import ActionSheet from '../components/common/ActionSheet';
+import { ComputerIcon } from '../components/common/computerSearch';
 import { showAlert } from '../components/common/dialog/alert';
 import HeaderButton from '../components/common/HeaderButton';
 import KeyboardAvoidingContainer from '../components/common/keyboard/KeyboardAvoidingContainer';
@@ -281,6 +282,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
             onPress={() => setSheet('computer')}
             style={({ pressed }) => [styles.choice, styles.computer, pressed && styles.pressed]}
           >
+            <ComputerIcon machineId={machine.id} size={15} color={appearance.muted} />
             <Text style={styles.choiceLabel} numberOfLines={1}>
               {machineName(machine)}
             </Text>
@@ -441,7 +443,7 @@ export default function MediaGenScreen({ navigation, route }: Props) {
 
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
-    root: { flex: 1, backgroundColor: appearance.background },
+    root: { flex: 1, backgroundColor: appearance.page },
     top: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8 },
     computer: { marginLeft: -8, flexShrink: 1, maxWidth: '45%' },
     choice: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, borderRadius: 10 },

@@ -131,6 +131,7 @@ function useFakeChat(scene: string): RustChat {
   const composer: ComposerModelState = model.state;
   return useMemo(
     () => ({
+      painted: null,
       state: {
         status: 'running',
         revision: 1,
@@ -155,6 +156,12 @@ function useFakeChat(scene: string): RustChat {
         focused: () => model.focused(),
         blurred: () => model.blurred(),
         submit: (mode, options) => model.submit(mode, options),
+        holdText: () => {
+          model.holdText();
+          return true;
+        },
+        letGo: () => undefined,
+        submitHeld: async (_build, mode, options) => void model.submit(mode, options),
         hasDraftToSend: () => model.hasDraftToSend(),
         dismissCompactPrompt: () => model.dismissCompactPrompt(),
         clearCompactPromptGuard: () => model.clearCompactPromptGuard(),

@@ -10,7 +10,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { openTailscaleOrDownload } from '../../app/tailscale';
 import SessionLinksSheet from '../../chat/native/SessionLinksSheet';
-import { openSessionTab } from '../../chat/native/sessionShell';
 import { ProjectPickerSheet } from '../../chat/native/composer/ProjectPickerSheet';
 import { cloudBoxRowMenu } from '../../cloudBoxes/rowMenu';
 import { runPhoneBoxStart, type PhoneBoxStart } from '../../cloudBoxes/phoneStartFlow';
@@ -24,6 +23,7 @@ import {
   removeProjectCommand,
 } from '../../commands/ghostexCli';
 import ActionSheet, { type ActionSheetItem } from '../../components/common/ActionSheet';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import type { Notice } from '../../components/common/NoticeToast';
 import DetailsSheet from '../../components/common/DetailsSheet';
 import LogsSheet from '../../components/common/LogsSheet';
@@ -49,7 +49,8 @@ import RecentProjectsSheet from './RecentProjectsSheet';
 import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '../../contract/grouping';
 import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
-import { ProgressCopy, ProjectRenameCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
+import { ProgressCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
+import { useGxAirShown } from '../../gxAir/store';
 import type { MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
 import { refreshProjectAutopilot } from '../../machines/projectAutopilot';
@@ -64,12 +65,15 @@ import { currentSidebarOrganization, takesProjectSessionOrder } from '../../sett
 import type { Appearance } from '../../theme/useAppearance';
 import CoordinatorDetailsSheet from './CoordinatorDetailsSheet';
 import CoordinatorPlaybookSheet from './CoordinatorPlaybookSheet';
-import { moveChatToProject, moveToProjectChoicesNow } from './move-to-project';
+import {
+  getCachedCoordinatorDetails,
+  getCachedCoordinatorPlaybook,
+} from '../../coordinators/coordinatorCache';
+import { MoveToProjectSheet } from './MoveToProjectSheet';
 import { newSessionSheetChoicesNow } from './new-session-place';
 import NewCoordinatorSheet from './NewCoordinatorSheet';
 import {
   NONE,
-  refusedProjectNames,
   sessionTitle,
   type Overlay,
 } from './session-actions';
@@ -309,7 +313,6 @@ export function SessionsScreenOverlays({
     runSessionCommand,
     runCreationFlow,
     submitRename,
-    submitProjectRename,
     submitSessionNote,
     restoreRecentProject,
   } = actions;
@@ -344,6 +347,7 @@ export function SessionsScreenOverlays({
     resolvePrimaryAgent,
   } = menus;
   const { tagFilters, tagLabel } = sortFilter;
+  const gxAir = useGxAirShown();
   // A project menu's Autopilot row needs its computer's answer, asked for each time one opens.
   const autopilotMachine = overlay.kind === 'projectMenu' ? overlay.ctx.machine : null;
   const autopilotMachineId = autopilotMachine?.id;
@@ -413,31 +417,15 @@ export function SessionsScreenOverlays({
         />
       ) : null}
 
-      {/* Move to project: the chat's computer's own projects; a pick moves it there and opens it. */}
-      <ProjectPickerSheet
-        visible={overlay.kind === 'moveToProject'}
-        title="Move to project"
-        choices={overlay.kind === 'moveToProject' ? moveToProjectChoicesNow(overlay.ctx.machine.id) : []}
+      <MoveToProjectSheet
+        ctx={overlay.kind === 'moveToProject' ? overlay.ctx : null}
         onClose={() => setOverlay(NONE)}
-        onPick={(choice) => {
-          if (overlay.kind !== 'moveToProject') return;
-          const { machine, item } = overlay.ctx;
-          const target = choice.machines[0];
-          setOverlay(NONE);
-          if (target === undefined) return;
-          void moveChatToProject(
-            machine,
-            { projectId: item.session.projectId, sessionId: item.session.sessionId },
-            target.projectId,
-          )
-            .then((moved) => openSessionTab(machine, moved.sessionId, moved.projectId))
-            .catch((error: unknown) =>
-              setTransientStatus(error instanceof Error ? error.message : String(error), {
-                title: "Couldn't move the chat",
-                error: true,
-              }),
-            );
-        }}
+        onNotMoved={(error) =>
+          setTransientStatus(error instanceof Error ? error.message : String(error), {
+            title: "Couldn't move the chat",
+            error: true,
+          })
+        }
       />
 
       {overlay.kind === 'sessionLinks' ? (
@@ -574,10 +562,10 @@ export function SessionsScreenOverlays({
       {overlay.kind === 'appMenu' ? (
         <ContextMenu
           visible
-          title="Ghostex"
+          title={gxAir ? 'Gx Air' : 'Ghostex'}
           items={[
             ...railMenuItems(appMenuOverflow, () => setOverlay(NONE)),
-            ...(unified.on
+            ...(unified.on && !gxAir
               ? [
                   {
                     kind: 'item' as const,
@@ -587,14 +575,19 @@ export function SessionsScreenOverlays({
                   },
                 ]
               : []),
-            {
-              kind: 'item' as const,
-              key: 'sort-filter',
-              label: 'Sort & Filter',
-              icon: <FilterGlyph size={14} color={sidebarAppearance.foreground} />,
-              submenu: true,
-              onPress: () => setOverlay({ kind: 'sortFilter' }),
-            },
+            // Gx Air's list has its own order.
+            ...(gxAir
+              ? []
+              : [
+                  {
+                    kind: 'item' as const,
+                    key: 'sort-filter',
+                    label: 'Sort & Filter',
+                    icon: <FilterGlyph size={14} color={sidebarAppearance.foreground} />,
+                    submenu: true,
+                    onPress: () => setOverlay({ kind: 'sortFilter' }),
+                  },
+                ]),
             ...appMenuItems(machine, overlay.anchor),
           ]}
           onClose={() => setOverlay(NONE)}
@@ -705,23 +698,6 @@ export function SessionsScreenOverlays({
             },
           ]}
           onClose={() => setOverlay(NONE)}
-        />
-      ) : null}
-
-      {overlay.kind === 'projectRename' ? (
-        <PromptDialog
-          visible
-          title={ProjectRenameCopy.title}
-          body={ProjectRenameCopy.body}
-          placeholder={ProjectRenameCopy.inputHint}
-          initialValue={
-            refusedProjectNames.get(`${overlay.ctx.machine.id}:${overlay.ctx.header.projectId}`) ??
-            overlay.ctx.header.title
-          }
-          error={overlay.error}
-          confirmLabel="Rename"
-          onSubmit={(value) => void submitProjectRename(overlay.ctx, value)}
-          onCancel={() => setOverlay(NONE)}
         />
       ) : null}
 
@@ -869,8 +845,16 @@ export function SessionsScreenOverlays({
 
       {overlay.kind === 'coordinatorDetails' ? (
         <CoordinatorDetailsSheet
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}:${overlay.ctx.item.session.sessionId}:${overlay.mode}`}
           mode={overlay.mode}
-          load={() => loadCoordinatorDetails(overlay.ctx)}
+          knownTitle={sessionTitle(overlay.ctx.item.session)}
+          initialDetails={getCachedCoordinatorDetails(
+            overlay.ctx.machine.id,
+            overlay.ctx.item.session.projectId,
+            overlay.ctx.item.session.sessionId,
+          )}
+          computerName={machineName(overlay.ctx.machine)}
+          load={() => loadCoordinatorDetails(overlay.ctx, overlay.mode)}
           onSave={(edit) => saveCoordinatorDetails(overlay.ctx, edit)}
           onCancel={() => setOverlay(NONE)}
         />
@@ -878,6 +862,10 @@ export function SessionsScreenOverlays({
 
       {overlay.kind === 'coordinatorPlaybook' ? (
         <CoordinatorPlaybookSheet
+          key={`${overlay.ctx.machine.id}:${overlay.ctx.item.session.projectId}`}
+          initialGuide={
+            getCachedCoordinatorPlaybook(overlay.ctx.machine.id, overlay.ctx.item.session.projectId)?.guide ?? null
+          }
           load={() => loadCoordinatorPlaybook(overlay.ctx)}
           computer={machineName(overlay.ctx.machine)}
           onClose={() => setOverlay(NONE)}
