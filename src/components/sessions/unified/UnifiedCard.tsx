@@ -67,7 +67,6 @@ import {
   StatusCircleDotGlyph,
 } from './glyphs';
 import CloudBoxBadge from '../CloudBoxBadge';
-import { AwayDim, AwayMark, useAway } from '../AwayMark';
 import { ComputerIconGlyph } from '../ComputerIconGlyph';
 import { useSessionComputerIcon } from '../../../machines/computerIcons';
 import { CoordinatorFold, CoordinatorHat } from '../CoordinatorFold';
@@ -362,7 +361,6 @@ export const UnifiedCard = memo(function UnifiedCard({
   // With no computer to name either, the status moves up beside the title (cards.rs).
   const titleLineOnly = oneLine || (inGroup && row.machineLabel === null);
   const computerIcon = useSessionComputerIcon(row.machine);
-  const away = useAway(row.machine);
   const title = session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle;
   const branch = session.gitBranch !== undefined && session.gitBranch.length > 0 ? session.gitBranch : (session.work?.branch ?? '');
   const prNumber = session.linksHidden ? null : (session.work?.pullRequestNumber ?? null);
@@ -398,11 +396,8 @@ export const UnifiedCard = memo(function UnifiedCard({
       : `${shownRepoLabel} · ${row.machineLabel}`;
   const hasScreenArt = useHasScreenArtBackdrop(ink.light);
   // Its computer's icon while more than one computer is connected (the desktop card's, cards.rs).
-  const computerBadge = away ? (
-    <AwayMark machineId={row.machine} size={ds(13)} />
-  ) : computerIcon !== null ? (
-    <ComputerIconGlyph look={computerIcon} size={ds(12)} color={ink.muted} />
-  ) : null;
+  const computerBadge =
+    computerIcon !== null ? <ComputerIconGlyph look={computerIcon} size={ds(12)} color={ink.muted} /> : null;
   const pullRequest =
     prNumber !== null ? (
       <View style={styles.pullRequest}>
@@ -417,7 +412,7 @@ export const UnifiedCard = memo(function UnifiedCard({
     cardRef.current?.measureInWindow((x, y, width, height) => onMenu({ x, y, width, height }));
   };
   return (
-    <AwayDim machineId={row.machine} style={styles.cardGap}>
+    <View style={styles.cardGap}>
       <SwipeRevealRow
         revealWidth={SWIPE_ACTION_WIDTH * swipeActions.length}
         actions={
@@ -515,7 +510,7 @@ export const UnifiedCard = memo(function UnifiedCard({
           )}
         </Pressable>
       </SwipeRevealRow>
-    </AwayDim>
+    </View>
   );
 }, sameCard<UnifiedCardProps>);
 
@@ -572,7 +567,7 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
     </View>
   );
   return (
-    <AwayDim machineId={row.machine} style={styles.slimGap}>
+    <View style={styles.slimGap}>
       <SwipeRevealRow actions={restore}>
         <Pressable
           ref={rowRef}
@@ -600,7 +595,6 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
           <Text numberOfLines={1} style={[styles.title, styles.slimTitle]}>
             {shownTitle}
           </Text>
-          <AwayMark machineId={row.machine} size={ds(13)} />
           <UnifiedCrewCount row={row} />
           <UnifiedFoldedStatus
             row={row}
@@ -617,7 +611,7 @@ export const UnifiedSlimRow = memo(function UnifiedSlimRow({
           )}
         </Pressable>
       </SwipeRevealRow>
-    </AwayDim>
+    </View>
   );
 }, sameCard<UnifiedSlimRowProps>);
 

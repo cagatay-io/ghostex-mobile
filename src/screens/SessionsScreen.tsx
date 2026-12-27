@@ -1039,8 +1039,10 @@ export default function SessionsScreen({ navigation }: Props) {
   });
   // The line speaks for every computer, merged list or computer tabs, and is the only thing about computers above the
   // tabs (CDXC:RemoteMachines 2026-12-06 in sessions-screen/MachineNotice.tsx); one that can't be reached dims its
-  // chats instead, in the lists that draw them.
-  const shownNotices = useShownNotices(notices, !gbotsShown && !gxAir);
+  // chats instead, in the lists that keep them: not the Unified list, nor the one list with its Hide setting on.
+  const awayChatsShown =
+    selectedSummary?.separateByMachine === true || selectedSummary?.hideDisconnectedMachines !== true;
+  const shownNotices = useShownNotices(notices, awayChatsShown && !unified.on && !gbotsShown && !gxAir);
   const phoneOffline = useAwayComputersStore((state) => state.phoneOffline);
   const statusLine = drawerStatusLine(machine === null ? null : machineDisplayLabel(machine));
   const tabsShown =

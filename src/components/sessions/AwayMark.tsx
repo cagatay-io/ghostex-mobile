@@ -45,7 +45,15 @@ export function useAwayOpacity(away: boolean): Animated.Value {
 }
 
 /** A row drawn elsewhere, dimmed as a chat of the list is. */
-export function AwayDim({ machineId, style, children }: { machineId: string; style?: ViewStyle; children: ReactNode }) {
+export function AwayDim({
+  machineId,
+  style,
+  children,
+}: {
+  machineId: string | undefined;
+  style?: ViewStyle;
+  children: ReactNode;
+}) {
   const opacity = useAwayOpacity(useAway(machineId));
   return <Animated.View style={[style, { opacity }]}>{children}</Animated.View>;
 }
@@ -76,15 +84,16 @@ export function AwayMark({ machineId, size }: { machineId: string; size: number 
   );
 }
 
-/** On a project that shows no chat of its own (closed, or none in it), once every computer its chats run on is away. */
-export function NotLive({ machineIds }: { machineIds: readonly string[] }) {
-  const ink = useSidebarInk();
-  const first = machineIds[0] ?? '';
-  const away = useAwayComputersStore(
+/** Whether every one of these computers can't be reached: those a project's chats run on. */
+export const useAllAway = (machineIds: readonly string[]): boolean =>
+  useAwayComputersStore(
     (state) => machineIds.length > 0 && machineIds.every((machineId) => state.away[machineId] !== undefined),
   );
-  const label = useCannotReach(first);
-  if (!away) return null;
+
+/** On a project that shows no chat of its own (closed, or none in it) while its computers are away (`useAllAway`). */
+export function NotLive({ machineId }: { machineId: string }) {
+  const ink = useSidebarInk();
+  const label = useCannotReach(machineId);
   return (
     <Pressable
       accessibilityRole="button"
@@ -92,7 +101,7 @@ export function NotLive({ machineIds }: { machineIds: readonly string[] }) {
       hitSlop={{ top: 14, bottom: 14, left: 12, right: 6 }}
       onPress={(event) => {
         event.stopPropagation();
-        useAwayCardStore.setState({ machineId: first });
+        useAwayCardStore.setState({ machineId });
       }}
     >
       <Text style={[styles.notLive, { color: ink.muted }]}>{MachineNoticeCopy.notLive}</Text>

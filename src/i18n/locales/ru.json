@@ -4942,7 +4942,7 @@
  "a moment ago": "только что",
  "{count} min ago": "{count} мин назад",
  "{count} h ago": "{count} ч назад",
- "{count} d ago": "{count} дн. назад",
+ "{count} d ago": "{count} д назад",
  "not live": "не на связи",
  "Last seen {ago}. It may be asleep, or the connection is off.": "Последняя связь: {ago}. Возможно, компьютер спит или соединение отключено.",
  "Last seen {ago}.": "Последняя связь: {ago}.",

@@ -270,11 +270,18 @@ export function mergeComputers(computers: readonly MergeComputer[]): MergedCompu
 
 /**
  * The copy of an entry its header creates in: the one a session of the entry last started in, else the selected
- * computer's (gx-core merged.rs, Q1353).
+ * computer's (gx-core merged.rs, Q1353). Of the copies on computers that answer while there is one: nothing can start on
+ * a computer that can't be reached.
  */
-export function creatingCopy(merged: MergedComputers, entryProjectId: string): ProjectCopyOrigin | null {
-  const copies = merged.copies.get(entryProjectId);
-  if (copies === undefined || copies.length === 0) return null;
+export function creatingCopy(
+  merged: MergedComputers,
+  entryProjectId: string,
+  answers: (machineId: string) => boolean,
+): ProjectCopyOrigin | null {
+  const every = merged.copies.get(entryProjectId) ?? [];
+  const answering = every.filter((copy) => answers(copy.machineId));
+  const copies = answering.length > 0 ? answering : every;
+  if (copies.length === 0) return null;
   let newest: { at: number; copy: ProjectCopyOrigin } | null = null;
   for (const session of merged.summary.sessions) {
     if (session.projectId !== entryProjectId) continue;

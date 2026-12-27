@@ -38,7 +38,7 @@ import { useSettingsStore } from '../../settings/store';
 import { colorWithOpacity } from '../../theme/palette';
 import type { SidebarAppearance } from '../../theme/sidebarAppearance';
 import { NoticeCard } from '../common/NoticeCard';
-import { NotLive } from './AwayMark';
+import { NotLive, useAllAway } from './AwayMark';
 import ChatRow, { CHAT_ROW_HEIGHT, LIST_GAP, LIST_ICON, LIST_MARGIN, type ChatRowActions } from './ChatRow';
 import { ChiefPlaceholderRow } from './ChiefRow';
 import type { MenuAnchor } from './ContextMenu';
@@ -396,6 +396,9 @@ function ProjectHeader({
   const menu = (): void =>
     home ? actions.homeMenu(machineId, header) : actions.projectMenu(...acting(machineId, header));
   const problem = home ? undefined : header.folderProblem;
+  // An open project's chats say it themselves.
+  const computers = header.chatsOn ?? header.machineIds ?? [acting(machineId, header)[0]];
+  const notLive = useAllAway(computers) && (header.collapsed || header.sessionCount === 0);
   const lead = hideProjectIcons ? null : home ? (
     <FlowerGlyph size={LIST_ICON} color={ink.muted} />
   ) : header.isNoProject === true ? (
@@ -411,7 +414,8 @@ function ProjectHeader({
       collapsed={header.collapsed}
       containsActive={header.containsActive}
       counts={header}
-      count={header.sessionCount}
+      // The words take the count's place, so a long project name keeps its room.
+      count={notLive ? null : header.sessionCount}
       surface={appearance.background}
       first={firstBlock?.kind === 'project' && firstBlock.card.header.key === header.key}
       onToggle={() => actions.toggleProject(machineId, header)}
@@ -419,9 +423,7 @@ function ProjectHeader({
       beside={
         <>
           {home || header.isNoProject === true ? null : <ProjectFoldersChip machineId={machineId} header={header} />}
-          {header.collapsed || header.sessionCount === 0 ? (
-            <NotLive machineIds={header.chatsOn ?? header.machineIds ?? [acting(machineId, header)[0]]} />
-          ) : null}
+          {notLive ? <NotLive machineId={computers[0]!} /> : null}
           {problem === undefined ? null : (
             <HeaderButton
               label={problem.quiet ? `${shownTitle}: drive not connected` : `${shownTitle}: folder missing, fix it`}

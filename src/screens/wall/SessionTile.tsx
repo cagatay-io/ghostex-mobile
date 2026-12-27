@@ -99,7 +99,6 @@ export default function SessionTile({ item, sessionKey, appearance, onPress, onM
 
 export type UnifiedSessionTileProps = {
   session: GhostexSession;
-  machineId: string;
   /** `machineId:sessionId`, under which the thumbnail is kept. */
   sessionKey: string;
   appearance: SidebarAppearance;
@@ -125,7 +124,8 @@ export function UnifiedSessionTile({ slot, statusWord, status, statusColor, ...f
 
 type TileFrameProps = {
   session: GhostexSession;
-  machineId: string;
+  /** Dims the tile while this computer can't be reached; the Unified list leaves such a computer's chats out. */
+  machineId?: string;
   sessionKey: string;
   appearance: SidebarAppearance;
   statusWord: string | null;
@@ -193,7 +193,7 @@ function TileFrame({
             </Text>
             {children}
           </View>
-          <AwayMark machineId={machineId} size={16} />
+          {machineId !== undefined ? <AwayMark machineId={machineId} size={16} /> : null}
         </View>
         <View style={[styles.thumb, { borderTopColor: appearance.border }]}>
           {preview?.kind === 'unavailable' ? (

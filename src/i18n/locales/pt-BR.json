@@ -4942,7 +4942,7 @@
  "{count} min ago": "há {count} min",
  "{count} h ago": "há {count} h",
  "{count} d ago": "há {count} d",
- "not live": "desatualizado",
+ "not live": "sem conexão",
  "Last seen {ago}. It may be asleep, or the connection is off.": "Visto por último: {ago}. Ele pode estar em repouso ou sem conexão.",
  "Last seen {ago}.": "Visto por último: {ago}.",
  "Your chats are safe and update when it's back.": "Seus chats estão seguros e serão atualizados quando ele voltar.",
