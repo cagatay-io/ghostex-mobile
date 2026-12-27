@@ -507,8 +507,9 @@ export type ProjectedMessage = {
   /** A client echo of an accepted send still waiting for the terminal: `{promptId, state:
    * 'queued' | 'sending' | 'reconnecting' | 'failed' | 'unconfirmed', errorMessage?, waitReason?}`; `waitReason`
    * says why gxserver still holds it once it has waited about a minute, or, when `unconfirmed`, that it left the
-   * queue and the conversation doesn't show it. Desktop: `startup_delivery.rs`. */
-  startupDelivery?: { promptId: string; state: string; errorMessage?: string; waitReason?: string };
+   * queue and the conversation doesn't show it; `slowStart` names an agent that is slow to start. Desktop:
+   * `startup_delivery.rs`. */
+  startupDelivery?: { promptId: string; state: string; errorMessage?: string; waitReason?: string; slowStart?: string };
   /** Markdown body with the native marks (code block headers, alerts, typed file paths).
    * Desktop: `rich_markdown.rs`, `markdown_style.rs`, `code_block.rs`. */
   text?: string;
