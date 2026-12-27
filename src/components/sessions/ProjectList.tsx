@@ -31,8 +31,6 @@ import type {
 } from '../../contract/grouping';
 import type { GhostexAgentLauncher, GhostexMobileSummary } from '../../contract/mobileSummary';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
-import { itemsOf, type InboxItem, type InboxList } from '../../inbox/list';
-import { useInbox } from '../../inbox/store';
 import { machineDisplayLabel, useMachinesStore } from '../../machines/store';
 import SessionTile from '../../screens/wall/SessionTile';
 import WallTileRow from '../../screens/wall/WallTileRow';
@@ -103,8 +101,6 @@ export type ProjectListInput = {
   openMachineId: string | null;
   /** The page's title names the open Space (`sessionsPageTop` "title"), so the list needs fewer headings. */
   oneTitle: boolean;
-  /** Two: a grey line under every chat's name. One: names only. */
-  lines: 1 | 2;
   /** The open session's attachSessionKey (`<machineId>:<sessionId>`). */
   selectedSessionKey: string | null;
   appearance: SidebarAppearance;
@@ -121,29 +117,6 @@ export type ProjectListInput = {
   /** The open Space's tile shows its first project's icon, so no project header draws one (spaces/firstProjectIcon.ts). */
   hideProjectIcons: boolean;
 };
-
-/**
- * What each chat asks, or what it finished, by `<machineId>:<sessionId>`: the words its computer's Inbox shows for it.
- * A computer from before the Inbox sends none, and its rows show only what they know themselves.
- */
-export function chatWords(inbox: InboxList): Map<string, string> {
-  const words = new Map<string, string>();
-  const rank = new Map<string, number>();
-  const rankOf = (item: InboxItem): number => (item.finished ? 2 : item.urgent ? 0 : 1);
-  for (const project of inbox.projects) {
-    for (const item of itemsOf(project)) {
-      if (item.sessionId.length === 0 || item.kind === 'suggestion') continue;
-      const key = `${project.machineId}:${item.sessionId}`;
-      const mine = rankOf(item);
-      if ((rank.get(key) ?? 3) <= mine) continue;
-      const text = (item.notice.length > 0 ? item.notice : item.title).replace(/\s+/g, ' ').trim();
-      if (text.length === 0 || text === item.chat) continue;
-      rank.set(key, mine);
-      words.set(key, text);
-    }
-  }
-  return words;
-}
 
 const countsOf = (header: TileCounts): TileCounts => ({
   workingCount: header.workingCount,
@@ -164,8 +137,7 @@ export function useProjectList(input: ProjectListInput): {
   keyExtractor: (row: ProjectListRow) => string;
   renderItem: (info: { item: ProjectListRow }) => ReactElement | null;
 } {
-  const { blocks, openMachineId, oneTitle, tileColumns, lines, selectedSessionKey, appearance, voiceCallSessionKey } =
-    input;
+  const { blocks, openMachineId, oneTitle, tileColumns, selectedSessionKey, appearance, voiceCallSessionKey } = input;
   const data = useMemo(
     () =>
       projectListRows(blocks, {
@@ -177,8 +149,6 @@ export function useProjectList(input: ProjectListInput): {
       }),
     [blocks, oneTitle, tileColumns, openMachineId],
   );
-  const inbox = useInbox();
-  const words = useMemo(() => (lines === 2 ? chatWords(inbox) : new Map<string, string>()), [inbox, lines]);
   // The rows keep one set of callbacks, which read what the page last drew with.
   const latest = useRef(input);
   latest.current = input;
@@ -206,10 +176,8 @@ export function useProjectList(input: ProjectListInput): {
             return (
               <ChatRow
                 item={item}
-                lines={lines}
                 active={selectedSessionKey === key || item.nesting?.containsActive === true}
                 usual={row.usual}
-                says={words.get(key) ?? null}
                 surface={appearance.background}
                 customSessionTags={summary?.customSessionTags}
                 linksDisplay={sessionLinksDisplay(summary?.sidebarSessionLinks)}
@@ -310,7 +278,7 @@ export function useProjectList(input: ProjectListInput): {
       );
     },
     // `data` too: a header's own words come from it, and the list draws a row again only when this changes.
-    [appearance, chat, lines, oneTitle, selectedSessionKey, voiceCallSessionKey, words],
+    [appearance, chat, oneTitle, selectedSessionKey, voiceCallSessionKey],
   );
   return { data, keyExtractor, renderItem };
 }
@@ -722,7 +690,7 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   quiet: {
-    minHeight: CHAT_ROW_HEIGHT.one,
+    minHeight: CHAT_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: LIST_GAP,

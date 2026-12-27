@@ -275,8 +275,6 @@ import InboxLine from './triage/InboxLine';
 import { sessionTagsOnIn } from '../sessions/sessionTagsSwitch';
 
 const NO_ENTRIES: DrawerBlock[] = [];
-/** A grey line under every chat's name in the project list (components/sessions/ChatRow.tsx). */
-const CHAT_LINES = 2;
 type Props = NativeStackScreenProps<RootStackParamList, 'Sessions'>;
 
 /** What Main Hub is, at the top of its menus (the desktop's hover card). */
@@ -1829,7 +1827,6 @@ export default function SessionsScreen({ navigation }: Props) {
     blocks: visibleEntries.blocks,
     openMachineId: machine?.id ?? null,
     oneTitle: oneTitle && !autopilotOn,
-    lines: CHAT_LINES,
     selectedSessionKey,
     appearance: sidebarAppearance,
     groupsOpacityPercent: sidebarGroupsOpacityPercent,

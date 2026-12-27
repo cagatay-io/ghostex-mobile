@@ -1,13 +1,13 @@
 /**
  * A chat in the Sessions page's project list, in both of its looks (Settings › Sessions, `sessionsPageTop`): its icon,
- * its name, its status dot, and one grey line under the name. What it draws follows the same rules as `SessionRow`,
- * which the Unified sidebar and the GBots keep: this row only places it more calmly.
+ * its name, and at the right end its marks, its status dot or its age. What it draws follows the same rules as
+ * `SessionRow`, which the Unified sidebar and the GBots keep: this row only places it more calmly.
  *
- * CDXC:Sessions 2026-12-27 DECISION: The user, on the calmer Sessions page: "each session can only have one line for
- * the title and one line for the subtitle, not any more than that. I don't like when they are up to two sometimes and
- * sometimes they are one." So every row is exactly as high as the others: a name that does not fit ends in "…" (a long
- * press shows it whole), and what used to add a line (a worktree's branch, another project, links) shares the one line
- * under the name. This supersedes the links line and the branch line for this list.
+ * CDXC:Sessions 2026-12-27 DECISION: Every chat is always exactly one line, in both looks. The user: "I don't like when
+ * they are up to two sometimes and sometimes they are one", and between always two and always one they picked "Always one
+ * line". So nothing may add a line to a row: a name that does not fit ends in "…", and a long press shows it whole with
+ * what has no room here (a worktree's branch, a thread's other project, a box's name). This supersedes the links line and
+ * the branch line for this list.
  *
  * CDXC:Sessions 2026-12-27 DECISION: The user picked names in normal weight here ("Yes" to "Chat names in normal
  * weight instead of light"); the light names of 2026-10-27 stay in the Unified sidebar. A name turns semibold while its
@@ -30,7 +30,6 @@ import {
   resolveAgentArtId,
   type GhostexCustomSessionTags,
 } from '../../contract/mobileSummary';
-import { isIndefinite } from '../../contract/unified/snooze';
 import { resolveSessionTag } from '../../contract/sessionTags';
 import { SessionCopy } from '../../copy';
 import { SessionsPageCopy } from '../../copy/sessionsPage';
@@ -78,22 +77,15 @@ export const LIST_GAP = 12;
 const THREAD_INDENT = 28;
 /** Threads of threads stop moving in here, so a name keeps its room. */
 const DEEPEST = 3;
-/** The minimum height of a row: with a line under its name, and without. */
-export const CHAT_ROW_HEIGHT = { two: 58, one: 46 } as const;
-
-/** What the computers name an automation's chats (server/src/automations/launch.rs). */
-const AUTOMATION_TITLE = 'Automation: ';
+/** The minimum height of a row. */
+export const CHAT_ROW_HEIGHT = 46;
 
 export type ChatRowProps = {
   item: SessionItem;
-  /** One line under the name, or none. */
-  lines: 1 | 2;
   /** The chat that is open. */
   active: boolean;
   /** The computer most of its project's chats run on; null names no other computer. */
   usual: string | null;
-  /** What it asks, or what it finished, from the Inbox (`chatWords`); null without one. */
-  says: string | null;
   /** The page's own colour, which overlapping status dots are ringed in. */
   surface: string;
   customSessionTags?: GhostexCustomSessionTags;
@@ -115,35 +107,13 @@ export type ChatRowActions = {
   work: (item: SessionItem) => WorkChipActions | undefined;
 };
 
-/** "Just now", "5 min ago", "3 h ago", "6 d ago". */
-function agoWords(atIso: string, nowMs: number): string | null {
-  const at = Date.parse(atIso);
-  if (Number.isNaN(at)) return null;
-  const minutes = Math.floor(Math.max(0, nowMs - at) / 60_000);
-  if (minutes < 1) return SessionsPageCopy.justNow;
-  if (minutes < 60) return SessionsPageCopy.minutesAgo(minutes);
-  if (minutes < 1440) return SessionsPageCopy.hoursAgo(Math.floor(minutes / 60));
-  return SessionsPageCopy.daysAgo(Math.floor(minutes / 1440));
-}
-
-/** The same in the few letters a row without a second line has room for. */
+/** "5m", "3h", "6d". */
 function shortAge(atIso: string, nowMs: number): string | null {
   const at = Date.parse(atIso);
   if (Number.isNaN(at)) return null;
   const minutes = Math.floor(Math.max(0, nowMs - at) / 60_000);
   if (minutes < 60) return `${Math.max(1, minutes)}m`;
   return minutes < 1440 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
-}
-
-/** How long a snoozed chat still sleeps; null for one that does not. */
-function snoozeWords(until: string | undefined, nowMs: number): string | null {
-  const wake = Date.parse(until ?? '');
-  if (Number.isNaN(wake) || wake <= nowMs) return null;
-  if (isIndefinite(wake)) return SessionsPageCopy.snoozed;
-  const minutes = Math.max(1, Math.floor((wake - nowMs) / 60_000));
-  if (minutes < 60) return SessionsPageCopy.snoozedMinutes(minutes);
-  if (minutes < 1440) return SessionsPageCopy.snoozedHours(Math.floor(minutes / 60));
-  return SessionsPageCopy.snoozedDays(Math.floor(minutes / 1440));
 }
 
 function CrewPill({
@@ -186,12 +156,11 @@ const DOT_COLOR = {
 } as const;
 
 function ChatRow(props: ChatRowProps) {
-  const { item, lines, active, usual, says, surface, dimSleeping, voiceCall, answersOffers, actions } = props;
+  const { item, active, usual, surface, dimSleeping, voiceCall, answersOffers, actions } = props;
   const { session, capabilities, nesting, machineId } = item;
   const rowRef = useRef<ViewInstance | null>(null);
   const ink = useSidebarInk();
   const inkStyle = inkStyles(ink);
-  const two = lines === 2;
   const nowMs = useRowLabelClock(session);
   const flash = useCompletionFlash(session);
   const shake = useRenameShake(session);
@@ -228,11 +197,9 @@ function ChatRow(props: ChatRowProps) {
   const shortName = useComputerShortName(machineId, '');
   const computer = elsewhere ? shortName : '';
 
-  const title =
+  const name =
     item.machineFold?.machineLabel ??
     (session.displayTitle.length > 0 ? session.displayTitle : SessionCopy.fallbackTitle);
-  const automation = two && title.startsWith(AUTOMATION_TITLE) && title.length > AUTOMATION_TITLE.length;
-  const name = automation ? title.slice(AUTOMATION_TITLE.length) : title;
   // Its links in the badge's words whatever the setting says of a line, since there is one line for everything.
   const links = useMemo(() => {
     const named = !session.isCoordinator && !session.isChief && (session.coordinatorSessionId ?? '').length === 0;
@@ -246,50 +213,15 @@ function ChatRow(props: ChatRowProps) {
 
   const timer = timerTrailingLabel(session, nowMs);
   const clock = rowClockKind(session);
-  const snooze = snoozeWords(session.snoozedUntil, nowMs);
   const idle = !waits && !unseen && indicator === null && folded === undefined && quota === null && timer === null;
-  const age = idle && showAge && snooze === null ? session.lastInteractionAt : '';
-  const tells = waits || unseen ? says : null;
+  const age = idle && showAge ? shortAge(session.lastInteractionAt, nowMs) : null;
   const box = session.cloudBox?.boxName ?? session.agentbox?.boxName ?? '';
-  const facts: { text: string; mask: boolean }[] = two
-    ? [
-        ...(tells !== null ? [{ text: tells, mask: true }] : []),
-        ...(timer !== null
-          ? [
-              {
-                text: clock === 'closeAfterDone' ? SessionsPageCopy.closesIn(timer) : SessionsPageCopy.sendsIn(timer),
-                mask: false,
-              },
-            ]
-          : []),
-        ...(quota?.label != null ? [{ text: SessionsPageCopy.resetsIn(quota.label), mask: false }] : []),
-        ...(snooze !== null ? [{ text: snooze, mask: false }] : []),
-        ...((item.threadProject ?? '').length > 0 ? [{ text: item.threadProject!, mask: true }] : []),
-        ...((item.worktree ?? '').length > 0 ? [{ text: item.worktree!, mask: true }] : []),
-        ...(automation ? [{ text: SessionsPageCopy.automation, mask: false }] : []),
-        ...(box.length > 0 ? [{ text: box, mask: true }] : []),
-        ...(computer.length > 0 ? [{ text: SessionsPageCopy.onComputer(computer), mask: false }] : []),
-        ...(tells === null && showAge && timer === null && quota === null && snooze === null
-          ? [{ text: agoWords(session.lastInteractionAt, nowMs) ?? '', mask: false }]
-          : []),
-      ].filter((fact) => fact.text.length > 0)
-    : [];
-  // Every chat has its second line, also one with nothing to tell and its age turned off.
-  if (two && facts.length === 0 && link === null && session.agentName.length > 0) {
-    facts.push({ text: session.agentName, mask: false });
-  }
   const maskInputs = useMemo(
-    () => [
-      ...(item.machineFold === undefined ? [name] : []),
-      ...facts.filter((fact) => fact.mask).map((fact) => fact.text),
-      ...(link !== null ? [link.label] : []),
-    ],
-    // The facts are plain text made anew each time; their words are what changes.
-    [name, link?.label, item.machineFold, facts.map((fact) => fact.text).join('\n')],
+    () => [...(item.machineFold === undefined ? [name] : []), ...(link !== null ? [link.label] : [])],
+    [name, link?.label, item.machineFold],
   );
   const mask = useWasmMaskedTexts(maskInputs);
   const shownName = item.machineFold === undefined ? mask(name) : name;
-  const shownFacts = facts.map((fact) => (fact.mask ? mask(fact.text) : fact.text)).join(' · ');
 
   const tag = resolveSessionTag(session, props.customSessionTags);
   const iconId = resolveAgentArtId(session.agentIcon, session.agentName.length > 0 ? session.agentName : session.agent);
@@ -382,7 +314,7 @@ function ChatRow(props: ChatRowProps) {
         {`${mask(link.label)}${link.more > 0 ? '+' : ''}`}
       </Text>
     ) : null;
-  /** What stands at the row's right, beside the line under the name or, without one, beside the name. */
+  /** What stands at the row's right, between its links and its status. */
   const marks = (
     <>
       {suggested !== null ? (
@@ -438,7 +370,7 @@ function ChatRow(props: ChatRowProps) {
       ) : session.agentbox !== undefined ? (
         <BoxGlyph size={14} color={ink.muted} />
       ) : null}
-      {!two && computer.length > 0 ? (
+      {computer.length > 0 ? (
         <View accessible accessibilityLabel={SessionsPageCopy.onComputer(computer)}>
           <ComputerIconGlyph look={look} size={14} color={ink.muted} />
         </View>
@@ -491,7 +423,6 @@ function ChatRow(props: ChatRowProps) {
         onLongPress={openMenu}
         style={({ pressed }) => [
           styles.row,
-          two ? styles.rowTwo : null,
           { paddingLeft: indent },
           active ? inkStyle.active : pressed ? inkStyle.pressed : null,
         ]}
@@ -526,52 +457,23 @@ function ChatRow(props: ChatRowProps) {
           {session.sessionNote.length > 0 ? <View style={[styles.noteDot, { backgroundColor: ink.noteDot }]} /> : null}
           {session.hasComposerDraft === true ? <View style={styles.draftDot} /> : null}
         </View>
-        {two ? (
-          <View style={styles.words}>
-            <View style={styles.line}>
-              {nameText}
-              {status}
+        {nameText}
+        <View style={styles.end}>
+          {pull}
+          {marks}
+          {quota !== null ? (
+            <View accessible accessibilityLabel={quotaBadgeAccessibilityLabel(quota)} style={styles.pair}>
+              <ClockGlyph size={14} color={amber} />
+              {quota.label !== null ? <Text style={[styles.small, { color: amber }]}>{quota.label}</Text> : null}
             </View>
-            <View style={styles.line}>
-              {quota !== null ? (
-                <View accessible accessibilityLabel={quotaBadgeAccessibilityLabel(quota)}>
-                  <ClockGlyph size={14} color={amber} />
-                </View>
-              ) : null}
-              <Text
-                style={[styles.second, { color: waits && tells !== null ? ink.text : ink.muted }]}
-                numberOfLines={1}
-              >
-                {link !== null ? (
-                  <Text style={{ color: link.color }}>{`${mask(link.label)}${link.more > 0 ? '+' : ''}`}</Text>
-                ) : null}
-                {link !== null && shownFacts.length > 0 ? ' · ' : null}
-                {shownFacts}
-              </Text>
-              {marks}
-            </View>
-          </View>
-        ) : (
-          <>
-            {nameText}
-            <View style={styles.end}>
-              {pull}
-              {marks}
-              {quota !== null ? (
-                <View accessible accessibilityLabel={quotaBadgeAccessibilityLabel(quota)} style={styles.pair}>
-                  <ClockGlyph size={14} color={amber} />
-                  {quota.label !== null ? <Text style={[styles.small, { color: amber }]}>{quota.label}</Text> : null}
-                </View>
-              ) : null}
-              {status}
-              {timer !== null ? (
-                <Text style={[styles.small, { color: ink.muted }]}>{timer}</Text>
-              ) : status === null && age.length > 0 ? (
-                <Text style={[styles.small, { color: ink.muted }]}>{shortAge(age, nowMs)}</Text>
-              ) : null}
-            </View>
-          </>
-        )}
+          ) : null}
+          {status}
+          {timer !== null ? (
+            <Text style={[styles.small, { color: ink.muted }]}>{timer}</Text>
+          ) : status === null && age !== null ? (
+            <Text style={[styles.small, { color: ink.muted }]}>{age}</Text>
+          ) : null}
+        </View>
       </Pressable>
       {sheetUsed ? (
         <MergedPrSheet
@@ -617,14 +519,13 @@ export default memo(ChatRow, (before, after) =>
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: CHAT_ROW_HEIGHT.one,
+    minHeight: CHAT_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: LIST_GAP,
     paddingRight: LIST_MARGIN,
     paddingVertical: 10,
   },
-  rowTwo: { minHeight: CHAT_ROW_HEIGHT.two, paddingVertical: 7.5 },
   threadLine: { position: 'absolute', top: 0, bottom: 0, width: 1 },
   lead: { width: LIST_ICON, height: LIST_ICON, alignItems: 'center', justifyContent: 'center' },
   /** The user's 70% for an awake chat's icon and the 48% of a sleeping one (CDXC:Sidebar 2026-10-24, SessionRow.tsx). */
@@ -641,11 +542,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#B9D8FA',
   },
-  words: { flex: 1, minWidth: 0, gap: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 22, fontWeight: '400' },
   nameBold: { fontWeight: '600' },
-  second: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 19 },
   small: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   /** The stack's dots carry a ring of 1, which stands outside the list's edge. */
   stack: { marginRight: -ds(1) },

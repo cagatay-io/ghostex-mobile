@@ -160,7 +160,7 @@ const chipInkStyles = inkStyleSheets((ink) =>
 const rowInkStyles = inkStyleSheets((ink) =>
   StyleSheet.create({
     row: {
-      minHeight: CHAT_ROW_HEIGHT.one,
+      minHeight: CHAT_ROW_HEIGHT,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: LIST_MARGIN,
