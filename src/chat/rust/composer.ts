@@ -50,6 +50,8 @@ export type SubmitMode = 'send' | 'sendNow' | 'queue' | 'compact' | 'handoff' | 
 export type SubmitOptions = {
   /** Skip the Ask-on-Enter compact-before-sending hold (used by the card's "Send now" button). */
   bypassCompactPrompt?: boolean;
+  /** The first message of a chat that just moved to another project: where it starts there (`draftWhere.ts`). */
+  worktree?: { mode?: string };
 };
 
 export type ComposerModelState = {
@@ -241,6 +243,21 @@ export class ComposerModel {
     this.held = this.state.text;
   }
 
+  /**
+   * Where a chat that just moved to another project starts there, for its first message. It stays until a Send really
+   * leaves (one can stop at a warning, or at a picture that wasn't copied), or until a place is picked in the new
+   * chat's own bar, which is the newer word.
+   */
+  private startsIn: { mode?: string } | null = null;
+
+  startIn(place: { mode?: string } | null): void {
+    this.startsIn = place;
+  }
+
+  keptPlace(): { mode?: string } | null {
+    return this.startsIn;
+  }
+
   heldText(): string | null {
     return this.held;
   }
@@ -379,6 +396,7 @@ export class ComposerModel {
       // This chat box draws the line a waiting `/clear` shows (`native/composer/ClearArmedLine.tsx`).
       ...(mode === 'send' ? { clearArm: true } : {}),
       ...(sendNow ? { sendNow } : {}),
+      ...(mode === 'send' && this.startsIn !== null ? { worktree: this.startsIn } : {}),
       ...(interrupt ? { interrupt } : {}),
       ...(uploading ? { caret: firstAt ?? utf16Caret(sent, this.state.selection.end) } : {}),
     } as UserAction;
@@ -406,6 +424,7 @@ export class ComposerModel {
     if (mode === 'send' && (sendNow || interrupt || !document?.sendWillQueue) && !endAnswerHoldForSend()) {
       useTranscriptBottomStore.getState().jumpToBottom?.();
     }
+    if (mode === 'send') this.startsIn = null;
     this.hooks.dispatch(submission);
     return true;
   }

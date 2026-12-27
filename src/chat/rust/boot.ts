@@ -8,7 +8,7 @@
  * and repeated ~79 KiB `modelCatalog` parses on every chat open.
  */
 
-import { composerRowSettings } from '../../settings/experience';
+import { composerRowSettings } from '../composerRowSettings';
 import type { PhoneQuietView } from '../../settings/store';
 import type { ChatStorageKey } from './events';
 import { decodeStoredDraft, nextDraftVersion, type StoredDraft } from './host-records';
@@ -36,7 +36,8 @@ export type ComposerBootRead = {
     statusLineFromComputer: boolean;
     /** The computer's Chat Status Line extension; the host sets it (`chat/statusLineSwitch.ts`). */
     statusLine?: boolean;
-    composerRow: ReturnType<typeof composerRowSettings>;
+    /** The chat box's row; the host sets it, since it follows the computer too (`chat/composerRowSettings.ts`). */
+    composerRow?: ReturnType<typeof composerRowSettings>;
     quietView?: PhoneQuietView;
   };
   contextPreferences: {
@@ -346,9 +347,7 @@ export async function readComposerBoot(sessionKey: string, nowMs: number): Promi
       // carry; this phone's own pins stay for a computer that sends none (gx-chat-core
       // `menus/context/computer_pins.rs`, CDXC:SessionChat 2026-11-12).
       statusLineFromComputer: true,
-      // Settings › Experience on this phone: the chat box row, and its own Quiet View once it set one
-      // (src/settings/experience.ts); without one each chat keeps its computer's.
-      composerRow: composerRowSettings(settings),
+      // This phone's own Quiet View once it has one; without one each chat keeps its computer's.
       ...(settings.chatQuietView === null ? {} : { quietView: settings.chatQuietView as PhoneQuietView }),
     },
     contextPreferences: resolvedGlobal.contextPreferences,

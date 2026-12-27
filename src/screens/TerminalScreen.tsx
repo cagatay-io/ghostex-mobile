@@ -134,6 +134,7 @@ import { useGxAirShown } from '../gxAir/store';
 import { useSettingsStore } from '../settings/store';
 import { acknowledgeSessionAttention } from '../terminal/attention';
 import { useTerminalStore, type TerminalTab } from '../terminal/sessions';
+import { useOnlyChatView } from '../sessions/agentsInTerminalSwitch';
 import { toggleSessionView, useSavedChatView } from '../terminal/terminalHold';
 import { setChatGridSessionKey } from '../terminal/chatGridClaim';
 import { coverTerminalUntilCaughtUp, setMountedSessionKeys, useTerminalCatchUpStore } from '../terminal/zmxDisplay';
@@ -392,6 +393,10 @@ export default function TerminalScreen({ navigation, route }: Props) {
   // The selected session's saved view (its tab's, else the Default Agent View setting), unless its terminal is held
   // after an open that ended at its time limit (`terminalHold.ts`): what one content area shows.
   const savedChatMode = useSavedChatView(activeTab?.sessionKey ?? null) && chatCapable;
+
+  // A Native chat of a computer that hides agents in the terminal only has its Chat View: its way back to the chat
+  // stays (two panes hold one chat), its way to the terminal goes.
+  const onlyChat = useOnlyChatView(activeTab?.sessionKey ?? null);
 
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // The iPhone Duo half folded like a laptop (`laptopMode.ts`): the output above the fold, the keyboard and the pad's
@@ -1242,6 +1247,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
       <PanesIcon across={!panesUpright} size={20} color={showsTwoPanes ? GhostexPalette.ACCENT : ink} />
     </Pressable>
   );
+  const viewToggle = chatCapable && !(onlyChat && chatModeActive);
   // The header's buttons on top, or in the iPhone Duo's status band (band); in the rail they are
   // `railButtons` below.
   const headerButtons = (buttonStyle: StyleProp<ViewStyle>) => (
@@ -1260,7 +1266,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
       ) : null}
       <VoiceButton machine={activeMachine} style={buttonStyle} color={ink} size={20} activeFill={false} />
       {panesAvailable && bandOverflow.shows('panes') ? panesButton(buttonStyle) : null}
-      {chatCapable && bandOverflow.shows('view') && (
+      {viewToggle && bandOverflow.shows('view') && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={chatModeActive ? TerminalHeaderCopy.terminalView : TerminalHeaderCopy.chatView}
@@ -1326,7 +1332,7 @@ export default function TerminalScreen({ navigation, route }: Props) {
   // The same buttons in the iPhone Duo's side bar (rail) and status band (`useTerminalRailButtons`).
   const railButtons = useTerminalRailButtons({
     appearance,
-    chatCapable,
+    viewToggle,
     chatModeActive,
     toggleChatView,
     goBack,

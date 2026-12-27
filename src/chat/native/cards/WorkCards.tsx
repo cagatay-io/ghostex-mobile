@@ -111,7 +111,8 @@ import { RecentAllRow, RecentRow, RecentSheet, pressRecentRow, type RecentView }
 import { loadReplyDrafts, pruneReplyDrafts, registerReplyDraftScope, type ReplyDraftScope } from './replyDrafts';
 import { FoldChevron } from '../transcript/foldChevron';
 import { BeingBuiltGroup, dockBeingBuilt } from './BeingBuilt';
-import { QUEUED_LINE, QueuedGroup, dockQueued, nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
+import { nextSuggestion, queuesAny, useKeptListHeight } from './SuggestionQueue';
+import { queueListHeight } from '../composer/QueueList';
 import { DockStick, StickyDockScroll, type DockArtPlace } from './DockStick';
 import { DOCK_HEADER_PAD_R, DockHeaderEnd, PingsHeader, dockPings, pingsOpen } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
@@ -553,10 +554,6 @@ export function WorkDock({
   const showStatuses = sectionOverrides.statuses?.target ?? coreStatusesOpen;
   const coreBeingBuiltOpen = beingBuilt !== null && isTrue(beingBuilt, 'open');
   const showBeingBuilt = sectionOverrides.beingBuilt?.target ?? coreBeingBuiltOpen;
-  // What the user queued from the suggestions, until it goes to the agent (SuggestionQueue.tsx).
-  const queued = dockQueued(document);
-  const coreQueuedOpen = queued !== null && isTrue(queued, 'open');
-  const showQueued = sectionOverrides.queued?.target ?? coreQueuedOpen;
   const coreHidden = isTrue(dock, 'hidden');
   useEffect(() => {
     setDockHiddenOverride((prev) => {
@@ -577,7 +574,6 @@ export function WorkDock({
         ['pings', pings !== null, corePingsOpen],
         ['statuses', statuses !== null, coreStatusesOpen],
         ['beingBuilt', beingBuilt !== null, coreBeingBuiltOpen],
-        ['queued', queued !== null, coreQueuedOpen],
       ];
       for (const [key, present, coreVal] of entries) {
         const cur = prev[key];
@@ -593,12 +589,10 @@ export function WorkDock({
     corePingsOpen,
     coreStatusesOpen,
     coreBeingBuiltOpen,
-    coreQueuedOpen,
     dockValue,
     pings,
     statuses,
     beingBuilt,
-    queued,
     rows,
   ]);
   // Catch up: its ▶ in the Inbox bar and the run it starts (InboxCatchUp.tsx); every ask shows in its sheet.
@@ -614,22 +608,11 @@ export function WorkDock({
   const [headMenu, setHeadMenu] = useState(false);
   // The bar's height as drawn: the rows give up what it takes, so the dock stays within its cap.
   const [headHeight, setHeadHeight] = useState(DOCK_HEAD_HEIGHT);
-  const [queuedHeight, setQueuedHeight] = useState(QUEUED_LINE);
-  const canQueue = queuesAny(arr(obj(dock?.statuses)?.rows));
-  const kept = useKeptListHeight(canQueue);
-  /** The bar and the Queued group, which stand over the list. */
-  const overList = headHeight + (queued === null ? 0 : queuedHeight);
-  /** What the cap leaves the list: the Queued line's room is free before the first one is queued. */
+  const kept = useKeptListHeight(queuesAny(arr(obj(dock?.statuses)?.rows)), queueListHeight(document));
   const listCap =
     maxHeight === undefined
       ? DOCK_MAX_HEIGHT
-      : Math.max(
-          DOCK_MIN_ROWS,
-          Math.min(
-            DOCK_MAX_HEIGHT,
-            maxHeight - overList - (queued === null && canQueue ? QUEUED_LINE : 0) - DOCK_BORDERS,
-          ),
-        );
+      : Math.max(DOCK_MIN_ROWS, Math.min(DOCK_MAX_HEIGHT, maxHeight - headHeight - DOCK_BORDERS));
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
@@ -721,8 +704,7 @@ export function WorkDock({
     statuses !== null ||
     snoozed.length > 0 ||
     recent.length > 0 ||
-    beingBuilt !== null ||
-    queued !== null;
+    beingBuilt !== null;
   const hiddenInCore = dockHiddenOverride?.toggle.target ?? coreHidden;
   const setOptimisticDockHidden = (targetHidden: boolean) => {
     if (targetHidden && rows.some(stopsAgent)) {
@@ -862,21 +844,6 @@ export function WorkDock({
                 if (hiddenInCore) setOptimisticDockHidden(false);
               }}
             />
-            {collapsed || queued === null ? null : (
-              <View onLayout={(event) => setQueuedHeight(event.nativeEvent.layout.height)}>
-                <QueuedGroup
-                  value={queued}
-                  dispatch={dispatch}
-                  open={showQueued}
-                  onToggle={() =>
-                    toggleSection('queued', coreQueuedOpen, (nextOpen) => ({
-                      type: 'inboxStatuses',
-                      op: nextOpen ? 'openQueue' : 'closeQueue',
-                    }))
-                  }
-                />
-              </View>
-            )}
             {collapsed ? null : (
               <InboxHoldArea
                 waiting={heldPings.waiting + heldStatusRows.waiting}
@@ -886,12 +853,12 @@ export function WorkDock({
               >
                 <StickyDockScroll
                   style={{
-                    maxHeight: listCap,
+                    maxHeight: Math.min(kept.height ?? listCap, listCap),
                     minHeight: kept.height === null ? undefined : Math.min(kept.height, listCap),
                   }}
                   onLayout={kept.onLayout}
                   ref={dockScroll}
-                  place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + overList }}
+                  place={artPlace === null ? null : { ...artPlace, y: artPlace.y + STACK_GAP + headHeight }}
                   contentContainerStyle={styles.dockRows}
                   nestedScrollEnabled
                 >
@@ -1359,7 +1326,6 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
     dockSnoozed(document).length > 0 ||
     dockRecent(document).length > 0 ||
     dockBeingBuilt(document) !== null ||
-    dockQueued(document) !== null ||
     dockCatchUp(document) !== null
   ) {
     return true;
@@ -1370,7 +1336,7 @@ export function workDockShown(document: ChatDocument, status: WorkingCardValue |
 }
 
 /** The Inbox sections whose fold answers a tap at once. */
-type DockSection = 'pings' | 'statuses' | 'beingBuilt' | 'queued';
+type DockSection = 'pings' | 'statuses' | 'beingBuilt';
 
 /** How far an Inbox row can be dragged to either side. */
 const SWIPE_MAX_DRAG = 104;

@@ -174,7 +174,6 @@ import {
   WebPreviewCopy,
   WallCopy,
 } from '../copy';
-import ExperienceCard from './sessions-screen/ExperienceCard';
 import JustPairedLine from './sessions-screen/JustPairedLine';
 import StoreUpdateCard from './sessions-screen/StoreUpdateCard';
 import { usePairingLanding } from './sessions-screen/use-pairing-landing';
@@ -2162,7 +2161,6 @@ export default function SessionsScreen({ navigation }: Props) {
         />
       ) : null}
       <StoreUpdateCard appearance={sidebarAppearance} />
-      {machine !== null && !gxAir ? <ExperienceCard appearance={sidebarAppearance} /> : null}
       {machine !== null && !gxAir ? (
         <JustPairedLine
           machineId={machine.id}

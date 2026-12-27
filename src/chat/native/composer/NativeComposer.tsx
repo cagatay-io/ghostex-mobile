@@ -56,6 +56,7 @@ import {
   prefetchCoordinatorPlaybook,
 } from '../../../coordinators/coordinatorCache';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
+import { useOnlyChatView } from '../../../sessions/agentsInTerminalSwitch';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
 import {
   COMPOSER_CONTROLS,
@@ -102,6 +103,7 @@ import {
   takeCarryCoordinatorDraft,
   type PendingDraftTarget,
 } from './draftProjectChoices';
+import { carriedWhere, draftWhere, wherePart, type DraftWhere } from './draftWhere';
 import { FIRST_LINE } from '../../../screens/sessions-screen/NewCoordinatorSheet';
 import { chatBoxFocused } from '../../../components/common/keyboard/letGoOfKeyboard';
 import { attachSessionKey } from '../../../terminal/sessions';
@@ -119,7 +121,7 @@ import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { QueueList } from './QueueList';
+import { LIST_GAP, QueueList } from './QueueList';
 import { createDraftReferenceParser, type ComposerReference } from './references';
 import { SendControl } from './SendControl';
 import { StatusLine, statusLineReserved } from './StatusLine';
@@ -404,7 +406,11 @@ export function NativeComposer({
     currentBranch: string | null;
     /** The target is a worktree: its own name (the computer's `worktreeName`), for the where part. */
     worktreeName: string | null;
+    /** What that project starts a new chat in, or null when it has no Git to make a worktree with. */
+    where: DraftWhere | null;
   } | null>(null);
+  /** Where the chat starts in `pendingTarget`, once picked. */
+  const [pendingWhere, setPendingWhere] = useState<DraftWhere | null>(null);
   const [pendingMoveInFlight, setPendingMoveInFlight] = useState(false);
   const pendingTrayGen = useRef(0);
   const rememberedProject = useRef<PendingDraftTarget | null>(null);
@@ -421,6 +427,7 @@ export function NativeComposer({
       setDraftCoordinatorMode(takeCarryCoordinatorDraft());
       setPendingTarget(null);
       setPendingTrayAnswer(null);
+      setPendingWhere(null);
       setPendingMoveInFlight(false);
       pendingTrayGen.current += 1;
     }
@@ -448,8 +455,12 @@ export function NativeComposer({
       pendingTrayGen.current += 1;
       const gen = pendingTrayGen.current;
       setPendingTrayAnswer(null);
+      const tray = document?.worktreeTray ?? null;
+      const where = carriedWhere(pendingTarget !== null, pendingWhere, tray);
+      setPendingWhere(where);
       if (target.machineId === from.id && target.projectId === projectId) {
         setPendingTarget(null);
+        if (where !== null && tray?.mode !== where) dispatch({ type: 'setDraftWorktree', mode: where });
         return;
       }
       setPendingTarget(target);
@@ -478,13 +489,21 @@ export function NativeComposer({
               projectId: target.projectId,
               currentBranch: branch.length > 0 ? branch : null,
               worktreeName: worktreeName.length > 0 ? worktreeName : null,
+              where:
+                payload.available === true ? (draftWhere(obj(payload.remembered)?.mode) ?? 'folder') : null,
             });
           })
           .catch(() => undefined);
       }
     },
-    [chat.machine, pendingMoveInFlight, projectId, sessionId],
+    [chat.machine, dispatch, document?.worktreeTray, pendingMoveInFlight, pendingTarget, pendingWhere, projectId, sessionId],
   );
+  /** The where part for the project aimed at: what was picked, else what that project starts in. */
+  const targetTray =
+    pendingTarget !== null && !pendingTarget.isMainHub && pendingTrayAnswer?.projectId === pendingTarget.projectId
+      ? pendingTrayAnswer
+      : null;
+  const targetWhere = pendingTarget === null || pendingTarget.isMainHub ? null : (pendingWhere ?? targetTray?.where ?? null);
   const toggleNoProject = (): void => {
     if (pendingMoveInFlight) return;
     const from = chat.machine;
@@ -693,6 +712,9 @@ export function NativeComposer({
 
   // ---- the toolbar's overflow fit, measured like desktop's `composer_measurement` ----------------
 
+  // The core says "not Native" until it has read the chat, which showed Terminal View for a moment on a computer that hides
+  // it (CDXC:Experience 2026-12-27 in src/sessions/agentsInTerminalSwitch.ts). The phone's sessions list knows from the start.
+  const onlyChat = useOnlyChatView(chat.machine === null ? null : attachSessionKey(chat.machine.id, sessionId));
   const available = useCallback(
     (id: ComposerActionId): boolean => {
       if (document === null) return false;
@@ -700,10 +722,10 @@ export function NativeComposer({
       if (id === 'dictate') return dictation.available;
       const gate = document.composerActions?.[id];
       if (gate === false) return false;
-      if (id === 'terminal') return serves('terminalView');
+      if (id === 'terminal') return !onlyChat && serves('terminalView');
       return true;
     },
-    [dictation.available, document, serves],
+    [dictation.available, document, onlyChat, serves],
   );
   /*
    * CDXC:SessionChat 2026-11-12 DECISION:
@@ -923,6 +945,12 @@ export function NativeComposer({
       if (chat.machine !== null) markDraftTouched(attachSessionKey(chat.machine.id, sessionId));
       const type = str(command, 'type');
       switch (type) {
+        case 'setDraftWorktree': {
+          const where = pendingTarget === null ? null : draftWhere(command.mode);
+          if (where === null) dispatch(command as UserAction);
+          else setPendingWhere(where);
+          return false;
+        }
         case 'pickAttachments': {
           pendingPick.current = str(command, 'source') as AttachSource;
           return false;
@@ -992,7 +1020,7 @@ export function NativeComposer({
           return false;
       }
     },
-    [chat, dispatch, holdSend, host, input, model, openAttach, performComposerAction, serves],
+    [chat, dispatch, holdSend, host, input, model, openAttach, pendingTarget, performComposerAction, serves],
   );
 
   /** A quote pill held in the chat box: Go to message and Expand text (core `composer/quote_pills.rs`). */
@@ -1265,6 +1293,8 @@ export function NativeComposer({
         const selectedOptions = obj(document?.selectedOptions);
         const agentModel = str(obj(selectedOptions?.model), 'value').trim() || null;
         const agentEffort = str(obj(selectedOptions?.effort), 'value').trim() || null;
+        // Until that project is read (another computer, no Git) nothing is asked for: it starts where it remembers.
+        const worktree = targetWhere === null ? {} : { mode: targetWhere };
         if (!input.holdText()) return false;
         setPendingMoveInFlight(true);
         if (startingCoordinator) setDraftCoordinatorMode(false);
@@ -1285,9 +1315,10 @@ export function NativeComposer({
             });
             setPendingTarget(null);
             setPendingTrayAnswer(null);
+            setPendingWhere(null);
             setPendingMoveInFlight(false);
             const targetInput = committed.host?.composerInput ?? input;
-            await targetInput.submitHeld(fullPrompt, requested, options);
+            await targetInput.submitHeld(fullPrompt, requested, { ...options, worktree });
           } catch (error: unknown) {
             input.letGo();
             setPendingMoveInFlight(false);
@@ -1348,8 +1379,10 @@ export function NativeComposer({
       onHostAction,
       pendingMoveInFlight,
       pendingTarget,
+      pendingWhere,
       projectId,
       sessionId,
+      targetWhere,
     ],
   );
 
@@ -1744,20 +1777,20 @@ export function NativeComposer({
                       projectName: pendingTarget.label,
                       busy: pendingMoveInFlight,
                       status: null,
+                      // The repos are the current project's.
+                      repos: null,
                       where:
-                        !pendingTarget.isMainHub &&
-                        pendingTrayAnswer?.projectId === pendingTarget.projectId &&
-                        pendingTrayAnswer.worktreeName !== null
-                          ? { label: pendingTrayAnswer.worktreeName, glyph: 'stack', menu: [] }
-                          : null,
+                        targetTray !== null && targetTray.worktreeName !== null && targetWhere !== 'newWorktree'
+                          ? { ...wherePart('folder'), label: targetTray.worktreeName, glyph: 'stack' }
+                          : targetWhere !== null || (!pendingTarget.isMainHub && pendingTarget.machineId !== chat.machine?.id)
+                            ? wherePart(targetWhere)
+                            : null,
                       detail:
-                        !pendingTarget.isMainHub &&
-                        pendingTrayAnswer?.projectId === pendingTarget.projectId &&
-                        pendingTrayAnswer.currentBranch !== null
+                        targetTray !== null && targetTray.currentBranch !== null && targetWhere !== 'newWorktree'
                           ? {
                               kind: 'branch',
                               glyph: 'git-branch',
-                              label: pendingTrayAnswer.currentBranch,
+                              label: targetTray.currentBranch,
                               menu: null,
                               placeholder: false,
                             }
@@ -2158,7 +2191,7 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: CARD_PADDING,
     paddingTop: 10,
     paddingBottom: 8,
-    gap: 6,
+    gap: LIST_GAP,
   },
   /**
    * CDXC:SessionChat 2026-12-25 DECISION: User, of the computer's chat box: "Why is the scroll bar in the wrong spot here? It used to be always on the very right. Now it's being pushed. This is wrong." The field reaches the box's right edge, where the iPhone draws its scroll bar, and the Expand button stands in the field's own right padding (`rightRoom`), never beside the field. SEE-ALSO: `SCROLLBAR_EDGE` in apps/desktop/src/app/native_chat/composer_rows.rs.

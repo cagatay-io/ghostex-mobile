@@ -27,3 +27,30 @@ test('a message on its way is what was there at Send, with its pictures', () => 
   expect(model.heldText()).toBe(held);
   expect(model.typedSince(held)).toBe('Bake two');
 });
+
+/** The pick was given to one try of Send, so a first message stopped by a warning started in the project's folder. */
+test('where a moved chat starts stays with its message until a Send leaves', () => {
+  const sent: { worktree?: { mode?: string } }[] = [];
+  const model = new ComposerModel({
+    onChange() {},
+    dispatch: (action: { type: string; worktree?: { mode?: string } }) => {
+      if (action.type === 'send') sent.push(action);
+    },
+    document: () => null,
+    onFocusRequested() {},
+    onSendBlocked() {},
+  } as unknown as ConstructorParameters<typeof ComposerModel>[0]);
+  model.init({}, 'S1:P1:G1');
+  model.startIn({ mode: 'newWorktree' });
+  model.replace(`use ${'sk-ant-' + 'a1B2'.repeat(12)}`, null, false);
+  expect(model.submit('send')).toBe(false);
+  expect(sent.length).toBe(0);
+  const now = Date.now;
+  Date.now = () => now() + 5_000;
+  expect(model.submit('send')).toBe(true);
+  Date.now = now;
+  expect(sent[0]?.worktree?.mode).toBe('newWorktree');
+  model.replace('next', null, false);
+  expect(model.submit('send')).toBe(true);
+  expect(sent[1]?.worktree).toBe(undefined);
+});

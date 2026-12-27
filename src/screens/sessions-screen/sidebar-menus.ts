@@ -137,7 +137,7 @@ export type SidebarMenuCommand =
   | {
       type: 'coordinatorSessionAction';
       sessionId: string;
-      action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead' | 'stopLeading';
+      action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead';
     }
   | {
       type: 'projectMembership';
@@ -866,8 +866,8 @@ function copySubmenu(
 
 /**
  * The `coordinator` place (gx-core `coordinator_rows`, CDXC:Coordinators 2026-10-13, the user's decision there): an
- * orchestrator's Make Main Coordinator and its Coordinator submenu, a lead-linked session's Unlink from Lead, a lead's
- * Stop Leading.
+ * orchestrator's Coordinator submenu, or a lead-linked session's Unlink from Lead. A lead's Stop Leading left the menus
+ * (CDXC:LeadLinks 2026-12-27 there): `ghostex lead stop` does it.
  */
 function coordinatorPlaceRows(
   session: GhostexSession,
@@ -877,18 +877,14 @@ function coordinatorPlaceRows(
   if (session.isDraft === true) return [];
   const rows: SidebarMenuItem[] = [];
   if (session.isCoordinator) {
-    // CDXC:Coordinators 2026-11-10 (gx-core `coordinator_rows`): gives this coordinator its project's
-    // main-coordinator label on its computer; hidden on the main one and on Chief of Staff.
-    if (!session.isMainCoordinator && !session.isChief) {
-      rows.push(row('Make Main Coordinator', 'coordinator-crown-points', coordinatorAction(session, 'makeMain')));
-    }
     /*
      * CDXC:Coordinators 2026-11-16 DECISION:
      * User (Android screenshot of a coordinator's long-press menu): "the context menu for coordinator is too long. Also
      * view playbook didn't have icon. Pls put all these under 1 menu". Goal & Instructions, Memory, View Playbook and
-     * Sleep Inactive Threads are one Coordinator submenu (the crown icon) where the loose rows were; Make Main
-     * Coordinator stays a row of its own above it. The desktop got the same (gx-core `coordinator_rows`, which this
-     * must match; it also lists Playbook Overrides…, which the phone has no editor for).
+     * Sleep Inactive Threads are one Coordinator submenu (the crown icon) where the loose rows were, and since
+     * 2026-12-27 Make Main Coordinator is in it too ("please move "make main coordinator" to under coordinator sub
+     * menu"). The desktop got the same (gx-core `coordinator_rows`, which this must match; it also lists Playbook
+     * Overrides…, which the phone has no editor for).
      */
     const children: SidebarMenuItem[] = [
       row('Goal & Instructions…', 'checklist', coordinatorAction(session, 'goal')),
@@ -896,6 +892,11 @@ function coordinatorPlaceRows(
       // CDXC:Coordinators 2026-11-09 (gx-core `coordinator_rows`): the playbook this coordinator reads.
       row('View Playbook', 'book', coordinatorAction(session, 'viewPlaybook')),
     ];
+    // CDXC:Coordinators 2026-11-10 (gx-core `coordinator_rows`): gives this coordinator its project's
+    // main-coordinator label on its computer; hidden on the main one and on Chief of Staff.
+    if (!session.isMainCoordinator && !session.isChief) {
+      children.push(row('Make Main Coordinator', 'coordinator-crown-points', coordinatorAction(session, 'makeMain')));
+    }
     if (sleepInactive !== null) children.push(sleepInactive);
     rows.push(submenu(entryLabel(layout, 'coordinator'), entryIcon(layout, 'coordinator'), children));
   } else if (session.isSubworker) {
@@ -906,16 +907,6 @@ function coordinatorPlaceRows(
     // Lead links (gx-core `coordinator_rows`, CDXC:LeadLinks 2026-11-20): a linked session is an ordinary session, so
     // Unlink only, never Mark Thread Done; no menu ever offers linking.
     rows.push(row('Unlink from Lead', 'unlink', coordinatorAction(session, 'unlinkLead')));
-  }
-  if (session.isLead && !session.isCoordinator && session.leadLinkCount > 0) {
-    const count = session.leadLinkCount;
-    rows.push(
-      row(
-        count === 1 ? 'Stop Leading 1 Session' : `Stop Leading ${count} Sessions`,
-        'unlink',
-        coordinatorAction(session, 'stopLeading'),
-      ),
-    );
   }
   return rows;
 }
@@ -937,7 +928,7 @@ function threadRows(session: GhostexSession, layout: SessionMenuLayout): Sidebar
 
 function coordinatorAction(
   session: GhostexSession,
-  action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead' | 'stopLeading',
+  action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead',
 ): SidebarMenuCommand {
   return { type: 'coordinatorSessionAction', sessionId: session.sessionId, action };
 }
