@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Masked } from '../broadcast/Masked';
 import { AppSwitch } from '../components/common/AppSwitch';
@@ -129,6 +129,7 @@ export function LongTokenSection({
     setPasting(true);
   };
   const askMadeOn = () => {
+    Keyboard.dismiss();
     const now = new Date();
     showDateTimePicker({
       title: LongTokenCopy.madeDayTitle,
