@@ -15,7 +15,7 @@ export type ChatGlassFills = {
  * artwork shows behind the screen, so the artwork shows through them as it does on the computer, else the opaque ones
  * (the same colour over the plain chat background).
  *
- * The Inbox takes `userBubble` everywhere: its card over the Sessions list (`TriageDock.tsx`), its bar and list over the
+ * The Inbox takes `userBubble` everywhere: its line over the Sessions list (`InboxLine.tsx`), its bar and list over the
  * chat box (`WorkCards.tsx`), the Inbox page and Catch up. The strength per appearance and the rest of the app's cards are in
  * `theme/panelGlass.ts`. Nothing of it picks a colour of its own.
  *

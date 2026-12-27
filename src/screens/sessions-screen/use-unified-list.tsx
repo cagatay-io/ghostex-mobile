@@ -79,6 +79,7 @@ import {
 } from '../../components/sessions/unified/UnifiedCard';
 import { SessionGroupHeader, SessionGroupProjectHeading } from '../../components/sessions/unified/groupHeaders';
 import SessionRow, { treeAnchorBelowRow } from '../../components/sessions/SessionRow';
+import { ListLoading } from '../../components/sessions/ListLoading';
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { CoordinatorFold } from '../../components/sessions/CoordinatorFold';
 import { showsFoldedStatus, UnifiedCrewCount, UnifiedFoldedStatus } from '../../components/sessions/unified/crew';
@@ -87,6 +88,7 @@ import { SessionCopy } from '../../copy';
 import { NoticeCard } from '../../components/common/NoticeCard';
 import { staysUnderCoordinator, type RowNesting } from '../../contract/coordinatorTree';
 import { ancestorsOf, drawnLines, rowsInTree } from '../../contract/unified/tree';
+import { listAnswers } from '../../inventory/listAnswers';
 import { useInventoryStore, type MachineInventory } from '../../inventory/store';
 import { agentMenuNotice, type NewSessionNotice } from './new-session-button';
 import { machineDisplayLabel, type MachineRecord } from '../../machines/store';
@@ -177,6 +179,8 @@ type UnifiedListItem =
   | { kind: 'divider'; key: string }
   /** Nothing to show: no projects, no sessions yet, or a search or filter that leaves nothing (each its own card). */
   | { kind: 'empty'; key: string; state: UnifiedEmptyState }
+  /** No row yet, and a computer that may hold some has not answered (inventory/listAnswers.ts). */
+  | { kind: 'loading'; key: string }
   | { kind: 'tiles'; key: string; rows: UnifiedRow<GhostexSession>[] };
 
 type UnifiedEmptyState =
@@ -241,15 +245,59 @@ export function sessionItemOf(machineId: string, session: GhostexSession, summar
   };
 }
 
-/** Counts working time each second, otherwise ages each half minute, only while the Unified list is in front. */
-function useListClock(running: boolean, ticking: boolean): number {
-  const [, wake] = useReducer((tick: number) => tick + 1, 0);
+/** How often the list is built for the time alone: ages, shelves and threads that stop being recent. */
+const LIST_AGES_MS = 30_000;
+
+/**
+ * Counts working time each second, otherwise ages each half minute, only while the Unified list is in front. `nowMs` is
+ * the time the labels show, `listMs` the one the list is built with; both are read anew when `computers` change.
+ *
+ * CDXC:Sidebar 2026-12-27 WHY: this returned the time of each draw, so nothing built from it was ever kept: every draw
+ * of the screen, for whatever reason, and every second of a working session sorted and nested the sessions of every
+ * computer again. With a few thousand of them the phone was busy for seconds at each start.
+ */
+function useListClock(
+  running: boolean,
+  ticking: boolean,
+  computers: readonly UnifiedComputer[],
+): { nowMs: number; listMs: number } {
+  const [tick, wake] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     if (!running) return undefined;
-    const timer = setInterval(wake, ticking ? 1_000 : 30_000);
+    const timer = setInterval(wake, ticking ? 1_000 : LIST_AGES_MS);
     return () => clearInterval(timer);
   }, [running, ticking]);
-  return Date.now();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nowMs = useMemo(() => Date.now(), [tick, running, computers]);
+  const built = useRef({ computers, running, at: nowMs });
+  const last = built.current;
+  if (last.computers !== computers || last.running !== running || Math.abs(nowMs - last.at) >= LIST_AGES_MS - 1_000) {
+    built.current = { computers, running, at: nowMs };
+  }
+  return { nowMs, listMs: built.current.at };
+}
+
+/** Whether a row shows a time that changes every second: something works, or a usage limit resets within a minute or so. */
+function tickingRow(view: ReturnType<typeof unifiedListOf>, nowMs: number): boolean {
+  const quotaSubMinute = (row: UnifiedRow<GhostexSession>): boolean => {
+    const state = row.session.quotaWaitState;
+    const resetsAt = row.session.quotaResetsAt;
+    if ((state !== 'blocked' && state !== 'waiting') || resetsAt === undefined || resetsAt.length === 0) return false;
+    const deadline = Date.parse(resetsAt);
+    if (Number.isNaN(deadline)) return false;
+    const remaining = deadline - nowMs;
+    // Stay on the 1s clock before crossing 60s so the 30s idle interval never stalls `2m -> 59s`.
+    return remaining > 0 && remaining <= 95_000;
+  };
+  return (
+    view.working.some((row) => row.status === 'Working') ||
+    view.active.some((row) => row.status === 'Working') ||
+    [...view.drafts, ...view.pinned, ...view.active, ...view.working, ...view.snoozed, ...view.parked].some(
+      (row) =>
+        quotaSubMinute(row) ||
+        drawnLines(row).some((line) => line.kind === 'thread' && (line.row.status === 'Working' || quotaSubMinute(line.row))),
+    )
+  );
 }
 
 export function useUnifiedList(deps: UnifiedListDeps) {
@@ -363,7 +411,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   }, [on, machines, inventoriesByMachineId, selectedWorkspaceIdByMachine]);
 
   const [clockTicking, setClockTicking] = useState(false);
-  const nowMs = useListClock(on && focused, clockTicking);
+  const { nowMs, listMs } = useListClock(on && focused, clockTicking, computers);
   // The open session, which is never tucked behind an older-threads row (contract/unified/tree.ts).
   const focusedSession = useMemo(() => {
     for (const computer of computers) {
@@ -375,27 +423,10 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     return null;
   }, [computers, selectedSessionKey]);
   const view = useMemo(
-    () => unifiedListOf(computers, unifiedSettings, filter, nowMs, folds, focusedSession),
-    [computers, unifiedSettings, filter, nowMs, folds, focusedSession],
+    () => unifiedListOf(computers, unifiedSettings, filter, listMs, folds, focusedSession),
+    [computers, unifiedSettings, filter, listMs, folds, focusedSession],
   );
-  const quotaSubMinute = (row: UnifiedRow<GhostexSession>): boolean => {
-    const state = row.session.quotaWaitState;
-    const resetsAt = row.session.quotaResetsAt;
-    if ((state !== 'blocked' && state !== 'waiting') || resetsAt === undefined || resetsAt.length === 0) return false;
-    const deadline = Date.parse(resetsAt);
-    if (Number.isNaN(deadline)) return false;
-    const remaining = deadline - nowMs;
-    // Stay on the 1s clock before crossing 60s so the 30s idle interval never stalls `2m -> 59s`.
-    return remaining > 0 && remaining <= 95_000;
-  };
-  const working =
-    view.working.some((row) => row.status === 'Working') ||
-    view.active.some((row) => row.status === 'Working') ||
-    [...view.drafts, ...view.pinned, ...view.active, ...view.working, ...view.snoozed, ...view.parked].some(
-      (row) =>
-        quotaSubMinute(row) ||
-        drawnLines(row).some((line) => line.kind === 'thread' && (line.row.status === 'Working' || quotaSubMinute(line.row))),
-    );
+  const working = useMemo(() => tickingRow(view, nowMs), [view, nowMs]);
   /**
    * Opening a session brings it on screen, from the list, a coordinator's Workers sheet, a notification or a link, as
    * the desktop's reveal does (gx-core unified_sidebar/reveal.rs): the coordinators above it unfold, the shelf and
@@ -644,7 +675,9 @@ export function useUnifiedList(deps: UnifiedListDeps) {
     // The Drafts area ends in a hairline once sessions follow it, like the desktop's Unified sidebar; alone it keeps its plain gap.
     const draftsGap = list.findIndex((item) => item.key === 'gap:drafts');
     if (draftsGap !== -1 && draftsGap < list.length - 1) list[draftsGap] = { kind: 'divider', key: 'divider:drafts' };
-    if (list.length === 0) {
+    const answers = list.length === 0 ? listAnswers(machines, inventoriesByMachineId) : 'answered';
+    if (answers === 'loading') list.push({ kind: 'loading', key: 'loading' });
+    else if (list.length === 0 && answers === 'answered') {
       const anyProjects = computers.some((computer) => computer.summary.projects.length > 0);
       const query = (view.filter.query ?? '').trim();
       list.push({
@@ -841,10 +874,15 @@ export function useUnifiedList(deps: UnifiedListDeps) {
   const openGroupMenu = (repoKey: string, label: string, moves: boolean): void =>
     setGroupMenuFor({ repoKey, label, moves, close: closable.get(repoKey) ?? null });
 
+  const acts = { machineById, openMenu, attach, snoozeSession, runBulkSessionActions };
+  const latest = useRef(acts);
+  latest.current = acts;
+
   const renderItem: FlatListProps<UnifiedListItem>['renderItem'] = ({ item }) => {
     if (item.kind === 'gap') return <View style={styles.gap} />;
     if (item.kind === 'divider') return <View style={styles.divider} />;
     if (item.kind === 'empty') return <View style={styles.empty}>{emptyCard(item.state)}</View>;
+    if (item.kind === 'loading') return <ListLoading />;
     if (item.kind === 'shelf') {
       const shelfKey = item.repoKey === null ? item.shelf : `${item.repoKey}|${item.shelf}`;
       return <UnifiedShelfHeader shelf={item.shelf} count={item.count} open={item.open} onToggle={() => toggleShelf(shelfKey)} />;
@@ -929,8 +967,14 @@ export function useUnifiedList(deps: UnifiedListDeps) {
       );
     }
     const { row } = item;
-    const target = machineById(row.machine);
     const session = row.session.source!;
+    /** Does `act` with the row's computer as it is at the press: a card drawn earlier keeps these (`sameCard`). */
+    const press =
+      (act: (now: typeof acts, target: MachineRecord) => void): (() => void) =>
+      () => {
+        const target = latest.current.machineById(row.machine);
+        if (target !== null) act(latest.current, target);
+      };
     const active = selectedSessionKey === attachSessionKey(row.machine, session.sessionId);
     const repoIcon = icons.get(row.repo.key) ?? null;
     if (item.kind === 'thread') {
@@ -951,12 +995,12 @@ export function useUnifiedList(deps: UnifiedListDeps) {
             coordinatorBadge={crew?.badge}
             onToggleThreads={crew !== null ? () => toggleCoordinator(crew.key) : undefined}
             treeAnchor={item.anchor}
-            workActions={workChipActions(target, session)}
+            workActions={workChipActions(machineById(row.machine), session)}
             sessionLinksDisplay={sessionLinksDisplay(summary?.sidebarSessionLinks)}
             dimSleeping={summary?.dimSleepingSessions === true}
             machineId={row.machine}
-            onPress={() => target !== null && void attach(target, session)}
-            onMenu={() => openMenu(row)}
+            onPress={press((now, target) => void now.attach(target, session))}
+            onMenu={() => latest.current.openMenu(row)}
           />
         </View>
       );
@@ -970,13 +1014,12 @@ export function useUnifiedList(deps: UnifiedListDeps) {
           active={active}
           nowMs={nowMs}
           sidebarBackground={sidebarBackground}
-          onPress={() => target !== null && void attach(target, session)}
-          onMenu={() => openMenu(row)}
-          onRestore={() => {
-            if (target === null) return;
-            if (item.shelf === 'snoozed') void snoozeSession(target, session, null);
-            else void runBulkSessionActions(target, [parkSessionAction(session, false)]);
-          }}
+          onPress={press((now, target) => void now.attach(target, session))}
+          onMenu={() => latest.current.openMenu(row)}
+          onRestore={press((now, target) => {
+            if (item.shelf === 'snoozed') void now.snoozeSession(target, session, null);
+            else void now.runBulkSessionActions(target, [parkSessionAction(session, false)]);
+          })}
           onToggleCrew={toggleCoordinator}
         />
       );
@@ -988,11 +1031,11 @@ export function useUnifiedList(deps: UnifiedListDeps) {
         active={active}
         nowMs={nowMs}
         sidebarBackground={sidebarBackground}
-        onPress={() => target !== null && void attach(target, session)}
-        onMenu={() => openMenu(row)}
-        onSnooze={(anchor) => target !== null && setSnoozeFor({ machine: target, session, anchor })}
-        onPark={() => target !== null && void runBulkSessionActions(target, [parkSessionAction(session, true)])}
-        onSleep={() => target !== null && void runBulkSessionActions(target, [lifecycleSessionAction(session, true)])}
+        onPress={press((now, target) => void now.attach(target, session))}
+        onMenu={() => latest.current.openMenu(row)}
+        onSnooze={(anchor) => press((_, target) => setSnoozeFor({ machine: target, session, anchor }))()}
+        onPark={press((now, target) => void now.runBulkSessionActions(target, [parkSessionAction(session, true)]))}
+        onSleep={press((now, target) => void now.runBulkSessionActions(target, [lifecycleSessionAction(session, true)]))}
         // A coordinator's thread has no Snooze or Park (CDXC:Coordinators 2026-11-25 in contract/coordinatorTree.ts).
         swipeActions={
           staysUnderCoordinator(session)

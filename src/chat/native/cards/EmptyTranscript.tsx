@@ -24,6 +24,22 @@ import { NoticeCard } from '../../../components/common/NoticeCard';
 import { ChiefWelcome } from './ChiefWelcome';
 import { useChatShown } from '../chatShown';
 
+/** A read running long: what is known of it, and Try now. Also under the rows drawn first (`rust/paintedChat.ts`). */
+export function LoadingNotice({ chat }: { chat: RustChat }) {
+  const styles = useStyles();
+  const notice = chat.state?.document?.loadingNotice ?? null;
+  return notice === null ? null : (
+    <NoticeCard
+      icon="clock"
+      style={styles.card}
+      title={notice.title}
+      detail={notice.detail || null}
+      action={{ label: notice.action, onPress: () => chat.dispatch({ type: 'retry' }) }}
+      alreadyMasked
+    />
+  );
+}
+
 /**
  * CDXC:SessionChat 2026-12-26 DECISION:
  * User, about the three starter tasks under a new chat's headline (Explore this folder, Plan something new, Fix a bug):
@@ -38,19 +54,9 @@ export function EmptyTranscript({ chat, document }: { chat: RustChat; document: 
     document === null ? 'indicator' : (document.loadingStage ?? (document.status == null ? 'indicator' : null));
   if (document === null || stage !== null) {
     if (document?.transcriptSkeleton === true) return <TranscriptSkeleton document={document} />;
-    const notice = document?.loadingNotice ?? null;
     return (
       <View style={styles.region}>
-        {notice !== null ? (
-          <NoticeCard
-            icon="clock"
-            style={styles.card}
-            title={notice.title}
-            detail={notice.detail || null}
-            action={{ label: notice.action, onPress: retry }}
-            alreadyMasked
-          />
-        ) : null}
+        <LoadingNotice chat={chat} />
       </View>
     );
   }

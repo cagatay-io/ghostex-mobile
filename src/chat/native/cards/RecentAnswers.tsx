@@ -17,6 +17,7 @@ import { Glyph, type GlyphName } from './icons';
 import { ForAgentsBox, ForAgentsMenu, StatusActionButton, StatusAvailabilityPill } from './InboxStatuses';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { closeReplyCard, useReplyCardStore } from '../transcript/replyCardStore';
 import { STATUS_COLOR, WorkDescription, WorkMenuList, workMenuRows } from './workItemParts';
 
 /** The Done green of the Recent drawer's marks. */
@@ -209,7 +210,7 @@ export function RecentSheet({
             ? '1 answer'
             : `${recent.length} answers`
           : age.length > 0
-            ? // The core's age is "now", "5m", "2h", "yesterday" or "3d": only a duration takes "ago".
+            ? // The core's age is "now", "5m", "26h" or "3d": only a duration takes "ago".
               /^\d/.test(age)
               ? `${age} ago`
               : age
@@ -233,6 +234,19 @@ export function RecentSheet({
         <RecentAnswer row={answer} chat={chat} show={show} forAgents={agentsShown} />
       ) : null}
     </Sheet>
+  );
+}
+
+/** The answered card a message's chip opened (`ReplyChip.tsx`), read only, however old it is. */
+export function ReplyCardSheet({ chat }: { chat: RustChat }) {
+  const card = useReplyCardStore((state) => state.card);
+  return (
+    <RecentSheet
+      view={card === null ? null : { mode: 'answer', key: str(card, 'key'), back: false }}
+      recent={card === null ? [] : [card]}
+      chat={chat}
+      show={closeReplyCard}
+    />
   );
 }
 

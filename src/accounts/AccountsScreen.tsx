@@ -26,7 +26,7 @@ import { useBroadcastMode } from '../settingsSync/broadcastMode';
 import Chevron from '../components/common/Chevron';
 import ActionSheet from '../components/common/ActionSheet';
 import { NoticeCard } from '../components/common/NoticeCard';
-import { AccountsCopy, UsageCopy } from '../copy';
+import { AccountsCopy, LongTokenCopy, UsageCopy } from '../copy';
 import { readComputerIcon, useComputerIconsStore } from '../machines/computerIcons';
 import { isMachineEnabled, machineDisplayLabel, useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
@@ -60,6 +60,7 @@ import {
   type SignInJob,
 } from './client';
 import { AgentReadsSection } from './AgentReadsSection';
+import { LongTokenSection } from './LongTokenSection';
 import { AntigravitySignInCard, type AntigravityCardState } from './AntigravitySignInCard';
 
 /** How often a running sign-in is asked for its progress, as desktop Settings › Accounts does. */
@@ -219,7 +220,11 @@ export default function AccountsScreen({ navigation, route }: Props) {
     if (reconnectId.current === null || reading.kind !== 'accounts' || job !== null) return;
     const account = reading.accounts.find((entry) => entry.id === reconnectId.current);
     reconnectId.current = null;
-    if (account?.needsSignIn && !account.usageOnly && isManagedProvider(account.provider)) {
+    if (
+      (account?.needsSignIn || account?.longToken?.coverSince) &&
+      !account.usageOnly &&
+      isManagedProvider(account.provider)
+    ) {
       start(account.provider, account.id);
     }
   }, [reading, job, start]);
@@ -473,6 +478,9 @@ export default function AccountsScreen({ navigation, route }: Props) {
     <SafeAreaView style={{ flex: 1, backgroundColor: appearance.page }} edges={['bottom']}>
       <AccountsBody
         key={machineId}
+        longToken={(account) => (
+          <LongTokenSection key={account.id} machineId={machineId} computer={computer} account={account} />
+        )}
         onPreference={async (account, choice) => {
           const machine = machineTargetFor(machineId);
           if (!machine) return AccountsCopy.unreachableTitle(computer);
@@ -562,6 +570,7 @@ export default function AccountsScreen({ navigation, route }: Props) {
         subtitle={AccountsCopy.pickSubtitle}
         items={sorted.map((machine) => ({
           key: machine.id,
+          machineId: machine.id,
           label: machineDisplayLabel(machine),
           selected: machine.id === machineId,
           detail: probes[machine.id] ?? AccountsCopy.asking,
@@ -598,6 +607,7 @@ export function AccountsBody({
   opening = false,
   agentReads,
   onPreference,
+  longToken,
   signInsDenied = false,
   antigravity = null,
   antigravityBusy = false,
@@ -621,6 +631,8 @@ export function AccountsBody({
   onDone: () => void;
   onOpenCliProxy?: () => void;
   onPreference?: (account: ManagedAccount, choice: Preference) => Promise<string | null>;
+  /** A Claude account's Long-lasting token section. */
+  longToken?: (account: ManagedAccount) => ReactNode;
   opening?: boolean;
   agentReads?: ReactNode;
   /** Don't allow is chosen: Ghostex reads no account, so the list is left out. */
@@ -836,6 +848,7 @@ export function AccountsBody({
                 busy={saving}
                 onReconnect={() => onReconnect(selected)}
               />
+              {selected.provider === 'claude' && !selected.usageOnly ? longToken?.(selected) : null}
               {onPreference ? (
                 <>
                   <Text style={styles.sectionHeading}>Preferences</Text>
@@ -1219,12 +1232,17 @@ function AccountRow({
       ? account.details.map((entry) => `${entry.label} ${entry.value}`).join(' · ')
       : '';
   const shownUsageError = useWasmMaskedText(account.usageError);
+  // The sign-in ended and the token took over: the line says so and Sign in again stays offered.
+  const onToken = !account.disabled && !!account.longToken?.coverSince;
   const signInLabel = account.usageOnly
     ? AccountsCopy.signIn
-    : account.signInEndsSoon
+    : account.signInEndsSoon || onToken
       ? AccountsCopy.signInAgain
       : AccountsCopy.reconnect;
-  const signInEnds = AccountsCopy.signInEnds(account.signInEndsAt, account.signInEndsSoon, Date.now());
+  const signInEnds =
+    onToken && account.longToken !== null
+      ? LongTokenCopy.coverSince(account.longToken.coverSince)
+      : AccountsCopy.signInEnds(account.signInEndsAt, account.signInEndsSoon, Date.now());
   return (
     <View style={styles.account}>
       <View style={styles.nameLine}>
@@ -1239,7 +1257,9 @@ function AccountRow({
         <Text style={styles.email} numberOfLines={1}>
           {subtitle}
         </Text>
-        {(account.signInEndsSoon || (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
+        {(account.signInEndsSoon ||
+          onToken ||
+          (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
         onReconnect !== null ? (
           <Pressable
             accessibilityRole="button"

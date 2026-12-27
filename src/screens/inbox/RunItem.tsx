@@ -5,22 +5,25 @@
 
 import * as Clipboard from 'expo-clipboard';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApprovalCommandBox } from '../../chat/native/cards/ApprovalText';
 import { askColor } from '../../chat/native/cards/askCard';
 import { DeckCard } from '../../chat/native/cards';
+import { ReadOn } from '../../chat/native/cards/ReadOn';
 import { Glyph } from '../../chat/native/cards/icons';
 import { ageLabel } from '../../chat/native/cards/questionAge';
 import MarkdownBox from '../../components/common/MarkdownBox';
 import { InboxCopy } from '../../copy';
 import { plainTitle, type InboxItem } from '../../inbox/list';
 import type { InboxRunStep } from '../../inbox/run';
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 
 /** The widest an item's words and answers run, on a tablet or a phone on its side. */
 export const RUN_COLUMN = 640;
+/** What a card has under its last line: its own edge, the cards behind it and the room under them. */
+const CARD_EDGE = 44;
 
 function kindOf(item: InboxItem): string {
   const { kinds } = InboxCopy;
@@ -45,13 +48,27 @@ export function runItemKind(item: InboxItem, nowMs: number): string {
   return [kindOf(item), item.at === null ? '' : ageLabel(nowMs, item.at)].filter((part) => part.length > 0).join(' · ');
 }
 
-function CardHead({ kind, urgent = false, tools }: { kind: string; urgent?: boolean; tools: ReactNode }) {
+function CardHead({
+  kind,
+  urgent = false,
+  permission = false,
+  tools,
+}: {
+  kind: string;
+  urgent?: boolean;
+  /** Its agent waits for a permission, which is red like its shield. */
+  permission?: boolean;
+  tools: ReactNode;
+}) {
   const { muted, light } = useAppearance();
   return (
     <View style={styles.meta}>
       <Text style={[styles.small, { color: muted }]}>{kind}</Text>
       {urgent ? (
-        <Text numberOfLines={1} style={[styles.small, styles.waits, { color: askColor(light) }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.small, styles.waits, { color: permission ? SidebarPalette.ROW_APPROVAL : askColor(light) }]}
+        >
           {InboxCopy.agentWaits}
         </Text>
       ) : (
@@ -65,11 +82,11 @@ function CardHead({ kind, urgent = false, tools }: { kind: string; urgent?: bool
 /** A card of the deck in the middle of the room, which scrolls when it is longer than that. */
 export function Card({ left, children }: { left: number; children: ReactNode }) {
   return (
-    <ScrollView style={styles.fill} contentContainerStyle={styles.room} alwaysBounceVertical={false}>
+    <ReadOn style={styles.fill} contentContainerStyle={styles.room} edge={CARD_EDGE} column={RUN_COLUMN - 28}>
       <View style={styles.column}>
         <DeckCard left={left}>{children}</DeckCard>
       </View>
-    </ScrollView>
+    </ReadOn>
   );
 }
 
@@ -100,7 +117,12 @@ export default function RunItem({
   const toCheck = review?.what ?? '';
   return (
     <Card left={left}>
-      <CardHead kind={runItemKind(item, nowMs)} urgent={step.urgent} tools={tools} />
+      <CardHead
+        kind={runItemKind(item, nowMs)}
+        urgent={step.urgent && !item.nobodyWaits}
+        permission={item.kind === 'approval'}
+        tools={tools}
+      />
       <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>
         {masked(plainTitle(item))}
       </Text>
@@ -176,5 +198,11 @@ const styles = StyleSheet.create({
   },
   commandText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' },
   why: { paddingTop: 4 },
-  agents: { gap: 2, paddingHorizontal: 12, paddingVertical: 9, borderWidth: GhostexStrokeWidth, borderRadius: GhostexRadii.card },
+  agents: {
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: GhostexStrokeWidth,
+    borderRadius: GhostexRadii.card,
+  },
 });

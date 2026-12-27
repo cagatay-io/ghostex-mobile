@@ -26,7 +26,7 @@ export const MeshCopy = localized({
   easyInfo:
     "When Tailscale is off, your computers reach each other through Easy Connect: an encrypted link over the internet that only your own computers can use. If your computers can't reach each other directly, a relay passes it on. It can't read it.",
   easyInfoMore:
-    "Easy Connect uses Tailscale's official Tailcat package. We host our own relay because Tailscale's free relays were sometimes under load or not as fast. Ghostex uses ours unless you pick another one in Settings on your computer.",
+    "Easy Connect uses Tailscale's official Tailcat package. We host our own relay because Tailscale's free relays were sometimes under load or not as fast. Ghostex uses ours first unless you pick another one in Settings on your computer.",
   easyIsOff: 'Your computers need Tailscale to reach each other',
   easyWaitingOn: 'Turn on: waits for your approval in Ghostex on a computer',
   easyWaitingOff: 'Turn off: waits for your approval in Ghostex on a computer',
@@ -76,6 +76,8 @@ export const PhoneOnAllCopy = localized({
   waitTitle: (name: string) => named(t('Approve this phone on {name}'), name),
   waitBody: (name: string) =>
     named(t('Ghostex on {name} asks if this phone can use all your computers. If it shows this PIN, choose Approve there.'), name),
+  /** Before an app has the PIN. */
+  openBody: 'Open Ghostex on one of your computers. It asks there, with a PIN that this phone shows too.',
   hide: 'Hide',
   section: 'This phone',
   all: 'Use all your computers',
@@ -83,8 +85,8 @@ export const PhoneOnAllCopy = localized({
   isIn: 'On, also for computers you add later',
   wasOut: 'This phone was taken out',
   ask: 'Use all',
-  waits: (name: string, pin: string) =>
-    named(t('Waits for your approval in Ghostex on {name}. PIN: {pin}').replace('{pin}', () => pin), name),
+  waits: (name: string) => named(t('Press Approve in Ghostex on {name} if it shows this PIN.'), name),
+  opens: 'Open Ghostex on one of your computers to see the PIN.',
   waitsHere: (name: string) => named(t('Waits for your approval in Ghostex on {name}'), name),
   approved: 'This phone can use all your computers.',
   unchanged: "This phone can't use your other computers yet.",

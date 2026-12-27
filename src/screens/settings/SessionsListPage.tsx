@@ -283,6 +283,9 @@ export default function SessionsListPage() {
         <SettingsGroup>
           {/* CDXC:Coordinators 2026-11-15 DECISION (issue #618, Q3275): coordinators stand apart without bold; bold is opt-in. */}
           <SettingToggle settingKey="sessionsBoldCoordinatorTitle" label="Bold coordinator title" />
+          <SettingToggle settingKey="sessionsShowProjectIcons" label="Project icons" />
+          <SettingToggle settingKey="sessionsShowAgentIcons" label="Agent icons" />
+          <SettingToggle settingKey="sessionsShowLastActive" label="Last active times" />
           <SettingsSlider
             label="Sidebar groups opacity"
             maximumValue={SIDEBAR_SURFACE_OPACITY_MAX}

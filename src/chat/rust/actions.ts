@@ -111,6 +111,8 @@ export type ActionFields = {
   composerCard: { card: string; do: string };
   /** One button of a thread's approval card relayed to its coordinator's chat (core `extras/relayed_approvals.rs`). */
   answerRelayedApproval: { key: string; choice: number };
+  /** Puts a thread's card away without answering it, or back with `dismissed: false` (core `extras/relayed_approvals.rs`). */
+  dismissThreadCard: { key: string; dismissed?: boolean };
   /** `messageId` opens Find on the match in that message; a core from before it starts at the first match. */
   searchOpen: { query?: string; messageId?: string };
   searchClose: {};
@@ -159,7 +161,7 @@ export type ActionFields = {
   previousQuestion: {};
   /** A row of the ? pill's list: scroll to that form or page and flash it, answered or not. */
   jumpToQuestion: { id: string };
-  /** "For later" (`later: true`) or "Back to unanswered" on a question form or page (gx-chat-core `questions/later.rs`). */
+  /** "For later" (`later: true`) or "Not for later" on a question form or page (gx-chat-core `questions/later.rs`). */
   questionForLater: { id: string; later: boolean };
   /** A page card's or sheet's Export: the page's exported file comes back as the `pageExported` host action (gx-chat-core `questions/page_export.rs`). */
   exportPage: { pageId: string };

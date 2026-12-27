@@ -153,6 +153,17 @@ export const ScanCopy = localized({
   },
 } as const);
 
+/** Under a pairing PIN, and why words show instead while one of the two is older (`PairingCode.tsx`). */
+export const PairingCodeCopy = localized({
+  hidden: 'PIN hidden in Broadcast mode',
+  older: 'One of the two has an older Ghostex, so both show words. Update it to get a PIN instead.',
+  olderThere: (computer: string) =>
+    t('{name} has an older Ghostex, so both show words. Update Ghostex there to get a PIN instead.').replace(
+      '{name}',
+      () => computer,
+    ),
+});
+
 /**
  * After a code is scanned: the screen that waits for Approve on the computer, and the screen a failed pairing
  * stays on until the person acts. Each failure names what really happened, in the computer's own words for the
@@ -160,9 +171,9 @@ export const ScanCopy = localized({
  */
 export const PairingCopy = localized({
   checkTitle: 'Check your computer',
-  checkPinLede: (computer: string) =>
-    `${computer} shows a 4-character PIN. If it matches this one, click Approve there.`,
-  checkLede: (computer: string) => `${computer} shows three words. If they are the same as these, click Approve there.`,
+  checkPinLede: (computer: string) => `${computer} shows a PIN. If it matches this one, click Approve there.`,
+  checkLede: (computer: string) =>
+    `${computer} shows words. If they are the same as these, click Approve there. ${PairingCodeCopy.olderThere(computer)}`,
   waiting: 'Waiting for Approve on the computer…',
   minutesLeft: (minutes: number) => (minutes <= 1 ? 'Less than a minute left' : `${minutes} minutes left`),
   showsNothing: 'The computer shows nothing',
@@ -403,49 +414,13 @@ export const SessionGroupsCopy = localized({
 } as const);
 
 /**
- * The triage: the waiting sessions' card above the Sessions screen's bottom bar, on every phone and in every
- * pose of the iPhone Duo (the triage design's words). Allow and Deny are the chat's approval card's labels.
+ * Sessions that wait with nothing in the Inbox, on the line above the Sessions screen's bottom bar (`InboxLine.tsx`).
  */
 export const TriageCopy = localized({
-  /** The section for VoiceOver. */
-  section: 'Waiting for you',
-  /** Which card is in front. */
-  place: (at: number, count: number) => `${at} of ${count}`,
-  /** On the tucked line: the sessions that wait without anything in the Inbox, after the Inbox's own counts. */
-  more: (count: number, others: boolean) => (others ? `${count} more waiting` : `${count} waiting`),
-  /** A screen reader's way around the swipes. */
-  next: 'Next',
-  previous: 'Previous',
-  tuck: 'Tuck away',
-  /** A card's head, which opens the session: its title and, when known, how long it has waited. */
-  open: (title: string, waited: string | null) =>
-    waited === null ? `Open ${title}` : `Open ${title}, waiting ${waited}`,
-  deny: 'Deny',
-  allow: 'Allow',
-  sending: 'Sending…',
-  answers: 'Answers',
-  /** The header of the first of several questions in a row. */
-  stepHeader: (header: string, steps: number) => (header.length > 0 ? `${header} · 1 of ${steps}` : `1 of ${steps}`),
-  openQuestion: 'Open Question',
-  /** While the chat is read: what it asks decides which button stands here. */
-  readingQuestion: 'Loading…',
-  /** The Finished cards' own words for a Live page's button. */
-  openPage: 'Open Live page',
-  openingPage: 'Opening…',
-  openChat: 'Open Chat',
-  needsReply: 'Needs your reply',
-  hint: {
-    multiSelect: 'You can pick several options. Choose them in the session.',
-    steps: (steps: number) =>
-      steps === 1
-        ? '1 question. Answer it in the session.'
-        : `${steps} questions in a row. Answer them in the session.`,
-    text: 'Needs a written answer.',
-  },
-  /** The message after an answer went out: what, and to which session. */
-  sent: (label: string) => `Sent “${label}”`,
-  answered: (label: string) => `Answered “${label}”`,
-  sessionLine: (title: string, project: string) => (project.length > 0 ? `${title} · ${project}` : title),
+  /** Beside the title of the one session that waits with nothing in the Inbox. */
+  waitsForYou: 'Waiting for you',
+  /** Several of them. */
+  waiting: (count: number) => `${count} waiting`,
 } as const);
 
 /** The floating context menu (`ContextMenu.tsx`). */
@@ -513,6 +488,11 @@ export const FindPromptsCopy = localized({
 } as const);
 
 /** STATE_CARD copy + status lines, sessions-drawer.md §5. */
+/** The sessions list while no computer has given it a row yet (src/components/sessions/ListLoading.tsx). */
+export const SessionsLoadingCopy = localized({
+  label: 'Loading your sessions',
+} as const);
+
 export const StateCardCopy = localized({
   noMachines: {
     title: 'Add your computer',
@@ -1383,7 +1363,8 @@ export const DocsCopy = localized({
   /** Under "Update Ghostex on <computer>" on the update card. */
   textSearchOldDetail: 'Searching the words in files needs a newer Ghostex. File names still work.',
   recentSection: 'Recently changed',
-  searchSection: (count: number) => (count === 1 ? t('1 match') : t('{count} matches').replace('{count}', String(count))),
+  searchSection: (count: number) =>
+    count === 1 ? t('1 match') : t('{count} matches').replace('{count}', String(count)),
   loading: 'Listing this project’s files…',
   noFiles: 'No files found',
   noFilesDetail: 'This project has no files to show yet.',
@@ -2018,6 +1999,55 @@ export const CliProxyCopy = localized({
 } as const);
 
 /** The Accounts screen: one computer's saved accounts and sign-ins (src/accounts/). */
+const tokenDay = (at: string) =>
+  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+export const LongTokenCopy = localized({
+  title: 'Long-lasting token',
+  state: (state: string) =>
+    state === 'ready'
+      ? 'Token'
+      : state === 'waiting'
+        ? 'Waiting for the approval'
+        : state === 'ended'
+          ? 'Token ended'
+          : state === 'error'
+            ? 'No token made'
+            : 'No token yet',
+  detail: (
+    token: { state: string; madeAt: string; addedAt: string; endsAt: string; detail: string; boxes: boolean },
+    computer: string,
+  ) =>
+    token.state === 'ready'
+      ? `${token.endsAt ? `Made ${tokenDay(token.madeAt)}, ends ${tokenDay(token.endsAt)}.` : `${token.addedAt ? `Added ${tokenDay(token.addedAt)}. ` : ''}Ghostex doesn't know its end day, so it can't remind you.`}${token.boxes ? ' Cloud boxes use it too.' : ''} claude.ai connectors and Remote Control don't work with it.`
+      : token.state === 'waiting'
+        ? `Approve it in the browser on ${computer}.`
+        : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Paste one you have, or make a new one on ${computer}, in Settings › Accounts on this account's page.`,
+  paste: 'Paste a token',
+  pasteAnother: 'Paste another',
+  pasteBody: "Claude doesn't say which account a token is for, so check that it's this one.",
+  pastePlaceholder: 'sk-ant-oat…',
+  madeDay: 'Day it was made (optional)',
+  madeOn: (day: Date) => `Made ${tokenDay(day.toISOString())}`,
+  madeDayTitle: 'Day it was made',
+  madeDayHint: 'It lasts a year from that day.',
+  save: 'Save',
+  checking: 'Checking…',
+  nightCover: 'Take over when the sign-in ends',
+  nightCoverDetail: 'When no other account can take its chats, they carry on with the token until you sign in again.',
+  coverSince: (at: string) =>
+    `On its long-lasting token since ${new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+  held: (from: string) => (from ? `Runs on a token from ${from}` : 'Runs on a token'),
+  heldDetail: (endsAt: string) =>
+    `${endsAt ? `Ends ${tokenDay(endsAt)}. ` : ''}claude.ai connectors and Remote Control don't work with it.`,
+  askEnd: 'End token…',
+  endTitle: 'End this token?',
+  endDetail: 'Your computers and boxes stop using it. Delete it at Claude too, or it keeps working.',
+  openClaude: 'Open Claude',
+  cancel: 'Cancel',
+  end: 'End token',
+});
+
 export const AccountsCopy = localized({
   title: 'Accounts',
   computerLabel: (computer: string) => `Accounts on ${computer}`,
@@ -2330,19 +2360,22 @@ export const PageAnswersCopy = localized({
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
   title: 'Inbox',
-  /** On the card above the bottom bar. */
-  seeAll: 'See all',
-  seeAllLabel: 'See the whole Inbox',
   /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
   forAgents: 'For agents',
-  summary: (pings: number, review: number, suggestions: number) =>
+  /** On the line above the Sessions screen's bottom bar: what Catch up goes through, in its order. */
+  waits: (blocked: number, pings: number, review: number, suggestions: number) =>
     [
-      pings > 0 ? plural(pings, 'needs you', 'need you') : '',
+      blocked > 0 ? `${blocked} blocked` : '',
+      pings > 0 ? plural(pings, 'ping', 'pings') : '',
       review > 0 ? `${review} to review` : '',
       suggestions > 0 ? plural(suggestions, 'suggestion', 'suggestions') : '',
     ]
       .filter((part) => part.length > 0)
       .join(', '),
+  /** On the same line, once nothing but these is left: Catch up does not go through them. */
+  unsent: (count: number) => plural(count, 'answer not sent', 'answers not sent'),
+  /** Its swipe down, for a screen reader. */
+  hideLine: 'Hide until something new waits',
   projectLabel: (name: string, pings: number, finished: number, review: number) =>
     `${name}, ${plural(pings, 'needs you', 'need you')}, ${review > 0 ? `${review} to review, ` : ''}${finished} finished`,
   finished: (count: number) => `${count} finished`,
@@ -2362,6 +2395,7 @@ export const InboxCopy = localized({
   readAllPings: 'Mark All Pings as Read',
   readAllPingsNote: 'They stay here, but no longer count as new. Answer them later.',
   approveAll: 'Approve All in Review',
+  queueSuggestions: 'Queue All',
   dismissSuggestions: 'Dismiss All',
   removeAnswers: 'Remove All Answers Not Sent',
   removeAnswer: 'Remove',
@@ -2369,6 +2403,9 @@ export const InboxCopy = localized({
   finishedNotCleared: (count: number) => `${count} finished could not be cleared`,
   allApproved: (count: number) => `${count} approved`,
   notApproved: (count: number) => (count === 1 ? '1 was not approved' : `${count} were not approved`),
+  suggestionsQueued: (count: number) => plural(count, 'suggestion queued', 'suggestions queued'),
+  suggestionsNotQueued: (count: number) =>
+    count === 1 ? '1 suggestion was not queued' : `${count} suggestions were not queued`,
   suggestionsDismissed: (count: number) => plural(count, 'suggestion dismissed', 'suggestions dismissed'),
   suggestionsNotDismissed: (count: number) =>
     count === 1 ? '1 suggestion was not dismissed' : `${count} suggestions were not dismissed`,
@@ -2378,6 +2415,8 @@ export const InboxCopy = localized({
   pingsRead: (count: number) => plural(count, 'ping marked as read', 'pings marked as read'),
   pingsNotRead: 'Pings not marked as read',
   snoozed: (count: number) => `${count} snoozed`,
+  /** After Queue it: the suggestion waits at the chat box of `chat`, which is not on the screen. */
+  queuedIn: (chat: string) => (chat.length > 0 ? `Queued in ${chat}` : 'Queued'),
   muted: (count: number) => plural(count, 'muted project', 'muted projects'),
   projects: 'Projects',
   projectsShown: (shown: number, all: number) => (shown === all ? 'All projects' : `${shown} of ${all} projects`),
@@ -2418,6 +2457,7 @@ export const InboxCopy = localized({
   urgent: 'Urgent',
   /** Over an item of that group in Catch up. */
   agentWaits: 'An agent waits for this',
+  notPaired: 'Pair this phone first, or answer it on the computer.',
   start: 'Start',
   justAPart: 'Or just a part',
   /** Catch up's parts (`inbox/run.ts`). */
@@ -2450,6 +2490,21 @@ export const InboxCopy = localized({
   later: 'Later',
   snooze: 'Snooze',
   snoozedMark: 'Snoozed',
+  /** A section's clock and the row of its ⋯ (`inbox/snoozeAll.ts`). */
+  snoozeAll: 'Snooze all',
+  snoozeAllFor: (count: number) => (count === 1 ? 'Snooze 1 item for' : `Snooze all ${count} for`),
+  allSnoozed: (count: number, stayed: number) =>
+    [
+      plural(count, 'item snoozed', 'items snoozed'),
+      ...(stayed === 0
+        ? []
+        : [
+            stayed === 1
+              ? "1 can't be snoozed: only you can allow it."
+              : `${stayed} can't be snoozed: only you can allow them.`,
+          ]),
+    ].join('. '),
+  notSnoozed: (count: number) => (count === 1 ? '1 item was not snoozed' : `${count} items were not snoozed`),
   reply: 'Reply',
   replied: 'Replied',
   answered: 'Answered',
@@ -2473,15 +2528,18 @@ export const InboxCopy = localized({
   showInChat: 'Show in chat',
   /** Also before a finished item's title while it can be taken back, like the two after it. */
   read: 'Seen',
+  dismiss: 'Dismiss',
+  /** An item's own link, in Catch up's bar. */
+  openLink: 'Open',
   dismissed: 'Dismissed',
-  /** The ✕ of the card above the bottom bar. */
-  dismissLabel: (title: string) => `Dismiss ${title}`,
   markedAnswered: 'Marked answered',
   approve: 'Approve',
   whatToCheck: 'What to check',
   /** Before a reviewed item's title while it can be taken back. */
   approved: 'Approved',
   recommended: 'Recommended',
+  /** At the end of a text that goes on below. */
+  more: 'More',
   bringBack: 'Bring back',
   sending: 'Sending…',
   undo: 'Undo',
@@ -2491,6 +2549,8 @@ export const InboxCopy = localized({
   notRestored: 'Not restored',
   /** On an answered page: it is open again with the answers still filled in, and its agent is told nothing. */
   takeBack: 'Take back answer',
+  /** The same, where there is no room for it all. */
+  takeBackShort: 'Take back',
   putBack: 'Put answer back',
   takenBack: 'Answer taken back',
   takenBackWords: 'The agent wasn’t told.',
@@ -2516,6 +2576,8 @@ export const InboxCopy = localized({
   notReached: 'The computer couldn’t be reached.',
   /** On an item that is back because its answer did not go through: the answer, and why. */
   notSent: (answer: string, why: string) => `Not sent: “${answer}”. ${why}`,
+  /** On an item whose Sign in again this phone can't open (gx-chat-core `sign_in_there_line`). */
+  signInThere: (computer: string) => `Sign in on ${computer.trim() || 'that computer'}, in Settings > Accounts.`,
   /** On an item whose Live page is back with what was typed on it. */
   pageNotSent: (why: string) => `Your answers were not sent, and are kept on the page. ${why}`,
   changeNotSent: (why: string) => `Your request for a change was not sent, and is kept on the page. ${why}`,
@@ -2784,9 +2846,9 @@ export const NotificationChoicesCopy = localized({
 } as const);
 
 /**
- * Settings › Live Activity (approved mockup). The activity's own words (working,
- * waiting, has a question, finished, "+N more", "Updated <time>") are drawn by the widget extension
- * (modules/ghostex-live-activity/ios/Extension); the preview here repeats them.
+ * Settings › Notifications › Live Activity (approved mockup). The activity's own words (Needs you, has a question,
+ * failed, finished, waiting, working,"+N more", "Updated <time>") are drawn by the widget extension
+ * (modules/ghostex-live-activity/ios/Extension); the preview here repeats those of its samples.
  */
 export const LiveActivityCopy = localized({
   /** The page's row on the Settings home and its title (`src/screens/settings/pages.ts`). */
@@ -2813,14 +2875,13 @@ export const LiveActivityCopy = localized({
     `Ghostex on ${name} is too old for the Live Activity, so none starts until it is updated.`,
   previewTitle: 'Preview',
   previewLabel:
-    'Preview of the Live Activity: 1 working, 2 waiting, one more agent. Claude Code in ghostex-mobile has a question, Codex in homeserver is waiting, Codex in ghostex-mobile is working, omp in Ghostex finished.',
+    'Preview of the Live Activity: 1 has a question, 2 finished, 1 working. Claude Code has a question, omp in Ghostex finished, Codex in homeserver finished, Codex in ghostex-mobile is working.',
   /** The same preview while "Show session names" is on: each row's session, and the agent its mark shows. */
   previewLabelWithSessionNames:
-    'Preview of the Live Activity: 1 working, 2 waiting, one more agent. Widget refresh, Claude Code, in ghostex-mobile has a question. Backup script, Codex, in homeserver is waiting. Release notes, Codex, in ghostex-mobile is working. Sidebar search, omp, in Ghostex finished.',
-  more: (count: number) => `+${count} more`,
+    'Preview of the Live Activity: 1 has a question, 2 finished, 1 working. Widget refresh, Claude Code, has a question. Sidebar search, omp, in Ghostex finished. Backup script, Codex, in homeserver finished. Release notes, Codex, in ghostex-mobile is working.',
   /**
-   * Sample rows of the preview: agent, its artwork, session name, project, state and time, as the design's Lock
-   * Screen. A row leads with `session` and the agent's mark while "Show session names" is on, else with `agent`.
+   * Sample rows of the preview in the card's order: agent, its artwork, session name, project, state and time. A row
+   * leads with `session` while "Show session names" is on, else with `agent`.
    */
   previewRows: [
     {
@@ -2831,7 +2892,8 @@ export const LiveActivityCopy = localized({
       state: 'question',
       time: '4m',
     },
-    { agent: 'Codex', icon: 'codex', session: 'Backup script', project: 'homeserver', state: 'waiting', time: '1m' },
+    { agent: 'omp', icon: 'omp', session: 'Sidebar search', project: 'Ghostex', state: 'finished', time: '18m' },
+    { agent: 'Codex', icon: 'codex', session: 'Backup script', project: 'homeserver', state: 'finished', time: '1m' },
     {
       agent: 'Codex',
       icon: 'codex',
@@ -2840,7 +2902,6 @@ export const LiveActivityCopy = localized({
       state: 'working',
       time: '12m',
     },
-    { agent: 'omp', icon: 'omp', session: 'Sidebar search', project: 'Ghostex', state: 'finished', time: '18m' },
   ],
 } as const);
 
@@ -2868,7 +2929,7 @@ export const LicencesCopy = localized({
  */
 /**
  * GitHub #495, 11.1.0: pairing this phone with a computer it signs in to over SSH (Tailscale, the
- * local network), with three matching words (`machines/sshPairing.ts`).
+ * local network), with a PIN both show (`machines/sshPairing.ts`).
  */
 /*
 CDXC:RemotePairing 2026-11-09 WHY:
@@ -3006,7 +3067,8 @@ export const LinkComputersCopy = localized({
   reaching: (added: string) => `Reconnecting this phone to ${added}…`,
   stop: 'Stop',
   tryAgain: 'Try again',
-  busyElsewhere: (first: string, second: string) => `You can connect this one once ${first} and ${second} are finished.`,
+  busyElsewhere: (first: string, second: string) =>
+    `You can connect this one once ${first} and ${second} are finished.`,
   oneWay: (opener: string, opened: string) => `${opener} can open ${opened}, but not the other way round.`,
   finish: (opener: string, opened: string) => `Let ${opener} open ${opened} too`,
   done: 'Connected both ways.',
@@ -3019,7 +3081,8 @@ export const LinkComputersCopy = localized({
   undo: 'Undo',
   undoTitle: (opener: string, opened: string) => `Stop ${opener} opening ${opened}?`,
   undoBody: (opener: string, opened: string) => `${opened} will no longer let ${opener} in.`,
-  undone: (off: string, on: string) => `${off} no longer lets ${on} in. Remove ${off} from Settings > Devices on ${on} too.`,
+  undone: (off: string, on: string) =>
+    `${off} no longer lets ${on} in. Remove ${off} from Settings > Devices on ${on} too.`,
 });
 
 /** Automations screen (GitHub #708): viewing, pausing/resuming and running scheduled automations. */
@@ -3124,7 +3187,8 @@ export const AutomationsCopy = localized({
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › More › Automations',
-  settingsSearchDescription: 'Create, edit, pause and run each computer’s scheduled automations, and see their runs and triage.',
+  settingsSearchDescription:
+    'Create, edit, pause and run each computer’s scheduled automations, and see their runs and triage.',
 } as const);
 
 /**
@@ -3344,7 +3408,8 @@ export const RemoteScreenCopy = localized({
     reverseMouseTitle: 'Reverse mouse scrolling',
     reverseMouseDetail: 'Flips the wheel of a mouse connected to this phone.',
     reverseTrackpadTitle: 'Reverse trackpad scrolling',
-    reverseTrackpadDetail: 'Flips scrolling on a trackpad connected to this phone. Two fingers on the screen stay as they are.',
+    reverseTrackpadDetail:
+      'Flips scrolling on a trackpad connected to this phone. Two fingers on the screen stay as they are.',
     whenEndHeading: 'When I close the screen',
     lockComputerLabel: (computer: string) => `Lock ${computer === '' ? 'the computer' : computer}`,
     lockSetOnComputer: (computer: string) => `Set on ${computer === '' ? 'the computer' : computer}`,

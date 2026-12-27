@@ -19,11 +19,13 @@
 import { Children, cloneElement, isValidElement, useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { ANSWER_TOUCH } from '../../../chat/native/cards/AnswerGuard';
 import { useAppearance, type Appearance } from '../../../theme/useAppearance';
 import { colorOver, colorWithOpacity, GhostexPalette, GhostexRadii, SidebarPalette } from '../../../theme/palette';
 import { readableSecondaryText } from '../../../theme/sidebarAppearance';
 import { dialogSolidFill } from './DialogSheet';
 import { ComputerNameText } from '../../../broadcast/ComputerName';
+import { ComputerIcon } from '../computerSearch';
 
 export function useDialogStyles() {
   const appearance = useAppearance();
@@ -43,10 +45,19 @@ export function DialogTitle({ children }: { children: string }) {
  * The message under the title. It scrolls between the title and the buttons when it is too long for the sheet.
  * `selectable`: monospace text that can be selected and copied (a command to run by hand).
  */
-export function DialogMessage({ children, selectable = false }: { children: ReactNode; selectable?: boolean }) {
+export function DialogMessage({
+  children,
+  selectable = false,
+  whole = false,
+}: {
+  children: ReactNode;
+  selectable?: boolean;
+  /** A short line over a long list: the list gives way, never the line. */
+  whole?: boolean;
+}) {
   const styles = useDialogStyles();
   return (
-    <ScrollView style={styles.messageScroll} bounces={false}>
+    <ScrollView style={[styles.messageScroll, whole && styles.messageWhole]} bounces={false}>
       <Text selectable={selectable} style={[styles.message, selectable && styles.messageMono]}>
         {children}
       </Text>
@@ -80,6 +91,7 @@ export function DialogButton({
   const off = disabled || busy;
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: off, busy }}
@@ -150,7 +162,7 @@ export function DialogRow({
   onPress,
 }: {
   label: string;
-  /** The saved computer a row names: its own name stays readable in Broadcast mode (src/broadcast/ComputerName.tsx). */
+  /** The saved computer a row names: its icon is drawn before it, and its own name stays readable in Broadcast mode (src/broadcast/ComputerName.tsx). */
   machineId?: string;
   detail?: string;
   /** Keeps the detail on one line, cut with an ellipsis (a name that can run long). */
@@ -172,6 +184,9 @@ export function DialogRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.buttonPressed, disabled && styles.disabled]}
     >
+      {machineId !== undefined ? (
+        <ComputerIcon machineId={machineId} size={18} color={styles.rowLabel.color} />
+      ) : null}
       <View style={styles.rowText}>
         {recommended ? (
           <View style={styles.rowLine}>
@@ -182,7 +197,7 @@ export function DialogRow({
           </View>
         ) : (
           machineId !== undefined ? (
-            <ComputerNameText machineId={machineId} style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>
+            <ComputerNameText machineId={machineId} numberOfLines={1} style={[styles.rowLabel, destructive && styles.buttonLabelDestructive]}>
               {label}
             </ComputerNameText>
           ) : (
@@ -208,7 +223,7 @@ export function DialogRow({
 export function DialogRows({ children }: { children: ReactNode }) {
   const styles = useDialogStyles();
   return (
-    <ScrollView style={styles.rowsScroll} contentContainerStyle={styles.rows} bounces={false}>
+    <ScrollView style={styles.rowsScroll} contentContainerStyle={styles.rows} bounces={false} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   );
@@ -242,6 +257,7 @@ const createDialogStyles = (appearance: Appearance) =>
     title: { color: appearance.foreground, fontSize: 17, lineHeight: 22, fontWeight: '600' },
     messageScroll: { flexGrow: 0, flexShrink: 1, marginTop: 6 },
     message: { color: colorWithOpacity(appearance.foreground, 74), fontSize: 14, lineHeight: 20 },
+    messageWhole: { flexShrink: 0 },
     messageMono: {
       color: appearance.foreground,
       fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),

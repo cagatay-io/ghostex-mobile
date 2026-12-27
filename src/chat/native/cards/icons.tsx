@@ -212,7 +212,7 @@ const GLYPHS = {
       'M14 14l3 -3l3 3',
     ],
   },
-  /** "Back to open" on a For later row (desktop `titlebar/arrow-back-up.svg`). */
+  /** "Not for later" on a For later row (desktop `titlebar/arrow-back-up.svg`). */
   /** Mark up's tools (desktop `capture/crop.svg`, `rectangle.svg` and `text.svg`). */
   /** An app on the computer. */
   window: {
@@ -350,6 +350,7 @@ const GLYPHS = {
     paths: ['M9 6l11 0', 'M9 12l11 0', 'M9 18l11 0', 'M5 6l0 .01', 'M5 12l0 .01', 'M5 18l0 .01'],
     strokeWidth: 2,
   },
+  'playlist-add': { paths: ['M19 8h-14', 'M5 12h9', 'M11 16h-6', 'M15 16h6', 'M18 13v6'] },
   'list-check': {
     paths: [
       'M3.5 5.5l1.5 1.5l2.5 -2.5',

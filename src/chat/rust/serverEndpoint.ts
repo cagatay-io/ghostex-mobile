@@ -18,6 +18,8 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { execRemoteCommand } from '../../remote/commands';
 import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
+import { gxserverPort, gxserverPortFailed, isDirectPort, leaveToSsh } from '../../remote/gxserverPort';
+import { linkProgressAt } from '../../remote/linkActivity';
 import { getDeviceApiToken, type MachineConnectionTarget } from '../../machines/credentials';
 import { freshDeviceToken } from '../../machines/deviceToken';
 import { onPairingChanged } from '../../machines/pairingEpoch';
@@ -26,6 +28,15 @@ import { readStartupKey } from '../../app/startupStorage';
 
 export const ENDPOINT_TIMEOUT_MS = 20_000;
 const FAST_PATH_PROBE_TIMEOUT_MS = 3_000;
+/** The waits for a kept endpoint's confirmation: on a slow link it shares the way with the list and the open chat. */
+const CONFIRM_TIMEOUTS_MS = [5_000, 10_000];
+/**
+ * How long a port straight through the Easy Connect tunnel (remote/gxserverPort.ts) may stay silent once SSH is up
+ * beside it. A port the computer does not serve there (its gxserver moved) is never refused, only never answered.
+ */
+const SILENT_DIRECT_MS = 4_000;
+/** How long a port straight through the tunnel may be read from while SSH has not checked the computer (`gxserverPort`). */
+const SSH_CHECK_MS = 5_000;
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
@@ -171,6 +182,8 @@ export type ServerEndpointAnswer =
 
 export type FastPathEndpointResult = Extract<ServerEndpointAnswer, { kind: 'endpoint' }> & {
   localPort: number;
+  /** Whether gxserver confirmed all of it; false: ask the computer again (`readServerEndpoint`). Never rejects. */
+  confirmed: Promise<boolean>;
 };
 
 /**
@@ -223,11 +236,15 @@ export async function probeServerHealth(
 /**
  * Fast-path endpoint handshake when `gxserverPort` & token are already known (in memory after a
  * reconnect, or persisted metadata + device API token on cold launch). Starts the SSH port forward
- * directly and verifies with one authenticated `GET /api/health/server`, skipping `probeEnvironment`
- * and `ghostex server endpoint` remote shell spawns on the happy path.
+ * directly and skips the `probeEnvironment` and `ghostex server endpoint` remote shell spawns.
  *
- * Returns `null` on any mismatch, upgrade, auth refusal, or missing cache so the caller transparently
- * falls back to `readServerEndpoint(machine)`. Rethrows `E_FORWARDING_PROHIBITED`.
+ * CDXC:RemoteMachines 2026-12-27 WHY: the answer is given as soon as the forward is there, and one authenticated
+ * `GET /api/health/server` confirms it (`confirmed`) while the caller's sockets already open: waiting for it first cost
+ * every start two more round trips before the session list was even asked for. The sockets carry the same token to the
+ * same port as that request, and only ask: whatever the person wrote or changed waits for `confirmed` (machine-link.ts).
+ *
+ * Returns `null` on a missing cache so the caller transparently falls back to `readServerEndpoint(machine)`.
+ * Rethrows `E_FORWARDING_PROHIBITED`.
  */
 export async function tryFastPathServerEndpoint(
   machine: MachineConnectionTarget,
@@ -247,57 +264,30 @@ export async function tryFastPathServerEndpoint(
   const candidateToken = storedDeviceToken ?? mem?.authToken ?? null;
   if (candidateToken === null || candidateToken.length === 0) return null;
 
-  await ensureConnected(machine);
-
+  const connecting = ensureConnected(machine);
+  let unconnected = false;
+  connecting.catch(() => (unconnected = true));
   let localPort: number;
   try {
-    const forward = await GhostexNative.startPortForward(machine.id, cached.port, GXSERVER_FORWARD_HOST);
-    localPort = forward.localPort;
+    localPort = await gxserverPort(machine, cached.port, connecting);
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
-    if (code === 'E_FORWARDING_PROHIBITED') throw error;
+    // Not connected: asking the computer for its endpoint instead would only dial it once more.
+    if (unconnected || code === 'E_FORWARDING_PROHIBITED') throw error;
     return null;
   }
 
   const authToken = storedDeviceToken
-    ? ((await freshDeviceToken(machine.id, cached.port, GXSERVER_FORWARD_HOST)) ?? storedDeviceToken)
+    ? ((await freshDeviceToken(machine.id, async () => {
+        // A new token comes only from a computer SSH has checked.
+        await connecting;
+        return localPort;
+      })) ?? storedDeviceToken)
     : candidateToken;
+  if (unconnected) await connecting;
 
-  const health = await probeServerHealth(localPort, authToken);
-  if (health === null) return null;
-  if (health.status === 401) {
-    // Token rotated or revoked; clear in-memory token so fallback reads the fresh one.
-    inMemoryEndpoints.delete(machine.id);
-    return null;
-  }
-  if (health.status !== 200 || health.protocolVersion !== PROTOCOL_VERSION || health.port !== cached.port) {
-    return null;
-  }
-  if (cached.version !== undefined && health.version !== cached.version) {
-    // gxserver version changed since capabilities were cached; fall back to `ghostex server endpoint`.
-    return null;
-  }
-  if (cached.buildIdentity !== undefined && health.buildIdentity !== null && health.buildIdentity !== cached.buildIdentity) {
-    return null;
-  }
   if ((endpointForgetGen.get(machine.id) ?? 0) !== startGen) return null;
-  if (health.version !== null) {
-    noteGxserverVersion(machine.id, health.version);
-    noteServerEndpointIdentity(machine.id, cached.port, health.version, health.buildIdentity ?? undefined);
-  }
   reportedPorts.set(machine.id, cached.port);
-  inMemoryEndpoints.set(machine.id, {
-    port: cached.port,
-    authToken,
-    protocolVersion: PROTOCOL_VERSION,
-    capabilities: [...cached.capabilities],
-    ...(health.version !== null ? { version: health.version } : cached.version !== undefined ? { version: cached.version } : {}),
-    ...(health.buildIdentity !== null
-      ? { buildIdentity: health.buildIdentity }
-      : cached.buildIdentity !== undefined
-        ? { buildIdentity: cached.buildIdentity }
-        : {}),
-  });
   return {
     kind: 'endpoint',
     port: cached.port,
@@ -305,7 +295,83 @@ export async function tryFastPathServerEndpoint(
     protocolVersion: PROTOCOL_VERSION,
     capabilities: [...cached.capabilities],
     localPort,
+    confirmed: Promise.race([
+      confirmEndpoint(machine.id, cached, authToken, localPort, startGen, connecting),
+      uncheckedBySsh(machine.id, connecting),
+    ]),
   };
+}
+
+/** False once SSH failed to check the computer, or took too long to; never settles when it checked it in time. */
+function uncheckedBySsh(machineId: string, connecting: Promise<void>): Promise<false> {
+  return new Promise((resolve) => {
+    const giveUp = (): void => {
+      clearTimeout(timer);
+      leaveToSsh(machineId);
+      resolve(false);
+    };
+    const timer = setTimeout(giveUp, SSH_CHECK_MS);
+    connecting.then(() => clearTimeout(timer), giveUp);
+  });
+}
+
+/** Whether SSH checked the computer, and its gxserver is the one `cached` describes and takes `authToken`. */
+async function confirmEndpoint(
+  machineId: string,
+  cached: CachedEndpointMeta,
+  authToken: string,
+  localPort: number,
+  startGen: number,
+  connecting: Promise<void>,
+): Promise<boolean> {
+  let health: Awaited<ReturnType<typeof probeServerHealth>> = null;
+  const silent = new Promise<null>((resolve) => {
+    if (!isDirectPort(machineId, localPort)) return;
+    connecting.then(
+      () => {
+        const since = Date.now();
+        // A list or a chat still arriving shares the way with the answer: that link is slow, not silent.
+        const check = () =>
+          linkProgressAt(machineId) > since && Date.now() - linkProgressAt(machineId) < SILENT_DIRECT_MS
+            ? setTimeout(check, SILENT_DIRECT_MS)
+            : resolve(null);
+        setTimeout(check, SILENT_DIRECT_MS);
+      },
+      () => undefined,
+    );
+  });
+  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) {
+    health ??= await Promise.race([probeServerHealth(localPort, authToken, timeoutMs), silent]);
+  }
+  if (health === null) gxserverPortFailed(machineId, localPort);
+  try {
+    await connecting;
+  } catch {
+    return false;
+  }
+  if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
+  // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
+  if (health?.status === 401) inMemoryEndpoints.delete(machineId);
+  if (health === null || health.status !== 200) return false;
+  if (health.protocolVersion !== PROTOCOL_VERSION || health.port !== cached.port) return false;
+  // Another gxserver version than the one whose capabilities were cached.
+  if (cached.version !== undefined && health.version !== cached.version) return false;
+  const buildIdentity = health.buildIdentity ?? cached.buildIdentity;
+  if (cached.buildIdentity !== undefined && buildIdentity !== cached.buildIdentity) return false;
+  if (health.version !== null) {
+    noteGxserverVersion(machineId, health.version);
+    noteServerEndpointIdentity(machineId, cached.port, health.version, health.buildIdentity ?? undefined);
+  }
+  const version = health.version ?? cached.version;
+  inMemoryEndpoints.set(machineId, {
+    port: cached.port,
+    authToken,
+    protocolVersion: PROTOCOL_VERSION,
+    capabilities: [...cached.capabilities],
+    ...(version !== undefined ? { version } : {}),
+    ...(buildIdentity !== undefined ? { buildIdentity } : {}),
+  });
+  return true;
 }
 
 /**
@@ -331,7 +397,7 @@ export async function readServerEndpoint(machine: MachineConnectionTarget): Prom
   // A pairing v2 token is renewed with the device key before it lapses (`deviceToken.ts`).
   const deviceToken =
     storedDeviceToken && port !== null
-      ? await freshDeviceToken(machine.id, port, GXSERVER_FORWARD_HOST)
+      ? await freshDeviceToken(machine.id, () => gxserverPort(machine, port))
       : storedDeviceToken;
   const authToken = deviceToken ?? (typeof answer?.authToken === 'string' ? answer.authToken : null);
   if (port !== null && authToken !== null) {

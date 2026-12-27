@@ -62,8 +62,10 @@ import {
 
 const SETTINGS_STORAGE_KEY = 'settings.v1';
 
-/** This phone's own Quiet View (gx-chat-core `QuietViewSettings`), set by Settings › Experience's Chat row. */
+/** This phone's own Quiet View (gx-chat-core `QuietViewSettings`), whose `calm` is Settings › Chat's Calm Quiet View. */
 export type PhoneQuietView = { coordinators: boolean; chats: boolean; expandLast: boolean; calm: boolean };
+
+export const DEFAULT_QUIET_VIEW: PhoneQuietView = { coordinators: true, chats: true, expandLast: true, calm: false };
 
 function sanitizePhoneQuietView(value: unknown): PhoneQuietView | null {
   if (value === null || typeof value !== 'object') return null;
@@ -71,10 +73,10 @@ function sanitizePhoneQuietView(value: unknown): PhoneQuietView | null {
   const flag = (key: string, fallback: boolean) =>
     typeof record[key] === 'boolean' ? (record[key] as boolean) : fallback;
   return {
-    coordinators: flag('coordinators', true),
-    chats: flag('chats', true),
-    expandLast: flag('expandLast', true),
-    calm: flag('calm', false),
+    coordinators: flag('coordinators', DEFAULT_QUIET_VIEW.coordinators),
+    chats: flag('chats', DEFAULT_QUIET_VIEW.chats),
+    expandLast: flag('expandLast', DEFAULT_QUIET_VIEW.expandLast),
+    calm: flag('calm', DEFAULT_QUIET_VIEW.calm),
   };
 }
 
@@ -278,31 +280,26 @@ export type GhostexSettings = ThemeColourSettings & {
   /** Tool call lines (experimental): each run of tool calls as one quiet line with its calls as rows under it (desktop `chatToolCallLines`). */
   chatToolCallLines: boolean;
   /**
-   * The chat box row switches Settings › Experience sets on this phone (desktop
+   * The chat box row's switches, on Settings › Chat (desktop
    * `chatComposerTerminalButton`, `chatComposerContextRing`; gx-chat-core `composer/row.rs`). On by default. A
    * `chatComposerModePicker` saved before 2026-12-23 is ignored: the mode lives in the model list.
    */
   chatComposerTerminalButton: boolean;
   chatComposerContextRing: boolean;
-  /** The language of the app's own words (src/i18n); English until one is picked in Settings › Experience. */
+  /** The language of the app's own words (src/i18n); English until one is picked in Settings › General. */
   language: LanguageCode;
   /**
-   * This phone's own Quiet View, set by Settings › Experience's Chat row; `null` (the default) draws each chat with
-   * its computer's (gx-chat-core `quiet_view.rs`).
+   * This phone's own Quiet View; `null` draws each chat with its computer's (gx-chat-core `quiet_view.rs`), as a phone
+   * that saved settings before 2026-12-27 without setting one still does.
    */
   chatQuietView: PhoneQuietView | null;
   /**
-   * What the Sessions list's rows show, set by Settings › Experience (desktop Card details: project icons, agent
-   * icon, last active time). On by default, today's rows.
+   * What the Sessions list's rows show, on Settings › Sessions (desktop Card details: project icons, agent icon,
+   * last active time). On by default.
    */
   sessionsShowProjectIcons: boolean;
   sessionsShowAgentIcons: boolean;
   sessionsShowLastActive: boolean;
-  /**
-   * The first-run Experience card was answered or skipped (src/screens/sessions-screen/ExperienceCard.tsx). An install
-   * that saved settings before the card existed counts as asked: existing users are not moved (Q3287).
-   */
-  experienceAsked: boolean;
   markedHandoversStyle: MarkedHandoversStyle;
   /** Show the marker emoji in coloured marked sections (desktop `markedHandoversEmoji`, off by default). */
   markedHandoversEmoji: boolean;
@@ -353,6 +350,10 @@ export type GhostexSettings = ThemeColourSettings & {
    * iPhone Duo; kept while folded, where the list always shows rows.
    */
   sessionListView: SessionListView;
+  /** Gx Air (beta), the much simpler look, can be switched to on this phone (Settings > General). Off by default. */
+  gxAirEnabled: boolean;
+  /** Which of the two shows while `gxAirEnabled`: Gx Air, or Gx Max. */
+  gxAirShown: boolean;
   // SSH connection (appended group).
   autoReconnect: boolean;
   keepAliveEnabled: boolean;
@@ -498,11 +499,12 @@ export function defaultSettings(): GhostexSettings {
     chatComposerTerminalButton: true,
     chatComposerContextRing: true,
     language: 'en',
-    chatQuietView: null,
+    // CDXC:Experience 2026-12-27 DECISION: the levels Chill, Regular and Advanced are gone, and a new phone gets what Advanced
+    // gave: Quiet View with the last reply's steps open and not calm. `sanitizeSettings` leaves a saved phone's as it is.
+    chatQuietView: { ...DEFAULT_QUIET_VIEW },
     sessionsShowProjectIcons: true,
     sessionsShowAgentIcons: true,
     sessionsShowLastActive: true,
-    experienceAsked: false,
     markedHandoversStyle: 'labels',
     markedHandoversEmoji: false,
     readAloudVoice: '',
@@ -516,6 +518,8 @@ export function defaultSettings(): GhostexSettings {
     tailscaleReminder: true,
     showHiddenFiles: false,
     sessionListView: 'list',
+    gxAirEnabled: false,
+    gxAirShown: false,
     autoReconnect: true,
     keepAliveEnabled: true,
     keepAliveIntervalSec: 30,
@@ -905,9 +909,6 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     sessionsShowProjectIcons: bool('sessionsShowProjectIcons', defaults.sessionsShowProjectIcons),
     sessionsShowAgentIcons: bool('sessionsShowAgentIcons', defaults.sessionsShowAgentIcons),
     sessionsShowLastActive: bool('sessionsShowLastActive', defaults.sessionsShowLastActive),
-    experienceAsked: Object.hasOwn(record, 'experienceAsked')
-      ? bool('experienceAsked', defaults.experienceAsked)
-      : Object.keys(record).length > 0,
     // The retired Simple mode off or Verbose Mode on opened chats in more detail, which is Detailed
     // now (desktop settings catalog `migrate_chat_view_default`).
     sessionChatDetailedView: bool(
@@ -944,6 +945,8 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     tailscaleReminder: bool('tailscaleReminder', defaults.tailscaleReminder),
     showHiddenFiles: bool('showHiddenFiles', defaults.showHiddenFiles),
     sessionListView: record.sessionListView === 'tiles' ? 'tiles' : defaults.sessionListView,
+    gxAirEnabled: bool('gxAirEnabled', defaults.gxAirEnabled),
+    gxAirShown: bool('gxAirShown', defaults.gxAirShown),
     autoReconnect: bool('autoReconnect', defaults.autoReconnect),
     keepAliveEnabled: bool('keepAliveEnabled', defaults.keepAliveEnabled),
     keepAliveIntervalSec,

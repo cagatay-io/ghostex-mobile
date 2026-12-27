@@ -32,6 +32,7 @@ import { matchesTagFilters } from '../../contract/sessionTagList';
 import { effectiveSessionTag } from '../../contract/sessionTags';
 import { visibleSessions, type GhostexMobileSummary } from '../../contract/mobileSummary';
 import { StateCardCopy } from '../../copy';
+import { listAnswers } from '../../inventory/listAnswers';
 import type { MachineInventory } from '../../inventory/store';
 import { machineDisplayLabel, machineName, type MachineRecord } from '../../machines/store';
 import { ACTIVE_SPACE_ID } from '../../spaces/activeProjects';
@@ -130,6 +131,33 @@ function tagFilterEmptyBlock(machineId: string, label: string | undefined): Draw
   );
 }
 
+function connectingBlock(machine: MachineRecord): DrawerBlock {
+  const copy = StateCardCopy.connecting;
+  return rowBlock(
+    machine.id,
+    stateCardItem('connecting', copy.title, copy.body(machineDisplayLabel(machine)), copy.actionHint),
+  );
+}
+
+function failureBlock(machine: MachineRecord, inventory: MachineInventory | undefined): DrawerBlock {
+  const copy = StateCardCopy.failure;
+  return rowBlock(
+    machine.id,
+    stateCardItem('failure', copy.title, inventory?.lastError ?? copy.fallbackBody, copy.actionHint),
+  );
+}
+
+/** What stands in for "No sessions yet" while `machines` have not answered (inventory/listAnswers.ts); null once they have. */
+function unansweredBlock(
+  selected: MachineRecord,
+  machines: readonly MachineRecord[],
+  inventoriesByMachineId: Record<string, MachineInventory>,
+): DrawerBlock | null {
+  const answers = listAnswers(machines, inventoriesByMachineId);
+  if (answers === 'loading') return connectingBlock(selected);
+  return answers === 'noneAnswered' ? failureBlock(selected, inventoriesByMachineId[selected.id]) : null;
+}
+
 function rowBlock(machineId: string, item: DrawerItem): DrawerBlock {
   return { kind: 'row', listKey: `${machineId}:${item.key}`, machineId, item };
 }
@@ -216,33 +244,8 @@ function machineBlocks(
   tagFilterLabel?: string,
   pickedShortNames?: DrawerListInput['pickedShortNames'],
 ): DrawerBlock[] {
-  const label = machineDisplayLabel(machine);
-  if (inventory === undefined || (inventory.summary === null && !inventory.hasLoaded)) {
-    return [
-      rowBlock(
-        machine.id,
-        stateCardItem(
-          'connecting',
-          StateCardCopy.connecting.title,
-          StateCardCopy.connecting.body(label),
-          StateCardCopy.connecting.actionHint,
-        ),
-      ),
-    ];
-  }
-  if (inventory.summary === null) {
-    return [
-      rowBlock(
-        machine.id,
-        stateCardItem(
-          'failure',
-          StateCardCopy.failure.title,
-          inventory.lastError ?? StateCardCopy.failure.fallbackBody,
-          StateCardCopy.failure.actionHint,
-        ),
-      ),
-    ];
-  }
+  if (inventory === undefined || (inventory.summary === null && !inventory.hasLoaded)) return [connectingBlock(machine)];
+  if (inventory.summary === null) return [failureBlock(machine, inventory)];
   const items = withoutSectionLabels(
     buildDrawerItems({
       machineId: machine.id,
@@ -271,6 +274,8 @@ function machineBlocks(
     }),
   );
   if (items.length === 0) {
+    const unknown = unansweredBlock(machine, [machine], { [machine.id]: inventory });
+    if (unknown !== null) return [unknown];
     if ((tagFilters?.length ?? 0) > 0) return [tagFilterEmptyBlock(machine.id, tagFilterLabel)];
     return [
       rowBlock(
@@ -354,6 +359,18 @@ export function hidesProjectsWithoutSessions(summary: GhostexMobileSummary | nul
 }
 
 /**
+ * The list without a No project section that holds no session.
+ *
+ * CDXC:Projects 2026-12-27 DECISION:
+ * User: "let's please not show "No Project" session if there's no sessions inside it". It comes with its first session and goes with its last one, whatever Hide projects without sessions says, as on the desktop (gx-core `is_empty_no_project`, sidebar_view/assemble.rs). New Chat in the New session sheet starts one. Supersedes Q5283 A (2026-11-27), under which it always showed.
+ */
+function withoutEmptyNoProject(blocks: DrawerBlock[]): DrawerBlock[] {
+  const isEmpty = (block: DrawerBlock): boolean =>
+    block.kind === 'project' && block.card.header.isNoProject === true && block.card.header.sessionCount === 0;
+  return blocks.some(isEmpty) ? blocks.filter((block) => !isEmpty(block)) : blocks;
+}
+
+/**
  * Hide projects without sessions: the list without project cards that draw no session, and how many it left out,
  * for the Show all projects row (`sidebar_view/assemble.rs` on desktop).
  *
@@ -369,13 +386,13 @@ export function hideProjectsWithoutSessions(
   hide: boolean,
   showAll: boolean,
 ): { blocks: DrawerBlock[]; emptyProjects: number } {
-  if (!hide) return { blocks, emptyProjects: 0 };
-  // Ghostex AI's row, and No project with its New Chat row (Q5283 A), stay without sessions.
-  const hasSessions = (card: ProjectCardBlock): boolean =>
-    card.header.isHome === true || card.header.isNoProject === true || card.header.sessionCount > 0;
+  const shown = withoutEmptyNoProject(blocks);
+  if (!hide) return { blocks: shown, emptyProjects: 0 };
+  // Ghostex AI's row stays without sessions.
+  const hasSessions = (card: ProjectCardBlock): boolean => card.header.isHome === true || card.header.sessionCount > 0;
   let emptyProjects = 0;
   const kept: DrawerBlock[] = [];
-  for (const block of blocks) {
+  for (const block of shown) {
     if (block.kind === 'project') {
       if (hasSessions(block.card)) kept.push(block);
       else emptyProjects += 1;
@@ -389,7 +406,7 @@ export function hideProjectsWithoutSessions(
       kept.push(block);
     }
   }
-  return { blocks: showAll ? blocks : kept, emptyProjects };
+  return { blocks: showAll ? shown : kept, emptyProjects };
 }
 
 /**
@@ -627,6 +644,8 @@ function mergedBlocks(input: DrawerListInput, selected: MachineRecord, merged: M
     }),
   );
   if (items.length === 0) {
+    const unknown = unansweredBlock(selected, input.machines, input.inventoriesByMachineId);
+    if (unknown !== null) return [unknown];
     if ((input.tagFilters?.length ?? 0) > 0) return [tagFilterEmptyBlock(selected.id, input.tagFilterLabel)];
     const copy = input.selectedSpaceId === ACTIVE_SPACE_ID ? StateCardCopy.activeProjectsEmpty : StateCardCopy.empty;
     return [rowBlock(selected.id, stateCardItem('empty', copy.title, copy.body, 'actionHint' in copy ? copy.actionHint : ''))];

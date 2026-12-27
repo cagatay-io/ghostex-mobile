@@ -20,6 +20,10 @@ export type InboxAnswer = {
   opensChat?: boolean;
   /** `primary` for the one that goes ahead (Allow). */
   tone?: string;
+  /** Queue it: it waits with the others in the queue at its chat's chat box. */
+  queues?: boolean;
+  /** Sign in again: the account and the thread whose computer keeps it (`accounts/relayedSignIn.ts`). */
+  signIn?: Readonly<Record<string, unknown>>;
   command: unknown;
 };
 
@@ -55,7 +59,11 @@ export type InboxItem = {
   finished: boolean;
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
+  /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
+  count: string;
   title: string;
+  /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
+  notice: string;
   /** The name of the chat it is in. */
   chat: string;
   /** "To-do from Checkout": what it is and who asks. */
@@ -73,6 +81,8 @@ export type InboxItem = {
   approval: ApprovalRequest | null;
   /** An agent has stopped until this is answered. */
   urgent: boolean;
+  /** Its agent went on without it (a step Autopilot held). */
+  nobodyWaits: boolean;
   /** A ping not marked read. */
   unread: boolean;
   /** An answer to a deleted chat that can be taken out of the list (`clearAll.ts`). */
@@ -91,6 +101,8 @@ export type InboxItem = {
   snooze: Record<string, unknown>[];
   /** Takes it out of the Inbox without an answer. */
   dismiss: { label: string; command: unknown } | null;
+  /** A link that is no Live page, for Catch up's Open; null from a computer whose Ghostex does not send it. */
+  link: { label: string; url: string } | null;
   /** The rows folded into it, by id; none from an older Ghostex. */
   copyIds: string[];
   /** Closes a question that was answered in the chat in the reader's own words. */
@@ -224,12 +236,15 @@ function itemOf(row: Fields): InboxItem {
           recommended: answer.recommended === true,
           opensChat: answer.opensChat === true,
           tone: text(answer.tone),
+          queues: answer.queues === true,
+          ...(typeof answer.signIn === 'object' && answer.signIn !== null ? { signIn: fields(answer.signIn) } : {}),
           command: answer.command,
         }))
       : null;
   const page = fields(row.page);
   const why = fields(row.why);
   const dismiss = fields(row.dismiss);
+  const link = fields(row.link);
   const reply = fields(row.reply);
   const secret = fields(row.secret);
   const pageMenu = fields(row.pageMenu);
@@ -240,7 +255,9 @@ function itemOf(row: Fields): InboxItem {
     kind: text(row.kind),
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
+    count: text(row.count),
     title: text(row.title),
+    notice: text(row.notice),
     chat: text(row.chat),
     from: text(row.from),
     at: typeof row.at === 'number' ? row.at : null,
@@ -255,6 +272,7 @@ function itemOf(row: Fields): InboxItem {
     answers,
     approval: text(approval.id).length > 0 ? (approval as ApprovalRequest) : null,
     urgent: row.urgent === true,
+    nobodyWaits: row.nobodyWaits === true,
     unread: row.unread === true,
     removable: row.removable === true,
     body: text(row.body),
@@ -268,6 +286,7 @@ function itemOf(row: Fields): InboxItem {
     })),
     snooze: list(row.snooze),
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
+    link: text(link.url).length > 0 ? { label: text(link.label), url: text(link.url) } : null,
     copyIds: Array.isArray(row.copyIds) ? row.copyIds.map(text) : [],
     markAnswered: row.markAnswered ?? null,
     menu: menuRows(Array.isArray(row.pageRows) ? row.pageRows : row.menu, row.kind === 'savedAnswer'),
@@ -359,6 +378,12 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 export const snoozedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
   `snoozed:${inboxItemKey(machineId, item)}`;
 
+/** A suggestion's Dismiss: it stands among its answers but sends its agent nothing. */
+export function suggestionDismiss({ kind, answers }: InboxItem): InboxAnswer | undefined {
+  if (kind !== 'suggestion') return undefined;
+  return answers?.find(({ command }) => (command as { type?: unknown } | null)?.type === 'markAllInboxRead');
+}
+
 /** Every item about this Live page. */
 export const pageKey = (pageId: string): string => `page:${pageId}`;
 
@@ -408,8 +433,7 @@ export const suggestionsIn = (inbox: InboxList): InboxEntry[] =>
   inbox.shown.flatMap((project) => project.suggestions.map((item) => ({ project, item })));
 
 /**
- * What the card above the Sessions screen's bottom bar goes through, in the main Catch up's order (`run.ts`): what an
- * agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
+ * What the line above the Sessions screen's bottom bar counts, in the main Catch up's order (`run.ts`): what an agent has stopped for, then project by project its pings before what waits for a review, each chat's own together,
  * and the suggestions last. What is finished is not in it: it has a Catch up of its own.
  */
 export function inboxInOrder(inbox: InboxList): InboxEntry[] {

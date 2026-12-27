@@ -19,6 +19,7 @@ import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import type { WorktreeTray as Tray } from '../../rust/document';
 import { CloudBoxCardView } from './BoxPicker';
 import { Glyph, type GlyphName } from './icons';
+import { WHERE_UNPICKED } from './draftWhere';
 import { menuRows, type MenuRow, type MenuSearch } from './MenuSheet';
 import { fitBar, type BarPart } from './trayLayout';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -135,7 +136,7 @@ export function WorktreeTray({
       prefix: null,
       label: where.label,
       muted: false,
-      full: `Where it runs: ${where.label}`,
+      full: where.label === WHERE_UNPICKED ? WHERE_UNPICKED : `Where it runs: ${where.label}`,
       onPress: () => openRows('Where it runs', menuRows(where.menu)),
     });
   }

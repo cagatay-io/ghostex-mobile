@@ -1,6 +1,7 @@
 /**
  * What a section of the Inbox does with all of its rows at once, beside Dismiss all for the pings (`dismissAll.ts`):
- * Clear all for what is finished, Approve all for what waits for a review, Dismiss all for the suggestions, and
+ * Clear all for what is finished, Approve all for what waits for a review, Queue all and Dismiss all for the
+ * suggestions (the user's words: `queue_all_action` in the main repo's packages/gx-chat-core/src/extras/suggestion_queue.rs), and
  * Remove for answers to chats that were deleted. Every one takes its rows away behind one Undo (`takeMany.ts`). Which
  * ones a place offers is `sectionActions`, so the whole Inbox, a project and a group read the same everywhere.
  */
@@ -13,8 +14,10 @@ import type { InboxEntry, InboxItem, InboxProject } from './list';
 import { keepChanging, markPingsRead } from './store';
 import { takeMany } from './takeMany';
 
-const entriesIn = (projects: readonly InboxProject[], of: (project: InboxProject) => readonly InboxItem[]): InboxEntry[] =>
-  projects.flatMap((project) => of(project).map((item) => ({ project, item })));
+const entriesIn = (
+  projects: readonly InboxProject[],
+  of: (project: InboxProject) => readonly InboxItem[],
+): InboxEntry[] => projects.flatMap((project) => of(project).map((item) => ({ project, item })));
 
 const finishedIn = (projects: readonly InboxProject[]): InboxEntry[] =>
   entriesIn(projects, (project) => project.finished.filter((item) => item.read !== null && !item.busy));
@@ -55,6 +58,20 @@ function approveAll(projects: readonly InboxProject[]): void {
   });
 }
 
+/** Its Queue it; null for one of a computer whose Ghostex is from before the queue. */
+const queueIt = (item: InboxItem): unknown => item.answers?.find((answer) => answer.queues === true)?.command ?? null;
+const queueable = (projects: readonly InboxProject[]): InboxEntry[] =>
+  suggested(projects).filter(({ item }) => queueIt(item) !== null);
+
+function queueSuggestions(projects: readonly InboxProject[]): void {
+  const going = queueable(projects);
+  takeMany(going, {
+    command: queueIt,
+    words: InboxCopy.suggestionsQueued(going.length),
+    failed: InboxCopy.suggestionsNotQueued,
+  });
+}
+
 function dismissSuggestions(projects: readonly InboxProject[]): void {
   const going = suggested(projects);
   takeMany(going, {
@@ -80,9 +97,16 @@ export function removeAnswers(going: readonly InboxEntry[]): void {
 
 /** The ⋯ of Suggestions, which are every project's. */
 export function suggestionActions(projects: readonly InboxProject[]): SectionAction[] {
-  if (suggested(projects).length === 0) return [];
-  const run = (): void => dismissSuggestions(projects);
-  return [{ key: 'dismiss-suggestions', label: InboxCopy.dismissSuggestions, icon: 'x', run }];
+  const actions: SectionAction[] = [];
+  if (queueable(projects).length > 0) {
+    const run = (): void => queueSuggestions(projects);
+    actions.push({ key: 'queue-suggestions', label: InboxCopy.queueSuggestions, icon: 'playlist-add', run });
+  }
+  if (suggested(projects).length > 0) {
+    const run = (): void => dismissSuggestions(projects);
+    actions.push({ key: 'dismiss-suggestions', label: InboxCopy.dismissSuggestions, icon: 'x', run });
+  }
+  return actions;
 }
 
 async function readAllPings(projects: readonly InboxProject[]): Promise<void> {

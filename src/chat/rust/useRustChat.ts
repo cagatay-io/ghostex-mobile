@@ -15,17 +15,21 @@
  * ```
  */
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
+import { useBroadcastMode } from '../../settingsSync/broadcastMode';
 import type { UserAction } from './actions';
 import type { ChatViewRequest } from './effects';
 import type { ChatMeasurement } from './events';
 import type { ChatCoreQuery } from './core-types';
-import { acquireRustChatHost, type RustChatHost, type RustChatState, type RustChatTarget } from './host';
+import { acquireRustChatHost, rustChatKey, type RustChatHost, type RustChatState, type RustChatTarget } from './host';
+import { readPaintedChat, type PaintedChat } from './paintedChat';
 
 export type RustChat = {
   /** Null while no target is set. */
   state: RustChatState | null;
+  /** The rows this chat last showed, until the core has its own (`paintedChat.ts`); null from then on. */
+  painted: PaintedChat | null;
   dispatch(action: UserAction): void;
   measure(measurement: ChatMeasurement): void;
   /** Pushes the session's display title into the core (see `RustChatHost.setTitle`). */
@@ -61,6 +65,16 @@ export type RustChat = {
 const noop = (): void => undefined;
 const noSubscription = (): (() => void) => noop;
 const emptySnapshot = (): null => null;
+/** What the core takes before it has read its store. */
+const AT_ONCE: ReadonlySet<UserAction['type']> = new Set(['retry', 'searchOpen', 'searchQuery', 'searchClose']);
+
+/** Whether the core has nothing to show yet: no rows, and it does not know that there are none. */
+function stillLoading(state: RustChatState | null): boolean {
+  if (state === null) return true;
+  if (state.status === 'failed' || state.items.length > 0) return false;
+  const { document } = state;
+  return document === null || (document.loadingStage ?? null) !== null || document.status == null;
+}
 
 export function useRustChat(target: RustChatTarget | null): RustChat {
   const machineId = target?.machine.id ?? '';
@@ -72,6 +86,13 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
   // The machine object changes identity on every store update; only the chat's identity matters.
   const latestTarget = useMemo(() => target, [machineId, projectId, sessionId, pageBox]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /*
+   * CDXC:SessionChat 2026-12-27 WHY: painted rows ask for their page previews and pictures as they appear, once each, but
+   * the core drops every action but `AT_ONCE` until it has read its store (`dispatch/actions.rs`), so those stayed blank
+   * until the app was started again. They wait here until the core has rows of its own.
+   */
+  const early = useRef<UserAction[]>([]);
+
   useEffect(() => {
     if (latestTarget === null) {
       setHost(null);
@@ -81,6 +102,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
     setHost(held.host);
     return () => {
       setHost(null);
+      early.current = [];
       held.release();
     };
   }, [latestTarget]);
@@ -89,7 +111,32 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
   const snapshot = useCallback(() => (host ? host.getState() : null), [host]);
   const state = useSyncExternalStore(host ? subscribe : noSubscription, host ? snapshot : emptySnapshot);
 
-  const dispatch = useCallback((action: UserAction) => host?.dispatch(action), [host]);
+  const kept = useMemo(
+    () =>
+      latestTarget === null || latestTarget.pageBox !== undefined
+        ? null
+        : readPaintedChat(latestTarget.machine.id, rustChatKey(latestTarget)),
+    [latestTarget],
+  );
+  // Once the core had something to show, its later loading is its own to draw.
+  const replaced = useRef<PaintedChat | null>(null);
+  if (kept !== null && !stillLoading(state)) replaced.current = kept;
+  const broadcast = useBroadcastMode();
+  const painted = kept !== null && replaced.current !== kept && !broadcast ? kept : null;
+
+  const waiting = painted !== null;
+  const now = useRef({ host, waiting });
+  now.current = { host, waiting };
+  useEffect(() => {
+    if (host !== null && !waiting) for (const action of early.current.splice(0)) host.dispatch(action);
+  }, [host, waiting]);
+  const dispatch = useCallback(
+    (action: UserAction) => {
+      if (now.current.waiting && !AT_ONCE.has(action.type)) early.current.push(action);
+      else now.current.host?.dispatch(action);
+    },
+    [host], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const measure = useCallback((measurement: ChatMeasurement) => host?.measure(measurement), [host]);
   const setTitle = useCallback((title: string | null) => host?.setTitle(title), [host]);
   const setShown = useCallback((shown: boolean) => host?.setShown(shown), [host]);
@@ -133,6 +180,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
   return useMemo<RustChat>(
     () => ({
       state,
+      painted,
       dispatch,
       measure,
       setTitle,
@@ -152,6 +200,7 @@ export function useRustChat(target: RustChatTarget | null): RustChat {
     [
       host,
       state,
+      painted,
       dispatch,
       measure,
       setTitle,

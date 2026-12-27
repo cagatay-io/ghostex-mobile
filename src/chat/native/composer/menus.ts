@@ -6,7 +6,7 @@
 
 import type { ChatDocument } from '../../rust/document';
 import { arr, isTrue, obj, str } from './json';
-import { rowsOf, type MenuRow } from './MenuSheet';
+import { GRID_COLUMNS, rowsOf, type MenuRow } from './MenuSheet';
 import { SWITCH_TO_NATIVE_INFO } from './switchInfo';
 import { sessionDetailsRingOf } from '../cards/SessionDetailsSheet';
 import {
@@ -40,7 +40,7 @@ export function overflowed(document: ChatDocument, id: string): boolean {
   return document.composerOverflow?.overflowed?.includes(id) === true || rowFolded(document, id);
 }
 
-/** A control Settings › Experience keeps in More actions instead of the row (gx-chat-core `composer/row.rs`). */
+/** A control Settings › Chat keeps in More actions instead of the row (gx-chat-core `composer/row.rs`). */
 export function rowFolded(document: ChatDocument, id: string): boolean {
   return document.composerRow?.folded?.includes(id) === true;
 }
@@ -314,10 +314,10 @@ export function sendMenuRows({
  *
  * CDXC:ContextMenus 2026-11-20 SEE-ALSO: packages/gx-core/src/sidebar_menu/layout.rs, where the user's decision (Q4292,
  * "Apply as shown") is recorded. This menu is the `phoneChat` spot of the one session menu (session-menu/layout.ts):
- * the tiles Rename, Files & Links and Side Chat, the chat's own rows, the rows every session menu shares
- * (Coordinator, Mark Thread Done, Copy, Tag As, from the long-press menu's builders for this chat's session), one More
- * submenu and Close. It supersedes layout A (2026-11-12, Q2723): the Agent ›, Project › and More › submenus are this one
- * More, and every row's name and icon are the layout's.
+ * two rows of tiles (Rename, Files & Links, Side Chat, Attach; Files, Changes, New Terminal, Find), the chat's own
+ * rows, the rows every session menu shares (Coordinator, Mark Thread Done, Copy, Tag As, from the long-press menu's
+ * builders for this chat's session), one More submenu and Close. It supersedes layout A (2026-11-12, Q2723): the Agent
+ * ›, Project › and More › submenus are this one More, and every row's name and icon are the layout's.
  */
 
 /** A submenu row whose value rows lack a glyph get the given one (the core's option values, a fork's branch). */
@@ -375,10 +375,40 @@ const CHAT_MENU_MAKE: SessionMenuMake<MenuRow> = {
   separator: () => ({ separator: true }),
   tiles: (tiles) => ({ tiles }),
   more: (label, icon, children) => ({ label, iconPath: iconPathOf(icon), children }),
-  // A group of More (Write, Files and code, Chat): a heading over a grid of tiles (MenuSheet `grid`).
+  // A group of More (Write, Chat): a heading over a grid of tiles (MenuSheet `grid`).
   group: (label, rows) => ({ group: label, grid: rows }),
   isSeparator: (row) => row.separator === true,
 };
+
+/**
+ * CDXC:ContextMenus 2026-12-23 WHY: of the chat's two rows of four tiles, one that lacks a tile (no Side Chat, no
+ * project) leaves its last places empty. Stretched, its tiles would stand out of line with the row beside it, and
+ * filled from the next row, Files would stand among the session's own tiles.
+ */
+const FOUR_TILE_MAKE: SessionMenuMake<MenuRow> = {
+  ...CHAT_MENU_MAKE,
+  tiles: (tiles) => ({ tiles, pad: GRID_COLUMNS - tiles.length }),
+};
+
+/**
+ * CDXC:ContextMenus 2026-12-23 WHY: beside a second pane and in the side bar the header's menu keeps Files, Changes and
+ * New Terminal, so Find would stand alone in a row of tiles with three empty places. It is then the last of the
+ * chat's own rows, and that row of tiles goes. `filled`: whether a place has a row right now.
+ */
+function withoutLoneSearch(layout: SessionMenuLayout, filled: (id: string) => boolean): SessionMenuLayout {
+  const search = 'searchConversation';
+  const nodes = layout.spots.phoneChat ?? [];
+  const lone = nodes.findIndex(
+    (node) => 'tiles' in node && node.tiles.includes(search) && !node.tiles.some((id) => id !== search && filled(id)),
+  );
+  if (lone < 0) return layout;
+  const rows = nodes.filter((_, index) => index !== lone);
+  const line = rows.findIndex((node) => 'separator' in node);
+  return {
+    ...layout,
+    spots: { ...layout.spots, phoneChat: [...rows.slice(0, line), { row: search }, ...rows.slice(line)] },
+  };
+}
 
 /** The places the chat fills from the long-press menu's builders, for its session (`MoreActionsInput.sessionRows`). */
 const SHARED_PLACES = new Set([
@@ -418,10 +448,14 @@ export function moreActionsRows({
   const actions = document.hostActions ?? [];
   const label = (id: string, alt = false): string => entryLabel(layout, id, alt);
   const icon = (id: string, alt = false): string => iconPathOf(entryIcon(layout, id, alt));
+  // A list from before the two rows of four tiles (an older core's, or the bundled copy) keeps Attach with the
+  // toolbar's rows and its one row of tiles at full width.
+  const attachTile = layout.spots.phoneChat?.some((node) => 'tiles' in node && node.tiles.includes('attach')) === true;
   /** A row under the layout's name and icon for `id`, red when the layout says so. */
   const layoutRow = (id: string, command: MenuRow, extra: MenuRow = {}, alt = false): MenuRow => ({
     label: label(id, alt),
     iconPath: icon(id, alt),
+    tileLabel: layout.entries[id]?.tileLabel,
     ...(entryDanger(layout, id) ? { destructive: true } : {}),
     ...extra,
     command,
@@ -474,11 +508,13 @@ export function moreActionsRows({
               ),
             ]
           : [];
+      case 'attach':
+        return available('attach') ? [layoutRow(id, { type: 'composerHost', action: 'attachPath' })] : [];
       case 'chatToolbar': {
         // The toolbar controls folded off the chat box, in their own words (`COMPOSER_CONTROLS`).
         const rows: MenuRow[] = [];
         // Attach has no button on the chat box (desktop `toolbar.rs`, CDXC:SessionChat 2026-12-22).
-        if (available('attach')) {
+        if (!attachTile && available('attach')) {
           rows.push({
             label: 'Attach a file or folder',
             iconPath: 'titlebar/paperclip.svg',
@@ -500,14 +536,15 @@ export function moreActionsRows({
           });
         }
         // Terminal View never folds for width on the phone's full chat box (`NativeComposer`), so it is a row only in a
-        // pane's, or where Settings › Experience keeps it off the row; a terminal problem shows under it, with Copy
+        // pane's, or where Settings › Chat keeps it off the row; a terminal problem shows under it, with Copy
         // Report (CDXC:Experience 2026-11-15 in gx-chat-core composer/row.rs).
         /*
          * CDXC:SessionChat 2026-12-26 DECISION:
          * User: "Please remove 'switch to terminal based [view]' here from the phone. I hate this. I don't like it."
          * A Native chat has no terminal row or button on the phone; the desktop keeps its own. A chat already
          * Terminal-based keeps Terminal View and Switch to Native, and the cards of a chat that can't go on keep their
-         * Terminal View button. Supersedes the More actions row of 2026-11-25 (`NativeChatScreen.tsx`).
+         * Terminal View button, unless their computer hides agents in the terminal (CDXC:Experience 2026-12-27 in
+         * src/sessions/agentsInTerminalSwitch.ts). Supersedes the More actions row of 2026-11-25 (`NativeChatScreen.tsx`).
          */
         if (document.nonCliMode !== true && (allFolded || rowFolded(document, 'terminal')) && available('terminal')) {
           const issue = terminalIssue(document);
@@ -638,6 +675,7 @@ export function moreActionsRows({
           : [];
       case 'files':
       case 'changes':
+      case 'beads':
       case 'newTerminal':
         return hostRow(id);
       case 'killSession':
@@ -660,7 +698,8 @@ export function moreActionsRows({
         return [];
     }
   };
-  return assembleSessionMenu(layout, 'phoneChat', fill, CHAT_MENU_MAKE);
+  const list = withoutLoneSearch(layout, (id) => fill(id).length > 0);
+  return assembleSessionMenu(list, 'phoneChat', fill, attachTile ? FOUR_TILE_MAKE : CHAT_MENU_MAKE);
 }
 
 /**
@@ -678,7 +717,7 @@ function chatOptionRows(document: ChatDocument, allFolded: boolean): MenuRow[] {
   const optionsFolded = allFolded
     ? (isTrue(labels, 'showOptions') && !merged) || contextRow
     : document.composerOverflow?.optionsOverflowed === true;
-  // Settings › Experience can keep the context ring off the row: then only its row is here.
+  // Settings › Chat can keep the context ring off the row: then only its row is here.
   const ringOff = document.composerRow?.hideContextRing === true;
   if (optionsFolded || ringOff) {
     if (contextRow) {

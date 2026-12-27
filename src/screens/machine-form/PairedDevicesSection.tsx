@@ -3,17 +3,21 @@
  * User (GitHub #495, Q1721): a new phone shows as Pending on the computer and on the phones already
  * paired, and revoking a device is one tap on any trusted device. Edit machine of an Easy Connect
  * computer lists what that computer has paired (`/api/pairedDevices` over the chat link, with this
- * phone's device token): phones waiting for approval with their three words and Deny, and paired
+ * phone's device token): phones waiting for approval with their PIN and Deny, and paired
  * devices with Remove, which takes away the device's SSH key, token and approver key at once.
  * Approve on a Pending row signs its approval request after Face ID / the fingerprint / the screen
  * lock (`security/approvals.ts`), so it is never a plain button an agent could press.
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { Text, View } from 'react-native';
 
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
+import PairingCode from '../../components/security/PairingCode';
+import { PairingCodeCopy } from '../../copy';
 import { EditMachineCopy } from '../../copy/machines';
+import { useAnswerGuard } from '../../chat/native/cards/AnswerGuard';
 import { chatMachineLink } from '../../chat/rust/machine-link';
 import type { ApprovalRequest } from '../../security/approvalPayload';
 import { approveRequest } from '../../security/approvals';
@@ -30,7 +34,14 @@ const RPC_TIMEOUT_MS = 15_000;
 /** Removing can wait on a Windows administrator prompt on the computer. */
 const REMOVE_TIMEOUT_MS = 180_000;
 
-type ListedDevice = { id: string; name: string; legacy: boolean; outEverywhere: boolean; overSsh: boolean };
+type ListedDevice = {
+  id: string;
+  name: string;
+  legacy: boolean;
+  outEverywhere: boolean;
+  /** It signs in with an SSH login of its own, here or on another of the computers, which stays when it is out. */
+  ownSsh: boolean;
+};
 type PendingDevice = { id: string; name: string; pin?: string; words: string[]; approvalId: string; phone: boolean };
 /** A phone that was removed, and the computers it can still use. `sure`: the computer said so itself. */
 type StillOpen = { phone: string; at: { name: string; why: string; sure: boolean }[] };
@@ -50,7 +61,7 @@ export function readPairedDevicesList(result: unknown): PairedDevicesList | null
             name: device.name,
             legacy: device.status === 'legacy',
             outEverywhere: device.outEverywhere === true,
-            overSsh: device.overSsh === true,
+            ownSsh: device.overSsh === true || device.keepsOwnSsh === true,
           },
         ]
       : [],
@@ -95,6 +106,41 @@ function stillOpenLine({ phone, at }: StillOpen): string | null {
   const [sure, maybe] = [named(true), named(false)];
   if (sure === '') return maybe === '' ? null : copy.maybeOpen(phone, maybe);
   return maybe === '' ? copy.stillOpen(phone, sure) : `${copy.stillOpen(phone, sure)} ${copy.maybeAlso(maybe)}`;
+}
+
+/** Approve and Deny of one waiting device. A device that asks again, with another PIN or other words, is another request. */
+function PendingAnswers({
+  device,
+  locked,
+  onApprove,
+  onDeny,
+}: {
+  device: PendingDevice;
+  locked: boolean;
+  onApprove: () => void;
+  onDeny: () => void;
+}) {
+  const copy = EditMachineCopy.pairedDevices;
+  const approvable = hasApproverKey() && device.approvalId.length > 0;
+  const guard = useAnswerGuard(
+    JSON.stringify([device.id, device.approvalId, device.pin, device.words]),
+    approvable ? [copy.approve, copy.deny] : [copy.deny],
+    useIsFocused(),
+  );
+  return (
+    <>
+      {approvable ? (
+        <SetupButton
+          key="approve"
+          small
+          label={copy.approve}
+          disabled={locked}
+          onPress={guard.press(onApprove)}
+        />
+      ) : null}
+      <SetupButton key="deny" small label={copy.deny} disabled={locked} onPress={guard.press(onDeny)} />
+    </>
+  );
 }
 
 export default function PairedDevicesSection({ machine, reachable }: { machine: MachineRecord; reachable: boolean }) {
@@ -174,7 +220,7 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
     if (device.outEverywhere) {
       confirm.disarm();
       const detail = self ? copy.removeSelfFromAllDetail : copy.removeFromAllDetail;
-      const all = device.overSsh ? `${detail} ${copy.ownSshStays}` : detail;
+      const all = device.ownSsh ? `${detail} ${copy.ownSshStays}` : detail;
       showAlert(copy.removeFromAllTitle(shown), all, [
         { text: copy.cancel, style: 'cancel' },
         { text: copy.remove, style: 'destructive', onPress: () => void remove(device.id) },
@@ -206,29 +252,20 @@ export default function PairedDevicesSection({ machine, reachable }: { machine: 
                 <Text style={formStyles.rowLabel}>
                   {copy.waiting(shownName, device.phone, machineDisplayLabel(machine))}
                 </Text>
-                <Text style={formStyles.rowLabel}>
-                  {device.pin !== undefined
-                    ? `PIN: ${broadcastMode ? MASK_SHORT_DOTS : device.pin}`
-                    : broadcastMode
-                      ? `${MASK_SHORT_DOTS} · ${MASK_SHORT_DOTS} · ${MASK_SHORT_DOTS}`
-                      : device.words.join(' · ')}
-                </Text>
+                <PairingCode pin={device.pin} words={device.words} size="small" />
                 <Text style={formStyles.rowDetail}>
                   {device.pin !== undefined
                     ? copy.waitingPinDetail(shownName, device.phone)
-                    : copy.waitingDetail(shownName, device.phone)}
+                    : `${copy.waitingDetail(shownName, device.phone)} ${PairingCodeCopy.older}`}
                 </Text>
               </View>
               <View style={{ gap: 6 }}>
-                {hasApproverKey() && device.approvalId ? (
-                  <SetupButton
-                    small
-                    label={copy.approve}
-                    disabled={busy !== null}
-                    onPress={() => void approve(device)}
-                  />
-                ) : null}
-                <SetupButton small label={copy.deny} disabled={busy !== null} onPress={() => void remove(device.id)} />
+                <PendingAnswers
+                  device={device}
+                  locked={busy !== null}
+                  onApprove={() => void approve(device)}
+                  onDeny={() => void remove(device.id)}
+                />
               </View>
             </View>
           );

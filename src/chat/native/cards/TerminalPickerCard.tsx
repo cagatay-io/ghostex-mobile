@@ -18,6 +18,7 @@ import { arr, asJson, obj, str } from './json';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { CARD_TEXT_SIZE, CardHeader, ChatButton, StatusCard, useCardText, useWellStyle } from './primitives';
 import type { CardHostAction } from './types';
+import { terminalOffered } from './terminalOffered';
 
 /** How long the field trusts its own typing over the agent's repaint (`TYPING_GRACE` on desktop). */
 const TYPING_GRACE_MS = 1500;
@@ -190,7 +191,7 @@ export function PassthroughCard({
   ).map(([key, label]) => (
     <ChatButton key={key} label={label} onPress={() => dispatch({ type: 'answer', answer: asJson(keys?.[key]) })} />
   ));
-  if (onHostAction) {
+  if (onHostAction && terminalOffered(document)) {
     actions.push(
       <ChatButton
         key="terminal"

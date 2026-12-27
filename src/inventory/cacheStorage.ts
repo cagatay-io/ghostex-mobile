@@ -16,6 +16,7 @@ import {
   decodeCachedSummary,
   encodeCachedSummary,
   INVENTORY_CACHE_MAX_AGE_MS,
+  MAX_SLIM_SUMMARY_BYTES,
   type CachedMachineSummary,
 } from './slimSummary';
 
@@ -25,6 +26,9 @@ const CACHE_MAX_ENTRIES = 16;
 const WRITE_DEBOUNCE_MS = 1_500;
 /** Minimum spacing between writes for the same machine after the first live save. */
 const WRITE_MIN_INTERVAL_MS = 5_000;
+/** A big list is written less often while the app is open; leaving the app writes what waits (`flushCachedInventories`). */
+const BIG_LIST_CHARS = 512 * 1024;
+const BIG_LIST_MIN_INTERVAL_MS = 30_000;
 
 type PendingWrite = {
   timer: ReturnType<typeof setTimeout> | null;
@@ -33,7 +37,7 @@ type PendingWrite = {
 };
 
 const pendingWrites = new Map<string, PendingWrite>();
-const lastWritten = new Map<string, { fingerprint: string; at: number }>();
+const lastWritten = new Map<string, { fingerprint: string; at: number; chars: number }>();
 const writeGen = new Map<string, number>();
 const inFlightWrites = new Map<string, Promise<void>>();
 
@@ -69,39 +73,34 @@ function shouldCacheMachine(machineId: string): boolean {
   return machineId.length > 0 && !isDemoMachineId(machineId) && !isCloudBoxMachineId(machineId);
 }
 
-/** Reads every valid, non-expired cached machine summary in parallel. Never throws. */
-export async function readAllCachedInventories(nowMs = Date.now()): Promise<CachedMachineSummary[]> {
+/**
+ * Reads every valid, non-expired cached machine summary, at once rather than as a promise. Never throws.
+ *
+ * CDXC:Sidebar 2026-12-26 WHY: read as promises, the lists came back only when the script had a free moment, and a busy
+ * phone drew its first frame without them. Read here, before the first drawing, they are always in it; 3,000 sessions
+ * take a few hundredths of a second.
+ */
+export function readAllCachedInventories(nowMs = Date.now()): CachedMachineSummary[] {
+  const found: CachedMachineSummary[] = [];
   try {
     const directory = new Directory(Paths.document, CACHE_DIR_NAME);
-    if (!directory.exists) return [];
-    const files = directory
-      .list()
-      .filter((entry): entry is File => entry instanceof File && entry.name.endsWith('.json'));
-    if (files.length === 0) return [];
-    const results = await Promise.all(
-      files.map(async (file): Promise<CachedMachineSummary | null> => {
-        try {
-          const modified = file.modificationTime;
-          if (typeof modified === 'number' && modified > 0 && nowMs - modified > INVENTORY_CACHE_MAX_AGE_MS) {
-            file.delete();
-            return null;
-          }
-          const raw = await file.text();
-          const decoded = decodeCachedSummary(raw, nowMs);
-          if (decoded === null) {
-            file.delete();
-            return null;
-          }
-          return decoded;
-        } catch {
-          return null;
-        }
-      }),
-    );
-    return results.filter((entry): entry is CachedMachineSummary => entry !== null);
+    if (!directory.exists) return found;
+    for (const file of directory.list()) {
+      if (!(file instanceof File) || !file.name.endsWith('.json')) continue;
+      try {
+        const modified = file.modificationTime;
+        const expired = typeof modified === 'number' && modified > 0 && nowMs - modified > INVENTORY_CACHE_MAX_AGE_MS;
+        const decoded = expired ? null : decodeCachedSummary(file.textSync(), nowMs);
+        if (decoded === null) file.delete();
+        else found.push(decoded);
+      } catch {
+        // One unreadable file leaves the others.
+      }
+    }
   } catch {
-    return [];
+    // No folder to read: the lists come from the computers.
   }
+  return found;
 }
 
 /** Schedules a debounced/throttled write of one machine's slim summary to disk. Never throws. */
@@ -126,7 +125,10 @@ export function schedulePersistCachedInventory(
   const delay =
     previous === undefined
       ? 250
-      : Math.max(WRITE_DEBOUNCE_MS, WRITE_MIN_INTERVAL_MS - (now - previous.at));
+      : Math.max(
+          WRITE_DEBOUNCE_MS,
+          (previous.chars > BIG_LIST_CHARS ? BIG_LIST_MIN_INTERVAL_MS : WRITE_MIN_INTERVAL_MS) - (now - previous.at),
+        );
 
   const entry: PendingWrite = { timer: null, summary, fingerprint };
   entry.timer = setTimeout(() => {
@@ -136,6 +138,15 @@ export function schedulePersistCachedInventory(
     void writeCachedInventoryNow(machineId, entry.summary, entry.fingerprint);
   }, delay);
   pendingWrites.set(machineId, entry);
+}
+
+/** Writes every list still waiting for its turn: the app goes to the background and may not come back. Never throws. */
+export function flushCachedInventories(): void {
+  for (const [machineId, entry] of [...pendingWrites.entries()]) {
+    if (entry.timer !== null) clearTimeout(entry.timer);
+    pendingWrites.delete(machineId);
+    void writeCachedInventoryNow(machineId, entry.summary, entry.fingerprint);
+  }
 }
 
 function writeCachedInventoryNow(
@@ -157,6 +168,8 @@ function writeCachedInventoryNow(
         const file = new File(directory, cacheFileName(machineId));
         if (encoded === null) {
           if (file.exists) file.delete();
+          // Too long to keep: packed again no more often than the longest that is kept.
+          lastWritten.set(machineId, { fingerprint, at: now, chars: MAX_SLIM_SUMMARY_BYTES });
           return;
         }
         if ((writeGen.get(machineId) ?? 0) !== gen) return;
@@ -171,7 +184,7 @@ function writeCachedInventoryNow(
           }
           return;
         }
-        lastWritten.set(machineId, { fingerprint, at: now });
+        lastWritten.set(machineId, { fingerprint, at: now, chars: encoded.length });
         pruneCacheFiles(directory, now);
       } catch {
         // Disk cache is best-effort; never fail an inventory refresh.

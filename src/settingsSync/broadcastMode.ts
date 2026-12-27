@@ -35,6 +35,12 @@ export const SCREENSHOT_MODE_AUTO_SYNC_KEY = 'always/setting/screenshotModeAuto'
  */
 const BROADCAST_AUTO_ON_SYNC_KEY = 'always/setting/broadcastAutoOn';
 
+/**
+ * Agents hide private things in pictures, off unless it was turned on. The computers' own setting
+ * (server/src/agents/picture_rule.rs, CDXC:ScreenshotMode 2026-12-27 DECISION).
+ */
+const PICTURES_SYNC_KEY = 'always/setting/agentsHideInPictures';
+
 const PHONE_CAPTURE_PREFIX = 'phoneCapture:';
 const FIRST_NOTICE_KEY = 'broadcastMode.firstNoticeShown.v1';
 
@@ -54,6 +60,11 @@ export function useBroadcastModeAuto(): string {
 /** Whether Broadcast mode may turn itself on. */
 export function useBroadcastAutoOn(): boolean {
   return useSyncedEntriesStore((state) => state.values[BROADCAST_AUTO_ON_SYNC_KEY] !== false);
+}
+
+/** Whether agents hide private things in the pictures they show. */
+export function useAgentsHideInPictures(): boolean {
+  return useSyncedEntriesStore((state) => state.values[PICTURES_SYNC_KEY] === true);
 }
 
 /** Non-hook snapshot of whether Broadcast mode is currently active. */
@@ -123,6 +134,11 @@ export async function setBroadcastModeByHand(enabled: boolean): Promise<void> {
 /** Turn on Broadcast mode automatically (its Settings switch). */
 export async function setBroadcastAutoOn(enabled: boolean): Promise<void> {
   await editSyncedEntries([[BROADCAST_AUTO_ON_SYNC_KEY, enabled]]);
+}
+
+/** Agents hide private things in pictures (its Settings switch). */
+export async function setAgentsHideInPictures(enabled: boolean): Promise<void> {
+  await editSyncedEntries([[PICTURES_SYNC_KEY, enabled]]);
 }
 
 /** Turns Broadcast mode off and stops it turning on by itself, in one edit. */

@@ -20,6 +20,7 @@ import { ToneButton, ToneCard, ToneDismiss } from './ToneCard';
 import { MONO_FONT, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { CARD_LINE_HEIGHT, CARD_TEXT_SIZE, ChatButton, StatusCard, useCardText } from './primitives';
 import type { CardHostAction } from './types';
+import { terminalOffered } from './terminalOffered';
 
 const NOT_READY_HEADLINE = 'Not sent. Your message is back in the chat box.';
 
@@ -109,7 +110,9 @@ export function ComposerNotReadyCard({
       );
     }
     // An answer only the terminal can take (gxserver's `ANSWER_IN_TERMINAL`) offers the way there, as desktop does.
-    if (document.operationErrorCode !== 'answerInTerminal' || !onHostAction) return <ErrorCard card={card} />;
+    if (document.operationErrorCode !== 'answerInTerminal' || !onHostAction || !terminalOffered(document)) {
+      return <ErrorCard card={card} />;
+    }
     return (
       <ErrorCard
         card={card}
@@ -118,7 +121,8 @@ export function ComposerNotReadyCard({
     );
   }
   const notice = document.terminalTail?.notice;
-  const open = notice?.open === true;
+  const offersTerminal = terminalOffered(document);
+  const open = offersTerminal && notice?.open === true;
   const reason = document.operationError ?? '';
   const body = [
     reason.length > 0 && reason !== NOT_READY_HEADLINE ? (
@@ -145,17 +149,21 @@ export function ComposerNotReadyCard({
     ) : null,
   ];
   const actions = [
-    <ChatButton
-      key="toggle"
-      icon={open ? 'chevron-down' : 'chevron-right'}
-      label={open ? 'Hide terminal' : 'Show terminal'}
-      onPress={() => chat.dispatch({ type: 'terminalTailToggle' })}
-    />,
-    onHostAction ? (
+    offersTerminal ? (
+      <ChatButton
+        key="toggle"
+        icon={open ? 'chevron-down' : 'chevron-right'}
+        label={open ? 'Hide terminal' : 'Show terminal'}
+        onPress={() => chat.dispatch({ type: 'terminalTailToggle' })}
+      />
+    ) : null,
+    onHostAction && offersTerminal ? (
       <ChatButton key="terminal" icon="terminal-2" label="Terminal View" onPress={() => onHostAction('terminalView')} />
     ) : null,
     // Copy Report (gx-chat-core `extras/report.rs`).
-    <ChatButton key="report" icon="copy" label="Copy Report" onPress={() => chat.dispatch({ type: 'copyReport' })} />,
+    offersTerminal ? (
+      <ChatButton key="report" icon="copy" label="Copy Report" onPress={() => chat.dispatch({ type: 'copyReport' })} />
+    ) : null,
   ];
   const header = (
     <View style={styles.header}>

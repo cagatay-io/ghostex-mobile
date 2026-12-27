@@ -14,7 +14,7 @@ import { AppSwitch } from '../../components/common/AppSwitch';
 import { SwitchRow } from '../../components/common/SwitchRow';
 import { SetupButton } from '../../components/onboarding/SetupPrimitives';
 import { MeshCopy, meshRefusal, PhoneOnAllCopy } from '../../copy/mesh';
-import { askForAll, checkGroup, useGroupComputers } from '../../machines/groupComputers';
+import { dropLostAsk, askForAll, checkGroup, useGroupComputers } from '../../machines/groupComputers';
 import type { MachineRecord } from '../../machines/store';
 import {
   askMeshChange,
@@ -95,7 +95,7 @@ export default function MeshPage({ machine }: { machine: MachineRecord }) {
     const mine = turn.current;
     void checkGroup(machine);
     try {
-      const next = await readMesh(machine);
+      const next = await dropLostAsk(machine, await readMesh(machine));
       if (mine !== turn.current) return;
       setView(next);
       setUnread(false);

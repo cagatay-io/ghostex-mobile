@@ -1,7 +1,7 @@
 /**
  * The Inbox's Pings header (gx-chat-core `extras::inbox_pings`, the dock's `pings`): "Pings" over
  * the asks at the top of the open Inbox, drawn as the Statuses header is. A tap folds or unfolds
- * the pings (the core keeps the fold); its ⋯ and a long press open a sheet that
+ * the pings (the core keeps the fold); its clock is Snooze all, and its ⋯ and a long press open a sheet that
  * has Snooze all (the dock's snooze lengths), Mark all as read and Dismiss all. The phone only lays out what the
  * core gives; an older core sends no `pings` and the rows sit under the Inbox bar as before.
  *
@@ -14,11 +14,13 @@ import { Pressable, Text, View } from 'react-native';
 
 import { CountBadge } from '../../../components/common/CountBadge';
 import { DotsGlyph } from '../../../components/sessions/icons';
+import { InboxCopy } from '../../../copy';
 
 import type { ChatDocument } from '../../rust/document';
 import { FoldChevron } from '../transcript/foldChevron';
 import { animateNextFold } from '../transcript/foldMotion';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
+import { MenuSheet } from '../composer/MenuSheet';
 import { Sheet } from '../composer/Sheet';
 import { Glyph } from './icons';
 import { ASKS_GROUP_NAME } from './inboxLabels';
@@ -60,10 +62,7 @@ export function PingsHeader({
   const dismissAllCommand = obj(dismissAll?.command);
   const [menu, setMenu] = useState(false);
   const rows: WorkMenuRow[] = [];
-  const choices = arr(snoozeAll?.choices)
-    .map(obj)
-    .filter((choice): choice is JsonRecord => choice !== null);
-  if (choices.length) rows.push({ label: str(snoozeAll, 'label') || 'Snooze all', icon: 'moon', snooze: choices });
+  rows.push(...snoozeAllRow(snoozeAll));
   if (markAllCommand) {
     rows.push({ label: str(markAll, 'label') || MARK_ALL_READ_LABEL, icon: 'checks', command: markAllCommand, hint: str(markAll, 'hint') });
   }
@@ -99,7 +98,8 @@ export function PingsHeader({
           ) : null}
         </View>
         <DockHeaderEnd open={open}>
-          {rows.length > 0 ? <HeaderMore label={label} testID="inbox-pings-more" onPress={() => setMenu(true)} /> : null}
+          <HeaderSnooze all={snoozeAll} testID="inbox-pings-snooze" dispatch={dispatch} />
+          {rows.length > 0 ? <HeaderMore label={label} testID="inbox-pings-more" beside={snoozeAll !== null} onPress={() => setMenu(true)} /> : null}
         </DockHeaderEnd>
       </Pressable>
       {rows.length > 0 ? (
@@ -109,8 +109,70 @@ export function PingsHeader({
   );
 }
 
+const snoozeChoices = (all: JsonRecord | null): JsonRecord[] =>
+  arr(all?.choices)
+    .map(obj)
+    .filter((choice): choice is JsonRecord => choice !== null);
+
+/** Snooze all as a row of a section's ⋯, from the core's `snoozeAll`; none with nothing to snooze. */
+export function snoozeAllRow(all: JsonRecord | null): WorkMenuRow[] {
+  const snooze = snoozeChoices(all);
+  return snooze.length > 0 ? [{ label: str(all, 'label') || InboxCopy.snoozeAll, icon: 'moon', snooze }] : [];
+}
+
+/**
+ * Snooze all on a section's header, folded or not: a clock that opens the lengths. The user's decision is in the main
+ * repo's packages/gx-chat-core/src/extras/inbox_snooze_all.rs.
+ */
+export function HeaderSnooze({
+  all,
+  testID,
+  dispatch,
+}: {
+  all: JsonRecord | null;
+  testID: string;
+  dispatch: (action: never) => void;
+}) {
+  const P = useTranscriptTheme();
+  const styles = useStyles();
+  const [open, setOpen] = useState(false);
+  const choices = snoozeChoices(all);
+  if (choices.length === 0) return null;
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={str(all, 'label') || InboxCopy.snoozeAll}
+        testID={testID}
+        hitSlop={{ top: 9, bottom: 9, left: 14, right: 2 }}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.endBox, styles.more, pressed && { backgroundColor: P.neutralFillPressed }]}
+      >
+        <Glyph name="clock" size={16} color={P.cardMuted} />
+      </Pressable>
+      <MenuSheet
+        title={str(all, 'heading')}
+        rows={open ? choices : null}
+        onClose={() => setOpen(false)}
+        onCommand={(command) => dispatch(command as never)}
+      />
+    </>
+  );
+}
+
 /** The ⋯ of a section's header, which opens its `HeaderMenu`. */
-export function HeaderMore({ label, testID, onPress }: { label: string; testID: string; onPress: () => void }) {
+export function HeaderMore({
+  label,
+  testID,
+  beside = false,
+  onPress,
+}: {
+  label: string;
+  testID: string;
+  /** The clock of Snooze all stands right before it, so its touch does not reach over there. */
+  beside?: boolean;
+  onPress: () => void;
+}) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   return (
@@ -118,7 +180,7 @@ export function HeaderMore({ label, testID, onPress }: { label: string; testID: 
       accessibilityRole="button"
       accessibilityLabel={`More for ${label}`}
       testID={testID}
-      hitSlop={{ top: 9, bottom: 9, left: 14, right: 2 }}
+      hitSlop={{ top: 9, bottom: 9, left: beside ? 1 : 14, right: 2 }}
       onPress={onPress}
       style={({ pressed }) => [styles.endBox, styles.more, pressed && { backgroundColor: P.neutralFillPressed }]}
     >

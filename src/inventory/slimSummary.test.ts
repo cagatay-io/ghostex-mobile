@@ -1,7 +1,7 @@
 /** Run with `bun test src/inventory/slimSummary.test.ts`: the list the phone saved before an update still opens after it. */
 
 import { isChosenIcon, NO_PROJECT_ICON } from '../contract/mobileSummary';
-import { decodeCachedSummary, INVENTORY_CACHE_VERSION } from './slimSummary';
+import { decodeCachedSummary } from './slimSummary';
 
 declare const test: (name: string, body: () => void) => void;
 declare const expect: (value: unknown) => { toBe(value: unknown): void; toEqual(value: unknown): void };
@@ -11,7 +11,7 @@ const NOW = Date.parse('2026-12-25T12:00:00.000Z');
 test('a list saved by an app version without the newer icon fields has them all when read', () => {
   // The icon as 14.2.0 saves it, and one from before icons had a glyph.
   const saved = JSON.stringify({
-    v: INVENTORY_CACHE_VERSION,
+    v: 1,
     machineId: 'studio',
     savedAt: NOW - 60_000,
     summary: {

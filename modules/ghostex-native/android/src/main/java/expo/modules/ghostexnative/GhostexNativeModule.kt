@@ -326,6 +326,23 @@ class GhostexNativeModule : Module() {
       }
     }
 
+    // One more port of the computer on the tunnel the forward above (or a connect) makes: `OpenPort` in bridge.go.
+    AsyncFunction("openTailcatPort") { machineId: String, remotePort: Int, promise: Promise ->
+      backgroundExecutor.execute {
+        try {
+          promise.resolve(mapOf("localPort" to Tailcatbridge.openPort(machineId, remotePort.toLong()).toInt()))
+        } catch (error: Exception) {
+          promise.reject(
+            GhostexException(
+              GhostexErrorCode.UNREACHABLE,
+              "Could not reach the computer through Easy Connect. (${error.message ?: error.javaClass.simpleName})",
+              error
+            )
+          )
+        }
+      }
+    }
+
     // GitHub #495: the approver key (GhostexApproverKey.kt).
     AsyncFunction("approverKeyPublic") { promise: Promise ->
       backgroundExecutor.execute {
@@ -1033,7 +1050,8 @@ class GhostexNativeModule : Module() {
         toneGenerator?.release()
         toneGenerator = null
       }
-      val toClose = connections.values.toList()
+      // Not `toList()`, which can throw when the only entry goes meanwhile (GhostexPortForward.close).
+      val toClose = ArrayList(connections.values)
       connections.clear()
       Thread({
         for (connection in toClose) connection.closeQuietly()

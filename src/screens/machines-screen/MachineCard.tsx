@@ -330,7 +330,7 @@ const createStyles = (appearance: Appearance) => StyleSheet.create({
     fontWeight: '600',
   },
   action: {
-    width: SWIPE_REVEAL_WIDTH / 2,
+    width: SWIPE_REVEAL_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,

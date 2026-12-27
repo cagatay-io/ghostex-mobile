@@ -24,6 +24,9 @@ export function openAgentPage(machineId: string, page: string | undefined): bool
     case 'media':
       navigationRef.navigate('MediaGen', { machineId });
       return true;
+    case 'achievements':
+      navigationRef.navigate('Achievements', { machineId });
+      return true;
     case 'devices':
       navigationRef.navigate('Machines');
       return true;

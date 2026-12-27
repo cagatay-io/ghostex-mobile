@@ -37,6 +37,7 @@ import { DOCK_HEADER_PAD_R, DockHeaderEnd } from './InboxPings';
 import { InboxRowIcon, inboxRow } from './InboxRow';
 import { animateNextFold } from '../transcript/foldMotion';
 import { Markdown } from '../transcript/markdown/Markdown';
+import { ReplyChip } from '../transcript/ReplyChip';
 import { strengthenedText } from '../transcript/textStrength';
 import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
@@ -286,9 +287,6 @@ function ReadingSheet({
   const message = obj(value?.message);
   const body = str(message, 'text');
   const pageChange = obj(message?.pageChange);
-  const pageChangeLabel = str(pageChange, 'label') || str(pageChange, 'title');
-  const pageChangeUrl = str(obj(pageChange?.page), 'url');
-  const pageChangeId = str(pageChange, 'pageId');
   const close = obj(value?.close);
   const mention = obj(value?.mention);
   // `mention` is a key the chat core keeps real (contract: link addresses), so its label is masked here.
@@ -328,29 +326,7 @@ function ReadingSheet({
       {value !== null ? (
         <TranscriptEnvProvider value={env}>
           <ScrollView style={styles.readingScroll} contentContainerStyle={styles.readingBody}>
-            {pageChangeLabel.length > 0 ? (
-              <Pressable
-                accessibilityRole={pageChangeUrl.length > 0 || pageChangeId.length > 0 ? 'button' : undefined}
-                accessibilityLabel={pageChangeLabel}
-                disabled={pageChangeUrl.length === 0 && pageChangeId.length === 0}
-                onPress={() => {
-                  if (pageChangeUrl.length > 0) {
-                    closeThen(() => dispatch({ type: 'openMarkdownLink', href: pageChangeUrl, external: false }));
-                  } else if (pageChangeId.length > 0) {
-                    closeThen(() => dispatch({ type: 'openResource', id: pageChangeId }));
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.pageChangeChip,
-                  { backgroundColor: theme.ink(pressed ? 0.12 : theme.light ? 0.05 : 0.08) },
-                ]}
-              >
-                <Glyph name="file" size={12} color={theme.muted} />
-                <Text numberOfLines={1} style={[styles.pageChangeText, { color: theme.muted }]}>
-                  {pageChangeLabel}
-                </Text>
-              </Pressable>
-            ) : null}
+            {pageChange !== null ? <ReplyChip change={pageChange} run={closeThen} /> : null}
             {message !== null && body.length > 0 ? (
               <View accessibilityLabel={`your message: ${body.slice(0, 2000)}`}>
                 <Markdown
@@ -456,17 +432,6 @@ const useStyles = themedStyles((P) => ({
   buttons: { paddingLeft: LEAD, flexDirection: 'row', gap: 6, paddingTop: 4 },
   readingScroll: { flexGrow: 0 },
   readingBody: { paddingHorizontal: 16, paddingBottom: 12, gap: 6 },
-  pageChangeChip: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  pageChangeText: { fontSize: 12, lineHeight: 16, flexShrink: 1 },
   readingFoot: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
