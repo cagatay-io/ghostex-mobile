@@ -14,6 +14,7 @@ import { BADGES } from '../achievements/badges.generated';
 import { badgeGroups, isFull, readBadges, type Badge, type BadgesAnswer } from '../achievements/client';
 import BottomSheet from '../components/common/BottomSheet';
 import { AchievementsCopy as Copy } from '../copy/achievements';
+import { coreText } from '../i18n/coreText';
 import { useMachinesStore } from '../machines/store';
 import type { RootStackParamList } from '../navigation/types';
 import { useAppearance, type Appearance } from '../theme/useAppearance';
@@ -26,7 +27,11 @@ function BadgePicture({ badge, size }: { badge: Badge; size: number }) {
   const id = isHidden(badge) ? 'secret' : badge.id;
   const xml = BADGES[badge.earnedAt === null ? `${id}-locked` : id];
   // A badge newer than this phone's drawings keeps its place.
-  return xml === undefined ? <View style={{ width: size, height: size }} /> : <SvgXml xml={xml} width={size} height={size} />;
+  return xml === undefined ? (
+    <View style={{ width: size, height: size }} />
+  ) : (
+    <SvgXml xml={xml} width={size} height={size} />
+  );
 }
 
 export default function AchievementsScreen({ route }: Props) {
@@ -87,19 +92,19 @@ export default function AchievementsScreen({ route }: Props) {
             {isFull(board) ? <FullSet machine={machine} offer={board.offer} /> : null}
             {badgeGroups(board).map((group) => (
               <View key={group.name} style={styles.group}>
-                <Text style={styles.heading}>{group.name}</Text>
+                <Text style={styles.heading}>{coreText(group.name)}</Text>
                 <View style={styles.grid}>
                   {group.badges.map((badge) => (
                     <Pressable
                       key={badge.id}
                       accessibilityRole="button"
-                      accessibilityLabel={isHidden(badge) ? Copy.secret : badge.name}
+                      accessibilityLabel={isHidden(badge) ? Copy.secret : coreText(badge.name)}
                       onPress={() => setOpen(badge)}
                       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                     >
                       <BadgePicture badge={badge} size={72} />
                       <Text style={[styles.name, badge.earnedAt === null && styles.lockedName]} numberOfLines={2}>
-                        {isHidden(badge) ? Copy.secret : badge.name}
+                        {isHidden(badge) ? Copy.secret : coreText(badge.name)}
                       </Text>
                       {badge.earnedAt === null && badge.needed > 1 ? (
                         <Text style={styles.progress}>{Copy.count(badge.progress, badge.needed)}</Text>
@@ -117,8 +122,8 @@ export default function AchievementsScreen({ route }: Props) {
         {open === null ? null : (
           <View style={styles.sheet}>
             <BadgePicture badge={open} size={148} />
-            <Text style={styles.sheetName}>{isHidden(open) ? Copy.secret : open.name}</Text>
-            <Text style={styles.sheetHow}>{isHidden(open) ? Copy.secretHow : open.how}</Text>
+            <Text style={styles.sheetName}>{isHidden(open) ? Copy.secret : coreText(open.name)}</Text>
+            <Text style={styles.sheetHow}>{isHidden(open) ? Copy.secretHow : coreText(open.how)}</Text>
             <Text style={styles.about}>
               {open.earnedAt !== null
                 ? Copy.earnedOn(
@@ -151,7 +156,14 @@ const createStyles = (appearance: Appearance) =>
     group: { gap: 8 },
     heading: { color: appearance.foreground, fontSize: 15, fontWeight: '600' },
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
-    tile: { width: '33.33%', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 12 },
+    tile: {
+      width: '33.33%',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      paddingHorizontal: 4,
+      borderRadius: 12,
+    },
     pressed: { opacity: 0.6 },
     // The tile's whole width: Android rounds a text's own width down and drops its last word.
     name: {
