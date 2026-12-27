@@ -616,9 +616,8 @@ export function WorkDock({
   const board = obj(boardValue);
   // CDXC:Coordinators 2026-11-25 DECISION:
   // User (Q4931): undo with a toast, not the full-width "Archived N · Undo" row ("it's too big").
-  // Each new press of Clear Inbox or Mark all read (a new `undoToast.id`; one row's Seen or Not
-  // needed has none since 2026-12-08, gx-chat-core extras/actions.rs) shows the chat's toast
-  // once, for as long as the core keeps the undo; its Undo sends the core's command, which brings
+  // Each new press that can be taken back (a new `undoToast.id`: an answer, one row's Seen or
+  // Dismiss, a whole section) shows the chat's toast once, for as long as the core keeps the undo; its Undo sends the core's command, which brings
   // back exactly what that press hid and takes back the note to the agent (desktop
   // `sync_inbox_undo_toast`).
   const undoToast = obj(dock?.undoToast);
