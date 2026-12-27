@@ -30,13 +30,13 @@ export function remoteWorkerNotice(computer: string): { title: string; message: 
 
 /**
  * The toast Sign in again shows for a worker on a computer this phone isn't connected to (`sign_in_there` in
- * packages/gx-chat-core/src/extras/relayed_approvals.rs has the same words for the desktop).
+ * packages/gx-chat-core/src/extras/relayed_approvals.rs says it longer; a toast here has one line).
  */
 export function signInThereNotice(name: string): { title: string; message: string } {
   const computer = name.trim().length > 0 ? name.trim() : 'that computer';
   return {
     title: `Sign in on ${computer}`,
-    message: `This worker runs on ${computer}, which isn't connected here. Connect to it, or sign in from Ghostex there.`,
+    message: "This phone isn't connected to it.",
   };
 }
 
