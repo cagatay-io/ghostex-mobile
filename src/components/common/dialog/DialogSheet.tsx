@@ -32,7 +32,6 @@ import KeyboardAvoidingContainer from '../keyboard/KeyboardAvoidingContainer';
 import { useReduceMotion } from '../reduceMotion';
 import { useReduceTransparency } from '../reduceTransparency';
 import { useGrabberDrag } from '../useGrabberDrag';
-import { useOpenedOnce } from '../useOpenedOnce';
 import { useSheetPresence } from '../useSheetPresence';
 import { useHoldAutoReload } from '../../../updates/reloadRestore';
 
@@ -73,11 +72,7 @@ export function dialogSolidFill(appearance: Appearance): string {
   return appearance.light ? '#ffffff' : mixHexColors('#ffffff', appearance.background, 9);
 }
 
-export default function DialogSheet(props: DialogSheetProps) {
-  return useOpenedOnce(props.visible) ? <OpenedDialogSheet {...props} /> : null;
-}
-
-function OpenedDialogSheet({
+export default function DialogSheet({
   visible,
   onDismiss,
   onClosed,

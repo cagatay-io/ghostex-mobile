@@ -21,7 +21,6 @@ import KeyboardAvoidingContainer from './keyboard/KeyboardAvoidingContainer';
 import KeyboardAwareScrollView from './keyboard/KeyboardAwareScrollView';
 import { AlertOutlet, closeOrCancelAlert } from './dialog/AlertHost';
 import { useGrabberDrag } from './useGrabberDrag';
-import { useOpenedOnce } from './useOpenedOnce';
 import { useSheetPresence } from './useSheetPresence';
 import { useHoldAutoReload } from '../../updates/reloadRestore';
 
@@ -33,11 +32,7 @@ export type BottomSheetProps = {
   scrollRef?: Ref<ScrollViewInstance>;
 };
 
-export default function BottomSheet(props: BottomSheetProps) {
-  return useOpenedOnce(props.visible) ? <OpenedBottomSheet {...props} /> : null;
-}
-
-function OpenedBottomSheet({ visible, onClose, children, scrollRef }: BottomSheetProps) {
+export default function BottomSheet({ visible, onClose, children, scrollRef }: BottomSheetProps) {
   const appearance = useAppearance();
   const styles = useMemo(() => createStyles(appearance), [appearance]);
   const insets = useSafeAreaInsets();
