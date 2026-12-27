@@ -81,9 +81,9 @@ export type DrawerBlockActions = {
   folderMark: (machineId: string, header: ProjectHeaderItem) => void;
   /** A press on one of a project's folder rows (components/sessions/ProjectFolders.tsx): its menu; null is the main folder. */
   folderMenu: (machineId: string, header: ProjectHeaderItem, folder: string | null) => void;
-  /** Main Hub's "Start here" row: starts the computer's Chief of Staff on its default agent. */
+  /** Main Hub's "Ask anything" row: starts the computer's Chief of Staff on its default agent. */
   openHomeChief: (machineId: string, header: ProjectHeaderItem) => void;
-  /** Main Hub's "Start here" row long press: opens Earlier Chats even while no chat is open. */
+  /** Main Hub's "Ask anything" row long press: opens Earlier Chats even while no chat is open. */
   openHomeChiefMenu: (machineId: string, header: ProjectHeaderItem) => void;
   /** Main Hub's long press: what it is, Start Chief of Staff before its first open, the project's options. */
   homeMenu: (machineId: string, header: ProjectHeaderItem) => void;
