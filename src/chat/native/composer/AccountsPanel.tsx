@@ -500,7 +500,12 @@ const useStyles = themedStyles((P) => ({
   paragraph: { color: P.muted, fontSize: 13, lineHeight: 18 },
   grow: { flex: 1, minWidth: 0 },
   sectionHeading: { color: P.muted, fontSize: 12, fontWeight: '600', marginTop: 4 },
-  account: { gap: 5, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10 },
+  /**
+   * CDXC:AgentProviders 2026-12-27 DECISION: User, of the active account starting further left than the accounts under
+   * Switch account: "please make sure we align 1 with 2 here (horizontally they aren't starting from same place on the
+   * left)". A row's logo, name and line below start at the panel's own edge; only its pressed fill reaches past it.
+   */
+  account: { gap: 5, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
   name: { color: P.foreground, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   email: { color: P.muted, fontSize: 12 },
