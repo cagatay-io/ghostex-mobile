@@ -47,27 +47,31 @@ let listening = false;
 function listen(): void {
   if (listening) return;
   listening = true;
-  GhostexNative.addListener('onConnectionState', ({ machineId, state }) => {
-    if (state === 'connected') {
-      overSsh.delete(machineId);
-      noteChecked(machineId);
-    }
-    // A new dial may build another tunnel.
-    else direct.delete(machineId);
-  });
-  // A computer that turns the phone away over SSH (its key taken out, another host key) gets nothing around it either:
-  // the tunnel ends, and with it every list, chat and feed that went straight through it.
   const end = (machineId: string): void => {
     ahead.delete(machineId);
     leaveToSsh(machineId);
     void GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
   };
+  /** SSH did not get through: nothing goes on beside it, not even while the next address or a second try is dialled. */
+  const endAhead = (machineId: string): void => {
+    if (ahead.has(machineId) || (opening.has(machineId) && !checked.has(machineId))) end(machineId);
+    else leaveToSsh(machineId);
+  };
+  GhostexNative.addListener('onConnectionState', ({ machineId, state }) => {
+    if (state === 'connected') {
+      overSsh.delete(machineId);
+      noteChecked(machineId);
+      return;
+    }
+    // A new dial may build another tunnel.
+    direct.delete(machineId);
+    if (state !== 'connecting') endAhead(machineId);
+  });
+  // A computer that turns the phone away over SSH (its key taken out, another host key) gets nothing around it either:
+  // the tunnel ends, and with it every list, chat and feed that went straight through it.
   onSignInRefused(end);
   // Nor from one whose SSH never got far enough to say who it is.
-  onAttemptFailed((machineId) => {
-    if (ahead.has(machineId)) end(machineId);
-    else leaveToSsh(machineId);
-  });
+  onAttemptFailed(endAhead);
   AppState.addEventListener('change', (next) => {
     // iOS takes a suspended app's idle listeners away; the port is asked for again after.
     if (next === 'background' && Platform.OS === 'ios') direct.clear();
