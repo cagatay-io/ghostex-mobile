@@ -415,6 +415,20 @@ public class GhostexNativeModule: Module {
             return ["localPort": localPort]
         }
 
+        // One more port of the computer on the tunnel the forward above (or a connect) makes: `OpenPort` in bridge.go.
+        AsyncFunction("openTailcatPort") { (machineId: String, remotePort: Int) async throws -> [String: Any] in
+            var localPort = 0
+            var bridgeError: NSError?
+            guard TailcatbridgeOpenPort(machineId, remotePort, &localPort, &bridgeError), localPort > 0 else {
+                let detail = bridgeError?.localizedDescription ?? "the bridge returned no local port"
+                throw GhostexException(
+                    code: .unreachable,
+                    reason: "Could not reach the computer through Easy Connect. (\(detail))"
+                )
+            }
+            return ["localPort": localPort]
+        }
+
         AsyncFunction("tailcatClientPublicKey") { () throws -> String in
             try GhostexNativeModule.useTailcatClientKey()
         }

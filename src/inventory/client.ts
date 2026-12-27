@@ -43,10 +43,18 @@ export async function fetchInventory(
   // build the list now. Anything the stream cannot answer goes over SSH as before.
   let pushed = options.fresh === true ? await pushedSummaryFresh(machine) : pushedSummary(machine);
   if (pushed === null) {
-    // First, so a computer that cannot be reached says why; the stream's handshake shares this dial.
-    await ensureConnected(machine);
-    options.onConnected?.();
-    if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+    // Asked for as well, so a computer that cannot be reached says why; the stream's handshake shares this dial.
+    const connected = ensureConnected(machine);
+    if (options.fresh !== true) {
+      // Straight through the tunnel, the list can be here before the SSH connection is (remote/gxserverPort.ts).
+      const early = pushedSummaryOrWait(machine).then((list) => list ?? connected.then(() => null));
+      pushed = await Promise.race([early, connected.then(() => null)]);
+    }
+    if (pushed === null) {
+      await connected;
+      options.onConnected?.();
+      if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+    }
   }
   if (pushed !== null) {
     const summary = parsePushedSummary(machine.id, pushed);

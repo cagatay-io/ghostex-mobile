@@ -19,6 +19,7 @@ import { FrameInflater } from '../remote/inflate';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
 import { enabledMachines, useMachinesStore } from '../machines/store';
+import { gxserverPortFailed } from '../remote/gxserverPort';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { isDemoMachine } from '../demo/identity';
 import { foldListFrame, type ListState } from './summaryPatch';
@@ -379,8 +380,13 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
     }
     if (result.kind === 'changed') changeListener?.(machineId);
   };
+  let opened = false;
+  socket.onopen = () => (opened = true);
   socket.onerror = () => {
     // `onclose` follows.
   };
-  socket.onclose = () => close(machineId, stream);
+  socket.onclose = () => {
+    if (!opened && !stream.closed) gxserverPortFailed(machineId, localPort);
+    close(machineId, stream);
+  };
 }

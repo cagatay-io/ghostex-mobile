@@ -18,6 +18,7 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { execRemoteCommand } from '../../remote/commands';
 import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
+import { gxserverPort, gxserverPortFailed } from '../../remote/gxserverPort';
 import { getDeviceApiToken, type MachineConnectionTarget } from '../../machines/credentials';
 import { freshDeviceToken } from '../../machines/deviceToken';
 import { onPairingChanged } from '../../machines/pairingEpoch';
@@ -255,12 +256,9 @@ export async function tryFastPathServerEndpoint(
   const candidateToken = storedDeviceToken ?? mem?.authToken ?? null;
   if (candidateToken === null || candidateToken.length === 0) return null;
 
-  await ensureConnected(machine);
-
   let localPort: number;
   try {
-    const forward = await GhostexNative.startPortForward(machine.id, cached.port, GXSERVER_FORWARD_HOST);
-    localPort = forward.localPort;
+    localPort = await gxserverPort(machine, cached.port);
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
     if (code === 'E_FORWARDING_PROHIBITED') throw error;
@@ -268,7 +266,7 @@ export async function tryFastPathServerEndpoint(
   }
 
   const authToken = storedDeviceToken
-    ? ((await freshDeviceToken(machine.id, cached.port, GXSERVER_FORWARD_HOST)) ?? storedDeviceToken)
+    ? ((await freshDeviceToken(machine.id, async () => localPort)) ?? storedDeviceToken)
     : candidateToken;
 
   if ((endpointForgetGen.get(machine.id) ?? 0) !== startGen) return null;
@@ -294,6 +292,7 @@ async function confirmEndpoint(
 ): Promise<boolean> {
   let health: Awaited<ReturnType<typeof probeServerHealth>> = null;
   for (const timeoutMs of CONFIRM_TIMEOUTS_MS) health ??= await probeServerHealth(localPort, authToken, timeoutMs);
+  if (health === null) gxserverPortFailed(machineId, localPort);
   if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
   // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
   if (health?.status === 401) inMemoryEndpoints.delete(machineId);
@@ -342,7 +341,7 @@ export async function readServerEndpoint(machine: MachineConnectionTarget): Prom
   // A pairing v2 token is renewed with the device key before it lapses (`deviceToken.ts`).
   const deviceToken =
     storedDeviceToken && port !== null
-      ? await freshDeviceToken(machine.id, port, GXSERVER_FORWARD_HOST)
+      ? await freshDeviceToken(machine.id, () => gxserverPort(machine, port))
       : storedDeviceToken;
   const authToken = deviceToken ?? (typeof answer?.authToken === 'string' ? answer.authToken : null);
   if (port !== null && authToken !== null) {
