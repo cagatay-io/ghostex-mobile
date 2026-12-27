@@ -18,8 +18,8 @@ Code: `src/notifications/widgetSnapshot.ts`,
 
 - States and order as the Sessions list row says them (`boardStatusOf` in `contentState.ts`, from the row's own dot
   `rowActivityIndicator` and the question indicator): approval ("Needs you"), question ("has a question"), error
-  ("failed"), finished and waiting (one dot and one place in the order, each with its own word and number), working, idle
-  (grey, no dot); inside a place the longest wait or work first. The pager reaches every session that is not idle; idle
+  ("failed"), finished and waiting (one colour and one place in the order, each with its own icon and number), working, idle
+  (grey, no icon); inside a place the longest wait or work first. The pager reaches every session that is not idle; idle
   ones fill the room that is left. Idle sessions are rows but not counted; a finished one counts for 2 minutes after its
   finish (`finishedCountsUntil`) and keeps its row until it is read. A coordinator's finished threads are neither rows nor
   counted (`isFinishedThread`).
@@ -127,8 +127,7 @@ Code: `src/notifications/widgetSnapshot.ts`,
   and Approve. A tap is checked once more against the app's newest data and the clock: an answer never goes to a request
   whose data is older than 2 minutes. Once all data is old every approval pauses and the footer names no computer, with
   the oldest time ("Updated 10:24 · Approvals paused").
-- In the small widget "last known" is left out where it does not fit beside the state: beside "has a question" in every
-  size, beside the others only in the smaller ones. The paler dot, the computer beside the name and the footer
+- In the small widget the paler icon, "last known" on the row, the computer beside the name and the footer
   ("Laptop 10:24") still say it. In that footer a long computer's name ends with "…", so that the time and "· paused"
   always stand; of two names often only the first is left. Once all data is old, "Updated" is left out for the same
   reason where the whole line does not fit: with a 12-hour clock in the smaller sizes ("10:24 AM · paused"). VoiceOver
@@ -136,14 +135,11 @@ Code: `src/notifications/widgetSnapshot.ts`,
 - In the small widget a sleeping computer's name stands beside the session's. Where both do not fit, the session's gives
   way first, down to about 6 letters and "…" (50 pt), then the computer's too ("Widget… · MacBo…"); a session's name
   shorter than that stays whole. VoiceOver reads both whole.
-- In the small widget a time from one hour on that does not fit beside the state shows its hours alone ("1h"), and nothing
-  where these do not fit either: beside "has a question" in the smallest size, from ten hours on in the next one too. iOS
-  counts the hours on as it does the whole time. VoiceOver reads the whole time, and "last known" where that is left out.
-  Under an hour the time always stands, beside "has a question" in the two smallest sizes a little past the row's end.
 - No data written yet, or a snapshot of a version the widget does not know: the Ghostex mark only, no numbers. A
   version 2 snapshot an older app left behind is drawn (no session ids: rows open the app, no approval card).
-- Colour never carries meaning alone: in a row every state dot comes with its word; the head shows dots with their numbers
-  only where the words do not fit, and VoiceOver reads the words there. Dark, light and tinted palettes are the
+- Colour never carries meaning alone: a row shows its state as the Lock Screen does, by an icon with a shape of its own,
+  without a word (user, 2026-12-27), and VoiceOver reads the word. The head shows the same icons with their numbers;
+  where these do not fit beside the pager, a dot per colour with its number. Dark, light and tinted palettes are the
   approved design's; StandBy and tinted mode remove the background (`containerBackground`).
 - In the small widget the numbers take a line of their own, below the mark and the pager, where they do not fit beside
   the widest pager any of its pages has. The head is then 15 pt higher on every page: a command has a line less, on some

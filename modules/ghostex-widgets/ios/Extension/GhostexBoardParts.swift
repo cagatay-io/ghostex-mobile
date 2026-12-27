@@ -157,7 +157,7 @@ struct BoardPalette {
     track: .black.opacity(0.08), failed: Color(hex: 0xC4261D), restingInk: .black.opacity(0.38),
     restingLine: .black.opacity(0.10), restingCommand: 0.8, markOverride: nil, light: true)
 
-  /// Tinted / monochrome: the system tints the widget; status words keep the meaning.
+  /// Tinted / monochrome: the system tints the widget; the states' glyphs keep the meaning.
   static let tinted: BoardPalette = {
     var palette = dark
     let grey = Color(hex: 0x9A9A9A)
@@ -314,72 +314,30 @@ struct CountStyle {
   var dot: CGFloat
   var dotOffset: CGFloat
   var innerGap: CGFloat
-  /// Gap between counts: with words (and the `·` between them), and numbers only.
-  var gapWords: CGFloat
+  /// Gap between counts.
   var gapNumbers: CGFloat
-  /// The `·` inherits the surface's font: 15 pt normal line height on widgets, 11 pt where the set sets it.
-  var separatorSize: CGFloat
-  var separatorLineHeight: CGFloat
 
   static let small = CountStyle(
-    size: 11, lineHeight: 12, dot: 5.5, dotOffset: 1, innerGap: 1.5, gapWords: 2.5, gapNumbers: 3,
-    separatorSize: 11, separatorLineHeight: 12)
+    size: 11, lineHeight: 12, dot: 5.5, dotOffset: 1, innerGap: 1.5, gapNumbers: 3)
   static let regular = CountStyle(
-    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 3,
-    separatorSize: 15, separatorLineHeight: 18)
-  /// The expanded island: the `·` has the island's 15 pt on a 22.5 pt line.
+    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapNumbers: 3)
   static let island = CountStyle(
-    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapWords: 3, gapNumbers: 6,
-    separatorSize: 15, separatorLineHeight: 22.5)
+    size: 11, lineHeight: 14, dot: 7, dotOffset: 0.75, innerGap: 3, gapNumbers: 6)
 }
 
+/// A header's counts as a dot per colour with its number, where the states' glyphs (`GlyphCounts`) do not fit. VoiceOver
+/// reads each state's word.
 struct HeaderCounts: View {
   let counts: [GhostexCountGroup]
-  /// Nil: with words where all of them fit the room beside the pager, whatever its label says, else numbers only.
-  var words: Bool? = nil
   let style: CountStyle
   let palette: BoardPalette
 
-  /// Kept free between the last word and the pager.
-  private static let clearance: CGFloat = 4
-
   var body: some View {
-    Group {
-      if let words {
-        line(words: words)
-      } else {
-        ViewThatFits(in: .horizontal) {
-          line(words: true).padding(.trailing, Self.clearance)
-          line(words: false)
-        }
-      }
-    }
-    // The counts take the header's free room and clip there.
-    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    .clipped()
-    .gxTag("hcounts")
-  }
-
-  private func line(words: Bool) -> some View {
-    HStack(spacing: words ? style.gapWords : style.gapNumbers) {
-      ForEach(Array(counts.enumerated()), id: \.offset) { offset, item in
-        if words && offset > 0 {
-          BoardLine("·", size: style.separatorSize, lineHeight: style.separatorLineHeight, color: palette.text)
-            .accessibilityHidden(true)
-        }
+    HStack(spacing: style.gapNumbers) {
+      ForEach(Array(counts.enumerated()), id: \.offset) { _, item in
         HStack(spacing: style.innerGap) {
           StatusDot(color: palette.dot(item.status), size: style.dot, offsetY: style.dotOffset)
-          if words {
-            ForEach(Array(item.parts.enumerated()), id: \.offset) { index, part in
-              number(part.count)
-              BoardLine(
-                index + 1 < item.parts.count ? "\(part.status.word)," : part.status.word, size: style.size,
-                weight: .medium, lineHeight: style.lineHeight, color: palette.text)
-                .fixedSize()
-            }
-          } else {
-            number(item.count)
-          }
+          number(item.count)
         }
         .gxTag("hc")
         .accessibilityElement(children: .ignore)
@@ -387,13 +345,17 @@ struct HeaderCounts: View {
       }
     }
     .fixedSize()
+    // The counts take the header's free room and clip there.
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    .clipped()
+    .gxTag("hcounts")
   }
 
   private func number(_ count: Int) -> some View {
     BoardLine("\(count)", size: style.size, weight: .bold, lineHeight: style.lineHeight, color: palette.text).fixedSize()
   }
 
-  /// The width of the numbers alone, as `line(words: false)` draws them.
+  /// The width they are drawn in.
   static func numbersWidth(_ counts: [GhostexCountGroup], style: CountStyle, scale: CGFloat) -> CGFloat {
     let font = UIFont.monospacedDigitSystemFont(ofSize: style.size, weight: .bold)
     return counts.reduce(style.gapNumbers * CGFloat(max(0, counts.count - 1))) {
@@ -403,7 +365,7 @@ struct HeaderCounts: View {
 }
 
 /// The room a line of text takes: SwiftUI rounds it up to whole pixels.
-private func drawnWidth(_ text: String, font: UIFont, scale: CGFloat) -> CGFloat {
+func drawnWidth(_ text: String, font: UIFont, scale: CGFloat) -> CGFloat {
   ((text as NSString).size(withAttributes: [.font: font]).width * scale).rounded(.up) / scale
 }
 
@@ -884,9 +846,6 @@ extension EnvironmentValues {
 // MARK: - Times
 
 enum BoardTime {
-  /// "1h" of an elapsed "1h 20m".
-  static func hours(_ elapsed: String) -> String { String(elapsed.prefix { $0 != " " }) }
-
   /// "11m", "1h 1m"; nil without a start (a session whose computer sends no time for it).
   static func elapsed(from start: Date?, to end: Date) -> String? {
     guard let start else { return nil }

@@ -65,7 +65,7 @@ struct StatusGlyph: View {
   }
 }
 
-/// The top line of the Lock Screen and the expanded island: each state's glyph and number, without words.
+/// The top line of the Lock Screen, the expanded island and the widgets: each state's glyph and number, without words.
 struct GlyphCounts: View {
   let counts: [GhostexCountGroup]
   var gap: CGFloat = 6
@@ -87,6 +87,15 @@ struct GlyphCounts: View {
     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .clipped()
     .gxTag("hcounts")
+  }
+
+  /// The width they are drawn in.
+  static func width(_ counts: [GhostexCountGroup], gap: CGFloat, scale: CGFloat) -> CGFloat {
+    let font = UIFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+    let parts = counts.flatMap(\.parts)
+    return parts.reduce(gap * CGFloat(max(0, parts.count - 1))) {
+      $0 + 12 + 3 + drawnWidth("\($1.count)", font: font, scale: scale)
+    }
   }
 }
 
@@ -193,11 +202,8 @@ struct ElapsedText: View {
   let size: CGFloat
   let lineHeight: CGFloat
   let color: Color
-  /// A counted time without its minutes ("1h").
-  var hoursOnly = false
 
   private static let minutes = Date.ComponentsFormatStyle(style: .narrow, fields: [.hour, .minute])
-  static let hours = Date.ComponentsFormatStyle(style: .narrow, fields: [.hour])
 
   var body: some View {
     Group {
@@ -205,7 +211,7 @@ struct ElapsedText: View {
         if let frozenAt {
           Text(BoardTime.elapsed(from: since, to: max(since, frozenAt)) ?? "")
         } else if #available(iOS 18.0, *) {
-          Text(.dateRange(startingAt: since), format: hoursOnly ? Self.hours : Self.minutes)
+          Text(.dateRange(startingAt: since), format: Self.minutes)
         } else {
           Text(timerInterval: since...Date.distantFuture, countsDown: false)
         }
@@ -298,14 +304,14 @@ struct LockRow: View {
       + Double(ActivityClock.width + style.inset) - 28
     let project: String? = {
       if GhostexHeaderFit.lockProjectFits(
-        name: session.name, project: session.whereText, status: nil, extraRight: extra, rowWidth: style.rowWidth)
+        name: session.name, project: session.whereText, extraRight: extra, rowWidth: style.rowWidth)
       {
         return session.whereText
       }
       // An old computer's row still says "last known" when its full project does not fit.
       if session.lastKnown, let computer = session.computer,
         GhostexHeaderFit.lockProjectFits(
-          name: session.name, project: "\(computer) · last known", status: nil, extraRight: extra,
+          name: session.name, project: "\(computer) · last known", extraRight: extra,
           rowWidth: style.rowWidth)
       {
         return "\(computer) · last known"
@@ -313,7 +319,7 @@ struct LockRow: View {
       // Where the computer's name does not fit either, the row still says that its data is old.
       if session.lastKnown,
         GhostexHeaderFit.lockProjectFits(
-          name: session.name, project: "last known", status: nil, extraRight: extra, rowWidth: style.rowWidth)
+          name: session.name, project: "last known", extraRight: extra, rowWidth: style.rowWidth)
       {
         return "last known"
       }
@@ -331,7 +337,7 @@ struct LockRow: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if let position {
-        PositionLabel(text: position, answer: answer, status: session.status, showsDot: false, palette: palette)
+        PositionLabel(text: position, answer: answer, palette: palette)
       }
       clock.column(session, size: 11, palette: palette).gxTag("time")
       StatusGlyph(status: session.status, size: Self.glyphSize, palette: palette)
@@ -611,7 +617,7 @@ struct ExpandedIsland {
       case .glyphs(let gap):
         GlyphCounts(counts: board.countList, gap: CGFloat(gap), palette: palette)
       case .dots(let gap):
-        HeaderCounts(counts: board.countList, words: false, style: dotsStyle(gap: CGFloat(gap)), palette: palette)
+        HeaderCounts(counts: board.countList, style: dotsStyle(gap: CGFloat(gap)), palette: palette)
       case .ownLine, .hidden:
         EmptyView()
       }

@@ -818,16 +818,13 @@ public enum GhostexHeaderFit {
   public static func agentMark(beside fontSize: Double) -> Double { (fontSize * 0.9 * 2).rounded() / 2 }
 
   /// Whether a Lock Screen row keeps its project beside the name. The app's preview of the card draws by the same rule
-  /// (`src/screens/settings/LiveActivityPreview.tsx`). `status`: the state whose word the row names; nil where it shows
-  /// only the state's 14 pt glyph.
+  /// (`src/screens/settings/LiveActivityPreview.tsx`).
   public static func lockProjectFits(
-    name: String, project: String, status: GhostexSessionStatus?, extraRight: Double, rowWidth: Double
+    name: String, project: String, extraRight: Double, rowWidth: Double
   ) -> Bool {
-    guard !project.isEmpty, status != .idle else { return false }
-    let stateWidth: [GhostexSessionStatus: Double] = [
-      .approval: 78, .question: 100, .error: 48, .finished: 64, .waiting: 60, .working: 64,
-    ]
-    let room = rowWidth - agentMark(beside: 14.5) - 6 - (status.map { stateWidth[$0] ?? 64 } ?? 14) - 6 - 28 - 10 - extraRight
+    guard !project.isEmpty else { return false }
+    let glyph = 14.0
+    let room = rowWidth - agentMark(beside: 14.5) - 6 - glyph - 6 - 28 - 10 - extraRight
     return textWidth(name, size: 14.5, bold: true) + 8 + textWidth(project, size: 12.5, bold: false) <= room
   }
 }

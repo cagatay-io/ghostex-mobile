@@ -3,7 +3,7 @@ import WidgetKit
 
 // The Home Screen widgets of the approved design: small (170 × 170 and 158 × 158 pt), medium
 // (364 × 170, 338 × 158) and large (364 × 382, 338 × 354), dark, light and tinted. One header everywhere: the Ghostex
-// mark and a dot with a neutral number per active state, and the closed `X/N [‹][›]` pager flush right on the same
+// mark and the glyph with a neutral number per active state, and the closed `X/N [‹][›]` pager flush right on the same
 // axis. Open approvals come first as cards with Deny / Approve (≥ 44 pt), then the other sessions; old data pauses
 // the buttons of its computer and says "Updated … · Approvals paused". Every value is the
 // approved design's ("the set" below).
@@ -148,6 +148,21 @@ struct WidgetHeader<Left: View>: View {
   }
 }
 
+/// The medium and large widget's counts, as the Lock Screen's: each state's glyph with its number, closer where only that
+/// fits beside the pager, else a dot per colour, which takes less room.
+struct WidgetCounts: View {
+  let counts: [GhostexCountGroup]
+  let palette: BoardPalette
+
+  var body: some View {
+    ViewThatFits(in: .horizontal) {
+      GlyphCounts(counts: counts, palette: palette)
+      GlyphCounts(counts: counts, gap: 4, palette: palette)
+      HeaderCounts(counts: counts, style: .regular, palette: palette)
+    }
+  }
+}
+
 // MARK: - Rows
 
 /// The time at the end of a widget's row.
@@ -159,12 +174,17 @@ enum RowTime {
 
   /// The room an elapsed time takes until an entry gives it more (`GhostexWidgetTimes`); nil for a text, which takes its
   /// own.
-  func room(size: CGFloat, hoursOnly: Bool = false) -> CGFloat? {
+  func room(size: CGFloat) -> CGFloat? {
     guard case let .elapsed(since?, now, _) = self else { return nil }
-    let whole = GhostexWidgetTimes.widest(minutes: Int(now.timeIntervalSince(since) / 60))
-    let widest = hoursOnly ? BoardTime.hours(whole) : whole
+    let widest = GhostexWidgetTimes.widest(minutes: Int(now.timeIntervalSince(since) / 60))
     let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
     return (widest as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+  }
+
+  /// The width it is drawn in.
+  func width(size: CGFloat) -> CGFloat {
+    guard case let .text(text) = self else { return room(size: size) ?? 0 }
+    return ((text ?? "") as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size)]).width.rounded(.up)
   }
 }
 
@@ -178,8 +198,6 @@ struct RowTimeText: View {
   var tabular = true
   /// The least width; nil: the time's own.
   var column: CGFloat? = nil
-  /// An elapsed time from one hour on without its minutes ("1h").
-  var hoursOnly = false
 
   var body: some View {
     content
@@ -194,11 +212,10 @@ struct RowTimeText: View {
     case .text(let text):
       BoardLine(text ?? "", size: size, lineHeight: lineHeight, color: color, tabular: tabular).fixedSize()
     case let .elapsed(since, now, counting):
-      let whole = BoardTime.elapsed(from: since, to: now) ?? ""
-      let elapsed = hoursOnly ? BoardTime.hours(whole) : whole
+      let elapsed = BoardTime.elapsed(from: since, to: now) ?? ""
       if counting, since != nil {
-        ElapsedText(since: since, frozenAt: nil, size: size, lineHeight: lineHeight, color: color, hoursOnly: hoursOnly)
-          .frame(width: time.room(size: size, hoursOnly: hoursOnly), alignment: .trailing)
+        ElapsedText(since: since, frozenAt: nil, size: size, lineHeight: lineHeight, color: color)
+          .frame(width: time.room(size: size), alignment: .trailing)
           .gxValue(elapsed)
       } else {
         BoardLine(elapsed, size: size, lineHeight: lineHeight, color: color, tabular: tabular).fixedSize()
@@ -207,7 +224,12 @@ struct RowTimeText: View {
   }
 }
 
-/// A medium or large row: mark, name over project on the left, dot and state over time flush right.
+/// A medium or large row: mark, name over project on the left, the state's glyph over the time flush right.
+///
+/// CDXC:Widgets 2026-12-27 DECISION: User: "remove the status texts on the widget rows, like "has a question", "failed",
+/// "waiting", "working" and "finished"? They make the widgets look really busy, and I think they're unnecessary, because
+/// the colors are easy to get quickly". So every widget shows a state as the Lock Screen does, by its glyph in its colour,
+/// in the rows and the head; the shapes keep waiting from finished and an approval from an error. VoiceOver reads the word.
 struct GridRowView: View {
   struct Style {
     var height: CGFloat
@@ -215,9 +237,7 @@ struct GridRowView: View {
     var nameLine: CGFloat
     var projectSize: CGFloat
     var projectLine: CGFloat
-    var stateSize: CGFloat
-    var stateLine: CGFloat
-    var stateDot: CGFloat
+    var glyph: CGFloat
     var timeSize: CGFloat
     var timeLine: CGFloat
     var idleWeight: Font.Weight
@@ -247,8 +267,9 @@ struct GridRowView: View {
           if idle {
             Color.clear.frame(width: 0, height: 0)
           } else {
-            StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: style.stateDot,
-              gap: 5, dimmed: session.lastKnown, palette: palette)
+            StateGlyph(session: session, size: style.glyph, palette: palette)
+              // Level with the name's capitals.
+              .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + style.nameSize * 0.35 }
               .gridColumnAlignment(.trailing)
           }
         }
@@ -296,59 +317,44 @@ struct SessionLink: ViewModifier {
   }
 }
 
-/// Dot and state word, neutral text.
-struct StateLabel: View {
-  let status: GhostexSessionStatus
+/// A row's state: its glyph, at 45 % on a row of a computer whose data is old. VoiceOver reads the state's word.
+struct StateGlyph: View {
+  let session: GhostexBoardSession
   let size: CGFloat
-  let lineHeight: CGFloat
-  let dot: CGFloat
-  let gap: CGFloat
-  /// A row of a computer whose data is old: the dot at 45 %, text at full contrast.
-  var dimmed: Bool = false
-  var weight: Font.Weight = .medium
-  var text: String? = nil
-  /// Tabular digits; false where the set draws proportional ones (`LineRowView.Style.tabular`).
-  var tabular: Bool = true
-  /// The words' colour where they are not neutral.
-  var ink: Color? = nil
-  var showsDot: Bool = true
   let palette: BoardPalette
 
   var body: some View {
-    HStack(spacing: gap) {
-      if showsDot { StatusDot(color: palette.dot(status), size: dot).opacity(dimmed ? 0.45 : 1) }
-      BoardLine(
-        text ?? status.word, size: size, weight: weight, lineHeight: lineHeight, color: ink ?? palette.text,
-        tabular: tabular)
-    }
-    .fixedSize()
-    .gxTag("st")
+    StatusGlyph(status: session.status, size: size, palette: palette)
+      .opacity(session.lastKnown ? 0.45 : 1)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(session.status.word))
   }
 }
 
-/// What stands in the state's place on an approval card: its position ("Approval 1/3"), or `answer`'s word, "Sending…"
-/// without a dot, "Not sent" and "No reply" with the red one.
+/// What an approval card says beside its name: which part of a long command it shows ("Part 1/3"), or `answer`'s word,
+/// "Sending…", "Not sent" or "No reply".
 struct PositionLabel: View {
   let text: String
   var answer: GhostexTappedAnswer? = nil
-  let status: GhostexSessionStatus
   var size: CGFloat = 11
+  /// Tabular digits; false where the set draws proportional ones (`LineRowView.Style.tabular`).
   var tabular: Bool = true
-  /// False where the row shows its state on its own (`LockRow`).
-  var showsDot = true
   let palette: BoardPalette
 
   var body: some View {
     let sending = answer?.state == .sending
-    StateLabel(status: status, size: size, lineHeight: 14, dot: 7, gap: 4, weight: .semibold, text: text, tabular: tabular,
-      ink: answer == nil || sending ? palette.text : palette.failed, showsDot: showsDot && !sending, palette: palette)
+    BoardLine(
+      text, size: size, weight: .semibold, lineHeight: 14, color: answer == nil || sending ? palette.text : palette.failed,
+      tabular: tabular)
+      .fixedSize()
+      .gxTag("st")
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(answer.map { sending ? "Sending, \($0.choice)" : text } ?? text)
   }
 }
 
-/// A Lock-Screen-style row, used in the widgets' approval cards: mark, name (+ project), state flush right
-/// against a fixed time column. The card links it together with its command.
+/// A Lock-Screen-style row, used in the widgets' approval cards: mark, name (+ project), time and the state's glyph flush
+/// right. The card links it together with its command.
 struct LineRowView: View {
   struct Style {
     var height: CGFloat
@@ -356,8 +362,6 @@ struct LineRowView: View {
     var nameLine: CGFloat
     var projectSize: CGFloat
     var projectLine: CGFloat
-    var stateSize: CGFloat
-    var stateLine: CGFloat
     var positionSize: CGFloat = 11
     var timeSize: CGFloat
     var timeLine: CGFloat = 13
@@ -380,12 +384,11 @@ struct LineRowView: View {
 
   var body: some View {
     let position = answer?.word ?? position
-    let extra = max(0, (position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) } ?? 50) - 50)
+    let extra = position.map { GhostexHeaderFit.textWidth($0, size: 11.5, bold: true) + 6 } ?? 0
     // The rule leaves 28 pt for the time; a longer one takes its room from the project, then from the name.
-    let longer = max(0, Double(time.room(size: style.timeSize) ?? 0) - 28)
+    let longer = max(0, Double(time.width(size: style.timeSize)) - 28)
     let showsProject = GhostexHeaderFit.lockProjectFits(
-      name: session.name, project: session.whereText, status: session.status,
-      extraRight: (position == nil ? 0 : extra) + longer, rowWidth: style.rowWidth)
+      name: session.name, project: session.whereText, extraRight: extra + longer, rowWidth: style.rowWidth)
     HStack(spacing: 6) {
       AgentMarkView(iconId: session.icon, tint: session.tint, beside: style.nameSize, color: palette.markColor(tint: session.tint))
       HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -401,16 +404,12 @@ struct LineRowView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if let position {
-        PositionLabel(
-          text: position, answer: answer, status: session.status, size: style.positionSize, tabular: style.tabular,
-          palette: palette)
-      } else {
-        StateLabel(status: session.status, size: style.stateSize, lineHeight: style.stateLine, dot: 7, gap: 4,
-          dimmed: session.lastKnown, tabular: style.tabular, palette: palette)
+        PositionLabel(text: position, answer: answer, size: style.positionSize, tabular: style.tabular, palette: palette)
       }
       RowTimeText(
         time: time, size: style.timeSize, lineHeight: style.timeLine, color: palette.secondary, tabular: style.tabular,
         column: style.timeWidth)
+      StateGlyph(session: session, size: 14, palette: palette)
     }
     .frame(height: style.height)
     .gxTag("row")
@@ -511,16 +510,19 @@ struct SmallBoard: View {
 
   /// The pages, and whether the header takes two lines: only where its numbers alone do not fit beside the arrows, so
   /// that none is missing. Judged by the widest arrows any page has under one line, so it is the same on every page.
-  private var layout: (plan: GhostexBoardPlan, twoLine: Bool) {
+  /// `glyphs`: each state's glyph fits there with its number, else a dot per colour, which takes less room.
+  private var layout: (plan: GhostexBoardPlan, twoLine: Bool, glyphs: Bool) {
     let plan = plan(twoLine: false)
     let arrows = plan.everyPager.map { PagerView.width($0, style: .small, scale: displayScale) + 3 }.max() ?? 0
     let numbers = HeaderCounts.numbersWidth(board.countList, style: .small, scale: displayScale)
-    return numbers > contentWidth - 12 - 3 - arrows ? (self.plan(twoLine: true), true) : (plan, false)
+    let glyphs = GlyphCounts.width(board.countList, gap: Self.glyphGap, scale: displayScale)
+    let room = contentWidth - 12 - 3 - arrows
+    return numbers > room ? (self.plan(twoLine: true), true, glyphs <= contentWidth) : (plan, false, glyphs <= room)
   }
 
   var body: some View {
     let counts = board.countList
-    let (plan, twoLine) = layout
+    let (plan, twoLine, glyphs) = layout
     if case .empty = plan.page {
       VStack(spacing: 0) {
         WidgetHeader(height: 22, gap: 5, logo: 16, border: false, pager: nil, left: { EmptyView() }, palette: palette)
@@ -540,7 +542,7 @@ struct SmallBoard: View {
               if let pager { pager }
             }
             .frame(height: 18)
-            HeaderCounts(counts: counts, words: false, style: twoLineCounts, palette: palette).frame(height: 12)
+            smallCounts(counts, glyphs: glyphs, dots: twoLineCounts).frame(height: 12)
           }
           .padding(.bottom, 4)
           .overlay(alignment: .bottom) { palette.line.frame(height: 1).offset(y: 1) }
@@ -548,7 +550,7 @@ struct SmallBoard: View {
           .gxTag("hl-2")
         } else {
           WidgetHeader(height: 22, gap: 3, logo: 12, border: true, pager: pager, left: {
-            HeaderCounts(counts: counts, style: .small, palette: palette)
+            smallCounts(counts, glyphs: glyphs, dots: .small)
           }, palette: palette)
         }
         switch plan.page {
@@ -566,7 +568,18 @@ struct SmallBoard: View {
     }
   }
 
-  /// The numbers on their own line: 4 pt apart, 3 pt where only that fits.
+  private static let glyphGap: CGFloat = 4
+
+  @ViewBuilder
+  private func smallCounts(_ counts: [GhostexCountGroup], glyphs: Bool, dots: CountStyle) -> some View {
+    if glyphs {
+      GlyphCounts(counts: counts, gap: Self.glyphGap, palette: palette)
+    } else {
+      HeaderCounts(counts: counts, style: dots, palette: palette)
+    }
+  }
+
+  /// The dots' numbers on their own line: 4 pt apart, 3 pt where only that fits.
   private var twoLineCounts: CountStyle {
     var style = CountStyle.small
     style.gapNumbers = 4
@@ -601,7 +614,7 @@ struct SmallBoard: View {
         // Keeps the button's place; the button itself lies over the card's link, not inside it.
         if let partButton { partButton.face.hidden().accessibilityHidden(true) }
         if let sending {
-          PositionLabel(text: sending.word, answer: sending, status: session.status, palette: palette)
+          PositionLabel(text: sending.word, answer: sending, palette: palette)
         }
       }
       .frame(height: 13.5)
@@ -723,38 +736,18 @@ struct SmallBoard: View {
           BoardLine(session.whereText, size: 11, lineHeight: 11.5, color: palette.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-          let state = StateLabel(status: session.status, size: 11, lineHeight: tight ? 11 : 12, dot: 6.5, gap: 4,
-            dimmed: session.lastKnown, palette: palette)
-          // `justify-content: space-between` with a 4 pt gap.
-          let line = { (hoursOnly: Bool) in
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-              state
-              Spacer(minLength: 4)
-              RowTimeText(
-                time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
-                size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary, hoursOnly: hoursOnly)
-            }
-          }
-          let long = session.since.map { now.timeIntervalSince($0) >= 3600 } ?? false
-          if session.lastKnown || long {
-            // A time from one hour on first loses its minutes, then it is left out. Without "last known" the paler dot,
-            // the computer beside the name and the footer still say it is old. VoiceOver reads the whole line.
-            ViewThatFits(in: .horizontal) {
-              line(false)
-              if !session.lastKnown { line(true) }
-              state.frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .accessibilityRepresentation { line(false) }
-          } else {
-            line(false)
-          }
+          StateGlyph(session: session, size: 12, palette: palette)
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 11 * 0.35 }
+          Spacer(minLength: 4)
+          RowTimeText(
+            time: session.lastKnown ? .text("last known") : .elapsed(since: session.since, now: now, counting: counting),
+            size: 11, lineHeight: tight ? 11 : 12, color: palette.secondary)
         }
       }
       .padding(.leading, Self.markRoom)
       .frame(height: tight ? 11.25 : 12.75)
     }
-    // A state and a time too wide for the row count for no more than its width, or they move the header and the footer to
-    // the side.
+    // Texts too wide for the row count for no more than its width, or they move the header and the footer to the side.
     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     .frame(height: height - 2 - (first ? 0 : 1))
     .padding(.top, first ? 1 : 2)
@@ -798,7 +791,7 @@ struct MediumBoard: View {
           if counts.isEmpty {
             NoneLine(form: .header, palette: palette)
           } else {
-            HeaderCounts(counts: counts, style: .regular, palette: palette)
+            WidgetCounts(counts: counts, palette: palette)
           }
         }, palette: palette)
         switch plan.page {
@@ -828,8 +821,8 @@ struct MediumBoard: View {
   @ViewBuilder
   private func listRows(_ sessions: [GhostexBoardSession]) -> some View {
     let style = GridRowView.Style(
-      height: stale ? 32 : 36, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 11.5,
-      stateLine: 14, stateDot: 7, timeSize: 11, timeLine: 12.5, idleWeight: .semibold)
+      height: stale ? 32 : 36, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, glyph: 14,
+      timeSize: 11, timeLine: 12.5, idleWeight: .semibold)
     VStack(spacing: 0) {
       ForEach(Array(sessions.enumerated()), id: \.offset) { offset, session in
         GridRowView(
@@ -866,8 +859,8 @@ struct MediumBoard: View {
         LineRowView(
           session: session,
           style: LineRowView.Style(
-            height: 18, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13, stateSize: 12,
-            stateLine: 15, timeSize: 11, timeWidth: 28, rowWidth: 314),
+            height: 18, nameSize: 13, nameLine: 15, projectSize: 11, projectLine: 13,
+            timeSize: 11, timeWidth: 28, rowWidth: 314),
           position: page.positionLabel, time: .elapsed(since: session.since, now: now, counting: counting),
           palette: palette, answer: sending ? answer : nil)
         CommandLines(lines: lines, size: 11, lineHeight: 12.5, palette: palette)
@@ -923,7 +916,7 @@ struct LargeBoard: View {
           if counts.isEmpty {
             NoneLine(form: .header, palette: palette)
           } else {
-            HeaderCounts(counts: counts, style: .regular, palette: palette)
+            WidgetCounts(counts: counts, palette: palette)
           }
         }, palette: palette)
         switch plan.page {
@@ -959,17 +952,17 @@ struct LargeBoard: View {
 
   static func regular(_ height: CGFloat) -> GridRowView.Style {
     GridRowView.Style(
-      height: height, nameSize: 15, nameLine: 19, projectSize: 13, projectLine: 17, stateSize: 13, stateLine: 16,
-      stateDot: 8, timeSize: 11, timeLine: 13, idleWeight: .medium)
+      height: height, nameSize: 15, nameLine: 19, projectSize: 13, projectLine: 17, glyph: 15,
+      timeSize: 11, timeLine: 13, idleWeight: .medium)
   }
 
   static let belowCard = GridRowView.Style(
-    height: 38, nameSize: 14, nameLine: 17, projectSize: 12.5, projectLine: 16, stateSize: 12.5, stateLine: 16,
-    stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
+    height: 38, nameSize: 14, nameLine: 17, projectSize: 12.5, projectLine: 16, glyph: 14,
+    timeSize: 11, timeLine: 13, idleWeight: .medium)
 
   static let belowCardUsage = GridRowView.Style(
-    height: 38, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, stateSize: 12, stateLine: 15,
-    stateDot: 7.5, timeSize: 11, timeLine: 13, idleWeight: .medium)
+    height: 38, nameSize: 14, nameLine: 17, projectSize: 12, projectLine: 15, glyph: 14,
+    timeSize: 11, timeLine: 13, idleWeight: .medium)
 
   /// Free between the command and the buttons' tap area, and between that and the row below: enough that a tap on either
   /// rarely answers. Each belongs to the link beside it (`SessionLink`). "Not sent" stands in the upper one.
@@ -1015,8 +1008,8 @@ struct LargeBoard: View {
         LineRowView(
           session: session,
           style: LineRowView.Style(
-            height: 22, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15, stateSize: 12,
-            stateLine: 15, timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
+            height: 22, nameSize: 14.5, nameLine: 18, projectSize: 12, projectLine: 15,
+            timeSize: 11, timeWidth: nil, rowWidth: 314, tabular: false),
           position: page.positionLabel, time: .text(session.since.map { "since \(BoardTime.clock($0))" }),
           palette: palette, answer: sending ? answer : nil)
         CommandLines(lines: lines, size: 12, lineHeight: 15, palette: palette)
