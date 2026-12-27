@@ -181,33 +181,35 @@ function SessionBlocks({
           />
         </View>
       ) : null}
-      <NameLine
-        account={obj(session.current)}
-        name={broadcastMode ? maskAccountSlot(0) : str(session, 'name')}
-        email={broadcastMode ? (email.length > 0 ? maskEmail(email) : '') : email}
-        active={str(session, 'activeLabel')}
-      >
-        {problem?.action !== undefined ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={problem.action}
-            hitSlop={8}
-            onPress={() => onCommand({ type: 'openAccountsSettings', accountId: str(session, 'accountId') }, false)}
-          >
-            <Text style={styles.accountAction}>{problem.action}</Text>
-          </Pressable>
+      <View style={[styles.account, str(session, 'activeLabel').length > 0 ? styles.accountActive : null]}>
+        <NameLine
+          account={obj(session.current)}
+          name={broadcastMode ? maskAccountSlot(0) : str(session, 'name')}
+          email={broadcastMode ? (email.length > 0 ? maskEmail(email) : '') : email}
+          active={str(session, 'activeLabel')}
+        >
+          {problem?.action !== undefined ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={problem.action}
+              hitSlop={8}
+              onPress={() => onCommand({ type: 'openAccountsSettings', accountId: str(session, 'accountId') }, false)}
+            >
+              <Text style={styles.accountAction}>{problem.action}</Text>
+            </Pressable>
+          ) : null}
+        </NameLine>
+        {problem !== null ? (
+          <Text style={styles.paragraph}>{maskText(problem.message)}</Text>
         ) : null}
-      </NameLine>
-      {problem !== null ? (
-        <Text style={styles.paragraph}>{maskText(problem.message)}</Text>
-      ) : null}
-      {broadcastMode ? (
-        <Text style={styles.paragraph}>Usage hidden in Broadcast mode.</Text>
-      ) : usage.length > 0 ? (
-        <UsageRow columns={usage} resets appearance={P} />
-      ) : problem === null ? (
-        <Text style={styles.paragraph}>Usage is unavailable for this login.</Text>
-      ) : null}
+        {broadcastMode ? (
+          <Text style={styles.paragraph}>Usage hidden in Broadcast mode.</Text>
+        ) : usage.length > 0 ? (
+          <UsageRow columns={usage} resets appearance={P} />
+        ) : problem === null ? (
+          <Text style={styles.paragraph}>Usage is unavailable for this login.</Text>
+        ) : null}
+      </View>
       <Text style={styles.sectionHeading}>{str(session, 'switchHeading')}</Text>
       {arr(session.others).map((row, index) => {
         const ready = isTrue(row, 'ready');
@@ -501,11 +503,20 @@ const useStyles = themedStyles((P) => ({
   grow: { flex: 1, minWidth: 0 },
   sectionHeading: { color: P.muted, fontSize: 12, fontWeight: '600', marginTop: 4 },
   /**
-   * CDXC:AgentProviders 2026-12-27 DECISION: User, of the active account starting further left than the accounts under
-   * Switch account: "please make sure we align 1 with 2 here (horizontally they aren't starting from same place on the
-   * left)". A row's logo, name and line below start at the panel's own edge; only its pressed fill reaches past it.
+   * CDXC:AgentProviders 2026-12-27 DECISION: User, of the accounts in this panel: "very hard differentiate 1 acc from the
+   * other wish each one had an outline around it so it's clear please (square with bit rounded corners fitting the rest
+   * of the app". Every account is a box with the waiting box's outline, corners and side padding, so all logos and names
+   * line up; the active account's outline is stronger and its box lightly filled.
    */
-  account: { gap: 5, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10 },
+  account: {
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: P.menuBorder,
+  },
+  accountActive: { borderColor: P.muted, backgroundColor: P.controlPressed },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
   name: { color: P.foreground, fontSize: 14, fontWeight: '600', flexShrink: 1 },
   email: { color: P.muted, fontSize: 12 },
