@@ -4,7 +4,8 @@
  *
  * Switch to Native (`Q4769`, `Q4771`) explains the brief restart (or mid-reply queueing) and
  * includes a checked-by-default "Use Native for new chats with <agent>" checkbox when Native is not
- * yet that agent's default. Switch to Terminal-based asks in the computer's words
+ * yet that agent's default; on a computer that hides agents in the terminal (`terminalBasedShown` false) it is one way, so
+ * it has neither the checkbox nor the line about switching back. Switch to Terminal-based asks in the computer's words
  * (`ask_and_switch_non_cli_session_to_terminal`, apps/desktop/src/app/session_chat/drafts_and_attachments.rs).
  */
 
@@ -19,12 +20,14 @@ import { DialogButton, DialogButtonPair } from '../../../components/common/dialo
 
 export function SwitchToNativeSheet({
   offer,
+  terminalBasedShown,
   working,
   busy,
   onCancel,
   onConfirm,
 }: {
   offer: NativeSwitchOffer | null;
+  terminalBasedShown: boolean;
   working: boolean;
   busy: boolean;
   onCancel: () => void;
@@ -36,14 +39,16 @@ export function SwitchToNativeSheet({
 
   useEffect(() => {
     if (offer !== null) {
-      setUseAsDefault(!offer.nativeDefault);
+      setUseAsDefault(terminalBasedShown && !offer.nativeDefault);
     }
-  }, [offer]);
+  }, [offer, terminalBasedShown]);
 
   const agentName = offer?.agentName ?? 'this agent';
   const body = working
     ? `${agentName} is replying now. Ghostex will switch to Native mode automatically as soon as this reply finishes, keeping your chat history.`
-    : `Ghostex will reopen ${agentName} in Native mode. Your chat history stays, and you can switch back to Terminal-based anytime.`;
+    : terminalBasedShown
+      ? `Ghostex will reopen ${agentName} in Native mode. Your chat history stays, and you can switch back to Terminal-based anytime.`
+      : `Ghostex will reopen ${agentName} in Native mode. Your chat history stays.`;
 
   return (
     <SwitchModeSheet
@@ -57,7 +62,7 @@ export function SwitchToNativeSheet({
         if (offer !== null) onConfirm(offer, useAsDefault);
       }}
     >
-      {offer !== null && !offer.nativeDefault ? (
+      {offer !== null && terminalBasedShown && !offer.nativeDefault ? (
         <Pressable
           onPress={() => setUseAsDefault((prev) => !prev)}
           disabled={busy}

@@ -36,6 +36,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { openAccountsOfThread } from '../../accounts/relayedSignIn';
 import { DocsCopy } from '../../copy';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
@@ -63,7 +64,7 @@ import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { compactionPlace } from '../../screens/settings/compactionPlace';
-import { offersSwitchToTerminalBased } from '../../settings/experience';
+import { agentsInTerminalShownFor, useAgentsInTerminalShown } from '../../sessions/agentsInTerminalSwitch';
 import type { AirDetailsProps } from '../../gxAir/AirDetails';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
@@ -89,7 +90,7 @@ import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
 import { num, obj, str } from './cards/json';
-import { remoteWorkerNotice, remoteWorkerOfAction } from './cards/remoteWorker';
+import { remoteWorkerNotice, remoteWorkerOfAction, signInThereNotice } from './cards/remoteWorker';
 import { PILLS_IN_DOCK_BAR, PillsStrip, type PillsStripLinks } from './cards/PillsStrip';
 import { SwitchToNativeSheet, SwitchToTerminalSheet } from './cards/SwitchToNativeSheet';
 import { GbotDeskBar } from './cards/GbotDesk';
@@ -538,6 +539,7 @@ export default function NativeChatScreen({
    * SEE-ALSO: apps/desktop/src/app/session_chat/drafts_and_attachments.rs (`ask_and_switch_non_cli_session_to_terminal`), server/src/acp/host_mode_switching.rs (`switchingHostMode`).
    */
   const [switchToTerminalAsked, setSwitchToTerminalAsked] = useState(false);
+  const terminalBasedShown = useAgentsInTerminalShown(machine.id);
   // This phone's own switch request is out.
   const [ownTerminalSwitch, setOwnTerminalSwitch] = useState(false);
   // gxserver's flag: any switch of this session, whoever asked (another device, the computer's bulk Turn on Native mode).
@@ -570,11 +572,11 @@ export default function NativeChatScreen({
 
   const openSwitchToTerminal = useCallback(() => {
     if (switchingHostMode) return;
-    // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
-    if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
+    // A computer that hides agents in the terminal offers no switch; the core already drops its rows.
+    if (!agentsInTerminalShownFor(machine.id)) return;
     if (Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
     else setSwitchToTerminalAsked(true);
-  }, [switchingHostMode]);
+  }, [machine.id, switchingHostMode]);
 
   const confirmSwitchToTerminal = useCallback(() => {
     setSwitchToTerminalAsked(false);
@@ -1173,6 +1175,7 @@ export default function NativeChatScreen({
                 />
                 <SwitchToNativeSheet
                   offer={switchToNativeOffer}
+                  terminalBasedShown={terminalBasedShown}
                   working={document?.working === true}
                   busy={switchToNativeBusy}
                   onCancel={() => setSwitchToNativeOffer(null)}
@@ -1549,6 +1552,12 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
+            } else if (request.action === 'openAccountsSettings') {
+              // Sign in again on a worker's card: its computer's own Accounts screen, on the account that is
+              // signed out, when this phone is connected to it too.
+              if (openAccountsOfThread(machineId, request.params)) return;
+              const notice = signInThereNotice(str(request.params, 'computer'));
+              show(notice.message, false, notice.title);
             } else if (request.action === 'openProject') {
               if (showNamedProject(request.params)) navigation.navigate('Sessions');
               else show("It's on a computer this phone isn't connected to.", true, "Couldn't open that project");

@@ -4,8 +4,8 @@
  * opens Sessions once that route exists (it is registered on the render after the first computer is saved, App.tsx).
  *
  * CDXC:RemotePairing 2026-12-06 DECISION: the user approved (Q6 `phone_ready_chat`) that pairing a new computer ends
- * in a ready Native Chat instead of stopping on the list. Sessions still opens first (its "Connected to" line and the
- * first-run Experience card stay as Q2189 and Q3286 chose); `landing` then asks it to open that computer's newest
+ * in a ready Native Chat instead of stopping on the list. Sessions still opens first (its "Connected to" line
+ * stays as Q2189 chose); `landing` then asks it to open that computer's newest
  * running chat, or an empty chat draft on it, once its list arrives (sessions-screen/use-pairing-landing.ts). With no
  * project to start in, or when nothing arrives in time, the person stays on Sessions. Re-pairing a computer the phone
  * already had keeps landing on Sessions.

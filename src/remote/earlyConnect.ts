@@ -14,6 +14,7 @@
 
 import type GhostexNativeModule from '../../modules/ghostex-native/src/GhostexNativeModule';
 import type { ConnectionStateEvent, GhostexErrorCode, SshConfig } from '../../modules/ghostex-native/src/GhostexNative.types';
+import { isSignInRefusal } from './signInRefusal';
 import { jsonValuesEqual } from '../inventory/keepUnchanged';
 import { credentialKey, type CredentialKind } from '../machines/credentialKeys';
 import { decodeSavedAddresses, easyConnectDialOrder } from '../machines/easyConnectAddresses';
@@ -59,7 +60,6 @@ const MAX_COMPUTERS = 4;
 /** An early connect that failed sooner than this may have lost its tunnel to the choice of key, so it is dialled again. */
 const QUICK_FAILURE_MS = 5_000;
 /** The computer's own answer to the sign-in: asking again would be a second refused sign-in there. */
-const REFUSALS: readonly unknown[] = ['E_AUTH_FAILED', 'E_HOST_KEY_MISMATCH'] satisfies GhostexErrorCode[];
 /** How long a new connect waits for an early one to end; see `CHANGE_WAIT_MS` in connection.ts. */
 const END_WAIT_MS = 30_000;
 
@@ -294,7 +294,7 @@ export async function connectOrTakeEarly(
       // It can have ended again before anything asked for it.
       if (await nativeModules().GhostexNative.isConnected(machineId).catch(() => true)) return;
     } catch (error) {
-      if (REFUSALS.includes((error as { code?: unknown } | null)?.code)) throw error;
+      if (isSignInRefusal(error)) throw error;
       if (!failedBefore && Date.now() - connect.startedAt >= QUICK_FAILURE_MS) throw error;
     }
   }

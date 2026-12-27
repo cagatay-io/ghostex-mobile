@@ -13,6 +13,7 @@ import {
   coordinatorRowKey,
   isWorker,
   needsUserOnly,
+  ownRowKeys,
   nestCoordinatorThreads,
   staysUnderCoordinator,
   parentKey as threadParentKey,
@@ -823,11 +824,13 @@ export function headerStatusCounts(
  * packages/gx-core/src/sidebar_view/groups.rs `group_summary`, the counts a
  * project, collection, Space or machine header draws. Read off the raw
  * activity the row draws, so a header never disagrees with its rows; a question
- * by the row's rule, read with the computer's `capabilities`.
+ * by the row's rule, read with the computer's `capabilities`. The awake and sleeping counts take only `ownRows`, when
+ * given.
  */
 export function countSessions(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  ownRows?: ReadonlySet<string>,
 ): SessionCounts {
   const counts: SessionCounts = {
     workingCount: 0,
@@ -855,15 +858,21 @@ export function countSessions(
       if (showsBackgroundWork(session)) counts.backgroundWorkCount++;
       if (question && !session.awaitingApproval) counts.questionCount++;
     }
+    if (ownRows !== undefined && !ownRows.has(coordinatorRowKey(session))) continue;
     if (status === 'sleep' || status === 'sleeping') counts.sleepingCount++;
     if (isAwakeSession(session)) counts.awakeCount++;
   }
   return counts;
 }
 
+/** How many of `sessions` are rows of their own (coordinatorTree.ts `ownRowKeys`). */
+function ownRowCount(sessions: readonly GhostexSession[], ownRows: ReadonlySet<string>): number {
+  return sessions.filter((session) => ownRows.has(coordinatorRowKey(session))).length;
+}
+
 /** What a collapsed in-project section heading draws (packages/gx-core/src/sidebar_view/sections.rs). */
 export type SectionStatusCounts = {
-  /** Every session of the section, including rows a compact list leaves out. */
+  /** The section's rows of their own (coordinatorTree.ts `ownRowKeys`), hidden ones too: a coordinator with its threads is one. */
   count: number;
   workingCount: number;
   /** In attention with no question pending; a question shows as the pink dot instead. */
@@ -883,9 +892,10 @@ export type SectionStatusCounts = {
 export function countSectionSessions(
   sessions: readonly GhostexSession[],
   capabilities: GhostexSummaryCapabilities,
+  ownRows: ReadonlySet<string>,
 ): SectionStatusCounts {
   const counts: SectionStatusCounts = {
-    count: sessions.length,
+    count: ownRowCount(sessions, ownRows),
     workingCount: 0,
     attentionCount: 0,
     backgroundWorkCount: 0,
@@ -1318,6 +1328,14 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     );
   }
 
+  // What every number of sessions counts, each project's list by itself.
+  const ownRows = new Set<string>();
+  for (const bucket of sessionsByProjectKey.values()) {
+    const parking = summary.enableSessionParking !== false;
+    const own = ownRowKeys(bucket, (session) => sessionKindSection(session, nowMs, { parking, groupWorking: false }));
+    for (const key of own) ownRows.add(key);
+  }
+
   // Project order: workspaceGroups.projectOrder → projects array order →
   // leftovers in bucket insertion order.
   const orderedProjectKeys: string[] = [];
@@ -1351,7 +1369,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       project !== null ? projectDisplayName(project) : first === null ? 'Project' : displayProjectName(first);
     const projectPath = project !== null ? (project.path ?? '') : first === null ? '' : first.projectPath;
     const legacyGroupId = first === null ? '' : first.groupId;
-    const counts = countSessions(allProjectSessions, summary.capabilities);
+    const counts = countSessions(allProjectSessions, summary.capabilities, ownRows);
     const icon = project !== null ? project.icon : NO_PROJECT_ICON;
 
     const namedGroups = withMovedThreads(groupsForProject(summary, projectId), allProjectSessions, movedThreads);
@@ -1400,9 +1418,9 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       ...allProjectSessions.filter(inNamedGroup),
     ];
     /*
-     * What a section heading counts: every session of that section, including
-     * the threads of a folded coordinator, less the members of named groups, which
-     * the desktop draws as groups of their own.
+     * What a section heading counts from: every session of that section, including
+     * the threads of a folded coordinator (their red dot; its number leaves them out),
+     * less the members of named groups, which the desktop draws as groups of their own.
      */
     const sectionPool = tree.sessions;
     /*
@@ -1428,7 +1446,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       title: projectTitle,
       projectPath,
       collapsed,
-      sessionCount: allProjectSessions.length,
+      sessionCount: ownRowCount(allProjectSessions, ownRows),
       workingCount: counts.workingCount,
       attentionCount: counts.attentionCount - counts.questionCount,
       questionCount: counts.questionCount,
@@ -1585,6 +1603,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
             status: countSectionSessions(
               sectionPool.filter((candidate) => sectionOf(candidate) === section),
               summary.capabilities,
+              ownRows,
             ),
             collectionColor,
           });
@@ -1666,10 +1685,10 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
         groupId: group.groupId,
         groupCollapseKey: collapseKey,
         title: group.title,
-        count: groupSessions.length,
+        count: ownRowCount(groupSessions, ownRows),
         collapsed: groupCollapsed,
         containsActive: groupCollapsed && groupSessions.some(isActive),
-        status: headerStatusCounts(countSessions(groupSessions, summary.capabilities)),
+        status: headerStatusCounts(countSessions(groupSessions, summary.capabilities, ownRows)),
         collectionColor,
       });
       if (groupCollapsed) continue;
@@ -1692,7 +1711,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
   const emittedProjectKeys = new Set<string>();
 
   const projectSessions = orderedProjectKeys.flatMap((projectKey) => sessionsByProjectKey.get(projectKey) ?? []);
-  const projectCounts = countSessions(projectSessions, summary.capabilities);
+  const projectCounts = countSessions(projectSessions, summary.capabilities, ownRows);
   /*
    * Projects is the page itself, not a disclosure: collapsing it would leave
    * the drawer empty, so the header carries no caret and this section is
@@ -1733,7 +1752,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
     for (const key of memberKeys) {
       collectionSessions.push(...(sessionsByProjectKey.get(key) ?? []));
     }
-    const counts = countSessions(collectionSessions, summary.capabilities);
+    const counts = countSessions(collectionSessions, summary.capabilities, ownRows);
     const collectionCollapsed = !expandedCollectionIds.has(collection.collectionId);
     items.push({
       type: 'COLLECTION_HEADER',
@@ -1745,7 +1764,7 @@ export function buildDrawerItems(input: DrawerBuildInput): DrawerItem[] {
       collapsed: collectionCollapsed,
       projectCount: memberKeys.length,
       projectsWithoutSessions: memberKeys.filter((key) => (sessionsByProjectKey.get(key) ?? []).length === 0).length,
-      sessionCount: collectionSessions.length,
+      sessionCount: ownRowCount(collectionSessions, ownRows),
       workingCount: counts.workingCount,
       attentionCount: counts.attentionCount - counts.questionCount,
       questionCount: counts.questionCount,

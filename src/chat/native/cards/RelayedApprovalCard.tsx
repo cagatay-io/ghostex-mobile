@@ -25,7 +25,7 @@ import { ApprovalAnswers } from './ApprovalAnswers';
 import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { ApprovalCommandBox, ApprovalSpansText } from './ApprovalText';
 import { CARD_TEXT_SIZE } from './primitives';
-import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, dimPending } from './ToneCard';
+import { AutoBlockLine, PendingAnswerNote, ToneButton, ToneCard, ToneDismiss, dimPending } from './ToneCard';
 import { AutopilotLine, hasAutopilotLine } from './AutopilotLine';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
@@ -77,7 +77,8 @@ export function RelayedApprovalCard({
     setPickedIn(guard.asked);
     setPicked(0);
   }
-  if (!isTrue(card, 'open')) return <RelayedSettledRow card={card} />;
+  if (!isTrue(card, 'open')) return <RelayedSettledRow card={card} dispatch={dispatch} />;
+  const dismiss = obj(card.dismiss);
   const key = str(card, 'key');
   const busy = isTrue(card, 'busy');
   // A usage limit's pick list (the chat core's `pick_list`) says why in its own wrapped line under
@@ -125,6 +126,8 @@ export function RelayedApprovalCard({
       title={str(card, 'title')}
       titleDisplay={card.titleDisplay}
       detail={detail}
+      // The × puts the card away without answering it: the command is the chat core's.
+      trailing={dismiss !== null ? <ToneDismiss onPress={guard.press(() => dispatch(dismiss as never))} /> : undefined}
       body={dimPending(
         [
           pickList && source.length > 0 ? (
@@ -317,7 +320,7 @@ const SETTLED_BADGE: Record<string, { fill: string; icon: GlyphName }> = {
  * shared card that opens, not the smaller tinted line whose sentence wrapped to two lines. Desktop
  * `relayed_settled_row` (native_chat/relayed_approval.rs).
  */
-function RelayedSettledRow({ card }: { card: JsonRecord }) {
+function RelayedSettledRow({ card, dispatch }: { card: JsonRecord; dispatch: Dispatch }) {
   const styles = useStyles();
   const P = useTranscriptTheme();
   const [open, setOpen] = useState(false);
@@ -327,6 +330,8 @@ function RelayedSettledRow({ card }: { card: JsonRecord }) {
   const lead = str(card, 'settledLead');
   const sentence = str(card, 'settledText');
   const code = str(card, 'code');
+  const restore = obj(card.restore);
+  const restoreCommand = obj(restore?.command);
   return (
     <View style={singleLineShell(P)}>
       <Pressable
@@ -353,6 +358,17 @@ function RelayedSettledRow({ card }: { card: JsonRecord }) {
           {detail ? <Text style={styles.settledDetail}>{`\u2002${detail}`}</Text> : null}
         </Text>
         {time.length > 0 ? <Text style={styles.settledTime}>{time}</Text> : null}
+        {restoreCommand !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={str(restore, 'label')}
+            hitSlop={12}
+            onPress={() => dispatch(restoreCommand as never)}
+            style={({ pressed }) => pressed && { opacity: 0.6 }}
+          >
+            <Text style={styles.settledTime}>{str(restore, 'label')}</Text>
+          </Pressable>
+        ) : null}
       </Pressable>
       {open ? (
         <View style={[singleLineOpenBody(P), styles.settledBody]}>

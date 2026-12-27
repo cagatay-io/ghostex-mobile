@@ -40,7 +40,7 @@ export function overflowed(document: ChatDocument, id: string): boolean {
   return document.composerOverflow?.overflowed?.includes(id) === true || rowFolded(document, id);
 }
 
-/** A control Settings › Experience keeps in More actions instead of the row (gx-chat-core `composer/row.rs`). */
+/** A control Settings › Chat keeps in More actions instead of the row (gx-chat-core `composer/row.rs`). */
 export function rowFolded(document: ChatDocument, id: string): boolean {
   return document.composerRow?.folded?.includes(id) === true;
 }
@@ -536,14 +536,15 @@ export function moreActionsRows({
           });
         }
         // Terminal View never folds for width on the phone's full chat box (`NativeComposer`), so it is a row only in a
-        // pane's, or where Settings › Experience keeps it off the row; a terminal problem shows under it, with Copy
+        // pane's, or where Settings › Chat keeps it off the row; a terminal problem shows under it, with Copy
         // Report (CDXC:Experience 2026-11-15 in gx-chat-core composer/row.rs).
         /*
          * CDXC:SessionChat 2026-12-26 DECISION:
          * User: "Please remove 'switch to terminal based [view]' here from the phone. I hate this. I don't like it."
          * A Native chat has no terminal row or button on the phone; the desktop keeps its own. A chat already
          * Terminal-based keeps Terminal View and Switch to Native, and the cards of a chat that can't go on keep their
-         * Terminal View button. Supersedes the More actions row of 2026-11-25 (`NativeChatScreen.tsx`).
+         * Terminal View button, unless their computer hides agents in the terminal (CDXC:Experience 2026-12-27 in
+         * src/sessions/agentsInTerminalSwitch.ts). Supersedes the More actions row of 2026-11-25 (`NativeChatScreen.tsx`).
          */
         if (document.nonCliMode !== true && (allFolded || rowFolded(document, 'terminal')) && available('terminal')) {
           const issue = terminalIssue(document);
@@ -716,7 +717,7 @@ function chatOptionRows(document: ChatDocument, allFolded: boolean): MenuRow[] {
   const optionsFolded = allFolded
     ? (isTrue(labels, 'showOptions') && !merged) || contextRow
     : document.composerOverflow?.optionsOverflowed === true;
-  // Settings › Experience can keep the context ring off the row: then only its row is here.
+  // Settings › Chat can keep the context ring off the row: then only its row is here.
   const ringOff = document.composerRow?.hideContextRing === true;
   if (optionsFolded || ringOff) {
     if (contextRow) {

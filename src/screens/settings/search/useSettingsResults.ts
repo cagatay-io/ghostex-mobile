@@ -4,7 +4,12 @@ import { useMemo } from 'react';
 
 import { useInventoryStore } from '../../../inventory/store';
 import { useMachinesStore } from '../../../machines/store';
-import { overallPreset } from '../../../settings/experience';
+import {
+  agentsInTerminalShownIn,
+  asksAgentsInTerminal,
+  useAgentsInTerminalShownAnywhere,
+} from '../../../sessions/agentsInTerminalSwitch';
+import { useSettingsComputer } from '../../../settings/settingsComputer';
 import { useSettingsStore } from '../../../settings/store';
 import { useSidebarOrganization } from '../../../settingsSync/sidebarOrganization';
 import type { SettingsPageId } from '../pages';
@@ -17,10 +22,24 @@ export function useSettingsResults(query: string, pages: readonly SettingsPageId
     return machineId === null ? null : (state.inventoriesByMachineId[machineId]?.serverSummary ?? null);
   });
   const sidebarView = useSidebarOrganization(selectedSummary).sidebarView;
-  const advanced = useSettingsStore((store) => overallPreset(store.settings) === 'advanced');
+  // The rows about agents in a terminal, as the pages show them: some follow every computer, some the one Settings changes.
+  const terminalAgents = useAgentsInTerminalShownAnywhere();
+  const computerId = useSettingsComputer().machine?.id ?? '';
+  const sessionMode = useInventoryStore((state) =>
+    agentsInTerminalShownIn(state.inventoriesByMachineId[computerId]?.summary),
+  );
+  const agentsInTerminal = useInventoryStore((state) =>
+    asksAgentsInTerminal(state.inventoriesByMachineId[computerId]?.summary),
+  );
   const terminalView = useSettingsStore((store) => store.settings.preferredAgentInterface === 'terminal');
   return useMemo(
-    () => searchSettings(query, pages, sidebarView, advanced, terminalView),
-    [query, pages, sidebarView, advanced, terminalView],
+    () =>
+      searchSettings(query, pages, sidebarView, {
+        defaultAgentView: terminalView && terminalAgents,
+        terminalButton: terminalAgents,
+        sessionMode,
+        agentsInTerminal,
+      }),
+    [query, pages, sidebarView, terminalView, terminalAgents, sessionMode, agentsInTerminal],
   );
 }

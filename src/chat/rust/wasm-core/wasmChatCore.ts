@@ -11,11 +11,54 @@ import { wasmCoreBridge } from './bridge';
 import { SHARED_DIRECTORY } from './bridgeEncoding';
 import { postSessionDirectory } from './sharedDirectory';
 
+/** How long after a chat opened, or the page came up, the next chat's core is made: out of the way of what is drawn. */
+const SPARE_DELAY_MS = 1_500;
+
+/**
+ * The next chat's core, made ahead.
+ *
+ * CDXC:SessionChat 2026-12-27 WHY: a tap's first question to the page goes through Android's main thread, which is busy
+ * mounting the chat's screen just then: `new` alone was answered 0.4 to 1.3 s after it was asked, and everything a chat
+ * shows waits for that answer. An empty core costs next to nothing to keep.
+ */
+let spare: Promise<number> | null = null;
+let spareTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function newHandle(): Promise<number> {
+  const value = await wasmCoreBridge.call({ op: 'new' });
+  if (typeof value !== 'number') throw new ChatCoreError('unknown', 'The chat core answered no handle.');
+  return value;
+}
+
+function makeSpareSoon(): void {
+  if (spareTimer !== null) clearTimeout(spareTimer);
+  spareTimer = setTimeout(() => {
+    spareTimer = null;
+    if (spare !== null || wasmCoreBridge.currentPage() === null) return;
+    const made = newHandle();
+    spare = made;
+    made.catch(() => {
+      if (spare === made) spare = null;
+    });
+  }, SPARE_DELAY_MS);
+}
+
+function takeHandle(): Promise<number> {
+  const handle = spare ?? newHandle();
+  spare = null;
+  makeSpareSoon();
+  return handle;
+}
+
+wasmCoreBridge.onLost(() => {
+  spare = null;
+});
+wasmCoreBridge.subscribeReady(makeSpareSoon);
+
 export function createWasmChatCore(): ChatCoreBackend {
   let disposed = false;
   let lost = false;
-  const handle: Promise<number> = wasmCoreBridge.call({ op: 'new' }).then((value) => {
-    if (typeof value !== 'number') throw new ChatCoreError('unknown', 'The chat core answered no handle.');
+  const handle = takeHandle().then((value) => {
     wasmCoreBridge.coreCreated();
     return value;
   });

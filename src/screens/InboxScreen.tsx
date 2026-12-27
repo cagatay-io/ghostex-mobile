@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ComputerIconGlyph } from '../components/sessions/ComputerIconGlyph';
 import { useComputerLook } from '../machines/computerIcons';
+import { inboxAnswerSignsIn } from '../accounts/relayedSignIn';
 import { useWasmMaskedTexts } from '../broadcast/wasmMask';
 import { useAnswerGuard } from '../chat/native/cards/AnswerGuard';
 import { useScreenGlassFills } from '../chat/native/transcript/glassFills';
@@ -70,6 +71,7 @@ import {
 import { snoozable, snoozeAll, snoozeAllRows } from '../inbox/snoozeAll';
 import type { InboxPart } from '../inbox/run';
 import {
+  answeredOutside,
   answerInboxItem,
   leaveOutInboxProject,
   muteInboxProject,
@@ -514,7 +516,8 @@ export default function InboxScreen({ navigation }: Props) {
         } as ContextMenuItem,
       ];
     }
-    const { project, item } = menu;
+    const { project } = menu;
+    const item = answeredOutside(project, menu.item) ? { ...menu.item, busy: true } : menu.item;
     const items: ContextMenuItem[] = [];
     if (item.kind === 'savedAnswer') {
       // The whole answer, which its one line may cut.
@@ -538,6 +541,7 @@ export default function InboxScreen({ navigation }: Props) {
             `answer-${index}`,
             answer.label,
             () => {
+              if (inboxAnswerSignsIn(project, item, answer.command)) return;
               // An answer that goes on in its chat opens it, so there is no Undo to wait out.
               const undo = answer.opensChat === true ? null : words;
               void answerInboxItem(project, item, answer.command, answer.label, undo);

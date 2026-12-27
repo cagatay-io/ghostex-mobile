@@ -71,7 +71,15 @@ export type ManagedAccount = UsageAccount & {
    */
   readonly signInEndsAt: string;
   /** This computer runs the account on a one-year token (gxserver's `longToken`), and where it came from. */
-  readonly longToken: { readonly from: string; readonly endsAt: string } | null;
+  readonly longToken: {
+    readonly from: string;
+    readonly endsAt: string;
+    /**
+     * RFC 3339: the sign-in ended and the account's own token took over then (gxserver's `longToken.nightCover`), or
+     * ''. The status stays ready meanwhile, so the row offers Sign in again by this.
+     */
+    readonly coverSince: string;
+  } | null;
   /** It ends within a week (`signInEndsSoon`): the row offers Sign in again before it does. */
   readonly signInEndsSoon: boolean;
 };
@@ -233,7 +241,11 @@ export async function readManagedAccounts(
       signInFromPhone: usageOnly && provider === 'antigravity' && isTrue(row, 'signInFromPhone'),
       signInEndsAt: !usageOnly && !disabled && status === 'ready' ? str(row, 'signInEndsAt') : '',
       longToken: obj(obj(row)?.longToken)
-        ? { from: str(obj(row)?.longToken, 'from'), endsAt: str(obj(row)?.longToken, 'endsAt') }
+        ? {
+            from: str(obj(row)?.longToken, 'from'),
+            endsAt: str(obj(row)?.longToken, 'endsAt'),
+            coverSince: str(obj(obj(row)?.longToken)?.nightCover, 'since'),
+          }
         : null,
       signInEndsSoon: !usageOnly && !disabled && status === 'ready' && isTrue(row, 'signInEndsSoon'),
     };

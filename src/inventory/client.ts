@@ -1,6 +1,7 @@
 import { isChannelRefusal } from '../remote/channelBudget';
 import { WSL_PROBE_FAILED_CODE, execRemoteCommand } from '../remote/commands';
 import { ensureConnected } from '../remote/connection';
+import { isSignInRefusal } from '../remote/signInRefusal';
 export { ensureConnected } from '../remote/connection';
 /**
  * Inventory client: runs `ghostex sessions --json --mobile-summary` over the
@@ -21,7 +22,7 @@ import { logAppEvent } from '../app/appLog';
 import { FailureCopy } from '../copy';
 import { readablePowerShellError } from '../remote/powershell';
 import type { MachineConnectionTarget } from '../machines/credentials';
-import { pushedSummary, pushedSummaryFresh, pushedSummaryOrWait, type PushedSummary } from './summaryStream';
+import { firstPushedSummary, pushedSummary, pushedSummaryFresh, pushedSummaryOrWait, type PushedSummary } from './summaryStream';
 
 export const INVENTORY_EXEC_TIMEOUT_MS = 20000;
 
@@ -37,16 +38,34 @@ export type InventoryFetchResult = {
  */
 export async function fetchInventory(
   machine: MachineConnectionTarget,
-  options: { fresh?: boolean; onConnected?: () => void } = {},
+  options: {
+    fresh?: boolean;
+    onConnected?: () => void;
+    /** The list came first, straight through the tunnel, and then the computer refused the SSH sign-in. */
+    onRefused?: (error: unknown) => void;
+  } = {},
 ): Promise<InventoryFetchResult> {
   // A computer that pushes its list (summaryStream.ts) is read from the stream; a fresh read asks it to
   // build the list now. Anything the stream cannot answer goes over SSH as before.
   let pushed = options.fresh === true ? await pushedSummaryFresh(machine) : pushedSummary(machine);
   if (pushed === null) {
-    // First, so a computer that cannot be reached says why; the stream's handshake shares this dial.
-    await ensureConnected(machine);
-    options.onConnected?.();
-    if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+    // Asked for as well, so a computer that cannot be reached says why; the stream's handshake shares this dial.
+    const connected = ensureConnected(machine);
+    if (options.fresh !== true) {
+      // Straight through the tunnel, the list can be here before the SSH connection is (remote/gxserverPort.ts).
+      const early = pushedSummaryOrWait(machine).then((list) => list ?? connected.then(() => null));
+      pushed = await Promise.race([early, connected.then(() => null)]);
+      if (pushed !== null) {
+        connected.catch((error) => {
+          if (isSignInRefusal(error)) options.onRefused?.(error);
+        });
+      }
+    }
+    if (pushed === null) {
+      await connected;
+      options.onConnected?.();
+      if (options.fresh !== true) pushed = await pushedSummaryOrWait(machine);
+    }
   }
   if (pushed !== null) {
     const summary = parsePushedSummary(machine.id, pushed);
@@ -57,7 +76,17 @@ export async function fetchInventory(
   }
   await ensureConnected(machine);
   options.onConnected?.();
-  const result = await execRemoteCommand(machine.id, sessionsListCommand(), INVENTORY_EXEC_TIMEOUT_MS);
+  const reading = execRemoteCommand(machine.id, sessionsListCommand(), INVENTORY_EXEC_TIMEOUT_MS);
+  // A slow computer's stream can still bring its list first; the copy over SSH then ends on its own, unused.
+  const first =
+    options.fresh === true
+      ? null
+      : await Promise.race([reading.then(() => null), firstPushedSummary(machine.id)]);
+  if (first !== null) {
+    const summary = parsePushedSummary(machine.id, first);
+    if (summary !== null) return { summary, fingerprint: first.fingerprint };
+  }
+  const result = await reading;
   const output = `${result.stdout}\n${result.stderr}`.trim();
   if (result.exitCode !== 0) {
     throw new Error(output.length > 0 ? output : FailureCopy.emptyOutput);

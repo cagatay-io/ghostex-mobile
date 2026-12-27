@@ -44,6 +44,7 @@ import {
   type AgentSessionMode,
   type NativeModeFamily,
 } from '../../settings/agentSessionMode';
+import { useAgentsInTerminalShown } from '../../sessions/agentsInTerminalSwitch';
 import type { RootStackParamList } from '../../navigation/types';
 import { SetupPalette } from '../../theme/palette';
 import { useFormStyles } from './styles';
@@ -324,6 +325,8 @@ export default function MachineToolsSection({
   const computer = machineNameById(machine.id);
   const [sessionModes, setSessionModes] = useState<Record<string, AgentSessionMode> | null>(null);
   const [modeSaveError, setModeSaveError] = useState<string | null>(null);
+  // Hidden there, every agent runs Native, so no agent has a Session mode (sessions/agentsInTerminalSwitch.ts).
+  const agentsInTerminal = useAgentsInTerminalShown(machine.id);
 
   useEffect(() => {
     if (!reachable) {
@@ -417,7 +420,7 @@ export default function MachineToolsSection({
             machine={machine}
             tools={tools}
             rows={(agents?.data ?? []).map(agentCliRow)}
-            sessionModes={sessionModes}
+            sessionModes={agentsInTerminal ? sessionModes : null}
             onChangeSessionMode={handleChangeSessionMode}
           />
           {modeSaveError !== null ? (
