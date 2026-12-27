@@ -20,8 +20,6 @@
 
 import { useNavigation } from '@react-navigation/native';
 import { useMachinesStore } from '../../machines/store';
-import { machineIdOfServer } from '../../machines/computerIcons';
-import { machineTargetFor } from '../../screens/terminal-screen/session-lookups';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,6 +36,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { openAccountsOfThread } from '../../accounts/relayedSignIn';
 import { DocsCopy } from '../../copy';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
@@ -1554,20 +1553,11 @@ function useChatViewRequests(
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
             } else if (request.action === 'openAccountsSettings') {
-              // Sign in again on the card of a worker on another computer: that computer's own Accounts screen,
-              // on the account that is signed out, when this phone is connected to it too.
-              const account = request.params as { serverId?: unknown; computer?: unknown; accountId?: unknown } | null;
-              const there = typeof account?.serverId === 'string' ? machineIdOfServer(account.serverId) : '';
-              if (there.length === 0 || machineTargetFor(there) === null) {
-                const notice = signInThereNotice(typeof account?.computer === 'string' ? account.computer : '');
-                show(notice.message, false, notice.title);
-                return;
-              }
-              const accountId = typeof account?.accountId === 'string' ? account.accountId : '';
-              navigation.navigate('Accounts', {
-                machineId: there,
-                ...(accountId.length > 0 ? { reconnectAccountId: accountId } : {}),
-              });
+              // Sign in again on a worker's card: its computer's own Accounts screen, on the account that is
+              // signed out, when this phone is connected to it too.
+              if (openAccountsOfThread(machineId, request.params)) return;
+              const notice = signInThereNotice(str(request.params, 'computer'));
+              show(notice.message, false, notice.title);
             } else if (request.action === 'openProject') {
               if (showNamedProject(request.params)) navigation.navigate('Sessions');
               else show("It's on a computer this phone isn't connected to.", true, "Couldn't open that project");

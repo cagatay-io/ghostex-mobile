@@ -284,6 +284,14 @@ export function notePage(
   void refreshInbox(machineId, true);
 }
 
+/** Says `line` on an item that stays in the list, or with null no longer. */
+export function noteOnInboxItem(machineId: string, item: InboxItem, line: string | null): void {
+  const key = inboxItemKey(machineId, item);
+  useInboxStore.setState((state) => ({
+    notSent: line === null ? without(state.notSent, key) : { ...state.notSent, [key]: { line } },
+  }));
+}
+
 /** An item left its open chat right after the reader did something there, or is back in it (`chatAnswers.ts`). */
 export function noteInChat(machineId: string, sessionId: string, id: string, open: boolean): void {
   const key = inboxItemKey(machineId, { sessionId, id });

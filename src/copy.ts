@@ -2562,6 +2562,8 @@ export const InboxCopy = localized({
   notReached: 'The computer couldn’t be reached.',
   /** On an item that is back because its answer did not go through: the answer, and why. */
   notSent: (answer: string, why: string) => `Not sent: “${answer}”. ${why}`,
+  /** On an item whose Sign in again this phone can't open (gx-chat-core `sign_in_there_line`). */
+  signInThere: (computer: string) => `Sign in on ${computer.trim() || 'that computer'}, in Settings > Accounts.`,
   /** On an item whose Live page is back with what was typed on it. */
   pageNotSent: (why: string) => `Your answers were not sent, and are kept on the page. ${why}`,
   changeNotSent: (why: string) => `Your request for a change was not sent, and is kept on the page. ${why}`,
