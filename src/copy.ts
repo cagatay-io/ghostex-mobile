@@ -10,6 +10,7 @@
  */
 
 import { localized, t } from './i18n';
+import { fill } from './i18n/fill';
 import { gitHostTerms, type GitHostProvider } from './contract/gitProvider';
 import { plural } from './plural';
 import {
@@ -1080,25 +1081,37 @@ export const StripCopy = localized({
  * (packages/gx-core/src/sidebar_view/machine_connection.rs), with the computer named.
  */
 export const MachineNoticeCopy = localized({
-  connecting: (name: string) => `Connecting to ${name}…`,
-  cannotReach: (name: string) => `Can't reach ${name}`,
-  cannotSignIn: (name: string) => `Can't sign in to ${name}`,
-  setupNeeded: (name: string) => `${name} needs remote setup`,
+  connecting: (name: string) => fill('Connecting to {computer}…', { computer: name }),
+  cannotReach: (name: string) => fill("Can't reach {computer}", { computer: name }),
+  signInAgain: (name: string) => fill('Sign in to {computer} again', { computer: name }),
+  setupNeeded: (name: string) => fill('{computer} needs remote setup', { computer: name }),
   /** Connected, but its connection is slow or keeps dropping. */
-  slow: (name: string) => `${name} is slow to answer`,
-  reconnecting: (name: string) => `Waiting for Ghostex on ${name}`,
-  busy: (name: string) => `Ghostex is busy on ${name}`,
-  /** Unified, more than one computer not connected. */
-  several: (count: number) => (count === 1 ? "1 computer isn't connected" : `${count} computers aren't connected`),
-  severalSlow: (count: number) => `${count} computers are slow to answer`,
-  /** After the title while the list is the copy read before the failure. */
-  staleShort: (ago: string) => `list from ${ago}`,
+  slow: (name: string) => fill('{computer} is slow to answer', { computer: name }),
+  reconnecting: (name: string) => fill('Waiting for Ghostex on {computer}', { computer: name }),
+  busy: (name: string) => fill('Ghostex is busy on {computer}', { computer: name }),
+  /** More than one computer the line speaks for. */
+  several: (count: number) => fill("{count} computers aren't connected", { count }),
+  severalSlow: (count: number) => fill('{count} computers are slow to answer', { count }),
+  /** After a computer's name while its list is the copy read before the failure (the composer's computer picker). */
+  staleShort: (ago: string) => fill('list from {ago}', { ago }),
   justNow: 'a moment ago',
-  minutesAgo: (minutes: number) => `${minutes} min ago`,
-  hoursAgo: (hours: number) => `${hours} h ago`,
-  daysAgo: (days: number) => `${days} d ago`,
+  minutesAgo: (count: number) => fill('{count} min ago', { count }),
+  hoursAgo: (count: number) => fill('{count} h ago', { count }),
+  daysAgo: (count: number) => fill('{count} d ago', { count }),
   /** The line's hint: a tap opens the Connections sheet. */
   detailsHint: "Shows every computer's connection",
+  /** On a closed project whose computer can't be reached, in place of what its chats would say. */
+  notLive: 'not live',
+  /** The card about a computer that can't be reached (screens/sessions-screen/AwayCard.tsx). */
+  lastSeenMaybeAsleep: (ago: string) =>
+    fill('Last seen {ago}. It may be asleep, or the connection is off.', { ago }),
+  lastSeen: (ago: string) => fill('Last seen {ago}.', { ago }),
+  safeUntilBack: "Your chats are safe and update when it's back.",
+  whatToCheck: 'What to check',
+  tryAgain: 'Try again',
+  trying: 'Trying…',
+  phoneOffline: 'No internet on this phone',
+  safeUntilOnline: "Your chats are safe and update when you're online again.",
 } as const);
 
 /**

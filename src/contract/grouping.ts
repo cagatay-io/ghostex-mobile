@@ -147,6 +147,8 @@ export type ProjectHeaderItem = {
   closeTarget?: ActionTarget;
   /** In the one list of every computer: the computers whose copies the entry holds, when more than one. */
   machineIds?: string[];
+  /** In the one list of every computer: the computers its chats run on; absent without chats. */
+  chatsOn?: string[];
   /** The home project: its header is Ghostex AI's row (components/sessions/ChiefRow.tsx). */
   isHome?: boolean;
   /** The No project project: the message icon, a Chats heading, a New Chat row and a menu of New Chat alone. */

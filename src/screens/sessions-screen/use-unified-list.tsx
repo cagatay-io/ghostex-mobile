@@ -928,6 +928,7 @@ export function useUnifiedList(deps: UnifiedListDeps) {
               <UnifiedSessionTile
                 key={row.id}
                 session={tileSession}
+                machineId={row.machine}
                 sessionKey={attachSessionKey(row.machine, tileSession.sessionId)}
                 appearance={wall.appearance}
                 slot={

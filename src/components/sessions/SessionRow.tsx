@@ -81,6 +81,7 @@ import {
   HeadsetGlyph,
   ServerGlyph,
 } from './icons';
+import { AwayMark, useAway, useAwayOpacity } from './AwayMark';
 import { ComputerIconGlyph } from './ComputerIconGlyph';
 import WorkChips, {
   ChipGlyph,
@@ -542,6 +543,8 @@ export default function SessionRow({
   const rowRef = useRef<ViewInstance | null>(null);
   const ink = useSidebarInk();
   const computerIcon = useSessionComputerIcon(machineId);
+  const away = useAway(machineId);
+  const awayOpacity = useAwayOpacity(away);
   // A computer's own row (Ghostex AI's) draws its computer even with one computer connected.
   const ownComputerIcon = useComputerTabIcon(machineId ?? '');
   // A computer's Ghostex AI or Autopilot row: its computer's name and icon, at the row's own depth.
@@ -560,6 +563,7 @@ export default function SessionRow({
       : SessionCopy.fallbackTitle;
   const nowMs = useRowLabelClock(session);
   const flashOpacity = useCompletionFlash(session);
+  const rowOpacity = useMemo(() => Animated.multiply(flashOpacity, awayOpacity), [flashOpacity, awayOpacity]);
   const renameShake = useRenameShake(session);
   // A worker's row draws no status dot but the yellow working one while its thread works: its coordinator's row shows
   // what needs the user (coordinatorTree.ts `isWorker` and `showsWorkerWorkingDot`, CDXC:Coordinators 2026-12-07 in
@@ -723,7 +727,7 @@ export default function SessionRow({
 
   return (
     <Animated.View
-      style={[styles.rowGap, { opacity: flashOpacity }, dimSleeping && looksAsleep(session) ? styles.dimmed : null]}
+      style={[styles.rowGap, { opacity: rowOpacity }, dimSleeping && looksAsleep(session) ? styles.dimmed : null]}
     >
       <Pressable
         ref={rowRef}
@@ -931,7 +935,9 @@ export default function SessionRow({
               {session.agentbox !== undefined ? <AgentboxBadge agentbox={session.agentbox} /> : null}
               {session.cloudBox !== undefined ? <CloudBoxBadge cloudBox={session.cloudBox} /> : null}
               {/* Its computer's icon last before the status, as the desktop's row (computer_mark.rs); while it shows, the status and the time sit in a slot of one width so the icons line up down the list (CDXC:RemoteMachines 2026-11-12 in the desktop's native_sidebar/status.rs). */}
-              {showTrailingComputerIcon && computerIcon !== null ? (
+              {away && machineId !== undefined ? (
+                <AwayMark machineId={machineId} size={ds(13)} />
+              ) : showTrailingComputerIcon && computerIcon !== null ? (
                 <ComputerIconGlyph look={computerIcon} size={ds(12)} color={ink.muted} />
               ) : null}
               {question ||

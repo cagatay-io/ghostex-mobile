@@ -193,12 +193,14 @@ import { SessionsPageCopy } from '../copy/sessionsPage';
 import JustPairedLine from './sessions-screen/JustPairedLine';
 import StoreUpdateCard from './sessions-screen/StoreUpdateCard';
 import { usePairingLanding } from './sessions-screen/use-pairing-landing';
-import { MachineNoticeLine, useNoticeClock, useShownNotices } from './sessions-screen/MachineNotice';
+import { AwayCard } from './sessions-screen/AwayCard';
+import { MachineNoticeLine, useShownNotices } from './sessions-screen/MachineNotice';
 import { useConnectionEntries } from '../components/sessions/useConnectionEntries';
 import { useConnectionHealth } from '../machines/connectionHealth';
 import { useJustPairedStore } from '../machines/justPaired';
 import { inventoryConnectionState } from '../machines/linkStatus';
 import { machineNotice, machineShortName } from '../components/sessions/machineNotice';
+import { useAwayComputersStore } from '../machines/awayComputers';
 import { useInventoryStore } from '../inventory/store';
 import {
   isMachineEnabled,
@@ -1035,16 +1037,15 @@ export default function SessionsScreen({ navigation }: Props) {
     );
     return notice === null ? [] : [{ machineId: entry.id, notice }];
   });
-  // The line speaks for every computer ("2 computers aren't connected"), merged list or computer tabs, and is the only
-  // thing about computers above the tabs; a connecting one only after 5 s (CDXC:RemoteMachines 2026-12-06 in
-  // sessions-screen/MachineNotice.tsx).
-  const shownNotices = useShownNotices(notices);
-  const noticeFailing = shownNotices.some(({ notice }) => notice.kind === 'failure');
-  const noticeNow = useNoticeClock(noticeFailing);
+  // The line speaks for every computer, merged list or computer tabs, and is the only thing about computers above the
+  // tabs (CDXC:RemoteMachines 2026-12-06 in sessions-screen/MachineNotice.tsx); one that can't be reached dims its
+  // chats instead, in the lists that draw them.
+  const shownNotices = useShownNotices(notices, !gbotsShown && !gxAir);
+  const phoneOffline = useAwayComputersStore((state) => state.phoneOffline);
   const statusLine = drawerStatusLine(machine === null ? null : machineDisplayLabel(machine));
   const tabsShown =
     !gxAir && machineTabsVisible(unified.on, machines.length, selectedSummary?.separateByMachine === true);
-  const noticeShown = shownNotices.length > 0;
+  const noticeShown = shownNotices.length > 0 || phoneOffline;
   const sortedConnectionEntries = useConnectionEntries(machines, tailscaleConnected, true);
   useWallPreviews(tilesShown && isFocused, unified.on ? unified.wallTargets : classicWallTargets);
 
@@ -2124,7 +2125,7 @@ export default function SessionsScreen({ navigation }: Props) {
   const noticeLine = noticeShown ? (
     <MachineNoticeLine
       entries={shownNotices}
-      now={noticeNow}
+      phoneOffline={phoneOffline}
       appearance={sidebarAppearance}
       onPress={() => setOverlay({ kind: 'connections' })}
     />
@@ -2726,6 +2727,7 @@ export default function SessionsScreen({ navigation }: Props) {
         onClose={() => setSessionSearch(null)}
       />
 
+      <AwayCard appearance={sidebarAppearance} onCheck={() => setOverlay({ kind: 'connections' })} />
       <SessionsScreenOverlays
         overlay={overlay}
         setOverlay={setOverlay}

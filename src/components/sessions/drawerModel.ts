@@ -518,7 +518,19 @@ function withoutSpacesFiledElsewhere(
 
 /** Each drawn row of the one list given back its own computer, and each entry's header its creating copy. */
 function withOrigins(items: DrawerItem[], merged: MergedComputers, listMachineId: string, summaryOf: (machineId: string) => GhostexMobileSummary | null): DrawerItem[] {
-  return items.map((item): DrawerItem => {
+  const chatsOn = new Map<string, string[]>();
+  for (const session of merged.summary.sessions) {
+    const on = merged.origins.get(session)?.machineId;
+    if (on === undefined) continue;
+    const known = chatsOn.get(session.projectId);
+    if (known === undefined) chatsOn.set(session.projectId, [on]);
+    else if (!known.includes(on)) known.push(on);
+  }
+  return items.map((drawn): DrawerItem => {
+    const item =
+      drawn.type === 'PROJECT_HEADER' && chatsOn.has(drawn.projectId)
+        ? { ...drawn, chatsOn: chatsOn.get(drawn.projectId) }
+        : drawn;
     if (item.type === 'SESSION') {
       const origin = merged.origins.get(item.session);
       if (origin === undefined || origin.machineId === listMachineId) return item;
