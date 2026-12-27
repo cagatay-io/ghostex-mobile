@@ -17,6 +17,8 @@ export type FeedbackAgentOption = {
   icon: string;
   /** The model its new sessions start on; null when the agent picks its own. */
   usualModel: string | null;
+  /** The effort they start on; null when the model has none or the computer is older than 14.3.0. */
+  usualEffort: { value: string; label: string } | null;
   models: { value: string; label: string }[];
 };
 
@@ -52,6 +54,8 @@ export function parseFeedbackAgentOptions(answer: unknown): FeedbackAgentOptions
       const agentId = text(agent.agentId);
       if (agentId.length === 0) return null;
       const usual = text(agent.usualModel);
+      const effort = (agent.usualEffort ?? {}) as Record<string, unknown>;
+      const usualEffort = { value: text(effort.value), label: text(effort.label) };
       const models = (Array.isArray(agent.models) ? agent.models : [])
         .map((row: unknown) => {
           const model = (row ?? {}) as Record<string, unknown>;
@@ -63,6 +67,7 @@ export function parseFeedbackAgentOptions(answer: unknown): FeedbackAgentOptions
         name: text(agent.name) || agentId,
         icon: text(agent.icon),
         usualModel: usual.length > 0 ? usual : null,
+        usualEffort: usualEffort.value.length > 0 && usualEffort.label.length > 0 ? usualEffort : null,
         models,
       };
     })

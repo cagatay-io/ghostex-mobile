@@ -19,7 +19,6 @@ const SOURCES = [
   'src/copy',
   'src/screens/SettingsScreen.tsx',
   'src/screens/settings',
-  'src/settings/experience.ts',
 ];
 /** Drawn words that look like an identifier: the unit after a number box. */
 const LOWER_CASE_WORDS = ['seconds'];

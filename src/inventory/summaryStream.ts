@@ -17,6 +17,10 @@
 import { chatMachineLink, frameText, LINK_COMPRESSION_CAPABILITY } from '../chat/rust/machine-link';
 import { FrameInflater } from '../remote/inflate';
 import type { MachineConnectionTarget } from '../machines/credentials';
+import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
+import { enabledMachines, useMachinesStore } from '../machines/store';
+import { gxserverPortFailed } from '../remote/gxserverPort';
+import { onSignInRefused } from '../remote/signInRefusal';
 import { isCloudBoxMachineId } from '../cloudBoxes/types';
 import { isDemoMachine } from '../demo/identity';
 import { foldListFrame, type ListState } from './summaryPatch';
@@ -36,8 +40,22 @@ const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const STALE_MS = 45_000;
 /** How long a fresh read waits for its answer on the stream before the caller runs the SSH read instead. */
 const FRESH_READ_MS = 4_000;
-/** How long a normal read waits for an already-opening `sessionsList` WebSocket's initial frame before falling back to SSH CLI. */
-const OPENING_STREAM_WAIT_MS = 2_000;
+/** How long a normal read waits for the handshake that tells whether the computer pushes its list. */
+const HANDSHAKE_WAIT_MS = 4_000;
+/**
+ * How long it then waits for the opening stream's first list before it reads over SSH.
+ *
+ * CDXC:StateSync 2026-12-26 WHY: every start read the whole list over SSH beside the handshake and then got it again
+ * from the stream. With 3,000 sessions that was 3.8 MB as plain text before the stream's 0.26 MB, the computer built the
+ * list twice at once, and both came seconds later than the stream does on its own. Only a stream that says nothing for
+ * this long is given up on.
+ */
+const OPENING_STREAM_WAIT_MS = 12_000;
+/**
+ * The same wait once a stream here sent nothing in time, and what is left of it when a newer list is wanted. Not for a
+ * stream whose socket is open: the computer is making its list, and a copy over SSH only asks it for the same again.
+ */
+const HURRIED_WAIT_MS = 2_000;
 /** After a stream closed, it is opened again no sooner than this (the SSH poll covers the gap). */
 const REOPEN_AFTER_MS = 5_000;
 
@@ -67,6 +85,8 @@ type Stream = {
   closed: boolean;
   /** Resolves once the stream delivers its first snapshot (`true`) or closes (`false`). */
   firstReady: Promise<boolean>;
+  /** The computer took the socket, so its first list is on the way. */
+  opened: boolean;
   resolveFirstReady: (ready: boolean) => void;
   /** The latest `cloudBoxesList` answer, when the computer pushes it. */
   cloudBoxes: unknown;
@@ -75,7 +95,10 @@ type Stream = {
 
 const streams = new Map<string, Stream>();
 const closedAt = new Map<string, number>();
-const pendingHandshakes = new Set<string>();
+const pendingHandshakes = new Map<string, Promise<void>>();
+/** Computers whose stream opened and sent no list in time: waited for only briefly until one comes. */
+const silent = new Set<string>();
+const hurry = new Map<string, () => void>();
 let streamsAllowed = true;
 let changeListener: ((machineId: string) => void) | null = null;
 let readCounter = 0;
@@ -132,29 +155,63 @@ export function pushedSummary(machine: MachineConnectionTarget): PushedSummary |
 }
 
 /**
- * Like `pushedSummary`, but when a `sessionsList` WebSocket is already opening for this machine (handshake
- * already proved `sessionsListStream` capability), briefly awaits its initial snapshot instead of launching
- * a duplicate full summary download over SSH CLI in parallel.
+ * Like `pushedSummary`, but waits for the list of a stream that is on its way: for the handshake that tells whether the
+ * computer pushes its list at all, then for the first list of the stream it opened, instead of reading the whole list
+ * over SSH beside it. Null at once for a computer that does not push.
  */
-export async function pushedSummaryOrWait(
-  machine: MachineConnectionTarget,
-  waitMs = OPENING_STREAM_WAIT_MS,
-): Promise<PushedSummary | null> {
+export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Promise<PushedSummary | null> {
   const immediate = pushedSummary(machine);
   if (immediate !== null) return immediate;
+  const hurried = new Promise<void>((resolve) => {
+    hurry.set(machine.id, () =>
+      setTimeout(() => {
+        if (streams.get(machine.id)?.opened !== true) resolve();
+      }, HURRIED_WAIT_MS),
+    );
+  });
+  const handshake = pendingHandshakes.get(machine.id);
+  if (handshake !== undefined) await within(Promise.race([handshake, hurried]), HANDSHAKE_WAIT_MS);
   const stream = streams.get(machine.id);
-  if (stream === undefined || stream.closed || stream.state !== null) return null;
+  if (stream === undefined || stream.closed) return null;
+  if (!live(stream)) {
+    if (stream.state !== null) return null;
+    await within(
+      Promise.race([stream.firstReady, hurried]),
+      silent.has(machine.id) ? HURRIED_WAIT_MS : OPENING_STREAM_WAIT_MS,
+    );
+    if (!stream.closed && stream.state === null) silent.add(machine.id);
+    // Its endpoint was not confirmed: the stream that opens on the new one brings the list.
+    if (stream.closed && pendingHandshakes.has(machine.id)) return pushedSummaryOrWait(machine);
+  }
+  const latest = streams.get(machine.id);
+  if (!live(latest)) return null;
+  return { summary: latest.state.summary, fingerprint: latest.fingerprint, heardAt: latest.heardAt };
+}
+
+/** The first list of the computer's stream that is still opening, whenever it comes; never settles when none does. */
+export function firstPushedSummary(machineId: string): Promise<PushedSummary> {
+  return new Promise((resolve) => {
+    const stream = streams.get(machineId);
+    if (stream === undefined || stream.state !== null) return;
+    void stream.firstReady.then(() => {
+      if (live(stream)) resolve({ summary: stream.state.summary, fingerprint: stream.fingerprint, heardAt: stream.heardAt });
+    });
+  });
+}
+
+/** The user did something whose result this computer's read under way has to show: it waits for a pushed list no longer. */
+export function hurryPushedList(machineId: string): void {
+  hurry.get(machineId)?.();
+}
+
+/** Resolves once `promise` settled or `ms` passed, whichever is first. */
+async function within(promise: Promise<unknown>, ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), waitMs);
+  const timedOut = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
   });
   try {
-    const ready = await Promise.race([stream.firstReady, timedOut]);
-    const latest = streams.get(machine.id);
-    if (ready && live(latest)) {
-      return { summary: latest.state.summary, fingerprint: latest.fingerprint, heardAt: latest.heardAt };
-    }
-    return null;
+    await Promise.race([promise, timedOut]);
   } finally {
     clearTimeout(timer);
   }
@@ -166,6 +223,10 @@ export async function pushedSummaryOrWait(
  */
 export async function pushedSummaryFresh(machine: MachineConnectionTarget): Promise<PushedSummary | null> {
   const stream = streams.get(machine.id);
+  if (stream !== undefined && stream.opened && stream.state === null) {
+    await within(stream.firstReady, silent.has(machine.id) ? HURRIED_WAIT_MS : OPENING_STREAM_WAIT_MS);
+    if (!stream.closed && stream.state === null) silent.add(machine.id);
+  }
   if (!live(stream)) return pushedSummary(machine);
   readCounter += 1;
   const requestId = `r${readCounter}`;
@@ -218,6 +279,9 @@ export function closePushedList(machineId: string): void {
   if (stream !== undefined) close(machineId, stream);
 }
 
+// A list it already sent must not cover what the refusal shows.
+onSignInRefused(closePushedList);
+
 function ensureStream(machine: MachineConnectionTarget): void {
   if (!streamsAllowed || streams.has(machine.id) || isCloudBoxMachineId(machine.id) || isDemoMachine(machine)) return;
   if (Date.now() - (closedAt.get(machine.id) ?? 0) < REOPEN_AFTER_MS) return;
@@ -227,14 +291,14 @@ function ensureStream(machine: MachineConnectionTarget): void {
     // The handshake (one `ghostex server endpoint`, shared with chats and the notification feed) has not run yet.
     // Open the stream as soon as it finishes instead of waiting for the next 5s poll tick to run another SSH summary.
     if (!pendingHandshakes.has(machine.id)) {
-      pendingHandshakes.add(machine.id);
-      void link
+      const handshake = link
         .route()
         .then((route) => {
           if (route === 'socket' && streamsAllowed) ensureStream(machine);
         })
         .catch(() => undefined)
         .finally(() => pendingHandshakes.delete(machine.id));
+      pendingHandshakes.set(machine.id, handshake);
     }
     return;
   }
@@ -253,12 +317,24 @@ function ensureStream(machine: MachineConnectionTarget): void {
     closed: false,
     firstReady,
     resolveFirstReady,
+    opened: false,
     cloudBoxes: undefined,
     pushesCloudBoxes: capabilities.includes(CLOUD_BOXES_PUSH_CAPABILITY),
   };
   streams.set(machine.id, stream);
+  const epoch = pairingEpoch(machine.id);
   void link
-    .gxserverLink()
+    .gxserverLink({
+      replaced: () => {
+        close(machine.id, stream);
+        // Opened again at once on the new endpoint, not after the pause of a stream that failed; not for a computer
+        // paired again, edited, turned off or removed meanwhile.
+        const inUse = enabledMachines(useMachinesStore.getState()).some(({ id }) => id === machine.id);
+        if (!inUse || !samePairing(machine.id, epoch)) return;
+        closedAt.delete(machine.id);
+        ensureStream(machine);
+      },
+    })
     .then((gxserver) => {
       if (stream.closed) return;
       if (gxserver === null) {
@@ -287,6 +363,7 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
   const inflater = deflate ? new FrameInflater() : null;
   if (deflate) socket.binaryType = 'arraybuffer';
   stream.socket = socket;
+  socket.onopen = () => (stream.opened = true);
   socket.onmessage = (event: WebSocketMessageEvent) => {
     if (stream.closed) return;
     const text = frameText(event.data, inflater);
@@ -321,7 +398,10 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
     stream.heardAt = Date.now();
     stream.state = result.state;
     if (result.kind === 'changed') stream.fingerprint = `stream:${stream.id}:${result.state.seq}`;
-    if (stream.fingerprint !== null) stream.resolveFirstReady(true);
+    if (stream.fingerprint !== null) {
+      silent.delete(machineId);
+      stream.resolveFirstReady(true);
+    }
     const requestId = (frame as { requestId?: unknown }).requestId;
     if (typeof requestId === 'string') {
       const resolve = stream.pendingReads.get(requestId);
@@ -333,5 +413,8 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
   socket.onerror = () => {
     // `onclose` follows.
   };
-  socket.onclose = () => close(machineId, stream);
+  socket.onclose = () => {
+    if (!stream.opened && !stream.closed) gxserverPortFailed(machineId, localPort);
+    close(machineId, stream);
+  };
 }

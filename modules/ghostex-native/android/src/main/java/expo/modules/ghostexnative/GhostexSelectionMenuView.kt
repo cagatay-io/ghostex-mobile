@@ -90,6 +90,17 @@ class GhostexSelectionMenuView(context: Context, appContext: AppContext) : ExpoV
     return super.dispatchTouchEvent(event) || holdPending
   }
 
+  /**
+   * CDXC:SessionChat 2026-12-27 WHY: when a scroll starts, react-native-gesture-handler stops passing
+   * the touch down and cancels each view under the finger by calling its `onTouchEvent` alone, never
+   * `dispatchTouchEvent`. Without this the hold timer ran on, buzzed, and asked for the menu in the
+   * middle of the scroll (issue 1921). `steadyHold.ts` refuses that menu for apps built before this.
+   */
+  override fun onTouchEvent(event: MotionEvent): Boolean {
+    if (event.actionMasked == MotionEvent.ACTION_CANCEL) cancelForDrag()
+    return super.onTouchEvent(event)
+  }
+
   override fun onDetachedFromWindow() {
     cancelHold()
     HoldGuard.release(this)

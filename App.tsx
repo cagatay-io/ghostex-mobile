@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DarkTheme, DefaultTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, NavigationContext, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, Text, View } from 'react-native';
@@ -124,6 +124,7 @@ import EasyConnectFallbackAsk from './src/components/security/EasyConnectFallbac
 import GroupComputersAsk from './src/components/security/GroupComputersAsk';
 import ApprovalAlerts from './src/components/security/ApprovalAlerts';
 import BroadcastIndicator from './src/components/common/BroadcastIndicator';
+import { WindowPages } from './src/components/common/AppModal';
 import { ToastHost } from './src/components/common/appToast';
 import { AlertHost } from './src/components/common/dialog/AlertHost';
 import { PageShareHost } from './src/sharing/pageShare';
@@ -153,6 +154,7 @@ import {
   SettingsCopy,
   WebPreviewCopy,
 } from './src/copy';
+import { AchievementsCopy } from './src/copy/achievements';
 import { MeshCopy } from './src/copy/mesh';
 import { MachinesCopy, SshAccessCopy, TailscaleFormCopy, SshDetailsFormCopy } from './src/copy/machines';
 import { isSettingsRoute } from './src/screens/settings/columnRules';
@@ -219,7 +221,16 @@ function DuoStackNavigator({
   );
 }
 
+/** `WindowPages` stands around all the app draws: only under it does one window move at a time (AppModal.tsx). */
 export default function App() {
+  return (
+    <WindowPages.Provider value={NavigationContext}>
+      <AppContent />
+    </WindowPages.Provider>
+  );
+}
+
+function AppContent() {
   const appearance = useAppearance();
   const terminalSurface = useTerminalColours().chrome;
   const navigationTheme = useMemo<Theme>(() => {
@@ -303,13 +314,12 @@ export default function App() {
     initOverTheAirUpdates();
     initVoice();
     void checkForCrashReport().catch(() => undefined);
-    // Hydrate slim per-machine session inventory cache and local UI stores in parallel so frame 1
+    // Hydrate slim per-machine session inventory cache (at once) and local UI stores in parallel so frame 1
     // renders with the saved theme, cached sessions, spaces/groups, and 5 stable bottom-bar icons.
-    const cachedInventoryLoaded = useInventoryStore.getState().hydrateFromCache();
+    useInventoryStore.getState().hydrateFromCache();
     void hydrateRemoteEnvironments();
     void hydrateServerEndpointCache();
     const localUiLoaded = Promise.allSettled([
-      cachedInventoryLoaded,
       useCollapseStore.getState().hydrate(),
       useLauncherStore.getState().hydrate(),
       useSpacesStore.getState().hydrate(),
@@ -335,9 +345,7 @@ export default function App() {
       .getState()
       .hydrate()
       .finally(() => {
-        void cachedInventoryLoaded.finally(() => {
-          useInventoryStore.getState().pruneCachedMachines(useMachinesStore.getState().machines.map((m) => m.id));
-        });
+        useInventoryStore.getState().pruneCachedMachines(useMachinesStore.getState().machines.map((m) => m.id));
         void useWebPreviewStore.getState().hydrate();
         return useTerminalStore.getState().hydrate();
       });
@@ -531,6 +539,11 @@ export default function App() {
                     name="AutomationEditor"
                     getComponent={() => require('./src/screens/AutomationEditorScreen').default}
                     options={{ title: '' }}
+                  />
+                  <Stack.Screen
+                    name="Achievements"
+                    getComponent={() => require('./src/screens/AchievementsScreen').default}
+                    options={{ title: AchievementsCopy.title }}
                   />
                   <Stack.Screen
                     name="MediaGen"

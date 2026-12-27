@@ -36,6 +36,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { openAccountsOfThread } from '../../accounts/relayedSignIn';
 import { DocsCopy } from '../../copy';
 import { openAgentClisScreen, reportMissingAgentError } from '../../agents/missingAgent';
 import { openComputerFile, openComputerFileInBrowser, phoneOpensFile } from '../../docs/openComputerFile';
@@ -51,6 +52,8 @@ import { useOpenMachineLink } from '../../webPreview/useOpenMachineLink';
 import type { ChatViewRequest } from '../rust/effects';
 import type { ChatDocument, NativeSwitchOffer } from '../rust/document';
 import { chatMachineLink } from '../rust/machine-link';
+import { rustChatKey } from '../rust/host';
+import { notePaintedRoom } from '../rust/paintedChat';
 import { sessionChatRpc } from '../rust/transport';
 import { useRustChat, type RustChat } from '../rust/useRustChat';
 import { useSharedItemsDelivery } from '../../share/useSharedItemsDelivery';
@@ -61,7 +64,8 @@ import { useVoiceCapability } from '../../voice/VoiceButton';
 import { startVoice, useVoiceStore, voiceActive } from '../../voice/conversation';
 import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { compactionPlace } from '../../screens/settings/compactionPlace';
-import { offersSwitchToTerminalBased } from '../../settings/experience';
+import { agentsInTerminalShownFor, useAgentsInTerminalShown } from '../../sessions/agentsInTerminalSwitch';
+import type { AirDetailsProps } from '../../gxAir/AirDetails';
 import { useSettingsStore } from '../../settings/store';
 import { agentsHubProjectPath, openAgentsHubAt } from '../../settings/agentsHub';
 import { pickSettingsComputer } from '../../settings/settingsComputer';
@@ -86,7 +90,7 @@ import { PageAnswersWaiting } from './cards/PageAnswersWaiting';
 import { ConnectionLostNotice, SpinnerNotice, useConnectionLostNoticeShown } from './cards/ConnectionLostNotice';
 import type { BoardFocus } from './cards/CoordinatorBoard';
 import { num, obj, str } from './cards/json';
-import { remoteWorkerNotice, remoteWorkerOfAction } from './cards/remoteWorker';
+import { remoteWorkerNotice, remoteWorkerOfAction, signInThereNotice } from './cards/remoteWorker';
 import { PILLS_IN_DOCK_BAR, PillsStrip, type PillsStripLinks } from './cards/PillsStrip';
 import { SwitchToNativeSheet, SwitchToTerminalSheet } from './cards/SwitchToNativeSheet';
 import { GbotDeskBar } from './cards/GbotDesk';
@@ -137,6 +141,7 @@ import { ChatToast, toastKindOfLevel, type Toast } from './ChatToast';
 import { ChatExtensionSlots } from './extensions/ChatExtensionSlots';
 import { useChatExtensionUndo } from './extensions/useChatExtensionUndo';
 import { TabSwipeView, type TabSwipe } from './TabSwipe';
+import { ReplyCardSheet } from './cards/RecentAnswers';
 import { TranscriptMenuSheet, type TranscriptMenuHost } from './transcript/TranscriptMenu';
 import {
   hiddenPagesChatKey,
@@ -175,6 +180,8 @@ export type NativeChatScreenProps = {
   screenFocused?: boolean;
   /** Bumped by the terminal header's Find; each new value opens the search bar. */
   openSearchRequestId?: number;
+  /** Gx Air: whose chat this is, and whether its details are open (`TerminalScreen`'s header opens them). */
+  air?: AirDetailsProps | null;
   /** Bumped by the header's Session Note; each new value opens the note. */
   openSessionNoteRequestId?: number;
   /** The Ghostex queue's length, for the terminal view's "Queued: N" button. Never called before
@@ -210,6 +217,7 @@ export default function NativeChatScreen({
   parked = false,
   screenFocused = true,
   openSearchRequestId = 0,
+  air = null,
   openSessionNoteRequestId = 0,
   onQueueCountChange,
   onComposerShownChange,
@@ -531,6 +539,7 @@ export default function NativeChatScreen({
    * SEE-ALSO: apps/desktop/src/app/session_chat/drafts_and_attachments.rs (`ask_and_switch_non_cli_session_to_terminal`), server/src/acp/host_mode_switching.rs (`switchingHostMode`).
    */
   const [switchToTerminalAsked, setSwitchToTerminalAsked] = useState(false);
+  const terminalBasedShown = useAgentsInTerminalShown(machine.id);
   // This phone's own switch request is out.
   const [ownTerminalSwitch, setOwnTerminalSwitch] = useState(false);
   // gxserver's flag: any switch of this session, whoever asked (another device, the computer's bulk Turn on Native mode).
@@ -563,11 +572,11 @@ export default function NativeChatScreen({
 
   const openSwitchToTerminal = useCallback(() => {
     if (switchingHostMode) return;
-    // Regular offers no Switch to Terminal-based (src/settings/experience.ts); the core already drops its rows.
-    if (!offersSwitchToTerminalBased(useSettingsStore.getState().settings)) return;
+    // A computer that hides agents in the terminal offers no switch; the core already drops its rows.
+    if (!agentsInTerminalShownFor(machine.id)) return;
     if (Platform.OS === 'ios') setTimeout(() => setSwitchToTerminalAsked(true), SHEET_OPEN_DELAY_MS);
     else setSwitchToTerminalAsked(true);
-  }, [switchingHostMode]);
+  }, [machine.id, switchingHostMode]);
 
   const confirmSwitchToTerminal = useCallback(() => {
     setSwitchToTerminalAsked(false);
@@ -673,11 +682,13 @@ export default function NativeChatScreen({
       } else if (action === 'cancelSwitchToNative') {
         cancelSwitchToNative();
       } else if (hostActions.includes(action)) {
+        // Kill Session names this chat's session: the screen can have another one selected, also by the end of the wait.
+        const asked = action === 'killSession' ? { machineId: machine.id, sessionId } : params;
         // A dialog or an alert from a More actions row waits for that sheet to finish closing on iOS, which drops a
         // presentation made during another's dismissal (Export's wait).
         if (Platform.OS === 'ios' && OPENS_OVER_SHEET.has(action))
-          setTimeout(() => onHostAction?.(action, params), SHEET_OPEN_DELAY_MS);
-        else onHostAction?.(action, params);
+          setTimeout(() => onHostAction?.(action, asked), SHEET_OPEN_DELAY_MS);
+        else onHostAction?.(action, asked);
       }
     },
     [
@@ -872,6 +883,13 @@ export default function NativeChatScreen({
   // In a pane, the chat's own size stands for the window's (`chatPlacement`).
   const [paneSize, setPaneSize] = useState<{ width: number; height: number } | null>(null);
   const placement = useMemo<ChatPlacement>(() => ({ inPane, size: inPane ? paneSize : null }), [inPane, paneSize]);
+  // What stands under the transcript, so the rows shown before the core is there stand where they will stay.
+  const under =
+    columnFrame.composerHeight < 0
+      ? null
+      : columnFrame.between + columnFrame.composerHeight - (chat.painted?.room ?? 0);
+  const coreThere = document !== null;
+  const roomCounts = visible && !parked && !composerExpanded;
   const composerRoom =
     columnFrame.composerHeight < 0
       ? undefined
@@ -884,6 +902,10 @@ export default function NativeChatScreen({
   // chat box (`dockHeightCap`), and whether the chat box has the caret with the keyboard up, which
   // folds the dock to its bar.
   const keyboardUp = useKeyboardTop() !== null;
+  useEffect(() => {
+    if (under === null || !roomCounts || keyboardUp) return;
+    notePaintedRoom(rustChatKey({ machine, projectId, sessionId }), under, coreThere);
+  }, [under, roomCounts, keyboardUp, coreThere, machine, projectId, sessionId]);
   const [composerFocused, setComposerFocused] = useState(false);
   const [composerLong, setComposerLong] = useState(false);
   // A tap on the suggested prompt brings the keyboard up over the words it put in the chat box.
@@ -963,7 +985,11 @@ export default function NativeChatScreen({
                 {document ? <GbotDeskBar chat={chat} document={document} /> : null}
                 {document ? <SideChatBar chat={chat} document={document} /> : null}
                 <TranscriptSearchBar chat={chat} />
-                <View ref={transcript} style={styles.transcript} onLayout={measureColumn}>
+                <View
+                  ref={transcript}
+                  style={[styles.transcript, chat.painted === null ? null : { marginBottom: chat.painted.room }]}
+                  onLayout={measureColumn}
+                >
                   <TabSwipeView swipe={tabSwipe} shown={!parked}>
                     <NativeTranscript chat={chat} active={visible} sessionKey={attachSessionKey(machine.id, sessionId)} />
                     {/* Scroll-to-bottom, floating over the transcript's bottom edge. */}
@@ -1077,22 +1103,24 @@ export default function NativeChatScreen({
                       voiceAgent={voiceAgent}
                       holdSend={switchingToTerminal}
                       expanded={composerExpanded}
+                      air={air === null ? null : { color: air.owner?.color ?? null }}
                       onExpandedChange={setComposerExpanded}
                       {...(composerRoom !== undefined ? { room: composerRoom } : {})}
                       {...(document !== null
                         ? {
-                            renderStrip: (draftToggles, controlPanel) => (
+                            renderStrip: (draftToggles, controlPanel, box) => (
                               <PillsStrip
                                 chat={chat}
                                 document={document}
                                 draftToggles={draftToggles}
                                 controlPanel={controlPanel}
+                                air={air === null ? null : { ...air, box }}
                                 menu={pillMenu}
                                 onMenuChange={setPillMenu}
                                 armed={armed}
                                 links={links}
                                 hiddenPages={hiddenPages}
-                                {...(dockShown ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
+                                {...(dockShown && air === null ? { omitPills: PILLS_IN_DOCK_BAR } : {})}
                                 onShowPage={showHiddenPage}
                                 onClosePage={closeHiddenPage}
                                 onSessionDetailsPress={openDetails}
@@ -1135,6 +1163,7 @@ export default function NativeChatScreen({
                 <RewindDialog chat={chat} />
                 <SaveMarkdownDialog chat={chat} />
                 <TranscriptMenuSheet chat={chat} host={menuHost} enabled={!subagentOpen} />
+                <ReplyCardSheet chat={chat} />
                 <SavedPromptsSheet
                   visible={savedPromptsOpen}
                   machine={machine}
@@ -1146,6 +1175,7 @@ export default function NativeChatScreen({
                 />
                 <SwitchToNativeSheet
                   offer={switchToNativeOffer}
+                  terminalBasedShown={terminalBasedShown}
                   working={document?.working === true}
                   busy={switchToNativeBusy}
                   onCancel={() => setSwitchToNativeOffer(null)}
@@ -1522,6 +1552,12 @@ function useChatViewRequests(
             } else if (request.action === 'openAgentSession') {
               // An agent message card's Go to session, or a mention.
               openNamedSession(machine, request.params, show);
+            } else if (request.action === 'openAccountsSettings') {
+              // Sign in again on a worker's card: its computer's own Accounts screen, on the account that is
+              // signed out, when this phone is connected to it too.
+              if (openAccountsOfThread(machineId, request.params)) return;
+              const notice = signInThereNotice(str(request.params, 'computer'));
+              show(notice.message, false, notice.title);
             } else if (request.action === 'openProject') {
               if (showNamedProject(request.params)) navigation.navigate('Sessions');
               else show("It's on a computer this phone isn't connected to.", true, "Couldn't open that project");

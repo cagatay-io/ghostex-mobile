@@ -1,4 +1,4 @@
-/** Settings › Agents › one agent: the session mode of its new chats, and when its long chats are compacted. */
+/** Settings › Agents › one agent: what its new chats start on, and when its long chats are compacted. */
 
 import { SUGGESTED_PROMPTS_ON_PHONE } from '../../chat/native/cards/suggestedPromptsOnPhone';
 import { useSettingsComputer } from '../../settings/settingsComputer';
@@ -8,9 +8,16 @@ import {
   TERMINAL_MODE_LEGACY_WARNING,
   type AgentSessionMode,
 } from '../../settings/agentSessionMode';
-import { saveAgentSettings, saveCompaction, useAgentSettings } from '../../settings/agentSettings';
+import {
+  agentOption,
+  saveAgentSettings,
+  saveCompaction,
+  showsAgentsInTerminal,
+  useAgentSettings,
+} from '../../settings/agentSettings';
 import type { NativeModeFamily } from '../../settings/nativeModeAgents';
 import { AgentCompactionRows, compactsIdleChats, saveErrorCard } from './AgentCompactionRows';
+import { AgentDefaultModelRow } from './AgentDefaultModelRow';
 import { AgentSettingsState } from './AgentsPage';
 import { SettingsSection } from './SectionBoundary';
 import { PickerRow, SectionHeader, SettingsGroup, SettingsScreenLayout, ToggleRow } from './SettingsControls';
@@ -38,6 +45,10 @@ export default function AgentPage({ family }: { family: NativeModeFamily }) {
   }
   const { values } = loaded;
   const { compaction, modes } = values;
+  const agent = agentOption(values, family);
+  // A computer that hides agents in the terminal runs every agent here Native, so it has no Session mode
+  // (CDXC:Experience 2026-12-27 in sessions/agentsInTerminalSwitch.ts).
+  const sessionMode = showsAgentsInTerminal(values) ? modes : null;
   const changeMode = (mode: AgentSessionMode) => {
     const next = { ...modes, [family]: mode };
     void saveAgentSettings(machine, 'agentSessionMode', { agentSessionMode: next }, (before) => ({
@@ -47,25 +58,36 @@ export default function AgentPage({ family }: { family: NativeModeFamily }) {
   };
   return (
     <SettingsScreenLayout>
-      <SettingsSection name="settings:agent:new-chats">
-        <SectionHeader title="New chats" />
-        <SettingsGroup>
-          {modes !== null ? (
-            <PickerRow
-              label="Session mode"
-              help={
-                family === 'antigravity'
-                  ? [...MODE_HELP, 'Native Antigravity needs Antigravity CLI 1.5.1 or newer.']
-                  : MODE_HELP
-              }
-              options={MODE_CHOICES}
-              value={modeForFamily(modes, family)}
-              onChange={changeMode}
-              card={saveErrorCard(saveError, 'agentSessionMode')}
-            />
-          ) : null}
-        </SettingsGroup>
-      </SettingsSection>
+      {agent !== undefined || sessionMode !== null ? (
+        <SettingsSection name="settings:agent:new-chats">
+          <SectionHeader title="New chats" />
+          <SettingsGroup>
+            {agent !== undefined ? (
+              <AgentDefaultModelRow
+                key={`${machine.id}:${family}`}
+                machine={machine}
+                family={family}
+                agent={agent}
+                values={values}
+              />
+            ) : null}
+            {sessionMode !== null ? (
+              <PickerRow
+                label="Session mode"
+                help={
+                  family === 'antigravity'
+                    ? [...MODE_HELP, 'Native Antigravity needs Antigravity CLI 1.5.1 or newer.']
+                    : MODE_HELP
+                }
+                options={MODE_CHOICES}
+                value={modeForFamily(sessionMode, family)}
+                onChange={changeMode}
+                card={saveErrorCard(saveError, 'agentSessionMode')}
+              />
+            ) : null}
+          </SettingsGroup>
+        </SettingsSection>
+      ) : null}
       {compaction !== null && compactsIdleChats(family, compaction) ? (
         <SettingsSection name="settings:agent:long-chats">
           <SectionHeader title="Long chats" />

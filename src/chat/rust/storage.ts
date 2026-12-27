@@ -493,6 +493,20 @@ export async function writeRetainedSnapshot(retainedKey: string, value: string |
   pruneSnapshots(directory, nowMs);
 }
 
+/** Drops the retained transcripts of a computer removed from this phone. */
+export async function forgetRetainedSnapshots(machineId: string): Promise<void> {
+  // `RustChatHost.retainedKey` starts with the computer's id.
+  const head = `{"key":${JSON.stringify(`[${JSON.stringify(machineId)},`).slice(0, -1)}`;
+  for (const file of snapshotDirectory().list()) {
+    if (!(file instanceof File)) continue;
+    try {
+      if ((await file.text()).startsWith(head)) file.delete();
+    } catch {
+      // Unreadable: its age takes it.
+    }
+  }
+}
+
 function pruneSnapshots(directory: Directory, nowMs: number): void {
   const files = directory.list().filter((entry): entry is File => entry instanceof File);
   const dated = files.map((file) => ({ file, modified: file.modificationTime ?? 0 }));

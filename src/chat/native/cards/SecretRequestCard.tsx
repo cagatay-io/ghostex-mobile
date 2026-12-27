@@ -23,12 +23,13 @@ import type { UserAction } from '../../rust/actions';
 import type { ChatDocument } from '../../rust/document';
 import { MenuSheet, type MenuRow } from '../composer/MenuSheet';
 import type { RustChat } from '../../rust/useRustChat';
+import { useAnswerGuard } from './AnswerGuard';
 import { Glyph } from './icons';
 import { ErrorLine } from './ErrorLine';
 import { arr, isTrue, str, type JsonRecord, obj } from './json';
 import { CARD_TEXT_SIZE } from './primitives';
 import { SINGLE_LINE_CARD } from '../transcript/singleLineCard';
-import { ToneButton, ToneCard } from './ToneCard';
+import { ToneButton, ToneCard, ToneDismiss } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, useOptionalNativeChatUi, type TranscriptEnv } from '../transcript/context';
 import { Markdown } from '../transcript/markdown/Markdown';
@@ -111,7 +112,9 @@ export function secretOfRow(row: JsonRecord | null): string {
 
 /** The cards no row of the Inbox stands for, which are drawn above the composer. */
 export function secretCardsApart(document: ChatDocument): JsonRecord[] {
-  const pings = new Set(arr(obj(document.workDock)?.rows).map((row) => secretOfRow(obj(row))));
+  const dock = obj(document.workDock);
+  // A snoozed one waits in the Inbox too, under Snoozed.
+  const pings = new Set([...arr(dock?.rows), ...arr(dock?.snoozed)].map((row) => secretOfRow(obj(row))));
   return arr(document.secretRequests)
     .map(obj)
     .filter((card): card is JsonRecord => {
@@ -212,6 +215,8 @@ function SecretRequestCard({
     setOnScreen((count) => count + 1);
     return () => setOnScreen((count) => count - 1);
   }, [open, setOnScreen]);
+  const declineLabel = str(card, 'declineLabel');
+  const guard = useAnswerGuard(`${id}:${open}`, [declineLabel]);
   useEffect(() => {
     if (!paste) return;
     if (open && !busy) {
@@ -260,9 +265,12 @@ function SecretRequestCard({
     );
   }
   const canSave = !busy && secret.trim().length > 0;
-  const save = () => {
+  // Waits too: the field may still hold a value from before the card came back in sight.
+  const save = guard.press(() => {
     if (canSave) chat.dispatch({ type: 'answerSecretRequest', requestId: id, secret, name });
-  };
+  });
+  // A thread's card put away without answering it (the chat core's command).
+  const dismissCard = obj(card.dismiss);
   const error = str(card, 'error');
   const reply = replyInBar ? null : obj(card.reply);
   const replied = str(card, 'replied');
@@ -279,7 +287,14 @@ function SecretRequestCard({
       iconOnTitle
       title={str(card, 'label')}
       detail={str(card, 'title')}
-      trailing={age.length > 0 ? <Text style={styles.age}>{age}</Text> : undefined}
+      trailing={
+        age.length > 0 || dismissCard !== null ? (
+          <View style={styles.trailing}>
+            {age.length > 0 ? <Text style={styles.age}>{age}</Text> : null}
+            {dismissCard !== null ? <ToneDismiss onPress={() => chat.dispatch(dismissCard as never)} /> : null}
+          </View>
+        ) : undefined
+      }
       body={[
         <SecretReason
           key='reason'
@@ -402,9 +417,9 @@ function SecretRequestCard({
         <ToneButton
           key='decline'
           kind='secondary'
-          label={str(card, 'declineLabel')}
+          label={declineLabel}
           disabled={busy}
-          onPress={() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, decline: true })}
+          onPress={guard.press(() => chat.dispatch({ type: 'answerSecretRequest', requestId: id, decline: true }))}
         />,
         <ToneButton
           key='save'
@@ -473,6 +488,7 @@ const useStyles = themedStyles((P) => ({
     gap: 6,
   },
   age: { flexShrink: 0, color: P.cardMuted, fontSize: 12 },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   replied: { color: P.muted, fontSize: 13, lineHeight: 18 },
   noteText: {
     flex: 1,

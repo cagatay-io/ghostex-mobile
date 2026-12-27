@@ -16,6 +16,7 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 
+import { sweepPaintedChats } from '../chat/rust/paintedChat';
 import { sweepChatStorage } from '../chat/rust/storage';
 import { cleanupStaleDownloadedApk } from '../updates/appUpdateStore';
 
@@ -121,4 +122,5 @@ export async function runStartupStorageCleanup(nowMs = Date.now()): Promise<void
   }
   prunePastedImages(nowMs);
   await sweepChatStorage(nowMs).catch(() => 0);
+  sweepPaintedChats(nowMs);
 }

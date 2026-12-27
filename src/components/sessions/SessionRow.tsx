@@ -583,7 +583,7 @@ export default function SessionRow({
     : hidesStatus || question || foldedStatus !== undefined
       ? null
       : rowActivityIndicator(session);
-  // Settings › Experience's Sessions list (src/settings/experience.ts): without last-active times a row keeps only
+  // Settings › Sessions' Last active times off: a row keeps only
   // its countdowns (Delayed Send, Close After Done); without agent icons the leading slot keeps only its marks.
   const showLastActive = useSettingsStore((state) => state.settings.sessionsShowLastActive);
   const showAgentIcon = useSettingsStore((state) => state.settings.sessionsShowAgentIcons);

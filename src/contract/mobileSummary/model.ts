@@ -72,7 +72,7 @@ export type GhostexProject = {
   isHome?: boolean;
   /**
    * The No project project (`isNoProject`, server/src/no_project/project.rs): every chat started without a project,
-   * run in the home folder. Always drawn, with a New Chat row; the New session sheet lists it first as New Chat.
+   * run in the home folder. Listed only while it holds a session; the New session sheet lists it first as New Chat.
    * Not sent by a computer from before it.
    */
   isNoProject?: boolean;
@@ -90,6 +90,8 @@ export type GhostexProject = {
    */
   autopilotSupervisorProject?: boolean;
   icon: GhostexProjectIcon;
+  /** The colour chosen for its ghost in Gx Air ("#rrggbb"), or "" (server/src/project_icon/chosen.rs). */
+  ghostColor?: string;
   /** Workspace theme color ("#rrggbb"), or "": tints the project rail. */
   themeColor: string;
   /**

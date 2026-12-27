@@ -116,18 +116,17 @@ export function resolveCoordinatorThread(
   );
 }
 
-/** Unlink from Lead / Stop Leading (lead links): the session or the lead's sessions stop reporting to it. */
+/** Unlink from Lead (lead links): the session stops reporting to its lead. */
 export function unlinkLead(
   machine: MachineRecord,
   session: GhostexSession,
-  allOfLead: boolean,
   feedback: SessionMenuFeedback,
 ) {
   return cliStep(
     machine,
-    leadUnlinkCommand(session.globalRef, allOfLead),
+    leadUnlinkCommand(session.globalRef),
     'Unlinking…',
-    () => (allOfLead ? 'Stopped leading' : 'Unlinked from its lead'),
+    () => 'Unlinked from its lead',
     feedback,
   );
 }

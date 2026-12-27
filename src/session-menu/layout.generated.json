@@ -4,6 +4,11 @@
       "icon": "git-branch",
       "label": "Add Worktree"
     },
+    "attach": {
+      "icon": "paperclip",
+      "label": "Attach a file or folder",
+      "tileLabel": "Attach"
+    },
     "attachFile": {
       "icon": "paperclip",
       "label": "Send & Attach File"
@@ -500,7 +505,16 @@
         "tiles": [
           "rename",
           "filesLinks",
-          "sideChat"
+          "sideChat",
+          "attach"
+        ]
+      },
+      {
+        "tiles": [
+          "files",
+          "changes",
+          "newTerminal",
+          "searchConversation"
         ]
       },
       {
@@ -514,9 +528,6 @@
       },
       {
         "row": "stopReading"
-      },
-      {
-        "row": "searchConversation"
       },
       {
         "separator": true
@@ -559,27 +570,13 @@
             ]
           },
           {
-            "group": "Files and code",
-            "rows": [
-              {
-                "row": "files"
-              },
-              {
-                "row": "changes"
-              },
-              {
-                "row": "newTerminal"
-              },
-              {
-                "row": "branches"
-              }
-            ]
-          },
-          {
             "group": "Chat",
             "rows": [
               {
                 "row": "fork"
+              },
+              {
+                "row": "branches"
               },
               {
                 "row": "switchAccount"
@@ -610,6 +607,9 @@
               },
               {
                 "row": "chatOptions"
+              },
+              {
+                "row": "beads"
               }
             ]
           },
@@ -646,22 +646,10 @@
             "separator": true
           },
           {
-            "row": "files"
-          },
-          {
-            "row": "changes"
-          },
-          {
-            "row": "newTerminal"
+            "row": "fork"
           },
           {
             "row": "branches"
-          },
-          {
-            "separator": true
-          },
-          {
-            "row": "fork"
           },
           {
             "row": "switchAccount"
@@ -692,6 +680,9 @@
           },
           {
             "row": "chatOptions"
+          },
+          {
+            "row": "beads"
           },
           {
             "separator": true

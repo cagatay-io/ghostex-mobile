@@ -12,7 +12,6 @@ import {
 } from '../../../screens/settings/SettingsControls';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   type ScrollViewInstance,
@@ -22,6 +21,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import Modal from '../../../components/common/AppModal';
 import MarkdownBox from '../../../components/common/MarkdownBox';
 import KeyboardAvoidingContainer from '../../../components/common/keyboard/KeyboardAvoidingContainer';
 import { useKeyboardTop } from '../../../components/common/keyboard/keyboardFrame';
@@ -226,7 +226,6 @@ export function CoordinatorControl({
   projectId,
   sessionId,
   initial,
-  iconOnly = false,
   onDraft,
   onAsk,
 }: {
@@ -234,7 +233,6 @@ export function CoordinatorControl({
   projectId: string;
   sessionId: string;
   initial?: CoordinatorDraft;
-  iconOnly?: boolean;
   onDraft: (d: CoordinatorDraft) => void;
   onAsk: (request: string) => void;
 }) {
@@ -1100,11 +1098,6 @@ export function CoordinatorControl({
         onPress={openControlPanel}
       >
         <Glyph name="coordinator-crown-points" size={14} color={P.cardMuted} />
-        {!iconOnly ? (
-          <Text style={{ color: P.cardMuted, fontSize: 13, lineHeight: 19 }} numberOfLines={1}>
-            {triggerLabel}
-          </Text>
-        ) : null}
       </Pressable>
       <Modal animationType="slide" presentationStyle="pageSheet" visible={open} onRequestClose={closePanel}>
         <SafeAreaProvider>

@@ -20,6 +20,10 @@ export type InboxAnswer = {
   opensChat?: boolean;
   /** `primary` for the one that goes ahead (Allow). */
   tone?: string;
+  /** Queue it: it waits with the others in the queue at its chat's chat box. */
+  queues?: boolean;
+  /** Sign in again: the account and the thread whose computer keeps it (`accounts/relayedSignIn.ts`). */
+  signIn?: Readonly<Record<string, unknown>>;
   command: unknown;
 };
 
@@ -55,6 +59,8 @@ export type InboxItem = {
   finished: boolean;
   /** What a suggestion is about: the word in front of its title ("Save time") and its icon. */
   suggestion: { word: string; icon: string } | null;
+  /** "3 times +1": how often a suggestion came up and how many belong with it, empty for one of its own. */
+  count: string;
   title: string;
   /** What a notice asks in a few words ("Run: git push"), for its row; empty for everything else. */
   notice: string;
@@ -95,6 +101,8 @@ export type InboxItem = {
   snooze: Record<string, unknown>[];
   /** Takes it out of the Inbox without an answer. */
   dismiss: { label: string; command: unknown } | null;
+  /** A link that is no Live page, for Catch up's Open; null from a computer whose Ghostex does not send it. */
+  link: { label: string; url: string } | null;
   /** The rows folded into it, by id; none from an older Ghostex. */
   copyIds: string[];
   /** Closes a question that was answered in the chat in the reader's own words. */
@@ -228,12 +236,15 @@ function itemOf(row: Fields): InboxItem {
           recommended: answer.recommended === true,
           opensChat: answer.opensChat === true,
           tone: text(answer.tone),
+          queues: answer.queues === true,
+          ...(typeof answer.signIn === 'object' && answer.signIn !== null ? { signIn: fields(answer.signIn) } : {}),
           command: answer.command,
         }))
       : null;
   const page = fields(row.page);
   const why = fields(row.why);
   const dismiss = fields(row.dismiss);
+  const link = fields(row.link);
   const reply = fields(row.reply);
   const secret = fields(row.secret);
   const pageMenu = fields(row.pageMenu);
@@ -244,6 +255,7 @@ function itemOf(row: Fields): InboxItem {
     kind: text(row.kind),
     finished: row.finished === true,
     suggestion: text(suggestion.word).length > 0 ? { word: text(suggestion.word), icon: text(suggestion.icon) } : null,
+    count: text(row.count),
     title: text(row.title),
     notice: text(row.notice),
     chat: text(row.chat),
@@ -274,6 +286,7 @@ function itemOf(row: Fields): InboxItem {
     })),
     snooze: list(row.snooze),
     dismiss: typeof dismiss.command === 'object' ? { label: text(dismiss.label), command: dismiss.command } : null,
+    link: text(link.url).length > 0 ? { label: text(link.label), url: text(link.url) } : null,
     copyIds: Array.isArray(row.copyIds) ? row.copyIds.map(text) : [],
     markAnswered: row.markAnswered ?? null,
     menu: menuRows(Array.isArray(row.pageRows) ? row.pageRows : row.menu, row.kind === 'savedAnswer'),
@@ -364,6 +377,12 @@ export function inboxItemKey(machineId: string, item: { sessionId: string; id: s
 /** The same item put off: snoozing it takes only its open row away. */
 export const snoozedKey = (machineId: string, item: { sessionId: string; id: string }): string =>
   `snoozed:${inboxItemKey(machineId, item)}`;
+
+/** A suggestion's Dismiss: it stands among its answers but sends its agent nothing. */
+export function suggestionDismiss({ kind, answers }: InboxItem): InboxAnswer | undefined {
+  if (kind !== 'suggestion') return undefined;
+  return answers?.find(({ command }) => (command as { type?: unknown } | null)?.type === 'markAllInboxRead');
+}
 
 /** Every item about this Live page. */
 export const pageKey = (pageId: string): string => `page:${pageId}`;

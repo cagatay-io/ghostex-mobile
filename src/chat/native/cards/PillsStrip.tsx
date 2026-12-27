@@ -24,6 +24,9 @@
  * others, and make the whole row scroll horizontally with a finger swipe through every pill.
  * Supersedes the 2026-11-10 non-scrolling fit (`PillsFit` / "+N" overflow) and the 2026-11-17
  * pinned-left where pill on the phone.
+ *
+ * CDXC:SessionChat 2026-12-26 DECISION:
+ * User, of the Resources, Workers and Autopilot pills: "let's please keep all these pills always without the title of each one". A panel pill is its icon with its count and dots, its name for screen readers and in its sheet; the where pill, Boost and a hidden page's pill keep their words. The desktop's `pills_strip.rs` matches.
  */
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -50,6 +53,7 @@ import { NativeSwitchPill } from './NativeSwitchPill';
 import { SavedDraftPill, SavedDraftSheet } from './SavedDraftPill';
 import { SentHistoryPill, SentHistorySheet } from './SentHistorySheet';
 import { BranchSheet, WherePill, WhereSheet } from './WherePill';
+import { AirDetails, type AirBoxActions, type AirDetailsProps } from '../../../gxAir/AirDetails';
 import { VISUAL, type ArmedAction } from './WorkingStrip';
 
 /** The new-chat "No project" and "Coordinator" toggle pills, shown at the strip's left end while a draft is idle. */
@@ -170,6 +174,7 @@ export function PillsStrip({
   onDismissNativeSwitch,
   draftToggles = null,
   controlPanel = null,
+  air = null,
 }: {
   chat: RustChat;
   /** Pills left out of the strip (`PILLS_IN_DOCK_BAR` while the dock's bar shows). */
@@ -178,6 +183,8 @@ export function PillsStrip({
   /** The new-chat "No project" and "Coordinator" toggle pills, placed at the strip's left end (Q4833 A, Q4834 C). */
   draftToggles?: DraftStripToggles | null;
   controlPanel?: ReactNode;
+  /** Gx Air: no strip, its pills are the rows of the chat's details instead. */
+  air?: (AirDetailsProps & { box: AirBoxActions }) | null;
   /** Where the chat is, for the where pill's lists that move it. */
   place?: { machineId: string; projectId: string } | null;
   /** Opens the "Switch to Native?" confirm sheet (`Q4768`, `Q4769`). */
@@ -262,15 +269,10 @@ export function PillsStrip({
   const [stripWidth, setStripWidth] = useState(0);
   const hasDraftToggles =
     draftToggles !== null && (draftToggles.canToggleNoProject || draftToggles.canToggleCoordinator);
-  const shown = controlPanel != null || pillsStripShown(
-    document,
-    armed,
-    links,
-    P.cardMuted,
-    hiddenPages.length,
-    omitPills,
-    hasDraftToggles,
-  );
+  const shown =
+    air === null &&
+    (controlPanel != null ||
+      pillsStripShown(document, armed, links, P.cardMuted, hiddenPages.length, omitPills, hasDraftToggles));
   // Grows in and shrinks away; drawn while it shrinks, dropped once it has.
   const open = useRef(new Animated.Value(shown ? 1 : 0)).current;
   const [drawn, setDrawn] = useState(shown);
@@ -463,7 +465,14 @@ export function PillsStrip({
               />
             ))}
             {pills.map((pill) => (
-              <Pill key={pill.id} pill={pill} open={pill.id === menu} onPress={() => pressPill(pill)} />
+              <Pill
+                key={pill.id}
+                pill={pill}
+                open={pill.id === menu}
+                onPress={() => pressPill(pill)}
+                // The Low effort warning (from a core without its fold) keeps its words.
+                collapsed={pill.id !== QUALITY_PILL}
+              />
             ))}
             {controlPanel}
             {boosts !== null ? <BoostPill boosts={boosts} open={boostOpen} onPress={openBoosts} /> : null}
@@ -477,6 +486,16 @@ export function PillsStrip({
         <Text style={styles.nativeSwitchReason} accessibilityRole="text">
           {nativeSwitchReason}
         </Text>
+      ) : null}
+      {air !== null ? (
+        <AirDetails
+          {...air}
+          pills={pills}
+          onPill={pressPill}
+          onBoost={boosts === null ? null : openBoosts}
+          onSentMessages={document.sentHistory?.enabled === true ? () => chat.dispatch({ type: 'sentHistory' }) : null}
+          links={links && linksPill !== null ? { label: linksPill.label, onOpen: links.onOpen } : null}
+        />
       ) : null}
       <SentHistorySheet chat={chat} document={document} />
       <SavedDraftSheet pill={savedDraft} open={draftOpen} onClose={closeDraft} dispatch={chat.dispatch} />

@@ -87,6 +87,25 @@ export function unifiedSessionInput(
   capabilities: GhostexSummaryCapabilities,
   sideChats: SideChatNeeds | undefined = undefined,
 ): UnifiedSessionInput & { source: GhostexSession } {
+  if (sideChats !== undefined) return readSession(session, capabilities, sideChats);
+  // A session keeps its object while nothing of it changes (inventory/keepUnchanged.ts), and with it what was read here.
+  const held = readSessions.get(session);
+  if (held !== undefined && held.awaitingAnswer === capabilities.awaitingAnswer) return held.input;
+  const input = readSession(session, capabilities, undefined);
+  readSessions.set(session, { awaitingAnswer: capabilities.awaitingAnswer, input });
+  return input;
+}
+
+const readSessions = new WeakMap<
+  GhostexSession,
+  { awaitingAnswer: boolean; input: UnifiedSessionInput & { source: GhostexSession } }
+>();
+
+function readSession(
+  session: GhostexSession,
+  capabilities: GhostexSummaryCapabilities,
+  sideChats: SideChatNeeds | undefined,
+): UnifiedSessionInput & { source: GhostexSession } {
   return {
     sessionId: session.sessionId,
     projectId: session.projectId ?? '',
@@ -142,6 +161,18 @@ export function unifiedSessionInput(
  * desktop's own computer, its cards then carry no computer name.
  */
 export function unifiedMachineInput(computer: UnifiedComputer, alone: boolean): UnifiedMachineInput<GhostexSession> {
+  // The list, its filter's choices, its icons and its menus each read every computer, all from the same summary.
+  let held = machineInputs.get(computer.summary);
+  if (held === undefined) machineInputs.set(computer.summary, (held = new Map()));
+  const key = JSON.stringify([computer.machineId, computer.label, computer.workspaceId, alone]);
+  let input = held.get(key);
+  if (input === undefined) held.set(key, (input = readMachine(computer, alone)));
+  return input;
+}
+
+const machineInputs = new WeakMap<GhostexMobileSummary, Map<string, UnifiedMachineInput<GhostexSession>>>();
+
+function readMachine(computer: UnifiedComputer, alone: boolean): UnifiedMachineInput<GhostexSession> {
   // No GBot's folder or chat: the Unified list and every project picker list only the user's projects (contract/gbotsFilter.ts).
   const summary = withoutGbots(
     computer.workspaceId === null

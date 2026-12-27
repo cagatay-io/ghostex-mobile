@@ -24,6 +24,7 @@
  * next chat that mounted.
  */
 
+import { coreText } from '../../../i18n/coreText';
 import { useEffect, useMemo, useRef } from 'react';
 import { create } from 'zustand';
 
@@ -68,6 +69,12 @@ export type QuestionReplyTarget = {
   pill?: string;
   /** With `send`: the words only go through it, with no Reply in chat box (a secret request's Reply). */
   sendOnly?: boolean;
+  /**
+   * With `send`, when the words are no answer ("Dismiss and say why…"): what the button says and the empty box asks.
+   * It also works with no words.
+   */
+  sendLabel?: string;
+  hint?: string;
   /**
    * A secret request's Reply: said instead of sending words that hold its key (by their look, or by `holdsTyped`, what
    * is typed in its private field). Such words are never kept as a draft either.
@@ -133,8 +140,7 @@ export function useQuestionReplyOwner(): ReplyOwner | null {
   const projectId = ui?.projectId ?? '';
   const sessionId = ui?.sessionId ?? '';
   return useMemo(
-    () =>
-      machineId === null || instanceId.length === 0 ? null : { instanceId, machineId, projectId, sessionId },
+    () => (machineId === null || instanceId.length === 0 ? null : { instanceId, machineId, projectId, sessionId }),
     [instanceId, machineId, projectId, sessionId],
   );
 }
@@ -151,9 +157,18 @@ export function openQuestionReply(target: QuestionReplyTarget, owner: ReplyOwner
   )
     return;
   const scope = target.scope ?? null;
-  const row = replyDraftRow(target) ?? SESSION_REPLY_ROW;
-  useQuestionReply.setState({ opened: { target, owner, row, initial: replyDraft(scope, row) } });
+  const row = target.sendLabel !== undefined ? null : (replyDraftRow(target) ?? SESSION_REPLY_ROW);
+  const initial = row === null ? (reasons.get(reasonKey(owner, target)) ?? '') : replyDraft(scope, row);
+  useQuestionReply.setState({ opened: { target, owner, row, initial } });
 }
+
+/**
+ * Why a suggestion is dismissed, typed and not sent. It is no reply, so it stays with its own suggestion instead of the
+ * session's one Reply draft: a reply begun elsewhere never becomes the reason (desktop `open_reply_popover`).
+ */
+const reasons = new Map<string, string>();
+const reasonKey = (owner: ReplyOwner, target: QuestionReplyTarget): string =>
+  [owner.machineId, owner.projectId, owner.sessionId, target.key ?? ''].join('\n');
 
 /**
  * Drops `waiting` (a Reply's opening that waits for a sheet to go) when this chat screen's Reply owner is no longer the
@@ -179,7 +194,8 @@ function closeQuestionReplyOf(owner: ReplyOwner): void {
 function pillTags(target: QuestionReplyTarget): { tags: string; settles: boolean } {
   const whole = target.questions !== undefined && target.questions.length > 0;
   // A Live page's pill names the page (`regarding:page:<id>`); gxserver quotes its open questions for the agent.
-  if (whole && target.page !== undefined && target.page.length > 0) return { tags: `page:${target.page}`, settles: false };
+  if (whole && target.page !== undefined && target.page.length > 0)
+    return { tags: `page:${target.page}`, settles: false };
   const item = target.item ?? '';
   return { tags: !whole && item.length > 0 ? `${item} ${target.tag}` : target.tag, settles: !whole };
 }
@@ -257,10 +273,23 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
       quote={target !== null && !direct ? '' : null}
       // The real title: the sheet masks it while Broadcast mode is on, at every render (`ReplySheet`).
       question={target?.realTitle ?? target?.realName ?? target?.name ?? ''}
-      placeholder={target?.send?.type === 'requestPageChanges' ? 'What should change on this page…' : undefined}
+      placeholder={
+        target?.send?.type === 'requestPageChanges'
+          ? 'What should change on this page…'
+          : target?.hint !== undefined
+            ? coreText(target.hint)
+            : undefined
+      }
+      sendLabel={target?.sendLabel !== undefined ? coreText(target.sendLabel) : undefined}
       chat={chat}
       initialText={initial}
-      onChangeText={scope !== null && row !== null ? (text) => keepReplyDraft(scope, row, holdsKey(text) ? '' : text) : undefined}
+      onChangeText={
+        target?.sendLabel !== undefined && self !== null
+          ? (text) => reasons.set(reasonKey(self, target), text)
+          : scope !== null && row !== null
+            ? (text) => keepReplyDraft(scope, row, holdsKey(text) ? '' : text)
+            : undefined
+      }
       sendOnly={target?.sendOnly === true}
       refuse={(words) => (holdsKey(words) ? (target?.refuseKeys ?? null) : null)}
       onClose={close}
@@ -282,8 +311,9 @@ export function QuestionReplyHost({ chat }: { chat: RustChat }) {
           addToChatBox(chat, target, text, scope, row);
           return;
         }
-        if (text.length === 0) return;
+        if (text.length === 0 && target.sendLabel === undefined) return;
         // Sent: the draft has done its job.
+        if (self !== null) reasons.delete(reasonKey(self, target));
         if (scope !== null && row !== null) dropReplyDrafts(scope, [row]);
         // Its own command (a suggestion's Reply): the words as its `text`.
         if (target.send !== undefined) {

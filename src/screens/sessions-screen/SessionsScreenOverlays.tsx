@@ -50,6 +50,7 @@ import { machineSessionCounts, tileStatusLines, type TileStatusCounts } from '..
 import type { GhostexMobileSummary } from '../../contract/mobileSummary';
 import type { ProjectSessionOrder } from '../../contract/mobileSummary/session';
 import { ProgressCopy, RenameCopy, SessionNoteCopy, StateCardCopy } from '../../copy';
+import { useGxAirShown } from '../../gxAir/store';
 import type { MachineInventory } from '../../inventory/store';
 import LinksSheet from '../../links/LinksSheet';
 import { refreshProjectAutopilot } from '../../machines/projectAutopilot';
@@ -346,6 +347,7 @@ export function SessionsScreenOverlays({
     resolvePrimaryAgent,
   } = menus;
   const { tagFilters, tagLabel } = sortFilter;
+  const gxAir = useGxAirShown();
   // A project menu's Autopilot row needs its computer's answer, asked for each time one opens.
   const autopilotMachine = overlay.kind === 'projectMenu' ? overlay.ctx.machine : null;
   const autopilotMachineId = autopilotMachine?.id;
@@ -560,10 +562,10 @@ export function SessionsScreenOverlays({
       {overlay.kind === 'appMenu' ? (
         <ContextMenu
           visible
-          title="Ghostex"
+          title={gxAir ? 'Gx Air' : 'Ghostex'}
           items={[
             ...railMenuItems(appMenuOverflow, () => setOverlay(NONE)),
-            ...(unified.on
+            ...(unified.on && !gxAir
               ? [
                   {
                     kind: 'item' as const,
@@ -573,14 +575,19 @@ export function SessionsScreenOverlays({
                   },
                 ]
               : []),
-            {
-              kind: 'item' as const,
-              key: 'sort-filter',
-              label: 'Sort & Filter',
-              icon: <FilterGlyph size={14} color={sidebarAppearance.foreground} />,
-              submenu: true,
-              onPress: () => setOverlay({ kind: 'sortFilter' }),
-            },
+            // Gx Air's list has its own order.
+            ...(gxAir
+              ? []
+              : [
+                  {
+                    kind: 'item' as const,
+                    key: 'sort-filter',
+                    label: 'Sort & Filter',
+                    icon: <FilterGlyph size={14} color={sidebarAppearance.foreground} />,
+                    submenu: true,
+                    onPress: () => setOverlay({ kind: 'sortFilter' }),
+                  },
+                ]),
             ...appMenuItems(machine, overlay.anchor),
           ]}
           onClose={() => setOverlay(NONE)}

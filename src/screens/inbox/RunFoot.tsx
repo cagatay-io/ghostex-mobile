@@ -1,17 +1,18 @@
 /**
- * What stands under an item of Catch up, always in the same place: the last answer with its Undo, the item's answers
- * one under another (side by side in a low window), and the bar with Later, Snooze, Reply and the item's own next step. Reply turns the bar into a
- * box.
+ * What stands under an item of Catch up, always in the same place: the item's answers and Approve one under another (side
+ * by side in a low window), the last answer with its Undo, and the five seats of the bar (`CatchUpSeats`). Reply turns the
+ * bar into a box.
  */
 
 import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
+import { CatchUpSeats, type CatchUpSeat, type SeatColors } from '../../chat/native/cards/CatchUpSeats';
 import { Glyph } from '../../chat/native/cards/icons';
-import { answerLines, answersPerLine, ReadOn, useLowWindow } from '../../chat/native/cards/ReadOn';
+import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from '../../chat/native/cards/ReadOn';
 import { MenuSheet } from '../../chat/native/composer/MenuSheet';
 import { InboxCopy } from '../../copy';
-import type { InboxAnswer, InboxItem } from '../../inbox/list';
+import { suggestionDismiss, type InboxAnswer, type InboxItem } from '../../inbox/list';
 import type { InboxMark, InboxRun, InboxRunStep } from '../../inbox/run';
 import { changeInboxRun, restoreInInboxRun, undoInInboxRun, whyNotRestored } from '../../inbox/runStore';
 import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
@@ -47,12 +48,12 @@ export default function RunFoot({
   onReply: (text: string | null) => void;
   onAnswer: (answer: RunAnswer) => void;
   onLater: () => void;
-  /** On from an item answered somewhere else. */
+  /** On from an item answered somewhere else. Later is the way on from one that still waits. */
   onNext: () => void;
   onOpenChat: (item: InboxItem) => void;
 }) {
   const appearance = useAppearance();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const low = useLowWindow();
   const { foreground, muted, border } = appearance;
   /** The answers ticked where several go together. */
@@ -61,50 +62,65 @@ export default function RunFoot({
   const [first] = step.entries;
   if (first === undefined) return null;
   const only = step.entries.length === 1 ? first.item : null;
-  const undo = <RunUndo run={run} masked={masked} />;
+  // A suggestion's Queue it stands where the next one's does, also before the first answer: its Undo line would push it
+  // up, away from the second quick tap.
+  const undo =
+    run.lastDone === null && only?.kind === 'suggestion' ? (
+      <View style={styles.undo} />
+    ) : (
+      <RunUndo run={run} masked={masked} />
+    );
 
   // A done item, opened again to look at (CDXC:Inbox 2026-12-26 on `look`, inbox/run.ts).
   if (run.looking()) {
     const why = whyNotRestored(run, first);
     const answered = first.mark === 'answered';
+    const back = { label: InboxCopy.back, onPress: () => changeInboxRun((one) => one.lookBack()) };
     return (
-      <View style={styles.bar}>
-        <Text style={[styles.gone, { color: muted }]}>{why ?? (answered ? InboxCopy.answeredPage : InboxCopy.done)}</Text>
-        <RunButton
-          label={InboxCopy.back}
-          grow={false}
-          appearance={appearance}
-          onPress={() => changeInboxRun((one) => one.lookBack())}
+      <>
+        <Text style={[styles.gone, { color: muted }]}>
+          {why ?? (answered ? InboxCopy.answeredPage : InboxCopy.done)}
+        </Text>
+        <RunSeats
+          seats={
+            why === null
+              ? {
+                  later: back,
+                  next: {
+                    label: answered ? InboxCopy.takeBackShort : InboxCopy.restore,
+                    says: answered ? InboxCopy.takeBack : InboxCopy.restore,
+                    main: true,
+                    testID: 'inbox-run-restore',
+                    onPress: () => restoreInInboxRun(first.key),
+                  },
+                }
+              : { next: { ...back, main: true } }
+          }
         />
-        {why === null ? (
-          <RunButton
-            label={answered ? InboxCopy.takeBack : InboxCopy.restore}
-            primary
-            grow={false}
-            appearance={appearance}
-            testID="inbox-run-restore"
-            onPress={() => restoreInInboxRun(first.key)}
-          />
-        ) : null}
-      </View>
+      </>
     );
   }
   if (run.answeredElsewhere()) {
     return (
       <>
         {undo}
-        <View style={styles.bar}>
-          <Text style={[styles.gone, { color: muted }]}>{InboxCopy.elsewhere}</Text>
-          <RunButton label={InboxCopy.next} primary grow={false} appearance={appearance} onPress={onNext} />
-        </View>
+        <Text style={[styles.gone, { color: muted }]}>{InboxCopy.elsewhere}</Text>
+        <RunSeats seats={{ next: { label: InboxCopy.next, main: true, onPress: onNext } }} />
       </>
     );
   }
+  // Its computer still sends an answer: only Later goes on from here.
   if (only?.busy === true) {
     return (
-      <View style={styles.bar}>
-        <Text style={[styles.gone, { color: muted }]}>{InboxCopy.sending}</Text>
-      </View>
+      <>
+        {undo}
+        <RunSeats
+          seats={{
+            later: { label: InboxCopy.later, testID: 'inbox-run-later', onPress: onLater },
+            next: { label: InboxCopy.sending },
+          }}
+        />
+      </>
     );
   }
 
@@ -115,21 +131,23 @@ export default function RunFoot({
       command: (item) => (item.reply === null ? null : { ...item.reply.command, ...extra }),
     });
   const several = only !== null && only.choices.length > 0 && only.reply !== null;
+  // A suggestion's Dismiss stands among its answers but sends its agent nothing: it has the bar's fourth seat, and is
+  // put away as the menu's Dismiss is, so it keeps Undo and Restore (desktop native_inbox/run/bar.rs `run_dismiss`).
+  const own = only?.answers ?? [];
+  const drops = only === null ? undefined : suggestionDismiss(only);
   const choices: InboxAnswer[] =
-    only === null ? [] : several ? only.choices.map((choice) => ({ ...choice, command: null })) : (only.answers ?? []);
-  const inChat = only !== null && only.kind !== 'savedAnswer' && !only.finished && only.page === null && choices.length === 0;
+    only === null
+      ? []
+      : several
+        ? only.choices.map((choice) => ({ ...choice, command: null }))
+        : own.filter((answer) => answer !== drops);
+  const inChat =
+    only !== null && only.kind !== 'savedAnswer' && !only.finished && only.page === null && choices.length === 0;
   const pick = (answer: InboxAnswer, place: number): void => {
     if (!several) {
-      const { label, command, opensChat } = answer;
-      // A suggestion's Dismiss stands among its answers but sends its agent nothing: it is put away as the menu's
-      // Dismiss does, so it keeps Undo and Restore (desktop native_inbox/run/mod.rs `pick_run_answer`).
-      const dismisses =
-        only?.kind === 'suggestion' && (command as { type?: unknown } | null)?.type === 'markAllInboxRead';
-      onAnswer(
-        dismisses
-          ? { mark: 'notNeeded', label: InboxCopy.dismissed, command: () => command }
-          : { mark: 'answered', label, command: () => command, opensChat },
-      );
+      const { label, command, opensChat, queues } = answer;
+      const said = queues === true ? InboxCopy.queuedIn(masked(only?.chat ?? '')) : label;
+      onAnswer({ mark: 'answered', label: said, command: () => command, opensChat });
       return;
     }
     setTicks((ticked) => {
@@ -138,11 +156,19 @@ export default function RunFoot({
       return next;
     });
   };
-  const perLine = low
-    ? answersPerLine(choices.map(({ label, description }) => ({ label, more: description ?? '' })))
-    : 1;
+  const short = choices.map(({ label, description }) => ({ label, more: description ?? '' }));
+  const perLine = low ? answersPerLine(short) : shortAnswersPerLine(short, fontScale);
   const beside = perLine > 1;
-  const answerRow = (key: string, label: string, more: string, press: () => void, ticked?: boolean, best?: boolean) => (
+  const answerRow = (
+    key: string,
+    label: string,
+    more: string,
+    press: () => void,
+    ticked?: boolean,
+    best?: boolean,
+    // Queue it is always an icon (desktop native_inbox/run/item.rs `run_queue_line`).
+    queues?: boolean,
+  ) => (
     <Pressable
       key={key}
       accessibilityRole={ticked === undefined ? 'button' : 'checkbox'}
@@ -152,19 +178,22 @@ export default function RunFoot({
       style={({ pressed }) => [
         styles.answer,
         beside && styles.beside,
+        queues === true && styles.queueAnswer,
         { backgroundColor: pressed ? appearance.neutralFillPressed : appearance.neutralFill },
       ]}
     >
       {ticked === undefined ? null : (
         <Glyph name={ticked ? 'circle-check-filled' : 'circle'} size={19} color={ticked ? foreground : muted} />
       )}
-      <View style={styles.answerWords}>
-        <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
-        {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
-        {best === true && beside ? (
-          <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text>
-        ) : null}
-      </View>
+      {queues === true ? (
+        <Glyph name="playlist-add" size={20} color={foreground} />
+      ) : (
+        <View style={styles.answerWords}>
+          <Text style={[styles.answerLabel, { color: foreground }]}>{label}</Text>
+          {more.length > 0 && more !== label ? <Text style={[styles.hint, { color: muted }]}>{more}</Text> : null}
+          {best === true && beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
+        </View>
+      )}
       {best === true && !beside ? <Text style={[styles.hint, { color: muted }]}>{InboxCopy.recommended}</Text> : null}
     </Pressable>
   );
@@ -178,21 +207,30 @@ export default function RunFoot({
           () => pick(answer, place),
           several ? ticks.has(place) : undefined,
           answer.recommended === true && choices.length > 1,
+          answer.queues === true,
         ),
       );
 
-  const { review } = first.item;
-  const approve = only !== null && review !== null && review.approve !== null;
-  const finished = step.entries.every(({ item }) => item.finished && item.read !== null);
-  const next: RunAnswer | null = approve
-    ? { mark: 'approved', label: InboxCopy.approved, command: (item) => item.review?.approve }
-    : finished
-      ? { mark: 'read', label: InboxCopy.read, command: (item) => item.read }
-      : null;
-  const nextLabel = approve ? InboxCopy.approve : InboxCopy.read;
+  const approve = only === null ? null : (only.review?.approve ?? null);
+  if (approve !== null) {
+    answers.push(
+      answerRow('approve', InboxCopy.approve, '', () =>
+        onAnswer({ mark: 'approved', label: InboxCopy.approved, command: (item) => item.review?.approve }),
+      ),
+    );
+  }
+  // Seen, on what is only there to be seen: a finished item, or a page that asks nothing.
+  const seen: RunAnswer | null =
+    approve !== null
+      ? null
+      : step.entries.every(({ item }) => item.finished && item.read !== null)
+        ? { mark: 'read', label: InboxCopy.read, command: (item) => item.read }
+        : only?.dismiss?.label === InboxCopy.read
+          ? { mark: 'notNeeded', label: InboxCopy.read, command: (item) => item.dismiss?.command }
+          : null;
+  const dismiss = drops?.command ?? (seen === null ? only?.dismiss?.command : undefined);
+  const link = only?.link ?? null;
   const words = reply?.trim() ?? '';
-  /** Four buttons have no room for a picture beside a word. */
-  const crowded = only !== null && only.snooze.length > 0 && only.reply !== null && next !== null;
 
   return (
     <>
@@ -256,30 +294,37 @@ export default function RunFoot({
           </View>
         </View>
       ) : (
-        <View style={styles.bar}>
-          <RunButton
-            label={InboxCopy.later}
-            glyph={crowded ? undefined : 'clock'}
-            appearance={appearance}
-            testID="inbox-run-later"
-            onPress={onLater}
-          />
-          {only !== null && only.snooze.length > 0 ? (
-            <RunButton label={InboxCopy.snooze} appearance={appearance} onPress={() => setSnoozing(true)} />
-          ) : null}
-          {only !== null && only.reply !== null ? (
-            <RunButton label={InboxCopy.reply} appearance={appearance} onPress={() => onReply(only.unsent ?? '')} />
-          ) : null}
-          {next !== null ? (
-            <RunButton
-              label={nextLabel}
-              primary
-              appearance={appearance}
-              testID="inbox-run-next"
-              onPress={() => onAnswer(next)}
-            />
-          ) : null}
-        </View>
+        <RunSeats
+          seats={{
+            later: seen === null ? undefined : { label: InboxCopy.later, testID: 'inbox-run-later', onPress: onLater },
+            snooze:
+              only !== null && only.snooze.length > 0
+                ? { label: InboxCopy.snooze, onPress: () => setSnoozing(true) }
+                : undefined,
+            reply:
+              only !== null && only.reply !== null
+                ? { label: InboxCopy.reply, onPress: () => onReply(only.unsent ?? '') }
+                : undefined,
+            fourth:
+              link !== null
+                ? {
+                    label: InboxCopy.openLink,
+                    says: masked(link.label),
+                    onPress: () => void Linking.openURL(link.url).catch(() => undefined),
+                  }
+                : dismiss === undefined
+                  ? undefined
+                  : {
+                      label: InboxCopy.dismiss,
+                      onPress: () =>
+                        onAnswer({ mark: 'notNeeded', label: InboxCopy.dismissed, command: () => dismiss }),
+                    },
+            next:
+              seen === null
+                ? { label: InboxCopy.next, testID: 'inbox-run-next', onPress: onLater }
+                : { label: InboxCopy.read, main: true, testID: 'inbox-run-next', onPress: () => onAnswer(seen) },
+          }}
+        />
       )}
       <MenuSheet
         title={InboxCopy.snooze}
@@ -293,6 +338,35 @@ export default function RunFoot({
     </>
   );
 }
+
+
+type Seats = Partial<Record<'later' | 'snooze' | 'reply' | 'fourth', CatchUpSeat>> & { next: CatchUpSeat };
+
+/** The five seats of `CatchUpSeats`: what an item does not have is dimmed in its place. */
+export function RunSeats({ seats }: { seats: Seats }) {
+  const appearance = useAppearance();
+  return (
+    <CatchUpSeats
+      maxWidth={RUN_COLUMN}
+      seats={[
+        seats.later ?? { label: InboxCopy.later },
+        seats.snooze ?? { label: InboxCopy.snooze },
+        seats.reply ?? { label: InboxCopy.reply },
+        seats.fourth ?? { label: InboxCopy.openLink },
+        seats.next,
+      ]}
+      colors={seatColors(appearance)}
+    />
+  );
+}
+
+export const seatColors = (appearance: ReturnType<typeof useAppearance>): SeatColors => ({
+  foreground: appearance.foreground,
+  fill: appearance.neutralFill,
+  fillPressed: appearance.neutralFillPressed,
+  mainFill: appearance.primaryFill,
+  mainFillPressed: appearance.primaryFillPressed,
+});
 
 /** The last thing done, with Undo while it can be taken back. */
 export function RunUndo({ run, masked }: { run: InboxRun; masked: (text: string) => string }) {
@@ -335,15 +409,23 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: GhostexRadii.card,
   },
+  queueAnswer: { justifyContent: 'center' },
   answerWords: { flex: 1, minWidth: 0 },
   answerLabel: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
   hint: { fontSize: 12.5, lineHeight: 17 },
-  undo: { ...column, flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, paddingLeft: 20, paddingRight: 10 },
+  undo: {
+    ...column,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minHeight: 46,
+    paddingLeft: 20,
+    paddingRight: 10,
+  },
   undoWords: { flex: 1, minWidth: 0, fontSize: 13 },
   undoButton: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: GhostexRadii.card },
   undoLabel: { fontSize: 14, fontWeight: '600' },
-  bar: { ...column, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  gone: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 },
+  gone: { ...column, fontSize: 14, lineHeight: 20, textAlign: 'center', paddingHorizontal: 20, paddingTop: 6 },
   replyBar: { ...column, gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   replyButtons: { flexDirection: 'row', gap: 8 },
   input: {

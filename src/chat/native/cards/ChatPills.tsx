@@ -33,7 +33,7 @@
  * The list now opens from the Resources pill (`chatPills`, right after the ? pill, with its own stack
  * glyph) and the ? pill only steps through the questions (`previousQuestion`); the user's words are on
  * gx-chat-core questions/open_questions.rs. Rows say how long ago (`questionAge.ts`) and offer a For
- * later / Back to open button (`laterAction`).
+ * later / Not for later button (`laterAction`).
  *
  * CDXC:SessionChat 2026-10-28 SEE-ALSO:
  * The ? pill shows only while a question is unanswered and not put off For later (`count`), and a tap
@@ -158,7 +158,7 @@ function pillDotColor(tone: string): string {
 }
 
 /** A pill's status inside it, after its label: each dot followed by its count (desktop `inline_dots`). */
-function InlineDots({ dots }: { dots: readonly { tone: string; count: string }[] }) {
+export function InlineDots({ dots }: { dots: readonly { tone: string; count: string }[] }) {
   const styles = useStyles();
   return (
     <View style={styles.inlineDots}>
@@ -546,7 +546,7 @@ export function QualityPill({
 export const EXTENSIONS_PILL = 'chatExtensions';
 
 /** The glyph of a panel pill (desktop `chat_pills.rs` `pill_icon`). */
-function pillGlyph(id: string, running = false) {
+export function pillGlyph(id: string, running = false) {
   if (id === QUALITY_PILL) return 'alert-triangle';
   if (id === EXTENSIONS_PILL) return running ? 'loader' : 'puzzle';
   return id === 'tasks'
@@ -576,7 +576,7 @@ function pillGlyph(id: string, running = false) {
 
 /**
  * One panel pill in the Worked row's chip look (`TranscriptItemRow.tsx` `chip`): icon, label, count. A tap opens its sheet.
- * `collapsed` drops the label when the row has no room for it (`PillsStrip.tsx`): the glyph and the count or dots stay.
+ * `collapsed` leaves the label out, as every panel pill of the strip does (`PillsStrip.tsx`): the glyph and the count or dots stay.
  */
 export function Pill({
   pill,

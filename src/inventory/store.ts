@@ -22,7 +22,7 @@ import { enabledMachines, machineDisplayLabel, useMachinesStore, type MachineRec
 import { FailureCopy } from '../copy';
 import { fetchInventory, summarizeFailureDetailed, type FailureReasonCode } from './client';
 import { keepUnchanged } from './keepUnchanged';
-import { closePushedList, closePushedLists, onPushedListChanged, pushedSummary, setPushedListsAllowed } from './summaryStream';
+import { closePushedList, closePushedLists, hurryPushedList, onPushedListChanged, pushedSummary, setPushedListsAllowed } from './summaryStream';
 export { keepUnchanged };
 import { pairingEpoch, samePairing, onPairingChanged } from '../machines/pairingEpoch';
 import {
@@ -142,7 +142,7 @@ type InventoryState = {
   pendingMutationsByMachineId: Record<string, PendingInventoryMutation[]>;
   polling: boolean;
   /** Hydrates per-machine slim summaries from disk for instant cold-launch display (stale-while-revalidate). */
-  hydrateFromCache: () => Promise<void>;
+  hydrateFromCache: () => void;
   /** Drops cached summaries (in memory and on disk) for machine ids no longer in the saved machine list. */
   pruneCachedMachines: (knownMachineIds: readonly string[]) => void;
   refreshMachine: (machine: MachineRecord) => Promise<void>;
@@ -254,8 +254,8 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
     pendingMutationsByMachineId: {},
     polling: false,
 
-    hydrateFromCache: async () => {
-      const cached = await readAllCachedInventories();
+    hydrateFromCache: () => {
+      const cached = readAllCachedInventories();
       if (cached.length === 0) return;
       const current = get().inventoriesByMachineId;
       let next: Record<string, MachineInventory> | null = null;
@@ -355,6 +355,13 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
       const startedAt = Date.now();
       const meta = { connecting: true, execGeneration: connectionGeneration(machine.id) };
 
+      const showRefusal = async (error: unknown): Promise<void> => {
+        const failure = summarizeFailureDetailed(error, await hasPassword(machine.id).catch(() => false));
+        if (pairedAgain()) return;
+        logAppEvent(`${machineDisplayLabel(machine)}: ${failure.message}`);
+        patchMachine(machine.id, { lastError: failure.message, lastErrorCode: failure.reasonCode });
+        dropGlobalQuickActions(machine.id);
+      };
       const refresh = (async (): Promise<void> => {
         try {
           const fresh = freshReads.delete(machine.id);
@@ -364,6 +371,8 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
               meta.connecting = false;
               meta.execGeneration = connectionGeneration(machine.id);
             },
+            // Shown once this read is done, whose list would clear it.
+            onRefused: (error) => void refresh.then(() => showRefusal(error)),
           });
           if (refreshRevisions.get(machine.id) !== refreshRevision) return;
           if (pairedAgain()) return;
@@ -512,6 +521,7 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
     refreshMachineFresh: async (machine) => {
       const olderRefresh = inFlightRefreshes.get(machine.id);
       if (olderRefresh !== undefined) {
+        hurryPushedList(machine.id);
         try {
           await olderRefresh;
         } catch {

@@ -14,7 +14,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { themedStyles } from '../transcript/theme';
-import { str, type JsonRecord } from './json';
+import { arr, obj, str, type JsonRecord } from './json';
 
 /** The keys held while a finger is on the list: its pings, then its Statuses rows. */
 export type InboxHold = { rows: string[]; statuses: string[] };
@@ -42,6 +42,25 @@ export function holdRows(held: string[], live: JsonRecord[]): { rows: JsonRecord
     else if (!known.has(key)) waiting += 1;
   }
   return { rows, waiting };
+}
+
+/**
+ * A Statuses section's bulk presses (Queue all, Dismiss all, Clear all, Approve all) reach only the rows it draws: one
+ * that waits behind the pill stays (`only_drawn` in gx-chat-core `extras/inbox_hold.rs`).
+ */
+export function onlyDrawn(section: JsonRecord): JsonRecord {
+  const rows = arr(section.rows).map(obj);
+  const of = (all: unknown): unknown => {
+    const press = obj(all);
+    const command = obj(press?.command);
+    if (press === null || command === null) return all;
+    const kept = (ids: string, field: string): JsonRecord =>
+      command[ids] === undefined
+        ? {}
+        : { [ids]: arr(command[ids]).filter((id) => rows.some((row) => row?.[field] === id)) };
+    return { ...press, command: { ...command, ...kept('statusIds', 'statusId'), ...kept('pageIds', 'pageId') } };
+  };
+  return { ...section, queueAll: of(section.queueAll), markAllRead: of(section.markAllRead) };
 }
 
 /** The pill's words: "1 new", "2 new". */

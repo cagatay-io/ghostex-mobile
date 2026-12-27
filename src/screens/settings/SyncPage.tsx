@@ -1,5 +1,6 @@
 import { PairingSyncCopy } from '../../copy';
 import { isDemoMachine } from '../../demo/identity';
+import { machineIdOfServer } from '../../machines/computerIcons';
 import { machineName, machineSyncsSettings, useMachinesStore } from '../../machines/store';
 import {
   pickMainComputer,
@@ -66,7 +67,11 @@ export default function SyncPage() {
                   : `Your GBots live and run on ${primary.name}. This phone uses its settings.`
             }
             value={primary?.serverId ?? null}
-            options={group.map((computer) => ({ value: computer.serverId, label: computer.name }))}
+            options={group.map((computer) => ({
+              value: computer.serverId,
+              label: computer.name,
+              machineId: machineIdOfServer(computer.serverId) || undefined,
+            }))}
             onChange={(serverId) => {
               const computer = group.find((entry) => entry.serverId === serverId);
               if (computer !== undefined) void pickMainComputer(computer);

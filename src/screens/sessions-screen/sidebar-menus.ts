@@ -37,7 +37,7 @@ import {
 import { COMMAND_ICONS } from '../../assets/tablerIcons.generated';
 import { MORE_DETAILS_LINE, sessionLinkText, sessionMentionText } from './sessionMention';
 import { claudeCloudPageUrl } from '../../contract/claudeCloud';
-import { sessionAgentName } from '../../contract/mobileSummary/agentIcons';
+import { agentFamilyIcon, sessionAgentName } from '../../contract/mobileSummary/agentIcons';
 import { t } from '../../i18n';
 import { hasBackgroundWork } from '../../components/sessions/sessionStatus';
 import type { SessionWorkLinks, WorkLinkKind } from '../../commands/ghostexCli';
@@ -48,6 +48,7 @@ import { sessionNotesOnIn } from '../../sessions/sessionNotesSwitch';
 import { closeAfterDoneOnIn, delayedSendOnIn } from '../../sessions/delayedActionsSwitch';
 import { sessionTagsOnIn } from '../../sessions/sessionTagsSwitch';
 import { beadsOnIn } from '../../beads/featureSwitch';
+import { hasBusyThreads } from './inactive-sessions';
 import type { PinnedMove } from './pinned-move';
 import {
   assembleSessionMenu,
@@ -136,7 +137,7 @@ export type SidebarMenuCommand =
   | {
       type: 'coordinatorSessionAction';
       sessionId: string;
-      action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead' | 'stopLeading';
+      action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead';
     }
   | {
       type: 'projectMembership';
@@ -144,6 +145,8 @@ export type SidebarMenuCommand =
       action: 'createCollection' | 'moveCollection';
       collectionId?: string;
     }
+  /** The terminal ⋯'s Kill Session. It names the session its row asked about, which need not be the selected one. */
+  | { type: 'killSession'; target: { machineId: string; sessionId: string } }
   /** A row the screen drawing the menu performs itself (the terminal ⋯'s own rows, components/terminal/TerminalMenu.tsx). */
   | { type: 'host'; action: string };
 
@@ -249,12 +252,21 @@ export function isRunningSession(session: GhostexSession): boolean {
 
 /**
  * A running terminal the agent is not busy in: what the project menu's Sleep Inactive and Close
- * Inactive act on. The desktop also skips rows with background work, a fact the phone's summary
- * does not carry.
+ * Inactive act on, with nothing waiting on the user and no background process (gx-core `is_inactive`). What
+ * runs under it is `hasBusyThreads` (./inactive-sessions.ts).
  */
 export function isInactiveSession(session: GhostexSession): boolean {
   const status = displayStatus(session);
-  return !isBrowserSession(session) && isRunningSession(session) && status !== 'working' && status !== 'attention';
+  return (
+    !isBrowserSession(session) &&
+    isRunningSession(session) &&
+    status !== 'working' &&
+    status !== 'attention' &&
+    !hasQuestion(session.pendingQuestionCount, session.awaitingAnswer) &&
+    !session.awaitingApproval &&
+    !hasBackgroundWork(session) &&
+    session.coordinatorThreadState !== 'working'
+  );
 }
 
 /** A session a Sleep or Wake menu row may act on: never a Native chat, which Ghostex stops and starts by itself (`canSleep` above). */
@@ -303,6 +315,8 @@ function transcriptAgent(candidates: readonly string[]): string | null {
       case 'hermes agent':
         return 'hermes';
       case 'opencode':
+      case 'neon-hub':
+      case 'neon hub':
         return 'opencode';
       case 'pi':
       case 'omp':
@@ -347,7 +361,7 @@ function isLocalAcpAgentLabel(label: string): boolean {
 /** gx-core `supports_full_reload`, the rule this computer's own rows use. */
 function supportsFullReload(session: GhostexSession, agentIcon: string): boolean {
   if (agentIcon === 'antigravity-cli') return session.agentSessionId.trim().length > 0;
-  return ['codex', 'claude', 'copilot', 'opencode', 'pi', 'cursor-cli'].includes(agentIcon);
+  return ['codex', 'claude', 'copilot', 'opencode', 'pi', 'cursor-cli'].includes(agentFamilyIcon(agentIcon));
 }
 
 type SessionCapabilities = {
@@ -386,7 +400,7 @@ function sessionCapabilities(session: GhostexSession): SessionCapabilities {
       terminal &&
       !draft &&
       hasProject &&
-      transcriptAgent([session.agentName, session.agentIcon, session.agent]) !== null,
+      transcriptAgent([session.agentName, agentFamilyIcon(agentIcon), session.agent]) !== null,
     canFork: terminal && !draft && canForkAgentSession(agentIcon, session.nonCliMode),
     canFullReload: terminal && !draft && supportsFullReload(session, agentIcon),
     // gx-core `full_menu` shows Make Coordinator on the same sessions gxserver can promote: an
@@ -600,6 +614,7 @@ function formatIdentifier(value: string): string {
     codex: 'Codex',
     copilot: 'Copilot',
     'cursor-cli': 'Cursor CLI',
+    neon: 'Neon Hub',
     opencode: 'OpenCode',
     pi: 'Pi',
     terminal: 'Terminal',
@@ -851,8 +866,8 @@ function copySubmenu(
 
 /**
  * The `coordinator` place (gx-core `coordinator_rows`, CDXC:Coordinators 2026-10-13, the user's decision there): an
- * orchestrator's Make Main Coordinator and its Coordinator submenu, a lead-linked session's Unlink from Lead, a lead's
- * Stop Leading.
+ * orchestrator's Coordinator submenu, or a lead-linked session's Unlink from Lead. A lead's Stop Leading left the menus
+ * (CDXC:LeadLinks 2026-12-27 there): `ghostex lead stop` does it.
  */
 function coordinatorPlaceRows(
   session: GhostexSession,
@@ -862,18 +877,14 @@ function coordinatorPlaceRows(
   if (session.isDraft === true) return [];
   const rows: SidebarMenuItem[] = [];
   if (session.isCoordinator) {
-    // CDXC:Coordinators 2026-11-10 (gx-core `coordinator_rows`): gives this coordinator its project's
-    // main-coordinator label on its computer; hidden on the main one and on Chief of Staff.
-    if (!session.isMainCoordinator && !session.isChief) {
-      rows.push(row('Make Main Coordinator', 'coordinator-crown-points', coordinatorAction(session, 'makeMain')));
-    }
     /*
      * CDXC:Coordinators 2026-11-16 DECISION:
      * User (Android screenshot of a coordinator's long-press menu): "the context menu for coordinator is too long. Also
      * view playbook didn't have icon. Pls put all these under 1 menu". Goal & Instructions, Memory, View Playbook and
-     * Sleep Inactive Threads are one Coordinator submenu (the crown icon) where the loose rows were; Make Main
-     * Coordinator stays a row of its own above it. The desktop got the same (gx-core `coordinator_rows`, which this
-     * must match; it also lists Playbook Overrides…, which the phone has no editor for).
+     * Sleep Inactive Threads are one Coordinator submenu (the crown icon) where the loose rows were, and since
+     * 2026-12-27 Make Main Coordinator is in it too ("please move "make main coordinator" to under coordinator sub
+     * menu"). The desktop got the same (gx-core `coordinator_rows`, which this must match; it also lists Playbook
+     * Overrides…, which the phone has no editor for).
      */
     const children: SidebarMenuItem[] = [
       row('Goal & Instructions…', 'checklist', coordinatorAction(session, 'goal')),
@@ -881,6 +892,11 @@ function coordinatorPlaceRows(
       // CDXC:Coordinators 2026-11-09 (gx-core `coordinator_rows`): the playbook this coordinator reads.
       row('View Playbook', 'book', coordinatorAction(session, 'viewPlaybook')),
     ];
+    // CDXC:Coordinators 2026-11-10 (gx-core `coordinator_rows`): gives this coordinator its project's
+    // main-coordinator label on its computer; hidden on the main one and on Chief of Staff.
+    if (!session.isMainCoordinator && !session.isChief) {
+      children.push(row('Make Main Coordinator', 'coordinator-crown-points', coordinatorAction(session, 'makeMain')));
+    }
     if (sleepInactive !== null) children.push(sleepInactive);
     rows.push(submenu(entryLabel(layout, 'coordinator'), entryIcon(layout, 'coordinator'), children));
   } else if (session.isSubworker) {
@@ -891,16 +907,6 @@ function coordinatorPlaceRows(
     // Lead links (gx-core `coordinator_rows`, CDXC:LeadLinks 2026-11-20): a linked session is an ordinary session, so
     // Unlink only, never Mark Thread Done; no menu ever offers linking.
     rows.push(row('Unlink from Lead', 'unlink', coordinatorAction(session, 'unlinkLead')));
-  }
-  if (session.isLead && !session.isCoordinator && session.leadLinkCount > 0) {
-    const count = session.leadLinkCount;
-    rows.push(
-      row(
-        count === 1 ? 'Stop Leading 1 Session' : `Stop Leading ${count} Sessions`,
-        'unlink',
-        coordinatorAction(session, 'stopLeading'),
-      ),
-    );
   }
   return rows;
 }
@@ -922,7 +928,7 @@ function threadRows(session: GhostexSession, layout: SessionMenuLayout): Sidebar
 
 function coordinatorAction(
   session: GhostexSession,
-  action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead' | 'stopLeading',
+  action: 'goal' | 'memory' | 'viewPlaybook' | 'markDone' | 'reopen' | 'makeMain' | 'unlinkLead',
 ): SidebarMenuCommand {
   return { type: 'coordinatorSessionAction', sessionId: session.sessionId, action };
 }
@@ -1347,6 +1353,8 @@ export type ProjectMenuInput = {
   isHome: boolean;
   /** The rows the project draws. */
   sessions: readonly GhostexSession[];
+  /** Every session of the computer: a coordinator's threads may be in any project. */
+  allSessions: readonly GhostexSession[];
   /** The collection the project belongs to, or null. */
   collectionId: string | null;
   collections: readonly GhostexProjectCollection[];
@@ -1491,7 +1499,9 @@ export function buildProjectMenu(input: ProjectMenuInput, layout: SessionMenuLay
   const sleeping = sleepable.some(isSleepingSession);
   const running = sleepable.some(isRunningSession);
   const allSleeping = sleeping && !running;
-  const hasInactive = sleepable.some(isInactiveSession);
+  const isTaken = (session: GhostexSession) =>
+    isInactiveSession(session) && !hasBusyThreads(session, input.allSessions);
+  const hasInactive = sleepable.some(isTaken);
   const fill = (id: string): SidebarMenuItem[] => {
     switch (id) {
       case 'projectDetails': {

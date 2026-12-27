@@ -27,6 +27,7 @@ import { type ContextMenuItem, type MenuAnchor } from '../../components/sessions
 import type { WorkChipActions } from '../../components/sessions/WorkChips';
 import { NewSessionProjectRow } from '../../components/sessions/NewSessionPlace';
 import { blockedDetail } from '../../components/sessions/sessionStatus';
+import { hasBusyThreads } from './inactive-sessions';
 import { noteNewSessionIn, projectChoicesNow, repoKeyOfProject } from './new-session-place';
 import { ShareNewChatCopy } from '../../copy/share';
 import type { NewChatOpener } from './newChatOpener';
@@ -49,6 +50,7 @@ import {
   MessageCircleGlyph,
   MessagePlusGlyph,
   PaletteGlyph,
+  TrophyGlyph,
   PencilGlyph,
   PinGlyph,
   PlayGlyph,
@@ -141,6 +143,9 @@ import {
   useMachinesStore,
   type MachineRecord,
 } from '../../machines/store';
+import { AchievementsCopy } from '../../copy/achievements';
+import { GxAirCopy } from '../../copy/gxAir';
+import { useGxAirShown } from '../../gxAir/store';
 import { useSettingsStore } from '../../settings/store';
 import { openNoProjectFolder } from '../../settings/openOnComputer';
 import { setSidebarSetting } from '../../settingsSync/settingsSync';
@@ -253,7 +258,8 @@ export function createdButNotStartedSessionId(reason: string): string | null {
 }
 
 export type SessionsScreenMenusDeps = {
-  entries: DrawerBlock[];
+  /** The Project list's blocks, built when asked for while the Unified list shows. */
+  entriesOf: () => DrawerBlock[];
   collapse: {
     collapseAllProjects: (machineId: string) => void;
     expandAllProjects: (machineId: string, projectKeys: string[], collectionIds: string[]) => void;
@@ -273,6 +279,8 @@ export type SessionsScreenMenusDeps = {
    * Unified list, whose header has its own Add project button.
    */
   openAddProject: ((machineId: string) => void) | null;
+  /** Session search over every visible computer. */
+  openSearch: () => void;
   /** Drop and re-establish one machine's SSH connection, then refresh it. */
   reconnectMachine: (target: MachineRecord) => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -350,7 +358,7 @@ export type SessionsScreenMenusDeps = {
 };
 
 export function useSessionsScreenMenus({
-  entries,
+  entriesOf,
   collapse,
   lastActionByProject,
   navigation,
@@ -359,6 +367,7 @@ export function useSessionsScreenMenus({
   agentChoiceContext,
   setProgress,
   openAddProject,
+  openSearch,
   reconnectMachine,
   refreshAll,
   refreshMachine,
@@ -456,6 +465,8 @@ export function useSessionsScreenMenus({
 
   const appearance = useAppearance();
   const menuIconColor = appearance.foreground;
+  const gxAirEnabled = useSettingsStore((state) => state.settings.gxAirEnabled);
+  const gxAirShown = useGxAirShown();
   const dangerIconColor = appearance.danger;
 
   // Session and project menus (desktop sidebar parity) ------------------------
@@ -476,6 +487,7 @@ export function useSessionsScreenMenus({
    * rows inside a collapsed section are not drawn, so they are not below anything.
    */
   const sessionsBelow = (ctx: SessionContext): GhostexSession[] => {
+    const entries = entriesOf();
     for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
       const block = entries[blockIndex];
       if (block.machineId !== ctx.machine.id) continue;
@@ -526,6 +538,7 @@ export function useSessionsScreenMenus({
       sessionId: session.sessionId,
       sidebarOrder: session.sidebarOrder,
     });
+    const entries = entriesOf();
     for (let blockIndex = 0; blockIndex < entries.length; blockIndex++) {
       const block = entries[blockIndex];
       if (block.machineId !== ctx.machine.id) continue;
@@ -643,8 +656,8 @@ export function useSessionsScreenMenus({
     sleepInactiveCoordinatorThreadsWith(machine, session, menuFeedback);
   const resolveCoordinatorThread = (machine: MachineRecord, session: GhostexSession, resolved: boolean) =>
     resolveCoordinatorThreadWith(machine, session, resolved, menuFeedback);
-  const unlinkLead = (machine: MachineRecord, session: GhostexSession, allOfLead: boolean) =>
-    unlinkLeadWith(machine, session, allOfLead, menuFeedback);
+  const unlinkLead = (machine: MachineRecord, session: GhostexSession) =>
+    unlinkLeadWith(machine, session, menuFeedback);
 
   /** What the Goal & Instructions and Memory editors refresh from (direct HTTP with CLI fallback). */
   const loadCoordinatorDetails = (
@@ -829,11 +842,12 @@ export function useSessionsScreenMenus({
       }
       case 'sleepInactiveProjectSessions': {
         const sessions = sessionsForProject(machine, requireProject().header);
+        const all = summaryFor(machine.id)?.sessions ?? [];
         void runBulkSessionActions(
           machine,
           sessions
             .filter(isSleepableSession)
-            .filter(isInactiveSession)
+            .filter((session) => isInactiveSession(session) && !hasBusyThreads(session, all))
             .map((session) => lifecycleSessionAction(session, true)),
         );
         return;
@@ -848,7 +862,10 @@ export function useSessionsScreenMenus({
       }
       case 'closeInactiveProjectSessions': {
         const { header } = requireProject();
-        const inactive = sessionsForProject(machine, header).filter(isInactiveSession);
+        const all = summaryFor(machine.id)?.sessions ?? [];
+        const inactive = sessionsForProject(machine, header).filter(
+          (session) => isInactiveSession(session) && !hasBusyThreads(session, all),
+        );
         void runBulkSessionActions(machine, inactive.map(closeSessionActionFrom('phone.closeInactive')));
         return;
       }
@@ -1020,9 +1037,9 @@ export function useSessionsScreenMenus({
             closeSessionMenuThen(() => void makeMainCoordinator(machine, ctx.item.session));
             return;
           }
-          if (menuCommand.action === 'unlinkLead' || menuCommand.action === 'stopLeading') {
+          if (menuCommand.action === 'unlinkLead') {
             setOverlay(NONE);
-            void unlinkLead(machine, ctx.item.session, menuCommand.action === 'stopLeading');
+            void unlinkLead(machine, ctx.item.session);
             return;
           }
           setOverlay(NONE);
@@ -1144,7 +1161,7 @@ export function useSessionsScreenMenus({
   /** Where the project sits among its computer's drawn projects, for Move Project Up and Down. */
   const projectOrderOf = (ctx: ProjectContext) => {
     const orderedHeaders: ProjectHeaderItem[] = [];
-    for (const block of entries) {
+    for (const block of entriesOf()) {
       if (block.machineId !== ctx.machine.id) continue;
       if (block.kind === 'project') orderedHeaders.push(block.card.header);
       else if (block.kind === 'collection') {
@@ -1290,6 +1307,7 @@ export function useSessionsScreenMenus({
         isWorktree: header.icon.isWorktree,
         isHome: home,
         sessions: sessionsForProject(ctx.machine, header),
+        allSessions: summary?.sessions ?? [],
         collectionId: collectionIdForProject(summary?.projectCollectionsState ?? null, header.projectId),
         collections: summary?.projectCollections ?? [],
         own,
@@ -1794,6 +1812,52 @@ export function useSessionsScreenMenus({
    * else i dont like this one", about three dots one above the other.
    */
   const appMenuItems = (target: MachineRecord | null, anchor?: MenuAnchor): ContextMenuItem[] => {
+    const settings: ContextMenuItem = {
+      kind: 'item',
+      key: 'settings',
+      label: 'Settings',
+      icon: <SettingsGlyph size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        navigation.navigate('Settings');
+      },
+    };
+    const gxAir: ContextMenuItem = {
+      kind: 'item',
+      key: 'gx-air',
+      label: gxAirShown ? GxAirCopy.switchToMax : GxAirCopy.switchToAir,
+      icon: <Glyph name="switch-horizontal" size={14} color={menuIconColor} />,
+      onPress: () => {
+        setOverlay(NONE);
+        useSettingsStore.getState().setSetting('gxAirShown', !gxAirShown);
+      },
+    };
+    if (gxAirShown) {
+      return [
+        {
+          kind: 'item',
+          key: 'search',
+          label: GxAirCopy.search,
+          icon: <SearchGlyph size={14} color={menuIconColor} />,
+          onPress: () => {
+            setOverlay(NONE);
+            openSearch();
+          },
+        },
+        settings,
+        {
+          kind: 'item',
+          key: 'devices',
+          label: 'Devices',
+          icon: <MachinesGlyph size={14} color={menuIconColor} />,
+          onPress: () => {
+            setOverlay(NONE);
+            navigation.navigate('Machines');
+          },
+        },
+        gxAir,
+      ];
+    }
     const items: ContextMenuItem[] = [];
     if (gbotsSpace.shown) {
       items.push({
@@ -1866,16 +1930,8 @@ export function useSessionsScreenMenus({
         onPress: () => setOverlay({ kind: 'recentProjects', machine: target }),
       });
     }
-    items.push({
-      kind: 'item',
-      key: 'settings',
-      label: 'Settings',
-      icon: <SettingsGlyph size={14} color={menuIconColor} />,
-      onPress: () => {
-        setOverlay(NONE);
-        navigation.navigate('Settings');
-      },
-    });
+    if (gxAirEnabled) items.push(gxAir);
+    items.push(settings);
     items.push({
       kind: 'item',
       key: 'more',
@@ -1928,6 +1984,18 @@ export function useSessionsScreenMenus({
           if (automationsTarget === null) return;
           setOverlay(NONE);
           navigation.navigate('MediaGen', { machineId: automationsTarget.id });
+        },
+      },
+      {
+        kind: 'item',
+        key: 'achievements',
+        label: AchievementsCopy.title,
+        icon: <TrophyGlyph size={14} color={menuIconColor} />,
+        disabled: automationsTarget === null,
+        onPress: () => {
+          if (automationsTarget === null) return;
+          setOverlay(NONE);
+          navigation.navigate('Achievements', { machineId: automationsTarget.id });
         },
       },
     ];

@@ -17,6 +17,47 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Permission level",
     "subtitle": "How every agent on this computer asks before acting. Ask for everything: agents ask before edits, commands and leaving plan mode. Ask for risky things (the default): agents edit, build and test in the project and trust its folders; risky commands still ask. Skip permissions: agents do everything without asking, delete commands are checked by the supervisor model first, and turning it on shows a notice and asks for Touch ID, Windows Hello or your password once. Changing a switch below shows Custom. Pairing, Easy Connect, Collab and private secret cards always ask. Agents can lower the level but never raise it.",
     "options": [],
+    "keywords": [
+      "auto-approve",
+      "auto approve",
+      "permissions",
+      "approvals",
+      "skip permissions",
+      "bypass permissions",
+      "full permissions",
+      "full access",
+      "accept all",
+      "yolo",
+      "safe mode",
+      "guardrails",
+      "autonomous"
+    ]
+  },
+  "agentsHideInPictures": {
+    "title": "Agents hide private things in pictures",
+    "subtitle": "On, agents blur or cover names, emails and keys in the pictures they show you. Off, pictures stay as they are, which saves tokens. It syncs to your other computers and your phone.",
+    "options": [],
+    "keywords": [
+      "privacy",
+      "blur",
+      "pixelate",
+      "redact",
+      "cover",
+      "screenshots",
+      "images"
+    ]
+  },
+  "agentsInTerminal": {
+    "title": "How often do you use agents in the terminal?",
+    "subtitle": "Daily shows everything about agents that run in a terminal: Copilot, Amp and others that only run there, Switch to Terminal-based, and their settings. Rarely and Sometimes hide it, and idle chats that run in a terminal become native chats. Terminals themselves always stay.",
+    "options": [
+      "Rarely",
+      "rarely",
+      "Sometimes",
+      "sometimes",
+      "Daily",
+      "daily"
+    ],
     "keywords": []
   },
   "analyticsEnabled": {
@@ -151,6 +192,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": [
       "privacy",
+      "broadcast",
+      "broadcast mode",
       "broadcast privacy",
       "screenshot mode",
       "screen sharing",
@@ -158,7 +201,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "live stream",
       "streamer mode",
       "streaming",
-      "obs"
+      "obs",
+      "redact",
+      "hide secrets",
+      "presentation mode"
     ]
   },
   "chatComposerContextRing": {
@@ -203,7 +249,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatQuietViewCalm": {
     "title": "Calm Quiet View",
-    "subtitle": "Keep the turn that is running as one line that counts its time (Working · 1m 12s), and have each line name only its reports; open a line to see the tool calls and messages sent inside it. Experience's Chill turns it on.",
+    "subtitle": "Keep the turn that is running as one line that counts its time (Working · 1m 12s), and have each line name only its reports; open a line to see the tool calls and messages sent inside it.",
     "options": [],
     "keywords": []
   },
@@ -465,12 +511,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": []
   },
-  "coordinatorUseV2": {
-    "title": "Use Coordinator v2",
-    "subtitle": "New coordinators start on Coordinator v2: work items, an Inbox for what needs you, and Live pages for status. Off, they start on v1. Coordinators you already have keep their version; while this is on, a v1 coordinator shows Coordinator v2 is out! above its chat box.",
-    "options": [],
-    "keywords": []
-  },
   "coordinatorWork-focused": {
     "title": "Hard, focused work",
     "subtitle": "The agent, model and effort for hard, focused work, the usual kind. Also ghostex coordinator start-thread --work focused.",
@@ -573,66 +613,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Enable session parking",
     "subtitle": "Move deferred sessions into a collapsible Parked section at the bottom of the sidebar.",
     "options": [],
-    "keywords": []
-  },
-  "experienceChat": {
-    "title": "Chat",
-    "subtitle": "Chill: Quiet View keeps the running turn as one line with its time and names only reports. Regular and Advanced: Quiet View with the last turn open.",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
-    "keywords": []
-  },
-  "experienceChatBox": {
-    "title": "Chat box",
-    "subtitle": "Chill: the field, the model, the effort, •••, the mic and Send. Regular adds Maximize chat box; the terminal is in •••. Advanced adds the terminal button and the context ring.",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
-    "keywords": []
-  },
-  "experiencePreset": {
-    "title": "Experience",
-    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box, one-line status while agents work, and a clean sidebar with names only. Regular: Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
-    "keywords": []
-  },
-  "experienceSessionsList": {
-    "title": "Sessions list",
-    "subtitle": "Chill is the Sidebar's Minimal preset (no project icons, times or git numbers), Regular its Recommended, Advanced its Detailed (with last-active times).",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
     "keywords": []
   },
   "grokIdleCompactAbove": {
@@ -1025,7 +1005,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Read aloud voice",
     "subtitle": "The voice Read aloud speaks the agent's replies with: System voice, or one of the voices installed on this computer. Add voices in your computer's speech or accessibility settings. The phone has its own Voice in its Settings > Chat.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "tts",
+      "text to speech",
+      "speak",
+      "read replies",
+      "auto-read",
+      "voice output"
+    ]
   },
   "remoteScreenEnabled": {
     "title": "Allow remote screen",
@@ -1043,6 +1030,8 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "options": [],
     "keywords": [
       "privacy",
+      "broadcast",
+      "broadcast mode",
       "broadcast privacy",
       "screenshot mode",
       "screen sharing",
@@ -1050,7 +1039,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "live stream",
       "streamer mode",
       "streaming",
-      "obs"
+      "obs",
+      "redact",
+      "hide secrets",
+      "presentation mode"
     ]
   },
   "sessionChatCustomTranscriptWidthEnabled": {
@@ -1206,6 +1198,12 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "reorder"
     ],
     "keywords": [
+      "tags",
+      "labels",
+      "tag sessions",
+      "categories",
+      "status tags",
+      "filter by tag",
       "sidebar tags"
     ]
   },
@@ -1250,7 +1248,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Custom color",
       "custom"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalColorScheme": {
     "title": "Terminal theme",
@@ -1265,7 +1266,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Dark",
       "dark"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalConfirmCloseSurface": {
     "title": "Confirm close",
@@ -1299,19 +1303,19 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Cursor blink",
     "subtitle": "Blink the terminal cursor.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "terminal text"
+    ]
   },
   "terminalFontSize": {
     "title": "Terminal font size",
-    "subtitle": "The terminal text size in points, when Scale areas separately is on. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
+    "subtitle": "The terminal text size in points. It follows Interface > Size & Zoom > Scale until you change it here, which turns on Scale areas separately and leaves the sidebar, chat and Files at the size they have. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
     "options": [],
-    "keywords": [
-      "interface scale"
-    ]
+    "keywords": []
   },
   "terminalGhosttyLightTheme": {
     "title": "Terminal palette in light mode",
-    "subtitle": "Uses the light theme set in Ghostex's terminal config, or GitHub Light when none is set.",
+    "subtitle": "Uses the light theme set in Ghostex's terminal config, or Ghostex Everforest Light when none is set.",
     "options": [
       "0x96f",
       "12-bit Rainbow",
@@ -1822,11 +1826,14 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "traffic",
       "urban"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalGhosttyTheme": {
     "title": "Terminal palette in dark mode",
-    "subtitle": "Uses the dark theme set in Ghostex's terminal config, or Ghostex Kanagawa Dragon when none is set.",
+    "subtitle": "Uses the dark theme set in Ghostex's terminal config, or Ghostex Nord when none is set.",
     "options": [
       "Use terminal config file",
       "__ghostex_ghostty_theme_unmanaged__",
@@ -2339,7 +2346,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "traffic",
       "urban"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalScrollbackLimitMb": {
     "title": "Scrollback limit",
@@ -2472,7 +2482,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "voiceAgentReadQuestions": {
     "title": "Questions and options",
-    "subtitle": "Whole: the agent says a question and every option in plain words, summarizing code, paths, commands and links inside them. Summarize: the gist in a few words. Omit: it only says that a question waits; you answer by the option's number or in the app. The provider still gets the question's text. Long questions and options can be shortened. What a session waits on, as the agent lists it, can carry a question's words in full.",
+    "subtitle": "Whole: the agent says a question and every option in plain words, summarizing code, paths, commands and links inside them. Summarize: the gist in a few words. Omit: it only says that a question waits; you answer by the option's number or in the app. The provider still gets the question's text. What cards and Needs you to-dos ask is not sent then. Long questions and options can be shortened. What a session waits on, as the agent lists it, can carry a question's words in full.",
     "options": [
       "Whole",
       "whole",
@@ -2499,12 +2509,23 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Terminal background color",
     "subtitle": "Custom terminal background, painted behind terminal text in dark and light mode.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "worktreeSessionsInProject": {
     "title": "Worktree sessions",
     "subtitle": "In their repository: a session started in a worktree is listed under its repository's project, with the worktree's branch on its row; the session still works in the worktree's folder. Own project: each worktree shows as its own project under its repository. Shown while the Project sidebar is selected.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "git",
+      "branch",
+      "worktree",
+      "worktrees",
+      "git worktree",
+      "checkout",
+      "setup script"
+    ]
   }
 };

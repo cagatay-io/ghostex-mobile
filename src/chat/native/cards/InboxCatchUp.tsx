@@ -30,6 +30,7 @@
  * packages/gx-chat-core/src/extras/inbox_catch_up.rs; the desktop draws the same run
  * (apps/desktop/src/app/native_chat/inbox_catch_up.rs).
  */
+import { ANSWER_TOUCH, useAnswerGuard, type AnswerGuard } from './AnswerGuard';
 import { Masked } from '../../../broadcast/Masked';
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -43,7 +44,9 @@ import { Sheet } from '../composer/Sheet';
 import { PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { Glyph, type GlyphName } from './icons';
 import { VISUAL as WORKING_VISUAL } from './WorkingStrip';
-import { arr, isTrue, obj, str, type JsonRecord } from './json';
+import { arr, isTrue, obj, realStr, str, type JsonRecord } from './json';
+import { permissionMark } from './permissionMark';
+import { ApprovalCommand } from './ApprovalCommand';
 import {
   StatusActionButton,
   StatusAvailabilityPill,
@@ -54,7 +57,8 @@ import {
   WhatToCheck,
 } from './InboxStatuses';
 import { CatchUpBackdrop, DeckCard, DeckPageCard } from './CatchUpDeck';
-import { answerLines, answersPerLine, ReadOn, useLowWindow } from './ReadOn';
+import { CatchUpSeats, type CatchUpSeat } from './CatchUpSeats';
+import { answerLines, answersPerLine, ReadOn, shortAnswersPerLine, useLowWindow } from './ReadOn';
 import type { SheetSize } from './pageArtBackdrop';
 import { openWorkReply, WorkDescription } from './workItemParts';
 import { ApprovalSpansText } from './ApprovalText';
@@ -67,7 +71,8 @@ import { SecretPing, secretOfRow } from './SecretRequestCard';
 type Dispatch = (action: never) => void;
 
 const SWIPE_AT = 90;
-const APPROVAL_ARM_MS = 400;
+/** The bar's width on a tablet. */
+const SEATS_MAX = 560;
 /** What a card has under its last line: its own edge, the cards behind it and the room under them. */
 const CARD_EDGE = 40;
 /** The colour of what waits for the user, as in the Inbox. */
@@ -227,18 +232,31 @@ function CatchUpBody({
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? obj(value.ask) : null;
   const url = str(obj(obj(item?.open)?.page), 'url');
   const key = str(item, 'seq') || str(item, 'key') || phase;
+  const stepMeta = useRef<{ key: string; wasPage: boolean; atOnce: boolean } | null>(null);
+  const isPage = url.length > 0;
+  let atOnce: boolean;
+  if (stepMeta.current === null) {
+    atOnce = isPage;
+  } else if (stepMeta.current.key === key) {
+    atOnce = stepMeta.current.atOnce;
+  } else {
+    atOnce = isPage && stepMeta.current.wasPage;
+  }
+  useEffect(() => {
+    stepMeta.current = { key, wasPage: isPage, atOnce };
+  }, [key, isPage, atOnce]);
   return (
     <View
       style={[styles.body, solo ? { maxHeight: Math.round(height * share) } : { height: Math.round(height * share) }]}
       onLayout={({ nativeEvent }) => setBodyY(nativeEvent.layout.y)}
     >
-      <View style={[styles.inner, solo && styles.fits]}>
+      <View style={solo ? styles.innerFits : styles.inner}>
         {solo ? null : (
           <View style={styles.sides}>
             <Progress value={value} />
           </View>
         )}
-        <View style={[styles.deck, solo && styles.fits]} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
+        <View style={solo ? styles.fits : styles.deck} onLayout={({ nativeEvent }) => setDeckY(nativeEvent.layout.y)}>
           {url.length > 0 ? (
             <DeckPageCard
               key={key}
@@ -259,12 +277,13 @@ function CatchUpBody({
               sheetSize={sheetSize}
               origin={{ x: 0, y: bodyY + deckY }}
               leaving={leaving}
+              atOnce={atOnce}
               onOpenFull={() => dispatch(obj(item?.open) as never)}
             />
           ) : (
             <ReadOn
               key={key}
-              style={[styles.scroll, solo && styles.fits]}
+              style={solo ? styles.fits : styles.scroll}
               contentContainerStyle={styles.scrollContent}
               edge={CARD_EDGE}
             >
@@ -281,7 +300,7 @@ function CatchUpBody({
               ) : null}
               {phase === 'end' ? (
                 <DeckCard key="end" left={itemsLeft(value)}>
-                  <End end={obj(value.end)} dispatch={dispatch} />
+                  <End end={obj(value.end)} />
                 </DeckCard>
               ) : null}
             </ReadOn>
@@ -293,7 +312,7 @@ function CatchUpBody({
           </View>
         ) : null}
       </View>
-      {phase === 'ask' ? <Answers ask={obj(value.ask)} dispatch={dispatch} /> : null}
+      <Answers of={phase === 'ask' ? obj(value.ask) : phase === 'end' ? obj(value.end) : obj(value.card)} dispatch={dispatch} />
       <Bar value={value} dispatch={dispatch} onReply={onReply} />
     </View>
   );
@@ -303,6 +322,7 @@ function CatchUpBody({
 function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age: string; more?: ReactNode }) {
   const styles = useStyles();
   const status = str(row, 'kind') === 'status';
+  const permission = permissionMark(row);
   const availability = str(row, 'availability');
   // Beside a pill there is no room for who it is from on a phone: that takes the next line.
   const under = availability.length > 0;
@@ -313,9 +333,9 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
         <StatusRowMark row={row} inFinished={statusRowInFinished(row)} size={14} />
       ) : (
         <Glyph
-          name={isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle'}
+          name={permission?.name ?? (isTrue(row, 'needsYou') || str(row, 'key').startsWith('needs-you:') ? 'checkbox' : 'help-circle')}
           size={14}
-          color={ASK_PINK}
+          color={permission?.color ?? ASK_PINK}
         />
       )}
       <View style={styles.cardFrom}>
@@ -335,18 +355,25 @@ function CardTop({ row, from, age, more }: { row: JsonRecord; from: string; age:
   );
 }
 
-/** The answers of an ask, one under another right above the bar (side by side in a low window), each with what picking it means
+/** The guard of what is on the card: the next one puts its buttons where these are. */
+function useItemGuard(item: JsonRecord | null, phase = '', inSight = true): AnswerGuard {
+  const answers = arr(item?.answers ?? obj(item?.row)?.buttons);
+  return useAnswerGuard(
+    JSON.stringify([phase, str(item, 'key'), str(item?.approval, 'key')]),
+    [...answers, item?.dismiss].map((answer) => realStr(answer, 'label')),
+    inSight,
+  );
+}
+
+/** The answers of an ask, Approve on what is for review, and on the last card what finished: one under another right above the bar (side by side in a low window), each with what picking it means
  * (desktop inbox_catch_up/answers.rs, which numbers them for its keys). */
-function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch }) {
+function Answers({ of: ask, dispatch }: { of: JsonRecord | null; dispatch: Dispatch }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const low = useLowWindow();
-  const seq = str(ask, 'seq');
-  const shown = useRef({ seq: '', at: 0 });
-  if (shown.current.seq !== seq) shown.current = { seq, at: Date.now() };
-  // An approval takes no tap meant for what stood there before it (as `ApprovalAnswers`).
-  const armed = () => obj(ask?.approval) === null || Date.now() - shown.current.at >= APPROVAL_ARM_MS;
+  const seq = str(ask, 'seq') || str(ask, 'key');
+  const guard = useItemGuard(ask);
   const answers = arr(ask?.answers)
     .map(obj)
     .filter((answer): answer is JsonRecord => answer !== null);
@@ -356,38 +383,47 @@ function Answers({ ask, dispatch }: { ask: JsonRecord | null; dispatch: Dispatch
     const tooltip = str(answer, 'tooltip');
     return { label, more: str(answer, 'description') || (tooltip !== label ? tooltip : '') };
   });
-  const perLine = low ? answersPerLine(words) : 1;
+  const perLine = low ? answersPerLine(words) : shortAnswersPerLine(words, fontScale);
   const beside = perLine > 1;
   const rows = answers.map((answer, index) => {
     const { label, more: description } = words[index]!;
     const recommended = isTrue(answer, 'recommended');
     const busy = isTrue(answer, 'busy');
     const command = obj(answer.command);
+    // Always an icon, and many can be tapped in a row (desktop inbox_catch_up/answers.rs).
+    const queues = isTrue(answer, 'queues');
+    const press = queues ? guard.tapThrough : guard.press;
     return (
       <Pressable
-        key={`${str(ask, 'seq')}:${index}`}
+        key={index}
+        {...ANSWER_TOUCH}
         accessibilityRole="button"
         accessibilityLabel={recommended ? `${label}, Recommended` : label}
         disabled={busy}
-        onPress={() => command !== null && armed() && dispatch(command as never)}
+        onPress={press(() => command !== null && dispatch(command as never))}
         style={({ pressed }) => [
           styles.answer,
           beside && styles.beside,
+          queues && styles.queueAnswer,
           { backgroundColor: pressed ? P.neutralFillPressed : P.neutralFill, opacity: busy ? 0.5 : 1 },
         ]}
       >
-        <View style={styles.answerWords}>
-          <Text style={styles.answerLabel}>{label}</Text>
-          {description.length > 0 ? <Text style={styles.answerHint}>{description}</Text> : null}
-          {recommended && beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
-        </View>
+        {queues ? (
+          <Glyph name="playlist-add" size={20} color={P.foreground} />
+        ) : (
+          <View style={styles.answerWords}>
+            <Text style={styles.answerLabel}>{label}</Text>
+            {description.length > 0 ? <Text style={styles.answerHint}>{description}</Text> : null}
+            {recommended && beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
+          </View>
+        )}
         {recommended && !beside ? <Text style={styles.answerHint}>Recommended</Text> : null}
       </Pressable>
     );
   });
   return (
     <ReadOn
-      key={str(ask, 'seq')}
+      key={seq}
       style={[styles.answers, low && { maxHeight: Math.round(height * 0.3) }]}
       contentContainerStyle={styles.answersContent}
       edge={12}
@@ -427,9 +463,8 @@ function Why({ why, oneLine = false }: { why: JsonRecord | null; oneLine?: boole
   );
 }
 
-/** The bar at the bottom, in the same place on every card: Later, Snooze and Dismiss (an ask's),
- * then the card's next step (Reply, Seen, Go to the asks, Back to the chat).
- * Snooze shows its lengths in the bar itself. */
+/** The bar at the bottom: the same five seats on every card (`CatchUpSeats`), as the core gives them, and above them the
+ * few answers no seat is for. Snooze shows its lengths in the bar itself. */
 function Bar({
   value,
   dispatch,
@@ -439,6 +474,7 @@ function Bar({
   dispatch: Dispatch;
   onReply: (reply: JsonRecord) => void;
 }) {
+  const P = useTranscriptTheme();
   const styles = useStyles();
   const phase = str(value, 'phase');
   const ask = obj(value.ask);
@@ -450,6 +486,8 @@ function Bar({
   const item = phase === 'status' ? obj(value.card) : phase === 'ask' ? ask : null;
   const itemKey = str(item, 'key');
   const snooze = arr(item?.snooze);
+  // Snooze's lengths cover the bar, whose buttons wait again after them.
+  const guard = useItemGuard(item, phase, snoozing === null);
   if (snooze.length > 0 && itemKey.length > 0 && snoozing === itemKey) {
     return (
       <View style={styles.bar}>
@@ -477,110 +515,72 @@ function Bar({
       </View>
     );
   }
-  const snoozeButton =
-    snooze.length > 0 && itemKey.length > 0 ? (
-      <TextButton label="Snooze" onPress={() => setSnoozing(itemKey)} />
-    ) : null;
-  let left: ReactNode = null;
-  let right: ReactNode = null;
-  if (phase === 'status') {
-    const card = obj(value.card) ?? {};
-    left = (
-      <>
-        <FilledButton icon="clock" label={str(card, 'laterLabel') || 'Later'} onPress={() => run(obj(card.later))} />
-        {snoozeButton}
-      </>
-    );
-    const read = <FilledButton next label={str(card, 'readLabel') || 'Seen'} onPress={() => run(obj(card.read))} />;
-    // Reply beside Seen, on a Live page too: words to the agent need no trip to the page's end.
-    const reply = replyButton({ reply: card.reply, replied: str(obj(card.row), 'replied') }, onReply);
-    right =
-      reply !== null ? (
-        <>
-          {reply}
-          {read}
-        </>
-      ) : (
-        read
-      );
-  } else if (phase === 'ask' && ask !== null) {
-    const dismiss = obj(ask.dismiss);
-    const isPage = obj(obj(obj(ask.open)?.page))?.url !== undefined;
-    // The answers a list above the bar does not have: a pick of several.
-    const answers =
-      isPage || Array.isArray(ask.answers)
+  const seats = obj(value.seats);
+  const seat = (name: string): CatchUpSeat | null => {
+    const found = obj(seats?.[name]);
+    if (found === null) return null;
+    const command = obj(found.command);
+    const hint = str(found, 'hint');
+    // Later, Next and Seen take every tap, however fast they come, but no finger that was down before the card came.
+    // Dismiss waits, and so does the last card, which comes up under a tap meant for the one before it.
+    const waits = phase === 'end' || ((name === 'fourth' || name === 'more') && !isTrue(found, 'link'));
+    const press = waits ? guard.press : guard.tapThrough;
+    return {
+      label: str(found, 'label'),
+      // A link's own words, of any length.
+      says: isTrue(found, 'link') ? hint : undefined,
+      main: isTrue(found, 'main'),
+      onPress: command === null ? undefined : press(() => run(command)),
+    };
+  };
+  const snoozeSeat = seat('snooze');
+  if (snoozeSeat !== null && snooze.length > 0 && itemKey.length > 0) snoozeSeat.onPress = () => setSnoozing(itemKey);
+  const replySeat = seat('reply');
+  const reply = obj(obj(seats?.reply)?.reply);
+  const replied = str(obj(seats?.reply), 'replied');
+  if (replySeat !== null && reply !== null && replied.length === 0) replySeat.onPress = () => onReply(reply);
+  if (replySeat !== null && replied.length > 0) replySeat.says = `Replied: ${replied}`;
+  const row = [seat('later'), snoozeSeat, replySeat, seat('fourth'), seat('next')];
+  // A notice that floats alone has nothing to go on to: only what it has is there.
+  const solo = isTrue(value, 'solo');
+  const shown = solo ? row.filter((one) => one?.onPress !== undefined) : row;
+  const more = seat('more');
+  // The answers a list above the bar does not have: a pick of several.
+  const isPage = str(obj(obj(ask?.open)?.page), 'url').length > 0;
+  const answers =
+    phase !== 'ask' || isPage || Array.isArray(ask?.answers)
       ? []
-      : arr(obj(ask.row)?.buttons)
+      : arr(obj(ask?.row)?.buttons)
           .map(obj)
           .filter((button): button is JsonRecord => button !== null);
-    left = (
-      <>
-        {obj(ask.later) !== null ? (
-          <FilledButton
-            icon="clock"
-            label={str(obj(ask.later), 'label') || 'Later'}
-            onPress={() => run(obj(obj(ask.later)?.command))}
-          />
-        ) : null}
-        {snoozeButton}
-        {dismiss !== null ? (
-          <TextButton label={str(dismiss, 'label')} onPress={() => run(obj(dismiss.command))} />
-        ) : null}
-      </>
-    );
-    right =
-      answers.length > 0 ? (
-        <>
+  return (
+    <>
+      {answers.length > 0 || more !== null ? (
+        <View style={styles.aboveBar}>
           {answers.map((button, index) => (
             <FilledButton
               key={index}
               label={isTrue(button, 'recommended') ? `${str(button, 'label')} ★` : str(button, 'label')}
-              onPress={() => run(obj(button.command))}
+              onPress={guard.press(() => run(obj(button.command)))}
             />
           ))}
-        </>
-      ) : null;
-    const reply = replyButton(obj(ask.row), onReply);
-    if (reply !== null) {
-      right = (
-        <>
-          {right}
-          {reply}
-        </>
-      );
-    }
-  } else if (phase === 'pause') {
-    const pause = obj(value.pause);
-    left = <TextButton label={str(obj(pause?.stop), 'label')} onPress={() => run(obj(obj(pause?.stop)?.command))} />;
-    right = <FilledButton next label={str(obj(pause?.go), 'label')} onPress={() => run(obj(obj(pause?.go)?.command))} />;
-  } else {
-    const end = obj(value.end);
-    right = <FilledButton label={str(obj(end?.back), 'label')} onPress={() => run(obj(obj(end?.back)?.command))} />;
-  }
-  return (
-    <View style={styles.bar}>
-      {left}
-      {right}
-    </View>
-  );
-}
-
-/** Reply beside the answers, as the Inbox row's reply arrow; once replied it shows the words sent
- * and takes no second reply (desktop `reply_answer`). */
-function replyButton(row: JsonRecord | null, onReply: (reply: JsonRecord) => void): ReactNode {
-  const replyTarget = obj(row?.reply);
-  if (replyTarget === null) return null;
-  const replied = str(row, 'replied');
-  const label =
-    replied.length === 0 ? 'Reply' : `Replied: ${replied.length > 32 ? `${replied.slice(0, 31).trimEnd()}…` : replied}`;
-  return (
-    <FilledButton
-      icon={replied.length === 0 ? 'arrow-back-up' : 'check'}
-      label={label}
-      onPress={() => {
-        if (replied.length === 0) onReply(replyTarget);
-      }}
-    />
+          {more?.onPress !== undefined ? <TextButton label={more.label} onPress={more.onPress} /> : null}
+        </View>
+      ) : null}
+      {shown.length > 0 ? (
+        <CatchUpSeats
+          seats={shown}
+          maxWidth={SEATS_MAX}
+          colors={{
+            foreground: P.foreground,
+            fill: P.neutralFill,
+            fillPressed: P.neutralFillPressed,
+            mainFill: P.ink(0.19),
+            mainFillPressed: P.ink(0.26),
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -606,7 +606,8 @@ function RowContent({ row, dispatch, forAgents = false }: { row: JsonRecord; dis
       ) : null}
       <WhatToCheck row={row} dispatch={dispatch} />
       {forAgents ? <ForAgentsBox row={row} dispatch={dispatch} /> : null}
-      {obj(row.statusAction) !== null ? (
+      {/* The bar's Open has every other row's link. */}
+      {obj(row.statusAction) !== null && obj(row.suggestion) !== null ? (
         <StatusActionButton action={obj(row.statusAction)} dispatch={dispatch} />
       ) : null}
     </>
@@ -619,6 +620,9 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
   const styles = useStyles();
   const row = obj(ask.row) ?? {};
   const approval = obj(ask.approval);
+  // Keeping Autopilot off a question decides about it too.
+  const guard = useItemGuard(ask);
+  const leaveIt: RustChat['dispatch'] = (action) => guard.press(() => dispatch(action as never))();
   const title = str(ask, 'title');
   if (secretOfRow(row).length > 0) {
     return (
@@ -638,17 +642,19 @@ function AskCard({ ask, chat, dispatch }: { ask: JsonRecord; chat: RustChat; dis
       )}
       <GoneNotice gone={obj(ask.gone)} dispatch={dispatch} />
       <RowContent row={row} dispatch={dispatch} />
+      {/* What this chat's own approval allows. A thread's says it in its own card below. */}
+      {approval === null && isTrue(row, 'commandLines') ? <ApprovalCommand row={row} inCard /> : null}
       {approval !== null ? (
         <>
           <RelayedAsk card={approval} />
           <RelayedAskEnd card={approval} />
           {hasAutopilotLine(approval.autopilot) ? (
-            <AutopilotLine line={approval.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
+            <AutopilotLine line={approval.autopilot} dispatch={leaveIt} buttons={[]} />
           ) : null}
         </>
       ) : hasAutopilotLine(row.autopilot) ? (
         // This chat's own approval: when the agent goes on without it, and Leave it.
-        <AutopilotLine line={row.autopilot} dispatch={dispatch as RustChat['dispatch']} buttons={[]} />
+        <AutopilotLine line={row.autopilot} dispatch={leaveIt} buttons={[]} />
       ) : null}
       <Why why={obj(ask.why)} />
     </View>
@@ -783,7 +789,7 @@ function Pause({ pause }: { pause: JsonRecord | null }) {
   );
 }
 
-function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) {
+function End({ end }: { end: JsonRecord | null }) {
   const P = useTranscriptTheme();
   const styles = useStyles();
   const kept = arr(end?.kept)
@@ -791,7 +797,6 @@ function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) 
     .filter((row): row is JsonRecord => row !== null);
   const note = str(end, 'note');
   const next = obj(end?.next);
-  const nextCommand = obj(next?.command);
   return (
     <View style={styles.done}>
       <Done title={str(end, 'title')} chips={arr(end?.chips)} />
@@ -800,9 +805,10 @@ function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) 
           {kept.map((row, index) => (
             <View key={str(row, 'key') || String(index)} style={[styles.keptRow, index > 0 && styles.keptRule]}>
               <Glyph
-                name={str(row, 'kind') === 'status' ? 'file' : 'help-circle'}
                 size={13}
-                color={str(row, 'kind') === 'status' ? P.cardMuted : ASK_PINK}
+                {...(str(row, 'kind') === 'status'
+                  ? { name: 'file' as const, color: P.cardMuted }
+                  : (permissionMark({ kind: row.askKind }) ?? { name: 'help-circle' as const, color: ASK_PINK }))}
               />
               <Text style={styles.keptTitle} numberOfLines={1}>
                 {str(row, 'title')}
@@ -818,12 +824,7 @@ function End({ end, dispatch }: { end: JsonRecord | null; dispatch: Dispatch }) 
           <Masked text={note} chat />
         </Text>
       ) : null}
-      {nextCommand !== null ? (
-        <>
-          <Text style={styles.prose}>{str(next, 'line')}</Text>
-          <FilledButton label={str(next, 'label')} next onPress={() => dispatch(nextCommand as never)} />
-        </>
-      ) : null}
+      {next !== null ? <Text style={styles.prose}>{str(next, 'line')}</Text> : null}
     </View>
   );
 }
@@ -885,6 +886,7 @@ function FilledButton({
   const styles = useStyles();
   return (
     <Pressable
+      {...ANSWER_TOUCH}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
@@ -902,7 +904,7 @@ function TextButton({ label, onPress }: { label: string; onPress: () => void }) 
   const P = useTranscriptTheme();
   const styles = useStyles();
   return (
-    <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress}>
+    <Pressable {...ANSWER_TOUCH} accessibilityRole="button" hitSlop={8} onPress={onPress}>
       {({ pressed }) => <Text style={[styles.textButton, pressed && { color: P.foreground }]}>{label}</Text>}
     </Pressable>
   );
@@ -925,8 +927,9 @@ const useStyles = themedStyles((P) => ({
   inner: { flex: 1, minHeight: 0, gap: 12 },
   sides: { paddingHorizontal: 16 },
   deck: { flex: 1, minHeight: 0 },
-  // A notice on its own: as tall as its card, up to the sheet's most.
-  fits: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' },
+  // A notice on its own: as tall as its card, up to the sheet's most. Never on top of a `flex: 1`, which beats `flexBasis: 'auto'` in React Native: the words then have no height and only the answers show.
+  fits: { flexShrink: 1, minHeight: 0 },
+  innerFits: { flexShrink: 1, minHeight: 0, gap: 12 },
   abovePage: { gap: 8, paddingHorizontal: 16 },
   whyLine: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8 },
   scroll: { flex: 1 },
@@ -941,6 +944,8 @@ const useStyles = themedStyles((P) => ({
     paddingTop: 10,
     paddingBottom: 14,
   },
+  /** What no seat of the bar is for, above it. */
+  aboveBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   askCard: { gap: 10 },
   answers: { flexGrow: 0, flexShrink: 0, maxHeight: 280 },
   answersContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12, gap: 8 },
@@ -954,6 +959,7 @@ const useStyles = themedStyles((P) => ({
     paddingVertical: 10,
     borderRadius: 10,
   },
+  queueAnswer: { justifyContent: 'center' },
   answerWords: { flex: 1, minWidth: 0 },
   answerLabel: { fontSize: PROSE_SIZE, fontWeight: '500', color: P.foreground },
   answerHint: { fontSize: 12, lineHeight: 17, color: P.cardMuted },

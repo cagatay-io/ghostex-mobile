@@ -8,6 +8,7 @@ import { Pressable, StyleSheet } from 'react-native';
 
 import { ComputerNameText } from '../../broadcast/ComputerName';
 import ActionSheet from '../../components/common/ActionSheet';
+import { ComputerIcon } from '../../components/common/computerSearch';
 import Chevron from '../../components/common/Chevron';
 import { usePermissionLabels } from '../../components/permissions/usePermissionLabels';
 import { t } from '../../i18n';
@@ -16,7 +17,6 @@ import { useConnectorsComputer } from '../../settings/connectors';
 import { useMacPermissionsComputer } from '../../settings/macPermissions';
 import { pickSettingsComputer, useSettingsComputer, useSettingsComputerLocked } from '../../settings/settingsComputer';
 import { useAppearance } from '../../theme/useAppearance';
-import { SettingsIcon } from './settingsIcons';
 
 export function SettingsComputerButton({
   machine,
@@ -48,7 +48,7 @@ export function SettingsComputerButton({
           locked && styles.locked,
         ]}
       >
-        <SettingsIcon name="device-desktop" size={15} color={appearance.muted} />
+        <ComputerIcon machineId={machine.id} size={15} color={appearance.muted} />
         <ComputerNameText
           machineId={machine.id}
           maxFontSizeMultiplier={1.4}

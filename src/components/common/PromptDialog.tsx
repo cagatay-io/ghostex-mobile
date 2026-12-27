@@ -5,7 +5,7 @@
  * (`HostedDialogSheet`), riding on the keyboard: the confirm button on top, Cancel under it.
  */
 
-import { useMemo, useEffect, useState } from 'react';
+import { useMemo, useEffect, useState, type ReactNode } from 'react';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
 
 import { Pressable, StyleSheet, Switch, Text, TextInput } from 'react-native';
@@ -31,6 +31,8 @@ export type PromptDialogProps = {
   /** When set, renders a checkbox row under the input. */
   checkboxLabel?: string;
   initialCheckboxValue?: boolean;
+  /** Drawn under the input, for one more choice than a checkbox can ask. */
+  extra?: ReactNode;
   /** Inline error line (e.g. "Enter a session title."). */
   error?: string | null;
   confirmLabel: string;
@@ -48,6 +50,7 @@ export default function PromptDialog({
   secureTextEntry = false,
   checkboxLabel,
   initialCheckboxValue = false,
+  extra,
   error = null,
   confirmLabel,
   onSubmit,
@@ -60,13 +63,13 @@ export default function PromptDialog({
   // Titles, bodies and errors name sessions, projects and paths: masked in Broadcast mode. What the user types stays real.
   const masked = useWasmMaskedTexts([title, body ?? '', error ?? '']);
 
-  // Reset the form whenever the dialog opens with fresh initial values.
+  // Reset the form whenever the dialog opens with fresh initial values. A secret also goes when it closes.
   useEffect(() => {
-    if (visible) {
+    if (visible || secureTextEntry) {
       setValue(initialValue);
       setCheckboxValue(initialCheckboxValue);
     }
-  }, [visible, initialValue, initialCheckboxValue]);
+  }, [visible, initialValue, initialCheckboxValue, secureTextEntry]);
 
   return (
     <HostedDialogSheet visible={visible} onDismiss={onCancel} accessibilityLabel={masked(title)}>
@@ -93,6 +96,7 @@ export default function PromptDialog({
             <Text style={styles.checkboxLabel}>{checkboxLabel}</Text>
           </Pressable>
         ) : null}
+        {extra}
         {error !== null && error.length > 0 ? <Text style={styles.error}>{masked(error)}</Text> : null}
         <DialogButtons>
           <DialogButton label={confirmLabel} kind="primary" onPress={() => onSubmit(value, checkboxValue)} />

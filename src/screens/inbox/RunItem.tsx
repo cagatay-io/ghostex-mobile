@@ -17,7 +17,7 @@ import MarkdownBox from '../../components/common/MarkdownBox';
 import { InboxCopy } from '../../copy';
 import { plainTitle, type InboxItem } from '../../inbox/list';
 import type { InboxRunStep } from '../../inbox/run';
-import { GhostexRadii, GhostexStrokeWidth } from '../../theme/palette';
+import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/palette';
 import { useAppearance } from '../../theme/useAppearance';
 
 /** The widest an item's words and answers run, on a tablet or a phone on its side. */
@@ -48,13 +48,27 @@ export function runItemKind(item: InboxItem, nowMs: number): string {
   return [kindOf(item), item.at === null ? '' : ageLabel(nowMs, item.at)].filter((part) => part.length > 0).join(' · ');
 }
 
-function CardHead({ kind, urgent = false, tools }: { kind: string; urgent?: boolean; tools: ReactNode }) {
+function CardHead({
+  kind,
+  urgent = false,
+  permission = false,
+  tools,
+}: {
+  kind: string;
+  urgent?: boolean;
+  /** Its agent waits for a permission, which is red like its shield. */
+  permission?: boolean;
+  tools: ReactNode;
+}) {
   const { muted, light } = useAppearance();
   return (
     <View style={styles.meta}>
       <Text style={[styles.small, { color: muted }]}>{kind}</Text>
       {urgent ? (
-        <Text numberOfLines={1} style={[styles.small, styles.waits, { color: askColor(light) }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.small, styles.waits, { color: permission ? SidebarPalette.ROW_APPROVAL : askColor(light) }]}
+        >
           {InboxCopy.agentWaits}
         </Text>
       ) : (
@@ -103,7 +117,12 @@ export default function RunItem({
   const toCheck = review?.what ?? '';
   return (
     <Card left={left}>
-      <CardHead kind={runItemKind(item, nowMs)} urgent={step.urgent && !item.nobodyWaits} tools={tools} />
+      <CardHead
+        kind={runItemKind(item, nowMs)}
+        urgent={step.urgent && !item.nobodyWaits}
+        permission={item.kind === 'approval'}
+        tools={tools}
+      />
       <Text accessibilityRole="header" style={[styles.title, { color: foreground }]}>
         {masked(plainTitle(item))}
       </Text>
@@ -179,5 +198,11 @@ const styles = StyleSheet.create({
   },
   commandText: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: 'monospace' },
   why: { paddingTop: 4 },
-  agents: { gap: 2, paddingHorizontal: 12, paddingVertical: 9, borderWidth: GhostexStrokeWidth, borderRadius: GhostexRadii.card },
+  agents: {
+    gap: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: GhostexStrokeWidth,
+    borderRadius: GhostexRadii.card,
+  },
 });
