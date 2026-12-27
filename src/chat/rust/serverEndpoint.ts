@@ -18,7 +18,7 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { execRemoteCommand } from '../../remote/commands';
 import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
-import { gxserverPort, gxserverPortFailed, isDirectPort } from '../../remote/gxserverPort';
+import { gxserverPort, gxserverPortFailed, isDirectPort, leaveToSsh } from '../../remote/gxserverPort';
 import { linkProgressAt } from '../../remote/linkActivity';
 import { getDeviceApiToken, type MachineConnectionTarget } from '../../machines/credentials';
 import { freshDeviceToken } from '../../machines/deviceToken';
@@ -35,6 +35,8 @@ const CONFIRM_TIMEOUTS_MS = [5_000, 10_000];
  * beside it. A port the computer does not serve there (its gxserver moved) is never refused, only never answered.
  */
 const SILENT_DIRECT_MS = 4_000;
+/** How long a port straight through the tunnel may be read from while SSH has not checked the computer (`gxserverPort`). */
+const SSH_CHECK_MS = 5_000;
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
@@ -276,8 +278,13 @@ export async function tryFastPathServerEndpoint(
   }
 
   const authToken = storedDeviceToken
-    ? ((await freshDeviceToken(machine.id, async () => localPort)) ?? storedDeviceToken)
+    ? ((await freshDeviceToken(machine.id, async () => {
+        // A new token comes only from a computer SSH has checked.
+        await connecting;
+        return localPort;
+      })) ?? storedDeviceToken)
     : candidateToken;
+  if (unconnected) await connecting;
 
   if ((endpointForgetGen.get(machine.id) ?? 0) !== startGen) return null;
   reportedPorts.set(machine.id, cached.port);
@@ -288,11 +295,27 @@ export async function tryFastPathServerEndpoint(
     protocolVersion: PROTOCOL_VERSION,
     capabilities: [...cached.capabilities],
     localPort,
-    confirmed: confirmEndpoint(machine.id, cached, authToken, localPort, startGen, connecting),
+    confirmed: Promise.race([
+      confirmEndpoint(machine.id, cached, authToken, localPort, startGen, connecting),
+      uncheckedBySsh(machine.id, connecting),
+    ]),
   };
 }
 
-/** Whether the computer's gxserver is the one `cached` describes and takes `authToken`. */
+/** False once SSH failed to check the computer, or took too long to; never settles when it checked it in time. */
+function uncheckedBySsh(machineId: string, connecting: Promise<void>): Promise<false> {
+  return new Promise((resolve) => {
+    const giveUp = (): void => {
+      clearTimeout(timer);
+      leaveToSsh(machineId);
+      resolve(false);
+    };
+    const timer = setTimeout(giveUp, SSH_CHECK_MS);
+    connecting.then(() => clearTimeout(timer), giveUp);
+  });
+}
+
+/** Whether SSH checked the computer, and its gxserver is the one `cached` describes and takes `authToken`. */
 async function confirmEndpoint(
   machineId: string,
   cached: CachedEndpointMeta,
@@ -321,6 +344,11 @@ async function confirmEndpoint(
     health ??= await Promise.race([probeServerHealth(localPort, authToken, timeoutMs), silent]);
   }
   if (health === null) gxserverPortFailed(machineId, localPort);
+  try {
+    await connecting;
+  } catch {
+    return false;
+  }
   if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
   // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
   if (health?.status === 401) inMemoryEndpoints.delete(machineId);

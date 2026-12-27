@@ -8,6 +8,13 @@
  * (`openTailcatPort`, one tunnel with several ports: `OpenPort` in tailcat-bridge/bridge.go), and SSH, which terminals
  * and commands need, signs in beside them. Older apps, computers reached another way and a tunnel that does not carry
  * the port use the forward over SSH, as before.
+ *
+ * CDXC:RemotePairing 2026-12-27 DECISION:
+ * Asked whether the phone may load the list 1 to 2 seconds before the SSH check of the computer is done (Q3200), the
+ * user picked "Yes, use the fast way": only the Easy Connect key is checked first, and the SSH check "stops everything
+ * if it fails". So the port goes ahead of SSH only for a computer's first connect of a run, only to read (whatever is
+ * written waits in `confirmed`, machine-link.ts), and only for `SSH_CHECK_MS` (chat/rust/serverEndpoint.ts). An attempt
+ * that ends without a connection, for any reason, ends the tunnel, and SSH goes first until the computer is connected.
  */
 
 import { AppState, Platform } from 'react-native';
@@ -17,7 +24,7 @@ import { GXSERVER_FORWARD_HOST } from '../chat/rust/serverEndpoint';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
 import { ensureConnected } from '../inventory/client';
-import { onSignInRefused } from './signInRefusal';
+import { onAttemptFailed, onSignInRefused } from './signInRefusal';
 
 /** How often a port on the tunnel is asked for while the connection attempt has not begun the tunnel yet. */
 const TUNNEL_POLL_MS = 100;
@@ -30,6 +37,10 @@ const direct = new Map<string, DirectPort>();
 const opening = new Map<string, { remotePort: number; port: Promise<number | null> }>();
 /** Computers whose direct port carried nothing, or that refused the sign-in: SSH only until they are connected. */
 const overSsh = new Set<string>();
+/** Computers whose tunnel carries a port opened before SSH had checked the computer. */
+const ahead = new Set<string>();
+/** Computers SSH has checked in this run: their later connects wait for its check first. */
+const checked = new Set<string>();
 
 let listening = false;
 
@@ -37,21 +48,41 @@ function listen(): void {
   if (listening) return;
   listening = true;
   GhostexNative.addListener('onConnectionState', ({ machineId, state }) => {
-    if (state === 'connected') overSsh.delete(machineId);
+    if (state === 'connected') {
+      overSsh.delete(machineId);
+      noteChecked(machineId);
+    }
     // A new dial may build another tunnel.
     else direct.delete(machineId);
   });
   // A computer that turns the phone away over SSH (its key taken out, another host key) gets nothing around it either:
   // the tunnel ends, and with it every list, chat and feed that went straight through it.
-  onSignInRefused((machineId) => {
-    direct.delete(machineId);
-    overSsh.add(machineId);
+  const end = (machineId: string): void => {
+    ahead.delete(machineId);
+    leaveToSsh(machineId);
     void GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
+  };
+  onSignInRefused(end);
+  // Nor from one whose SSH never got far enough to say who it is.
+  onAttemptFailed((machineId) => {
+    if (ahead.has(machineId)) end(machineId);
+    else leaveToSsh(machineId);
   });
   AppState.addEventListener('change', (next) => {
     // iOS takes a suspended app's idle listeners away; the port is asked for again after.
     if (next === 'background' && Platform.OS === 'ios') direct.clear();
   });
+}
+
+function noteChecked(machineId: string): void {
+  checked.add(machineId);
+  ahead.delete(machineId);
+}
+
+/** From now on the computer is asked only over SSH, until it is connected. */
+export function leaveToSsh(machineId: string): void {
+  direct.delete(machineId);
+  overSsh.add(machineId);
 }
 
 async function openDirect(machine: MachineConnectionTarget, remotePort: number): Promise<number | null> {
@@ -64,6 +95,7 @@ async function openDirect(machine: MachineConnectionTarget, remotePort: number):
   const port = (async () => {
     const opened = await GhostexNative.openTailcatPort?.(machine.id, remotePort).catch(() => null);
     if (!opened || overSsh.has(machine.id) || !samePairing(machine.id, epoch)) return null;
+    if (!checked.has(machine.id)) ahead.add(machine.id);
     direct.set(machine.id, { remotePort, localPort: opened.localPort, epoch });
     return opened.localPort;
   })();
@@ -89,6 +121,11 @@ export async function gxserverPort(
 ): Promise<number> {
   if (machine.transport === 'tailcat' && typeof GhostexNative.openTailcatPort === 'function') {
     listen();
+    void connecting.then(
+      () => noteChecked(machine.id),
+      () => undefined,
+    );
+    if (checked.has(machine.id) || overSsh.has(machine.id)) await connecting;
     let attempting = true;
     const pause = (ms: number) => new Promise<null>((resolve) => setTimeout(() => resolve(null), ms));
     const over = connecting.then(
@@ -113,9 +150,7 @@ export function isDirectPort(machineId: string, localPort: number | undefined): 
 
 /** Nothing came through `localPort`: a direct one is given up for SSH until the computer connects again. */
 export function gxserverPortFailed(machineId: string, localPort: number | undefined): void {
-  if (!isDirectPort(machineId, localPort)) return;
-  direct.delete(machineId);
-  overSsh.add(machineId);
+  if (isDirectPort(machineId, localPort)) leaveToSsh(machineId);
 }
 
 /** Whether `localPort` still leads to `remotePort` there. Never dials or opens anything. */
