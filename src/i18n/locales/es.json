@@ -4790,5 +4790,11 @@
  "Dismiss All Pings": "Descartar todos los pings",
  "Why not? The next agent that finds this reads it…": "¿Por qué no? Lo leerá el próximo agente que encuentre esto…",
  "1 suggestion was not queued": "1 sugerencia no se puso en cola",
- "General": "General"
+ "General": "General",
+ "Claude doesn't say which account a token is for, so check that it's this one.": "Claude no indica de qué cuenta es un token, así que comprueba que sea de esta.",
+ "Day it was made": "Día en que se creó",
+ "Day it was made (optional)": "Día en que se creó (opcional)",
+ "It lasts a year from that day.": "Dura un año desde ese día.",
+ "Paste a token": "Pegar un token",
+ "Paste another": "Pegar otro"
 }
