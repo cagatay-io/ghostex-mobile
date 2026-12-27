@@ -1812,6 +1812,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     keywords: ['broadcast', 'automatic', 'auto', 'record', 'recording', 'mirror', 'remote screen', 'privacy'],
   },
   {
+    page: 'broadcast',
+    section: 'settings:broadcast',
+    title: 'Agents hide private things in pictures',
+    description: 'On, agents blur or cover names, emails and keys in the pictures they show you. Off, pictures stay as they are, which saves tokens.',
+    catalog: 'agentsHideInPictures',
+    keywords: ['blur', 'cover', 'screenshots', 'privacy'],
+  },
+  {
     page: 'about',
     section: 'settings:about:analytics',
     group: 'Usage analytics',

@@ -33,6 +33,20 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "autonomous"
     ]
   },
+  "agentsHideInPictures": {
+    "title": "Agents hide private things in pictures",
+    "subtitle": "On, agents blur or cover names, emails and keys in the pictures they show you. Off, pictures stay as they are, which saves tokens. It syncs to your other computers and your phone.",
+    "options": [],
+    "keywords": [
+      "privacy",
+      "blur",
+      "pixelate",
+      "redact",
+      "cover",
+      "screenshots",
+      "images"
+    ]
+  },
   "agentsInTerminal": {
     "title": "How often do you use agents in the terminal?",
     "subtitle": "Daily shows everything about agents that run in a terminal: Copilot, Amp and others that only run there, Switch to Terminal-based, and their settings. Rarely and Sometimes hide it, and idle chats that run in a terminal become native chats. Terminals themselves always stay.",
@@ -1307,7 +1321,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "terminalGhosttyLightTheme": {
     "title": "Terminal palette in light mode",
-    "subtitle": "Uses the light theme set in Ghostex's terminal config, or GitHub Light when none is set.",
+    "subtitle": "Uses the light theme set in Ghostex's terminal config, or Ghostex Everforest Light when none is set.",
     "options": [
       "0x96f",
       "12-bit Rainbow",
@@ -1825,7 +1839,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "terminalGhosttyTheme": {
     "title": "Terminal palette in dark mode",
-    "subtitle": "Uses the dark theme set in Ghostex's terminal config, or Ghostex Kanagawa Dragon when none is set.",
+    "subtitle": "Uses the dark theme set in Ghostex's terminal config, or Ghostex Nord when none is set.",
     "options": [
       "Use terminal config file",
       "__ghostex_ghostty_theme_unmanaged__",
