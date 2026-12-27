@@ -29,7 +29,7 @@ import { ErrorLine } from './ErrorLine';
 import { arr, isTrue, str, type JsonRecord, obj } from './json';
 import { CARD_TEXT_SIZE } from './primitives';
 import { SINGLE_LINE_CARD } from '../transcript/singleLineCard';
-import { ToneButton, ToneCard } from './ToneCard';
+import { ToneButton, ToneCard, ToneDismiss } from './ToneCard';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
 import { TranscriptEnvProvider, useOptionalNativeChatUi, type TranscriptEnv } from '../transcript/context';
 import { Markdown } from '../transcript/markdown/Markdown';
@@ -267,6 +267,8 @@ function SecretRequestCard({
   const save = guard.press(() => {
     if (canSave) chat.dispatch({ type: 'answerSecretRequest', requestId: id, secret, name });
   });
+  // A thread's card put away without answering it (the chat core's command).
+  const dismissCard = obj(card.dismiss);
   const error = str(card, 'error');
   const reply = replyInBar ? null : obj(card.reply);
   const replied = str(card, 'replied');
@@ -283,7 +285,14 @@ function SecretRequestCard({
       iconOnTitle
       title={str(card, 'label')}
       detail={str(card, 'title')}
-      trailing={age.length > 0 ? <Text style={styles.age}>{age}</Text> : undefined}
+      trailing={
+        age.length > 0 || dismissCard !== null ? (
+          <View style={styles.trailing}>
+            {age.length > 0 ? <Text style={styles.age}>{age}</Text> : null}
+            {dismissCard !== null ? <ToneDismiss onPress={() => chat.dispatch(dismissCard as never)} /> : null}
+          </View>
+        ) : undefined
+      }
       body={[
         <SecretReason
           key='reason'
@@ -477,6 +486,7 @@ const useStyles = themedStyles((P) => ({
     gap: 6,
   },
   age: { flexShrink: 0, color: P.cardMuted, fontSize: 12 },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   replied: { color: P.muted, fontSize: 13, lineHeight: 18 },
   noteText: {
     flex: 1,
