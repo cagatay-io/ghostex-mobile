@@ -163,6 +163,8 @@ export type RootStackParamList = {
     projectId: string | null;
     defaultAgentId: string | null;
   };
+  /** The badges of a computer (src/screens/AchievementsScreen.tsx). */
+  Achievements: { machineId: string };
   /** Media Gen gallery & quick generator backed by the main computer. */
   MediaGen:
     | {
