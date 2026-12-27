@@ -821,7 +821,7 @@ export type ChatDocument = {
   sendBlockedReason: string | null;
   /** Which toolbar controls did not fit (fold them into More actions). Desktop: `toolbar.rs`. */
   composerOverflow: ComposerOverflow;
-  /** Absent from a core older than Experience. */
+  /** Absent from a core older than these settings. */
   composerRow?: ComposerRow;
   /** Which composer controls this host can serve. Desktop: `toolbar.rs`. */
   composerActions: ComposerActions;
@@ -1277,7 +1277,7 @@ export type DraftState = {
 export type ComposerOverflow = { overflowed: string[]; optionsOverflowed: boolean };
 
 /**
- * What the chat box row leaves out (Settings › Experience, gx-chat-core `composer/row.rs`): controls that sit in •••
+ * What the chat box row leaves out (Settings › Chat, gx-chat-core `composer/row.rs`): controls that sit in •••
  * (`folded`), no context ring, and why the terminal reads not ready while its button is off the row.
  */
 export type ComposerRow = {

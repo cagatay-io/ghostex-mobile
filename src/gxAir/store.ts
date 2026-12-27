@@ -45,7 +45,7 @@ export const useAirFolds = create<AirFolds>()((set, get) => {
   };
 });
 
-/** Gx Air shows, not Gx Max: turned on in Settings > Experience, and switched to. */
+/** Gx Air shows, not Gx Max: turned on in Settings > General, and switched to. */
 export function useGxAirShown(): boolean {
   return useSettingsStore((state) => state.settings.gxAirEnabled && state.settings.gxAirShown);
 }
