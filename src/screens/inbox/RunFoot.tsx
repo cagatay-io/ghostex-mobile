@@ -362,6 +362,7 @@ export function RunSeats({ seats }: { seats: Seats }) {
 
 export const seatColors = (appearance: ReturnType<typeof useAppearance>): SeatColors => ({
   foreground: appearance.foreground,
+  bar: appearance.card,
   fill: appearance.neutralFill,
   fillPressed: appearance.neutralFillPressed,
   mainFill: appearance.primaryFill,

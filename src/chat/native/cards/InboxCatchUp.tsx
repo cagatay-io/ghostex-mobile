@@ -573,6 +573,7 @@ function Bar({
           maxWidth={SEATS_MAX}
           colors={{
             foreground: P.foreground,
+            bar: P.panel,
             fill: P.neutralFill,
             fillPressed: P.neutralFillPressed,
             mainFill: P.ink(0.19),

@@ -2362,6 +2362,8 @@ export const PageAnswersCopy = localized({
 
 /** The Inbox of every project: its row on the Sessions screen and the page it opens (`inbox/`). */
 export const InboxCopy = localized({
+  /** Under a command an approval would run: the folder it runs in. */
+  inFolder: 'In {path}',
   title: 'Inbox',
   /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
   forAgents: 'For agents',
@@ -3185,7 +3187,7 @@ export const AutomationsCopy = localized({
   archive: 'Archive',
   copyValue: (label: string) => `Copy ${label}`,
   updateFailed: 'Could not update automation.',
-  runNowFailed: 'Could not run automation.',
+  cantRunYet: "This automation can't run yet",
   markReadFailed: 'Could not mark run read.',
   archiveFailed: 'Could not archive run.',
   settingsSearchBreadcrumb: 'Menu › More › Automations',

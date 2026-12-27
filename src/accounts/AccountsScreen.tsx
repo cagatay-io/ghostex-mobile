@@ -25,6 +25,7 @@ import { UsageRow } from '../chat/native/composer/AccountsPanel';
 import { useBroadcastMode } from '../settingsSync/broadcastMode';
 import Chevron from '../components/common/Chevron';
 import ActionSheet from '../components/common/ActionSheet';
+import { nameWithBreaks } from '../components/common/nameBreaks';
 import { NoticeCard } from '../components/common/NoticeCard';
 import { AccountsCopy, LongTokenCopy, UsageCopy } from '../copy';
 import { readComputerIcon, useComputerIconsStore } from '../machines/computerIcons';
@@ -1243,103 +1244,116 @@ function AccountRow({
     onToken && account.longToken !== null
       ? LongTokenCopy.coverSince(account.longToken.coverSince)
       : AccountsCopy.signInEnds(account.signInEndsAt, account.signInEndsSoon, Date.now());
+  const offersSignIn =
+    onReconnect !== null &&
+    (account.signInEndsSoon || onToken || (account.needsSignIn && (!account.usageOnly || account.signInFromPhone)));
+  const signInState =
+    account.disabled || !account.needsSignIn
+      ? null
+      : !account.usageOnly
+        ? AccountsCopy.needsSignIn
+        : account.signInFromPhone
+          ? AccountsCopy.signedOutOn(computer)
+          : AccountsCopy.reconnectOnComputer(computer);
+  const state =
+    signInState ??
+    (onManage === undefined
+      ? null
+      : account.disabled
+        ? 'Paused'
+        : account.usageOnly
+          ? 'Usage only'
+          : account.automatic
+            ? 'Automatic'
+            : 'Manual');
   return (
-    <View style={styles.account}>
-      <View style={styles.nameLine}>
-        {Icon !== undefined ? (
-          <View style={styles.icon}>
-            <Icon size={16} color={iconColor} />
-          </View>
-        ) : null}
-        <Text style={styles.name}>{displayName}</Text>
-        {(account.signInEndsSoon ||
-          onToken ||
-          (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
-        onReconnect !== null ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${displayName} ${signInLabel}`}
-            disabled={busy}
-            hitSlop={8}
-            onPress={onReconnect}
-            style={busy ? styles.dim : null}
-          >
-            <Text style={busy ? [styles.action, styles.muted] : styles.action}>
-              {signInLabel}
-            </Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {subtitle.length > 0 ? (
-        <Text style={[styles.email, Icon !== undefined && styles.emailPastIcon]}>{subtitle}</Text>
-      ) : null}
-      {onManage ? (
-        <View style={styles.toolbar}>
-          <Text style={styles.paragraph}>
-            {account.disabled
-              ? 'Paused'
-              : account.usageOnly
-                ? 'Usage only'
-                : account.automatic
-                  ? 'Automatic'
-                  : 'Manual'}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Manage ' + displayName}
-            onPress={onManage}
-            style={styles.neutralButton}
-          >
-            <Text style={styles.neutralLabel}>Manage</Text>
-          </Pressable>
+    <View style={[styles.account, styles.accountRow]}>
+      {Icon !== undefined ? (
+        <View style={styles.icon}>
+          <Icon size={16} color={iconColor} />
         </View>
       ) : null}
-      {signInEnds.length > 0 ? (
-        <Text style={account.signInEndsSoon ? [styles.paragraph, styles.endsSoon] : styles.paragraph}>{signInEnds}</Text>
-      ) : null}
-      {account.disabled ? (
-        <Text style={styles.paragraph}>
-          {account.usageOnly
-            ? 'Paused. Hidden from the sidebar. Usage checks stop and your login stays saved.'
-            : 'Paused. Hidden from the sidebar. New chats, switches and usage checks skip this account. Open chats keep running.'}
-        </Text>
-      ) : null}
-      {!account.disabled && account.usageError.length > 0 ? (
-        <Text style={styles.paragraph}>{shownUsageError}</Text>
-      ) : null}
-      {!account.disabled && account.usageError.length === 0 && account.needsSignIn ? (
-        <Text style={styles.paragraph}>
-          {!account.usageOnly
-            ? AccountsCopy.needsSignIn
-            : account.signInFromPhone
-              ? AccountsCopy.signedOutOn(computer)
-              : AccountsCopy.reconnectOnComputer(computer)}
-        </Text>
-      ) : null}
-      {!account.disabled && broadcastMode ? (
-        <Text style={styles.paragraph}>Usage hidden in Broadcast mode.</Text>
-      ) : null}
-      {!account.disabled && !broadcastMode && account.usageOnly ? (
-        <>
-          {account.meters.length > 0 ? (
-            <UsageRow columns={account.meters} resets appearance={meterAppearance} />
-          ) : account.status === 'loading' ? (
-            <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
-          ) : account.usageError.length === 0 && !account.needsSignIn ? (
-            <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
-          ) : null}
-          {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
-        </>
-      ) : null}
-      {account.usageOnly && account.provider === 'antigravity' ? (
-        <Text style={styles.paragraph}>{AccountsCopy.antigravityOneAccount}</Text>
-      ) : null}
-      {!account.disabled && !broadcastMode && !account.usageOnly && !account.needsSignIn && account.meters.length > 0 ? (
-        <UsageRow columns={account.meters} resets appearance={meterAppearance} />
-      ) : null}
-      {!account.disabled && !broadcastMode && !account.usageOnly && !account.needsSignIn && account.resets !== null ? (
-        <Text style={styles.paragraph}>{UsageCopy.resetsLeft(account.resets)}</Text>
-      ) : null}
+      <View style={styles.accountFacts}>
+        <View>
+          <Text style={styles.name}>{nameWithBreaks(displayName)}</Text>
+          {subtitle.length > 0 ? <Text style={styles.email}>{nameWithBreaks(subtitle)}</Text> : null}
+        </View>
+        {state !== null || offersSignIn || onManage ? (
+          <View style={styles.toolbar}>
+            {state !== null ? <Text style={signInState !== null ? styles.body : styles.paragraph}>{state}</Text> : null}
+            <View style={styles.toolbarButtons}>
+              {offersSignIn && onReconnect !== null ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${displayName} ${signInLabel}`}
+                  disabled={busy}
+                  onPress={onReconnect}
+                  style={({ pressed }) => [styles.signInButton, pressed && styles.primaryPressed, busy && styles.dim]}
+                >
+                  <Text style={styles.primaryLabel}>{signInLabel}</Text>
+                </Pressable>
+              ) : null}
+              {onManage ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={'Manage ' + displayName}
+                  onPress={onManage}
+                  style={({ pressed }) => [styles.neutralButton, pressed && styles.neutralPressed]}
+                >
+                  <Text style={styles.neutralLabel}>Manage</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
+        {signInEnds.length > 0 ? (
+          <Text style={account.signInEndsSoon ? [styles.paragraph, styles.endsSoon] : styles.paragraph}>
+            {signInEnds}
+          </Text>
+        ) : null}
+        {account.disabled ? (
+          <Text style={styles.paragraph}>
+            {account.usageOnly
+              ? 'Hidden from the sidebar. Usage checks stop and your login stays saved.'
+              : 'Hidden from the sidebar. New chats, switches and usage checks skip this account. Open chats keep running.'}
+          </Text>
+        ) : null}
+        {!account.disabled && account.usageError.length > 0 ? (
+          <Text style={styles.paragraph}>{shownUsageError}</Text>
+        ) : null}
+        {!account.disabled && broadcastMode ? (
+          <Text style={styles.paragraph}>Usage hidden in Broadcast mode.</Text>
+        ) : null}
+        {!account.disabled && !broadcastMode && account.usageOnly ? (
+          <>
+            {account.meters.length > 0 ? (
+              <UsageRow columns={account.meters} resets fills appearance={meterAppearance} />
+            ) : account.status === 'loading' ? (
+              <Text style={styles.paragraph}>{UsageCopy.loadingAccount}</Text>
+            ) : account.usageError.length === 0 && !account.needsSignIn ? (
+              <Text style={styles.paragraph}>{UsageCopy.unavailable}</Text>
+            ) : null}
+            {detailLine.length > 0 ? <Text style={styles.paragraph}>{detailLine}</Text> : null}
+          </>
+        ) : null}
+        {account.usageOnly && account.provider === 'antigravity' ? (
+          <Text style={styles.paragraph}>{AccountsCopy.antigravityOneAccount}</Text>
+        ) : null}
+        {!account.disabled &&
+        !broadcastMode &&
+        !account.usageOnly &&
+        !account.needsSignIn &&
+        account.meters.length > 0 ? (
+          <UsageRow columns={account.meters} resets fills appearance={meterAppearance} />
+        ) : null}
+        {!account.disabled &&
+        !broadcastMode &&
+        !account.usageOnly &&
+        !account.needsSignIn &&
+        account.resets !== null ? (
+          <Text style={styles.paragraph}>{UsageCopy.resetsLeft(account.resets)}</Text>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -1526,7 +1540,16 @@ function SignInCard({
 const createStyles = (appearance: Appearance) =>
   StyleSheet.create({
     hidden: { display: 'none' },
-    toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    // The state at the left and the buttons at the right; a long state, or large text, moves the buttons under it.
+    toolbar: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      columnGap: 12,
+      rowGap: 8,
+    },
+    toolbarButtons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginLeft: 'auto' },
     choice: { flex: 1 },
     scroll: { flex: 1, backgroundColor: appearance.page },
     content: { padding: 12, gap: 12, paddingBottom: 28 },
@@ -1551,14 +1574,12 @@ const createStyles = (appearance: Appearance) =>
     endsSoon: { color: appearance.foreground },
     account: { gap: 10, padding: 12, borderRadius: GhostexUiScale.chat, backgroundColor: appearance.panel },
     sectionHeading: { color: appearance.muted, fontSize: 12, fontWeight: '600', paddingLeft: 4, marginTop: 4 },
-    nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
-    icon: { width: 16, height: 16 },
-    name: { flex: 1, minWidth: 0, color: appearance.foreground, fontSize: 14, fontWeight: '600' },
-    // Close under the name, and in line with it past the icon.
-    email: { color: appearance.muted, fontSize: 12, lineHeight: 17, marginTop: -6 },
-    emailPastIcon: { paddingLeft: 24 },
-    action: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
-    muted: { color: appearance.muted },
+    // Everything about the account stands in one column past its icon.
+    accountRow: { flexDirection: 'row', gap: 8, paddingTop: 14 },
+    accountFacts: { flex: 1, minWidth: 0, gap: 10 },
+    icon: { width: 16, height: 16, marginTop: 2 },
+    name: { color: appearance.foreground, fontSize: 14, lineHeight: 19, fontWeight: '600' },
+    email: { color: appearance.muted, fontSize: 12, lineHeight: 16 },
     foot: { gap: 8 },
     addButton: {
       alignItems: 'center',
@@ -1574,6 +1595,12 @@ const createStyles = (appearance: Appearance) =>
       backgroundColor: appearance.neutralFill,
     },
     neutralPressed: { backgroundColor: appearance.neutralFillPressed },
+    signInButton: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: GhostexRadii.control,
+      backgroundColor: appearance.primaryFill,
+    },
     neutralLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
     primaryButton: {
       paddingHorizontal: 14,
