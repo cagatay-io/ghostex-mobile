@@ -410,13 +410,11 @@ function open(machineId: string, stream: Stream, localPort: number, authToken: s
     }
     if (result.kind === 'changed') changeListener?.(machineId);
   };
-  let opened = false;
-  socket.onopen = () => (opened = true);
   socket.onerror = () => {
     // `onclose` follows.
   };
   socket.onclose = () => {
-    if (!opened && !stream.closed) gxserverPortFailed(machineId, localPort);
+    if (!stream.opened && !stream.closed) gxserverPortFailed(machineId, localPort);
     close(machineId, stream);
   };
 }

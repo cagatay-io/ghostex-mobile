@@ -54,7 +54,13 @@ import { noteGxserverVersion, readGxserverVersion, routeLabel } from '../../remo
 import { protectOpeningHandshake } from '../../remote/stallWatch';
 import { earlyOutcomes } from '../../remote/earlyConnect';
 import { isChannelRefusal } from '../../remote/channelBudget';
-import { gxserverPort, gxserverPortFailed, gxserverPortStands, isDirectPort } from '../../remote/gxserverPort';
+import {
+  aheadOfSsh,
+  gxserverPort,
+  gxserverPortFailed,
+  gxserverPortStands,
+  isDirectPort,
+} from '../../remote/gxserverPort';
 
 /** `GXSERVER_PROTOCOL_VERSION`: the only wire this client speaks. */
 const PROTOCOL_VERSION = 1;
@@ -1026,7 +1032,11 @@ class ChatMachineLink {
   async request(method: string, params: unknown, timeoutMs: number): Promise<LinkAnswer> {
     const endpoint = `/api/${method}`;
     // What the person wrote or changed goes only to a gxserver that confirmed it is the one paired with.
-    const waits = !onlyReads(method, params) || method === 'agentAccounts';
+    // While SSH has not checked the computer yet, only a chat is loaded (remote/gxserverPort.ts).
+    const waits =
+      !onlyReads(method, params) ||
+      method === 'agentAccounts' ||
+      (aheadOfSsh(this.machine.id) && !method.startsWith('readSession'));
     if (waits) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket') return { kind: 'fallBack' };
@@ -1118,7 +1128,7 @@ class ChatMachineLink {
 
   /** Device checks observe the existing link. Never run request's repair or token recovery. */
   async deviceChecks(trial?: ConfirmedTrial): Promise<RpcAnswer | null> {
-    if (trial) await this.confirmed();
+    if (trial || aheadOfSsh(this.machine.id)) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket' || state.endpoint.box) return null;
     // startPortForward can replace a listener. Only use the existing pair

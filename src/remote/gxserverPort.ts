@@ -12,18 +12,20 @@
  * CDXC:RemotePairing 2026-12-27 DECISION:
  * Asked whether the phone may load the list 1 to 2 seconds before the SSH check of the computer is done (Q3200), the
  * user picked "Yes, use the fast way": only the Easy Connect key is checked first, and the SSH check "stops everything
- * if it fails". So the port goes ahead of SSH only for a computer's first connect of a run, only to read (whatever is
- * written waits in `confirmed`, machine-link.ts), and only for `SSH_CHECK_MS` (chat/rust/serverEndpoint.ts). An attempt
- * that ends without a connection, for any reason, ends the tunnel, and SSH goes first until the computer is connected.
+ * if it fails". So the port goes ahead of SSH only for a computer's first connect of a run, only to load the list and
+ * chats (everything else waits in `confirmed`, machine-link.ts), and only for `SSH_CHECK_MS`
+ * (chat/rust/serverEndpoint.ts). If SSH fails before it has checked the computer, for any reason, the tunnel ends, and
+ * SSH goes first until the computer is connected.
  */
 
 import { AppState, Platform } from 'react-native';
 
-import { GhostexNative } from '../../modules/ghostex-native/src';
+import { GhostexNative, type ConnectionStateEvent } from '../../modules/ghostex-native/src';
 import { GXSERVER_FORWARD_HOST } from '../chat/rust/serverEndpoint';
 import type { MachineConnectionTarget } from '../machines/credentials';
 import { pairingEpoch, samePairing } from '../machines/pairingEpoch';
 import { ensureConnected } from '../inventory/client';
+import { earlyOutcomes } from './earlyConnect';
 import { onAttemptFailed, onSignInRefused } from './signInRefusal';
 
 /** How often a port on the tunnel is asked for while the connection attempt has not begun the tunnel yet. */
@@ -57,7 +59,7 @@ function listen(): void {
     if (ahead.has(machineId) || (opening.has(machineId) && !checked.has(machineId))) end(machineId);
     else leaveToSsh(machineId);
   };
-  GhostexNative.addListener('onConnectionState', ({ machineId, state }) => {
+  const onConnectionState = ({ machineId, state }: Pick<ConnectionStateEvent, 'machineId' | 'state'>): void => {
     if (state === 'connected') {
       overSsh.delete(machineId);
       noteChecked(machineId);
@@ -66,7 +68,10 @@ function listen(): void {
     // A new dial may build another tunnel.
     direct.delete(machineId);
     if (state !== 'connecting') endAhead(machineId);
-  });
+  };
+  GhostexNative.addListener('onConnectionState', onConnectionState);
+  // A connect made as the script started (earlyConnect.ts) can have ended before this listened.
+  earlyOutcomes().forEach(onConnectionState);
   // A computer that turns the phone away over SSH (its key taken out, another host key) gets nothing around it either:
   // the tunnel ends, and with it every list, chat and feed that went straight through it.
   onSignInRefused(end);
@@ -81,6 +86,11 @@ function listen(): void {
 function noteChecked(machineId: string): void {
   checked.add(machineId);
   ahead.delete(machineId);
+}
+
+/** Whether something is read from the computer that SSH has not checked yet. */
+export function aheadOfSsh(machineId: string): boolean {
+  return ahead.has(machineId);
 }
 
 /** From now on the computer is asked only over SSH, until it is connected. */
