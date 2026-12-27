@@ -19,6 +19,9 @@ import {
   RemoteScreenSnapshotCopy,
 } from './copy/remoteScreen';
 
+/** A translated sentence with its number filled in. */
+const counted = (sentence: string, count: number): string => sentence.replace('{count}', String(count));
+
 /** The first screen, shown while no computer is saved: the app's name over the connect steps. */
 export const WelcomeCopy = localized({
   headline: 'Ghostex',
@@ -463,7 +466,7 @@ export const TriageCopy = localized({
   /** Beside the title of the one session that waits with nothing in the Inbox. */
   waitsForYou: 'Waiting for you',
   /** Several of them. */
-  waiting: (count: number) => `${count} waiting`,
+  waiting: (count: number) => counted(t('{count} waiting'), count),
 } as const);
 
 /** The floating context menu (`ContextMenu.tsx`). */
@@ -2405,25 +2408,24 @@ export const InboxCopy = localized({
   title: 'Inbox',
   /** In a finished item's ⋯, and over the links and numbers it shows on the card. */
   forAgents: 'For agents',
-  /** On the line above the Sessions screen's bottom bar: what Catch up goes through, in its order. */
-  waits: (blocked: number, pings: number, review: number, suggestions: number) =>
-    [
-      blocked > 0 ? `${blocked} blocked` : '',
-      pings > 0 ? plural(pings, 'ping', 'pings') : '',
-      review > 0 ? `${review} to review` : '',
-      suggestions > 0 ? plural(suggestions, 'suggestion', 'suggestions') : '',
-    ]
-      .filter((part) => part.length > 0)
-      .join(', '),
+  /** On the line above the Sessions screen's bottom bar (`InboxLine.tsx`): how much waits of each kind. */
+  waits: {
+    blocked: (count: number) => (count === 1 ? t('1 blocked') : counted(t('{count} blocked'), count)),
+    pings: (count: number) => (count === 1 ? t('1 ping') : counted(t('{count} pings'), count)),
+    review: (count: number) => counted(t('{count} to review'), count),
+    suggestions: (count: number) => (count === 1 ? t('1 suggestion') : counted(t('{count} suggestions'), count)),
+  },
   /** On the same line, once nothing but these is left: Catch up does not go through them. */
-  unsent: (count: number) => plural(count, 'answer not sent', 'answers not sent'),
+  unsent: (count: number) =>
+    count === 1 ? t('1 answer not sent') : counted(t('{count} answers not sent'), count),
   /** Its swipe down, for a screen reader. */
   hideLine: 'Hide until something new waits',
   projectLabel: (name: string, pings: number, finished: number, review: number) =>
     `${name}, ${plural(pings, 'needs you', 'need you')}, ${review > 0 ? `${review} to review, ` : ''}${finished} finished`,
   finished: (count: number) => `${count} finished`,
   /** The line that offers what is finished once the main Catch up has nothing left. */
-  finishedToSee: (count: number) => `${count} finished to look at`,
+  finishedToSee: (count: number) =>
+    count === 1 ? t('1 finished to look at') : counted(t('{count} finished to look at'), count),
   lookAtFinished: 'Look at them',
   /** The Catch up of what is finished: its ▶ beside the Finished line. */
   catchUpFinished: 'Go through what finished',

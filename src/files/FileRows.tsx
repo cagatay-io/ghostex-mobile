@@ -132,22 +132,25 @@ export function FileRowContent({
   const shownName = useWasmMaskedText(file.name);
   const shownLocation = useWasmMaskedText(location ?? '');
   return (
-    <View style={[styles.row, { paddingLeft: 12 + depth * INDENT + (location === null ? ARROW_SPACE : 0) }]}>
-      <FileKindIcon name={file.name} size={ICON_SIZE} />
+    <View
+      style={[
+        styles.row,
+        styles.fileRow,
+        location === null && styles.fileRowAlone,
+        { paddingLeft: 12 + depth * INDENT + (location === null ? ARROW_SPACE : 0) },
+      ]}
+    >
+      <View style={styles.firstLine}>
+        <FileKindIcon name={file.name} size={ICON_SIZE} />
+      </View>
       <View style={styles.text}>
-        <Text style={styles.fileName} numberOfLines={1}>
-          {shownName}
-        </Text>
-        {location !== null && shownLocation.length > 0 ? (
-          <Text style={styles.location} numberOfLines={1}>
-            {shownLocation}
-          </Text>
-        ) : null}
+        <Text style={styles.fileName}>{shownName}</Text>
+        {location !== null && shownLocation.length > 0 ? <Text style={styles.location}>{shownLocation}</Text> : null}
       </View>
       {opening ? (
         <ActivityIndicator size="small" color={appearance.muted} accessibilityLabel={DocsCopy.opening} />
       ) : (
-        <Text style={styles.meta}>{relativeTime(file.modifiedAt)}</Text>
+        <Text style={[styles.meta, styles.firstLine]}>{relativeTime(file.modifiedAt)}</Text>
       )}
     </View>
   );
@@ -365,39 +368,44 @@ export const FolderRow = memo(function FolderRow({
   );
 });
 
-const createStyles = (appearance: Appearance) => StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingRight: 14, paddingVertical: 6 },
-  pressed: { backgroundColor: appearance.cardActive },
-  text: { flex: 1, minWidth: 0 },
-  cardTop: {
-    marginHorizontal: 12,
-    paddingHorizontal: 12,
-    borderWidth: GhostexStrokeWidth,
-    borderBottomWidth: 0,
-    borderColor: appearance.border,
-    borderTopLeftRadius: MATCH_CARD_RADIUS,
-    borderTopRightRadius: MATCH_CARD_RADIUS,
-    backgroundColor: appearance.card,
-    overflow: 'hidden',
-  },
-  cardRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  tile: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appearance.neutralFill,
-  },
-  cardNames: { flex: 1, minWidth: 0 },
-  cardName: { color: appearance.foreground, fontSize: FILE_LIST_NAME_SIZE, fontWeight: '600' },
-  cardFolder: { color: appearance.muted, fontSize: 13 },
-  count: { color: appearance.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
-  folderName: { color: appearance.foreground, fontSize: FILE_LIST_NAME_SIZE, fontWeight: '500' },
-  fileName: { color: appearance.foreground, fontSize: FILE_LIST_NAME_SIZE },
-  location: { color: appearance.muted, fontSize: FILE_LIST_DETAIL_SIZE, marginTop: 1 },
-  meta: { color: appearance.muted, fontSize: FILE_LIST_DETAIL_SIZE },
-  error: { color: appearance.danger, fontSize: FILE_LIST_DETAIL_SIZE, marginTop: 1 },
-  retry: { minHeight: 30, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' },
-  retryLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
-});
+const createStyles = (appearance: Appearance) =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingRight: 14, paddingVertical: 6 },
+    // A long name takes more lines; the icon and the time stay on its first.
+    fileRow: { alignItems: 'flex-start' },
+    fileRowAlone: { paddingVertical: 11 },
+    firstLine: { marginTop: 3 },
+    pressed: { backgroundColor: appearance.cardActive },
+    text: { flex: 1, minWidth: 0 },
+    cardTop: {
+      marginHorizontal: 12,
+      paddingHorizontal: 12,
+      borderWidth: GhostexStrokeWidth,
+      borderBottomWidth: 0,
+      borderColor: appearance.border,
+      borderTopLeftRadius: MATCH_CARD_RADIUS,
+      borderTopRightRadius: MATCH_CARD_RADIUS,
+      backgroundColor: appearance.card,
+      overflow: 'hidden',
+    },
+    cardRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+    tile: {
+      width: 26,
+      height: 26,
+      borderRadius: 7,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: appearance.neutralFill,
+    },
+    cardNames: { flex: 1, minWidth: 0 },
+    cardName: { color: appearance.foreground, fontSize: FILE_LIST_NAME_SIZE, fontWeight: '600' },
+    cardFolder: { color: appearance.muted, fontSize: 13 },
+    count: { color: appearance.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
+    folderName: { color: appearance.foreground, fontSize: FILE_LIST_NAME_SIZE, fontWeight: '500' },
+    fileName: { color: appearance.foreground, fontSize: FILE_LIST_NAME_SIZE },
+    location: { color: appearance.muted, fontSize: FILE_LIST_DETAIL_SIZE, marginTop: 1 },
+    meta: { color: appearance.muted, fontSize: FILE_LIST_DETAIL_SIZE },
+    error: { color: appearance.danger, fontSize: FILE_LIST_DETAIL_SIZE, marginTop: 1 },
+    retry: { minHeight: 30, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' },
+    retryLabel: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
+  });

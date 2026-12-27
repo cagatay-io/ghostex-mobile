@@ -35,6 +35,7 @@ import { useSettingsStore, type GhostexSettings } from '../../settings/store';
 import { GhostexUiScale, colorOver, GhostexRadii, GhostexStrokeWidth, SetupPalette } from '../../theme/palette';
 import { normalizeHexColor } from '../../theme/sidebarAppearance';
 import { useAppearance, type Appearance } from '../../theme/useAppearance';
+import { widestWord } from '../../components/common/wordRoom';
 import { useAppearanceHeader } from './useAppearanceHeader';
 import { t } from '../../i18n';
 import { SettingsSearchAnchor, SettingsSearchAnchorsProvider, useSettingsSearchLanding } from './search/SettingsSearchAnchor';
@@ -47,6 +48,11 @@ export type BooleanSettingKey = {
 }[keyof GhostexSettings];
 
 const stylesByAppearance = new WeakMap<Appearance, ReturnType<typeof createSettingsStyles>>();
+
+const SEGMENT_TEXT_SIZE = 14;
+const SEGMENT_SIDE = 3;
+const SEGMENT_GAP = 6;
+const SEGMENT_ICON = 16;
 
 function createSettingsStyles(appearance: Appearance) {
   const card = {
@@ -260,7 +266,7 @@ function createSettingsStyles(appearance: Appearance) {
     },
     segments: {
       flexDirection: 'row',
-      height: 36,
+      minHeight: 36,
       borderRadius: GhostexRadii.row,
       borderWidth: GhostexStrokeWidth,
       borderColor: 'transparent',
@@ -268,11 +274,27 @@ function createSettingsStyles(appearance: Appearance) {
       overflow: 'hidden',
     },
     segment: {
-      flex: 1,
       flexDirection: 'row',
-      gap: 6,
+      gap: SEGMENT_GAP,
       alignItems: 'center',
       justifyContent: 'center',
+      paddingHorizontal: SEGMENT_SIDE,
+      paddingVertical: 7,
+    },
+    segmentEqual: { flex: 1 },
+    // Over as many rows as they need: each as wide as its words, a line between the rows too.
+    segmentsWrapped: { flexWrap: 'wrap' },
+    segmentWrapped: {
+      flexGrow: 1,
+      flexShrink: 0,
+      flexBasis: 'auto',
+      paddingHorizontal: 8,
+      borderTopWidth: GhostexStrokeWidth,
+      borderTopColor: appearance.border,
+      borderLeftWidth: GhostexStrokeWidth,
+      borderLeftColor: appearance.border,
+      marginTop: -GhostexStrokeWidth,
+      marginLeft: -GhostexStrokeWidth,
     },
     segmentDivider: {
       borderLeftWidth: GhostexStrokeWidth,
@@ -284,8 +306,10 @@ function createSettingsStyles(appearance: Appearance) {
       backgroundColor: appearance.neutralFillPressed,
     },
     segmentText: {
+      flexShrink: 1,
       color: appearance.muted,
-      fontSize: 14,
+      fontSize: SEGMENT_TEXT_SIZE,
+      textAlign: 'center',
     },
     segmentTextOn: {
       color: appearance.foreground,
@@ -879,7 +903,8 @@ type SegmentedRowProps<Value extends string> = RowExtras & {
 
 /**
  * Pick exactly one of a few options, drawn as one bordered row of segments (as the chat's worktree tray). In a
- * `SettingsGroup` its name stands above it, with its i; alone it is only the segments.
+ * `SettingsGroup` its name stands above it, with its i; alone it is only the segments. Words never shrink: more than four
+ * options, or words too wide for equal parts of the row, stand over several rows.
  */
 export function SegmentedRow<Value extends string>({
   card,
@@ -906,8 +931,22 @@ function SegmentedRowBody<Value extends string>({
   // `RowWithCard` turns a grouped row into a framed one; only a group's rows have their name on screen.
   const named = useContext(NamedControlContext) || grouped;
   const { button, sheet } = useRowHelp(label, help);
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const words = widestWord(
+    options.map((option) => t(option.label)),
+    SEGMENT_TEXT_SIZE,
+    fontScale,
+  );
+  const icon = options.some((option) => option.icon !== undefined) ? SEGMENT_ICON + SEGMENT_GAP : 0;
+  const wraps = options.length > 4 || (width > 0 && width / options.length - 2 * SEGMENT_SIDE < words + icon);
   const segments = (
-    <View style={styles.segments} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View
+      style={[styles.segments, wraps && styles.segmentsWrapped]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
       {options.map((option, index) => {
         const on = option.value === value;
         return (
@@ -919,19 +958,21 @@ function SegmentedRowBody<Value extends string>({
             onPress={() => {
               if (!on) onChange(option.value);
             }}
-            style={[styles.segment, index > 0 ? styles.segmentDivider : null, on ? styles.segmentOn : null]}
+            style={[
+              styles.segment,
+              index > 0 ? styles.segmentDivider : null,
+              on ? styles.segmentOn : null,
+              wraps ? styles.segmentWrapped : styles.segmentEqual,
+            ]}
           >
             {option.icon !== undefined ? (
-              <SettingsIcon name={option.icon} size={16} color={on ? appearance.foreground : appearance.muted} />
+              <SettingsIcon
+                name={option.icon}
+                size={SEGMENT_ICON}
+                color={on ? appearance.foreground : appearance.muted}
+              />
             ) : null}
-            <Text
-              style={[styles.segmentText, on ? styles.segmentTextOn : null]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-            >
-              {t(option.label)}
-            </Text>
+            <Text style={[styles.segmentText, on ? styles.segmentTextOn : null]}>{t(option.label)}</Text>
           </Pressable>
         );
       })}

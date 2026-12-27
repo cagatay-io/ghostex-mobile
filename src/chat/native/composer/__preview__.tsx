@@ -147,6 +147,7 @@ function useFakeChat(scene: string): RustChat {
         queryRevision: 0,
       },
       dispatch: (action) => fakeDispatch(action),
+      retryCore: () => undefined,
       measure: () => undefined,
       setTitle: () => undefined,
       setShown: () => undefined,

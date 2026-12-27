@@ -72,6 +72,8 @@ class WasmCoreBridge {
   private readonly viewListeners = new Set<() => void>();
   private readonly readyListeners = new Set<() => void>();
   private reloadSequence = 0;
+  /** Next load re-copies the bundled page file from scratch (set on user-initiated Reload). */
+  private forceRecopyOnLoad = false;
   /** Goes up each time a page becomes ready: every page that answers has its own number, also one after a death. */
   private pageGeneration = 0;
   private liveHandles = 0;
@@ -179,6 +181,10 @@ class WasmCoreBridge {
       return;
     }
     if (message.type === 'ready') {
+      if (message.decompressor === 'js') {
+        const reason = typeof message.streamError === 'string' ? message.streamError : 'DecompressionStream unavailable';
+        logAppEvent(`Chat engine: unpacked via JS fallback (${reason}).`);
+      }
       this.pageReady = true;
       this.becomeReady();
       return;
@@ -204,6 +210,23 @@ class WasmCoreBridge {
 
   /** The reload counter the WebView keys itself on. */
   reloadKey = (): number => this.reloadSequence;
+
+  /** Consumes the one-shot flag asking `ChatCoreWebViewHost` to re-copy the page file on this load. */
+  consumeForceRecopy(): boolean {
+    const force = this.forceRecopyOnLoad;
+    this.forceRecopyOnLoad = false;
+    return force;
+  }
+
+  /** Reloads the hidden chat-core page after a failure so the user can recover without restarting the app. */
+  retry(): void {
+    if (this.phase !== 'failed') return;
+    logAppEvent('Chat engine: reloading the chat core page.');
+    this.forceRecopyOnLoad = true;
+    this.restarts.onReady();
+    this.lastError = null;
+    this.reload();
+  }
 
   /** Re-renders the WebView after a reload. */
   subscribeView = (listener: () => void): (() => void) => {

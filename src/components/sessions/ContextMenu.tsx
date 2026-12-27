@@ -436,7 +436,7 @@ export default function ContextMenu({
             }
             if (item.kind === 'note') {
               return (
-                <Text key={item.key} style={styles.note} numberOfLines={4} selectable>
+                <Text key={item.key} style={styles.note} selectable>
                   {maskText(item.label)}
                 </Text>
               );

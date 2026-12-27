@@ -691,11 +691,15 @@ export type ChangesRow =
  * lands only on rows it has measured, and its retry hops raced each other back to the top). Fixed
  * heights give `getItemLayout`, which makes the jump exact and keeps a diff of thousands of lines
  * cheap to scroll.
+ *
+ * A file's row in the list and its header are the exception since 2026-12-27: its name and folder are never cut, so
+ * they grow and are measured as they are drawn (`rowHeight`). Their number here is what one not drawn yet counts as, and
+ * a jump follows its header while the rows it goes past are drawn (`landing` in ChangesScreen.tsx).
  */
 export const ROW_HEIGHTS: Record<ChangesRow['kind'], number> = {
   listHeading: 40,
   repo: 40,
-  listItem: 34,
+  listItem: 46,
   file: 52,
   gap: 24,
   line: 19,
@@ -703,13 +707,18 @@ export const ROW_HEIGHTS: Record<ChangesRow['kind'], number> = {
   page: 44,
 };
 
+/** A row's height: as `drawn` (by the row's key) for a file in the list and its header, every other one's its own. */
+export function rowHeight(row: ChangesRow, drawn: ReadonlyMap<string, number>): number {
+  return (row.kind === 'listItem' || row.kind === 'file' ? drawn.get(row.key) : undefined) ?? ROW_HEIGHTS[row.kind];
+}
+
 /** Each row's offset from the top of the list, plus the total height as the last entry. */
-export function rowOffsets(rows: readonly ChangesRow[]): number[] {
+export function rowOffsets(rows: readonly ChangesRow[], drawn: ReadonlyMap<string, number>): number[] {
   const offsets = new Array<number>(rows.length + 1);
   let offset = 0;
   rows.forEach((row, index) => {
     offsets[index] = offset;
-    offset += ROW_HEIGHTS[row.kind];
+    offset += rowHeight(row, drawn);
   });
   offsets[rows.length] = offset;
   return offsets;

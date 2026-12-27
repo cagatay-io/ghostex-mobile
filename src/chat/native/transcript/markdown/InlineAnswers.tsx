@@ -209,7 +209,7 @@ export function InlineAnswers({ mark }: { mark: JsonRecord }) {
                   const realQuestion = str(mark, 'realQuestion');
                   const question = str(mark, 'question');
                   // The whole title always goes with the Reply, also when Broadcast mode is off (`question` is then
-                  // the real text): the sheet masks it whole and then cuts it, even when Broadcast mode turns on
+                  // the real text): the sheet masks it whole, even when Broadcast mode turns on
                   // after it opened. A title cut before that showed `alice@…` (Astra fifteenth check).
                   openQuestionReply(
                     {

@@ -12,6 +12,7 @@ the Android adaptive icon, so this splits the flower from its gradient,
 rebuilds the gradient under the flower and past the tile edge, and writes:
 
   assets/icon.png                     1024 full-bleed square (iOS, Expo)
+  assets/icon-small.webp              156 full-bleed square for in-app UI (52 pt @3x)
   assets/splash-icon.png              same artwork
   assets/favicon.png                  48 squircle tile (web)
   assets/android-icon-background.png  432 gradient layer
@@ -113,11 +114,14 @@ def composite(background: np.ndarray, layer: np.ndarray) -> np.ndarray:
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def save(array: np.ndarray, name: str, size: int, mode: str) -> None:
+def save(array: np.ndarray, name: str, size: int, mode: str, **save_kwargs: object) -> None:
     image = Image.fromarray(array, mode)
     if image.width != size:
         image = image.resize((size, size), Image.LANCZOS)
-    image.save(ASSETS / name, optimize=True)
+    if save_kwargs:
+        image.save(ASSETS / name, **save_kwargs)
+    else:
+        image.save(ASSETS / name, optimize=True)
     print(f"wrote assets/{name} ({size}x{size})")
 
 
@@ -144,6 +148,7 @@ def main() -> None:
     # iOS and Expo: the tile itself, full bleed (iOS applies its own mask).
     square = composite(background, foreground)[pad : pad + TILE_SIZE, pad : pad + TILE_SIZE]
     save(square, "icon.png", 1024, "RGB")
+    save(square, "icon-small.webp", 156, "RGB", format="WEBP", quality=92, method=6)
     save(square, "splash-icon.png", 1024, "RGB")
 
     # Web favicon: the desktop tile with its rounded corners.

@@ -6,8 +6,9 @@ import { Image, StyleSheet } from 'react-native';
 
 import { RemoteScreenIcon } from '../ui';
 
+// 156x156 WebP (52 pt @3x): avoids bundling the 1024x1024 app-store `assets/icon.png` (339 KB) into JS assets.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const GHOSTEX_ICON_SOURCE = require('../../../assets/icon.png');
+const GHOSTEX_ICON_SOURCE = require('../../../assets/icon-small.webp');
 
 /**
  * CDXC:Freefall 2026-12-24 DECISION: Freefall's icon on the phone is the parachute the desktop app shows

@@ -404,9 +404,7 @@ export function ReplySheet({
         ? maskedQuote(quoteSource, preview, known, true)
         : maskedQuote(preview, preview, known, false);
   const maskedQuestion = useWasmMaskedText(broadcastMode ? (question ?? '') : '', { chat: true });
-  // Masked whole, then cut (`cutReplyName`), so a cut never splits a value before the mask sees it.
-  const shownQuestion =
-    question === undefined ? question : cutReplyName(!broadcastMode ? question : masksHeld ? '' : maskedQuestion);
+  const shownQuestion = question === undefined ? question : !broadcastMode ? question : masksHeld ? '' : maskedQuestion;
   // For Send answer: the sheet can open with a draft of earlier, which the next tap would send.
   const guard = useAnswerGuard(question ?? '', [], quote !== null);
   const saving = pictures.some((picture) => picture.path === null);
@@ -526,6 +524,7 @@ export function ReplySheet({
     <Sheet
       visible={quote !== null}
       onClose={onClose}
+      wholeTitle={shownQuestion !== undefined}
       title={shownQuestion === undefined ? 'Reply' : shownQuestion.length > 0 ? shownQuestion : 'Your answer'}
     >
       <View style={styles.body}>

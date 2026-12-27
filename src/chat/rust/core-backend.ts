@@ -6,6 +6,7 @@
 
 import type { ChatCoreEffect, ChatCoreError, ChatCoreQuery } from './core-types';
 import type { ChatFrame } from './document';
+import { wasmCoreBridge } from './wasm-core/bridge';
 import { createWasmChatCore } from './wasm-core/wasmChatCore';
 
 /** One event's effects, or why the core refused it. */
@@ -31,4 +32,9 @@ export interface ChatCoreBackend {
 /** A fresh core for one chat. Throws a `ChatCoreError` `unavailable` when it cannot run. */
 export function createChatCoreBackend(): ChatCoreBackend {
   return createWasmChatCore();
+}
+
+/** Reloads a failed chat-core page so a chat can try starting again. */
+export function retryChatCoreBackend(): void {
+  wasmCoreBridge.retry();
 }

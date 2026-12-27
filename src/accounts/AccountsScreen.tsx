@@ -1251,12 +1251,7 @@ function AccountRow({
             <Icon size={16} color={iconColor} />
           </View>
         ) : null}
-        <Text style={styles.name} numberOfLines={1}>
-          {displayName}
-        </Text>
-        <Text style={styles.email} numberOfLines={1}>
-          {subtitle}
-        </Text>
+        <Text style={styles.name}>{displayName}</Text>
         {(account.signInEndsSoon ||
           onToken ||
           (account.needsSignIn && (!account.usageOnly || account.signInFromPhone))) &&
@@ -1275,6 +1270,9 @@ function AccountRow({
           </Pressable>
         ) : null}
       </View>
+      {subtitle.length > 0 ? (
+        <Text style={[styles.email, Icon !== undefined && styles.emailPastIcon]}>{subtitle}</Text>
+      ) : null}
       {onManage ? (
         <View style={styles.toolbar}>
           <Text style={styles.paragraph}>
@@ -1555,8 +1553,10 @@ const createStyles = (appearance: Appearance) =>
     sectionHeading: { color: appearance.muted, fontSize: 12, fontWeight: '600', paddingLeft: 4, marginTop: 4 },
     nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
     icon: { width: 16, height: 16 },
-    name: { color: appearance.foreground, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-    email: { flex: 1, minWidth: 0, color: appearance.muted, fontSize: 12 },
+    name: { flex: 1, minWidth: 0, color: appearance.foreground, fontSize: 14, fontWeight: '600' },
+    // Close under the name, and in line with it past the icon.
+    email: { color: appearance.muted, fontSize: 12, lineHeight: 17, marginTop: -6 },
+    emailPastIcon: { paddingLeft: 24 },
     action: { color: appearance.foreground, fontSize: 13, fontWeight: '600' },
     muted: { color: appearance.muted },
     foot: { gap: 8 },

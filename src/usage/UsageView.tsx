@@ -578,12 +578,7 @@ function AccountSection({
             <Icon size={16} color={iconColor} />
           </View>
         ) : null}
-        <Text style={styles.name} numberOfLines={1}>
-          {displayName}
-        </Text>
-        <Text style={styles.email} numberOfLines={1}>
-          {subtitle}
-        </Text>
+        <Text style={styles.name}>{displayName}</Text>
         {/* A hub account is read by the computer through its hub on its own schedule: it has no Refresh now. */}
         {account.readingFrom || account.hub.length > 0 || tryAgain ? null : refreshing ? (
           <ActivityIndicator size="small" color={appearance.muted} style={styles.accountRefresh} />
@@ -605,6 +600,9 @@ function AccountSection({
           </Pressable>
         )}
       </View>
+      {subtitle.length > 0 ? (
+        <Text style={[styles.email, Icon !== undefined && styles.emailPastIcon]}>{subtitle}</Text>
+      ) : null}
       {account.readingFrom ? (
         <Text style={styles.paragraph}>
           {account.readingOffline ? UsageCopy.readingOffline(account.readingFrom) : UsageCopy.readingFrom(account.readingFrom)}
@@ -953,8 +951,10 @@ const createStyles = (appearance: Appearance) =>
     account: { gap: 10, padding: 12, borderRadius: GhostexUiScale.chat, backgroundColor: appearance.panel },
     nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },
     icon: { width: 16, height: 16 },
-    name: { color: appearance.foreground, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-    email: { flex: 1, minWidth: 0, color: appearance.muted, fontSize: 12 },
+    name: { flex: 1, minWidth: 0, color: appearance.foreground, fontSize: 14, fontWeight: '600' },
+    // Close under the name, and in line with it past the icon.
+    email: { color: appearance.muted, fontSize: 12, lineHeight: 17, marginTop: -10 },
+    emailPastIcon: { paddingLeft: 24 },
     signIn: {
       flexDirection: 'row',
       alignItems: 'center',

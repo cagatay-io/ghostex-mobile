@@ -211,6 +211,8 @@ export function openWorkReply(
 ): void {
   const name = str(reply, 'name');
   const realName = str(reply, 'realName') || name;
+  // The whole question, where the core cut the name (gx-chat-core `reply_title`).
+  const realTitle = str(reply, 'realTitle') || str(reply, 'title');
   const to = str(reply, 'realTo') || str(reply, 'to');
   const pill =
     typeof reply.realPill === 'string' ? reply.realPill : typeof reply.pill === 'string' ? reply.pill : undefined;
@@ -220,6 +222,7 @@ export function openWorkReply(
       tag: str(reply, 'tag'),
       name,
       ...(realName.length > 0 ? { realName } : {}),
+      ...(realTitle.length > 0 ? { realTitle } : {}),
       ...(typeof reply.item === 'string' ? { item: reply.item, key: str(reply, 'key') } : {}),
       ...(typeof reply.questions === 'string' ? { questions: reply.questions, to } : {}),
       ...(typeof reply.page === 'string' && reply.page.length > 0 ? { page: reply.page } : {}),

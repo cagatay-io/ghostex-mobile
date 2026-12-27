@@ -98,7 +98,7 @@ async function resolveOnce({ fresh }: { fresh: boolean }): Promise<PageFile> {
     try {
       const source = await assetPage(known, freshTry);
       if (!pageIsCacheCopy(source.uri)) return { ...source, kept: false };
-      return { uri: await keepCopy(source.uri), from: `${source.from}, kept in the documents folder`, kept: true };
+      return { uri: await keepCopy(source.uri, fresh), from: `${source.from}, kept in the documents folder`, kept: true };
     } catch (error: unknown) {
       failure = error;
     }
@@ -106,12 +106,12 @@ async function resolveOnce({ fresh }: { fresh: boolean }): Promise<PageFile> {
   throw new PageCopyError(String(failure));
 }
 
-async function keepCopy(sourceUri: string): Promise<string> {
+async function keepCopy(sourceUri: string, overwrite: boolean): Promise<string> {
   const folder = new Directory(Paths.document, KEPT_PAGE_FOLDER);
   folder.create({ idempotent: true, intermediates: true });
   const name = keptPageName(sourceUri);
   const kept = new File(folder, name);
-  if (!kept.exists || kept.size === 0) {
+  if (overwrite || !kept.exists || kept.size === 0) {
     const partial = new File(folder, `${name}.partial`);
     if (partial.exists) partial.delete();
     await new File(sourceUri).copy(partial);
