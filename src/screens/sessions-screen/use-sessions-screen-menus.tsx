@@ -1155,7 +1155,10 @@ export function useSessionsScreenMenus({
       view.openedLabel === null && notes.length > 0
         ? [...notes, { kind: 'separator' as const, key: 'program-status-sep' }, ...view.items]
         : view.items;
-    return { subtitle: view.openedLabel ?? ctx.item.projectTitle, items };
+    // What a chat's one-line row has no room for (components/sessions/ChatRow.tsx): where it lives.
+    const { session, projectTitle, threadProject, worktree } = ctx.item;
+    const place = [threadProject || projectTitle, worktree, session.cloudBox?.boxName ?? session.agentbox?.boxName];
+    return { subtitle: view.openedLabel ?? place.filter(Boolean).join(' · '), items };
   };
 
   /** Where the project sits among its computer's drawn projects, for Move Project Up and Down. */

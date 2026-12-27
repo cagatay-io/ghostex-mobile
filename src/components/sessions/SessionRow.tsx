@@ -34,7 +34,6 @@ import {
   isWorker,
   showsWorkerWorkingDot,
   type CoordinatorBadge,
-  type FoldedStatus,
   type RowNesting,
 } from '../../contract/coordinatorTree';
 import type { MachineFoldInfo } from '../../contract/grouping';
@@ -130,7 +129,7 @@ const CHEVRON_EXTRA = 17;
  *
  * CDXC:SessionSleep 2026-11-27 DECISION: User: "I really want users to not worry about "sleeping"". A Native chat whose idle agent Ghostex stopped looks like any idle chat, as on the desktop (apps/desktop/src/app/gx_store/sidebar_snapshot.rs).
  */
-function looksAsleep(session: GhostexSession): boolean {
+export function looksAsleep(session: GhostexSession): boolean {
   return session.isSleeping && session.nonCliMode !== true;
 }
 
@@ -158,7 +157,7 @@ export function useRowLabelClock(session: GhostexSession): number {
  * row's opacity dips three times over three seconds, driven natively. Resting
  * progress is 1, which reads as full opacity.
  */
-function useCompletionFlash(session: GhostexSession): Animated.AnimatedInterpolation<number> {
+export function useCompletionFlash(session: GhostexSession): Animated.AnimatedInterpolation<number> {
   const progress = useRef(new Animated.Value(1)).current;
   const opacity = useMemo(
     () =>
@@ -198,7 +197,7 @@ const RENAME_SHAKE_STEP_MS = 60;
  * name the agent reports came back). A row that first appears with an old failure stays still.
  * SEE-ALSO: `title_with_rename_shake` in apps/desktop/src/app/native_sidebar/sessions.rs.
  */
-function useRenameShake(session: GhostexSession): Animated.Value {
+export function useRenameShake(session: GhostexSession): Animated.Value {
   const offset = useRef(new Animated.Value(0)).current;
   const previousFailedAt = useRef<string | null>(null);
   useEffect(() => {
@@ -392,7 +391,7 @@ function sessionRowHeight(linesUnder: number): number {
 
 /** CDXC:SessionLinks 2026-12-22 DECISION: Coordinator links are off by default and
  * follow the computer's Sidebar flag (supersedes Q5597's unconditional badge hiding). */
-function rowLinks(
+export function rowLinks(
   session: GhostexSession,
   display: SessionLinksDisplay,
   showSuggestedBadge = true,

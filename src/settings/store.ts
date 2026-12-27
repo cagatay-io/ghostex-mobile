@@ -95,6 +95,12 @@ export type MarkedHandoversStyle = 'labels' | 'rule' | 'badge' | 'plain';
 export type PreferredAgentInterface = 'terminal' | 'chat';
 /** How the phone draws its sessions list: the desktop's Unified sidebar, or the Project list per computer. */
 export type SessionsListLayout = 'unified' | 'project';
+/**
+ * CDXC:Sessions 2026-12-27 DECISION: The user, after picking the page with one title: "in settings, we need to have a
+ * way to show: instead of option B, we show the current one we have now, but the cleaned-up version". Both tops draw the
+ * same list (components/sessions/ProjectList.tsx).
+ */
+export type SessionsPageTop = 'title' | 'icons';
 /** How the Sessions list draws its sessions where it offers the choice (the unfolded iPhone Duo): rows or tiles. */
 export type SessionListView = 'list' | 'tiles';
 
@@ -350,6 +356,8 @@ export type GhostexSettings = ThemeColourSettings & {
    * iPhone Duo; kept while folded, where the list always shows rows.
    */
   sessionListView: SessionListView;
+  /** The top of the Sessions page: the open Space's name as its title, or every Space as an icon in a row. */
+  sessionsPageTop: SessionsPageTop;
   /** Gx Air (beta), the much simpler look, can be switched to on this phone (Settings > General). Off by default. */
   gxAirEnabled: boolean;
   /** Which of the two shows while `gxAirEnabled`: Gx Air, or Gx Max. */
@@ -518,6 +526,7 @@ export function defaultSettings(): GhostexSettings {
     tailscaleReminder: true,
     showHiddenFiles: false,
     sessionListView: 'list',
+    sessionsPageTop: 'title',
     gxAirEnabled: false,
     gxAirShown: false,
     autoReconnect: true,
@@ -945,6 +954,7 @@ function sanitizeSettings(value: unknown): GhostexSettings {
     tailscaleReminder: bool('tailscaleReminder', defaults.tailscaleReminder),
     showHiddenFiles: bool('showHiddenFiles', defaults.showHiddenFiles),
     sessionListView: record.sessionListView === 'tiles' ? 'tiles' : defaults.sessionListView,
+    sessionsPageTop: record.sessionsPageTop === 'icons' ? 'icons' : defaults.sessionsPageTop,
     gxAirEnabled: bool('gxAirEnabled', defaults.gxAirEnabled),
     gxAirShown: bool('gxAirShown', defaults.gxAirShown),
     autoReconnect: bool('autoReconnect', defaults.autoReconnect),
