@@ -256,7 +256,7 @@ export const SETTINGS_PAGE_ICONS: Readonly<Partial<Record<SettingsPageId, Settin
   mediaGen: 'photo',
   connectors: 'plug-connected',
   permissions: 'barrier-block',
-  macPermissions: 'hand-stop',
+  macPermissions: 'lock-open',
   autopilot: 'plane',
   dictation: 'microphone',
   voiceAgent: 'headset',
