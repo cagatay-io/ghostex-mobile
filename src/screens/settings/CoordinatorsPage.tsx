@@ -57,8 +57,6 @@ type View_ = {
   };
   agents: Agent[];
   computers: { name: string; local?: boolean; allowed?: boolean }[];
-  /** "Use Coordinator v2" on that computer; a computer from before 2026-12-07 answers none. */
-  useCoordinatorV2?: boolean;
   /** "Continue worker threads after Ghostex closes"; a computer from before 2026-12-16 answers none. */
   continueWorkersAfterRestart?: boolean;
   /** "Close finished workers"; a computer from before 2026-12-24 answers none. */
@@ -86,17 +84,6 @@ async function call<T>(machine: MachineRecord, method: string, params: Record<st
       outdated: false,
     };
   }
-}
-
-/**
- * Turns "Use Coordinator v2" on or off on that computer: a key of its settings file, saved the way the phone's other
- * computer settings are (`updateSettingsPatch`). Answers null when it was saved, else why not.
- *
- * CDXC:Coordinators 2026-12-07 SEE-ALSO: the user's "Use Coordinator v2" decision is on `new_coordinator_generation`
- * in server/src/coordinators/versions.rs (main repo); gxserver answers the switch as `useCoordinatorV2`.
- */
-async function saveUseCoordinatorV2(machine: MachineRecord, on: boolean): Promise<string | null> {
-  return saveCoordinatorSwitch(machine, 'coordinatorUseV2', on);
 }
 
 /** Saves one of the switches that are keys of that computer's settings file. */
@@ -252,14 +239,7 @@ function CoordinatorsBody({
   const low = view.setup.lowUsage ?? {};
   const choice = low.choice === 'switch' || low.choice === 'stay' ? low.choice : 'ask';
 
-  /** "Use Coordinator v2" as last read or just switched; null when the computer does not answer it. */
-  const [useV2, setUseV2] = useState<boolean | null>(
-    typeof view.useCoordinatorV2 === 'boolean' ? view.useCoordinatorV2 : null,
-  );
-  useEffect(() => {
-    if (typeof view.useCoordinatorV2 === 'boolean') setUseV2(view.useCoordinatorV2);
-  }, [view.useCoordinatorV2]);
-  /** "Continue worker threads after Ghostex closes", the same way. */
+  /** "Continue worker threads after Ghostex closes" as last read or just switched; null when the computer does not answer it. */
   const [continueWorkers, setContinueWorkers] = useState<boolean | null>(
     typeof view.continueWorkersAfterRestart === 'boolean' ? view.continueWorkersAfterRestart : null,
   );
@@ -346,28 +326,9 @@ function CoordinatorsBody({
           ))}
         </SettingsGroup>
       </SettingsSection>
-      {useV2 !== null || continueWorkers !== null || closeFinished !== null ? (
+      {continueWorkers !== null || closeFinished !== null ? (
         <SettingsSection name="settings:coordinators:threads">
           <SettingsGroup>
-            {useV2 !== null ? (
-              <ToggleRow
-                label="Use Coordinator v2"
-                help={[
-                  'New coordinators start on Coordinator v2: work items, an Inbox for what needs you, and Live pages for status. Off, they start on v1.',
-                  'Coordinators you already have keep their version. While this is on, a v1 coordinator offers Upgrade to v2.',
-                ]}
-                value={useV2}
-                onValueChange={(next) => {
-                  setUseV2(next);
-                  void saveUseCoordinatorV2(machine, next).then((failed) => {
-                    if (failed !== null) {
-                      setUseV2(!next);
-                      onError(failed);
-                    } else reread();
-                  });
-                }}
-              />
-            ) : null}
             {continueWorkers !== null ? (
               <ToggleRow
                 label="Continue worker threads after Ghostex closes"

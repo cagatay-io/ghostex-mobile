@@ -1402,14 +1402,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   {
     page: 'coordinators',
     section: 'settings:coordinators:threads',
-    title: 'Use Coordinator v2',
-    description: 'New coordinators start on Coordinator v2; off, on v1. Coordinators you have keep their version.',
-    catalog: 'coordinatorUseV2',
-    keywords: ['v2', 'v1', 'version', 'upgrade', 'coordinator version'],
-  },
-  {
-    page: 'coordinators',
-    section: 'settings:coordinators:threads',
     title: 'Continue worker threads after Ghostex closes',
     description: 'Worker threads cut off when Ghostex closed continue by themselves; off, their coordinator asks first.',
     catalog: 'coordinatorContinueWorkersAfterRestart',
