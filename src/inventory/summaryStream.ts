@@ -289,7 +289,13 @@ function ensureStream(machine: MachineConnectionTarget): void {
   };
   streams.set(machine.id, stream);
   void link
-    .gxserverLink()
+    .gxserverLink({
+      replaced: () => {
+        close(machine.id, stream);
+        // The next read opens it on the new endpoint, not after the pause of a stream that failed.
+        closedAt.delete(machine.id);
+      },
+    })
     .then((gxserver) => {
       if (stream.closed) return;
       if (gxserver === null) {

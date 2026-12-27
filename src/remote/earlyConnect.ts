@@ -13,7 +13,7 @@
  */
 
 import type GhostexNativeModule from '../../modules/ghostex-native/src/GhostexNativeModule';
-import type { SshConfig } from '../../modules/ghostex-native/src/GhostexNative.types';
+import type { ConnectionStateEvent, GhostexErrorCode, SshConfig } from '../../modules/ghostex-native/src/GhostexNative.types';
 import { jsonValuesEqual } from '../inventory/keepUnchanged';
 import { credentialKey, type CredentialKind } from '../machines/credentialKeys';
 import { decodeSavedAddresses, easyConnectDialOrder } from '../machines/easyConnectAddresses';
@@ -56,10 +56,12 @@ function nativeModules(): NativeModules {
 const FILE_NAME = 'early-connect.v1.json';
 /** The computers connected last; each costs a few reads of the secure store before the app is drawn. */
 const MAX_COMPUTERS = 4;
-/** The port a connect's own Easy Connect tunnel reaches on the computer (`TAILCAT_SSH_PORT` in GhostexSshConnection.kt). */
-const SSH_PORT = 22;
 /** An early connect that failed sooner than this may have lost its tunnel to the choice of key, so it is dialled again. */
 const QUICK_FAILURE_MS = 5_000;
+/** The computer's own answer to the sign-in: asking again would be a second refused sign-in there. */
+const REFUSALS: readonly unknown[] = ['E_AUTH_FAILED', 'E_HOST_KEY_MISMATCH'] satisfies GhostexErrorCode[];
+/** How long a new connect waits for an early one to end; see `CHANGE_WAIT_MS` in connection.ts. */
+const END_WAIT_MS = 30_000;
 
 const SECRETS = { password: 'password', privateKey: 'sshkey', passphrase: 'passphrase' } as const satisfies Partial<
   Record<keyof SshConfig, CredentialKind>
@@ -83,11 +85,17 @@ type EarlyConnect = {
   config: SshConfig;
   startedAt: number;
   done: Promise<void>;
-  failed: boolean;
+  /** Why it failed, once it did. */
+  failure?: { error: unknown };
   /** Set once it is being ended; a new connect waits for it. */
   ending?: Promise<void>;
 };
 const early = new Map<string, EarlyConnect>();
+/** Computers whose usual attempt began, or which are not to be dialled: no early connect starts for them any more. */
+const settled = new Set<string>();
+/** How each early connect ended, for the listeners that did not hear its event because they came later. */
+const outcomes = new Map<string, EarlyOutcome>();
+type EarlyOutcome = ConnectionStateEvent & { state: 'connected' | 'failed'; at: number };
 
 let kept: Kept = { computers: [] };
 
@@ -97,7 +105,6 @@ function file(): InstanceType<NativeModules['FileSystem']['FileSystemFile']> {
 }
 
 function save(next: Kept): void {
-  if (jsonValuesEqual(kept, next)) return;
   kept = next;
   try {
     file().writeSync(JSON.stringify(next));
@@ -165,32 +172,57 @@ function dialKept(): void {
   if (appState?.getConstants().initialAppState === 'background') return;
   dialled = true;
   for (const computer of kept.computers) {
-    const { id } = computer;
-    try {
-      if (computer.ownKey) void GhostexNative.useTailcatMachineClientKey?.(id, true).catch(() => undefined);
-      const config = configOf(computer);
-      if (config === null) continue;
-      // The tunnel first, on its own: the connect loads its sign-in code for about half a second, then joins the tunnel.
-      if (config.tailcatToken !== undefined) {
-        void GhostexNative.startTailcatForward(id, config.tailcatToken, SSH_PORT).catch(() => undefined);
-      }
-      const connect: EarlyConnect = { config, startedAt: Date.now(), done: dialOnce(computer, config), failed: false };
-      connect.done.catch(() => {
-        connect.failed = true;
-      });
-      early.set(id, connect);
-    } catch {
-      // A kept entry this build cannot use: the usual attempt dials.
+    if (process.env.EXPO_OS !== 'ios') {
+      dialComputer(computer);
+      continue;
     }
+    // On the iPhone connections outlive a restart of the script: such a one is checked first, as before
+    // (app/inheritedNative.ts), and neither its connection nor its tunnel is touched here.
+    GhostexNative.isConnected(computer.id).then(
+      (up) => {
+        if (!up) dialComputer(computer);
+      },
+      () => undefined,
+    );
+  }
+}
+
+function dialComputer(computer: KeptConnect): void {
+  const { id } = computer;
+  if (settled.has(id)) return;
+  try {
+    const { GhostexNative } = nativeModules();
+    if (computer.ownKey) void GhostexNative.useTailcatMachineClientKey?.(id, true).catch(() => undefined);
+    const config = configOf(computer);
+    if (config === null) return;
+    // The tunnel first, on its own: the connect loads its sign-in code for about half a second, then joins the tunnel.
+    if (config.tailcatToken !== undefined) {
+      void GhostexNative.startTailcatForward(id, config.tailcatToken, config.port).catch(() => undefined);
+    }
+    const connect: EarlyConnect = { config, startedAt: Date.now(), done: dialOnce(computer, config) };
+    connect.done.then(
+      () => outcomes.set(id, { machineId: id, at: Date.now(), state: 'connected' }),
+      (error: unknown) => {
+        connect.failure = { error };
+        const errorCode = (error as { code?: GhostexErrorCode } | null)?.code;
+        outcomes.set(id, { machineId: id, at: Date.now(), state: 'failed', errorCode });
+      },
+    );
+    early.set(id, connect);
+  } catch {
+    // A kept entry this build cannot use: the usual attempt dials.
   }
 }
 
 async function dialOnce({ id, tailscale }: KeptConnect, config: SshConfig): Promise<void> {
   const { GhostexNative } = nativeModules();
   if (tailscale && !(await GhostexNative.isTailscaleConnected())) throw new Error('Tailscale is off on this phone.');
-  // On the iPhone connections outlive a restart of the script; a connect would replace one (app/inheritedNative.ts).
-  if (process.env.EXPO_OS === 'ios' && (await GhostexNative.isConnected(id))) return;
   await GhostexNative.connect(id, config);
+}
+
+/** How the early connects that ended by now ended: their events came before most of the app listened. */
+export function earlyOutcomes(): EarlyOutcome[] {
+  return [...outcomes.values()];
 }
 
 /** Whether a connect made at the start still waits for the computer's attempt to take it over. */
@@ -199,19 +231,40 @@ export function earlyConnectWaits(machineId: string): boolean {
   return connect !== undefined && connect.ending === undefined;
 }
 
-/** Ends an early connect nobody took over; resolves once it can no longer come up. */
+/** Ends an early connect nobody took over; resolves once it can no longer come up, or after `END_WAIT_MS`. */
 export function dropEarlyConnect(machineId: string): Promise<void> {
+  settled.add(machineId);
   const connect = early.get(machineId);
   if (connect === undefined) return Promise.resolve();
   const end = (): Promise<unknown> => nativeModules().GhostexNative.disconnect(machineId).catch(() => undefined);
   // The iPhone's connect goes on past a disconnect and registers itself once it is up, so it is ended again then.
-  connect.ending ??= end()
-    .then(() => connect.done)
-    .then(end, () => undefined)
-    .then(() => {
-      early.delete(machineId);
-    });
+  connect.ending ??= Promise.race([
+    end()
+      .then(() => connect.done)
+      .then(end, () => undefined),
+    new Promise((resolve) => setTimeout(resolve, END_WAIT_MS)),
+  ]).then(() => {
+    early.delete(machineId);
+    outcomes.delete(machineId);
+  });
   return connect.ending;
+}
+
+/**
+ * Ends and forgets every early connect but those of `machineIds`, the computers in use, once they are known: one turned
+ * off, removed or merged into another entry is dialled neither now nor at the next start.
+ */
+export function keepEarlyConnectsOf(machineIds: ReadonlySet<string>): void {
+  for (const id of early.keys()) if (!machineIds.has(id)) void endEarlyConnect(id);
+  for (const { id } of kept.computers) if (!machineIds.has(id)) void endEarlyConnect(id);
+}
+
+async function endEarlyConnect(machineId: string): Promise<void> {
+  forgetEarlyConnect(machineId);
+  const { GhostexNative } = nativeModules();
+  const waits = early.has(machineId);
+  await dropEarlyConnect(machineId);
+  if (waits) await GhostexNative.stopTailcatForward(machineId).catch(() => undefined);
 }
 
 /** Connects `machineId`: takes over the connect made at the start when it used these details, else dials. */
@@ -220,13 +273,16 @@ export async function connectOrTakeEarly(
   config: SshConfig,
   dial: () => Promise<void>,
 ): Promise<void> {
+  settled.add(machineId);
   const connect = early.get(machineId);
-  if (connect !== undefined && !connect.ending && !connect.failed && jsonValuesEqual(connect.config, config)) {
+  if (connect !== undefined && !connect.ending && jsonValuesEqual(connect.config, config)) {
+    const failedBefore = connect.failure !== undefined;
     early.delete(machineId);
     try {
       return await connect.done;
     } catch (error) {
-      if (Date.now() - connect.startedAt >= QUICK_FAILURE_MS) throw error;
+      if (REFUSALS.includes((error as { code?: unknown } | null)?.code)) throw error;
+      if (!failedBefore && Date.now() - connect.startedAt >= QUICK_FAILURE_MS) throw error;
     }
   }
   await dropEarlyConnect(machineId);
@@ -244,7 +300,8 @@ export function keepEarlyConnect(machineId: string, dialled: SshConfig, options:
     easyConnect: tailcatToken !== undefined,
     ...options,
   };
-  save({ computers: [entry, ...kept.computers.filter(({ id }) => id !== machineId)].slice(0, MAX_COMPUTERS) });
+  const next = { computers: [entry, ...kept.computers.filter(({ id }) => id !== machineId)].slice(0, MAX_COMPUTERS) };
+  if (!jsonValuesEqual(kept, next)) save(next);
 }
 
 /** The computer was removed, turned off, paired again or edited: the next start does not dial what was kept. */

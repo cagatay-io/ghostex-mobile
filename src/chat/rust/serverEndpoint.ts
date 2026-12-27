@@ -26,6 +26,8 @@ import { readStartupKey } from '../../app/startupStorage';
 
 export const ENDPOINT_TIMEOUT_MS = 20_000;
 const FAST_PATH_PROBE_TIMEOUT_MS = 3_000;
+/** The waits for a kept endpoint's confirmation: on a slow link it shares the way with the list and the open chat. */
+const CONFIRM_TIMEOUTS_MS = [5_000, 10_000];
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
@@ -230,7 +232,7 @@ export async function probeServerHealth(
  * CDXC:RemoteMachines 2026-12-27 WHY: the answer is given as soon as the forward is there, and one authenticated
  * `GET /api/health/server` confirms it (`confirmed`) while the caller's sockets already open: waiting for it first cost
  * every start two more round trips before the session list was even asked for. The sockets carry the same token to the
- * same port as that request, so nothing goes anywhere it did not go before.
+ * same port as that request, and only ask: whatever the person wrote or changed waits for `confirmed` (machine-link.ts).
  *
  * Returns `null` on a missing cache so the caller transparently falls back to `readServerEndpoint(machine)`.
  * Rethrows `E_FORWARDING_PROHIBITED`.
@@ -290,7 +292,8 @@ async function confirmEndpoint(
   localPort: number,
   startGen: number,
 ): Promise<boolean> {
-  const health = await probeServerHealth(localPort, authToken);
+  let health: Awaited<ReturnType<typeof probeServerHealth>> = null;
+  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) health ??= await probeServerHealth(localPort, authToken, timeoutMs);
   if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
   // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
   if (health?.status === 401) inMemoryEndpoints.delete(machineId);

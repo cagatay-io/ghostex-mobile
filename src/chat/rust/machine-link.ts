@@ -52,6 +52,7 @@ import { FrameInflater } from '../../remote/inflate';
 import { logAppEvent } from '../../app/appLog';
 import { noteGxserverVersion, readGxserverVersion, routeLabel } from '../../remote/connectionTrace';
 import { protectOpeningHandshake } from '../../remote/stallWatch';
+import { earlyOutcomes } from '../../remote/earlyConnect';
 import { isChannelRefusal } from '../../remote/channelBudget';
 
 /** `GXSERVER_PROTOCOL_VERSION`: the only wire this client speaks. */
@@ -171,6 +172,8 @@ type Endpoint = {
   authToken: string;
   sendLedger: boolean;
   capabilities: readonly string[];
+  /** Whether gxserver confirmed an endpoint kept from before; absent for one the computer just gave. */
+  confirmed?: Promise<boolean>;
   /** A Cloud Box's gxserver (`cloudbox:` machine): reached through `cloudBoxes/boxLink.ts`, not SSH. */
   box?: BoxEndpoint;
 };
@@ -379,6 +382,10 @@ class ChatMachineLink {
   private owedSnapshot: ((delivered: boolean) => void) | null = null;
 
   constructor(private machine: MachineConnectionTarget) {
+    if (Platform.OS === 'ios') {
+      const early = earlyOutcomes().find(({ machineId, state }) => machineId === machine.id && state === 'connected');
+      this.connectedAt = early?.at ?? null;
+    }
     AppState.addEventListener('change', (next: AppStateStatus) => {
       if (next === 'background') this.wasBackgrounded = true;
       if (next === 'active' && this.wasBackgrounded) this.frontSince = Date.now();
@@ -703,15 +710,29 @@ class ChatMachineLink {
   /**
    * The loopback forward and token for another socket to this computer's gxserver (the voice
    * agent's `/api/voice`), or null when the computer has no socket route. `repair` first rebuilds
-   * a forward a socket was just lost on (the same repair a lost chat request runs).
+   * a forward a socket was just lost on (the same repair a lost chat request runs). A socket
+   * that only reads passes `replaced` and does not wait until gxserver confirmed an endpoint kept from
+   * before: `replaced` closes it when gxserver did not.
    */
-  async gxserverLink(options: { repair?: boolean } = {}): Promise<GxserverLink | null> {
+  async gxserverLink(options: { repair?: boolean; replaced?: () => void } = {}): Promise<GxserverLink | null> {
     if (options.repair === true) await this.repair();
     if ((await this.route()) !== 'socket') return null;
+    if (options.replaced === undefined) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket') return null;
+    if (options.replaced !== undefined) {
+      const { replaced } = options;
+      void state.endpoint.confirmed?.then((confirmed) => {
+        if (!confirmed) replaced();
+      });
+    }
     const localPort = await this.forward(state.endpoint);
     return { localPort, authToken: state.endpoint.authToken, capabilities: state.endpoint.capabilities };
+  }
+
+  /** Waits until gxserver confirmed the endpoint in use or, when it did not, the computer gave a new one. */
+  private async confirmed(): Promise<void> {
+    if (this.state.kind === 'socket' && (await this.state.endpoint.confirmed) === false) await this.route();
   }
 
   /**
@@ -756,22 +777,21 @@ class ChatMachineLink {
       this.unconfirmed = false;
       if (!samePairing(this.machine.id, epoch)) return { route: 'unavailable' };
       if (fast !== null) {
-        void fast.confirmed.then((confirmed) => {
-          if (!confirmed) this.askEndpointAgain(fast.authToken);
-        });
         const sendLedger = fast.capabilities.includes('sendRequestLedger');
         const machine = this.machine;
         setTimeout(() => handshakeListeners.forEach((listener) => listener(machine, fast.capabilities)), 0);
-        return {
-          route: 'socket',
-          endpoint: {
-            port: fast.port,
-            localPort: fast.localPort,
-            authToken: fast.authToken,
-            sendLedger,
-            capabilities: fast.capabilities,
-          },
+        const endpoint: Endpoint = {
+          port: fast.port,
+          localPort: fast.localPort,
+          authToken: fast.authToken,
+          sendLedger,
+          capabilities: fast.capabilities,
+          confirmed: fast.confirmed,
         };
+        void fast.confirmed.then((confirmed) => {
+          if (!confirmed) this.askEndpointAgain(endpoint);
+        });
+        return { route: 'socket', endpoint };
       }
       const answer = await readServerEndpoint(this.machine);
       if (!samePairing(this.machine.id, epoch)) return { route: 'unavailable' };
@@ -856,8 +876,8 @@ class ChatMachineLink {
   }
 
   /** gxserver did not confirm the endpoint in use: the computer is asked for it, and the chat socket opens anew. */
-  private askEndpointAgain(authToken: string): void {
-    if (this.state.kind !== 'socket' || this.state.endpoint.authToken !== authToken) return;
+  private askEndpointAgain(endpoint: Endpoint): void {
+    if (this.state.kind !== 'socket' || this.state.endpoint !== endpoint) return;
     this.unconfirmed = true;
     this.forgetRoute();
     this.closeSocket();
@@ -970,6 +990,8 @@ class ChatMachineLink {
    */
   async request(method: string, params: unknown, timeoutMs: number): Promise<LinkAnswer> {
     const endpoint = `/api/${method}`;
+    // What the person wrote or changed goes only to a gxserver that confirmed it is the one paired with.
+    if (!READ_ONLY_METHODS.has(method)) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket') return { kind: 'fallBack' };
     const retrySafe = this.retrySafe(method, params, state.endpoint);
@@ -1368,6 +1390,11 @@ class ChatMachineLink {
         return;
       }
       if (this.followers.size === 0 && options.allowWarm !== true) return;
+      if (this.state !== state) {
+        // The endpoint was asked for again meanwhile: the socket opens on the new one.
+        this.connecting = false;
+        return await this.connect(options);
+      }
       this.open(localPort, state.endpoint);
     } finally {
       this.connecting = false;

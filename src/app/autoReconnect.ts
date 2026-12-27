@@ -13,13 +13,14 @@
 
 import { AppState, Platform } from 'react-native';
 
-import { GhostexNative } from '../../modules/ghostex-native/src';
+import { GhostexNative, type ConnectionStateEvent } from '../../modules/ghostex-native/src';
 import type { FailureReasonCode } from '../inventory/client';
 import { useInventoryStore } from '../inventory/store';
 import { chatLinkKeptInBackground, onChatLinkCutOff, onChatLinkStuck } from '../chat/rust/machine-link';
 import { hasEasyConnectRoute, tailscaleOnPhone, useMachineRoutes } from '../machines/easyConnectRoute';
 import { enabledMachines, useMachinesStore } from '../machines/store';
 import { cancelConnectionAttempt, ensureConnected, isDialling } from '../remote/connection';
+import { earlyOutcomes } from '../remote/earlyConnect';
 import { isDemoMachineId } from '../demo/identity';
 import { useSettingsStore } from '../settings/store';
 import { restoreAttachTabs, useTerminalStore } from '../terminal/sessions';
@@ -441,7 +442,7 @@ export function initAutoReconnect(): void {
         .filter((machineId) => !isDemoMachineId(machineId)),
     () => AppState.currentState === 'active',
   );
-  GhostexNative.addListener('onConnectionState', (event) => {
+  const onConnectionState = (event: ConnectionStateEvent): void => {
     const ended =
       event.state === 'disconnected' || event.state === 'failed'
         ? `, ${noteConnectionEnded(event.machineId)}${tailscaleOffNote(machineTarget(event.machineId))}. ${channelSnapshotAtEnd(event.machineId)}`
@@ -476,7 +477,10 @@ export function initAutoReconnect(): void {
       return;
     }
     scheduleReconnect(event.machineId);
-  });
+  };
+  GhostexNative.addListener('onConnectionState', onConnectionState);
+  // A connect made as the script started (remote/earlyConnect.ts) can have ended before this listened.
+  earlyOutcomes().forEach(onConnectionState);
   AppState.addEventListener('change', () => {
     if (foreground()) return;
     for (const machineId of retryTimers.keys()) if (!chatLinkKeptInBackground(machineId)) cancelRetry(machineId);
