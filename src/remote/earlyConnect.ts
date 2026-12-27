@@ -119,10 +119,15 @@ function read(): Kept {
     if (!stored.exists) return { computers: [] };
     const value = JSON.parse(stored.textSync()) as Partial<Kept> | null;
     if (value === null || !Array.isArray(value.computers)) return { computers: [] };
-    return { computers: value.computers };
+    return { computers: value.computers.filter(isKeptConnect) };
   } catch {
     return { computers: [] };
   }
+}
+
+function isKeptConnect(value: unknown): value is KeptConnect {
+  const { id, config, secrets } = (value ?? {}) as Partial<KeptConnect>;
+  return typeof id === 'string' && typeof config?.host === 'string' && typeof config.port === 'number' && Array.isArray(secrets);
 }
 
 function secret(id: string, kind: CredentialKind): string | null {

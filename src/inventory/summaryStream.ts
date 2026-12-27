@@ -167,6 +167,8 @@ export async function pushedSummaryOrWait(machine: MachineConnectionTarget): Pro
       silent.has(machine.id) ? HURRIED_WAIT_MS : OPENING_STREAM_WAIT_MS,
     );
     if (!stream.closed && stream.state === null) silent.add(machine.id);
+    // Its endpoint was not confirmed: the stream that opens on the new one brings the list.
+    if (stream.closed && pendingHandshakes.has(machine.id)) return pushedSummaryOrWait(machine);
   }
   const latest = streams.get(machine.id);
   if (!live(latest)) return null;
@@ -292,8 +294,9 @@ function ensureStream(machine: MachineConnectionTarget): void {
     .gxserverLink({
       replaced: () => {
         close(machine.id, stream);
-        // The next read opens it on the new endpoint, not after the pause of a stream that failed.
+        // Opened again at once on the new endpoint, not after the pause of a stream that failed.
         closedAt.delete(machine.id);
+        ensureStream(machine);
       },
     })
     .then((gxserver) => {
