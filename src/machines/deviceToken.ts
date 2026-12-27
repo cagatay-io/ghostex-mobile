@@ -43,26 +43,25 @@ export async function hasDeviceToken(machineId: string): Promise<boolean> {
 }
 
 /**
- * This machine's device token, renewed first when it is close to lapsing. `port` is the computer's
- * gxserver port, `forwardHost` the address its end of the forward dials. Returns the stored token
- * unchanged when renewal isn't needed or can't run (it then works until it lapses, and the next
+ * This machine's device token, renewed first when it is close to lapsing. `openPort`
+ * gives the phone's port to the computer's gxserver. Returns the stored token unchanged when renewal isn't needed or can't run (it then works until it lapses, and the next
  * handshake tries again).
  */
-export async function freshDeviceToken(machineId: string, port: number, forwardHost: string): Promise<string | null> {
-  const token = await renewedDeviceToken(machineId, port, forwardHost);
+export async function freshDeviceToken(machineId: string, openPort: () => Promise<number>): Promise<string | null> {
+  const token = await renewedDeviceToken(machineId, openPort);
   // The next handshake asks again.
   if (token === NO_TOKEN_YET) throw new Error('The computer gave this phone no token yet.');
   return token;
 }
 
-async function renewedDeviceToken(machineId: string, port: number, forwardHost: string): Promise<string | null> {
+async function renewedDeviceToken(machineId: string, openPort: () => Promise<number>): Promise<string | null> {
   const token = await getDeviceApiToken(machineId);
   if (!token) return token;
   const expiresAtMs = readExpiry(await getDeviceTokenExpiresAt(machineId));
   const deviceId = useMachinesStore.getState().machines.find((machine) => machine.id === machineId)?.deviceId;
   if (!deviceTokenNeedsRenewal(expiresAtMs, Date.now()) || !deviceId || !hasDeviceKey()) return token;
   try {
-    const { localPort } = await GhostexNative.startPortForward(machineId, port, forwardHost);
+    const localPort = await openPort();
     const timestampMs = Date.now();
     const signature = await deviceKeySign(deviceTokenRenewPayload(deviceId, timestampMs));
     const controller = new AbortController();

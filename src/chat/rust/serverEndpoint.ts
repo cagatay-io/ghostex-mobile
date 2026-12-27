@@ -18,6 +18,8 @@ import { GhostexNative } from '../../../modules/ghostex-native/src';
 import { execRemoteCommand } from '../../remote/commands';
 import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
+import { gxserverPort, gxserverPortFailed, isDirectPort, leaveToSsh } from '../../remote/gxserverPort';
+import { linkProgressAt } from '../../remote/linkActivity';
 import { getDeviceApiToken, type MachineConnectionTarget } from '../../machines/credentials';
 import { freshDeviceToken } from '../../machines/deviceToken';
 import { onPairingChanged } from '../../machines/pairingEpoch';
@@ -28,6 +30,13 @@ export const ENDPOINT_TIMEOUT_MS = 20_000;
 const FAST_PATH_PROBE_TIMEOUT_MS = 3_000;
 /** The waits for a kept endpoint's confirmation: on a slow link it shares the way with the list and the open chat. */
 const CONFIRM_TIMEOUTS_MS = [5_000, 10_000];
+/**
+ * How long a port straight through the Easy Connect tunnel (remote/gxserverPort.ts) may stay silent once SSH is up
+ * beside it. A port the computer does not serve there (its gxserver moved) is never refused, only never answered.
+ */
+const SILENT_DIRECT_MS = 4_000;
+/** How long a port straight through the tunnel may be read from while SSH has not checked the computer (`gxserverPort`). */
+const SSH_CHECK_MS = 5_000;
 const PROTOCOL_VERSION = 1;
 const PROTOCOL_HEADER = 'x-gxserver-protocol-version';
 const ENDPOINT_CACHE_STORAGE_KEY = 'serverEndpoint.cache.v1';
@@ -255,21 +264,27 @@ export async function tryFastPathServerEndpoint(
   const candidateToken = storedDeviceToken ?? mem?.authToken ?? null;
   if (candidateToken === null || candidateToken.length === 0) return null;
 
-  await ensureConnected(machine);
-
+  const connecting = ensureConnected(machine);
+  let unconnected = false;
+  connecting.catch(() => (unconnected = true));
   let localPort: number;
   try {
-    const forward = await GhostexNative.startPortForward(machine.id, cached.port, GXSERVER_FORWARD_HOST);
-    localPort = forward.localPort;
+    localPort = await gxserverPort(machine, cached.port, connecting);
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
-    if (code === 'E_FORWARDING_PROHIBITED') throw error;
+    // Not connected: asking the computer for its endpoint instead would only dial it once more.
+    if (unconnected || code === 'E_FORWARDING_PROHIBITED') throw error;
     return null;
   }
 
   const authToken = storedDeviceToken
-    ? ((await freshDeviceToken(machine.id, cached.port, GXSERVER_FORWARD_HOST)) ?? storedDeviceToken)
+    ? ((await freshDeviceToken(machine.id, async () => {
+        // A new token comes only from a computer SSH has checked.
+        await connecting;
+        return localPort;
+      })) ?? storedDeviceToken)
     : candidateToken;
+  if (unconnected) await connecting;
 
   if ((endpointForgetGen.get(machine.id) ?? 0) !== startGen) return null;
   reportedPorts.set(machine.id, cached.port);
@@ -280,20 +295,60 @@ export async function tryFastPathServerEndpoint(
     protocolVersion: PROTOCOL_VERSION,
     capabilities: [...cached.capabilities],
     localPort,
-    confirmed: confirmEndpoint(machine.id, cached, authToken, localPort, startGen),
+    confirmed: Promise.race([
+      confirmEndpoint(machine.id, cached, authToken, localPort, startGen, connecting),
+      uncheckedBySsh(machine.id, connecting),
+    ]),
   };
 }
 
-/** Whether the computer's gxserver is the one `cached` describes and takes `authToken`. */
+/** False once SSH failed to check the computer, or took too long to; never settles when it checked it in time. */
+function uncheckedBySsh(machineId: string, connecting: Promise<void>): Promise<false> {
+  return new Promise((resolve) => {
+    const giveUp = (): void => {
+      clearTimeout(timer);
+      leaveToSsh(machineId);
+      resolve(false);
+    };
+    const timer = setTimeout(giveUp, SSH_CHECK_MS);
+    connecting.then(() => clearTimeout(timer), giveUp);
+  });
+}
+
+/** Whether SSH checked the computer, and its gxserver is the one `cached` describes and takes `authToken`. */
 async function confirmEndpoint(
   machineId: string,
   cached: CachedEndpointMeta,
   authToken: string,
   localPort: number,
   startGen: number,
+  connecting: Promise<void>,
 ): Promise<boolean> {
   let health: Awaited<ReturnType<typeof probeServerHealth>> = null;
-  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) health ??= await probeServerHealth(localPort, authToken, timeoutMs);
+  const silent = new Promise<null>((resolve) => {
+    if (!isDirectPort(machineId, localPort)) return;
+    connecting.then(
+      () => {
+        const since = Date.now();
+        // A list or a chat still arriving shares the way with the answer: that link is slow, not silent.
+        const check = () =>
+          linkProgressAt(machineId) > since && Date.now() - linkProgressAt(machineId) < SILENT_DIRECT_MS
+            ? setTimeout(check, SILENT_DIRECT_MS)
+            : resolve(null);
+        setTimeout(check, SILENT_DIRECT_MS);
+      },
+      () => undefined,
+    );
+  });
+  for (const timeoutMs of CONFIRM_TIMEOUTS_MS) {
+    health ??= await Promise.race([probeServerHealth(localPort, authToken, timeoutMs), silent]);
+  }
+  if (health === null) gxserverPortFailed(machineId, localPort);
+  try {
+    await connecting;
+  } catch {
+    return false;
+  }
   if ((endpointForgetGen.get(machineId) ?? 0) !== startGen) return false;
   // Token rotated or revoked; the in-memory one goes so the next handshake reads the fresh one.
   if (health?.status === 401) inMemoryEndpoints.delete(machineId);
@@ -342,7 +397,7 @@ export async function readServerEndpoint(machine: MachineConnectionTarget): Prom
   // A pairing v2 token is renewed with the device key before it lapses (`deviceToken.ts`).
   const deviceToken =
     storedDeviceToken && port !== null
-      ? await freshDeviceToken(machine.id, port, GXSERVER_FORWARD_HOST)
+      ? await freshDeviceToken(machine.id, () => gxserverPort(machine, port))
       : storedDeviceToken;
   const authToken = deviceToken ?? (typeof answer?.authToken === 'string' ? answer.authToken : null);
   if (port !== null && authToken !== null) {
