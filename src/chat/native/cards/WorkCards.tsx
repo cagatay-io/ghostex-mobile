@@ -73,7 +73,7 @@ import {
   useQuestionFlash,
   type QuestionFlash,
 } from '../transcript/OpenQuestions';
-import { useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
+import { reopenReply, useDropWaitingReply, useQuestionReplyOwner } from '../transcript/QuestionReply';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { CODE_SIZE, MONO_FONT, PROSE_LINE, PROSE_SIZE, themedStyles, useTranscriptTheme } from '../transcript/theme';
 import {
@@ -638,7 +638,10 @@ export function WorkDock({
     onUndoToast?.(
       str(undoToast, 'label'),
       remaining,
-      () => coreChat.dispatch(command as never),
+      () => {
+        coreChat.dispatch(command as never);
+        reopenReply(command);
+      },
       str(undoToast, 'detail'),
     );
     // Only a new press matters, not each new document.
@@ -1965,6 +1968,7 @@ function DockRow({
         divider={opened}
         room={-(DOCK_INSETS + DOCK_LEAD)}
         question={str(row, 'title')}
+        givenBack={row.ticked}
         scope={scope}
         dispatch={dispatch as never}
         afterSheet={afterSheet}

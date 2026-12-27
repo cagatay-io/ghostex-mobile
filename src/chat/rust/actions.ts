@@ -41,11 +41,12 @@ export type ActionFields = {
    * names its ticked answers in `picks` instead ("W5 Q12: macOS, Windows"). */
   coordinatorBoardAnswer: { key: string; label: string; text: string; picks?: string[] };
   /** Optimistic Live page submission lifecycle synced from `pageAnswers.ts` into `gx-chat-core`. */
-  pageSubmitPending: { pageId: string; seenOnly?: boolean; atMs?: number };
+  /** `undoMs` to the chat whose open Catch up it was sent from: how long its notice offers Undo (`undoPage`). */
+  pageSubmitPending: { pageId: string; seenOnly?: boolean; atMs?: number; undoMs?: number };
   pageSubmitSettled: { pageId: string; seenOnly?: boolean };
   pageSubmitFailed: { pageId: string; error?: string };
   /** The same for a change asked for on the open page ("Ask for changes"). */
-  pageChangePending: { pageId: string; title: string; note: string; atMs?: number };
+  pageChangePending: { pageId: string; title: string; note: string; atMs?: number; undoMs?: number };
   pageChangeSettled: { pageId: string };
   pageChangeFailed: { pageId: string; error?: string };
   /** Run an allowlisted Ghostex command attached to an open Needs you card on the connected computer. */

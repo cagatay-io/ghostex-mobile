@@ -3,24 +3,26 @@
  * it, `run.ts` has its rules. An answer waits out its Undo on its computer, as in the list.
  */
 
-import { changePageAnswer } from './pageActions';
 import { create } from 'zustand';
 
+import type * as DeepLinksModule from '../app/deepLinks';
+import { showUndo, undoPage } from '../chat/native/cards/pageAnswers';
 import { randomUuid } from '../chat/rust/host-records';
 import { clearToast, showToast } from '../components/common/appToast';
 import { InboxCopy } from '../copy';
 import { ownerAnswer } from './approvals';
-import { inboxItemKey, type InboxItem } from './list';
-import { onPageSent } from './pageSent';
+import { inboxItemKey, itemsOf, type InboxItem } from './list';
+import { changePageAnswer } from './pageActions';
+import { onPageSent, setPageRun } from './pageSent';
 import { InboxRun, sameStep, type InboxMark, type InboxRunEntry, type InboxRunKind, type InboxStepId } from './run';
 import {
-  UNDO_MS,
   currentInbox,
   inboxRestores,
   onInboxListChange,
   restoreInboxItem,
   sendInboxAnswer,
   takeBackInboxAnswer,
+  undoMsOf,
 } from './store';
 
 /** `run` is replaced on every change, never changed in place. */
@@ -110,6 +112,8 @@ export function openInInboxRun(id: InboxStepId, writing: InboxWrite | null = nul
 
 export function stopInboxRun(): void {
   hold(null);
+  // A page sent last can still be taken back, in the app's own notice now.
+  showUndo();
 }
 
 /** Nothing is left below the row it was opened from: the Inbox is back, with the last answer's Undo in a notice. */
@@ -188,30 +192,31 @@ function answerEach(
   if (taken.length === 0) return;
   const atOnce = inChat || taken.some(({ command }) => ownerAnswer(command) !== null);
   const name = randomUuid();
+  const wait = atOnce ? 0 : Math.min(...taken.map(({ project, command }) => undoMsOf(project.machineId, command)));
   const answers = taken.map(({ project: { machineId, projectId }, item, answerId }) => ({
     machineId,
     projectId,
     item,
     answerId,
   }));
-  if (!atOnce) held.push({ name, answers, until: Date.now() + UNDO_MS });
+  if (wait > 0) held.push({ name, answers, until: Date.now() + wait });
   change((next) => {
     take(next, name);
-    if (atOnce) next.undoOver(name, () => false);
+    if (wait === 0) next.undoOver(name, () => false);
   });
-  if (!atOnce) {
+  if (wait > 0) {
     // It goes out now; what Restore brings back keeps its Undo after that.
     setTimeout(
       () =>
         change((next) => next.undoOver(name, (mark) => answers.every(({ machineId }) => comesBack(machineId, mark)))),
-      UNDO_MS,
+      wait,
     );
   }
   sending = true;
   for (const { project, item, command, answerId } of taken) {
     const reply = (command as { text?: unknown }).text;
     const words = typeof reply === 'string' ? { label, reply } : { label };
-    void sendInboxAnswer(project, item, command, words, answerId, atOnce ? 0 : UNDO_MS).then((went) => {
+    void sendInboxAnswer(project, item, command, words, answerId, wait).then((went) => {
       if (!went) change((next) => next.undoFailed(name));
     });
   }
@@ -231,6 +236,11 @@ function broughtBack(): void {
 export function undoInInboxRun(): void {
   let name: string | null = null;
   change((run) => (name = run.undo()));
+  const page = sentPageOf(name);
+  if (page !== null) {
+    undoPage(page.machineId, page.pageId, false);
+    return;
+  }
   const last = held.find((one) => one.name === name);
   if (last === undefined) return;
   held = held.filter((one) => one !== last);
@@ -296,9 +306,47 @@ export function restoreInInboxRun(key: string): void {
   });
 }
 
-onPageSent(({ pageId, state }) => {
+/** The run's name for a page it sent, while Undo can take it back. */
+const PAGE = 'page';
+const nameOfPage = (machineId: string, pageId: string): string => [PAGE, machineId, pageId].join('\n');
+function sentPageOf(name: string | null): { machineId: string; pageId: string } | null {
+  const [kind, machineId, pageId] = (name ?? '').split('\n');
+  return kind === PAGE && machineId !== undefined && pageId !== undefined ? { machineId, pageId } : null;
+}
+
+/** The pages that were sent from Catch up since the app started, for an Undo that comes after it was closed. */
+const sentHere = new Set<string>();
+
+onPageSent(({ machineId, pageId, state }) => {
   if (inboxRun() === null) return;
-  if (state === 'onItsWay') change((run) => run.pageSent(pageId));
-  else if (state === 'notSent') change((run) => run.pageNotSent(pageId));
-  else if (state === 'unchanged') change((run) => run.pageUnchanged(pageId));
+  const name = nameOfPage(machineId, pageId);
+  if (state === 'waits') {
+    change((run) => run.pageSent(pageId, name));
+    if (inboxRun()?.lastDone?.sent === name) sentHere.add(name);
+  } else if (state === 'onItsWay') {
+    change((run) => {
+      run.undoOver(name, () => false);
+      run.pageSent(pageId);
+    });
+  } else if (state === 'notSent') {
+    change((run) => {
+      run.undoFailed(name);
+      run.pageNotSent(pageId);
+    });
+  } else if (state === 'unchanged') change((run) => run.pageUnchanged(pageId));
+});
+
+setPageRun({
+  has: (machineId, pageId) => inboxRun()?.canUndo(nameOfPage(machineId, pageId)) ?? false,
+  reopen: (machineId, pageId) => {
+    if (!sentHere.delete(nameOfPage(machineId, pageId))) return false;
+    const item = currentInbox()
+      .shown.filter((project) => project.machineId === machineId)
+      .flatMap(itemsOf)
+      .find((one) => one.page?.id === pageId);
+    if (item === undefined || !openInInboxRun({ item: inboxItemKey(machineId, item) })) return false;
+    const { navigateWhenReady, navigationRef } = require('../app/deepLinks') as typeof DeepLinksModule;
+    navigateWhenReady(() => navigationRef.navigate('InboxCatchUp'));
+    return true;
+  },
 });
