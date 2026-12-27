@@ -19,6 +19,7 @@ import { execRemoteCommand } from '../../remote/commands';
 import { lastJsonObjectLine } from '../../remote/loginText';
 import { ensureConnected } from '../../inventory/client';
 import { gxserverPort, gxserverPortFailed, isDirectPort } from '../../remote/gxserverPort';
+import { linkProgressAt } from '../../remote/linkActivity';
 import { getDeviceApiToken, type MachineConnectionTarget } from '../../machines/credentials';
 import { freshDeviceToken } from '../../machines/deviceToken';
 import { onPairingChanged } from '../../machines/pairingEpoch';
@@ -304,7 +305,15 @@ async function confirmEndpoint(
   const silent = new Promise<null>((resolve) => {
     if (!isDirectPort(machineId, localPort)) return;
     connecting.then(
-      () => setTimeout(() => resolve(null), SILENT_DIRECT_MS),
+      () => {
+        const since = Date.now();
+        // A list or a chat still arriving shares the way with the answer: that link is slow, not silent.
+        const check = () =>
+          linkProgressAt(machineId) > since && Date.now() - linkProgressAt(machineId) < SILENT_DIRECT_MS
+            ? setTimeout(check, SILENT_DIRECT_MS)
+            : resolve(null);
+        setTimeout(check, SILENT_DIRECT_MS);
+      },
       () => undefined,
     );
   });

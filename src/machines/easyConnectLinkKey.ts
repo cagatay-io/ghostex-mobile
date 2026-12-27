@@ -6,6 +6,7 @@
 
 import { GhostexNative } from '../../modules/ghostex-native/src';
 import { logAppEvent } from '../app/appLog';
+import { ensureConnected } from '../remote/connection';
 import { chatMachineLink, onChatLinkHandshake } from '../chat/rust/machine-link';
 import type { MachineConnectionTarget } from './credentials';
 import { loadRegistered, nativeHasMachineKeys, saveRegistered } from './easyConnectLinkKeyState';
@@ -35,6 +36,9 @@ async function registerLinkKey(
   try {
     const publicKey = await GhostexNative.tailcatMachineClientKey!(machine.id);
     if ((await loadRegistered())[machine.id] === publicKey) return;
+    // The handshake can come straight through the tunnel, before the sign-in is done (remote/gxserverPort.ts); the
+    // computer's restart of its helper would cut that sign-in off, which looks like a refused one.
+    await ensureConnected(machine);
     const answer = await chatMachineLink(machine).rpc(REGISTER_ENDPOINT, { clientKey: publicKey }, REGISTER_TIMEOUT_MS);
     if (answer.error !== null && answer.error !== undefined) {
       logAppEvent(`Easy Connect: ${machine.id} kept its shared key (${answer.error.code ?? 'error'})`);
