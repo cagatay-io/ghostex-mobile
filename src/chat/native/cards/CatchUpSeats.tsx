@@ -8,9 +8,10 @@
  */
 
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ANSWER_TOUCH } from './AnswerGuard';
+import { widestWord } from '../../../components/common/wordRoom';
 import { GhostexRadii } from '../../../theme/palette';
 
 export type CatchUpSeat = {
@@ -33,6 +34,16 @@ export type SeatColors = {
   mainFillPressed: string;
 };
 
+const LABEL_SIZE = 14;
+const GAP = 4;
+const SIDE = 8;
+const SEAT_SIDE = 2;
+/** The last seat's share of the row, beside 1 for each other one. */
+const LAST_SHARE = 1.25;
+
+/** The widest word each seat has had: cards have other words, and the seats must not move between them. */
+const widestAt = ['', '', '', 'Dismiss', ''];
+
 /** `null` keeps a seat's place with nothing in it. */
 export function CatchUpSeats({
   seats,
@@ -43,50 +54,79 @@ export function CatchUpSeats({
   colors: SeatColors;
   maxWidth?: number;
 }): ReactNode {
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  seats.forEach((seat, place) => {
+    if (seat !== null && widestWord([seat.label], 1, 1) > widestWord([widestAt[place] ?? ''], 1, 1))
+      widestAt[place] = seat.label;
+  });
+  const needs = seats.map((_, place) => widestWord([widestAt[place] ?? ''], LABEL_SIZE, fontScale) + 2 * SEAT_SIDE);
+  const room = Math.min(windowWidth, maxWidth ?? windowWidth) - 2 * SIDE;
+  const share = (room - (seats.length - 1) * GAP) / (seats.length - 1 + LAST_SHARE);
+  // Words are never cut or shrunk: with words too wide for five beside each other the seats stand in more rows, each
+  // as wide as its widest word and an equal part of what is left.
+  if (share < Math.max(...needs)) {
+    const fits = (each: number) =>
+      needs.every(
+        (_, from) =>
+          from % each > 0 || needs.slice(from, from + each).reduce((sum, need) => sum + need + GAP, -GAP) <= room,
+      );
+    const each = [3, 2].find(fits) ?? 1;
+    return (
+      <View style={[styles.bar, styles.rows, maxWidth !== undefined && { maxWidth }]}>
+        {seats.map((_, from) =>
+          from % each > 0 ? null : (
+            <View key={from} style={styles.row}>
+              {seats
+                .slice(from, from + each)
+                .map((seat, place) => drawSeat(seat, from + place, [styles.seat, { flexBasis: needs[from + place] }]))}
+            </View>
+          ),
+        )}
+      </View>
+    );
+  }
   return (
     <View style={[styles.bar, maxWidth !== undefined && { maxWidth }]}>
-      {seats.map((seat, place) => {
-        const width = place === seats.length - 1 ? styles.last : styles.seat;
-        if (seat === null) return <View key={place} style={width} />;
-        const off = seat.onPress === undefined;
-        return (
-          <Pressable
-            {...ANSWER_TOUCH}
-            key={place}
-            accessibilityRole="button"
-            accessibilityLabel={seat.says ?? seat.label}
-            accessibilityState={{ disabled: off }}
-            disabled={off}
-            testID={seat.testID}
-            onPress={seat.onPress}
-            onLongPress={seat.onLongPress}
-            style={({ pressed }) => [
-              width,
-              styles.button,
-              {
-                backgroundColor:
-                  seat.main === true
-                    ? pressed
-                      ? colors.mainFillPressed
-                      : colors.mainFill
-                    : pressed
-                      ? colors.fillPressed
-                      : colors.fill,
-              },
-              off && styles.off,
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              style={[styles.label, { color: colors.foreground, fontWeight: seat.main === true ? '600' : '500' }]}
-            >
-              {seat.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {seats.map((seat, place) => drawSeat(seat, place, place === seats.length - 1 ? styles.last : styles.seat))}
     </View>
   );
+
+  function drawSeat(seat: CatchUpSeat | null, place: number, width: StyleProp<ViewStyle>): ReactNode {
+    if (seat === null) return <View key={place} style={width} />;
+    const off = seat.onPress === undefined;
+    return (
+      <Pressable
+        {...ANSWER_TOUCH}
+        key={place}
+        accessibilityRole="button"
+        accessibilityLabel={seat.says ?? seat.label}
+        accessibilityState={{ disabled: off }}
+        disabled={off}
+        testID={seat.testID}
+        onPress={seat.onPress}
+        onLongPress={seat.onLongPress}
+        style={({ pressed }) => [
+          width,
+          styles.button,
+          {
+            backgroundColor:
+              seat.main === true
+                ? pressed
+                  ? colors.mainFillPressed
+                  : colors.mainFill
+                : pressed
+                  ? colors.fillPressed
+                  : colors.fill,
+          },
+          off && styles.off,
+        ]}
+      >
+        <Text style={[styles.label, { color: colors.foreground, fontWeight: seat.main === true ? '600' : '500' }]}>
+          {seat.label}
+        </Text>
+      </Pressable>
+    );
+  }
 }
 
 const styles = StyleSheet.create({
@@ -95,13 +135,15 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
+    gap: GAP,
+    paddingHorizontal: SIDE,
     paddingVertical: 10,
   },
+  rows: { flexDirection: 'column' },
+  row: { flexDirection: 'row', gap: GAP, alignSelf: 'stretch' },
   // Equal shares of the row, whatever the words: none of them moves another.
-  seat: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: 4 },
-  last: { flexGrow: 1.25, flexShrink: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: 4 },
+  seat: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: SEAT_SIDE },
+  last: { flexGrow: LAST_SHARE, flexShrink: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: SEAT_SIDE },
   button: {
     minHeight: 48,
     alignItems: 'center',
@@ -109,5 +151,5 @@ const styles = StyleSheet.create({
     borderRadius: GhostexRadii.card,
   },
   off: { opacity: 0.4 },
-  label: { fontSize: 14 },
+  label: { fontSize: LABEL_SIZE, textAlign: 'center' },
 });

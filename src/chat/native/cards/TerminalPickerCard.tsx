@@ -83,14 +83,8 @@ export function TerminalPickerCard({
               onPress={() => send(obj(row)?.answer)}
               style={({ pressed }) => [styles.row, selected && styles.rowSelected, pressed && styles.rowPressed]}
             >
-              <Text numberOfLines={1} style={styles.rowTitle}>
-                {str(row, 'title')}
-              </Text>
-              {detail ? (
-                <Text numberOfLines={1} style={styles.rowDetail}>
-                  {detail}
-                </Text>
-              ) : null}
+              <Text style={styles.rowTitle}>{str(row, 'title')}</Text>
+              {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
             </Pressable>
           </View>
         );

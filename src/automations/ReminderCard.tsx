@@ -45,31 +45,29 @@ export const ReminderCard = memo(function ReminderCard({
   const failed = !pending && reminder.status !== 'sent' && reminder.status !== 'cancelled';
   return (
     <View style={styles.card}>
-      <View style={styles.main}>
-        <Text style={[styles.message, !pending && styles.past]} numberOfLines={4}>
-          {message}
-        </Text>
-        <Text style={styles.meta} numberOfLines={2}>
-          <Text style={failed && styles.failed}>{reminderStatus(reminder)}</Text>
-          {projectName !== undefined ? ` · ${projectName}` : ''}
-        </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {setBy}
-        </Text>
+      <Text style={[styles.message, !pending && styles.past]}>{message}</Text>
+      <View style={styles.under}>
+        <View style={styles.main}>
+          <Text style={styles.meta}>
+            <Text style={failed && styles.failed}>{reminderStatus(reminder)}</Text>
+            {projectName !== undefined ? ` · ${projectName}` : ''}
+          </Text>
+          <Text style={styles.meta}>{setBy}</Text>
+        </View>
+        {pending ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={AutomationsCopy.reminderCancelFor(message)}
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            hitSlop={8}
+            onPress={() => onCancel(reminder)}
+            style={({ pressed }) => [styles.cancel, (pressed || busy) && styles.dimmed]}
+          >
+            <Text style={styles.cancelText}>{AutomationsCopy.reminderCancel}</Text>
+          </Pressable>
+        ) : null}
       </View>
-      {pending ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={AutomationsCopy.reminderCancelFor(message)}
-          accessibilityState={{ disabled: busy }}
-          disabled={busy}
-          hitSlop={8}
-          onPress={() => onCancel(reminder)}
-          style={({ pressed }) => [styles.cancel, (pressed || busy) && styles.dimmed]}
-        >
-          <Text style={styles.cancelText}>{AutomationsCopy.reminderCancel}</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 });
@@ -77,9 +75,7 @@ export const ReminderCard = memo(function ReminderCard({
 function createStyles(appearance: Appearance) {
   return StyleSheet.create({
     card: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
+      gap: 8,
       paddingHorizontal: 12,
       paddingVertical: 11,
       borderRadius: GhostexUiScale.chat,
@@ -87,6 +83,7 @@ function createStyles(appearance: Appearance) {
       borderWidth: GhostexStrokeWidth,
       borderColor: 'transparent',
     },
+    under: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     main: { flex: 1, minWidth: 0, gap: 4 },
     message: { color: appearance.foreground, fontSize: 14, lineHeight: 19 },
     past: { color: appearance.muted },
