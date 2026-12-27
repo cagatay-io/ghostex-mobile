@@ -4935,5 +4935,6 @@
  "{count} d ago": "{count} 日前",
  "{count} h ago": "{count} 時間前",
  "{count} min ago": "{count} 分前",
- "{project} options": "{project} のオプション"
+ "{project} options": "{project} のオプション",
+ "Web": "ウェブ"
 }

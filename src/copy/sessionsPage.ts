@@ -25,6 +25,13 @@ export const SessionsPageCopy = localized({
   closesIn: (time: string) => fill('Closes in {time}', { time }),
   /** A chat that waits for its account's limit, beside a clock. */
   resetsIn: (time: string) => fill('Limit resets in {time}', { time }),
+  /** The bottom bar's words, short enough for five buttons side by side; Usage is `PanesCopy.usageType`. */
+  barVoice: 'Voice',
+  barSearch: 'Search',
+  barWeb: 'Web',
+  barDevices: 'Devices',
+  /** The Devices button for screen readers. */
+  computers: 'Computers',
   /** Under the page's title. */
   noChats: 'No chats',
   oneChat: '1 chat',

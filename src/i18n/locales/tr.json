@@ -4935,5 +4935,6 @@
  "{count} d ago": "{count} g önce",
  "{count} h ago": "{count} sa önce",
  "{count} min ago": "{count} dk önce",
- "{project} options": "{project} seçenekleri"
+ "{project} options": "{project} seçenekleri",
+ "Web": "Web"
 }

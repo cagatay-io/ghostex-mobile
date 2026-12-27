@@ -189,6 +189,7 @@ import {
   WebPreviewCopy,
   WallCopy,
 } from '../copy';
+import { SessionsPageCopy } from '../copy/sessionsPage';
 import JustPairedLine from './sessions-screen/JustPairedLine';
 import StoreUpdateCard from './sessions-screen/StoreUpdateCard';
 import { usePairingLanding } from './sessions-screen/use-pairing-landing';
@@ -244,7 +245,6 @@ import { clearDialBackoff } from '../remote/dialBackoff';
 import { NONE, type Overlay } from './sessions-screen/session-actions';
 import { SessionList } from './sessions-screen/session-list';
 import {
-  BOTTOM_BAR_LABEL_MAX_SCALE,
   BOTTOM_BAR_OVER_LIST,
   SessionsBottomBar,
   useAboveBottomBar,
@@ -2115,6 +2115,15 @@ export default function SessionsScreen({ navigation }: Props) {
       {gxAir || inRail ? null : moreButton}
     </>
   );
+  const usageInBar = machine !== null && !isDemoMachine(machine);
+  const voiceInBar = VOICE_SUPPORTED && usageInBar;
+  const barLabels = [
+    ...(voiceInBar ? [SessionsPageCopy.barVoice] : []),
+    SessionsPageCopy.barSearch,
+    ...(machine !== null ? [SessionsPageCopy.barWeb] : []),
+    ...(usageInBar ? [PanesCopy.usageType] : []),
+    SessionsPageCopy.barDevices,
+  ];
   const noticeLine = noticeShown ? (
     <MachineNoticeLine
       entries={shownNotices}
@@ -2589,34 +2598,36 @@ export default function SessionsScreen({ navigation }: Props) {
         User picked option E for the Sessions screen's top bar buttons (Q362, docs/2026-10-21/phone-sessions-screen/top-bar-buttons.html): "Voice, Search, Web and Machines move to a labelled bar at the bottom; the top keeps only the title and the menu." The bottom bar holds the four, labelled, within thumb reach. Search still opens SessionSearchSheet, which searches every visible computer's open and closed sessions with the desktop's Sessions search rules and restores a closed one when tapped (the 2026-10-01 decision); only its place moves from the top right to the bar. Voice shows only where the computer runs the voice agent, and Web only once a computer is chosen.
       */}
       {/*
-        The bar floats over the list's bottom (SessionsBottomBar); its labels are one line and grow with the phone's
-        text size only up to BOTTOM_BAR_LABEL_MAX_SCALE, so none touches the bar's edge on a 360 pt phone.
+        The bar floats over the list's bottom (SessionsBottomBar); its labels are one line, and the bar gives each the
+        room it needs in every language.
       */}
-      <SessionsBottomBar shown={!gxAir}>
+      <SessionsBottomBar shown={!gxAir} labels={barLabels}>
+        {(bar) => (
+          <>
         <VoiceButton
           machine={machine}
-          alwaysShow={VOICE_SUPPORTED && machine !== null && !isDemoMachine(machine)}
-          style={styles.bottomItem}
+          alwaysShow={voiceInBar}
+          style={[styles.bottomItem, bar.share(SessionsPageCopy.barVoice)]}
           color={sidebarAppearance.foreground}
           size={20}
           activeFill={false}
-          label="Voice"
+          label={SessionsPageCopy.barVoice}
           labelStyle={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
-          labelMaxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+          labelMaxFontSizeMultiplier={bar.labelScale}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={SessionSearchCopy.buttonLabel}
-          style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+          style={({ pressed }) => [styles.bottomItem, bar.share(SessionsPageCopy.barSearch), pressed ? styles.bottomItemPressed : null]}
           onPress={() => setSessionSearch({ kind: 'all' })}
         >
           <SearchGlyph size={20} color={sidebarAppearance.foreground} />
           <Text
             style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
             numberOfLines={1}
-            maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+            maxFontSizeMultiplier={bar.labelScale}
           >
-            Search
+            {SessionsPageCopy.barSearch}
           </Text>
         </Pressable>
         {/*
@@ -2629,16 +2640,16 @@ export default function SessionsScreen({ navigation }: Props) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={WebPreviewCopy.menuLabel}
-            style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+            style={({ pressed }) => [styles.bottomItem, bar.share(SessionsPageCopy.barWeb), pressed ? styles.bottomItemPressed : null]}
             onPress={() => navigation.navigate('WebPreviewPorts', { machineId: machine.id })}
           >
             <WorldGlyph size={20} color={sidebarAppearance.foreground} />
             <Text
               style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
               numberOfLines={1}
-              maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+              maxFontSizeMultiplier={bar.labelScale}
             >
-              Web
+              {SessionsPageCopy.barWeb}
             </Text>
           </Pressable>
         ) : null}
@@ -2648,18 +2659,18 @@ export default function SessionsScreen({ navigation }: Props) {
           screen, on Limits until another tab is picked. It needs a chosen computer, and the demo computer has no
           accounts to read.
         */}
-        {machine !== null && !isDemoMachine(machine) ? (
+        {usageInBar ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={PanesCopy.usageType}
-            style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+            style={({ pressed }) => [styles.bottomItem, bar.share(PanesCopy.usageType), pressed ? styles.bottomItemPressed : null]}
             onPress={() => navigation.navigate('Usage', { machineId: machine.id })}
           >
             <GaugeGlyph size={20} color={sidebarAppearance.foreground} />
             <Text
               style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
               numberOfLines={1}
-              maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+              maxFontSizeMultiplier={bar.labelScale}
             >
               {PanesCopy.usageType}
             </Text>
@@ -2667,8 +2678,8 @@ export default function SessionsScreen({ navigation }: Props) {
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Computers"
-          style={({ pressed }) => [styles.bottomItem, pressed ? styles.bottomItemPressed : null]}
+          accessibilityLabel={SessionsPageCopy.computers}
+          style={({ pressed }) => [styles.bottomItem, bar.share(SessionsPageCopy.barDevices), pressed ? styles.bottomItemPressed : null]}
           onPress={() => navigation.navigate('Machines')}
         >
           <MachinesGlyph size={20} color={sidebarAppearance.foreground} />
@@ -2676,11 +2687,13 @@ export default function SessionsScreen({ navigation }: Props) {
           <Text
             style={[styles.bottomLabel, { color: sidebarAppearance.foreground }]}
             numberOfLines={1}
-            maxFontSizeMultiplier={BOTTOM_BAR_LABEL_MAX_SCALE}
+            maxFontSizeMultiplier={bar.labelScale}
           >
-            Devices
+            {SessionsPageCopy.barDevices}
           </Text>
         </Pressable>
+          </>
+        )}
       </SessionsBottomBar>
       <ProgressOverlay visible={progress !== null} message={progress ?? ''} />
 

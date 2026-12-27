@@ -4935,5 +4935,6 @@
  "{count} d ago": "{count} дн. назад",
  "{count} h ago": "{count} ч назад",
  "{count} min ago": "{count} мин назад",
- "{project} options": "Параметры {project}"
+ "{project} options": "Параметры {project}",
+ "Web": "Веб"
 }

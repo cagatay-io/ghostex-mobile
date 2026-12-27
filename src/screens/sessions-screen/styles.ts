@@ -77,8 +77,8 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  /** Its width is `barLayout`'s (BottomBar.tsx). */
   bottomItem: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,

@@ -4933,5 +4933,6 @@
  "{count} d ago": "il y a {count} j",
  "{count} h ago": "il y a {count} h",
  "{count} min ago": "il y a {count} min",
- "{project} options": "Options de {project}"
+ "{project} options": "Options de {project}",
+ "Web": "Web"
 }

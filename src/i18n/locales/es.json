@@ -4934,5 +4934,6 @@
  "{count} d ago": "hace {count} d",
  "{count} h ago": "hace {count} h",
  "{count} min ago": "hace {count} min",
- "{project} options": "Opciones de {project}"
+ "{project} options": "Opciones de {project}",
+ "Web": "Web"
 }

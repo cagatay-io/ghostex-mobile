@@ -4935,5 +4935,6 @@
  "{count} d ago": "{count} d temu",
  "{count} h ago": "{count} godz. temu",
  "{count} min ago": "{count} min temu",
- "{project} options": "Opcje {project}"
+ "{project} options": "Opcje {project}",
+ "Web": "Web"
 }
