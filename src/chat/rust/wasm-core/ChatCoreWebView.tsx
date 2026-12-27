@@ -53,7 +53,7 @@ export function ChatCoreWebViewHost() {
     if (current !== null && !force && !keptPageMissing(current)) return current;
     if (current !== null && !force) logAppEvent('Chat engine: the copy of the page is gone; copying it again.');
     try {
-      const page = await resolvePageFile({ fresh: current !== null });
+      const page = await resolvePageFile({ fresh: force || current !== null });
       const kind = pagePathKind(page.uri);
       logAppEvent(
         `Chat engine: page ${uriBasename(page.uri) || '(none)'} from ${page.from}${kind ? `, a ${kind === 'directory' ? 'folder' : 'file'}` : ''}.`,
@@ -86,8 +86,9 @@ export function ChatCoreWebViewHost() {
   useEffect(() => {
     reloadKeyRef.current = reloadKey;
     let cancelled = false;
-    void preparePage(false).then((page) => {
-      if (!cancelled && page !== null) setLoad({ uri: page.uri, reloadKey, recopied: false });
+    const force = wasmCoreBridge.consumeForceRecopy();
+    void preparePage(force).then((page) => {
+      if (!cancelled && page !== null) setLoad({ uri: page.uri, reloadKey, recopied: force });
     });
     return () => {
       cancelled = true;

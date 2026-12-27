@@ -42,7 +42,7 @@ import { useSettingsStore } from '../../settings/store';
 import { queueWhileWorking, useSyncedEntriesStore } from '../../settingsSync/syncedEntries';
 import { readComposerBoot, type ComposerBootRead } from './boot';
 import { ComposerModel, type ComposerModelState, type LeftPicture, type SubmitMode, type SubmitOptions } from './composer';
-import { createChatCoreBackend, type ChatCoreBackend } from './core-backend';
+import { createChatCoreBackend, retryChatCoreBackend, type ChatCoreBackend } from './core-backend';
 import { formatFrameEventJson } from './wasm-core/bridgeEncoding';
 import {
   applyItemsSplice,
@@ -171,6 +171,10 @@ export type RustChatState = {
   images: { [path: string]: ChatImageState };
   /** A host-level failure drawn instead of the chat (the core is missing or disabled). */
   error: string | null;
+  /** Technical failure detail kept behind Details when the core page could not start (never panic payloads). */
+  errorDetail?: string | null;
+  /** Whether the failure came from copying the page file (hints restarting the app if Reload fails). */
+  errorRestartApp?: boolean;
   stats: RustChatStats;
   /**
    * Moves when an answer the core computes after the call (a `query`) arrives, so a paint that
@@ -438,6 +442,8 @@ export class RustChatHost {
       composer: this.composer.state,
       images: {},
       error: null,
+      errorDetail: null,
+      errorRestartApp: false,
       stats: emptyStats(),
       queryRevision: 0,
       masksStale: false,
@@ -1629,6 +1635,27 @@ export class RustChatHost {
     return out;
   }
 
+  /** Reloads a failed chat engine and starts this chat over in place. */
+  retryCore(): void {
+    if (this.disposed || this.state.status !== 'failed') return;
+    retryChatCoreBackend();
+    this.teardownCore();
+    this.lastRevision = null;
+    this.retainedTranscriptLoaded = false;
+    this.liveReadArrived = false;
+    this.update({
+      status: 'starting',
+      error: null,
+      errorDetail: null,
+      errorRestartApp: false,
+      items: [],
+      subagentItems: [],
+      minimap: [],
+      rowDetails: {},
+    });
+    this.start();
+  }
+
   private coreFailed(error: unknown): void {
     const code = error instanceof ChatCoreError ? error.code : 'unknown';
     if (code === 'lost') return;
@@ -1638,12 +1665,12 @@ export class RustChatHost {
     // tried) now shows in the chat itself.
     // A page the app could not copy into its documents folder (wasm-core/pageFile.ts) asks for an
     // app restart instead.
+    const unavailable = code === 'unavailable' || code === PAGE_COPY_FAILED_CODE;
+    const detail = unavailable && error instanceof ChatCoreError ? error.message.trim() || null : null;
+    const restartApp = code === PAGE_COPY_FAILED_CODE;
     this.fail(
-      code === 'unavailable' || code === PAGE_COPY_FAILED_CODE
-        ? coreUnavailableMessage(error instanceof ChatCoreError ? error.message : null, {
-            restartApp: code === PAGE_COPY_FAILED_CODE,
-          })
-        : CORE_FAILURE_MESSAGE,
+      unavailable ? coreUnavailableMessage(detail, { restartApp }) : CORE_FAILURE_MESSAGE,
+      { detail, restartApp },
     );
   }
 
@@ -2470,7 +2497,10 @@ export class RustChatHost {
     return writeRecord({ store: 'drafts', suffix: this.sessionKey }, payload, nowMs);
   }
 
-  private fail(message: string): void {
+  private fail(
+    message: string,
+    { detail = null, restartApp = false }: { detail?: string | null; restartApp?: boolean } = {},
+  ): void {
     this.poll.stop();
     if (this.timer !== null) clearTimeout(this.timer);
     this.queue = [];
@@ -2483,7 +2513,7 @@ export class RustChatHost {
     }
     this.core = null;
     this.endDictationRequests();
-    this.update({ status: 'failed', error: message });
+    this.update({ status: 'failed', error: message, errorDetail: detail, errorRestartApp: restartApp });
   }
 }
 
