@@ -31,13 +31,16 @@ export type LongToken = {
   readonly endsAt: string;
   readonly detail: string;
   readonly boxes: boolean;
+  /** It may take over when the account's sign-in ends. `null`: the computer's Ghostex is too old for it. */
+  readonly nightCover: boolean | null;
   readonly computers: readonly LongTokenComputer[];
 };
 
 export type LongTokenChange =
   | { operation: 'longTokens' }
   | { operation: 'longTokenCancel' | 'longTokenEnd'; id: string }
-  | { operation: 'longTokenComputer'; id: string; serverId: string; allowed: boolean };
+  | { operation: 'longTokenComputer'; id: string; serverId: string; allowed: boolean }
+  | { operation: 'longTokenNightCover'; id: string; allowed: boolean };
 
 function computer(row: unknown): LongTokenComputer {
   const state = str(row, 'state');
@@ -69,6 +72,7 @@ export async function longToken(
       endsAt: str(row, 'endsAt'),
       detail: str(row, 'detail'),
       boxes: isTrue(row, 'boxes'),
+      nightCover: typeof obj(row)?.nightCover === 'boolean' ? isTrue(row, 'nightCover') : null,
       computers: arr(obj(row)?.computers).map(computer),
     },
   };

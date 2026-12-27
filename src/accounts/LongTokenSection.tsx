@@ -1,6 +1,6 @@
 /**
- * "Long-lasting token" on a Claude account's page: which computers without a screen may use its one-year token, and
- * End token.
+ * "Long-lasting token" on a Claude account's page: whether it takes over when the sign-in ends, which computers without
+ * a screen may use it, and End token.
  *
  * CDXC:AgentProviders 2026-12-27 WHY: a token is made on the computer, never here. Claude's approval page returns to
  * `localhost` on the computer that asked, so approving it in the phone's browser could never finish.
@@ -82,7 +82,7 @@ export function LongTokenSection({
     return () => clearInterval(timer);
   }, [pending, run]);
 
-  if (account.longToken !== null) {
+  if (account.longToken !== null && account.longToken.coverSince === '') {
     return (
       <>
         <Text style={styles.heading}>{LongTokenCopy.title}</Text>
@@ -93,7 +93,9 @@ export function LongTokenSection({
       </>
     );
   }
-  if (token === null || (token.state === 'none' && (token.computers.length === 0 || account.disabled))) return null;
+  if (token === null || (token.state === 'none' && account.disabled)) return null;
+  // An older Ghostex there has no use for a token without another computer.
+  if (token.state === 'none' && token.nightCover === null && token.computers.length === 0) return null;
 
   const button = (text: string, onPress: () => void) => (
     <Pressable
@@ -106,6 +108,7 @@ export function LongTokenSection({
       <Text style={styles.buttonLabel}>{text}</Text>
     </Pressable>
   );
+  const setNightCover = (allowed: boolean) => void run({ operation: 'longTokenNightCover', id: account.id, allowed });
   const shown = token.computers.filter((entry) => token.state === 'ready' || entry.removing);
   return (
     <>
@@ -121,6 +124,21 @@ export function LongTokenSection({
             {button(LongTokenCopy.cancel, () => setEnding(false))}
             {button(LongTokenCopy.end, () => void run({ operation: 'longTokenEnd', id: account.id }))}
           </View>
+        ) : null}
+        {token.state === 'ready' && token.nightCover !== null ? (
+          <SwitchRow
+            label={LongTokenCopy.nightCover}
+            value={token.nightCover}
+            onValueChange={setNightCover}
+            disabled={busy}
+            style={styles.row}
+          >
+            <View style={styles.rowText}>
+              <Text style={styles.strong}>{LongTokenCopy.nightCover}</Text>
+              <Text style={styles.paragraph}>{LongTokenCopy.nightCoverDetail}</Text>
+            </View>
+            <AppSwitch value={token.nightCover} onValueChange={setNightCover} disabled={busy} />
+          </SwitchRow>
         ) : null}
         {shown.map((entry) => {
           const change = (allowed: boolean) =>
