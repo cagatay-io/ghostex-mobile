@@ -83,6 +83,7 @@ type Kept = { computers: KeptConnect[] };
 
 type EarlyConnect = {
   config: SshConfig;
+  ownKey: boolean;
   startedAt: number;
   done: Promise<void>;
   /** Why it failed, once it did. */
@@ -204,7 +205,7 @@ function dialComputer(computer: KeptConnect): void {
     if (config.tailcatToken !== undefined) {
       void GhostexNative.startTailcatForward(id, config.tailcatToken, config.port).catch(() => undefined);
     }
-    const connect: EarlyConnect = { config, startedAt: Date.now(), done: dialOnce(computer, config) };
+    const connect: EarlyConnect = { config, ownKey: computer.ownKey, startedAt: Date.now(), done: dialOnce(computer, config) };
     connect.done.then(
       () => outcomes.set(id, { machineId: id, at: Date.now(), state: 'connected' }),
       (error: unknown) => {
@@ -234,6 +235,11 @@ export function earlyOutcomes(): EarlyOutcome[] {
 export function earlyConnectWaits(machineId: string): boolean {
   const connect = early.get(machineId);
   return connect !== undefined && connect.ending === undefined;
+}
+
+/** Ends an early connect made with the other Easy Connect key: choosing the key took its tunnel away. */
+export async function dropEarlyConnectOfOtherKey(machineId: string, ownKey: boolean): Promise<void> {
+  if ((early.get(machineId)?.ownKey ?? ownKey) !== ownKey) await dropEarlyConnect(machineId);
 }
 
 /** Ends an early connect nobody took over; resolves once it can no longer come up, or after `END_WAIT_MS`. */
@@ -284,7 +290,9 @@ export async function connectOrTakeEarly(
     const failedBefore = connect.failure !== undefined;
     early.delete(machineId);
     try {
-      return await connect.done;
+      await connect.done;
+      // It can have ended again before anything asked for it.
+      if (await nativeModules().GhostexNative.isConnected(machineId).catch(() => true)) return;
     } catch (error) {
       if (REFUSALS.includes((error as { code?: unknown } | null)?.code)) throw error;
       if (!failedBefore && Date.now() - connect.startedAt >= QUICK_FAILURE_MS) throw error;

@@ -58,6 +58,7 @@ import { noteConnected } from './connectionTrace';
 import {
   connectOrTakeEarly,
   dropEarlyConnect,
+  dropEarlyConnectOfOtherKey,
   earlyConnectWaits,
   forgetEarlyConnect,
   keepEarlyConnect,
@@ -263,7 +264,10 @@ export function ensureConnected(
     connect: (config) =>
       changeConnection(machine.id, assertCurrent, async () => {
         dialedInThisRun.add(machine.id);
-        await connectOrTakeEarly(machine.id, config, () => GhostexNative.connect(machine.id, config));
+        await connectOrTakeEarly(machine.id, config, () => {
+          assertCurrent();
+          return GhostexNative.connect(machine.id, config);
+        });
         await assertKept();
       }),
     disconnect: () => changeConnection(machine.id, assertCurrent, () => GhostexNative.disconnect(machine.id)),
@@ -649,6 +653,7 @@ async function connectEasyConnect(
   steps.assertCurrent();
   // This computer's own key once it accepted one, the phone's shared key otherwise (easyConnectLinkKeyState.ts).
   const ownKey = await applyEasyConnectLinkKey(machine.id);
+  await dropEarlyConnectOfOtherKey(machine.id, ownKey);
   steps.assertCurrent();
   if (candidates.length === 0) {
     await steps.connect(config);

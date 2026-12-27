@@ -139,7 +139,25 @@ const READ_ONLY_METHODS = new Set([
   'browseProjectDirectories',
   'readSharedSettings',
   'readAutomationState',
+  'readPresentationSnapshot',
+  'readSessionWhere',
+  'readVoiceAgent',
+  'listHeldSessionChatSends',
 ]);
+
+function onlyReads(method: string, params: unknown): boolean {
+  if (READ_ONLY_METHODS.has(method)) return true;
+  if (method === 'projectPickerPlaces') {
+    const record = params as { pin?: unknown; unpin?: unknown } | null;
+    return record?.pin === undefined && record?.unpin === undefined;
+  }
+  if (method === 'coordinatorControlPanel') {
+    const op = (params as { op?: unknown } | null)?.op;
+    return op === 'read' || op === 'stamp' || op === 'ruleList' || op === 'preview';
+  }
+  return false;
+}
+
 /** The sends gxserver delivers at most once per `sendRequestId` (`session_chat_send_requests.rs`). */
 const LEDGER_SEND_METHODS = new Set(['sendSessionChatMessage', 'queueSessionChatPrompt', 'answerSessionChatPrompt']);
 
@@ -730,9 +748,20 @@ class ChatMachineLink {
     return { localPort, authToken: state.endpoint.authToken, capabilities: state.endpoint.capabilities };
   }
 
+  private endpointInUse(): Endpoint | null {
+    return this.state.kind === 'socket' ? this.state.endpoint : null;
+  }
+
   /** Waits until gxserver confirmed the endpoint in use or, when it did not, the computer gave a new one. */
   private async confirmed(): Promise<void> {
-    if (this.state.kind === 'socket' && (await this.state.endpoint.confirmed) === false) await this.route();
+    let endpoint = this.endpointInUse();
+    while (endpoint?.confirmed !== undefined) {
+      // Not confirmed, or replaced while this waited (`repair`): what is in use now has to be confirmed too.
+      await endpoint.confirmed;
+      if (this.state.kind === 'probing') await this.state.done;
+      if (this.endpointInUse() === endpoint) return;
+      endpoint = this.endpointInUse();
+    }
   }
 
   /**
@@ -880,7 +909,7 @@ class ChatMachineLink {
     if (this.state.kind !== 'socket' || this.state.endpoint !== endpoint) return;
     this.unconfirmed = true;
     this.forgetRoute();
-    this.closeSocket();
+    this.replaceSocket();
     void this.route();
   }
 
@@ -934,15 +963,7 @@ class ChatMachineLink {
    * typing it twice. Every other request is left to the user.
    */
   private retrySafe(method: string, params: unknown, endpoint: Endpoint): boolean {
-    if (READ_ONLY_METHODS.has(method)) return true;
-    if (method === 'projectPickerPlaces') {
-      const record = params as { pin?: unknown; unpin?: unknown } | null;
-      return record?.pin === undefined && record?.unpin === undefined;
-    }
-    if (method === 'coordinatorControlPanel') {
-      const op = (params as { op?: unknown } | null)?.op;
-      return op === 'read' || op === 'stamp' || op === 'ruleList' || op === 'preview';
-    }
+    if (onlyReads(method, params)) return true;
     const sendRequestId = (params as { sendRequestId?: unknown } | null)?.sendRequestId;
     return LEDGER_SEND_METHODS.has(method) && endpoint.sendLedger && typeof sendRequestId === 'string';
   }
@@ -991,7 +1012,8 @@ class ChatMachineLink {
   async request(method: string, params: unknown, timeoutMs: number): Promise<LinkAnswer> {
     const endpoint = `/api/${method}`;
     // What the person wrote or changed goes only to a gxserver that confirmed it is the one paired with.
-    if (!READ_ONLY_METHODS.has(method)) await this.confirmed();
+    const waits = !onlyReads(method, params) || method === 'agentAccounts';
+    if (waits) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket') return { kind: 'fallBack' };
     const retrySafe = this.retrySafe(method, params, state.endpoint);
@@ -1002,6 +1024,7 @@ class ChatMachineLink {
     if (first.timedOut) return unreachable(endpoint, timeoutMessage(machineNameById(this.machine.id)));
     await this.repair();
     if (!retrySafe) return unreachable(endpoint, unreachableMessage(machineNameById(this.machine.id)));
+    if (waits) await this.confirmed();
     const repaired = this.state;
     if (repaired.kind === 'socket') {
       const second = await this.attempt(repaired.endpoint, method, params, timeoutMs);
@@ -1089,6 +1112,7 @@ class ChatMachineLink {
 
   /** Device checks observe the existing link. Never run request's repair or token recovery. */
   async deviceChecks(trial?: ConfirmedTrial): Promise<RpcAnswer | null> {
+    if (trial) await this.confirmed();
     const state = this.state;
     if (state.kind !== 'socket' || state.endpoint.box) return null;
     // startPortForward can replace a listener. Only use the existing pair
