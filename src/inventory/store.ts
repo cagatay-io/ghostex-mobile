@@ -18,7 +18,14 @@ import { reconnectMachine, replacedByPhoneSince } from '../remote/connection';
 import { connectionGeneration } from '../remote/channelBudget';
 import { dialWaitMs } from '../remote/dialBackoff';
 import { restoreAttachTabs } from '../terminal/sessions';
-import { enabledMachines, machineDisplayLabel, useMachinesStore, type MachineRecord } from '../machines/store';
+import { noteSameComputer } from '../machines/sameServerHeal';
+import {
+  enabledMachines,
+  isTailscaleSshMachine,
+  machineDisplayLabel,
+  useMachinesStore,
+  type MachineRecord,
+} from '../machines/store';
 import { FailureCopy } from '../copy';
 import { fetchInventory, summarizeFailureDetailed, type FailureReasonCode } from './client';
 import { keepUnchanged } from './keepUnchanged';
@@ -447,6 +454,18 @@ export const useInventoryStore = create<InventoryState>()((set, get) => {
             pendingMutationsByMachineId: setPendingMutations(machine.id, reconciled.pending),
           });
           schedulePersistCachedInventory(machine.id, serverSummary, fingerprint);
+          const inUse = enabledMachines(useMachinesStore.getState()).filter(({ transport }) => transport !== 'demo');
+          if (inUse.length > 1) {
+            void noteSameComputer(
+              machine.id,
+              inUse,
+              get().inventoriesByMachineId,
+              (entry) =>
+                entry.transport === 'tailcat' ||
+                entry.easyConnectPairedAt !== undefined ||
+                isTailscaleSshMachine(entry),
+            );
+          }
         } catch (error) {
           // The phone ended this connection itself meanwhile (a move back to Tailscale, a check, a Retry): not the
           // computer's failure, so nothing is shown and the list is read again over the new connection.

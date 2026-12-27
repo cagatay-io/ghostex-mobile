@@ -19,6 +19,7 @@ import { GhostexNative } from '../../modules/ghostex-native/src';
 import type { NotificationSessionRow } from '../../modules/ghostex-native/src/GhostexNative.types';
 import { subscribeMaskGeneration, wasmMaskGeneration } from '../broadcast/wasmMask';
 import { useInventoryStore } from '../inventory/store';
+import { doubledEntries } from '../machines/computersInUse';
 import { useMachinesStore } from '../machines/store';
 import { currentAttentionInbox } from '../notifications/attentionInbox';
 import { maskRowNames } from '../notifications/broadcastRows';
@@ -47,7 +48,9 @@ async function maskedRows(rows: readonly NotificationSessionRow[]): Promise<Noti
 function collectRows(): NotificationSessionRow[] {
   const inventories = useInventoryStore.getState().inventoriesByMachineId;
   const sources: NotificationSource[] = [];
+  const doubles = doubledEntries();
   for (const [machineId, inventory] of Object.entries(inventories)) {
+    if (doubles.has(machineId)) continue;
     if (inventory.summary !== null && !inventory.fromCache) sources.push({ machineId, summary: inventory.summary });
   }
   // The bell's inbox states and orders the rows, so the two clear together (persistentNotificationRows.ts).
