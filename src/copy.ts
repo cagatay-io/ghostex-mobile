@@ -2006,7 +2006,7 @@ export const LongTokenCopy = localized({
   title: 'Long-lasting token',
   state: (state: string) =>
     state === 'ready'
-      ? 'For computers without a screen'
+      ? 'Token'
       : state === 'waiting'
         ? 'Waiting for the approval'
         : state === 'ended'
@@ -2023,6 +2023,10 @@ export const LongTokenCopy = localized({
       : token.state === 'waiting'
         ? `Approve it in the browser on ${computer}.`
         : `${token.state === 'error' && token.detail ? `${token.detail} ` : ''}Make one on ${computer}, in Settings › Accounts on this account's page.`,
+  nightCover: 'Take over when the sign-in ends',
+  nightCoverDetail: 'When no other account can take its chats, they carry on with the token until you sign in again.',
+  coverSince: (at: string) =>
+    `On its long-lasting token since ${new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
   held: (from: string) => (from ? `Runs on a token from ${from}` : 'Runs on a token'),
   heldDetail: (endsAt: string) =>
     `${endsAt ? `Ends ${tokenDay(endsAt)}. ` : ''}claude.ai connectors and Remote Control don't work with it.`,

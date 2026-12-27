@@ -359,6 +359,18 @@ export function hidesProjectsWithoutSessions(summary: GhostexMobileSummary | nul
 }
 
 /**
+ * The list without a No project section that holds no session.
+ *
+ * CDXC:Projects 2026-12-27 DECISION:
+ * User: "let's please not show "No Project" session if there's no sessions inside it". It comes with its first session and goes with its last one, whatever Hide projects without sessions says, as on the desktop (gx-core `is_empty_no_project`, sidebar_view/assemble.rs). New Chat in the New session sheet starts one. Supersedes Q5283 A (2026-11-27), under which it always showed.
+ */
+function withoutEmptyNoProject(blocks: DrawerBlock[]): DrawerBlock[] {
+  const isEmpty = (block: DrawerBlock): boolean =>
+    block.kind === 'project' && block.card.header.isNoProject === true && block.card.header.sessionCount === 0;
+  return blocks.some(isEmpty) ? blocks.filter((block) => !isEmpty(block)) : blocks;
+}
+
+/**
  * Hide projects without sessions: the list without project cards that draw no session, and how many it left out,
  * for the Show all projects row (`sidebar_view/assemble.rs` on desktop).
  *
@@ -374,13 +386,13 @@ export function hideProjectsWithoutSessions(
   hide: boolean,
   showAll: boolean,
 ): { blocks: DrawerBlock[]; emptyProjects: number } {
-  if (!hide) return { blocks, emptyProjects: 0 };
-  // Ghostex AI's row, and No project with its New Chat row (Q5283 A), stay without sessions.
-  const hasSessions = (card: ProjectCardBlock): boolean =>
-    card.header.isHome === true || card.header.isNoProject === true || card.header.sessionCount > 0;
+  const shown = withoutEmptyNoProject(blocks);
+  if (!hide) return { blocks: shown, emptyProjects: 0 };
+  // Ghostex AI's row stays without sessions.
+  const hasSessions = (card: ProjectCardBlock): boolean => card.header.isHome === true || card.header.sessionCount > 0;
   let emptyProjects = 0;
   const kept: DrawerBlock[] = [];
-  for (const block of blocks) {
+  for (const block of shown) {
     if (block.kind === 'project') {
       if (hasSessions(block.card)) kept.push(block);
       else emptyProjects += 1;
@@ -394,7 +406,7 @@ export function hideProjectsWithoutSessions(
       kept.push(block);
     }
   }
-  return { blocks: showAll ? blocks : kept, emptyProjects };
+  return { blocks: showAll ? shown : kept, emptyProjects };
 }
 
 /**
