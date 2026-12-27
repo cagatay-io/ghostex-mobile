@@ -14,7 +14,7 @@
  * and timers answer later, each as a burst of its own. Bursts never interleave.
  */
 
-import { composerRowSettings } from '../../settings/experience';
+import { composerRowSettings } from '../composerRowSettings';
 import { AppState, type AppStateStatus, type NativeEventSubscription } from 'react-native';
 
 import {
@@ -108,6 +108,7 @@ import {
 import { forgetRecording, requestEnded, wordsAsked, wordsAwaited } from '../../voice/dictation';
 import { readAloudSetAuto, readAloudSpeak, readAloudStopSpeaking, registerReadAloudChat } from '../../voice/readAloud';
 import { chatStatusLineOnFor, subscribeChatStatusLine } from '../statusLineSwitch';
+import { subscribeAgentsInTerminal } from '../../sessions/agentsInTerminalSwitch';
 import { chatHostsBlockReason, flushAllStrictly, noteAutoReloadEdit } from '../../updates/autoApplyGuard';
 
 /**
@@ -311,6 +312,9 @@ function pictureFailedMessage(reason: string | null): string {
   return `The picture couldn't be uploaded${why}. It is still in the chat box: press Send to try again.`;
 }
 
+/** A chat's first read, asked for before the core asks; `arrived` once its answer is here. */
+type PrefetchedRead = { params: Record<string, unknown>; answer: Promise<RpcAnswer>; arrived: RpcAnswer | null };
+
 export class RustChatHost {
   /** `JSON.stringify([machineId, projectId, sessionId])`, the retained transcript's key. */
   retainedKey: string;
@@ -379,6 +383,7 @@ export class RustChatHost {
   private unsubscribeToolCards: (() => void) | null = null;
   private unsubscribeQueuePreference: (() => void) | null = null;
   private unsubscribeStatusLine: (() => void) | null = null;
+  private unsubscribeAgentsInTerminal: (() => void) | null = null;
   private unsubscribeBroadcastMode: (() => void) | null = null;
   private unsubscribeKnownValues: (() => void) | null = null;
   private unsubscribeMaskGeneration: (() => void) | null = null;
@@ -401,7 +406,7 @@ export class RustChatHost {
   private prefetchedBoot: Promise<ComposerBootRead | null> | null = null;
   private prefetchedSnapshot: Promise<string | null> | null = null;
   /** The chat's first read, sent as it opened (`start`); the core asks for it once it has started. */
-  private prefetchedRead: { params: Record<string, unknown>; answer: Promise<RpcAnswer> } | null = null;
+  private prefetchedRead: PrefetchedRead | null = null;
   /** Backfills `theme` / `transparent` / `format` when running against an older bundled `gx-chat-wasm` core. */
   private readonly pageThumbnailRequestedTheme = new Map<string, PageThumbnailTheme>();
   private readonly pageThumbnailRpcMeta = new Map<
@@ -488,7 +493,13 @@ export class RustChatHost {
         limit: FIRST_READ_LIMIT,
         ...(cutToolOutputs ? { cutToolOutputs: true } : {}),
       };
-      this.prefetchedRead = { params, answer: sessionChatRpc(this.target.machine, 'readSessionChat', params) };
+      const ahead: PrefetchedRead = {
+        params,
+        answer: sessionChatRpc(this.target.machine, 'readSessionChat', params),
+        arrived: null,
+      };
+      void ahead.answer.then((answer) => (ahead.arrived = answer));
+      this.prefetchedRead = ahead;
     }
     const bootNowMs = Date.now();
     this.prefetchedBoot = readComposerBoot(this.sessionKey, bootNowMs).catch(() => null);
@@ -546,17 +557,17 @@ export class RustChatHost {
     // Tool call lines is a phone setting: the boot read carries it in (`boot.ts`), and a change
     // while the chat is open goes in here (gx-chat-core `tool_card.rs`). Default to Detailed view
     // rides along: the level a chat with no level of its own opens in.
-    // Settings › Experience's chat box switches and this phone's own Quiet View go in the same way
-    // (src/settings/experience.ts, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
+    // The chat box row's switches and this phone's own Quiet View go in the same way
+    // (`composerRowSettings.ts`, gx-chat-core `composer/row.rs` and `quiet_view.rs`).
     const wantsCards = (settings: { chatToolCallLines: boolean }) => settings.chatToolCallLines;
     let toolCards = wantsCards(useSettingsStore.getState().settings);
     let detailedDefault = useSettingsStore.getState().settings.sessionChatDetailedView;
-    let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings));
+    let composerRow = JSON.stringify(composerRowSettings(useSettingsStore.getState().settings, machineId));
     let quietView = useSettingsStore.getState().settings.chatQuietView;
     this.unsubscribeToolCards = useSettingsStore.subscribe((store) => {
       const next = wantsCards(store.settings);
       const nextDetailed = store.settings.sessionChatDetailedView;
-      const nextRow = JSON.stringify(composerRowSettings(store.settings));
+      const nextRow = JSON.stringify(composerRowSettings(store.settings, machineId));
       const nextQuiet = store.settings.chatQuietView;
       if (
         next === toolCards &&
@@ -579,7 +590,7 @@ export class RustChatHost {
           title: this.title,
           toolCards: next,
           detailedDefault: nextDetailed,
-          composerRow: composerRowSettings(store.settings),
+          composerRow: composerRowSettings(store.settings, machineId),
           ...(nextQuiet === null ? {} : { quietView: nextQuiet }),
         },
       });
@@ -605,6 +616,19 @@ export class RustChatHost {
       this.enqueue({
         type: 'settingsChanged',
         settings: { hideAccountEmails: broadcastMode, screenshotMode: broadcastMode, title: this.title, statusLine },
+      });
+    });
+    // The computer's answer about agents in the terminal (`sessions/agentsInTerminalSwitch.ts`), in the same way.
+    this.unsubscribeAgentsInTerminal = subscribeAgentsInTerminal(machineId, () => {
+      const broadcastMode = isBroadcastModeOn();
+      this.enqueue({
+        type: 'settingsChanged',
+        settings: {
+          hideAccountEmails: broadcastMode,
+          screenshotMode: broadcastMode,
+          title: this.title,
+          composerRow: composerRowSettings(useSettingsStore.getState().settings, machineId),
+        },
       });
     });
     // CDXC:ScreenshotMode 2026-12-16 WHY: Push synced Broadcast mode flips live into open chat cores so transcripts update without reopening.
@@ -727,6 +751,8 @@ export class RustChatHost {
     this.unsubscribeQueuePreference = null;
     this.unsubscribeStatusLine?.();
     this.unsubscribeStatusLine = null;
+    this.unsubscribeAgentsInTerminal?.();
+    this.unsubscribeAgentsInTerminal = null;
     this.unsubscribeBroadcastMode?.();
     this.unsubscribeBroadcastMode = null;
     this.unsubscribeKnownValues?.();
@@ -1700,6 +1726,10 @@ export class RustChatHost {
         // Whether this computer has its Chat Status Line on: the boot read is this phone's storage,
         // so the computer's answer joins it here (`statusLineSwitch.ts`).
         read.chatSettings.statusLine = chatStatusLineOnFor(this.target.machine.id);
+        read.chatSettings.composerRow = composerRowSettings(
+          useSettingsStore.getState().settings,
+          this.target.machine.id,
+        );
         this.composer.init(read, this.target.sessionId, leftPictures.get(this.retainedKey));
         answers.push({ type: 'composerBootRead', read });
         this.draftRead = true;
@@ -2132,10 +2162,16 @@ export class RustChatHost {
       }
     }
     const liveRead = method === 'readSessionChat' && fields.beforeOffset === undefined && fields.subagent === undefined;
-    const pending =
-      (liveRead ? this.takePrefetchedRead(fields) : null) ?? sessionChatRpc(this.target.machine, method, fields);
+    const ahead = liveRead ? this.takePrefetchedRead(fields) : null;
+    const pending = ahead?.answer ?? sessionChatRpc(this.target.machine, method, fields);
     // An exec long poll starts from this read's fingerprint instead of reading it all again.
     if (liveRead) this.poll.seed(pending);
+    if (ahead?.arrived) {
+      // Here already: settled in this same round, so the chat is drawn with its messages at once, not empty first.
+      if (ahead.arrived.error === null) this.liveReadArrived = true;
+      answers.push(this.settled(requestId, ahead.arrived));
+      return;
+    }
     void pending.then((answer) => {
       if (liveRead && answer.error === null) this.liveReadArrived = true;
       if (
@@ -2167,19 +2203,20 @@ export class RustChatHost {
   }
 
   /** The read `start` sent ahead, when it is the one the core asks for. */
-  private takePrefetchedRead(fields: Record<string, unknown>): Promise<RpcAnswer> | null {
+  private takePrefetchedRead(fields: Record<string, unknown>): PrefetchedRead | null {
     const ahead = this.prefetchedRead;
     this.prefetchedRead = null;
-    return ahead !== null && jsonValuesEqual(ahead.params, fields) ? ahead.answer : null;
+    return ahead !== null && jsonValuesEqual(ahead.params, fields) ? ahead : null;
   }
 
   private settle(requestId: number, answer: RpcAnswer): void {
-    if (answer.error !== null) this.state.stats.rpcsRefused += 1;
-    this.enqueue(
-      answer.error === null
-        ? { type: 'rpcSettled', requestId, result: answer.result, error: null }
-        : { type: 'rpcSettled', requestId, error: answer.error },
-    );
+    this.enqueue(this.settled(requestId, answer));
+  }
+
+  private settled(requestId: number, answer: RpcAnswer): ChatCoreEvent {
+    if (answer.error === null) return { type: 'rpcSettled', requestId, result: answer.result, error: null };
+    this.state.stats.rpcsRefused += 1;
+    return { type: 'rpcSettled', requestId, error: answer.error };
   }
 
   private async uploadLocalFiles(

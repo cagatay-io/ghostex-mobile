@@ -33,6 +33,19 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "autonomous"
     ]
   },
+  "agentsInTerminal": {
+    "title": "How often do you use agents in the terminal?",
+    "subtitle": "Daily shows everything about agents that run in a terminal: Copilot, Amp and others that only run there, Switch to Terminal-based, and their settings. Rarely and Sometimes hide it, and idle chats that run in a terminal become native chats. Terminals themselves always stay.",
+    "options": [
+      "Rarely",
+      "rarely",
+      "Sometimes",
+      "sometimes",
+      "Daily",
+      "daily"
+    ],
+    "keywords": []
+  },
   "analyticsEnabled": {
     "title": "Share 100% Fully Anonymous Usage Analytics to Support Ghostex Development",
     "subtitle": "Zero personal data. Helps us continue supporting and building Ghostex. Turning this off stops all usage tracking and keeps only 1 anonymous weekly active count (stop all with DO_NOT_TRACK=1 or --no-analytics).",
@@ -222,7 +235,7 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
   },
   "chatQuietViewCalm": {
     "title": "Calm Quiet View",
-    "subtitle": "Keep the turn that is running as one line that counts its time (Working · 1m 12s), and have each line name only its reports; open a line to see the tool calls and messages sent inside it. Experience's Chill turns it on.",
+    "subtitle": "Keep the turn that is running as one line that counts its time (Working · 1m 12s), and have each line name only its reports; open a line to see the tool calls and messages sent inside it.",
     "options": [],
     "keywords": []
   },
@@ -592,66 +605,6 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Enable session parking",
     "subtitle": "Move deferred sessions into a collapsible Parked section at the bottom of the sidebar.",
     "options": [],
-    "keywords": []
-  },
-  "experienceChat": {
-    "title": "Chat",
-    "subtitle": "Chill: Quiet View keeps the running turn as one line with its time and names only reports. Regular and Advanced: Quiet View with the last turn open.",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
-    "keywords": []
-  },
-  "experienceChatBox": {
-    "title": "Chat box",
-    "subtitle": "Chill: the field, the model, the effort, •••, the mic and Send. Regular adds Maximize chat box; the terminal is in •••. Advanced adds the terminal button and the context ring.",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
-    "keywords": []
-  },
-  "experiencePreset": {
-    "title": "Experience",
-    "subtitle": "Pick how much the chat box, chat, sidebar and Settings show. Chill: minimal chat box, one-line status while agents work, and a clean sidebar with names only. Regular: Maximize in the chat box, live tool calls, and full sidebar icons without extra clutter. Advanced: everything in Regular, plus last-active times on sessions and all Power User Flags in Settings. Click a card to preview before applying. Each area below follows it; change one and it says Custom.",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
-    "keywords": []
-  },
-  "experienceSessionsList": {
-    "title": "Sessions list",
-    "subtitle": "Chill is the Sidebar's Minimal preset (no project icons, times or git numbers), Regular its Recommended, Advanced its Detailed (with last-active times).",
-    "options": [
-      "Chill",
-      "chill",
-      "Regular",
-      "regular",
-      "Advanced",
-      "advanced",
-      "Custom",
-      "custom"
-    ],
     "keywords": []
   },
   "grokIdleCompactAbove": {
@@ -1287,7 +1240,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Custom color",
       "custom"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalColorScheme": {
     "title": "Terminal theme",
@@ -1302,7 +1258,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "Dark",
       "dark"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalConfirmCloseSurface": {
     "title": "Confirm close",
@@ -1336,15 +1295,15 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Cursor blink",
     "subtitle": "Blink the terminal cursor.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "terminal text"
+    ]
   },
   "terminalFontSize": {
     "title": "Terminal font size",
-    "subtitle": "The terminal text size in points, when Scale areas separately is on. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
+    "subtitle": "The terminal text size in points. It follows Interface > Size & Zoom > Scale until you change it here, which turns on Scale areas separately and leaves the sidebar, chat and Files at the size they have. Cmd+= and Cmd+- in a terminal change it for that terminal only until it restarts. Default: 13.",
     "options": [],
-    "keywords": [
-      "interface scale"
-    ]
+    "keywords": []
   },
   "terminalGhosttyLightTheme": {
     "title": "Terminal palette in light mode",
@@ -1859,7 +1818,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "traffic",
       "urban"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalGhosttyTheme": {
     "title": "Terminal palette in dark mode",
@@ -2376,7 +2338,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
       "traffic",
       "urban"
     ],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "terminalScrollbackLimitMb": {
     "title": "Scrollback limit",
@@ -2536,7 +2501,10 @@ export const DESKTOP_SETTINGS_WORDS: Readonly<Record<string, DesktopSettingWords
     "title": "Terminal background color",
     "subtitle": "Custom terminal background, painted behind terminal text in dark and light mode.",
     "options": [],
-    "keywords": []
+    "keywords": [
+      "terminal colours",
+      "terminal colors"
+    ]
   },
   "worktreeSessionsInProject": {
     "title": "Worktree sessions",

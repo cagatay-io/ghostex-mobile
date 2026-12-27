@@ -20,7 +20,8 @@ import type { Appearance } from '../../theme/useAppearance';
 
 export type TerminalRailButtonsDeps = {
   appearance: Appearance;
-  chatCapable: boolean;
+  /** The Chat/Terminal toggle is offered. */
+  viewToggle: boolean;
   chatModeActive: boolean;
   toggleChatView: () => void;
   goBack: () => void;
@@ -41,7 +42,7 @@ export type TerminalRailButtonsDeps = {
 // do not republish the side bar. Its capsules and menus take the app appearance; the header row takes `ink`.
 export function useTerminalRailButtons({
   appearance,
-  chatCapable,
+  viewToggle,
   chatModeActive,
   toggleChatView,
   goBack,
@@ -100,7 +101,7 @@ export function useTerminalRailButtons({
               },
             ]
           : []),
-        ...(chatCapable
+        ...(viewToggle
           ? [
               {
                 key: 'view',
@@ -125,7 +126,7 @@ export function useTerminalRailButtons({
     }),
     [
       appearance,
-      chatCapable,
+      viewToggle,
       chatModeActive,
       toggleChatView,
       goBack,

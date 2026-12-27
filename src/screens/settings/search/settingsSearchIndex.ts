@@ -67,6 +67,27 @@ export type SettingsSearchEntry = {
    * `projectDescription` and the page lands on `standIn`, where the sidebar is chosen, then on the row once it shows.
    */
   readonly unifiedOnly?: { readonly projectDescription: string; readonly standIn: SettingsSearchTarget };
+  /** The row is only on its page while `SometimesShown` says so. */
+  readonly only?: keyof SometimesShown;
+};
+
+/** The rows that come and go with an answer or a saved choice: whether each is on its page now. */
+export type SometimesShown = {
+  /** Only while a saved Terminal choice stands (CDXC:SessionChat 2026-11-24 in ChatPage.tsx). */
+  defaultAgentView: boolean;
+  /** Gone while every computer hides agents in the terminal. */
+  terminalButton: boolean;
+  /** Gone while the computer Settings changes hides agents in the terminal. */
+  sessionMode: boolean;
+  /** Only for a computer new enough to ask how often agents are used in the terminal. */
+  agentsInTerminal: boolean;
+};
+
+const ALL_BUT_THE_SAVED_VIEW: SometimesShown = {
+  defaultAgentView: false,
+  terminalButton: true,
+  sessionMode: true,
+  agentsInTerminal: true,
 };
 
 const header = (label: string): SettingsSearchTarget => ({ kind: 'header', label });
@@ -470,6 +491,32 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     page: 'sessionsList',
     section: 'settings:sessions-list:looks',
     group: 'On this phone',
+    title: 'Project icons',
+    description: "Each project's icon in the sessions list.",
+    catalog: 'showProjectIcons',
+    keywords: ['icons'],
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:looks',
+    group: 'On this phone',
+    title: 'Agent icons',
+    description: "Each session's agent icon in the sessions list.",
+    catalog: 'hideSessionAgentIconUntilHover',
+    keywords: ['icons'],
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:looks',
+    group: 'On this phone',
+    title: 'Last active times',
+    description: 'When each session was last active, in the sessions list.',
+    catalog: 'hideLastActiveTimeOnSessionCards',
+  },
+  {
+    page: 'sessionsList',
+    section: 'settings:sessions-list:looks',
+    group: 'On this phone',
     title: 'Sidebar groups opacity',
     description: 'Changes only group backgrounds and borders.',
     keywords: ['transparency', 'see-through'],
@@ -491,6 +538,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     anchor: row('Default agent view'),
     description: 'Agent sessions that support chat open in this view.',
     catalog: 'preferredAgentInterface',
+    only: 'defaultAgentView',
   },
   {
     page: 'chat',
@@ -507,6 +555,28 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     title: 'Grey thinking',
     description: "Show the agent's thinking in grey, so it reads apart from the agent's replies.",
     catalog: 'sessionChatMutedThinking',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:messages',
+    group: 'Messages',
+    title: 'Calm Quiet View',
+    catalog: 'chatQuietViewCalm',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:chat-box',
+    group: 'Chat box',
+    title: 'Context ring in the chat box',
+    catalog: 'chatComposerContextRing',
+  },
+  {
+    page: 'chat',
+    section: 'settings:chat:chat-box',
+    group: 'Chat box',
+    title: 'Terminal button in the chat box',
+    catalog: 'chatComposerTerminalButton',
+    only: 'terminalButton',
   },
   {
     page: 'chat',
@@ -612,6 +682,16 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
   },
   {
     page: 'agents',
+    section: 'settings:agents:terminal',
+    title: 'How often do you use agents in the terminal?',
+    description: 'Daily shows everything about agents that run in a terminal. Rarely and Sometimes hide it.',
+    catalog: 'agentsInTerminal',
+    options: ['Rarely', 'Sometimes', 'Daily'],
+    keywords: ['cli', 'terminal-based', 'native', 'session mode'],
+    only: 'agentsInTerminal',
+  },
+  {
+    page: 'agents',
     section: 'settings:agents:every-agent',
     group: 'For every agent',
     title: 'Compact chats above',
@@ -648,6 +728,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
       anchor: row('Session mode'),
       description: 'Native, or Terminal-based.',
       keywords: ['native', 'terminal-based', 'terminal', 'agentSessionMode'],
+      only: 'sessionMode',
     },
   ]),
   {
@@ -1585,108 +1666,21 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     catalog: 'collabLog',
   },
 
-  // Experience
+  // General
   {
-    page: 'experience',
-    section: 'settings:experience:language',
+    page: 'general',
+    section: 'settings:general:language',
     title: 'Language',
     description: "The language of Ghostex's own menus and settings.",
     catalog: 'language',
     options: ['English', 'Bahasa Indonesia', 'Русский', '简体中文', '日本語', 'Français', 'Deutsch', 'Português (Brasil)', 'Español', 'Polski', 'Türkçe'],
   },
   {
-    page: 'experience',
-    section: 'settings:experience:preset',
-    title: 'Experience',
-    anchor: null,
-    description: 'Pick how much the chat box, chat and sidebar show.',
-    catalog: 'experiencePreset',
-    options: ['Chill', 'Regular', 'Advanced', 'Custom'],
-  },
-  {
-    page: 'experience',
-    section: 'settings:experience:preset',
-    title: 'Change one part',
-    description: 'The chat box, the chat or the sessions list on its own.',
-    keywords: ['custom'],
-  },
-  {
-    page: 'experience',
-    section: 'settings:experience:gx-air',
+    page: 'general',
+    section: 'settings:general:gx-air',
     title: 'Gx Air (beta)',
     description: 'A second, much simpler look for this phone.',
-    keywords: ['simple', 'gx max'],
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:areas',
-    title: 'Chat box',
-    anchor: null,
-    description: 'Chill, Regular or Advanced for the chat box.',
-    catalog: 'experienceChatBox',
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:areas',
-    title: 'Chat',
-    anchor: null,
-    description: 'Chill, Regular or Advanced for the chat.',
-    catalog: 'experienceChat',
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:areas',
-    title: 'Sessions list',
-    anchor: null,
-    description: 'Chill, Regular or Advanced for the sessions list.',
-    catalog: 'experienceSessionsList',
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:switches',
-    group: 'Switches',
-    title: 'Terminal button in the chat box',
-    catalog: 'chatComposerTerminalButton',
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:switches',
-    group: 'Switches',
-    title: 'Context ring in the chat box',
-    catalog: 'chatComposerContextRing',
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:switches',
-    group: 'Switches',
-    title: 'Calm Quiet View',
-    catalog: 'chatQuietViewCalm',
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:switches',
-    group: 'Switches',
-    title: 'Project icons',
-    description: "Each project's icon in the sessions list.",
-    catalog: 'showProjectIcons',
-    keywords: ['icons'],
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:switches',
-    group: 'Switches',
-    title: 'Agent icons',
-    description: "Each session's agent icon in the sessions list.",
-    catalog: 'hideSessionAgentIconUntilHover',
-    keywords: ['icons'],
-  },
-  {
-    page: 'experienceParts',
-    section: 'settings:experience-parts:switches',
-    group: 'Switches',
-    title: 'Last active times',
-    description: 'When each session was last active, in the sessions list.',
-    catalog: 'hideLastActiveTimeOnSessionCards',
+    keywords: ['gx max'],
   },
 
   // Updates
@@ -1864,7 +1858,6 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
 /** A page opened from another page's row, shown in a result's breadcrumb after that page. */
 const SUB_PAGE_PARENT: Partial<Record<SettingsPageId, SettingsPageId>> = {
   ...Object.fromEntries(NATIVE_MODE_AGENTS.map(({ family }) => [`agent-${family}`, 'agents'])),
-  experienceParts: 'experience',
   markedHandovers: 'chat',
   readAloudVoice: 'chat',
   terminalButtons: 'terminal',
@@ -1992,6 +1985,7 @@ function rank(
 
 /** Former page names and search aliases so renamed pages (e.g. Interface -> Themes) still appear as page cards. */
 const PAGE_SEARCH_ALIASES: Partial<Record<SettingsPageId, readonly string[]>> = {
+  general: ['experience'],
   theme: ['Interface', 'Appearance'],
   broadcast: ['Screenshot mode', 'Stream', 'Privacy'],
   about: ['Privacy & Analytics', 'Analytics', 'Telemetry', 'Anonymous', 'Do Not Track', 'Licences', 'Version'],
@@ -2015,8 +2009,7 @@ export function searchSettings(
   query: string,
   pages: readonly SettingsPageId[],
   sidebarView: SidebarOrganization['sidebarView'],
-  advanced = false,
-  terminalView = false,
+  shown: SometimesShown = ALL_BUT_THE_SAVED_VIEW,
 ): SettingsSearchResult[] {
   const trimmed = searchTrim(query);
   if (trimmed === '') return [];
@@ -2036,9 +2029,7 @@ export function searchSettings(
   });
 
   SETTINGS_SEARCH_ENTRIES.forEach((entry, index) => {
-    if (!advanced && entry.catalog === 'chatQueueWhileWorking') return;
-    // Only on the Chat page while a saved Terminal choice stands (CDXC:SessionChat 2026-11-24 in ChatPage.tsx).
-    if (!terminalView && entry.catalog === 'preferredAgentInterface') return;
+    if (entry.only !== undefined && !shown[entry.only]) return;
     const pageOrder = order.get(SUB_PAGE_PARENT[entry.page] ?? entry.page);
     if (pageOrder === undefined) return;
     const { titles, names, prose } = entryTexts(entry);

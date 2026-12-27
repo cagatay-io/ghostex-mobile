@@ -146,7 +146,7 @@ export default function RunFoot({
   const pick = (answer: InboxAnswer, place: number): void => {
     if (!several) {
       const { label, command, opensChat, queues } = answer;
-      const said = queues === true ? InboxCopy.queuedMark : label;
+      const said = queues === true ? InboxCopy.queuedIn(masked(only?.chat ?? '')) : label;
       onAnswer({ mark: 'answered', label: said, command: () => command, opensChat });
       return;
     }

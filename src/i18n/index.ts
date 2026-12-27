@@ -1,5 +1,5 @@
 /**
- * The app's own words in the language picked in Settings › Experience: the languages it offers, the one in use, and
+ * The app's own words in the language picked in Settings › General: the languages it offers, the one in use, and
  * the lookup from an English string to its translation in the language's downloaded file (languageFile.ts), keyed by
  * the sentence's short id (stringId.ts). The readable sources stay in `locales/<code>.json` (English to translation)
  * for the translators and are not in the bundle. A string with no translation stays in English. Only the app's own words go through `t` and `localized`: never chat text, agent

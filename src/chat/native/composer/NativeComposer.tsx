@@ -56,6 +56,7 @@ import {
   prefetchCoordinatorPlaybook,
 } from '../../../coordinators/coordinatorCache';
 import { sessionMenuInputFromSummary, sessionMenuPlaces } from '../../../screens/sessions-screen/sidebar-menus';
+import { useOnlyChatView } from '../../../sessions/agentsInTerminalSwitch';
 import { delayedSendOnIn } from '../../../sessions/delayedActionsSwitch';
 import {
   COMPOSER_CONTROLS,
@@ -120,7 +121,7 @@ import { WorktreeTray } from './WorktreeTray';
 import { useOptionalNativeChatUi } from '../transcript/context';
 import { useChatGlassFills } from '../transcript/glassFills';
 import { themedStyles, useTranscriptTheme } from '../transcript/theme';
-import { QueueList } from './QueueList';
+import { LIST_GAP, QueueList } from './QueueList';
 import { createDraftReferenceParser, type ComposerReference } from './references';
 import { SendControl } from './SendControl';
 import { StatusLine, statusLineReserved } from './StatusLine';
@@ -711,6 +712,9 @@ export function NativeComposer({
 
   // ---- the toolbar's overflow fit, measured like desktop's `composer_measurement` ----------------
 
+  // The core says "not Native" until it has read the chat, which showed Terminal View for a moment on a computer that hides
+  // it (CDXC:Experience 2026-12-27 in src/sessions/agentsInTerminalSwitch.ts). The phone's sessions list knows from the start.
+  const onlyChat = useOnlyChatView(chat.machine === null ? null : attachSessionKey(chat.machine.id, sessionId));
   const available = useCallback(
     (id: ComposerActionId): boolean => {
       if (document === null) return false;
@@ -718,10 +722,10 @@ export function NativeComposer({
       if (id === 'dictate') return dictation.available;
       const gate = document.composerActions?.[id];
       if (gate === false) return false;
-      if (id === 'terminal') return serves('terminalView');
+      if (id === 'terminal') return !onlyChat && serves('terminalView');
       return true;
     },
-    [dictation.available, document, serves],
+    [dictation.available, document, onlyChat, serves],
   );
   /*
    * CDXC:SessionChat 2026-11-12 DECISION:
@@ -2187,7 +2191,7 @@ const useStyles = themedStyles((P) => ({
     paddingHorizontal: CARD_PADDING,
     paddingTop: 10,
     paddingBottom: 8,
-    gap: 6,
+    gap: LIST_GAP,
   },
   /**
    * CDXC:SessionChat 2026-12-25 DECISION: User, of the computer's chat box: "Why is the scroll bar in the wrong spot here? It used to be always on the very right. Now it's being pushed. This is wrong." The field reaches the box's right edge, where the iPhone draws its scroll bar, and the Expand button stands in the field's own right padding (`rightRoom`), never beside the field. SEE-ALSO: `SCROLLBAR_EDGE` in apps/desktop/src/app/native_chat/composer_rows.rs.

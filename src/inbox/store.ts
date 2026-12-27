@@ -30,14 +30,11 @@ import {
   joinedInbox,
   pageKey,
   parseInbox,
-  queuedKey,
-  queuedIn,
   snoozedKey,
   type Answered,
   type InboxItem,
   type InboxList,
   type InboxProject,
-  type InboxQueued,
   type InboxSnoozed,
 } from './list';
 
@@ -111,15 +108,14 @@ function keep(machineId: string, read: Read, projects: readonly InboxProject[] |
 }
 
 /** A computer's rows as `gone` names them; a page answers for all of its items. */
-function rowsByKey(projects: readonly InboxProject[]): Map<string, InboxItem | InboxSnoozed | InboxQueued> {
-  const rows = new Map<string, InboxItem | InboxSnoozed | InboxQueued>();
+function rowsByKey(projects: readonly InboxProject[]): Map<string, InboxItem | InboxSnoozed> {
+  const rows = new Map<string, InboxItem | InboxSnoozed>();
   for (const project of projects) {
     for (const item of itemsOf(project)) {
       rows.set(inboxItemKey(project.machineId, item), item);
       if (item.page !== null) rows.set(pageKey(item.page.id), item);
     }
     for (const item of project.snoozed) rows.set(snoozedKey(project.machineId, item), item);
-    for (const item of project.queued) rows.set(queuedKey(project.machineId, item), item);
   }
   return rows;
 }
@@ -328,17 +324,13 @@ export function onInboxListChange(changed: () => void): () => void {
 /** The answers taken back while they waited out their Undo: their items are back already. */
 const takenBack = new Set<string>();
 
-const keyOf = (machineId: string, item: InboxItem | InboxSnoozed | InboxQueued): string =>
-  'unsnooze' in item
-    ? snoozedKey(machineId, item)
-    : 'takeBack' in item
-      ? queuedKey(machineId, item)
-      : inboxItemKey(machineId, item);
+const keyOf = (machineId: string, item: InboxItem | InboxSnoozed): string =>
+  'unsnooze' in item ? snoozedKey(machineId, item) : inboxItemKey(machineId, item);
 
 /** An answer only the owner's own devices may give goes to the request itself, once and without an Undo. */
 async function sendOwnerAnswer(
   machineId: string,
-  item: InboxItem | InboxSnoozed | InboxQueued,
+  item: InboxItem | InboxSnoozed,
   answer: NonNullable<ReturnType<typeof ownerAnswer>>,
 ): Promise<Outcome> {
   const machine = enabledMachines(useMachinesStore.getState()).find((entry) => entry.id === machineId);
@@ -361,7 +353,7 @@ export type InboxWords = { label: string; reply?: string };
  */
 export async function sendInboxAnswer(
   { machineId, projectId }: Pick<InboxProject, 'machineId' | 'projectId'>,
-  item: InboxItem | InboxSnoozed | InboxQueued,
+  item: InboxItem | InboxSnoozed,
   command: unknown,
   words: InboxWords,
   answerId: string,
@@ -372,8 +364,6 @@ export async function sendInboxAnswer(
   // The line of an earlier try is this phone's own.
   const refused = 'refused' in item && useInboxStore.getState().notSent[key] === undefined ? item.refused : '';
   leaves(key, { machineId, sessionId, asked: { offer, refused }, taken: null, inChat: false });
-  // Queued or taken back just before, it may stand in its other place again.
-  comesBack('takeBack' in item ? inboxItemKey(machineId, item) : queuedKey(machineId, item));
   const own = ownerAnswer(command);
   const answer =
     own === null
@@ -409,7 +399,7 @@ export async function sendInboxAnswer(
 
 export async function takeBackInboxAnswer(
   machineId: string,
-  item: InboxItem | InboxSnoozed | InboxQueued,
+  item: InboxItem | InboxSnoozed,
   answerId: string,
 ): Promise<void> {
   const key = keyOf(machineId, item);
@@ -443,7 +433,7 @@ export async function restoreInboxItem(
 /** Runs an item's own command, called `label`; with `undoWords` the answer can be taken back for a moment. */
 export async function answerInboxItem(
   project: InboxProject,
-  item: InboxItem | InboxSnoozed | InboxQueued,
+  item: InboxItem | InboxSnoozed,
   command: unknown,
   label: string,
   undoWords: string | null,
@@ -466,17 +456,6 @@ export async function answerInboxItem(
       });
   const sent = await sendInboxAnswer(project, item, command, { label }, answerId, undo === null ? 0 : UNDO_MS);
   if (!sent) clearToast(toast);
-}
-
-/** Send now: every chat with something queued sends its own, through one of its rows. */
-export function sendQueuedSuggestions(inbox: InboxList): void {
-  const sent = new Set<string>();
-  for (const { project, item } of queuedIn(inbox)) {
-    const chat = `${project.machineId}:${item.sessionId}`;
-    if (sent.has(chat)) continue;
-    sent.add(chat);
-    void answerInboxItem(project, item, item.sendNow.command, item.sendNow.label, null);
-  }
 }
 
 /**

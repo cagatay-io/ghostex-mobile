@@ -8,7 +8,7 @@ import {
   TERMINAL_MODE_LEGACY_WARNING,
   type AgentSessionMode,
 } from '../../settings/agentSessionMode';
-import { saveAgentSettings, saveCompaction, useAgentSettings } from '../../settings/agentSettings';
+import { saveAgentSettings, saveCompaction, showsAgentsInTerminal, useAgentSettings } from '../../settings/agentSettings';
 import type { NativeModeFamily } from '../../settings/nativeModeAgents';
 import { AgentCompactionRows, compactsIdleChats, saveErrorCard } from './AgentCompactionRows';
 import { AgentSettingsState } from './AgentsPage';
@@ -47,10 +47,12 @@ export default function AgentPage({ family }: { family: NativeModeFamily }) {
   };
   return (
     <SettingsScreenLayout>
-      <SettingsSection name="settings:agent:new-chats">
-        <SectionHeader title="New chats" />
-        <SettingsGroup>
-          {modes !== null ? (
+      {/* A computer that hides agents in the terminal runs every agent here Native, so it has no Session mode
+          (CDXC:Experience 2026-12-27 in sessions/agentsInTerminalSwitch.ts). */}
+      {modes !== null && showsAgentsInTerminal(values) ? (
+        <SettingsSection name="settings:agent:new-chats">
+          <SectionHeader title="New chats" />
+          <SettingsGroup>
             <PickerRow
               label="Session mode"
               help={
@@ -63,9 +65,9 @@ export default function AgentPage({ family }: { family: NativeModeFamily }) {
               onChange={changeMode}
               card={saveErrorCard(saveError, 'agentSessionMode')}
             />
-          ) : null}
-        </SettingsGroup>
-      </SettingsSection>
+          </SettingsGroup>
+        </SettingsSection>
+      ) : null}
       {compaction !== null && compactsIdleChats(family, compaction) ? (
         <SettingsSection name="settings:agent:long-chats">
           <SectionHeader title="Long chats" />
