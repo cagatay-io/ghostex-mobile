@@ -153,7 +153,15 @@ const createStyles = (appearance: Appearance) =>
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
     tile: { width: '33.33%', alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 12 },
     pressed: { opacity: 0.6 },
-    name: { color: appearance.foreground, fontSize: 13, lineHeight: 17, fontWeight: '500', textAlign: 'center' },
+    // The tile's whole width: Android rounds a text's own width down and drops its last word.
+    name: {
+      alignSelf: 'stretch',
+      color: appearance.foreground,
+      fontSize: 13,
+      lineHeight: 17,
+      fontWeight: '500',
+      textAlign: 'center',
+    },
     lockedName: { color: appearance.muted },
     progress: { color: appearance.muted, fontSize: 12, marginTop: -4 },
     sheet: { alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 16 },
