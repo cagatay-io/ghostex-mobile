@@ -20,7 +20,7 @@ import { GhostexRadii, GhostexStrokeWidth, SidebarPalette } from '../../theme/pa
 import { readableSecondaryText } from '../../theme/sidebarAppearance';
 import { useAppearance } from '../../theme/useAppearance';
 import { RunButton } from './parts';
-import { RunSeats, RunUndo } from './RunFoot';
+import { RunSeats, RunUndo, type RunAnswer } from './RunFoot';
 import { RUN_COLUMN } from './RunItem';
 
 export default function SecretFoot({
@@ -29,6 +29,7 @@ export default function SecretFoot({
   masked,
   reply,
   onReply,
+  onAnswer,
   onLater,
 }: {
   run: InboxRun;
@@ -37,6 +38,7 @@ export default function SecretFoot({
   /** The reply being written; null while the bar has its buttons. */
   reply: string | null;
   onReply: (text: string | null) => void;
+  onAnswer: (answer: RunAnswer) => void;
   onLater: () => void;
 }) {
   const appearance = useAppearance();
@@ -45,6 +47,7 @@ export default function SecretFoot({
   const [visible, setVisible] = useState(false);
   const [keep, setKeep] = useState(0);
   const [keeping, setKeeping] = useState(false);
+  const [snoozing, setSnoozing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const broadcastMode = useBroadcastMode();
@@ -164,6 +167,10 @@ export default function SecretFoot({
         </View>
         <RunSeats
           seats={{
+            snooze:
+              entry.item.snooze.length > 0 && !busy
+                ? { label: InboxCopy.snooze, onPress: () => setSnoozing(true) }
+                : undefined,
             reply:
               secret.canReply && !busy
                 ? {
@@ -219,6 +226,15 @@ export default function SecretFoot({
         onCommand={(command) => {
           setKeeping(false);
           setKeep(Number(command.at));
+        }}
+      />
+      <MenuSheet
+        title={InboxCopy.snooze}
+        rows={snoozing ? entry.item.snooze : null}
+        onClose={() => setSnoozing(false)}
+        onCommand={(command) => {
+          setSnoozing(false);
+          onAnswer({ mark: 'snoozed', label: InboxCopy.snoozedMark, command: () => command });
         }}
       />
     </>

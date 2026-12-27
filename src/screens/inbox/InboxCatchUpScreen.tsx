@@ -319,6 +319,7 @@ function Run({
               masked={masked}
               reply={reply}
               onReply={setReply}
+              onAnswer={answer}
               onLater={() => move(() => putOffInboxItem(step.id), true)}
             />
           ) : showFoot ? (
